@@ -38,6 +38,7 @@ import { useTranslation } from 'react-i18next'
 import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import IdleLogout from '@/components/IdleLogout'
 import NotificationBell from '@/components/NotificationBell'
+import { GlobalNavigationButton } from '@/features/sites/GlobalNavigation'
 import AlertsMenuLabel from '@/features/ops/AlertsMenuLabel'
 import AnnouncementBanner from '@/features/ops/AnnouncementBanner'
 import PageLoading from '@/components/PageLoading'
@@ -274,6 +275,7 @@ export default function MainLayout() {
               {!isMobile && t('header.new')}
             </Button>
           </Dropdown>
+          {entitlements.data?.sites && <GlobalNavigationButton />}
           <NotificationBell />
           <Dropdown menu={userMenu} trigger={['click']} placement="bottomRight">
             <Button type="text" className="bd-user-button">

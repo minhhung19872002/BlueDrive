@@ -60,13 +60,14 @@ function find(nodes: EditNode[], key: string): { list: EditNode[]; index: number
 }
 
 /** Navigation editor (S-704): links of up to 3 levels (footer: 1 or 2), reordered by drag or buttons, translated titles, audiences. */
-export default function NavigationEditor({ site, area }: { site: Site; area: NavigationArea }) {
-  const loaded = useQuery({ queryKey: siteKeys.navigation(site.id, area), queryFn: () => getSiteNavigation(site.id, area) })
+/** Navigation of a site, its footer, its hub — or, with load/save, the organisation's global navigation (stored on the home site). */
+export default function NavigationEditor({ site, area, load, save }: { site: Site; area: NavigationArea; load?: () => Promise<NavigationNode[]>; save?: (nodes: NavigationNodeInput[]) => Promise<number> }) {
+  const loaded = useQuery({ queryKey: siteKeys.navigation(site.id, area), queryFn: load ?? (() => getSiteNavigation(site.id, area)) })
   if (!loaded.data) return null
-  return <Editor key={loaded.dataUpdatedAt} site={site} area={area} initial={loaded.data} />
+  return <Editor key={loaded.dataUpdatedAt} site={site} area={area} initial={loaded.data} saver={save} />
 }
 
-function Editor({ site, area, initial }: { site: Site; area: NavigationArea; initial: NavigationNode[] }) {
+function Editor({ site, area, initial, saver }: { site: Site; area: NavigationArea; initial: NavigationNode[]; saver?: (nodes: NavigationNodeInput[]) => Promise<number> }) {
   const { t } = useTranslation()
   const maxDepth = area === 'footer' ? (site.footer.layout === 'extended' ? 2 : 1) : 3
   const contents = useQuery({ queryKey: siteKeys.contents(site.id), queryFn: () => getSiteContents(site.id) })
@@ -76,7 +77,7 @@ function Editor({ site, area, initial }: { site: Site; area: NavigationArea; ini
   const [selected, setSelected] = useState<string>()
   const [dirty, setDirty] = useState(false)
 
-  const save = useApiMutation(() => saveSiteNavigation(site.id, area, toInput(tree)), {
+  const save = useApiMutation(() => (saver ? saver(toInput(tree)) : saveSiteNavigation(site.id, area, toInput(tree))), {
     successMessage: t('sites.settings.saved'),
     invalidate: [siteKeys.all],
     onSuccess: () => setDirty(false),

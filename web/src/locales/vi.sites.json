@@ -1125,5 +1125,32 @@
       "rename": "đã đổi tên",
       "move": "đã chuyển"
     }
+  },
+  "hubs": {
+    "tab": "Hub",
+    "bar": "Hub {{hub}}",
+    "registration": "Site hub",
+    "isHub": "Site này là hub",
+    "registrationHint": "Các site gắn vào hub dùng chung điều hướng và chủ đề của hub; tin và nội dung gộp được từ cả hub. Tắt thì mọi site bị gỡ khỏi hub.",
+    "association": "Gắn vào hub",
+    "parent": "Hub cha (hub lồng)",
+    "none": "Không gắn hub",
+    "themeNote": "Khi gắn vào hub, site dùng chủ đề của hub.",
+    "navigation": "Điều hướng hub",
+    "permissions": "Ai được gắn site vào hub",
+    "permissionsHint": "Không có ai trong danh sách = ai mở được hub cũng gắn được.",
+    "allowedCount": "{{count}} người hoặc nhóm được phép",
+    "replaceAllowed": "Chỉ cho phép những người/nhóm này",
+    "allowEveryone": "Cho phép mọi người",
+    "saved": "Đã lưu",
+    "homeSite": "Site trang chủ của tổ chức",
+    "homeSiteHint": "Một site truyền thông làm cổng nội bộ; điều hướng toàn cục của nó hiện trong BlueDrive và mọi site.",
+    "global": "Điều hướng toàn cục",
+    "globalHint": "Liên kết hiện cho mọi người (hoặc đối tượng bạn chọn) từ thanh ứng dụng.",
+    "noHomeSite": "Hãy đặt site trang chủ của tổ chức trước (cài đặt site › Hub).",
+    "filterHub": "Hub",
+    "filterType": "Loại site",
+    "newsForMe": "Tin từ các site của tôi",
+    "recentFiles": "Tệp gần đây"
   }
 }

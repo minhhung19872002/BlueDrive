@@ -1,10 +1,14 @@
 import { useState } from 'react'
-import { Avatar, Button, Card, Col, Empty, Input, Row, Segmented, Skeleton, Space, Tag, Typography } from 'antd'
+import { Avatar, Button, Card, Col, Empty, Input, List, Row, Segmented, Select, Skeleton, Space, Tag, Typography } from 'antd'
 import { PlusOutlined, StarFilled } from '@ant-design/icons'
 import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
-import { listSites, siteKeys, type SiteCard } from '@/api/sites'
+import { listHubs, listSites, siteKeys, type SiteCard, type SiteType } from '@/api/sites'
+import { getNews } from '@/api/news'
+import { listRecent } from '@/api/drive'
+import { GlobalNavigationEditor } from '@/features/sites/GlobalNavigation'
+import dayjs from 'dayjs'
 import PageHeader from '@/components/PageHeader'
 import CreateSiteModal from '@/features/sites/CreateSiteModal'
 import { useEntitlements } from '@/features/sites/hooks'
@@ -53,7 +57,15 @@ export default function SitesStartPage() {
   const [kind, setKind] = useState<Kind>('frequent')
   const [query, setQuery] = useState('')
   const [creating, setCreating] = useState(false)
-  const sites = useQuery({ queryKey: siteKeys.list(kind, query), queryFn: () => listSites(kind, query || undefined) })
+  const [hubId, setHubId] = useState<string>()
+  const [type, setType] = useState<SiteType>()
+  const [globalNav, setGlobalNav] = useState(false)
+  // The site directory (spec 6.7.5): every site I can open, filtered by hub and type.
+  const sites = useQuery({ queryKey: [...siteKeys.list(kind, query), hubId, type], queryFn: () => listSites(kind, query || undefined, { hubId, type }) })
+  const hubs = useQuery({ queryKey: ['hubs'], queryFn: listHubs })
+  // Start page (spec 6.7.3): news from my sites and recent files beside the sites.
+  const news = useQuery({ queryKey: ['news', 'forMe', 'start'], queryFn: () => getNews({ source: 'forMe', take: 6 }) })
+  const files = useQuery({ queryKey: ['recent-files', 'start'], queryFn: () => listRecent(8) })
 
   return (
     <>
@@ -65,6 +77,7 @@ export default function SitesStartPage() {
             <Link to="/sites/requests">
               <Button>{t('sites.requests.mine')}</Button>
             </Link>
+            {entitlements.data?.canAdministerSites && <Button onClick={() => setGlobalNav(true)}>{t('hubs.global')}</Button>}
             {entitlements.data?.canAdministerSites && (
               <Link to="/sites/admin/requests">
                 <Button>{t('sites.requests.pendingTitle')}</Button>
@@ -89,6 +102,13 @@ export default function SitesStartPage() {
           ]}
         />
         <Input.Search allowClear placeholder={t('sites.start.search')} onSearch={setQuery} style={{ width: 260 }} />
+        {kind === 'all' && (
+          <>
+            <Select allowClear style={{ width: 200 }} placeholder={t('hubs.filterHub')} value={hubId} onChange={setHubId} options={(hubs.data ?? []).map((h) => ({ value: h.id, label: h.title }))} aria-label={t('hubs.filterHub')} />
+            <Select allowClear style={{ width: 180 }} placeholder={t('hubs.filterType')} value={type} onChange={setType} aria-label={t('hubs.filterType')}
+              options={[{ value: 'team', label: t('sites.types.team') }, { value: 'communication', label: t('sites.types.communication') }]} />
+          </>
+        )}
       </Space>
       {sites.isLoading ? (
         <Skeleton active />
@@ -103,6 +123,26 @@ export default function SitesStartPage() {
           ))}
         </Row>
       )}
+      <Row gutter={[16, 16]} style={{ marginTop: 24 }}>
+        <Col xs={24} lg={14}>
+          <Card size="small" title={t('hubs.newsForMe')}>
+            <List size="small" dataSource={news.data ?? []} locale={{ emptyText: t('news.empty') }} renderItem={(n) => (
+              <List.Item>
+                <List.Item.Meta title={n.isLink && n.linkUrl ? <a href={n.linkUrl} target="_blank" rel="noopener noreferrer">{n.title}</a> : <Link to={`/sites/${n.siteAlias}/pages/${n.pageId}`}>{n.title}</Link>}
+                  description={`${n.siteTitle}${n.publishedAt ? ` · ${dayjs(n.publishedAt).format('L')}` : ''}`} />
+              </List.Item>
+            )} />
+          </Card>
+        </Col>
+        <Col xs={24} lg={10}>
+          <Card size="small" title={t('hubs.recentFiles')}>
+            <List size="small" dataSource={files.data ?? []} locale={{ emptyText: t('news.nothing') }} renderItem={(f) => (
+              <List.Item><List.Item.Meta title={f.name} description={dayjs(f.updatedAt ?? f.createdAt).format('L LT')} /></List.Item>
+            )} />
+          </Card>
+        </Col>
+      </Row>
+      {globalNav && <GlobalNavigationEditor onClose={() => setGlobalNav(false)} />}
       <CreateSiteModal open={creating} onClose={() => setCreating(false)} />
     </>
   )

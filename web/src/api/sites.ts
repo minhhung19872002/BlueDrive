@@ -106,8 +106,17 @@ export interface SiteRights {
   administer: boolean
 }
 
+export interface HubInfo {
+  id: string
+  alias: string
+  title: string
+  parentHubId?: string | null
+  navigation: NavigationNode[]
+}
+
 export interface Site {
   id: string
+  hub?: HubInfo | null
   spaceId: string
   alias: string
   title: string
@@ -253,8 +262,8 @@ export async function getEntitlements(): Promise<SiteEntitlements> {
   return data
 }
 
-export async function listSites(kind: 'all' | 'followed' | 'frequent' | 'member' = 'all', query?: string): Promise<SiteCard[]> {
-  const { data } = await api.get<SiteCard[]>('/sites', { params: cleanParams({ kind, query }) })
+export async function listSites(kind: 'all' | 'followed' | 'frequent' | 'member' = 'all', query?: string, filters?: { hubId?: string; type?: SiteType }): Promise<SiteCard[]> {
+  const { data } = await api.get<SiteCard[]>('/sites', { params: { kind, query: query || undefined, hubId: filters?.hubId, type: filters?.type } })
   return data
 }
 
@@ -378,3 +387,36 @@ export const siteKeys = {
   themes: (all: boolean) => ['sites', 'themes', all] as const,
   requests: (pending: boolean) => ['sites', 'requests', pending] as const,
 }
+
+export interface HubCard {
+  id: string
+  alias: string
+  title: string
+  parentHubId?: string | null
+  siteCount: number
+  canAssociate: boolean
+}
+
+export interface GlobalNavigation {
+  homeSiteId?: string | null
+  homeSiteAlias?: string | null
+  homeSiteTitle?: string | null
+  nodes: NavigationNode[]
+}
+
+export const listHubs = async () => (await api.get<HubCard[]>('/hubs')).data
+export const registerHub = async (siteId: string, on: boolean) => {
+  await api.put(`/sites/${siteId}/hub-registration`, { on })
+}
+export const associateHub = async (siteId: string, hubId: string | null) => {
+  await api.put(`/sites/${siteId}/hub`, { hubId })
+}
+export const hubPermissions = async (hubId: string) => (await api.get<string[]>(`/hubs/${hubId}/permissions`)).data
+export const setHubPermissions = async (hubId: string, principalIds: string[]) => {
+  await api.put(`/hubs/${hubId}/permissions`, { principalIds })
+}
+export const setHomeSite = async (siteId: string, on: boolean) => {
+  await api.put(`/sites/${siteId}/home-site`, { on })
+}
+export const getGlobalNavigation = async (edit = false) => (await api.get<GlobalNavigation>('/global-navigation', { params: { edit } })).data
+export const saveGlobalNavigation = async (nodes: NavigationNodeInput[]) => (await api.put<{ links: number }>('/global-navigation', { nodes })).data.links

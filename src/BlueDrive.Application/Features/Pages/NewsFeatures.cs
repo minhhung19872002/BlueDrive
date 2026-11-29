@@ -76,6 +76,13 @@ public sealed class NewsHandlers(IAppDbContext db, PageAccess access, SiteAccess
                 rows = rows.Where(x => x.s.IsOrgNewsSite || followed.Contains(x.s.Id) || visited.Contains(x.s.Id));
                 break;
             }
+            case "hub":
+            {
+                // News of the hub's sites (and nested hubs), spec 6.7.1.
+                var hubSites = ids.Count == 0 ? [] : await HubHandlers.HubSitesAsync(db, ids[0], ct);
+                rows = rows.Where(x => hubSites.Contains(x.s.Id));
+                break;
+            }
             case "all":
                 break;
             default:

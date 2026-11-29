@@ -186,11 +186,11 @@ BlueSite **bằng hoặc hơn** SharePoint; ngưỡng sinh ra từ giới hạn 
 
 | Mã | Chức năng | Hành vi của SharePoint (tóm tắt) | Nguồn | BlueSite | Khác biệt | Bằng chứng |
 |---|---|---|---|---|---|---|
-| S-701 | Hub: đăng ký, gắn site, quyền gắn, điều hướng chung, chủ đề chung, gộp tin/sự kiện, phạm vi tìm kiếm, hub lồng | Một site thuộc một hub; gắn không đổi quyền; site thừa hưởng chủ đề + điều hướng hub; tin đi lên; điều hướng hub 3 cấp; lồng 3 cấp | [H] | Chưa làm | | |
-| S-702 | Site trang chủ tổ chức, điều hướng toàn cục | | | Chưa làm | | |
-| S-703 | Trang bắt đầu | | | Chưa làm | | |
+| S-701 | Hub: đăng ký, gắn site, quyền gắn, điều hướng chung, chủ đề chung, gộp tin/sự kiện, phạm vi tìm kiếm | Quản trị viên đăng ký hub; chủ site gắn site; quyền gắn hub; site dùng điều hướng và chủ đề của hub; hub lồng tối đa 3 cấp | [H] | Xong | Gộp tin và nội dung nổi bật theo hub (gồm hub con); phạm vi tìm kiếm theo hub ở Phase 7; sự kiện gộp theo hub chưa làm (khối Sự kiện đọc một danh sách) | `HubTests.Sites_join_a_hub…`, `HubTests.Hubs_nest…` |
+| S-702 | Site trang chủ tổ chức, điều hướng toàn cục | Một site truyền thông làm cổng; điều hướng toàn cục trên thanh ứng dụng | chỉ đối chiếu theo tài liệu | Xong | Điều hướng toàn cục lưu trên site trang chủ, cắt theo đối tượng ở máy chủ, hiện ở thanh đầu BlueDrive cho người có giấy phép BlueSite; site trang chủ tự là site tin tức tổ chức | `HubTests.The_home_site_carries…` |
+| S-703 | Trang bắt đầu | Site theo dõi/hay vào, tin, tạo site | chỉ đối chiếu theo tài liệu | Xong | Thêm tệp gần đây | trang `/sites` |
 | S-704 | Điều hướng site: ngang/dọc, xếp tầng / menu lớn, 3 cấp, đối tượng, dịch nhãn | Ngang (Megamenu / Cascading) hoặc dọc | [T] | Đang làm | Ngang/dọc, xếp tầng/menu lớn, 3 cấp, 500/cấp, đối tượng lọc ở máy chủ, dịch nhãn: xong; đích trang/danh sách thêm ở Phase 2/3 | `SiteTests`.`Look_navigation…`, `SiteRulesTests.Navigation_*` |
-| S-705 | Thư mục site | | | Chưa làm | | |
+| S-705 | Thư mục site | Duyệt site, lọc | chỉ đối chiếu theo tài liệu | Xong | Lọc theo hub và loại site (nhãn ở Phase 6) | `HubTests.Sites_join_a_hub…` (directory) |
 
 ## 6.8 Tìm kiếm
 

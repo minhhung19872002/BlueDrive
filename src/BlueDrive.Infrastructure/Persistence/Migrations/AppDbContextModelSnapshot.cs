@@ -1190,6 +1190,22 @@ namespace BlueDrive.Infrastructure.Persistence.Migrations
                     b.ToTable("guest_otps", (string)null);
                 });
 
+            modelBuilder.Entity("BlueDrive.Domain.Entities.HubPermission", b =>
+                {
+                    b.Property<Guid>("HubSiteId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("hub_site_id");
+
+                    b.Property<Guid>("PrincipalId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("principal_id");
+
+                    b.HasKey("HubSiteId", "PrincipalId")
+                        .HasName("pk_hub_permissions");
+
+                    b.ToTable("hub_permissions", "site");
+                });
+
             modelBuilder.Entity("BlueDrive.Domain.Entities.IncidentEvent", b =>
                 {
                     b.Property<Guid>("Id")
@@ -4259,6 +4275,11 @@ namespace BlueDrive.Infrastructure.Persistence.Migrations
                         .IsUnique()
                         .HasDatabaseName("ix_sites_tenant_id_url_alias");
 
+                    b.HasIndex(new[] { "TenantId" }, "ux_sites_home_site")
+                        .IsUnique()
+                        .HasDatabaseName("ix_sites_tenant_id")
+                        .HasFilter("is_home_site AND deleted_at IS NULL");
+
                     b.ToTable("sites", "site");
                 });
 
@@ -5994,6 +6015,16 @@ namespace BlueDrive.Infrastructure.Persistence.Migrations
                     b.Navigation("Parent");
 
                     b.Navigation("Workspace");
+                });
+
+            modelBuilder.Entity("BlueDrive.Domain.Entities.HubPermission", b =>
+                {
+                    b.HasOne("BlueDrive.Domain.Entities.Site", null)
+                        .WithMany()
+                        .HasForeignKey("HubSiteId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_hub_permissions_sites_hub_site_id");
                 });
 
             modelBuilder.Entity("BlueDrive.Domain.Entities.IncidentEvent", b =>

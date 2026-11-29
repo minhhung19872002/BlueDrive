@@ -8,6 +8,15 @@ public partial class AppDbContext
 {
     private void ConfigureSites(ModelBuilder b)
     {
+        b.Entity<HubPermission>(e =>
+        {
+            e.ToTable("hub_permissions", Database.IsNpgsql() ? "site" : null);
+            e.HasKey(x => new { x.HubSiteId, x.PrincipalId });
+            e.HasOne<Site>().WithMany().HasForeignKey(x => x.HubSiteId).OnDelete(DeleteBehavior.Cascade);
+        });
+        // One home site per organisation (spec 6.7.2).
+        b.Entity<Site>().HasIndex([nameof(Site.TenantId)], "ux_sites_home_site").IsUnique().HasFilter(Database.IsNpgsql() ? "is_home_site AND deleted_at IS NULL" : "IsHomeSite AND DeletedAt IS NULL");
+        b.Entity<Site>().HasIndex(x => x.HubId);
         var npgsql = Database.IsNpgsql();
         string? Schema(string name) => npgsql ? name : null; // SQLite (unit tests) has no schemas
         string? Json() => npgsql ? "jsonb" : null;

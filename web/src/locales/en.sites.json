@@ -1125,5 +1125,32 @@
       "rename": "renamed",
       "move": "moved"
     }
+  },
+  "hubs": {
+    "tab": "Hub",
+    "bar": "Hub {{hub}}",
+    "registration": "Hub site",
+    "isHub": "This site is a hub",
+    "registrationHint": "Sites joined to a hub share its navigation and theme; news and content can be gathered from the whole hub. Turning it off detaches every site.",
+    "association": "Hub association",
+    "parent": "Parent hub (nested hub)",
+    "none": "No hub",
+    "themeNote": "While joined to a hub, the site uses the hub's theme.",
+    "navigation": "Hub navigation",
+    "permissions": "Who can join sites to this hub",
+    "permissionsHint": "Nobody listed = anyone who can open the hub.",
+    "allowedCount": "{{count}} people or groups allowed",
+    "replaceAllowed": "Allow only these",
+    "allowEveryone": "Allow everyone",
+    "saved": "Saved",
+    "homeSite": "Organisation home site",
+    "homeSiteHint": "One communication site is the intranet's front door; its global navigation shows in BlueDrive and every site.",
+    "global": "Global navigation",
+    "globalHint": "Links shown to everyone (or to the audiences you choose) from the app bar.",
+    "noHomeSite": "Set an organisation home site first (site settings › Hub).",
+    "filterHub": "Hub",
+    "filterType": "Site type",
+    "newsForMe": "News from my sites",
+    "recentFiles": "Recent files"
   }
 }

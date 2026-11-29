@@ -184,7 +184,7 @@ public sealed record SiteDto(
     bool IsHub, Guid? HubId, bool IsHomeSite, bool IsOrgNewsSite, Guid? HomePageId, Guid? LogoFileId, ThemeDto Theme, JsonElement Header, JsonElement Footer,
     JsonElement Regional, JsonElement Languages, Guid? ClassificationLabelId, string? TemplateCode, long UsedBytes, long QuotaBytes, DateTime CreatedAt,
     SiteRights Rights, bool Following, IReadOnlyList<NavigationNodeDto> Navigation, IReadOnlyList<NavigationNodeDto> FooterNavigation, Guid PagesLibraryId,
-    Guid? AssetsLibraryId, string? LogoUrl = null, string? HeaderImageUrl = null, string? FooterLogoUrl = null);
+    Guid? AssetsLibraryId, string? LogoUrl = null, string? HeaderImageUrl = null, string? FooterLogoUrl = null, HubInfoDto? Hub = null);
 
 public sealed record SiteCardDto(Guid Id, string Alias, string Title, string? Description, SiteType Type, Guid? LogoFileId, JsonElement ThemePalette,
     bool IsHub, Guid? HubId, DateTime CreatedAt, DateTime? LastVisitedAt, bool Following, string? LogoUrl = null);

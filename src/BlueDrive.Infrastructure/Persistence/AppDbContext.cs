@@ -17,6 +17,7 @@ public partial class AppDbContext(DbContextOptions<AppDbContext> options) : DbCo
     public DbSet<SiteTemplate> SiteTemplates => Set<SiteTemplate>();
     public DbSet<SiteTemplateApplication> SiteTemplateApplications => Set<SiteTemplateApplication>();
     public DbSet<SiteFollow> SiteFollows => Set<SiteFollow>();
+    public DbSet<HubPermission> HubPermissions => Set<HubPermission>();
     public DbSet<User> Users => Set<User>();
     public DbSet<PasswordHistory> PasswordHistories => Set<PasswordHistory>();
     public DbSet<UserGroup> UserGroups => Set<UserGroup>();

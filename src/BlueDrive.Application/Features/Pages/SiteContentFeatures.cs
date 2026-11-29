@@ -78,7 +78,16 @@ public sealed class SiteContentHandlers(IAppDbContext db, ICurrentUser me, SiteA
             await sites.DemandReadAsync(site, ct);
             spaceId = site.SpaceId;
         }
-        else if (q.Scope != "all") throw new AppException("Phạm vi không hợp lệ.");
+        List<Guid>? hubSpaces = null;
+        if (q.Scope == "hub")
+        {
+            var (site, _) = await sites.LoadAsync(q.SiteId ?? Guid.Empty, ct);
+            await sites.DemandReadAsync(site, ct);
+            var hubId = site.IsHub ? site.Id : site.HubId ?? site.Id;
+            var hubSites = await HubHandlers.HubSitesAsync(db, hubId, ct);
+            hubSpaces = await db.Sites.AsNoTracking().Where(s => hubSites.Contains(s.Id)).Select(s => s.SpaceId).ToListAsync(ct);
+        }
+        else if (q.Scope != "site" && q.Scope != "all") throw new AppException("Phạm vi không hợp lệ.");
         var viewer = await filter.ForAsync(uid, ct);
         var since = q.WithinDays is > 0 ? Now.AddDays(-q.WithinDays.Value) : (DateTime?)null;
         var term = string.IsNullOrWhiteSpace(q.Search) ? null : q.Search.Trim().ToLower();
@@ -93,6 +102,7 @@ public sealed class SiteContentHandlers(IAppDbContext db, ICurrentUser me, SiteA
             if (!kinds.Contains("page")) pages = pages.Where(x => x.p.IsNews);
             if (!kinds.Contains("news")) pages = pages.Where(x => !x.p.IsNews);
             if (spaceId is { } sp) pages = pages.Where(x => x.s.SpaceId == sp);
+            if (hubSpaces is not null) pages = pages.Where(x => hubSpaces.Contains(x.s.SpaceId));
             if (q.AuthorId is { } a) pages = pages.Where(x => x.p.CreatedBy == a);
             if (since is { } d) pages = pages.Where(x => (x.p.UpdatedAt ?? x.p.CreatedAt) >= d);
             if (term is not null) pages = pages.Where(x => DbFn.Unaccent(x.p.Title.ToLower()).Contains(DbFn.Unaccent(term)));
@@ -107,6 +117,7 @@ public sealed class SiteContentHandlers(IAppDbContext db, ICurrentUser me, SiteA
                 .Join(liveSites, f => f.WorkspaceId, s => s.SpaceId, (f, s) => new { f, s });
             if (!kinds.Contains("file")) files = files.Where(x => x.f.MediaType == MediaType.Video);
             if (spaceId is { } sp) files = files.Where(x => x.f.WorkspaceId == sp);
+            if (hubSpaces is not null) files = files.Where(x => hubSpaces.Contains(x.f.WorkspaceId));
             if (q.AuthorId is { } a) files = files.Where(x => x.f.CreatedBy == a);
             if (since is { } d) files = files.Where(x => (x.f.UpdatedAt ?? x.f.CreatedAt) >= d);
             if (term is not null) files = files.Where(x => DbFn.Unaccent(x.f.Name.ToLower()).Contains(DbFn.Unaccent(term)));
@@ -122,6 +133,7 @@ public sealed class SiteContentHandlers(IAppDbContext db, ICurrentUser me, SiteA
                 .Join(db.Lists.Where(l => l.DeletedAt == null), i => i.ListId, l => l.Id, (i, l) => new { i, l })
                 .Join(liveSites, x => x.l.SiteId, s => s.Id, (x, s) => new { x.i, x.l, s });
             if (spaceId is { } sp) items = items.Where(x => x.s.SpaceId == sp);
+            if (hubSpaces is not null) items = items.Where(x => hubSpaces.Contains(x.s.SpaceId));
             if (q.AuthorId is { } a) items = items.Where(x => x.i.CreatedBy == a);
             if (since is { } d) items = items.Where(x => (x.i.UpdatedAt ?? x.i.CreatedAt) >= d);
             var rows = await items.OrderByDescending(x => x.i.UpdatedAt ?? x.i.CreatedAt).Take(take * 3).ToListAsync(ct);

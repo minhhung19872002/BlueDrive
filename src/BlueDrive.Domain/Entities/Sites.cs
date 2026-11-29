@@ -141,3 +141,10 @@ public class SiteFollow : TenantEntity
     public FollowTargetKind TargetKind { get; set; }
     public Guid TargetId { get; set; }
 }
+
+/// <summary>Who may associate sites with a hub (spec 6.7.1, site.hub_permissions); none = anyone who can read the hub.</summary>
+public class HubPermission
+{
+    public Guid HubSiteId { get; set; }
+    public Guid PrincipalId { get; set; }
+}

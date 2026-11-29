@@ -60,6 +60,12 @@ export default function SiteChrome({ site, children, selected }: Props) {
 
   return (
     <SiteThemeScope palette={site.theme.palette} dark={site.theme.isDark} rtl={rtl}>
+      {site.hub && (
+        <nav className="bs-hub-bar" aria-label={t('hubs.bar', { hub: site.hub.title })}>
+          <Link to={`/sites/${site.hub.alias}`} className="bs-hub-title">{site.hub.title}</Link>
+          {site.hub.navigation.length > 0 && <SiteNavMenu site={site} nodes={site.hub.navigation} orientation="horizontal" menuStyle="cascading" selected={undefined} />}
+        </nav>
+      )}
       <header className={`bs-header bs-header-${header.layout} ${bgClass}`} style={bgStyle}>
         <div className="bs-header-row">
           <Link to={`/sites/${site.alias}`} className="bs-logo" aria-label={site.title}>

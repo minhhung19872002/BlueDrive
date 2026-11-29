@@ -251,3 +251,15 @@ Không dùng gói trả phí/"Pro" nào của TipTap.
 - **Số liệu nhanh**: đếm chính xác (không chặn 5.000) trên cùng câu SQL đã cắt quyền của danh sách, kèm đếm theo giá trị một cột.
 - **Khối mới** (13): Tin tức, Nội dung nổi bật, Sự kiện, Liên kết nhanh, Liên kết, Site, Hoạt động site, Lưu để đọc sau, Đếm ngược, Đồng hồ thế giới,
   Người, Sơ đồ tổ chức, Số liệu nhanh — lược đồ ở `WebPartRegistry`, dữ liệu luôn lấy từ API đã cắt quyền (nội dung trang chỉ lưu tham số).
+
+## 16. Quyết định Phase 5 (hub, trang chủ tổ chức, điều hướng toàn cục)
+
+- **Gắn hub** dùng `site.sites.hub_id` (một hub mỗi site); bảng `site.hub_permissions` (hub, principal) — rỗng = ai mở được hub cũng gắn được.
+  Đăng ký/huỷ hub: chỉ quản trị viên site (`site.admin`), tối đa 2.000 hub/tổ chức; huỷ thì gỡ mọi site và hub con, xoá điều hướng hub.
+- **Hub lồng**: hub gắn vào hub khác; chặn vòng và quá 3 cấp (tính cả cấp hub con bên dưới). Tin/nội dung nổi bật "từ hub" lấy hub + site + hub con.
+- **Điều hướng hub** là `NavigationArea.Hub` trên site hub, sửa bằng trình sửa điều hướng chung; hiện ở thanh trên mọi site của hub (cắt đối tượng).
+  **Chủ đề**: site gắn hub dùng chủ đề của hub (như SharePoint).
+- **Site trang chủ**: một site truyền thông mỗi tổ chức (chỉ mục duy nhất `is_home_site`), đặt nó thì bỏ site cũ và bật cờ tin tức tổ chức.
+  **Điều hướng toàn cục** = `NavigationArea.Global` trên site trang chủ; `GET /global-navigation` cắt theo đối tượng, địa chỉ site trang chủ chỉ trả
+  cho người mở được nó; nút ở thanh đầu BlueDrive (người có giấy phép BlueSite).
+- **Trang bắt đầu** `/sites`: site hay vào/theo dõi/mọi site, tin cho tôi, tệp gần đây, tạo site; **thư mục site** = "mọi site" lọc hub và loại.

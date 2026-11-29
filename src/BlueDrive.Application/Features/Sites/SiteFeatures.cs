@@ -28,7 +28,7 @@ public sealed record GetSiteQuery(Guid Id) : IRequest<SiteDto>;
 public sealed record GetSiteByAliasQuery(string Alias) : IRequest<SiteLookupDto>;
 
 /// <param name="Kind">all (every site I can open), followed, frequent (visited lately), member (I am in its groups).</param>
-public sealed record ListMySitesQuery(string Kind = "all", string? Query = null, int Take = 100) : IRequest<IReadOnlyList<SiteCardDto>>;
+public sealed record ListMySitesQuery(string Kind = "all", string? Query = null, int Take = 100, Guid? HubId = null, SiteType? Type = null) : IRequest<IReadOnlyList<SiteCardDto>>;
 
 public sealed record UpdateSiteInfoCommand(Guid Id, string Title, string? Description, SitePrivacy Privacy, Guid? ClassificationLabelId) : IRequest<Unit>;
 
@@ -104,8 +104,11 @@ public sealed class SiteHandlers(IAppDbContext db, SiteAccess access, AccessFilt
     {
         var uid = access.UserId;
         var rights = await access.SiteRightsAsync(site, ct);
-        var theme = await ThemeAsync(site.ThemeId, ct);
         var viewer = await filter.ForAsync(uid, ct);
+        var hub = await HubHandlers.HubOfAsync(db, site, viewer.Principals, ct);
+        // Sites of a hub take the hub's theme (spec 6.7.1, like SharePoint).
+        var hubTheme = hub is not null && hub.Id != site.Id ? await db.Sites.AsNoTracking().Where(s => s.Id == hub.Id).Select(s => s.ThemeId).FirstOrDefaultAsync(ct) : null;
+        var theme = await ThemeAsync(hubTheme ?? site.ThemeId, ct);
         var following = await db.SiteFollows.AnyAsync(f => f.UserId == uid && f.TargetKind == FollowTargetKind.Site && f.TargetId == site.Id && f.DeletedAt == null, ct);
         var header = SiteJson.Read<SiteHeader>(site.Header);
         var footer = SiteJson.Read<SiteFooter>(site.Footer);
@@ -120,7 +123,7 @@ public sealed class SiteHandlers(IAppDbContext db, SiteAccess access, AccessFilt
             await SiteNavigation.ReadAsync(db, site.Id, NavigationArea.Site, viewer.Principals, ct),
             site.Type == SiteType.Communication ? await SiteNavigation.ReadAsync(db, site.Id, NavigationArea.Footer, viewer.Principals, ct) : [],
             site.PagesLibraryId, site.AssetsLibraryId, await ImageUrlAsync(site.LogoFileId, ct), await ImageUrlAsync(header.Background.ImageFileId, ct),
-            await ImageUrlAsync(footer.LogoFileId, ct));
+            await ImageUrlAsync(footer.LogoFileId, ct), hub);
     }
 
     /// <summary>A short-lived address of a site image, for who may open it.</summary>
@@ -159,6 +162,9 @@ public sealed class SiteHandlers(IAppDbContext db, SiteAccess access, AccessFilt
             var groups = db.SpaceGroups.Where(g => viewer.Principals.Contains(g.Id)).Select(g => g.RootId);
             sites = sites.Where(s => groups.Contains(s.SpaceId));
         }
+        // Site directory filters (spec 6.7.5): a hub (its sites and the hub) and the site type.
+        if (q.HubId is { } hubFilter) sites = sites.Where(s => s.HubId == hubFilter || s.Id == hubFilter);
+        if (q.Type is { } typeFilter) sites = sites.Where(s => s.Type == typeFilter);
         var rows = await sites.Join(db.Workspaces, s => s.SpaceId, w => w.Id, (s, w) => new { s, w.Name, w.Description, w.Status })
             .Where(x => x.Status != SpaceStatus.Deleted)
             .Where(x => q.Query == null || DbFn.Unaccent(x.Name.ToLower()).Contains(DbFn.Unaccent(q.Query.ToLower())) || x.s.UrlAlias.Contains(q.Query.ToLower()))
@@ -274,7 +280,8 @@ public sealed class SiteHandlers(IAppDbContext db, SiteAccess access, AccessFilt
     {
         var (site, _) = await access.LoadAsync(cmd.Id, ct);
         await access.DemandWriteAsync(site, AccessRight.ManageSiteDesign, "Bạn không có quyền sửa điều hướng của site.", ct);
-        if (cmd.Area is not (NavigationArea.Site or NavigationArea.Footer)) throw new AppException("Chỉ sửa được điều hướng và chân trang của site ở đây.");
+        if (cmd.Area == NavigationArea.Hub && !site.IsHub) throw new AppException("Chỉ hub có điều hướng hub.");
+        if (cmd.Area is not (NavigationArea.Site or NavigationArea.Footer or NavigationArea.Hub)) throw new AppException("Chỉ sửa được điều hướng, chân trang và điều hướng hub của site ở đây.");
         if (cmd.Area == NavigationArea.Footer && site.Type != SiteType.Communication) throw new AppException("Chỉ site truyền thông có chân trang.");
         var count = await SiteNavigation.SaveAsync(db, site, cmd.Area, cmd.Nodes, ct);
         await audit.LogAsync(new AuditEntry(AuditAction.ConfigChange, ResourceType.Site, site.Id, site.UrlAlias, site.SpaceId, new { navigation = cmd.Area, links = count }), ct);

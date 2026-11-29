@@ -14,6 +14,7 @@ import FileExplorer from '@/features/drive/explorer/FileExplorer'
 import { useFolderSearchParam } from '@/features/drive/useFolderSearchParam'
 import { useOfficeNewExtensions } from '@/features/office/useOfficeNewMenu'
 import NavigationEditor from '@/features/sites/settings/NavigationEditor'
+import SiteHubTab from '@/features/sites/settings/SiteHubTab'
 import { SiteDangerTab, SiteInfoTab, SiteLookTab, SiteRegionalTab, SiteTemplateTab } from '@/features/sites/settings/SiteSettingsTabs'
 import SiteChrome from '@/features/sites/SiteChrome'
 import PageScreen from '@/features/pages/PageScreen'
@@ -141,6 +142,7 @@ function SiteSettings({ site }: { site: Site }) {
       { key: 'regional', label: t('sites.settings.regional'), children: <SiteRegionalTab site={site} /> },
       { key: 'approval', label: t('pages.flow.title'), children: <ApprovalFlowEditor site={site} /> },
       ...(site.rights.administer ? [{ key: 'news', label: t('news.orgNewsTab'), children: <OrgNewsTab site={site} /> }] : []),
+      ...(site.rights.manage || site.rights.administer || (site.isHub && site.rights.design) ? [{ key: 'hub', label: t('hubs.tab'), children: <SiteHubTab site={site} /> }] : []),
       { key: 'templates', label: t('sites.settings.templates'), children: <SiteTemplateTab site={site} /> },
       ...(site.rights.manage
         ? [

@@ -32,8 +32,9 @@ public class SitesController : ApiControllerBase
 {
     /// <summary>Sites I can open: all, followed, frequent (visited lately), member.</summary>
     [HttpGet]
-    public Task<IReadOnlyList<SiteCardDto>> List([FromQuery] string kind = "all", [FromQuery] string? query = null, [FromQuery] int take = 100) =>
-        Mediator.Send(new ListMySitesQuery(kind, query, take));
+    public Task<IReadOnlyList<SiteCardDto>> List([FromQuery] string kind = "all", [FromQuery] string? query = null, [FromQuery] int take = 100,
+        [FromQuery] Guid? hubId = null, [FromQuery] SiteType? type = null) =>
+        Mediator.Send(new ListMySitesQuery(kind, query, take, hubId, type));
 
     /// <summary>Creates a site — or, when the policy asks for an approval, a request for one.</summary>
     [HttpPost]
