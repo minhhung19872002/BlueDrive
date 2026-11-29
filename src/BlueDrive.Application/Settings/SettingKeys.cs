@@ -54,6 +54,25 @@ public static class SettingKeys
     public const string GuestAllowedDomains = "guest.allowed_domains";
     public const string GuestBlockedDomains = "guest.blocked_domains";
     public const string GuestInactiveDays = "guest.inactive_days";
+    // BlueSite (PROMPT_BlueSite_ClaudeCode.md): licence, site creation policy, content rules. Read through one place each.
+    /// <summary>Spec 0.3: BlueSite is licensed for the organisation (until BlueID's "lic" claim replaces it).</summary>
+    public const string SitesEnabled = "bluesite.enabled";
+    /// <summary>Names of the user groups licensed for BlueSite (empty = every internal user of the organisation).</summary>
+    public const string SitesLicensedGroups = "bluesite.licensed_groups";
+    /// <summary>Who creates sites: "everyone" (self-service), "approval" (a request an administrator approves), "admins".</summary>
+    public const string SitesCreation = "bluesite.site_creation";
+    /// <summary>Default site template code offered first.</summary>
+    public const string SitesDefaultTemplate = "bluesite.default_template";
+    /// <summary>Default storage of a new site (GB).</summary>
+    public const string SitesDefaultQuotaGb = "bluesite.default_quota_gb";
+    /// <summary>Default time zone of new sites (IANA name).</summary>
+    public const string SitesDefaultTimeZone = "bluesite.default_time_zone";
+    /// <summary>Hosts the Embed web part may frame (https only; sub-domains included).</summary>
+    public const string SitesEmbedHosts = "bluesite.embed_hosts";
+    /// <summary>Comments on pages and news, for the whole organisation (each page can still turn them off).</summary>
+    public const string SitesPageComments = "bluesite.page_comments";
+    /// <summary>Analytics keep who viewed a page (off = counts only, spec 6.9).</summary>
+    public const string SitesTrackViewers = "bluesite.track_viewers";
 
     public static readonly string[] DefaultAllowedExtensions =
     [
@@ -117,8 +136,21 @@ public static class SettingKeys
         new(SyncViewOnlyAsLink, true, "Đồng bộ máy tính", "Tư liệu chỉ có quyền Xem hiện dạng liên kết \"Mở trên web\" (tắt = ẩn)", "boolean"),
         new(SyncDeviceRefreshDays, 90, "Đồng bộ máy tính", "Thời hạn đăng nhập của thiết bị (ngày)", "number"),
         new(SyncJournalRetentionDays, 90, "Đồng bộ máy tính", "Giữ nhật ký thay đổi đồng bộ (ngày)", "number"),
+        new(SitesEnabled, false, "BlueSite", "Bật BlueSite cho tổ chức (site, trang, tin tức, danh sách)", "boolean"),
+        new(SitesLicensedGroups, Array.Empty<string>(), "BlueSite", "Chỉ các nhóm người dùng có giấy phép BlueSite (tên nhóm; để trống = mọi người dùng nội bộ)", "tags"),
+        new(SitesCreation, "everyone", "BlueSite", "Ai được tạo site: everyone (tự tạo), approval (gửi yêu cầu, quản trị duyệt), admins (chỉ quản trị)", "site_creation"),
+        new(SitesDefaultTemplate, "team-project", "BlueSite", "Mẫu site mặc định (mã mẫu)", "text"),
+        new(SitesDefaultQuotaGb, 50, "BlueSite", "Dung lượng mặc định của site mới (GB)", "number"),
+        new(SitesDefaultTimeZone, "Asia/Ho_Chi_Minh", "BlueSite", "Múi giờ mặc định của site mới (tên IANA)", "text"),
+        new(SitesEmbedHosts, new[] { "youtube.com", "youtube-nocookie.com", "player.vimeo.com", "www.google.com", "docs.google.com", "forms.office.com", "app.powerbi.com", "www.openstreetmap.org" },
+            "BlueSite", "Miền được nhúng vào trang (khối Nhúng, chỉ https, gồm miền con)", "tags"),
+        new(SitesPageComments, true, "BlueSite", "Cho phép bình luận trên trang và tin tức", "boolean"),
+        new(SitesTrackViewers, true, "BlueSite", "Phân tích trang ghi tên người xem (tắt = chỉ đếm lượt xem)", "boolean"),
         new(SyncPollSeconds, 30, "Đồng bộ máy tính", "Chu kỳ hỏi thay đổi khi không có kết nối thời gian thực (giây)", "number"),
     ];
 
     public static Definition? Find(string key) => All.FirstOrDefault(d => d.Key == key);
+
+    /// <summary>The documented default of a setting (what is used while nobody changed it).</summary>
+    public static T DefaultOf<T>(string key) => (T)Find(key)!.Default;
 }

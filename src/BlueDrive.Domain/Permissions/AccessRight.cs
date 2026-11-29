@@ -55,6 +55,20 @@ public enum AccessRight : long
     /// <summary>Thành viên, cài đặt, quota, thùng rác tầng 2 của Space.</summary>
     ManageSpace = 1L << 38,
     ManageRetention = 1L << 39,
+
+    // BlueSite (docs/00-quyet-dinh-ky-thuat-bluesite.md, section 8)
+    /// <summary>Tạo, sửa, xuất bản trang và tin, thêm khối nội dung.</summary>
+    AddAndCustomizePages = 1L << 40,
+    /// <summary>Điều hướng, chủ đề, đầu / chân trang, logo của site.</summary>
+    ManageSiteDesign = 1L << 41,
+    /// <summary>Tạo, xóa danh sách; cột, dạng xem, quy tắc, biểu mẫu.</summary>
+    ManageLists = 1L << 42,
+    /// <summary>Đăng ký hub, gắn site vào hub, điều hướng hub.</summary>
+    ManageHub = 1L << 43,
+    /// <summary>Duyệt trang trong luồng duyệt trang.</summary>
+    ApprovePages = 1L << 44,
+    /// <summary>Xem phân tích trang và site.</summary>
+    ViewPageAnalytics = 1L << 45,
 }
 
 public static class AccessRights
@@ -66,13 +80,16 @@ public static class AccessRights
         | AccessRight.AddItems | AccessRight.EditItems | AccessRight.EditOwnItemsOnly | AccessRight.DeleteItems | AccessRight.RenameMove
         | AccessRight.CreateFolders | AccessRight.Comment | AccessRight.CheckOutOverride | AccessRight.RestoreVersions
         | AccessRight.ShareInternal | AccessRight.ShareExternal | AccessRight.CreateLinks | AccessRight.ManagePermissions | AccessRight.ApproveItems
-        | AccessRight.ManageLibrarySettings | AccessRight.ManageSpace | AccessRight.ManageRetention;
+        | AccessRight.ManageLibrarySettings | AccessRight.ManageSpace | AccessRight.ManageRetention
+        | AccessRight.AddAndCustomizePages | AccessRight.ManageSiteDesign | AccessRight.ManageLists | AccessRight.ManageHub | AccessRight.ApprovePages
+        | AccessRight.ViewPageAnalytics;
 
     /// <summary>Rights that change content, structure or access (taken away by a locked Space, a legal hold…).</summary>
     public const AccessRight Writes =
         AccessRight.AddItems | AccessRight.EditItems | AccessRight.EditOwnItemsOnly | AccessRight.DeleteItems | AccessRight.RenameMove
         | AccessRight.CreateFolders | AccessRight.CheckOutOverride | AccessRight.RestoreVersions | AccessRight.ManagePermissions
-        | AccessRight.ApproveItems | AccessRight.ManageLibrarySettings | AccessRight.ManageSpace | AccessRight.ManageRetention;
+        | AccessRight.ApproveItems | AccessRight.ManageLibrarySettings | AccessRight.ManageSpace | AccessRight.ManageRetention
+        | AccessRight.AddAndCustomizePages | AccessRight.ManageSiteDesign | AccessRight.ManageLists | AccessRight.ManageHub | AccessRight.ApprovePages;
 
     public const AccessRight Read =
         AccessRight.ViewItems | AccessRight.OpenItems | AccessRight.Download | AccessRight.Print | AccessRight.CopyContent | AccessRight.ViewVersions;
@@ -107,6 +124,12 @@ public static class AccessRights
         [AccessRight.ManageLibrarySettings] = "Cài đặt thư viện (cột, dạng xem, phiên bản, phê duyệt)",
         [AccessRight.ManageSpace] = "Quản lý Space (thành viên, cài đặt, quota, thùng rác tầng 2)",
         [AccessRight.ManageRetention] = "Quản lý lưu giữ",
+        [AccessRight.AddAndCustomizePages] = "Tạo, sửa, xuất bản trang và tin",
+        [AccessRight.ManageSiteDesign] = "Thiết kế site (điều hướng, chủ đề, đầu và chân trang)",
+        [AccessRight.ManageLists] = "Quản lý danh sách (tạo, xóa, cột, dạng xem, quy tắc)",
+        [AccessRight.ManageHub] = "Quản lý hub (đăng ký, gắn site, điều hướng hub)",
+        [AccessRight.ApprovePages] = "Duyệt trang",
+        [AccessRight.ViewPageAnalytics] = "Xem phân tích trang và site",
     };
 }
 
@@ -121,6 +144,11 @@ public static class SystemLevels
     public static readonly Guid Viewer = new("0193f000-0000-7000-8000-000000000006");
     public static readonly Guid ViewOnly = new("0193f000-0000-7000-8000-000000000007");
     public static readonly Guid Approver = new("0193f000-0000-7000-8000-000000000008");
+    /// <summary>BlueSite: SharePoint "Manage Hierarchy" (sites, pages, lists, documents, permissions — not the Space itself).</summary>
+    public static readonly Guid HierarchyManager = new("0193f000-0000-7000-8000-000000000009");
+
+    /// <summary>What a site designer adds to editing (pages, lists, design): SharePoint "Design" over "Edit".</summary>
+    private const AccessRight SiteContent = AccessRight.AddAndCustomizePages | AccessRight.ManageLists | AccessRight.ViewPageAnalytics;
 
     public sealed record Level(Guid Id, string Code, string Name, string Description, AccessRight Permissions, int SortOrder);
 
@@ -129,11 +157,11 @@ public static class SystemLevels
         new(Owner, "owner", "Chủ sở hữu / Quản lý", "Toàn quyền.", AccessRights.All, 10),
         new(ContentManager, "content_manager", "Quản lý nội dung",
             "Mọi quyền trừ quản lý Space và lưu giữ; quản lý quyền của thư mục, tệp.",
-            AccessRights.All & ~(AccessRight.ManageSpace | AccessRight.ManageRetention), 20),
+            AccessRights.All & ~(AccessRight.ManageSpace | AccessRight.ManageRetention | AccessRight.ManageHub), 20),
         new(Editor, "editor", "Chỉnh sửa",
             "Xem đầy đủ, thêm, sửa, xóa, đổi tên, di chuyển, tạo thư mục, bình luận, khôi phục phiên bản, chia sẻ nội bộ.",
             AccessRights.Read | AccessRight.ViewDrafts | AccessRight.AddItems | AccessRight.EditItems | AccessRight.DeleteItems | AccessRight.RenameMove
-            | AccessRight.CreateFolders | AccessRight.Comment | AccessRight.RestoreVersions | AccessRight.ShareInternal, 30),
+            | AccessRight.CreateFolders | AccessRight.Comment | AccessRight.RestoreVersions | AccessRight.ShareInternal | SiteContent, 30),
         new(Contributor, "contributor", "Đóng góp", "Xem, thêm mới, chỉ sửa và xóa tệp do mình tạo, bình luận.",
             AccessRights.Read | AccessRight.AddItems | AccessRight.EditOwnItemsOnly | AccessRight.Comment, 40),
         new(Commenter, "commenter", "Bình luận", "Xem, tải xuống và bình luận.", AccessRights.Read | AccessRight.Comment, 50),
@@ -141,7 +169,12 @@ public static class SystemLevels
         new(ViewOnly, "view_only", "Chỉ xem (không tải)",
             "Chỉ xem trong trình xem có hình mờ; không tải xuống, không in, không sao chép, không đồng bộ xuống máy.",
             AccessRight.ViewItems | AccessRight.OpenItems, 70),
-        new(Approver, "approver", "Duyệt nội dung", "Chỉ xem, thấy bản chưa duyệt và phê duyệt.",
-            AccessRights.Read | AccessRight.ViewDrafts | AccessRight.ApproveItems, 80),
+        new(Approver, "approver", "Duyệt nội dung", "Chỉ xem, thấy bản chưa duyệt và phê duyệt (tệp và trang).",
+            AccessRights.Read | AccessRight.ViewDrafts | AccessRight.ApproveItems | AccessRight.ApprovePages, 80),
+        new(HierarchyManager, "hierarchy_manager", "Quản lý cấu trúc",
+            "Như Chỉnh sửa, thêm quản lý quyền, thiết kế site, xem hoạt động; không quản lý Space, lưu giữ, hub.",
+            AccessRights.Read | AccessRight.ViewDrafts | AccessRight.ViewActivity | AccessRight.AddItems | AccessRight.EditItems | AccessRight.DeleteItems
+            | AccessRight.RenameMove | AccessRight.CreateFolders | AccessRight.Comment | AccessRight.RestoreVersions | AccessRight.ShareInternal
+            | AccessRight.ManagePermissions | AccessRight.ManageSiteDesign | SiteContent, 90),
     ];
 }

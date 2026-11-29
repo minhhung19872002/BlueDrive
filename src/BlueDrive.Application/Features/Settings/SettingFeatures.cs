@@ -91,6 +91,8 @@ public sealed class UpdateSettingsHandler(IAppDbContext db, ISettingsService set
         "text" when v.ValueKind != JsonValueKind.String => "Giá trị phải là chuỗi.",
         "external" when v.ValueKind != JsonValueKind.String || v.GetString() is not ("off" or "existing_guests" or "new_and_existing_guests" or "anyone")
             => "Mức chia sẻ ra ngoài không hợp lệ.",
+        "site_creation" when v.ValueKind != JsonValueKind.String || v.GetString() is not ("everyone" or "approval" or "admins")
+            => "Chính sách tạo site phải là everyone, approval hoặc admins.",
         _ => null,
     };
 }

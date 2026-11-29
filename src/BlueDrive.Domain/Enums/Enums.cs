@@ -15,7 +15,7 @@ public enum ApprovalStatus { Draft, Pending, Approved, Rejected }
 /// <summary>Skipped: no scanner configured. TooLarge: above the scanner stream limit. Failed: the scanner kept failing (retries exhausted).</summary>
 public enum ScanStatus { Pending, Scanning, Clean, Infected, Skipped, TooLarge, Failed }
 
-public enum ResourceType { Workspace, Folder, File }
+public enum ResourceType { Workspace, Folder, File, Site, Page, List, ListItem }
 
 public enum PrincipalType { User, Group, Organization, Role }
 

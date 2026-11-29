@@ -3,6 +3,7 @@ import { App, Button, Card, Empty, Input, Result, Segmented, Select, Space, Tabl
 import { ClearOutlined, DeleteOutlined, UndoOutlined } from '@ant-design/icons'
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
+import { useSearchParams } from 'react-router-dom'
 import { emptyTrash, listMyTrash, listTrash, purgeItems, restoreItems } from '@/api/drive'
 import { qk } from '@/api/queryKeys'
 import PageHeader from '@/components/PageHeader'
@@ -29,7 +30,9 @@ export default function TrashPage() {
   const can = useCan()
   const personalId = useAuthStore((s) => s.user?.personalWorkspaceId ?? null)
   const workspaces = useMyWorkspaces()
-  const [view, setView] = useState<string>(MINE)
+  // ?workspace=<id> opens a Space's trash directly (BlueSite "Nội dung site" → Thùng rác).
+  const [search] = useSearchParams()
+  const [view, setView] = useState<string>(search.get('workspace') ?? MINE)
   const mine = view === MINE
   const workspaceId = mine ? null : view
   const [selected, setSelected] = useState<string[]>([])

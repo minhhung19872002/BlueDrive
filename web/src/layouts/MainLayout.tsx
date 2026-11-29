@@ -30,6 +30,7 @@ import {
   MenuUnfoldOutlined,
   PlusOutlined,
   TeamOutlined,
+  TranslationOutlined,
   UploadOutlined,
   UserOutlined,
 } from '@ant-design/icons'
@@ -42,6 +43,8 @@ import AnnouncementBanner from '@/features/ops/AnnouncementBanner'
 import PageLoading from '@/components/PageLoading'
 import StorageUsage from '@/components/StorageUsage'
 import { useMyWorkspaces } from '@/features/drive/hooks'
+import { useEntitlements } from '@/features/sites/hooks'
+import { rememberLanguage, type AppLanguage } from '@/i18n'
 import DriveGlobalHost from '@/features/drive/upload/DriveGlobalHost'
 import { useOfficeHeaderMenu } from '@/features/office/useOfficeNewMenu'
 import { useUploadLauncher } from '@/features/drive/upload/useUploadLauncher'
@@ -92,7 +95,7 @@ function SiderContent({ collapsed, items, selectedKey, defaultOpenKeys, onNaviga
 }
 
 export default function MainLayout() {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const navigate = useNavigate()
   const { pathname } = useLocation()
   const screens = Grid.useBreakpoint()
@@ -108,6 +111,7 @@ export default function MainLayout() {
   const appName = branding.data?.appName || t('common.appName')
 
   const workspaces = useMyWorkspaces()
+  const entitlements = useEntitlements()
   const { pickAndUpload, createFolder } = useUploadLauncher()
   const officeMenu = useOfficeHeaderMenu()
 
@@ -122,6 +126,7 @@ export default function MainLayout() {
     const items: NonNullable<MenuProps['items']> = mainNav
       .filter((n) => !n.perm || permissions.includes(n.perm))
       .filter((n) => !user?.isGuest || GUEST_NAV.includes(n.path))
+      .filter((n) => n.path !== '/sites' || entitlements.data?.sites === true)
       .map((n) =>
         n.path === '/workspaces'
           ? {
@@ -145,7 +150,7 @@ export default function MainLayout() {
       items.push({ key: ADMIN_MENU_KEY, icon: <AdminGroupIcon />, label: t('menu.admin'), children: adminItems })
     }
     return items
-  }, [t, user, workspaces.data])
+  }, [t, user, workspaces.data, entitlements.data])
 
   const workspaceMatch = /^\/workspaces\/[^/]+/.exec(pathname)?.[0]
   const selectedKey = workspaceMatch ?? matchNavPath(pathname)
@@ -211,12 +216,25 @@ export default function MainLayout() {
       { key: '/desktop-app', icon: <DownloadOutlined />, label: t('header.desktopApp') },
       { key: '/support', icon: <CustomerServiceOutlined />, label: t('header.support') },
       { key: '/reports', icon: <FileDoneOutlined />, label: t('ops.menu.reports') },
+      {
+        key: 'language',
+        icon: <TranslationOutlined />,
+        label: t('header.language'),
+        children: [
+          { key: 'lang:en', label: 'English' },
+          { key: 'lang:vi', label: 'Tiếng Việt' },
+        ],
+      },
       { type: 'divider' },
       { key: 'logout', icon: <LogoutOutlined />, label: t('header.logout'), danger: true },
     ],
     onClick: ({ key }) => {
       if (key === 'logout') void logout()
-      else navigate(key)
+      else if (key.startsWith('lang:')) {
+        const lang = key.slice(5) as AppLanguage
+        rememberLanguage(lang)
+        void i18n.changeLanguage(lang)
+      } else navigate(key)
     },
   }
 

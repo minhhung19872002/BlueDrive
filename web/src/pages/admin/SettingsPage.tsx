@@ -58,6 +58,17 @@ function SettingInput({ setting, disabled, id, value, checked, onChange }: Setti
       return <Input id={id} value={value as string | undefined} onChange={onChange} disabled={disabled} placeholder="0 2 * * *" style={{ maxWidth: 240 }} />
     case 'external':
       return <Select id={id} value={value as string | undefined} onChange={onChange} disabled={disabled} style={{ maxWidth: 320 }} options={EXTERNAL_LEVELS.map((l) => ({ value: l, label: t(`externalSharing.${l}`) }))} />
+    case 'site_creation':
+      return (
+        <Select
+          id={id}
+          value={value as string | undefined}
+          onChange={onChange}
+          disabled={disabled}
+          style={{ maxWidth: 320 }}
+          options={['everyone', 'approval', 'admins'].map((l) => ({ value: l, label: t(`settings.siteCreation.${l}`) }))}
+        />
+      )
     default:
       return <Input id={id} value={value as string | undefined} onChange={onChange} disabled={disabled} maxLength={1000} />
   }

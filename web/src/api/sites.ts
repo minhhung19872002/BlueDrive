@@ -1,0 +1,380 @@
+import { api } from './client'
+import { cleanParams } from './http'
+
+export type SiteType = 'team' | 'communication'
+export type SitePrivacy = 'public' | 'private'
+export type SiteLockState = 'none' | 'read_only' | 'no_access'
+export type NavigationArea = 'site' | 'footer' | 'hub' | 'global'
+export type NavigationTargetKind = 'url' | 'site' | 'page' | 'list' | 'library' | 'label'
+export type HeaderLayout = 'minimal' | 'compact' | 'standard' | 'extended'
+
+export interface SiteEntitlements {
+  sites: boolean
+  siteCreation: 'everyone' | 'approval' | 'admins'
+  canCreateSites: boolean
+  canAdministerSites: boolean
+}
+
+export interface ThemePalette {
+  primary: string
+  onPrimary: string
+  accent: string
+  background: string
+  text: string
+  soft: string
+  neutral: string
+  link: string
+}
+
+export interface SiteTheme {
+  id: string
+  name: string
+  palette: ThemePalette
+  isDark: boolean
+  hidden: boolean
+  isBuiltIn: boolean
+}
+
+export interface HeaderBackground {
+  kind: 'none' | 'theme' | 'image'
+  themeColor: 'neutral' | 'soft' | 'strong' | 'primary'
+  imageFileId?: string | null
+  overlay: number
+  focalX: number
+  focalY: number
+}
+
+export interface SiteHeader {
+  layout: HeaderLayout
+  background: HeaderBackground
+  hideTitle: boolean
+  navigation: { orientation: 'horizontal' | 'vertical'; style: 'cascading' | 'mega'; hidden: boolean }
+}
+
+export interface SiteFooter {
+  enabled: boolean
+  layout: 'simple' | 'extended'
+  displayName?: string | null
+  logoFileId?: string | null
+}
+
+export interface SiteRegional {
+  timeZone: string
+  locale: string
+  firstDayOfWeek: number
+  workDays: number[]
+  workStart: string
+  workEnd: string
+  time24: boolean
+}
+
+export interface SiteLanguages {
+  default: string
+  translations: string[]
+}
+
+export interface NavigationNode {
+  id: string
+  title: string
+  titleTranslations: Record<string, string>
+  url?: string | null
+  targetKind: NavigationTargetKind
+  targetId?: string | null
+  openInNewTab: boolean
+  audiences: string[]
+  children: NavigationNode[]
+}
+
+export interface NavigationNodeInput {
+  title: string
+  titleTranslations?: Record<string, string>
+  url?: string | null
+  targetKind: NavigationTargetKind
+  targetId?: string | null
+  openInNewTab: boolean
+  audiences?: string[]
+  children?: NavigationNodeInput[]
+}
+
+export interface SiteRights {
+  manage: boolean
+  design: boolean
+  editPages: boolean
+  manageLists: boolean
+  viewAnalytics: boolean
+  managePermissions: boolean
+  administer: boolean
+}
+
+export interface Site {
+  id: string
+  spaceId: string
+  alias: string
+  title: string
+  description?: string | null
+  type: SiteType
+  privacy: SitePrivacy
+  status: 'active' | 'archived' | 'deleted'
+  lockState: SiteLockState
+  isHub: boolean
+  hubId?: string | null
+  isHomeSite: boolean
+  isOrgNewsSite: boolean
+  homePageId?: string | null
+  logoFileId?: string | null
+  theme: SiteTheme
+  header: SiteHeader
+  footer: SiteFooter
+  regional: SiteRegional
+  languages: SiteLanguages
+  classificationLabelId?: string | null
+  templateCode?: string | null
+  usedBytes: number
+  quotaBytes: number
+  createdAt: string
+  rights: SiteRights
+  following: boolean
+  navigation: NavigationNode[]
+  footerNavigation: NavigationNode[]
+  pagesLibraryId: string
+  assetsLibraryId?: string | null
+  logoUrl?: string | null
+  headerImageUrl?: string | null
+  footerLogoUrl?: string | null
+}
+
+export interface SiteCard {
+  id: string
+  alias: string
+  title: string
+  description?: string | null
+  type: SiteType
+  logoFileId?: string | null
+  themePalette: ThemePalette
+  isHub: boolean
+  hubId?: string | null
+  createdAt: string
+  lastVisitedAt?: string | null
+  following: boolean
+  logoUrl?: string | null
+}
+
+export interface SiteTemplate {
+  id: string
+  code: string
+  name: string
+  description: string
+  type?: SiteType | null
+  isBuiltIn: boolean
+  version: number
+  actions: unknown[]
+}
+
+export interface TemplateRunEntry {
+  verb: string
+  target?: string | null
+  outcome: 'done' | 'skipped' | 'failed'
+  message?: string | null
+}
+
+export interface TemplateRun {
+  id: string
+  templateId: string
+  templateName: string
+  version: number
+  status: 'running' | 'succeeded' | 'failed'
+  log: TemplateRunEntry[]
+  createdAt: string
+}
+
+export interface SiteLibrary {
+  id: string
+  name: string
+  isDefault: boolean
+  folderId?: string | null
+  itemCount: number
+  sizeBytes: number
+  modifiedAt?: string | null
+}
+
+export interface SiteContents {
+  libraries: SiteLibrary[]
+  pageCount: number
+  usedBytes: number
+  quotaBytes: number
+  pagesLibraryId: string
+  assetsLibraryId?: string | null
+}
+
+export interface CreateSiteRequest {
+  type: SiteType
+  title: string
+  alias: string
+  description?: string
+  privacy: SitePrivacy
+  templateCode?: string
+  language: string
+  timeZone?: string
+  classificationLabelId?: string | null
+  ownerIds?: string[]
+  memberIds?: string[]
+  reason?: string
+}
+
+export interface CreateSiteResult {
+  siteId?: string | null
+  alias?: string | null
+  requestId?: string | null
+}
+
+export interface SiteRequest {
+  id: string
+  requesterId: string
+  requesterName: string
+  type: SiteType
+  title: string
+  alias: string
+  description?: string | null
+  reason?: string | null
+  privacy: SitePrivacy
+  templateCode?: string | null
+  language: string
+  timeZone: string
+  status: 'pending' | 'approved' | 'rejected' | 'cancelled'
+  createdAt: string
+  decidedBy?: string | null
+  decidedAt?: string | null
+  decisionNote?: string | null
+  siteId?: string | null
+}
+
+export async function getEntitlements(): Promise<SiteEntitlements> {
+  const { data } = await api.get<SiteEntitlements>('/me/entitlements')
+  return data
+}
+
+export async function listSites(kind: 'all' | 'followed' | 'frequent' | 'member' = 'all', query?: string): Promise<SiteCard[]> {
+  const { data } = await api.get<SiteCard[]>('/sites', { params: cleanParams({ kind, query }) })
+  return data
+}
+
+export async function checkAlias(alias: string): Promise<{ alias: string; available: boolean; problem?: string | null }> {
+  const { data } = await api.get('/sites/alias-check', { params: { alias } })
+  return data
+}
+
+export async function createSite(body: CreateSiteRequest): Promise<CreateSiteResult> {
+  const { data } = await api.post<CreateSiteResult>('/sites', body)
+  return data
+}
+
+export async function getSiteByAlias(alias: string): Promise<{ site?: Site | null; redirectTo?: string | null }> {
+  const { data } = await api.get(`/sites/by-alias/${encodeURIComponent(alias)}`)
+  return data
+}
+
+export async function updateSiteInfo(id: string, body: { title: string; description?: string | null; privacy: SitePrivacy; classificationLabelId?: string | null }) {
+  await api.put(`/sites/${id}`, body)
+}
+
+export async function updateSiteLook(id: string, body: { themeId: string; logoFileId?: string | null; header: SiteHeader; footer: SiteFooter }) {
+  await api.put(`/sites/${id}/look`, body)
+}
+
+export async function updateSiteRegional(id: string, body: { regional: SiteRegional; languages: SiteLanguages }) {
+  await api.put(`/sites/${id}/regional`, body)
+}
+
+export async function getSiteNavigation(id: string, area: NavigationArea): Promise<NavigationNode[]> {
+  const { data } = await api.get<NavigationNode[]>(`/sites/${id}/navigation`, { params: { area } })
+  return data
+}
+
+export async function saveSiteNavigation(id: string, area: NavigationArea, nodes: NavigationNodeInput[]): Promise<number> {
+  const { data } = await api.put<number>(`/sites/${id}/navigation`, { area, nodes })
+  return data
+}
+
+export async function followSite(id: string, follow: boolean) {
+  if (follow) await api.post(`/sites/${id}/follow`)
+  else await api.delete(`/sites/${id}/follow`)
+}
+
+export async function getSiteContents(id: string): Promise<SiteContents> {
+  const { data } = await api.get<SiteContents>(`/sites/${id}/contents`)
+  return data
+}
+
+export async function applySiteTemplate(id: string, templateId: string): Promise<TemplateRun> {
+  const { data } = await api.post<TemplateRun>(`/sites/${id}/template`, { templateId })
+  return data
+}
+
+export async function listTemplateRuns(id: string): Promise<TemplateRun[]> {
+  const { data } = await api.get<TemplateRun[]>(`/sites/${id}/template-runs`)
+  return data
+}
+
+export async function changeSiteAddress(id: string, alias: string): Promise<string> {
+  const { data } = await api.post<string>(`/sites/${id}/address`, { alias })
+  return data
+}
+
+export async function setSiteLock(id: string, state: SiteLockState) {
+  await api.post(`/sites/${id}/lock`, { state })
+}
+
+export async function deleteSite(id: string) {
+  await api.delete(`/sites/${id}`)
+}
+
+export async function restoreSite(id: string) {
+  await api.post(`/sites/${id}/restore`)
+}
+
+export async function listSiteTemplates(type?: SiteType): Promise<SiteTemplate[]> {
+  const { data } = await api.get<SiteTemplate[]>('/sites/templates', { params: cleanParams({ type }) })
+  return data
+}
+
+export async function listThemes(includeHidden = false): Promise<SiteTheme[]> {
+  const { data } = await api.get<SiteTheme[]>('/sites/themes', { params: { includeHidden } })
+  return data
+}
+
+export async function saveTheme(id: string | null, body: { name: string; palette: ThemePalette; isDark: boolean; hidden: boolean }): Promise<string> {
+  const { data } = id ? await api.put<string>(`/sites/themes/${id}`, body) : await api.post<string>('/sites/themes', body)
+  return data
+}
+
+export async function deleteTheme(id: string) {
+  await api.delete(`/sites/themes/${id}`)
+}
+
+export async function listSiteRequests(pending: boolean): Promise<SiteRequest[]> {
+  const { data } = await api.get<SiteRequest[]>('/sites/requests', { params: { pending } })
+  return data
+}
+
+export async function decideSiteRequest(id: string, approve: boolean, note?: string): Promise<CreateSiteResult> {
+  const { data } = await api.post<CreateSiteResult>(`/sites/requests/${id}/decision`, { approve, note })
+  return data
+}
+
+export async function cancelSiteRequest(id: string) {
+  await api.delete(`/sites/requests/${id}`)
+}
+
+/** Query keys of BlueSite (prefix "sites"). */
+export const siteKeys = {
+  all: ['sites'] as const,
+  entitlements: ['sites', 'entitlements'] as const,
+  list: (kind: string, query?: string) => ['sites', 'list', kind, query ?? ''] as const,
+  byAlias: (alias: string) => ['sites', 'alias', alias] as const,
+  contents: (id: string) => ['sites', 'contents', id] as const,
+  navigation: (id: string, area: string) => ['sites', 'navigation', id, area] as const,
+  templates: (type?: string) => ['sites', 'templates', type ?? ''] as const,
+  templateRuns: (id: string) => ['sites', 'template-runs', id] as const,
+  themes: (all: boolean) => ['sites', 'themes', all] as const,
+  requests: (pending: boolean) => ['sites', 'requests', pending] as const,
+}

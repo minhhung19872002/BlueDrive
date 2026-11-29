@@ -1,0 +1,252 @@
+using System.Net;
+using System.Net.Http.Json;
+using System.Text.Json;
+using BlueDrive.IntegrationTests.Infrastructure;
+using FluentAssertions;
+
+namespace BlueDrive.IntegrationTests;
+
+/// <summary>BlueSite Phase 0–1 (PROMPT_BlueSite_ClaudeCode.md 6.1, Z4; docs/doi-chieu-sharepoint.md S-101 … S-116).</summary>
+[Collection(ApiCollection.Name)]
+public class SiteTests(ApiFactory factory)
+{
+    public static async Task EnableSitesAsync(ApiFactory factory, string creation = "everyone", string[]? licensedGroups = null)
+    {
+        var admin = await factory.AdminClientAsync();
+        (await admin.PutAsJsonAsync("/api/v1/settings", new Dictionary<string, object>
+        {
+            ["bluesite.enabled"] = true, ["bluesite.site_creation"] = creation, ["bluesite.licensed_groups"] = licensedGroups ?? [],
+        })).IsSuccessStatusCode.Should().BeTrue();
+    }
+
+    public static async Task<JsonElement> CreateSiteAsync(HttpClient c, string title, string? alias = null, string type = "team", string? template = null,
+        string language = "en", string privacy = "private")
+    {
+        alias ??= "s" + Guid.NewGuid().ToString("N")[..12];
+        var created = await (await c.PostAsJsonAsync("/api/v1/sites", new { type, title, alias, privacy, templateCode = template, language, timeZone = "Asia/Ho_Chi_Minh" })).ReadJsonAsync();
+        var lookup = await (await c.GetAsync($"/api/v1/sites/by-alias/{created.GetProperty("alias").GetString()}")).ReadJsonAsync();
+        return lookup.GetProperty("site");
+    }
+
+    [Fact]
+    public async Task Without_a_licence_BlueSite_is_invisible()
+    {
+        var admin = await factory.AdminClientAsync();
+        (await admin.PutAsJsonAsync("/api/v1/settings", new Dictionary<string, object> { ["bluesite.enabled"] = false })).IsSuccessStatusCode.Should().BeTrue();
+        var (user, _, _) = await factory.CreateUserClientAsync("bien_tap");
+        (await (await user.GetAsync("/api/v1/me/entitlements")).ReadJsonAsync()).GetProperty("sites").GetBoolean().Should().BeFalse();
+        // Every BlueSite endpoint answers 404 (the product does not show it exists), even where a permission would answer 403.
+        (await user.GetAsync("/api/v1/sites")).StatusCode.Should().Be(HttpStatusCode.NotFound);
+        (await user.PostAsJsonAsync("/api/v1/sites", new { type = "team", title = "X", alias = "x-site", privacy = "private" })).StatusCode.Should().Be(HttpStatusCode.NotFound);
+        (await user.GetAsync("/api/v1/sites/requests?pending=true")).StatusCode.Should().Be(HttpStatusCode.NotFound);
+        (await user.PostAsJsonAsync("/api/v1/sites/themes", new { name = "T" })).StatusCode.Should().Be(HttpStatusCode.NotFound);
+        // BlueDrive itself is unchanged.
+        (await user.GetAsync("/api/v1/workspaces")).StatusCode.Should().Be(HttpStatusCode.OK);
+
+        // Licensed groups: someone outside them still does not see it.
+        var groupName = "BlueSite " + Guid.NewGuid().ToString("N")[..6];
+        await (await admin.PostAsJsonAsync("/api/v1/user-groups", new { name = groupName, description = "" })).ReadJsonAsync();
+        await EnableSitesAsync(factory, licensedGroups: [groupName]);
+        (await user.GetAsync("/api/v1/sites")).StatusCode.Should().Be(HttpStatusCode.NotFound);
+        (await (await user.GetAsync("/api/v1/me/entitlements")).ReadJsonAsync()).GetProperty("sites").GetBoolean().Should().BeFalse();
+        await EnableSitesAsync(factory);
+        (await user.GetAsync("/api/v1/sites")).StatusCode.Should().Be(HttpStatusCode.OK);
+        (await (await user.GetAsync("/api/v1/me/entitlements")).ReadJsonAsync()).GetProperty("canCreateSites").GetBoolean().Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task A_site_from_a_template_runs_every_action_and_keeps_its_nodes()
+    {
+        await EnableSitesAsync(factory);
+        var (owner, _, _) = await factory.CreateUserClientAsync("bien_tap");
+        var (member, memberId, _) = await factory.CreateUserClientAsync("bien_tap");
+        var site = await CreateSiteAsync(owner, "Dự án Alpha", template: "team-project", language: "vi");
+        var siteId = site.GetProperty("id").GetGuid();
+        var spaceId = site.GetProperty("spaceId").GetGuid();
+        site.GetProperty("type").GetString().Should().Be("team");
+        site.GetProperty("templateCode").GetString().Should().Be("team-project");
+        site.GetProperty("theme").GetProperty("name").GetString().Should().Be("Teal");
+        site.GetProperty("rights").GetProperty("manage").GetBoolean().Should().BeTrue();
+        site.GetProperty("navigation").EnumerateArray().Select(n => n.GetProperty("title").GetString()).Should().Equal("Điều lệ dự án", "Tài liệu", "Biên bản họp");
+
+        var runs = (await (await owner.GetAsync($"/api/v1/sites/{siteId}/template-runs")).ReadJsonAsync()).EnumerateArray().ToList();
+        runs.Should().ContainSingle();
+        runs[0].GetProperty("status").GetString().Should().Be("succeeded");
+        runs[0].GetProperty("log").EnumerateArray().Select(e => e.GetProperty("outcome").GetString()).Should().OnlyContain(o => o == "done");
+
+        // Libraries: Documents, Site Assets, the template's "Biên bản họp" with its column; folders in Documents.
+        var contents = await (await owner.GetAsync($"/api/v1/sites/{siteId}/contents")).ReadJsonAsync();
+        var libraries = contents.GetProperty("libraries").EnumerateArray().Select(l => l.GetProperty("name").GetString()).ToList();
+        libraries.Should().Contain(["Tài sản site", "Biên bản họp"]);
+        var meeting = contents.GetProperty("libraries").EnumerateArray().First(l => l.GetProperty("name").GetString() == "Biên bản họp").GetProperty("id").GetGuid();
+        (await (await owner.GetAsync($"/api/v1/workspaces/{spaceId}/libraries/{meeting}/columns")).ReadJsonAsync()).EnumerateArray()
+            .Select(c => c.GetProperty("name").GetString()).Should().Contain("Ngày họp");
+        var top = await (await owner.GetAsync($"/api/v1/workspaces/{spaceId}/items")).ReadJsonAsync();
+        top.ToString().Should().Contain("Kế hoạch").And.Contain("Báo cáo tiến độ");
+
+        // Applying again skips what exists.
+        var again = await (await owner.PostAsJsonAsync($"/api/v1/sites/{siteId}/template", new { templateId = runs[0].GetProperty("templateId").GetGuid() })).ReadJsonAsync();
+        again.GetProperty("log").EnumerateArray().Where(e => e.GetProperty("verb").GetString() is "createLibrary" or "createFolder")
+            .Select(e => e.GetProperty("outcome").GetString()).Should().OnlyContain(o => o == "skipped");
+
+        // The "Trang của site" library is a node of the tree: a member change (projection) keeps it.
+        var pagesLibrary = site.GetProperty("pagesLibraryId").GetGuid();
+        (await owner.GetAsync($"/api/v1/items/{pagesLibrary}/effective-permissions")).StatusCode.Should().Be(HttpStatusCode.OK);
+        (await member.GetAsync($"/api/v1/sites/{siteId}")).StatusCode.Should().Be(HttpStatusCode.NotFound, "a private site is hidden from people outside it");
+        (await owner.PostAsJsonAsync($"/api/v1/workspaces/{spaceId}/members", new { userIds = new[] { memberId }, role = "editor" })).IsSuccessStatusCode.Should().BeTrue();
+        var rights = await (await member.GetAsync($"/api/v1/items/{pagesLibrary}/effective-permissions")).ReadJsonAsync();
+        rights.GetProperty("rights").EnumerateArray().Select(r => r.GetString()).Should().Contain("AddAndCustomizePages");
+        (await member.GetAsync($"/api/v1/sites/{siteId}")).StatusCode.Should().Be(HttpStatusCode.OK);
+    }
+
+    [Fact]
+    public async Task Addresses_are_checked_unique_even_when_asked_at_the_same_time()
+    {
+        await EnableSitesAsync(factory);
+        var clients = new List<HttpClient>();
+        for (var i = 0; i < 3; i++) clients.Add((await factory.CreateUserClientAsync("bien_tap")).Client);
+        (await (await clients[0].GetAsync("/api/v1/sites/alias-check?alias=Admin")).ReadJsonAsync()).GetProperty("available").GetBoolean().Should().BeFalse();
+        (await (await clients[0].GetAsync("/api/v1/sites/alias-check?alias=.bad")).ReadJsonAsync()).GetProperty("available").GetBoolean().Should().BeFalse();
+        var alias = "race-" + Guid.NewGuid().ToString("N")[..8];
+        (await (await clients[0].GetAsync($"/api/v1/sites/alias-check?alias={alias.ToUpperInvariant()}")).ReadJsonAsync()).GetProperty("available").GetBoolean().Should().BeTrue();
+        using var start = new SemaphoreSlim(0);
+        var tasks = clients.Select(async c =>
+        {
+            await start.WaitAsync();
+            return await c.PostAsJsonAsync("/api/v1/sites", new { type = "team", title = "Race", alias, privacy = "private" });
+        }).ToList();
+        start.Release(3);
+        var results = await Task.WhenAll(tasks);
+        results.Count(r => r.IsSuccessStatusCode).Should().Be(1);
+        results.Where(r => !r.IsSuccessStatusCode).Should().OnlyContain(r => r.StatusCode == HttpStatusCode.Conflict);
+        (await (await clients[0].GetAsync($"/api/v1/sites/alias-check?alias={alias}")).ReadJsonAsync()).GetProperty("available").GetBoolean().Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task Address_change_redirects_lock_and_trash_work_like_SharePoint()
+    {
+        await EnableSitesAsync(factory);
+        var admin = await factory.AdminClientAsync();
+        var (owner, _, _) = await factory.CreateUserClientAsync("bien_tap");
+        var site = await CreateSiteAsync(owner, "Truyền thông", type: "communication", template: "comm-internal");
+        var id = site.GetProperty("id").GetGuid();
+        var oldAlias = site.GetProperty("alias").GetString();
+        site.GetProperty("footer").GetProperty("enabled").GetBoolean().Should().BeTrue();
+        site.GetProperty("header").GetProperty("layout").GetString().Should().Be("extended");
+
+        // Only administrators change the address; the old one redirects.
+        (await owner.PostAsJsonAsync($"/api/v1/sites/{id}/address", new { alias = "x" + oldAlias })).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        var newAlias = "news-" + Guid.NewGuid().ToString("N")[..8];
+        (await admin.PostAsJsonAsync($"/api/v1/sites/{id}/address", new { alias = newAlias })).IsSuccessStatusCode.Should().BeTrue();
+        var moved = await (await owner.GetAsync($"/api/v1/sites/by-alias/{oldAlias}")).ReadJsonAsync();
+        moved.GetProperty("redirectTo").GetString().Should().Be(newAlias);
+        (await (await owner.GetAsync($"/api/v1/sites/alias-check?alias={oldAlias}")).ReadJsonAsync()).GetProperty("available").GetBoolean().Should().BeFalse("the old address keeps redirecting");
+
+        // Read only: reading works, writing answers 423; no access: nobody opens it.
+        (await admin.PostAsJsonAsync($"/api/v1/sites/{id}/lock", new { state = "read_only" })).IsSuccessStatusCode.Should().BeTrue();
+        var ro = (await (await owner.GetAsync($"/api/v1/sites/by-alias/{newAlias}")).ReadJsonAsync()).GetProperty("site");
+        ro.GetProperty("lockState").GetString().Should().Be("read_only");
+        ro.GetProperty("rights").GetProperty("design").GetBoolean().Should().BeFalse();
+        (await owner.PutAsJsonAsync($"/api/v1/sites/{id}", new { title = "Mới", privacy = "private" })).StatusCode.Should().Be((HttpStatusCode)423);
+        (await admin.PostAsJsonAsync($"/api/v1/sites/{id}/lock", new { state = "no_access" })).IsSuccessStatusCode.Should().BeTrue();
+        (await owner.GetAsync($"/api/v1/sites/by-alias/{newAlias}")).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        (await owner.GetAsync($"/api/v1/sites/{id}")).StatusCode.Should().Be(HttpStatusCode.NotFound);
+        (await (await owner.GetAsync("/api/v1/sites")).ReadJsonAsync()).EnumerateArray().Should().NotContain(s => s.GetProperty("id").GetGuid() == id);
+        (await admin.PostAsJsonAsync($"/api/v1/sites/{id}/lock", new { state = "none" })).IsSuccessStatusCode.Should().BeTrue();
+
+        // Delete → trash (93 days), address reserved; administrators restore.
+        (await owner.DeleteAsync($"/api/v1/sites/{id}")).StatusCode.Should().Be(HttpStatusCode.NoContent);
+        (await owner.GetAsync($"/api/v1/sites/{id}")).StatusCode.Should().Be(HttpStatusCode.NotFound);
+        (await (await owner.GetAsync($"/api/v1/sites/alias-check?alias={newAlias}")).ReadJsonAsync()).GetProperty("available").GetBoolean().Should().BeFalse();
+        (await owner.PostAsync($"/api/v1/sites/{id}/restore", null)).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        (await admin.PostAsync($"/api/v1/sites/{id}/restore", null)).StatusCode.Should().Be(HttpStatusCode.NoContent);
+        (await owner.GetAsync($"/api/v1/sites/{id}")).StatusCode.Should().Be(HttpStatusCode.OK);
+    }
+
+    [Fact]
+    public async Task Creation_policy_with_approval_makes_a_request_an_administrator_decides()
+    {
+        var admin = await factory.AdminClientAsync();
+        await EnableSitesAsync(factory, creation: "approval");
+        try
+        {
+            var (user, userId, _) = await factory.CreateUserClientAsync("bien_tap");
+            var alias = "req-" + Guid.NewGuid().ToString("N")[..8];
+            var created = await (await user.PostAsJsonAsync("/api/v1/sites", new { type = "team", title = "Phòng KH", alias, privacy = "private", reason = "Cần không gian" })).ReadJsonAsync();
+            created.GetProperty("siteId").ValueKind.Should().Be(JsonValueKind.Null);
+            var requestId = created.GetProperty("requestId").GetGuid();
+            (await user.PostAsJsonAsync("/api/v1/sites", new { type = "team", title = "Lặp", alias, privacy = "private" })).StatusCode.Should().Be(HttpStatusCode.Conflict);
+            (await user.GetAsync("/api/v1/sites/requests?pending=true")).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+            (await (await admin.GetAsync("/api/v1/sites/requests?pending=true")).ReadJsonAsync()).EnumerateArray().Should().Contain(r => r.GetProperty("id").GetGuid() == requestId);
+
+            // Two administrators approve at once: one site.
+            var decisions = await Task.WhenAll(admin.PostAsJsonAsync($"/api/v1/sites/requests/{requestId}/decision", new { approve = true }),
+                (await factory.AdminClientAsync()).PostAsJsonAsync($"/api/v1/sites/requests/{requestId}/decision", new { approve = true }));
+            decisions.Count(d => d.IsSuccessStatusCode).Should().Be(1);
+            var site = (await (await user.GetAsync($"/api/v1/sites/by-alias/{alias}")).ReadJsonAsync()).GetProperty("site");
+            site.GetProperty("rights").GetProperty("manage").GetBoolean().Should().BeTrue("the requester owns the approved site");
+            (await (await user.GetAsync("/api/v1/sites/requests")).ReadJsonAsync()).EnumerateArray().Single(r => r.GetProperty("id").GetGuid() == requestId)
+                .GetProperty("status").GetString().Should().Be("approved");
+            _ = userId;
+        }
+        finally { await EnableSitesAsync(factory); }
+    }
+
+    [Fact]
+    public async Task Look_navigation_and_audiences_are_saved_checked_and_trimmed_on_the_server()
+    {
+        await EnableSitesAsync(factory);
+        var admin = await factory.AdminClientAsync();
+        var (owner, _, _) = await factory.CreateUserClientAsync("bien_tap");
+        var (reader, readerId, _) = await factory.CreateUserClientAsync("bien_tap");
+        var site = await CreateSiteAsync(owner, "Cổng", privacy: "public");
+        var id = site.GetProperty("id").GetGuid();
+        // Public: everyone in the organisation reads it.
+        (await reader.GetAsync($"/api/v1/sites/{id}")).StatusCode.Should().Be(HttpStatusCode.OK);
+        (await reader.PutAsJsonAsync($"/api/v1/sites/{id}/navigation", new { area = "site", nodes = Array.Empty<object>() })).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+
+        var themes = (await (await owner.GetAsync("/api/v1/sites/themes")).ReadJsonAsync()).EnumerateArray().ToList();
+        themes.Should().HaveCountGreaterThanOrEqualTo(8);
+        var night = themes.First(t => t.GetProperty("name").GetString() == "Night").GetProperty("id").GetGuid();
+        (await owner.PutAsJsonAsync($"/api/v1/sites/{id}/look", new
+        {
+            themeId = night, header = new { layout = "minimal", background = new { kind = "theme", themeColor = "soft" }, navigation = new { orientation = "horizontal", style = "mega" } },
+            footer = new { enabled = false, layout = "simple" },
+        })).StatusCode.Should().Be(HttpStatusCode.NoContent);
+        (await owner.PutAsJsonAsync($"/api/v1/sites/{id}/look", new { themeId = night, header = new { layout = "huge" }, footer = new { } }))
+            .StatusCode.Should().Be(HttpStatusCode.BadRequest);
+
+        // A theme below WCAG AA contrast is refused; hidden themes are not offered.
+        (await admin.PostAsJsonAsync("/api/v1/sites/themes", new { name = "Low " + Guid.NewGuid().ToString("N")[..4], palette = new { primary = "#eeeeee", onPrimary = "#ffffff", accent = "#000000", background = "#ffffff", text = "#999999", soft = "#ffffff", neutral = "#ffffff", link = "#aaaaaa" } }))
+            .StatusCode.Should().Be(HttpStatusCode.BadRequest);
+
+        // Navigation: 3 levels max, safe links only, audiences filtered on the server.
+        var navGroup = "Nav " + Guid.NewGuid().ToString("N")[..6];
+        var group = await (await admin.PostAsJsonAsync("/api/v1/user-groups", new { name = navGroup, description = "" })).ReadJsonAsync();
+        var groupId = group.GetProperty("id").GetGuid();
+        object Link(string title, object[]? children = null, Guid[]? audiences = null) => new { title, url = "/sites/x", targetKind = "url", openInNewTab = false, audiences, children };
+        (await owner.PutAsJsonAsync($"/api/v1/sites/{id}/navigation", new { area = "site", nodes = new[] { Link("A", [Link("B", [Link("C", [Link("D")])])]) } }))
+            .StatusCode.Should().Be(HttpStatusCode.BadRequest, "4 levels");
+        (await owner.PutAsJsonAsync($"/api/v1/sites/{id}/navigation", new { area = "site", nodes = new[] { new { title = "Xấu", url = "javascript:alert(1)", targetKind = "url" } } }))
+            .StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await owner.PutAsJsonAsync($"/api/v1/sites/{id}/navigation", new
+        {
+            area = "site", nodes = new[] { Link("Mọi người", [Link("Con")]), Link("Chỉ nhóm", audiences: [groupId]) },
+        })).IsSuccessStatusCode.Should().BeTrue();
+        var seen = (await (await reader.GetAsync($"/api/v1/sites/{id}")).ReadJsonAsync()).GetProperty("navigation").EnumerateArray().Select(n => n.GetProperty("title").GetString());
+        seen.Should().Equal("Mọi người");
+        (await (await owner.GetAsync($"/api/v1/sites/{id}/navigation?area=site")).ReadJsonAsync()).EnumerateArray().Should().HaveCount(2, "the editor sees every link");
+        (await admin.PutAsJsonAsync($"/api/v1/user-groups/{groupId}", new { name = navGroup, description = "", memberIds = new[] { readerId } })).IsSuccessStatusCode.Should().BeTrue();
+        (await (await reader.GetAsync($"/api/v1/sites/{id}")).ReadJsonAsync()).GetProperty("navigation").EnumerateArray().Should().HaveCount(2);
+
+        // Follow → in "followed"; a visit → in "frequent".
+        (await reader.PostAsync($"/api/v1/sites/{id}/follow", null)).StatusCode.Should().Be(HttpStatusCode.NoContent);
+        (await (await reader.GetAsync("/api/v1/sites?kind=followed")).ReadJsonAsync()).EnumerateArray().Should().Contain(s => s.GetProperty("id").GetGuid() == id);
+        await reader.GetAsync($"/api/v1/sites/by-alias/{site.GetProperty("alias").GetString()}");
+        (await (await reader.GetAsync("/api/v1/sites?kind=frequent")).ReadJsonAsync()).EnumerateArray().Should().Contain(s => s.GetProperty("id").GetGuid() == id);
+
+        // Private again: the reader loses access.
+        (await owner.PutAsJsonAsync($"/api/v1/sites/{id}", new { title = "Cổng", privacy = "private" })).StatusCode.Should().Be(HttpStatusCode.NoContent);
+        (await reader.GetAsync($"/api/v1/sites/{id}")).StatusCode.Should().Be(HttpStatusCode.NotFound);
+    }
+}

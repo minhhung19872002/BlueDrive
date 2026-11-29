@@ -159,6 +159,7 @@ public sealed class StorageRecurringJobs(IRecurringJobManager jobs) : IRecurring
         jobs.AddOrUpdate<PermissionProjectionJob>("permission-projection", j => j.RunAsync(CancellationToken.None), "30 2 * * *",
             new RecurringJobOptions { TimeZone = Reporting.VietnamTime.Zone }); // safety net: the model follows every change (AccessModelInterceptor)
         jobs.AddOrUpdate<AclExpiryJob>("acl-expiry", j => j.RunAsync(CancellationToken.None), "*/5 * * * *");
+        jobs.AddOrUpdate<PublishScheduledPagesJob>("bluesite-scheduled-pages", j => j.RunAsync(CancellationToken.None), "* * * * *");
         return Task.CompletedTask;
     }
 }
@@ -174,4 +175,17 @@ public sealed class ReportJobRunner(ISender mediator)
     [AutomaticRetry(Attempts = 1)]
     [Queue(HangfireSetup.QueueReports)]
     public Task RunAsync(Guid id, CancellationToken ct) => mediator.Send(new Application.Features.Monitoring.RunReportJobCommand(id), ct);
+}
+/// <summary>BlueSite: publishes the pages whose scheduled time has come (spec 6.2.5).</summary>
+public sealed class PublishScheduledPagesJob(Application.Features.Pages.IPageStore pages, ILogger<PublishScheduledPagesJob> logger)
+{
+    [AutomaticRetry(Attempts = 1)]
+    [DisableConcurrentExecution(120)]
+    [Queue(HangfireSetup.QueueMaintenance)]
+    public async Task<int> RunAsync(CancellationToken ct)
+    {
+        var n = await pages.PublishDueAsync(ct);
+        if (n > 0) logger.LogInformation("Đã xuất bản {Count} trang theo lịch", n);
+        return n;
+    }
 }

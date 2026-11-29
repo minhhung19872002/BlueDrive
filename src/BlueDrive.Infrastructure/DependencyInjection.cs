@@ -53,6 +53,7 @@ public static class DependencyInjection
         services.AddScoped<IEmailSender, SmtpEmailSender>();
         services.AddScoped<ITableExporter, TableExporter>();
         services.AddSingleton<IExcelReader, ExcelReader>();
+        services.AddSingleton<IContentSanitizer, Content.ContentSanitizer>();
         services.AddScoped<IUserNotifier, Realtime.DbNotificationPublisher>();
         services.Configure<Storage.StorageOptions>(config.GetSection("Storage"));
         if (string.Equals(config["Storage:Provider"], "s3", StringComparison.OrdinalIgnoreCase))
@@ -101,6 +102,7 @@ public static class DependencyInjection
 
         services.AddScoped<IDataSeeder, ReferenceDataSeeder>();
         services.AddScoped<IDataSeeder, DemoDataSeeder>();
+        services.AddScoped<IDataSeeder, SiteReferenceSeeder>();
         return services;
     }
 }

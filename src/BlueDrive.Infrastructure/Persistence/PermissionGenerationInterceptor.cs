@@ -16,7 +16,7 @@ public sealed partial class PermissionGenerationInterceptor : DbCommandIntercept
 
     private static readonly ConditionalWeakTable<DbTransaction, object> Dirty = new();
 
-    [GeneratedRegex(@"\b(?:insert\s+into|update|delete\s+from|merge\s+into|truncate(?:\s+table)?)\s+(?:only\s+)?(?:""?public""?\.)?""?([A-Za-z_]+)""?", RegexOptions.IgnoreCase)]
+    [GeneratedRegex(@"\b(?:insert\s+into|update|delete\s+from|merge\s+into|truncate(?:\s+table)?)\s+(?:only\s+)?(?:""?[A-Za-z_]+""?\.)?""?([A-Za-z_]+)""?", RegexOptions.IgnoreCase)]
     private static partial Regex WriteTarget();
 
     [GeneratedRegex("([a-z0-9])([A-Z])")]

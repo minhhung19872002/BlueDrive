@@ -219,6 +219,8 @@ public sealed class DeleteWorkspaceHandler(IAppDbContext db, ICurrentUser me, IP
         // To the system trash (spec 6): nobody opens it any more; administrators restore it within 93 days, then it is purged.
         ws.Status = SpaceStatus.Deleted;
         ws.StatusChangedAt = clock.GetUtcNow().UtcDateTime;
+        // A BlueSite site on this Space goes to the trash with it (its address stays reserved).
+        await db.Sites.Where(x => x.SpaceId == ws.Id && x.DeletedAt == null).ExecuteUpdateAsync(u => u.SetProperty(x => x.DeletedAt, ws.StatusChangedAt), ct);
         await db.SaveChangesAsync(ct);
         await audit.LogAsync(new AuditEntry(AuditAction.Delete, ResourceType.Workspace, ws.Id, ws.Name, ws.Id, new { trashDays = SpaceHandlers.TrashLife.TotalDays }), ct);
         return Unit.Value;

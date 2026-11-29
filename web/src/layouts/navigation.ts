@@ -14,6 +14,7 @@ import {
   DeleteOutlined,
   FileSearchOutlined,
   FolderOutlined,
+  GlobalOutlined,
   HistoryOutlined,
   HddOutlined,
   HomeOutlined,
@@ -55,6 +56,8 @@ export const mainNav: NavItem[] = [
   { path: '/recent', labelKey: 'menu.recent', icon: ClockCircleOutlined },
   { path: '/starred', labelKey: 'menu.starred', icon: StarOutlined },
   { path: '/workspaces', labelKey: 'menu.workspaces', icon: TeamOutlined },
+  /** BlueSite: shown only with the licence (MainLayout filters it with the entitlements). */
+  { path: '/sites', labelKey: 'menu.sites', icon: GlobalOutlined },
   { path: '/search', labelKey: 'menu.search', icon: FileSearchOutlined },
   { path: '/trash', labelKey: 'menu.trash', icon: DeleteOutlined },
   { path: '/storage', labelKey: 'menu.storage', icon: HddOutlined },

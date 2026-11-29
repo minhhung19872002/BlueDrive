@@ -1,0 +1,168 @@
+import { Button, Card, Form, Input, InputNumber, Select, Space, Switch, Typography, Upload } from 'antd'
+import { DeleteOutlined, PlusOutlined, UploadOutlined } from '@ant-design/icons'
+import { useQuery } from '@tanstack/react-query'
+import { useTranslation } from 'react-i18next'
+import { uploadSmallFile } from '@/api/comments'
+import { getSiteContents, siteKeys } from '@/api/sites'
+import { listUserGroups } from '@/api/users'
+import { useFileUrl, useWebPartEnv } from './context'
+import type { Field } from './fields'
+
+type Props = Record<string, unknown>
+
+function ImageField({ value, onChange, label }: { value?: string; onChange: (v: string | undefined) => void; label: string }) {
+  const { site } = useWebPartEnv()
+  const { t } = useTranslation()
+  const url = useFileUrl(value)
+  return (
+    <Space direction="vertical" style={{ width: '100%' }}>
+      {url && <img src={url} alt="" style={{ maxWidth: '100%', maxHeight: 120, objectFit: 'cover', borderRadius: 4 }} />}
+      <Space>
+        <Upload
+          accept="image/*"
+          showUploadList={false}
+          beforeUpload={async (file) => {
+            const r = await uploadSmallFile(file, site.spaceId, site.assetsLibraryId ?? null)
+            onChange(r.fileId)
+            return false
+          }}
+        >
+          <Button icon={<UploadOutlined />} aria-label={label}>
+            {value ? t('sites.look.changeImage') : t('sites.look.uploadImage')}
+          </Button>
+        </Upload>
+        {value && (
+          <Button type="link" onClick={() => onChange(undefined)}>
+            {t('common.delete')}
+          </Button>
+        )}
+      </Space>
+    </Space>
+  )
+}
+
+function FileField({ value, onChange, accept }: { value?: string; onChange: (v: string) => void; accept?: string }) {
+  const { site } = useWebPartEnv()
+  const { t } = useTranslation()
+  return (
+    <Space direction="vertical" style={{ width: '100%' }}>
+      <Upload
+        accept={accept}
+        showUploadList={false}
+        beforeUpload={async (file) => {
+          const r = await uploadSmallFile(file, site.spaceId, site.assetsLibraryId ?? null)
+          onChange(r.fileId)
+          return false
+        }}
+      >
+        <Button icon={<UploadOutlined />}>{t('pages.pane.uploadFile')}</Button>
+      </Upload>
+      <Input value={value ?? ''} onChange={(e) => onChange(e.target.value.trim())} placeholder={t('pages.pane.fileId')} />
+    </Space>
+  )
+}
+
+function LibraryField({ value, onChange }: { value?: string; onChange: (v: string) => void }) {
+  const { site } = useWebPartEnv()
+  const contents = useQuery({ queryKey: siteKeys.contents(site.id), queryFn: () => getSiteContents(site.id) })
+  return <Select value={value} onChange={onChange} options={(contents.data?.libraries ?? []).map((l) => ({ value: l.id, label: l.name }))} style={{ width: '100%' }} />
+}
+
+function FieldInput({ field, value, onChange }: { field: Field; value: unknown; onChange: (v: unknown) => void }) {
+  const { t } = useTranslation()
+  const label = t(field.label)
+  switch (field.kind) {
+    case 'textarea':
+      return <Input.TextArea value={(value as string) ?? ''} onChange={(e) => onChange(e.target.value)} rows={field.rows ?? 6} maxLength={field.max} aria-label={label} />
+    case 'number':
+      return <InputNumber value={(value as number) ?? undefined} onChange={(v) => onChange(v ?? undefined)} min={field.min} max={field.max} style={{ width: '100%' }} aria-label={label} />
+    case 'switch':
+      return <Switch checked={value === true} onChange={onChange} aria-label={label} />
+    case 'select':
+      return (
+        <Select
+          value={value as string}
+          onChange={onChange}
+          aria-label={label}
+          style={{ width: '100%' }}
+          options={(field.options ?? []).map((o) => ({ value: o, label: t(`pages.options.${o}`, { defaultValue: o }) }))}
+        />
+      )
+    case 'image':
+      return <ImageField value={value as string | undefined} onChange={onChange} label={label} />
+    case 'file':
+      return <FileField value={value as string | undefined} onChange={onChange} accept={field.accept} />
+    case 'library':
+      return <LibraryField value={value as string | undefined} onChange={onChange} />
+    case 'tags':
+      return <Select mode="tags" value={(value as string[]) ?? []} onChange={onChange} style={{ width: '100%' }} aria-label={label} />
+    default:
+      return <Input value={(value as string) ?? ''} onChange={(e) => onChange(e.target.value)} maxLength={field.max} aria-label={label} />
+  }
+}
+
+function ListField({ field, value, onChange }: { field: Field; value: unknown; onChange: (v: unknown) => void }) {
+  const { t } = useTranslation()
+  const items = (Array.isArray(value) ? value : []) as Props[]
+  const set = (i: number, patch: Props) => onChange(items.map((it, j) => (j === i ? { ...it, ...patch } : it)))
+  return (
+    <Space direction="vertical" style={{ width: '100%' }}>
+      {items.map((it, i) => (
+        <Card
+          key={i}
+          size="small"
+          title={`${t(field.itemLabel ?? 'pages.pane.item')} ${i + 1}`}
+          extra={<Button size="small" type="text" danger icon={<DeleteOutlined />} aria-label={t('common.delete')} onClick={() => onChange(items.filter((_, j) => j !== i))} />}
+        >
+          {(field.fields ?? []).map((f) => (
+            <Form.Item key={f.key} label={t(f.label)} style={{ marginBottom: 8 }}>
+              <FieldInput field={f} value={it[f.key]} onChange={(v) => set(i, { [f.key]: v })} />
+            </Form.Item>
+          ))}
+        </Card>
+      ))}
+      {items.length < (field.maxItems ?? 100) && (
+        <Button icon={<PlusOutlined />} onClick={() => onChange([...items, { ...(field.newItem ?? {}) }])}>
+          {t('pages.pane.addItem')}
+        </Button>
+      )}
+    </Space>
+  )
+}
+
+/** The property pane of a web part (S-204): its fields, declared in the registry. */
+export function PropertyPane({ fields, props, onChange }: { fields: Field[]; props: Props; onChange: (p: Props) => void }) {
+  const { t } = useTranslation()
+  if (fields.length === 0) return <Typography.Text type="secondary">{t('pages.pane.inline')}</Typography.Text>
+  return (
+    <Form layout="vertical">
+      {fields.map((f) => (
+        <Form.Item key={f.key} label={t(f.label)} extra={f.hint ? t(f.hint) : undefined}>
+          {f.kind === 'list' ? (
+            <ListField field={f} value={props[f.key]} onChange={(v) => onChange({ ...props, [f.key]: v })} />
+          ) : (
+            <FieldInput field={f} value={props[f.key]} onChange={(v) => onChange({ ...props, [f.key]: v })} />
+          )}
+        </Form.Item>
+      ))}
+    </Form>
+  )
+}
+
+/** Audiences of a web part or a section (spec 6.2.9): groups that see it; empty = everyone. Applied on the server. */
+export function AudiencePicker({ value, onChange }: { value: string[]; onChange: (v: string[]) => void }) {
+  const { t } = useTranslation()
+  const groups = useQuery({ queryKey: ['user-groups', 'audiences'], queryFn: () => listUserGroups({ page: 1, pageSize: 200 }) })
+  return (
+    <Select
+      mode="multiple"
+      allowClear
+      value={value}
+      onChange={onChange}
+      style={{ width: '100%' }}
+      placeholder={t('pages.pane.everyone')}
+      aria-label={t('sites.nav.audiences')}
+      options={(groups.data?.items ?? []).map((g) => ({ value: g.id, label: g.name }))}
+    />
+  )
+}

@@ -1,0 +1,207 @@
+# Đối chiếu BlueSite với SharePoint
+
+Quy trình: đặc tả `PROMPT_BlueSite_ClaudeCode.md` mục 3. Mỗi dòng chỉ được `Xong` khi đã đọc tài liệu chính thức (URL + ngày đọc), so từng
+hành vi, và có phép thử chấp nhận xanh. Trạng thái: `Chưa làm` / `Đang làm` / `Xong` / `Khác có chủ ý` / `Ngoài phạm vi`.
+
+**Dùng thử trên SharePoint thật:** chưa có site thử nghiệm được chủ sản phẩm chỉ định (Z6, 29/11/2026) → mọi dòng hiện **chỉ đối chiếu theo tài liệu**.
+
+Nguồn đã đọc (ngày đọc 29/11/2026):
+- [L] https://learn.microsoft.com/en-us/office365/servicedescriptions/sharepoint-online-service-description/sharepoint-online-limits
+- [R] https://learn.microsoft.com/en-us/sharepoint/restore-deleted-site-collection
+- [A] https://learn.microsoft.com/en-us/sharepoint/change-site-address
+- [K] https://learn.microsoft.com/en-us/sharepoint/manage-lock-status
+- [H] https://learn.microsoft.com/en-us/sharepoint/planning-hub-sites
+- [C] https://support.microsoft.com/en-us/office/create-a-site-in-sharepoint-4d1e11bf-8ddc-499d-b889-2b48d10b1ce8
+- [M] https://learn.microsoft.com/en-us/sharepoint/manage-site-creation
+- [T] https://support.microsoft.com/en-us/office/change-the-look-of-your-sharepoint-site-06bbadc3-6b04-4a60-9d14-894f6a170818
+- [P] https://support.microsoft.com/en-us/office/create-and-use-modern-pages-on-a-sharepoint-site-b3d46deb-27a6-4b1e-87b8-df851e503dec
+- [W] https://support.microsoft.com/en-us/office/using-web-parts-on-sharepoint-pages-336e8e92-3e2d-4298-ae01-d404bbe751e0
+- [E] https://support.microsoft.com/en-us/office/use-the-embed-web-part-721f3b2f-437f-45ef-ac4e-df29dba74de8
+- [S] https://learn.microsoft.com/en-us/sharepoint/allow-or-prevent-custom-script
+- Không đọc được (404, 29/11/2026): trang "Add sections and columns", "View and restore a previous version of a page", "Text web part", "co-authoring on pages" — các dòng liên quan đối chiếu theo [P], [W]
+
+## Giới hạn mục tiêu (Z5)
+
+BlueSite **bằng hoặc hơn** SharePoint; ngưỡng sinh ra từ giới hạn kỹ thuật riêng của SharePoint không bắt chước (`Khác có chủ ý`).
+
+| Giới hạn | SharePoint [L] | BlueSite | Ghi chú |
+|---|---|---|---|
+| Mục mỗi danh sách | 30 triệu | không giới hạn cứng; đo đạt mục tiêu ở 1 triệu (Z3) | |
+| Ngưỡng xem danh sách | 5.000 (không nêu trong [L]) | **không có** | `Khác có chủ ý` (S-409): chỉ mục + keyset |
+| Ngắt/khôi phục kế thừa khi > 100.000 mục | không cho phép | cho phép (một UPDATE ltree) | hơn SharePoint |
+| Phạm vi quyền riêng mỗi danh sách/thư viện | 50.000 (khuyến nghị 5.000) | không giới hạn cứng; đo 10.000 ở Z3 | |
+| Danh sách + thư viện mỗi site | 2.000 | 2.000 (kiểm khi tạo) | bằng |
+| Tệp đính kèm mục danh sách | 250 MB | theo giới hạn tải lên của tenant (mặc định của BlueDrive) | |
+| Phiên bản | 50.000 chính, 511 phụ | theo cài đặt thư viện (đang có, tối đa 50.000/511) | |
+| Site mỗi tổ chức | 2 triệu | không giới hạn cứng | |
+| Dung lượng mỗi site | 25 TB | hạn mức Space (đang có) | |
+| Site con | 2.000 mỗi site (khuyến nghị dùng hub) | **không có site con** | `Khác có chủ ý` (S-109) |
+| Liên kết điều hướng mỗi cấp | 500 | 500 | bằng |
+| Cấp điều hướng hub | 3 | 3 | bằng |
+| Hub mỗi tổ chức | 2.000 | 2.000 | bằng |
+| Hub lồng hub (tìm kiếm/hiển thị) | 3 cấp | 3 cấp | bằng |
+| Site trong một hub | không giới hạn cứng (tìm kiếm ~2.000) | không giới hạn cứng | |
+| Thuật ngữ | 1 triệu thuật ngữ, 2 triệu nhãn; 1.000 bộ thuật ngữ, 1.000 nhóm | bằng (kiểm khi tạo) | |
+| Người dùng mỗi site | 2 triệu | không giới hạn cứng | |
+| Đường dẫn đầy đủ | 400 ký tự | 400 ký tự cho địa chỉ trang | |
+| Site đã xoá giữ lại | 93 ngày [R] | 93 ngày (thùng rác Space đang có) | bằng |
+
+## 6.1 Site
+
+| Mã | Chức năng | Hành vi của SharePoint (tóm tắt) | Nguồn | BlueSite | Khác biệt | Bằng chứng |
+|---|---|---|---|---|---|---|
+| S-101 | Hai loại site: nhóm / truyền thông | Site nhóm (cộng tác, công khai/riêng tư) và site truyền thông (ít người soạn) | [C] | Xong | Quyền riêng tư công khai/riêng tư áp cho cả hai loại (SharePoint chỉ cho site nhóm): site truyền thông công khai cho cả tổ chức đọc là nhu cầu thường gặp | `SiteTests` (`A_site_from_a_template…`, `Look_navigation…`) |
+| S-102 | Đổi tên, mô tả, logo, chủ đề | Thiết đặt "Change the look": chủ đề, logo 64×64–192×64 | [T] | Xong |  | `SiteTests`.`Look_navigation…`, `SiteRulesTests.Every_built_in_theme_reaches_WCAG_AA_contrast` |
+| S-103 | Đầu trang 4 bố cục, nền đầu trang | Tối giản / gọn (mặc định) / chuẩn / mở rộng; nền màu chủ đề hoặc ảnh có lớp phủ, độ mờ, điểm lấy nét | [T] | Xong |  | `SiteTests`.`Look_navigation…`, `SiteRulesTests.Header_navigation…` |
+| S-104 | Chân trang (site truyền thông) | Đơn giản (1 cấp) / mở rộng (2 cấp), tối đa 8 cột, logo chân trang | [T] | Xong |  | `SiteTests`.`Address_change_redirects…` (mẫu comm-internal bật chân trang), `Look_navigation…` |
+| S-105 | Cấp quyền theo SharePoint | Toàn quyền, Thiết kế, Sửa, Đóng góp, Đọc, Chỉ xem, Phê duyệt, Quản lý cấu trúc phân cấp | — | Xong | Thêm cấp `hierarchy_manager`; `commenter` là cấp riêng của BlueDrive | `PermissionMatrixDocTests`, `docs/permission-matrix.md` |
+| S-106 | Tạo site tự phục vụ + chính sách | Mặc định người dùng tạo được; quản trị tắt hoặc chuyển sang trang yêu cầu | [M] | Xong | Có luồng duyệt dựng sẵn (SharePoint chỉ chuyển hướng sang trang yêu cầu riêng [M]) | `SiteTests`.`Creation_policy_with_approval…` |
+| S-107 | Tạo site: tên, địa chỉ, quyền riêng tư, ngôn ngữ, chủ sở hữu | Địa chỉ chỉ chữ, số, `_ - ' .`, không bắt đầu/kết thúc bằng `.`; chọn ngôn ngữ; thêm thành viên | [C] | Xong |  | `SiteTests`.`Addresses_are_checked_unique…`, `SiteRulesTests.Site_addresses_follow_the_rules` |
+| S-108 | Mẫu site (hành động khai báo), áp lên site có sẵn, nhật ký |  |  | Đang làm | Hành động Phase 1: thư viện, thư mục, cột, chủ đề, đầu/chân trang, vùng, điều hướng; tạo trang/danh sách/gắn hub thêm ở Phase 2/3/5 | `SiteTests`.`A_site_from_a_template_runs_every_action…` |
+| S-109 | Site con | Có (2.000), khuyến nghị cấu trúc phẳng + hub | [L], [M] | Khác có chủ ý | Không có site con: cấu trúc phẳng + hub (đặc tả 6.1.9) | |
+| S-110 | Nội dung site | Thư viện, danh sách, trang; dung lượng; thùng rác |  | Đang làm | Thư viện + dung lượng + thùng rác; trang/danh sách thêm ở Phase 2/3 | `SiteTests`.`A_site_from_a_template…` |
+| S-111 | Thành viên / quyền / yêu cầu truy cập / chia sẻ site |  |  | Xong | Dùng lại thành viên/nhóm Space, hộp thoại quyền, yêu cầu truy cập của BlueDrive | `SiteTests`.`A_site_from_a_template…` (thêm thành viên → thấy site) |
+| S-112 | Đổi địa chỉ site + chuyển hướng | Chuyển hướng từ địa chỉ cũ; quyền giữ nguyên; không đổi được hub, site khoá; site chỉ đọc khi đổi | [A] | Xong | Đổi tức thì (không cần chỉ đọc 10 phút); đường dẫn trong điều hướng site đi theo | `SiteTests`.`Address_change_redirects…` |
+| S-113 | Khoá site | Mở / Chỉ đọc (có thông báo bảo trì) / Không truy cập (403 hoặc chuyển hướng) | [K] | Xong | Không truy cập: 403 ở địa chỉ site, 404 ở mọi API bên trong; không có URL chuyển hướng tenant | `SiteTests`.`Address_change_redirects…` |
+| S-114 | Xoá / khôi phục site | Giữ 93 ngày; quản trị khôi phục từng site; xoá vĩnh viễn | [R] | Xong |  | `SiteTests`.`Address_change_redirects…` |
+| S-115 | Cài đặt vùng | Múi giờ, định dạng, ngôn ngữ, lịch làm việc |  | Đang làm | Lưu và kiểm hợp lệ; dùng để hiển thị ngày giờ trang/tin/sự kiện từ Phase 2 | `SiteRulesTests.Header_navigation…` |
+| S-116 | Theo dõi site, site tôi theo dõi / hay vào |  |  | Xong |  | `SiteTests`.`Look_navigation…` (followed, frequent) |
+
+## 6.2 Trang
+
+| Mã | Chức năng | Hành vi của SharePoint (tóm tắt) | Nguồn | BlueSite | Khác biệt | Bằng chứng |
+|---|---|---|---|---|---|---|
+| S-201 | Tạo trang từ trống / mẫu; bố cục Bài viết, Trang chủ, Trống, Ứng dụng |  |  | Xong | Bản nháp riêng tư (private draft) chưa làm: dùng quyền riêng của trang thay thế | `PageTests`.`A_new_site_has_a_published_home_page…`, `PageContentTests`.`Every_layout_has_valid_default_content` |
+| S-202 | Vùng tiêu đề |  |  | Xong | Bốn kiểu: ảnh, đơn giản, khối màu, chồng lên | `PageContentTests`, trình soạn |
+| S-203 | Phần (section) và bố cục cột, nền, thu gọn, sắp xếp |  |  | Xong |  | `PageContentTests`.`Unknown_types_unsafe_links_bad_layouts…` |
+| S-204 | Trình soạn: thêm/sao chép/di chuyển/xoá khối, hoàn tác, tự lưu, xem trước, kiểm tra truy cập |  |  | Xong | Kéo thả bằng nút và bàn phím (Alt+mũi tên); tự lưu sau 2,5 s | `PageTests`.`Editing_is_locked…`, `PageContentTests` |
+| S-205 | Phiên bản, xuất bản, hẹn giờ, phê duyệt, so sánh, khôi phục, bỏ xuất bản |  |  | Xong | Hẹn giờ luôn bật (SharePoint cần bật ở thư viện Trang); luồng duyệt nhiều bước dựng sẵn | `PageTests`.`Versions_compare_and_restore`, `Scheduled_and_approved_publishing` |
+| S-206 | Soạn đồng thời (khoá khi sửa) |  |  | Xong | Z7: khoá khi sửa, hết hạn sau 5 phút không hoạt động như SharePoint khi không đồng soạn; chủ site mở khoá | `PageTests`.`Editing_is_locked_to_one_person…` |
+| S-207 | Thao tác trang (sao chép, trang chủ, lưu mẫu, đổi tên, thành tin, email, chia sẻ, thuộc tính, neo) |  |  | Xong | Gửi email không cấp quyền (như SharePoint); chia sẻ dùng hộp thoại quyền của BlueDrive | `PageTests`.`Likes_comments_views_saved_for_later_and_page_operations` |
+| S-208 | Trang đa ngôn ngữ | | | Chưa làm | | |
+| S-209 | Đối tượng mục tiêu |  |  | Đang làm | Lọc theo đối tượng ở máy chủ cho phần, khối, liên kết điều hướng đã có; bật cho thư viện Trang và gắn đối tượng cho trang ở Phase 6 | `PageContentTests`.`Viewers_only_get_what_their_audiences_allow` |
+| S-210 | Thích, bình luận, lượt xem, lưu để đọc sau |  |  | Xong | Người có quyền đọc được thích và bình luận (như SharePoint), khác quy tắc bình luận tệp của BlueDrive | `PageTests`.`Likes_comments_views…` |
+| S-211 | Phân tích trang | | | Chưa làm | | |
+
+## 6.3 Khối nội dung
+
+| Mã | Khối | Nguồn | BlueSite | Khác biệt | Bằng chứng |
+|---|---|---|---|---|---|
+| S-301 | Văn bản giàu định dạng |  | Xong |  | `PageContentTests` (lược đồ + lọc), `docs/bluesite-khoi-noi-dung.md` |
+| S-302 | Markdown |  | Xong |  | `PageContentTests` (lược đồ + lọc), `docs/bluesite-khoi-noi-dung.md` |
+| S-303 | Mã nguồn |  | Xong |  | `PageContentTests` (lược đồ + lọc), `docs/bluesite-khoi-noi-dung.md` |
+| S-304 | Ngăn cách, Khoảng trống |  | Xong |  | `PageContentTests` (lược đồ + lọc), `docs/bluesite-khoi-noi-dung.md` |
+| S-305 | Mục lục trang |  | Xong |  | `PageContentTests` (lược đồ + lọc), `docs/bluesite-khoi-noi-dung.md` |
+| S-306 | Biểu ngữ, Nút, Kêu gọi hành động |  | Xong |  | `PageContentTests` (lược đồ + lọc), `docs/bluesite-khoi-noi-dung.md` |
+| S-307 | Ảnh |  | Xong |  | `PageContentTests` (lược đồ + lọc), `docs/bluesite-khoi-noi-dung.md` |
+| S-308 | Bộ sưu tập ảnh |  | Xong |  | `PageContentTests` (lược đồ + lọc), `docs/bluesite-khoi-noi-dung.md` |
+| S-309 | Hero |  | Xong |  | `PageContentTests` (lược đồ + lọc), `docs/bluesite-khoi-noi-dung.md` |
+| S-310 | Video |  | Xong |  | `PageContentTests` (lược đồ + lọc), `docs/bluesite-khoi-noi-dung.md` |
+| S-311 | Nhúng |  | Xong | Chỉ iframe https theo danh sách miền của tenant (`bluesite.embed_hosts`), sandbox | `PageContentTests` (lược đồ + lọc), `docs/bluesite-khoi-noi-dung.md` |
+| S-312 | Xem tệp |  | Xong |  | `PageContentTests` (lược đồ + lọc), `docs/bluesite-khoi-noi-dung.md` |
+| S-313 | Thư viện tài liệu |  | Xong |  | `PageContentTests` (lược đồ + lọc), `docs/bluesite-khoi-noi-dung.md` |
+| S-314 | Danh sách | | Chưa làm | | |
+| S-315 | Thuộc tính trang |  | Xong |  | `PageContentTests` (lược đồ + lọc), `docs/bluesite-khoi-noi-dung.md` |
+| S-316 | Tài liệu gần đây |  | Xong |  | `PageContentTests` (lược đồ + lọc), `docs/bluesite-khoi-noi-dung.md` |
+| S-317 | Bảng số liệu nhanh | | Chưa làm | | |
+| S-318 | Tin tức | | Chưa làm | | |
+| S-319 | Nội dung nổi bật | | Chưa làm | | |
+| S-320 | Sự kiện | | Chưa làm | | |
+| S-321 | Liên kết nhanh | | Chưa làm | | |
+| S-322 | Liên kết (xem trước) | | Chưa làm | | |
+| S-323 | Site | | Chưa làm | | |
+| S-324 | Hoạt động site | | Chưa làm | | |
+| S-325 | Lưu để đọc sau | | Chưa làm | | |
+| S-326 | Đếm ngược | | Chưa làm | | |
+| S-327 | Đồng hồ thế giới | | Chưa làm | | |
+| S-328 | Người | | Chưa làm | | |
+| S-329 | Sơ đồ tổ chức | | Chưa làm | | |
+| S-330 | Khối gắn dịch vụ ngoài (thời tiết, bản đồ, mạng xã hội, Forms, Planner, Power BI, Viva Engage) | | Ngoài phạm vi | Đặc tả 6.3, 10 — khối Nhúng thay thế | |
+
+## 6.4 Danh sách
+
+| Mã | Chức năng | Nguồn | BlueSite | Khác biệt | Bằng chứng |
+|---|---|---|---|---|---|
+| S-401 | Tạo danh sách: trống, mẫu, Excel/CSV, từ danh sách khác | | Chưa làm | | |
+| S-402 | Cột: kiểu mới (tiền tệ, ảnh, tra cứu, tính toán, thuật ngữ, đánh giá), bắt buộc, duy nhất, mặc định, kiểm hợp lệ cột/mục, chỉ mục | | Chưa làm | | |
+| S-403 | Dạng xem: danh sách, gọn, thẻ, Kanban, lịch; lọc, sắp, nhóm 2 cấp, tổng; cá nhân/chung; định dạng có điều kiện | | Chưa làm | | |
+| S-404 | Sửa trong lưới, sửa hàng loạt | | Chưa làm | | |
+| S-405 | Biểu mẫu, chia sẻ biểu mẫu | | Chưa làm | | |
+| S-406 | Mục: đính kèm, bình luận, phiên bản, phê duyệt, quyền theo mục, chia sẻ, liên kết | | Chưa làm | | |
+| S-407 | Quy tắc, "báo cho tôi" | | Chưa làm | | |
+| S-408 | Xuất / nhập Excel, CSV | | Chưa làm | | |
+| S-409 | Ngưỡng xem danh sách | | Khác có chủ ý | Không có ngưỡng: chỉ mục + keyset (Z3) | `docs/00` mục 5 |
+
+## 6.5 Tin tức và nội dung nổi bật
+
+| Mã | Chức năng | Nguồn | BlueSite | Khác biệt | Bằng chứng |
+|---|---|---|---|---|---|
+| S-501 | Tin là trang; thêm tin; mẫu tin; tin liên kết | | Chưa làm | | |
+| S-502 | Đẩy tin (boost), site tin tức chính thức | | Chưa làm | | |
+| S-503 | Khối Tin tức: nguồn, bố cục, lọc, cắt quyền | | Chưa làm | | |
+| S-504 | Thư tóm tắt tin | | Chưa làm | | |
+| S-505 | Nội dung nổi bật | | Chưa làm | | |
+| S-506 | Sự kiện, .ics, đăng ký tham dự | | Chưa làm | | |
+
+## 6.6 Kiểu nội dung, kho thuật ngữ
+
+| Mã | Chức năng | Nguồn | BlueSite | Khác biệt | Bằng chứng |
+|---|---|---|---|---|---|
+| S-601 | Kiểu nội dung tổ chức/hub/site, kế thừa, mẫu tài liệu, nhiều kiểu/thư viện | | Chưa làm | | |
+| S-602 | Xuất bản kiểu nội dung xuống site | | Chưa làm | | |
+| S-603 | Kho thuật ngữ: nhóm, bộ, thuật ngữ lồng, nhãn đa ngôn ngữ, đồng nghĩa, dùng lại, không dùng nữa, sắp xếp | | Chưa làm | | |
+| S-604 | Cột Thuật ngữ, điều hướng theo siêu dữ liệu | | Chưa làm | | |
+
+## 6.7 Hub, trang chủ tổ chức, điều hướng
+
+| Mã | Chức năng | Hành vi của SharePoint (tóm tắt) | Nguồn | BlueSite | Khác biệt | Bằng chứng |
+|---|---|---|---|---|---|---|
+| S-701 | Hub: đăng ký, gắn site, quyền gắn, điều hướng chung, chủ đề chung, gộp tin/sự kiện, phạm vi tìm kiếm, hub lồng | Một site thuộc một hub; gắn không đổi quyền; site thừa hưởng chủ đề + điều hướng hub; tin đi lên; điều hướng hub 3 cấp; lồng 3 cấp | [H] | Chưa làm | | |
+| S-702 | Site trang chủ tổ chức, điều hướng toàn cục | | | Chưa làm | | |
+| S-703 | Trang bắt đầu | | | Chưa làm | | |
+| S-704 | Điều hướng site: ngang/dọc, xếp tầng / menu lớn, 3 cấp, đối tượng, dịch nhãn | Ngang (Megamenu / Cascading) hoặc dọc | [T] | Đang làm | Ngang/dọc, xếp tầng/menu lớn, 3 cấp, 500/cấp, đối tượng lọc ở máy chủ, dịch nhãn: xong; đích trang/danh sách thêm ở Phase 2/3 | `SiteTests`.`Look_navigation…`, `SiteRulesTests.Navigation_*` |
+| S-705 | Thư mục site | | | Chưa làm | | |
+
+## 6.8 Tìm kiếm
+
+| Mã | Chức năng | Nguồn | BlueSite | Khác biệt | Bằng chứng |
+|---|---|---|---|---|---|
+| S-801 | Ô tìm kiếm, phạm vi site/hub/tổ chức, loại kết quả | | Chưa làm | | |
+| S-802 | Dọc, bộ lọc tinh, gợi ý, đoạn trích tô sáng | | Chưa làm | | |
+| S-803 | Đánh dấu kết quả (bookmark) | | Chưa làm | | |
+| S-804 | Cắt quyền trong SQL, đếm sau cắt | | Chưa làm | | |
+| S-805 | Đa ngôn ngữ (bỏ dấu, bigram CJK/Thái) | | Chưa làm | | |
+
+## 6.9 Phân tích
+
+| Mã | Chức năng | Nguồn | BlueSite | Khác biệt | Bằng chứng |
+|---|---|---|---|---|---|
+| S-901 | Lượt dùng site, trang phổ biến, theo giờ/ngày, thiết bị, tệp xem nhiều | | Chưa làm | | |
+| S-902 | Riêng tư: tắt ghi tên người xem | | Chưa làm | | |
+
+## 7. Quản trị
+
+| Mã | Chức năng | Nguồn | BlueSite | Khác biệt | Bằng chứng |
+|---|---|---|---|---|---|
+| S-1001 | Site đang hoạt động: danh sách, lọc, xuất, thao tác | | Chưa làm | | |
+| S-1002 | Chính sách tạo site, mẫu/hạn mức mặc định, chia sẻ ngoài nhiều tầng | [M] | Đang làm | Phase 1: chính sách tạo site, mẫu/hạn mức/múi giờ mặc định (`bluesite.*`); phần còn lại Phase 9 | `SiteTests.Creation_policy…` |
+| S-1003 | Site không có chủ, site không hoạt động | | Chưa làm | | |
+| S-1004 | Trang chủ tổ chức, điều hướng toàn cục, site tin tức, chủ đề tổ chức, thư viện tài sản tổ chức | | Chưa làm | | |
+| S-1005 | Mẫu site, kiểu nội dung, kho thuật ngữ, đánh dấu tìm kiếm, khối tuỳ chỉnh được phép | | Chưa làm | | |
+| S-1006 | Báo cáo quản trị dữ liệu, rà soát quyền truy cập site | | Chưa làm | | |
+| S-1007 | Nhật ký kiểm toán | | Chưa làm | | |
+
+## 10. Ngoài phạm vi (đặc tả mục 10)
+
+| Mã | Chức năng | BlueSite |
+|---|---|---|
+| S-X01 | Power Automate / Power Apps / luồng tuỳ ý | Ngoài phạm vi (chỉ quy tắc danh sách + luồng duyệt trang) |
+| S-X02 | SPFx, mã tuỳ chỉnh SharePoint, InfoPath | Ngoài phạm vi |
+| S-X03 | Trang/site kiểu cũ (classic), site con | Ngoài phạm vi |
+| S-X04 | Site công khai Internet | Ngoài phạm vi |
+| S-X05 | Viva, Copilot/AI, Loop | Ngoài phạm vi |
+| S-X06 | Nhiều vùng địa lý (ngoài `data_region`) | Ngoài phạm vi |
+| S-X07 | Công cụ chuyển dữ liệu từ SharePoint | Ngoài phạm vi |
+| S-X08 | Ứng dụng di động gốc cho site | Ngoài phạm vi (web chạy tốt trên điện thoại) |
+| S-X09 | Tích hợp BlueChat | Ngoài phạm vi (chờ BlueChat) |
+| S-X10 | Soạn trang đồng thời thời gian thực (Phase 11) | Chưa chọn (Z7: khoá khi sửa) |

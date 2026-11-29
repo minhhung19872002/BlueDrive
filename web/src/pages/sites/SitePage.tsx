@@ -1,0 +1,204 @@
+import { useEffect, useMemo, useState } from 'react'
+import { Button, Card, Col, Progress, Result, Row, Skeleton, Space, Table, Tabs, Typography } from 'antd'
+import { DeleteOutlined, FileTextOutlined, FolderOpenOutlined, LockOutlined } from '@ant-design/icons'
+import { useQuery } from '@tanstack/react-query'
+import { isAxiosError } from 'axios'
+import { useTranslation } from 'react-i18next'
+import { Link, Navigate, Route, Routes, useNavigate, useParams } from 'react-router-dom'
+import { getWorkspace } from '@/api/workspaces'
+import { qk } from '@/api/queryKeys'
+import { getSiteContents, siteKeys, type Site, type SiteLibrary } from '@/api/sites'
+import FileExplorer from '@/features/drive/explorer/FileExplorer'
+import { useFolderSearchParam } from '@/features/drive/useFolderSearchParam'
+import { useOfficeNewExtensions } from '@/features/office/useOfficeNewMenu'
+import NavigationEditor from '@/features/sites/settings/NavigationEditor'
+import { SiteDangerTab, SiteInfoTab, SiteLookTab, SiteRegionalTab, SiteTemplateTab } from '@/features/sites/settings/SiteSettingsTabs'
+import SiteChrome from '@/features/sites/SiteChrome'
+import PageScreen from '@/features/pages/PageScreen'
+import ApprovalFlowEditor from '@/features/pages/ApprovalFlowEditor'
+import SitePagesView from '@/features/pages/SitePagesView'
+import { getPageBySlug } from '@/api/pages'
+import { useSiteByAlias } from '@/features/sites/hooks'
+import WorkspaceMembersDrawer from '@/features/workspaces/WorkspaceMembersDrawer'
+import WorkspacePermissionsTab from '@/features/workspaces/WorkspacePermissionsTab'
+import { formatBytes, formatDateTime, percentOf } from '@/utils/format'
+
+/** The default library ("Tài liệu") has no folder; libraries of their own are top folders. */
+function libraryFolder(libraryId: string | undefined, libraries: SiteLibrary[]): string | null {
+  const lib = libraries.find((l) => l.id === libraryId)
+  return lib?.folderId ?? (libraryId && libraryId !== libraries.find((l) => l.isDefault)?.id ? libraryId : null)
+}
+
+function SiteLibraryView({ site }: { site: Site }) {
+  const { libraryId } = useParams<{ libraryId: string }>()
+  const contents = useQuery({ queryKey: siteKeys.contents(site.id), queryFn: () => getSiteContents(site.id) })
+  const [folderId, setFolderId] = useFolderSearchParam()
+  const office = useOfficeNewExtensions()
+  const root = contents.data ? libraryFolder(libraryId, contents.data.libraries) : null
+  if (!contents.data) return <Skeleton active />
+  return <FileExplorer workspaceId={site.spaceId} folderId={folderId ?? root} onFolderChange={(f) => setFolderId(f === root ? null : f)} extraNewMenuItems={office} />
+}
+
+/** "Nội dung site" (S-110): libraries with their size and items, usage, the trash. */
+function SiteContentsView({ site }: { site: Site }) {
+  const { t } = useTranslation()
+  const contents = useQuery({ queryKey: siteKeys.contents(site.id), queryFn: () => getSiteContents(site.id) })
+  const c = contents.data
+  return (
+    <Space direction="vertical" size={16} style={{ width: '100%' }}>
+      <Space wrap style={{ justifyContent: 'space-between', width: '100%' }}>
+        <Typography.Title level={4} style={{ margin: 0 }}>
+          {t('sites.contents.title')}
+        </Typography.Title>
+        <Link to={`/trash?workspace=${site.spaceId}`}>
+          <Button icon={<DeleteOutlined />}>{t('sites.contents.trash')}</Button>
+        </Link>
+      </Space>
+      {c && (
+        <Card size="small">
+          <Space style={{ justifyContent: 'space-between', width: '100%' }} wrap>
+            <Link to={`/sites/${site.alias}/pages`}>
+              <FileTextOutlined /> {t('pages.list.title')} ({c.pageCount})
+            </Link>
+          </Space>
+        </Card>
+      )}
+      {c && (
+        <Card size="small">
+          <Typography.Text>{t('sites.contents.usage', { used: formatBytes(c.usedBytes), quota: formatBytes(c.quotaBytes) })}</Typography.Text>
+          <Progress percent={percentOf(c.usedBytes, c.quotaBytes)} size="small" />
+        </Card>
+      )}
+      <Table<SiteLibrary>
+        rowKey="id"
+        loading={contents.isLoading}
+        dataSource={c?.libraries ?? []}
+        pagination={false}
+        scroll={{ x: 600 }}
+        columns={[
+          {
+            title: t('sites.contents.name'),
+            dataIndex: 'name',
+            render: (v: string, r) => (
+              <Link to={`/sites/${site.alias}/lib/${r.id}`}>
+                <FolderOpenOutlined /> {v}
+              </Link>
+            ),
+          },
+          { title: t('sites.contents.kind'), key: 'kind', render: () => t('sites.contents.documentLibrary') },
+          { title: t('sites.contents.items'), dataIndex: 'itemCount' },
+          { title: t('sites.contents.size'), dataIndex: 'sizeBytes', render: (v: number) => formatBytes(v) },
+          { title: t('sites.contents.modified'), dataIndex: 'modifiedAt', render: (v?: string | null) => formatDateTime(v) },
+        ]}
+      />
+    </Space>
+  )
+}
+
+/** Phase 1 home: the site's description and its documents (pages arrive with Phase 2). */
+function SiteHome({ site }: { site: Site }) {
+  const { t } = useTranslation()
+  const [folderId, setFolderId] = useFolderSearchParam()
+  const office = useOfficeNewExtensions()
+  return (
+    <Space direction="vertical" size={16} style={{ width: '100%' }}>
+      {site.description && site.header.layout !== 'extended' && <Typography.Paragraph style={{ fontSize: 16, margin: 0 }}>{site.description}</Typography.Paragraph>}
+      <Typography.Title level={4} style={{ margin: 0 }}>
+        {t('sites.home.documents')}
+      </Typography.Title>
+      <FileExplorer workspaceId={site.spaceId} folderId={folderId} onFolderChange={setFolderId} extraNewMenuItems={office} />
+    </Space>
+  )
+}
+
+function SiteSettings({ site }: { site: Site }) {
+  const { t } = useTranslation()
+  const [tab, setTab] = useState('info')
+  const [membersOpen, setMembersOpen] = useState(false)
+  const ws = useQuery({ queryKey: qk.workspace(site.spaceId), queryFn: () => getWorkspace(site.spaceId), enabled: site.rights.manage })
+  const items = useMemo(
+    () => [
+      { key: 'info', label: t('sites.settings.info'), children: <SiteInfoTab site={site} /> },
+      { key: 'look', label: t('sites.settings.look'), children: <SiteLookTab site={site} /> },
+      { key: 'navigation', label: t('sites.settings.navigation'), children: <NavigationEditor site={site} area="site" /> },
+      ...(site.type === 'communication' ? [{ key: 'footer', label: t('sites.settings.footerNavigation'), children: <NavigationEditor site={site} area="footer" /> }] : []),
+      { key: 'regional', label: t('sites.settings.regional'), children: <SiteRegionalTab site={site} /> },
+      { key: 'approval', label: t('pages.flow.title'), children: <ApprovalFlowEditor site={site} /> },
+      { key: 'templates', label: t('sites.settings.templates'), children: <SiteTemplateTab site={site} /> },
+      ...(site.rights.manage
+        ? [
+            {
+              key: 'members',
+              label: t('sites.settings.members'),
+              children: (
+                <Space direction="vertical">
+                  <Typography.Text type="secondary">{t('sites.settings.membersHint')}</Typography.Text>
+                  <Button type="primary" disabled={!ws.data} onClick={() => setMembersOpen(true)}>
+                    {t('sites.settings.manageMembers')}
+                  </Button>
+                </Space>
+              ),
+            },
+            { key: 'permissions', label: t('sites.settings.permissions'), children: <WorkspacePermissionsTab workspaceId={site.spaceId} /> },
+          ]
+        : []),
+      { key: 'danger', label: t('sites.settings.danger'), children: <SiteDangerTab site={site} /> },
+    ],
+    [site, t, ws.data],
+  )
+  return (
+    <>
+      <Typography.Title level={4}>{t('sites.settings.title')}</Typography.Title>
+      <Tabs activeKey={tab} onChange={setTab} items={items} />
+      {ws.data && <WorkspaceMembersDrawer workspace={ws.data} open={membersOpen} onClose={() => setMembersOpen(false)} />}
+    </>
+  )
+}
+
+const GUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+
+/** /sites/{alias}/pages/{id | slug}: a page by its id, or by its address in the viewer's language. */
+function PageRoute({ site }: { site: Site }) {
+  const { pageKey = '' } = useParams<{ pageKey: string }>()
+  const { i18n } = useTranslation()
+  const bySlug = useQuery({ queryKey: ['pages', 'slug', site.id, pageKey, i18n.language], queryFn: () => getPageBySlug(site.id, pageKey, i18n.language), enabled: !GUID.test(pageKey), retry: 0 })
+  if (GUID.test(pageKey)) return <PageScreen key={pageKey} site={site} pageId={pageKey} />
+  if (bySlug.isLoading) return <Skeleton active />
+  if (!bySlug.data) return <Result status="404" />
+  return <PageScreen key={bySlug.data.summary.id} site={site} pageId={bySlug.data.summary.id} />
+}
+
+/** /sites/{alias}/… : a site with its frame; an earlier address redirects, a locked site says so. */
+export default function SitePage() {
+  const { t } = useTranslation()
+  const { alias = '' } = useParams<{ alias: string }>()
+  const navigate = useNavigate()
+  const lookup = useSiteByAlias(alias)
+  const redirect = lookup.data?.redirectTo
+
+  useEffect(() => {
+    if (redirect) navigate(window.location.pathname.replace(`/sites/${alias}`, `/sites/${redirect}`) + window.location.search, { replace: true })
+  }, [redirect, alias, navigate])
+
+  if (lookup.isLoading || redirect) return <Skeleton active />
+  if (lookup.error) {
+    const status = isAxiosError(lookup.error) ? lookup.error.response?.status : undefined
+    if (status === 403) return <Result icon={<LockOutlined />} status="403" title={t('sites.locked.title')} subTitle={t('sites.locked.hint')} />
+    return <Result status="404" title={t('sites.notFound.title')} subTitle={t('sites.notFound.hint')} extra={<Link to="/sites">{t('sites.start.title')}</Link>} />
+  }
+  const site = lookup.data?.site
+  if (!site) return null
+  return (
+    <SiteChrome site={site}>
+      <Routes>
+        <Route index element={site.homePageId ? <PageScreen site={site} pageId={site.homePageId} /> : <SiteHome site={site} />} />
+        <Route path="pages" element={<SitePagesView site={site} />} />
+        <Route path="pages/:pageKey" element={<PageRoute site={site} />} />
+        <Route path="contents" element={<SiteContentsView site={site} />} />
+        <Route path="lib/:libraryId" element={<SiteLibraryView site={site} />} />
+        <Route path="settings" element={site.rights.manage || site.rights.design || site.rights.administer ? <SiteSettings site={site} /> : <Navigate to=".." replace />} />
+        <Route path="*" element={<Row><Col span={24}><Result status="404" title={t('sites.notFound.title')} /></Col></Row>} />
+      </Routes>
+    </SiteChrome>
+  )
+}

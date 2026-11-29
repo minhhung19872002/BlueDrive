@@ -1,5 +1,8 @@
 # Ma trận truy vết chức năng HSMT (mục 3.2)
 
+> **Tài liệu lịch sử** (từ 29/11/2026): BlueDrive đã chuyển thành sản phẩm thương mại; bảng này ghi lại phạm vi gói thầu ban đầu và
+> không còn là điều kiện nghiệm thu. Chức năng BlueSite được theo dõi ở [`doi-chieu-sharepoint.md`](doi-chieu-sharepoint.md).
+
 Mỗi dòng ánh xạ một chức năng trong HSMT với API, màn hình, quyền (permission) và kiểm thử tự động. HSMT không có mục 25.
 
 - API: tiền tố `/api/v1` (trừ khi ghi khác). Tài liệu API trực tuyến: `/api/swagger`.

@@ -320,7 +320,12 @@ public sealed class PermissionProjection(IAppDbContext db, TimeProvider clock, A
         Detach();
         var own = db.Database.CurrentTransaction is null ? await db.Database.BeginTransactionAsync(ct) : null;
         var rootIds = workspaces.Select(w => w.Id).ToList();
-        IQueryable<Securable> Nodes() => full ? db.Securables : db.Securables.Where(n => wsIds.Contains(n.SpaceId ?? n.PersonalDriveId ?? Guid.Empty));
+        // BlueSite nodes (pages, lists, list items, the "Trang của site" library) belong to the site layer, not to this projection: they
+        // are kept as they are (their ltree path starts with the workspace id, which never changes) unless their workspace is gone.
+        var pagesLibraries = db.Sites.Select(x => x.PagesLibraryId);
+        IQueryable<Securable> Nodes() => (full ? db.Securables : db.Securables.Where(n => wsIds.Contains(n.SpaceId ?? n.PersonalDriveId ?? Guid.Empty)))
+            .Where(n => !(n.Kind == SecurableKind.Page || n.Kind == SecurableKind.List || n.Kind == SecurableKind.ListItem || pagesLibraries.Contains(n.Id))
+                        || !db.Workspaces.Any(w => w.Id == n.SpaceId));
         if (import)
         {
             var nodes = Nodes().Select(n => n.Id);

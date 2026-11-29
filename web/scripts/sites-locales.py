@@ -1,0 +1,160 @@
+# Source of web/src/locales/{en,vi}.sites.json: one table, both languages, so the two files always have the same keys.
+# Run after changing a string: python web/scripts/sites-locales.py  (the lint step checks both files have the same keys).
+import json, os
+
+L = {
+  "menu": {"sites": ("Sites", "Site")},
+  "header": {"language": ("Language", "Ngôn ngữ")},
+  "common": {"save": ("Save", "Lưu"), "cancel": ("Cancel", "Hủy"), "delete": ("Delete", "Xóa"), "yes": ("Yes", "Có"), "no": ("No", "Không"),
+             "confirm": ("Confirm", "Xác nhận"), "edit": ("Edit", "Sửa"), "close": ("Close", "Đóng")},
+  "sites": {
+    "type": ("Type", "Loại"),
+    "hub": ("Hub", "Hub"),
+    "follow": ("Follow", "Theo dõi"), "unfollow": ("Stop following", "Bỏ theo dõi"),
+    "followed": ("You follow this site", "Đã theo dõi site"), "unfollowed": ("You no longer follow this site", "Đã bỏ theo dõi site"),
+    "following": ("Following", "Đang theo dõi"),
+    "readOnlyBanner": ("This site is read only (maintenance). You can read it but not change it.", "Site đang ở chế độ chỉ đọc (bảo trì): xem được, không sửa được."),
+    "archivedBanner": ("This site is archived: read only.", "Site đã lưu trữ: chỉ đọc."),
+    "types": {
+      "team": ("Team site", "Site nhóm"), "teamHint": ("Work together: share documents, plan, track.", "Làm việc chung: chia sẻ tài liệu, lập kế hoạch, theo dõi công việc."),
+      "communication": ("Communication site", "Site truyền thông"),
+      "communicationHint": ("Inform many people: news, events, resources, few authors.", "Truyền đạt tới nhiều người: tin tức, sự kiện, tài nguyên; ít người soạn."),
+    },
+    "privacy": {"private": ("Private — members only", "Riêng tư — chỉ thành viên"), "public": ("Public — everyone in the organisation", "Công khai — mọi người trong tổ chức")},
+    "languages": {"en": ("English", "Tiếng Anh"), "vi": ("Vietnamese", "Tiếng Việt"), "fr": ("French", "Tiếng Pháp"), "de": ("German", "Tiếng Đức"),
+                  "es": ("Spanish", "Tiếng Tây Ban Nha"), "it": ("Italian", "Tiếng Ý"), "pt": ("Portuguese", "Tiếng Bồ Đào Nha"), "ja": ("Japanese", "Tiếng Nhật"),
+                  "ko": ("Korean", "Tiếng Hàn"), "zh": ("Chinese", "Tiếng Trung"), "th": ("Thai", "Tiếng Thái"), "id": ("Indonesian", "Tiếng Indonesia"),
+                  "ms": ("Malay", "Tiếng Mã Lai"), "ar": ("Arabic", "Tiếng Ả Rập"), "he": ("Hebrew", "Tiếng Do Thái"), "ru": ("Russian", "Tiếng Nga")},
+    "start": {
+      "title": ("Sites", "Site"), "description": ("Sites you visit, follow and can open.", "Site bạn hay vào, theo dõi và mở được."),
+      "frequent": ("Frequent", "Hay vào"), "followed": ("Following", "Đang theo dõi"), "all": ("All sites", "Mọi site"),
+      "search": ("Find a site", "Tìm site"),
+      "empty": {"frequent": ("Sites you visit will show here.", "Site bạn vào sẽ hiện ở đây."), "followed": ("Follow a site to find it here.", "Theo dõi một site để thấy ở đây."),
+                "all": ("No site yet.", "Chưa có site nào.")},
+    },
+    "create": {
+      "button": ("Create site", "Tạo site"), "title": ("Create a site", "Tạo site"),
+      "stepType": ("Type", "Loại site"), "stepTemplate": ("Template", "Mẫu"), "stepDetails": ("Details", "Thông tin"),
+      "next": ("Next", "Tiếp"), "back": ("Back", "Quay lại"), "create": ("Create site", "Tạo site"), "sendRequest": ("Send request", "Gửi yêu cầu"),
+      "name": ("Site name", "Tên site"), "nameRequired": ("Enter a site name.", "Vui lòng nhập tên site."),
+      "address": ("Site address", "Địa chỉ site"), "addressRequired": ("Enter a site address.", "Vui lòng nhập địa chỉ site."),
+      "addressHint": ("Lower-case letters, digits and _ - ' . — checked as you type.", "Chữ thường không dấu, chữ số và _ - ' . — kiểm tra ngay khi gõ."),
+      "description": ("Description", "Mô tả"), "privacy": ("Privacy", "Quyền riêng tư"), "language": ("Default language", "Ngôn ngữ mặc định"),
+      "timeZone": ("Time zone", "Múi giờ"), "reason": ("Why do you need this site?", "Lý do cần site"),
+      "approvalNeeded": ("Your organisation approves new sites: an administrator will review your request.", "Tổ chức duyệt site mới: quản trị viên sẽ xem xét yêu cầu của bạn."),
+      "requestSent": ("Request sent", "Đã gửi yêu cầu"), "requestSentHint": ("You will be notified when an administrator decides.", "Bạn sẽ nhận thông báo khi quản trị viên quyết định."),
+    },
+    "templates": {
+      "blank-team": {"name": ("Blank team site", "Site nhóm trống"), "description": ("Only the default libraries.", "Chỉ có các thư viện mặc định.")},
+      "blank-communication": {"name": ("Blank communication site", "Site truyền thông trống"), "description": ("Only the default libraries.", "Chỉ có các thư viện mặc định.")},
+      "team-project": {"name": ("Project", "Dự án"), "description": ("Plans, design, meeting notes and progress of a project.", "Kế hoạch, thiết kế, biên bản họp và tiến độ của dự án.")},
+      "team-department": {"name": ("Department", "Phòng ban"), "description": ("Documents, reports and forms of a department.", "Văn bản, báo cáo và biểu mẫu của phòng ban.")},
+      "team-training": {"name": ("Training", "Đào tạo"), "description": ("Courses, materials and recordings.", "Khoá học, tài liệu và bản ghi.")},
+      "comm-internal": {"name": ("Internal communications", "Truyền thông nội bộ"), "description": ("News and resources for everyone.", "Tin tức và tài nguyên cho cả tổ chức.")},
+      "comm-event": {"name": ("Event", "Sự kiện"), "description": ("Agenda, speakers and materials of an event.", "Chương trình, diễn giả và tài liệu sự kiện.")},
+      "comm-crisis": {"name": ("Crisis communications", "Truyền thông khủng hoảng"), "description": ("Official updates and guidance during an incident.", "Cập nhật và hướng dẫn chính thức khi có sự cố.")},
+    },
+    "nav": {
+      "label": ("Site navigation", "Điều hướng site"), "title": ("Site navigation", "Điều hướng site"), "footerTitle": ("Footer links", "Liên kết chân trang"),
+      "add": ("Add link", "Thêm liên kết"), "addChild": ("Add sub-link", "Thêm liên kết con"), "newLink": ("New link", "Liên kết mới"),
+      "empty": ("No link yet.", "Chưa có liên kết."), "moveUp": ("Move up", "Lên"), "moveDown": ("Move down", "Xuống"),
+      "limits": ("Up to {{levels}} levels and 500 links per level. Drag to reorder.", "Tối đa {{levels}} cấp, 500 liên kết mỗi cấp. Kéo thả để sắp xếp."),
+      "editLink": ("Edit link", "Sửa liên kết"), "linkTitle": ("Title", "Tên liên kết"), "target": ("Opens", "Mở tới"),
+      "targets": {"url": ("Address", "Địa chỉ"), "library": ("Document library", "Thư viện tài liệu"), "label": ("Label (no link)", "Nhãn (không liên kết)"),
+                  "page": ("Page", "Trang"), "list": ("List", "Danh sách"), "site": ("Site", "Site")},
+      "url": ("Address", "Địa chỉ"), "urlHint": ("http(s)://…, mailto:… or a path starting with /", "http(s)://…, mailto:… hoặc đường dẫn bắt đầu bằng /"),
+      "library": ("Library", "Thư viện"), "newTab": ("Open in a new tab", "Mở ở thẻ mới"), "translations": ("Translated titles", "Tên đã dịch"),
+      "audiences": ("Audiences", "Đối tượng mục tiêu"), "audiencesHint": ("Only these groups see the link (empty = everyone).", "Chỉ các nhóm này thấy liên kết (để trống = mọi người)."),
+      "selectHint": ("Select a link to edit it.", "Chọn một liên kết để sửa."),
+    },
+    "look": {
+      "theme": ("Theme", "Chủ đề"), "header": ("Header", "Đầu trang"), "background": ("Background", "Nền"),
+      "layouts": {"minimal": ("Minimal", "Tối giản"), "compact": ("Compact", "Gọn"), "standard": ("Standard", "Chuẩn"), "extended": ("Extended", "Mở rộng")},
+      "backgrounds": {"none": ("None", "Không"), "neutral": ("Neutral", "Trung tính"), "soft": ("Soft", "Nhạt"), "strong": ("Strong", "Đậm"), "image": ("Image", "Ảnh")},
+      "uploadImage": ("Upload image", "Tải ảnh lên"), "changeImage": ("Change image", "Đổi ảnh"), "overlay": ("Overlay %", "Lớp phủ %"), "focal": ("Focal point X / Y %", "Điểm lấy nét X / Y %"),
+      "hideTitle": ("Hide the site title", "Ẩn tên site"), "logo": ("Site logo", "Logo site"), "removeLogo": ("Remove logo", "Bỏ logo"),
+      "navigation": ("Navigation", "Điều hướng"), "horizontal": ("Horizontal", "Ngang"), "vertical": ("Vertical", "Dọc"),
+      "cascading": ("Cascading menu", "Menu xếp tầng"), "mega": ("Mega menu", "Menu lớn"), "menuStyle": ("Menu style", "Kiểu menu"), "hideNavigation": ("Hide navigation", "Ẩn điều hướng"),
+      "footer": ("Footer", "Chân trang"), "footerEnabled": ("Show the footer", "Hiện chân trang"), "footerSimple": ("Simple", "Đơn giản"), "footerExtended": ("Extended", "Mở rộng"),
+      "footerName": ("Name shown in the footer", "Tên hiện ở chân trang"), "footerLogo": ("Footer logo", "Logo chân trang"),
+    },
+    "regional": {
+      "locale": ("Date and number format", "Định dạng ngày và số"), "firstDay": ("First day of the week", "Ngày đầu tuần"), "time24": ("24-hour clock", "Đồng hồ 24 giờ"),
+      "workDays": ("Work week", "Ngày làm việc"), "workStart": ("Work day starts", "Giờ bắt đầu"), "workEnd": ("Work day ends", "Giờ kết thúc"),
+      "defaultLanguage": ("Default language", "Ngôn ngữ mặc định"), "translations": ("Languages pages can be translated into", "Ngôn ngữ dịch trang"),
+      "translationsHint": ("Pages, navigation and the site title can then be translated.", "Trang, điều hướng và tên site dịch được sang các ngôn ngữ này."),
+      "days": {"0": ("Sunday", "Chủ nhật"), "1": ("Monday", "Thứ hai"), "2": ("Tuesday", "Thứ ba"), "3": ("Wednesday", "Thứ tư"), "4": ("Thursday", "Thứ năm"),
+               "5": ("Friday", "Thứ sáu"), "6": ("Saturday", "Thứ bảy")},
+    },
+    "settings": {
+      "title": ("Site settings", "Cài đặt site"), "saved": ("Saved", "Đã lưu"), "info": ("Site information", "Thông tin site"), "look": ("Change the look", "Giao diện"),
+      "navigation": ("Navigation", "Điều hướng"), "footerNavigation": ("Footer", "Chân trang"), "regional": ("Regional and languages", "Vùng và ngôn ngữ"),
+      "templates": ("Site templates", "Mẫu site"), "members": ("Members", "Thành viên"), "permissions": ("Permissions", "Quyền"), "danger": ("Address, lock, delete", "Địa chỉ, khoá, xoá"),
+      "privacyHint": ("Public: everyone in the organisation can read the site (guests excluded).", "Công khai: mọi người trong tổ chức đọc được site (trừ khách ngoài)."),
+      "classification": ("Classification label", "Nhãn phân loại"),
+      "membersHint": ("Owners manage the site, members edit, visitors read.", "Chủ sở hữu quản lý site, thành viên sửa nội dung, khách xem chỉ đọc."),
+      "manageMembers": ("Manage members", "Quản lý thành viên"),
+    },
+    "templateRuns": {
+      "choose": ("Choose a template", "Chọn mẫu"), "apply": ("Apply template", "Áp mẫu"), "applied": ("Template applied", "Đã áp mẫu"),
+      "appliedWithErrors": ("Template applied with errors — see the log", "Đã áp mẫu, có lỗi — xem nhật ký"),
+      "template": ("Template", "Mẫu"), "version": ("Version", "Phiên bản"), "status": ("Result", "Kết quả"), "when": ("When", "Lúc"),
+      "action": ("Action", "Hành động"), "target": ("Target", "Đối tượng"), "outcome": ("Outcome", "Kết quả"), "message": ("Message", "Ghi chú"),
+      "statuses": {"running": ("Running", "Đang chạy"), "succeeded": ("Succeeded", "Thành công"), "failed": ("Failed", "Có lỗi")},
+      "outcomes": {"done": ("Done", "Đã làm"), "skipped": ("Skipped (exists)", "Bỏ qua (đã có)"), "failed": ("Failed", "Lỗi")},
+      "verbs": {"createLibrary": ("Create library", "Tạo thư viện"), "createFolder": ("Create folder", "Tạo thư mục"), "addLibraryColumn": ("Add column", "Thêm cột"),
+                "applyTheme": ("Apply theme", "Áp chủ đề"), "setHeader": ("Set header", "Đặt đầu trang"), "setFooter": ("Set footer", "Đặt chân trang"),
+                "setRegional": ("Set regional settings", "Đặt cài đặt vùng"), "addNavigationLink": ("Add navigation link", "Thêm liên kết điều hướng")},
+    },
+    "admin": {
+      "address": ("Site address", "Địa chỉ site"),
+      "addressHint": ("Administrators only. The old address keeps redirecting to the new one. Hub sites and locked sites keep their address.",
+                      "Chỉ quản trị viên. Địa chỉ cũ tiếp tục chuyển hướng sang địa chỉ mới. Site hub và site đang khoá không đổi được địa chỉ."),
+      "changeAddress": ("Change address", "Đổi địa chỉ"), "addressChanged": ("Address changed", "Đã đổi địa chỉ"),
+      "lock": ("Lock", "Khoá site"), "lockSaved": ("Lock saved", "Đã lưu trạng thái khoá"),
+      "lockStates": {"none": ("Unlocked", "Không khoá"), "read_only": ("Read only", "Chỉ đọc"), "no_access": ("No access", "Không truy cập")},
+      "delete": ("Delete site", "Xoá site"), "deleted": ("Site deleted", "Đã xoá site"),
+      "deleteHint": ("The site goes to the trash with all its content. Administrators can restore it for 93 days; its address stays reserved.",
+                     "Site cùng toàn bộ nội dung vào thùng rác. Quản trị viên khôi phục được trong 93 ngày; địa chỉ site vẫn được giữ."),
+      "deleteTitle": ("Delete the site \"{{name}}\"?", "Xoá site \"{{name}}\"?"),
+    },
+    "requests": {
+      "mine": ("My site requests", "Yêu cầu tạo site của tôi"), "pendingTitle": ("Site requests to review", "Yêu cầu tạo site chờ duyệt"),
+      "hint": ("Requests made when the organisation approves new sites.", "Yêu cầu tạo khi tổ chức bắt duyệt site mới."),
+      "requester": ("Requested by", "Người yêu cầu"), "createdAt": ("Requested", "Ngày gửi"), "status": ("Status", "Trạng thái"), "note": ("Note", "Ghi chú"),
+      "approve": ("Approve", "Duyệt"), "reject": ("Reject", "Từ chối"), "cancel": ("Cancel request", "Huỷ yêu cầu"),
+      "approved": ("Request approved: the site was created", "Đã duyệt: site đã được tạo"), "rejected": ("Request rejected", "Đã từ chối yêu cầu"),
+      "cancelled": ("Request cancelled", "Đã huỷ yêu cầu"),
+      "approveTitle": ("Approve \"{{name}}\"?", "Duyệt site \"{{name}}\"?"), "rejectTitle": ("Reject \"{{name}}\"?", "Từ chối site \"{{name}}\"?"),
+      "statuses": {"pending": ("Waiting", "Chờ duyệt"), "approved": ("Approved", "Đã duyệt"), "rejected": ("Rejected", "Từ chối"), "cancelled": ("Cancelled", "Đã huỷ")},
+    },
+    "contents": {
+      "title": ("Site contents", "Nội dung site"), "trash": ("Recycle bin", "Thùng rác"), "usage": ("{{used}} of {{quota}} used", "Đã dùng {{used}} / {{quota}}"),
+      "name": ("Name", "Tên"), "kind": ("Type", "Loại"), "documentLibrary": ("Document library", "Thư viện tài liệu"), "items": ("Items", "Mục"),
+      "size": ("Size", "Dung lượng"), "modified": ("Modified", "Sửa lần cuối"),
+    },
+    "home": {"documents": ("Documents", "Tài liệu")},
+    "locked": {"title": ("This site is locked", "Site đang bị khoá"),
+               "hint": ("An administrator has closed it. Nobody can open it for now.", "Quản trị viên đã đóng site: hiện không ai truy cập được.")},
+    "notFound": {"title": ("Site not found", "Không tìm thấy site"),
+                 "hint": ("It does not exist or you do not have access.", "Site không tồn tại hoặc bạn không có quyền truy cập.")},
+  },
+}
+
+
+import sys
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from locales_pages import PAGES  # noqa: E402
+
+L["pages"] = PAGES
+
+
+def split(node, idx):
+    return {k: (split(v, idx) if isinstance(v, dict) else v[idx]) for k, v in node.items()}
+
+
+here = os.path.dirname(os.path.abspath(__file__))
+for idx, lang in enumerate(["en", "vi"]):
+    with open(os.path.join(here, "..", "src", "locales", f"{lang}.sites.json"), "w", encoding="utf-8") as f:
+        json.dump(split(L, idx), f, ensure_ascii=False, indent=2)
+        f.write("\n")

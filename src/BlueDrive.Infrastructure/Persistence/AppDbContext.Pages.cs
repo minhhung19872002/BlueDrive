@@ -1,0 +1,82 @@
+using BlueDrive.Domain.Entities;
+using Microsoft.EntityFrameworkCore;
+
+namespace BlueDrive.Infrastructure.Persistence;
+
+/// <summary>BlueSite pages (schema <c>pages</c>) and page views (schema <c>analytics</c>, partitioned by month in PostgreSQL).</summary>
+public partial class AppDbContext
+{
+    public DbSet<Page> Pages => Set<Page>();
+    public DbSet<PageVersion> PageVersions => Set<PageVersion>();
+    public DbSet<PageLike> PageLikes => Set<PageLike>();
+    public DbSet<SavedForLater> SavedForLater => Set<SavedForLater>();
+    public DbSet<PageApproval> PageApprovals => Set<PageApproval>();
+    public DbSet<PageView> PageViews => Set<PageView>();
+
+    private void ConfigurePages(ModelBuilder b)
+    {
+        var npgsql = Database.IsNpgsql();
+        string? Schema(string name) => npgsql ? name : null;
+        string? Json() => npgsql ? "jsonb" : null;
+        string Live() => npgsql ? "deleted_at IS NULL" : "DeletedAt IS NULL";
+
+        b.Entity<Page>(e =>
+        {
+            e.ToTable("pages", Schema("pages"));
+            e.HasOne<Site>().WithMany().HasForeignKey(x => x.SiteId).OnDelete(DeleteBehavior.Cascade);
+            // One address per site and language (spec 5): two people saving the same slug at once → one wins.
+            e.HasIndex(x => new { x.SiteId, x.Slug, x.Language }).IsUnique().HasFilter(Live());
+            e.HasIndex(x => new { x.SiteId, x.IsNews, x.PublishedAt });
+            e.HasIndex(x => new { x.Status, x.ScheduledAt });
+            e.HasIndex(x => x.TranslationOfId);
+            e.Property(x => x.Slug).HasMaxLength(255);
+            e.Property(x => x.Title).HasMaxLength(255);
+            e.Property(x => x.Description).HasMaxLength(2000);
+            e.Property(x => x.Language).HasMaxLength(10);
+            e.Property(x => x.NewsLinkUrl).HasMaxLength(2000);
+            e.Property(x => x.TopicHeader).HasMaxLength(40);
+            e.Property(x => x.Content).HasColumnType(Json());
+            e.Property(x => x.AuthorByline).HasColumnType(Json());
+            e.Property(x => x.Properties).HasColumnType(Json());
+        });
+        b.Entity<PageVersion>(e =>
+        {
+            e.ToTable("page_versions", Schema("pages"));
+            e.HasIndex(x => new { x.PageId, x.Major, x.Minor }).IsUnique();
+            e.HasOne<Page>().WithMany().HasForeignKey(x => x.PageId).OnDelete(DeleteBehavior.Cascade);
+            e.Property(x => x.Content).HasColumnType(Json());
+            e.Property(x => x.Title).HasMaxLength(255);
+            e.Property(x => x.Comment).HasMaxLength(1000);
+        });
+        b.Entity<PageLike>(e =>
+        {
+            e.ToTable("page_likes", Schema("pages"));
+            e.HasKey(x => new { x.PageId, x.UserId });
+            e.HasOne<Page>().WithMany().HasForeignKey(x => x.PageId).OnDelete(DeleteBehavior.Cascade);
+        });
+        b.Entity<SavedForLater>(e =>
+        {
+            e.ToTable("saved_for_later", Schema("site"));
+            e.HasIndex(x => new { x.UserId, x.PageId }).IsUnique();
+            e.HasOne<Page>().WithMany().HasForeignKey(x => x.PageId).OnDelete(DeleteBehavior.Cascade);
+        });
+        b.Entity<PageApproval>(e =>
+        {
+            e.ToTable("page_approvals", Schema("pages"));
+            e.HasIndex(x => new { x.PageId, x.Status });
+            e.Property(x => x.Steps).HasColumnType(Json());
+            if (npgsql) e.Property(x => x.RowVersion).IsRowVersion();
+            else e.Ignore(x => x.RowVersion);
+            e.HasOne<Page>().WithMany().HasForeignKey(x => x.PageId).OnDelete(DeleteBehavior.Cascade);
+        });
+        b.Entity<PageView>(e =>
+        {
+            e.ToTable("page_views", Schema("analytics"));
+            // Partitioned by month: the partition key is part of the primary key.
+            e.HasKey(x => new { x.Id, x.ViewedAt });
+            e.HasIndex(x => new { x.PageId, x.ViewedAt });
+            e.HasIndex(x => new { x.SiteId, x.ViewedAt });
+            e.Property(x => x.ReferrerKind).HasMaxLength(20);
+        });
+    }
+}

@@ -1,0 +1,37 @@
+namespace BlueDrive.Domain.Enums;
+
+// BlueSite (PROMPT_BlueSite_ClaudeCode.md). Stored as snake_case strings like the other enums of this namespace.
+
+/// <summary>Team site (people working together) or communication site (few authors, many readers).</summary>
+public enum SiteType { Team, Communication }
+
+/// <summary>Team sites: anyone in the organisation may see it (public) or only its members (private).</summary>
+public enum SitePrivacy { Public, Private }
+
+/// <summary>Administrator lock (spec 6.1.6): read only for everyone, or nobody may open the site.</summary>
+public enum SiteLockState { None, ReadOnly, NoAccess }
+
+public enum SiteRequestStatus { Pending, Approved, Rejected, Cancelled }
+
+/// <summary>Where a navigation node is shown.</summary>
+public enum NavigationArea { Site, Footer, Hub, Global }
+
+/// <summary>What a navigation node points at (a URL, or an object kept up to date when it moves or is renamed).</summary>
+public enum NavigationTargetKind { Url, Site, Page, List, Library, Label }
+
+public enum FollowTargetKind { Site, Page, News }
+
+public enum TemplateApplicationStatus { Running, Succeeded, Failed }
+
+public enum PageLayout { Article, Home, Blank, App }
+
+/// <summary>Draft (never published, or unpublished), published, waiting for its time, waiting for approval.</summary>
+public enum PageStatus { Draft, Published, Scheduled, PendingApproval }
+
+public enum NewsKind { Page, Link }
+
+public enum TranslationStatus { NotStarted, InProgress, Done, NeedsUpdate }
+
+public enum PageApprovalStatus { Pending, Approved, Rejected, Cancelled }
+
+public enum ViewDevice { Desktop, Mobile }

@@ -43,6 +43,8 @@ public static class Perm
     public const string TrashView = "trash.view", TrashRestore = "trash.edit", TrashPurge = "trash.delete";
     public const string SearchView = "search.view";
     public const string DashboardAdminView = "dashboard.view";
+    /// <summary>BlueSite: create sites (by the tenant's creation policy); administer sites (the site admin centre).</summary>
+    public const string SiteCreate = "site.upload", SiteAdmin = "site.admin";
 
     public sealed record Definition(string Code, string Module, string ModuleName, string Function, string FunctionName, string Action, string Name, int SortOrder);
 
@@ -74,6 +76,7 @@ public static class Perm
         ("storage", "Lưu trữ tư liệu", "workspace", "Nhóm tài nguyên", ["view", "upload", "edit", "delete", "admin"]),
         ("storage", "Lưu trữ tư liệu", "trash", "Thùng rác", ["view", "edit", "delete"]),
         ("storage", "Lưu trữ tư liệu", "search", "Tìm kiếm & khai thác", ["view"]),
+        ("sites", "BlueSite", "site", "Site, trang, tin tức, danh sách", ["upload", "admin"]),
     ];
 
     public static IReadOnlyList<Definition> All { get; } = Build();
@@ -101,7 +104,7 @@ public static class Perm
     {
         [Roles.Admin] = All.Select(p => p.Code).ToArray(),
         [Roles.Editor] = [DocView, DocUpload, DocEdit, DocDelete, DocShare, WorkspaceView, WorkspaceCreate, WorkspaceEdit, TrashView, TrashRestore, TrashPurge,
-            SearchView, CatalogView, TicketCreate],
+            SearchView, CatalogView, TicketCreate, SiteCreate],
         [Roles.Approver] = [DocView, DocApprove, DocShare, WorkspaceView, TrashView, TrashRestore, SearchView, CatalogView, TicketCreate],
         [Roles.Viewer] = [DocView, WorkspaceView, SearchView, CatalogView, TicketCreate],
         // Guests work only on what is shared with them; what they may do there comes from the level they were given (never sharing).

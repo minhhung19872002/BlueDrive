@@ -1,14 +1,18 @@
 # BlueDrive — hướng dẫn cho Claude Code
 
-Hệ thống lưu trữ sản phẩm truyền thông dân số (kiểu Google Drive nội bộ) cho gói thầu của Trung tâm Thông tin, Chuyển đổi số và Dịch vụ dân số (Cục Dân số, Bộ Y tế).
-Spec đầy đủ: `PROMPT_BlueDrive_ClaudeCode.md` (đặc tả) và `docs/hsmt/yeu-cau-ky-thuat.txt` (trích HSMT gốc, 84 chức năng mục 3.2).
+BlueDrive là **sản phẩm thương mại** lưu trữ và cộng tác tài liệu (kiểu Google Drive / OneDrive), bán quốc tế, nhiều khách hàng (chuyển sang
+đăng nhập BlueID theo đặc tả riêng). **BlueSite** (`PROMPT_BlueSite_ClaudeCode.md`) là tầng site / trang / tin tức / danh sách / cổng nội bộ
+trên cùng nền (tương đương SharePoint), bán bằng giấy phép riêng (`site.*`).
+Lịch sử: kho bắt đầu là gói thầu cho Trung tâm Thông tin, Chuyển đổi số và Dịch vụ dân số (Cục Dân số); đặc tả gốc `PROMPT_BlueDrive_ClaudeCode.md`,
+HSMT `docs/hsmt/yeu-cau-ky-thuat.txt` và `docs/traceability.md` giờ là **tài liệu lịch sử** (không còn là điều kiện nghiệm thu).
 
 ## Nguyên tắc bắt buộc
-- Mọi chức năng HSMT (#1–#84, không có #25) phải chạy thật, có API + màn hình + permission + audit + test, ghi vào `docs/traceability.md`.
-- Không để TODO/stub trong code bàn giao. Không hard-code secret (chỉ đọc từ `deploy/.env`).
-- UI, thông báo lỗi, tài liệu: 100% tiếng Việt. Code, tên file, commit: tiếng Anh.
-- Sau mỗi phase: `scripts/ci.ps1` xanh → commit `phase-N: ...` → push `origin main` (https://github.com/minhhung19872002/BlueDrive).
-- Push `main` → GitHub Actions (`.github/workflows/ci-cd.yml`) chạy CI, đẩy image api/worker/web lên GHCR rồi tự deploy lên VM 14.225.83.93 (`~/apps/bluedrive-deploy.sh` = `scripts/deploy-vm.sh`, khóa SSH bị ghim `command=`, VM chỉ `docker pull`, không build) → https://bluedrive.bluestar.com.vn. Sửa `scripts/deploy-vm.sh` thì chép lại lên VM.
+- Không để TODO/stub/mock trong code bàn giao. Không hard-code secret (chỉ đọc từ `deploy/.env`).
+- Giao diện: tiếng Anh (gốc, `en`) + tiếng Việt (`vi`); chuỗi mới thêm vào cả hai tệp ngôn ngữ. Tài liệu nội bộ tiếng Việt. Code, tên file, commit: tiếng Anh.
+- Phép thử hiện có là lưới an toàn: phép thử nào chỉ kiểm yêu cầu riêng của hồ sơ thầu mới được sửa/bỏ, ghi lý do trong commit và `docs/00-quyet-dinh-ky-thuat-bluesite.md`.
+- BlueSite: làm tuần tự theo phase của đặc tả; sau **mỗi** chức năng đối chiếu SharePoint theo `docs/doi-chieu-sharepoint.md`; mọi đối tượng mới là nút của cây quyền (`securables`), lọc quyền trong SQL; quyết định kỹ thuật ghi `docs/00-quyet-dinh-ky-thuat-bluesite.md`; commit `bluesite-phase-N: ...`.
+- Sau mỗi phase: `scripts/ci.ps1` xanh → commit → push `origin main` (https://github.com/minhhung19872002/BlueDrive).
+- Push `main` → GitHub Actions (`.github/workflows/ci-cd.yml`) chạy CI, đẩy image api/worker/web lên GHCR rồi tự deploy lên **máy thử nghiệm** VM 14.225.83.93 (`~/apps/bluedrive-deploy.sh` = `scripts/deploy-vm.sh`, khóa SSH bị ghim `command=`, VM chỉ `docker pull`, không build) → https://bluedrive.bluestar.com.vn. Chỉ push khi build và mọi phép thử xanh. Sửa `scripts/deploy-vm.sh` thì chép lại lên VM.
 
 ## Stack
 - .NET 10 (SDK 10.0.403), Clean Architecture: `src/BlueDrive.{Domain,Application,Infrastructure,Api,Worker}`.
@@ -57,3 +61,8 @@ cd mobile; npx tsc --noEmit; npx expo lint              # app Expo SDK 58 (đọ
 - Emulator x86_64 cần APK `-Abis x86_64`; xem Office trên emulator cần `adb reverse tcp:8088 tcp:8088`.
 - Status UI Explorer (`StatusUiServer`): `desktop3:CloudFiles` trong manifest buộc có đủ CustomState/Thumbnail/ExtendedProperty/Banners handler + `CloudFilesContextMenus` (dùng CLSID giữ chỗ); `StorageProviderStatusUI.ProviderSecondaryCommands` mặc định null → phải gán list mới, nếu không Explorer im lặng không hiện nút; icon là đường dẫn tệp SVG. Bản EXE: CLSID trong HKCU + giá trị `StorageProviderStatusUISourceFactory` ở khóa `SyncRootManager\<id>`. Explorer chỉ đọc lại sau khi khởi động lại explorer.exe.
 - Gỡ gói MSIX (hoặc Windows mất đăng ký sync root) xóa các tệp giữ chỗ chưa tải → engine phải tải lại chúng (`RegistrationLost` → `RestoreLocalDeletions`), không được coi là người dùng xóa (đã từng đẩy 5 tệp lên thùng rác máy chủ).
+- BlueSite: bảng `spaces`/`libraries`/`securables` của một workspace bị `PermissionProjection` xoá và dựng lại → khoá ngoại của `site.sites` trỏ `workspaces.id`; nút của site (kind `page`/`list`/`list_item` và thư viện "Trang của site") được bộ chiếu bỏ qua, phép thử `SiteTests.A_site_from_a_template…`.
+- BlueSite: mọi ghi trang qua `IPageStore`; trang chưa xuất bản ẩn bằng đúng luật bản nháp của tệp (`Restrictions.FactsAsync`). Duyệt trang cần chức năng `doc.approve` của vai trò (chủ site vai trò Chỉnh sửa không tự duyệt).
+- BlueSite: `SpaceState.LoadAsync` chạy ở mỗi quyết định quyền chưa đệm → chỉ một truy vấn (đọc thêm bảng nào cũng gộp vào câu đó, nếu không các phép thử quyền toàn cục chạy chậm gấp đôi).
+- Integration test: token admin dùng chung sống 15 phút; `AdminClientAsync` đăng nhập lại sau 10 phút (cả bộ chạy > 15 phút).
+- Chuỗi BlueSite sinh từ `web/scripts/sites-locales.py` (+ `locales_pages.py`) ra `en.sites.json`/`vi.sites.json`; `npm run lint` kiểm hai tệp đủ khoá như nhau.

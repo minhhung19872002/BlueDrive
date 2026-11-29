@@ -1,0 +1,674 @@
+{
+  "menu": {
+    "sites": "Sites"
+  },
+  "header": {
+    "language": "Language"
+  },
+  "common": {
+    "save": "Save",
+    "cancel": "Cancel",
+    "delete": "Delete",
+    "yes": "Yes",
+    "no": "No",
+    "confirm": "Confirm",
+    "edit": "Edit",
+    "close": "Close"
+  },
+  "sites": {
+    "type": "Type",
+    "hub": "Hub",
+    "follow": "Follow",
+    "unfollow": "Stop following",
+    "followed": "You follow this site",
+    "unfollowed": "You no longer follow this site",
+    "following": "Following",
+    "readOnlyBanner": "This site is read only (maintenance). You can read it but not change it.",
+    "archivedBanner": "This site is archived: read only.",
+    "types": {
+      "team": "Team site",
+      "teamHint": "Work together: share documents, plan, track.",
+      "communication": "Communication site",
+      "communicationHint": "Inform many people: news, events, resources, few authors."
+    },
+    "privacy": {
+      "private": "Private — members only",
+      "public": "Public — everyone in the organisation"
+    },
+    "languages": {
+      "en": "English",
+      "vi": "Vietnamese",
+      "fr": "French",
+      "de": "German",
+      "es": "Spanish",
+      "it": "Italian",
+      "pt": "Portuguese",
+      "ja": "Japanese",
+      "ko": "Korean",
+      "zh": "Chinese",
+      "th": "Thai",
+      "id": "Indonesian",
+      "ms": "Malay",
+      "ar": "Arabic",
+      "he": "Hebrew",
+      "ru": "Russian"
+    },
+    "start": {
+      "title": "Sites",
+      "description": "Sites you visit, follow and can open.",
+      "frequent": "Frequent",
+      "followed": "Following",
+      "all": "All sites",
+      "search": "Find a site",
+      "empty": {
+        "frequent": "Sites you visit will show here.",
+        "followed": "Follow a site to find it here.",
+        "all": "No site yet."
+      }
+    },
+    "create": {
+      "button": "Create site",
+      "title": "Create a site",
+      "stepType": "Type",
+      "stepTemplate": "Template",
+      "stepDetails": "Details",
+      "next": "Next",
+      "back": "Back",
+      "create": "Create site",
+      "sendRequest": "Send request",
+      "name": "Site name",
+      "nameRequired": "Enter a site name.",
+      "address": "Site address",
+      "addressRequired": "Enter a site address.",
+      "addressHint": "Lower-case letters, digits and _ - ' . — checked as you type.",
+      "description": "Description",
+      "privacy": "Privacy",
+      "language": "Default language",
+      "timeZone": "Time zone",
+      "reason": "Why do you need this site?",
+      "approvalNeeded": "Your organisation approves new sites: an administrator will review your request.",
+      "requestSent": "Request sent",
+      "requestSentHint": "You will be notified when an administrator decides."
+    },
+    "templates": {
+      "blank-team": {
+        "name": "Blank team site",
+        "description": "Only the default libraries."
+      },
+      "blank-communication": {
+        "name": "Blank communication site",
+        "description": "Only the default libraries."
+      },
+      "team-project": {
+        "name": "Project",
+        "description": "Plans, design, meeting notes and progress of a project."
+      },
+      "team-department": {
+        "name": "Department",
+        "description": "Documents, reports and forms of a department."
+      },
+      "team-training": {
+        "name": "Training",
+        "description": "Courses, materials and recordings."
+      },
+      "comm-internal": {
+        "name": "Internal communications",
+        "description": "News and resources for everyone."
+      },
+      "comm-event": {
+        "name": "Event",
+        "description": "Agenda, speakers and materials of an event."
+      },
+      "comm-crisis": {
+        "name": "Crisis communications",
+        "description": "Official updates and guidance during an incident."
+      }
+    },
+    "nav": {
+      "label": "Site navigation",
+      "title": "Site navigation",
+      "footerTitle": "Footer links",
+      "add": "Add link",
+      "addChild": "Add sub-link",
+      "newLink": "New link",
+      "empty": "No link yet.",
+      "moveUp": "Move up",
+      "moveDown": "Move down",
+      "limits": "Up to {{levels}} levels and 500 links per level. Drag to reorder.",
+      "editLink": "Edit link",
+      "linkTitle": "Title",
+      "target": "Opens",
+      "targets": {
+        "url": "Address",
+        "library": "Document library",
+        "label": "Label (no link)",
+        "page": "Page",
+        "list": "List",
+        "site": "Site"
+      },
+      "url": "Address",
+      "urlHint": "http(s)://…, mailto:… or a path starting with /",
+      "library": "Library",
+      "newTab": "Open in a new tab",
+      "translations": "Translated titles",
+      "audiences": "Audiences",
+      "audiencesHint": "Only these groups see the link (empty = everyone).",
+      "selectHint": "Select a link to edit it."
+    },
+    "look": {
+      "theme": "Theme",
+      "header": "Header",
+      "background": "Background",
+      "layouts": {
+        "minimal": "Minimal",
+        "compact": "Compact",
+        "standard": "Standard",
+        "extended": "Extended"
+      },
+      "backgrounds": {
+        "none": "None",
+        "neutral": "Neutral",
+        "soft": "Soft",
+        "strong": "Strong",
+        "image": "Image"
+      },
+      "uploadImage": "Upload image",
+      "changeImage": "Change image",
+      "overlay": "Overlay %",
+      "focal": "Focal point X / Y %",
+      "hideTitle": "Hide the site title",
+      "logo": "Site logo",
+      "removeLogo": "Remove logo",
+      "navigation": "Navigation",
+      "horizontal": "Horizontal",
+      "vertical": "Vertical",
+      "cascading": "Cascading menu",
+      "mega": "Mega menu",
+      "menuStyle": "Menu style",
+      "hideNavigation": "Hide navigation",
+      "footer": "Footer",
+      "footerEnabled": "Show the footer",
+      "footerSimple": "Simple",
+      "footerExtended": "Extended",
+      "footerName": "Name shown in the footer",
+      "footerLogo": "Footer logo"
+    },
+    "regional": {
+      "locale": "Date and number format",
+      "firstDay": "First day of the week",
+      "time24": "24-hour clock",
+      "workDays": "Work week",
+      "workStart": "Work day starts",
+      "workEnd": "Work day ends",
+      "defaultLanguage": "Default language",
+      "translations": "Languages pages can be translated into",
+      "translationsHint": "Pages, navigation and the site title can then be translated.",
+      "days": {
+        "0": "Sunday",
+        "1": "Monday",
+        "2": "Tuesday",
+        "3": "Wednesday",
+        "4": "Thursday",
+        "5": "Friday",
+        "6": "Saturday"
+      }
+    },
+    "settings": {
+      "title": "Site settings",
+      "saved": "Saved",
+      "info": "Site information",
+      "look": "Change the look",
+      "navigation": "Navigation",
+      "footerNavigation": "Footer",
+      "regional": "Regional and languages",
+      "templates": "Site templates",
+      "members": "Members",
+      "permissions": "Permissions",
+      "danger": "Address, lock, delete",
+      "privacyHint": "Public: everyone in the organisation can read the site (guests excluded).",
+      "classification": "Classification label",
+      "membersHint": "Owners manage the site, members edit, visitors read.",
+      "manageMembers": "Manage members"
+    },
+    "templateRuns": {
+      "choose": "Choose a template",
+      "apply": "Apply template",
+      "applied": "Template applied",
+      "appliedWithErrors": "Template applied with errors — see the log",
+      "template": "Template",
+      "version": "Version",
+      "status": "Result",
+      "when": "When",
+      "action": "Action",
+      "target": "Target",
+      "outcome": "Outcome",
+      "message": "Message",
+      "statuses": {
+        "running": "Running",
+        "succeeded": "Succeeded",
+        "failed": "Failed"
+      },
+      "outcomes": {
+        "done": "Done",
+        "skipped": "Skipped (exists)",
+        "failed": "Failed"
+      },
+      "verbs": {
+        "createLibrary": "Create library",
+        "createFolder": "Create folder",
+        "addLibraryColumn": "Add column",
+        "applyTheme": "Apply theme",
+        "setHeader": "Set header",
+        "setFooter": "Set footer",
+        "setRegional": "Set regional settings",
+        "addNavigationLink": "Add navigation link"
+      }
+    },
+    "admin": {
+      "address": "Site address",
+      "addressHint": "Administrators only. The old address keeps redirecting to the new one. Hub sites and locked sites keep their address.",
+      "changeAddress": "Change address",
+      "addressChanged": "Address changed",
+      "lock": "Lock",
+      "lockSaved": "Lock saved",
+      "lockStates": {
+        "none": "Unlocked",
+        "read_only": "Read only",
+        "no_access": "No access"
+      },
+      "delete": "Delete site",
+      "deleted": "Site deleted",
+      "deleteHint": "The site goes to the trash with all its content. Administrators can restore it for 93 days; its address stays reserved.",
+      "deleteTitle": "Delete the site \"{{name}}\"?"
+    },
+    "requests": {
+      "mine": "My site requests",
+      "pendingTitle": "Site requests to review",
+      "hint": "Requests made when the organisation approves new sites.",
+      "requester": "Requested by",
+      "createdAt": "Requested",
+      "status": "Status",
+      "note": "Note",
+      "approve": "Approve",
+      "reject": "Reject",
+      "cancel": "Cancel request",
+      "approved": "Request approved: the site was created",
+      "rejected": "Request rejected",
+      "cancelled": "Request cancelled",
+      "approveTitle": "Approve \"{{name}}\"?",
+      "rejectTitle": "Reject \"{{name}}\"?",
+      "statuses": {
+        "pending": "Waiting",
+        "approved": "Approved",
+        "rejected": "Rejected",
+        "cancelled": "Cancelled"
+      }
+    },
+    "contents": {
+      "title": "Site contents",
+      "trash": "Recycle bin",
+      "usage": "{{used}} of {{quota}} used",
+      "name": "Name",
+      "kind": "Type",
+      "documentLibrary": "Document library",
+      "items": "Items",
+      "size": "Size",
+      "modified": "Modified"
+    },
+    "home": {
+      "documents": "Documents"
+    },
+    "locked": {
+      "title": "This site is locked",
+      "hint": "An administrator has closed it. Nobody can open it for now."
+    },
+    "notFound": {
+      "title": "Site not found",
+      "hint": "It does not exist or you do not have access."
+    }
+  },
+  "pages": {
+    "home": "Home page",
+    "news": "News",
+    "notFound": "Page not found",
+    "by": "By {{name}}",
+    "seeAll": "See all",
+    "restore": "Restore",
+    "restored": "Page restored",
+    "like": "Like",
+    "likes": "{{count}} likes",
+    "likesTitle": "People who liked this",
+    "views": "{{count}} views",
+    "commentsCount": "{{count}} comments",
+    "lockedBy": "{{name}} is editing",
+    "scheduledFor": "Publishes {{date}}",
+    "unpublishedChanges": "Unpublished changes",
+    "draftBanner": "You are seeing a draft: readers do not see this page yet.",
+    "status": {
+      "draft": "Draft",
+      "published": "Published",
+      "scheduled": "Scheduled",
+      "pending_approval": "Waiting for approval"
+    },
+    "groups": {
+      "text": "Text and layout",
+      "media": "Images and media",
+      "data": "Documents and data"
+    },
+    "layouts": {
+      "one": "One column",
+      "two": "Two columns",
+      "three": "Three columns",
+      "oneThirdLeft": "One-third left",
+      "oneThirdRight": "One-third right",
+      "fullWidth": "Full width"
+    },
+    "pageLayouts": {
+      "article": "Article",
+      "home": "Home",
+      "blank": "Blank",
+      "app": "App (one web part)"
+    },
+    "titleStyles": {
+      "image": "Image",
+      "plain": "Plain",
+      "colorBlock": "Colour block",
+      "overlap": "Overlap"
+    },
+    "webParts": {
+      "text": "Text",
+      "markdown": "Markdown",
+      "code": "Code",
+      "divider": "Divider",
+      "spacer": "Spacer",
+      "toc": "Table of contents",
+      "banner": "Banner",
+      "button": "Button",
+      "callToAction": "Call to action",
+      "image": "Image",
+      "imageGallery": "Image gallery",
+      "hero": "Hero",
+      "video": "Video",
+      "embed": "Embed",
+      "fileViewer": "File viewer",
+      "documentLibrary": "Document library",
+      "pageProperties": "Page properties",
+      "recentDocuments": "Recent documents"
+    },
+    "options": {
+      "left": "Left",
+      "center": "Centre",
+      "right": "Right",
+      "primary": "Primary",
+      "default": "Default",
+      "none": "None",
+      "neutral": "Neutral",
+      "soft": "Soft",
+      "strong": "Strong",
+      "grid": "Grid",
+      "carousel": "Carousel",
+      "tiles": "Tiles",
+      "layers": "Layers",
+      "compact": "Compact",
+      "filmstrip": "Filmstrip",
+      "original": "Original"
+    },
+    "toc": {
+      "empty": "Headings of the page show here."
+    },
+    "recent": {
+      "empty": "No document yet."
+    },
+    "fileViewer": {
+      "open": "Open"
+    },
+    "properties": {
+      "author": "Author",
+      "modified": "Modified",
+      "published": "Published",
+      "description": "Description"
+    },
+    "list": {
+      "title": "Site pages",
+      "pages": "Pages",
+      "templates": "Page templates",
+      "deleted": "Deleted",
+      "search": "Find a page",
+      "new": "New page",
+      "status": "Status",
+      "editing": "Being edited by",
+      "titleRequired": "Enter a title.",
+      "template": "Start from",
+      "blank": "Blank page",
+      "layout": "Layout",
+      "asNews": "Post as news"
+    },
+    "details": {
+      "title": "Page details",
+      "slug": "Page address",
+      "comments": "Comments on this page"
+    },
+    "saved": {
+      "save": "Save for later",
+      "saved": "Saved for later",
+      "added": "Saved for later",
+      "removed": "Removed from saved"
+    },
+    "comments": {
+      "title": "Comments",
+      "placeholder": "Add a comment",
+      "mention": "Mention people (@)",
+      "post": "Post",
+      "off": "Comments are turned off on this page.",
+      "empty": "No comment yet."
+    },
+    "approval": {
+      "pending": "Waiting for approval — step {{step}} of {{steps}}",
+      "approveTitle": "Approve this page?",
+      "rejectTitle": "Reject this page?",
+      "comment": "Comment (optional)",
+      "reason": "Reason (required)",
+      "approved": "Approved",
+      "rejected": "Rejected"
+    },
+    "flow": {
+      "title": "Page approval",
+      "enabled": "Pages need approval before they are published",
+      "hint": "Each step is decided in turn; a rejection needs a reason and sends the page back to its author.",
+      "step": "Step {{n}}",
+      "addStep": "Add a step",
+      "approvers": "Approvers",
+      "anyApprover": "Anyone who may approve pages"
+    },
+    "versions": {
+      "title": "Version history",
+      "compare": "Compare",
+      "pickTwo": "Select two versions to compare.",
+      "version": "Version",
+      "by": "By",
+      "when": "When",
+      "comment": "Comment",
+      "restore": "Restore",
+      "restored": "Restored as version {{version}}",
+      "diffTitle": "Changes from {{from}} to {{to}}",
+      "titleChanged": "Title: {{from}} → {{to}}",
+      "noChanges": "No change in the web parts.",
+      "kinds": {
+        "added": "Added",
+        "removed": "Removed",
+        "changed": "Changed"
+      }
+    },
+    "commands": {
+      "edit": "Edit",
+      "details": "Page details",
+      "copyLink": "Copy link",
+      "linkCopied": "Link copied",
+      "email": "Send by email",
+      "emailMessage": "Message (optional)",
+      "emailHint": "Only people who can already open the page receive it; it does not share the page.",
+      "emailed": "Sent to {{count}} people",
+      "recipients": "Recipients",
+      "copy": "Copy page",
+      "copyOf": "Copy of {{title}}",
+      "copied": "Page copied",
+      "targetSite": "Site",
+      "saveTemplate": "Save as template",
+      "templateOf": "Template - {{title}}",
+      "templateSaved": "Template saved",
+      "promoteNews": "Post as news",
+      "removeNews": "Turn back into a page",
+      "isNews": "Posted as news",
+      "notNews": "No longer news",
+      "setHome": "Make home page",
+      "homeSet": "Home page set",
+      "unpublish": "Unpublish",
+      "deleteTitle": "Delete {{title}}?",
+      "more": "More",
+      "failed": "The action failed"
+    },
+    "editor": {
+      "toolbar": "Page editor",
+      "close": "Close",
+      "back": "Back",
+      "undo": "Undo (Ctrl+Z)",
+      "redo": "Redo (Ctrl+Y)",
+      "status": {
+        "idle": "",
+        "dirty": "Unsaved changes",
+        "saving": "Saving…",
+        "saved": "Draft saved",
+        "error": "Not saved"
+      },
+      "previewDesktop": "Desktop preview",
+      "previewMobile": "Mobile preview",
+      "a11y": "Accessibility check",
+      "discard": "Discard changes",
+      "discardTitle": "Discard the changes since the last saved version?",
+      "saveDraft": "Save as draft",
+      "publish": "Publish",
+      "republish": "Republish",
+      "schedule": "Publish at a later time (optional)",
+      "scheduleAt": "Date and time",
+      "schedulePublish": "Schedule",
+      "comment": "Version comment (optional)",
+      "published": {
+        "published": "Page published",
+        "scheduled": "Publishing scheduled",
+        "pending_approval": "Sent for approval",
+        "draft": "Saved"
+      },
+      "leaveTitle": "Save your changes?",
+      "leaveHint": "Your last changes are not saved as a draft yet.",
+      "locked": "Someone else is editing this page",
+      "title": "Page title",
+      "addSection": "Add a section",
+      "addWebPart": "Add a web part",
+      "searchWebParts": "Search web parts",
+      "section": "Section {{n}}",
+      "sectionSettings": "Section settings",
+      "layout": "Section layout",
+      "duplicate": "Duplicate",
+      "moveLeft": "Move to the column on the left",
+      "moveRight": "Move to the column on the right",
+      "properties": "Properties",
+      "emptyColumn": "Empty column",
+      "vertical": "Vertical section",
+      "verticalSection": "Vertical section (on the right)",
+      "audienced": "Targeted",
+      "background": "Background",
+      "collapsible": "Collapsible section",
+      "collapsibleTitle": "Section title",
+      "expandedByDefault": "Expanded by default",
+      "titleArea": "Title area",
+      "showTitleArea": "Show the title area",
+      "titleStyle": "Title area layout",
+      "showAuthor": "Show the author",
+      "authorName": "Author name",
+      "showDate": "Show the published date",
+      "showTopic": "Show text above the title",
+      "topic": "Text above the title"
+    },
+    "pane": {
+      "inline": "Edit the text on the page.",
+      "uploadFile": "Upload a file",
+      "fileId": "…or a file id",
+      "item": "Item",
+      "addItem": "Add",
+      "everyone": "Everyone (no audience)",
+      "image": "Image",
+      "alt": "Alternative text",
+      "caption": "Caption",
+      "link": "Link",
+      "markdown": "Markdown",
+      "language": "Language",
+      "code": "Code",
+      "lineNumbers": "Line numbers",
+      "wrap": "Wrap lines",
+      "widthPercent": "Width (%)",
+      "height": "Height (px)",
+      "title": "Title",
+      "levels": "Heading levels",
+      "subtitle": "Subtitle",
+      "background": "Background",
+      "overlay": "Overlay (%)",
+      "alignment": "Alignment",
+      "label": "Button text",
+      "style": "Style",
+      "text": "Text",
+      "aspect": "Crop",
+      "focalX": "Focal point X (%)",
+      "focalY": "Focal point Y (%)",
+      "layout": "Layout",
+      "images": "Images",
+      "tiles": "Tiles",
+      "tile": "Tile",
+      "description": "Description",
+      "video": "Video",
+      "showTitle": "Show the title",
+      "embedSource": "Address or iframe code",
+      "embedHint": "https pages of the allowed sites only; scripts are not accepted.",
+      "file": "File",
+      "library": "Library",
+      "itemCount": "Number of items",
+      "columns": "Properties shown",
+      "columnsHint": "author, modified, published, description or a column key; empty = all"
+    },
+    "rte": {
+      "toolbar": "Text formatting",
+      "style": "Style",
+      "paragraph": "Paragraph",
+      "heading": "Heading {{level}}",
+      "quote": "Quote",
+      "codeBlock": "Code block",
+      "bold": "Bold",
+      "italic": "Italic",
+      "underline": "Underline",
+      "strike": "Strikethrough",
+      "bullets": "Bulleted list",
+      "numbers": "Numbered list",
+      "alignLeft": "Align left",
+      "alignCenter": "Centre",
+      "alignRight": "Align right",
+      "link": "Link",
+      "color": "Theme colour",
+      "noColor": "No colour",
+      "table": "Table (add a row)",
+      "addColumn": "Add column",
+      "deleteTable": "Delete table"
+    },
+    "a11y": {
+      "none": "No problem found.",
+      "select": "Select",
+      "noTitle": "The page has no title.",
+      "titleImageContrast": "Check the title stays readable on the title area image.",
+      "sectionImageContrast": "A section has an image background: check its text stays readable.",
+      "imageAlt": "An image has no alternative text.",
+      "galleryAlt": "Gallery image {{n}} has no alternative text.",
+      "frameTitle": "A video or an embed has no title.",
+      "buttonLabel": "A button has no text.",
+      "headingJump": "A heading jumps from level {{from}} to {{to}}.",
+      "emptyLink": "A link has no text."
+    }
+  }
+}

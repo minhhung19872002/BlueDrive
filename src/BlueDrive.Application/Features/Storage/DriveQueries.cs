@@ -276,7 +276,7 @@ public sealed class ListRecentHandler(IAppDbContext db, ICurrentUser me, IResour
     public async Task<IReadOnlyList<DriveItemDto>> Handle(ListRecentQuery q, CancellationToken ct)
     {
         var uid = me.RequireUserId();
-        var ids = await db.RecentItems.AsNoTracking().Where(r => r.UserId == uid).OrderByDescending(r => r.AccessedAt).Take(Math.Clamp(q.Take, 1, 200) * 2)
+        var ids = await db.RecentItems.AsNoTracking().Where(r => r.UserId == uid && r.Action != Sites.SiteVisits.Action).OrderByDescending(r => r.AccessedAt).Take(Math.Clamp(q.Take, 1, 200) * 2)
             .Select(r => r.ItemId).ToListAsync(ct);
         var items = await DriveProjection.Files(db, db.Files.AsNoTracking().Where(f => ids.Contains(f.Id) && !f.IsDeleted), uid).ToListAsync(ct);
         var order = ids.Select((id, i) => (id, i)).ToDictionary(x => x.id, x => x.i);

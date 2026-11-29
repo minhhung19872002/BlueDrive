@@ -42,7 +42,9 @@ public sealed class WorkspaceAccessMap
         var user = Access.Restrictions.User.From(p.UserId, perms, principals);
         if (!user.CanViewDocs) return null;
 
-        var nodes = await db.Securables.AsNoTracking().Where(n => (n.SpaceId ?? n.PersonalDriveId) == workspaceId && !n.IsDeleted)
+        // Site nodes (pages, lists and their items — maybe millions) are not part of the synced tree.
+        var nodes = await db.Securables.AsNoTracking().Where(n => (n.SpaceId ?? n.PersonalDriveId) == workspaceId && !n.IsDeleted
+                                                               && n.Kind != SecurableKind.Page && n.Kind != SecurableKind.List && n.Kind != SecurableKind.ListItem)
             .Select(n => new { n.Id, n.Kind, n.ParentId, n.AclScopeId, n.OwnerUserId }).ToListAsync(ct);
         var scopeIds = nodes.Select(n => n.AclScopeId).Distinct().ToList();
         var live = await db.AclEntries.AsNoTracking()

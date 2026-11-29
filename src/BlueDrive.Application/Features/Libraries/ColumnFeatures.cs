@@ -155,7 +155,9 @@ public sealed class ColumnHandlers(IAppDbContext db, ICurrentUser me, IItemPermi
 
     private async Task EnsureLibraryAsync(Guid workspaceId, Guid libraryId, AccessRight right, CancellationToken ct)
     {
-        if (libraryId != PermissionProjection.LibraryOf(workspaceId) && !await db.Folders.AnyAsync(f => f.Id == libraryId && f.WorkspaceId == workspaceId && f.IsLibrary && !f.IsDeleted, ct))
+        // BlueSite: the "Trang của site" library has columns too (page properties), on the same engine.
+        if (libraryId != PermissionProjection.LibraryOf(workspaceId) && !await db.Folders.AnyAsync(f => f.Id == libraryId && f.WorkspaceId == workspaceId && f.IsLibrary && !f.IsDeleted, ct)
+            && !await db.Sites.AnyAsync(s => s.PagesLibraryId == libraryId && s.SpaceId == workspaceId, ct))
             throw new NotFoundException("Không tìm thấy thư viện.");
         var rights = await engine.DemandAsync(me.RequireUserId(), NodeOf(workspaceId, libraryId), AccessRight.ViewItems, ct);
         if (!rights.Has(right)) throw new ForbiddenException("Bạn không có quyền thay đổi cài đặt thư viện.");

@@ -1,0 +1,103 @@
+using BlueDrive.Domain.Enums;
+
+namespace BlueDrive.Domain.Entities;
+
+// BlueSite pages (PROMPT_BlueSite_ClaudeCode.md 5, 6.2): a page is a node of the permission tree (its id is its securable id) in the
+// site's "Trang của site" library. Content is canonical JSON with a schema version (spec 2.2).
+
+public class Page : TenantEntity
+{
+    public Guid SiteId { get; set; }
+    /// <summary>The "Trang của site" library node.</summary>
+    public Guid LibraryId { get; set; }
+    public string Slug { get; set; } = "";
+    public string Title { get; set; } = "";
+    public string? Description { get; set; }
+    public PageLayout Layout { get; set; }
+    /// <summary>jsonb: the working copy (last saved or auto-saved), as editors see it.</summary>
+    public string Content { get; set; } = "{}";
+    public PageStatus Status { get; set; }
+    public int Major { get; set; }
+    public int Minor { get; set; }
+    /// <summary>The version readers see (null: never published or unpublished).</summary>
+    public Guid? PublishedVersionId { get; set; }
+    public DateTime? PublishedAt { get; set; }
+    public DateTime? ScheduledAt { get; set; }
+    public bool IsNews { get; set; }
+    public NewsKind NewsKind { get; set; }
+    public string? NewsLinkUrl { get; set; }
+    public int? BoostOrder { get; set; }
+    public DateTime? BoostUntil { get; set; }
+    public bool IsTemplate { get; set; }
+    public string Language { get; set; } = "en";
+    public Guid? TranslationOfId { get; set; }
+    public TranslationStatus? TranslationStatus { get; set; }
+    public Guid? ThumbnailFileId { get; set; }
+    /// <summary>jsonb: author shown in the title area (user id or a free name).</summary>
+    public string AuthorByline { get; set; } = "{}";
+    public string? TopicHeader { get; set; }
+    public bool CommentsEnabled { get; set; } = true;
+    /// <summary>jsonb: values of the pages library's metadata columns (key → JSON), checked by the shared column engine.</summary>
+    public string Properties { get; set; } = "{}";
+    /// <summary>Editing lock (decision Z7): who edits now, and the last sign of life of their editor (auto-save).</summary>
+    public Guid? CheckedOutBy { get; set; }
+    public DateTime? CheckedOutAt { get; set; }
+}
+
+public class PageVersion
+{
+    public Guid Id { get; set; } = Guid.CreateVersion7();
+    public Guid PageId { get; set; }
+    public int Major { get; set; }
+    public int Minor { get; set; }
+    public string Title { get; set; } = "";
+    public string? Description { get; set; }
+    public string Content { get; set; } = "{}";
+    public Guid? CreatedBy { get; set; }
+    public DateTime CreatedAt { get; set; }
+    public string? Comment { get; set; }
+}
+
+public class PageLike
+{
+    public Guid PageId { get; set; }
+    public Guid UserId { get; set; }
+    public DateTime CreatedAt { get; set; }
+}
+
+/// <summary>"Lưu để đọc sau" (spec 6.2.10).</summary>
+public class SavedForLater : TenantEntity
+{
+    public Guid UserId { get; set; }
+    public Guid PageId { get; set; }
+}
+
+/// <summary>Multi-step page approval (spec 6.2.5): named approvers per step, reasons, notifications.</summary>
+public class PageApproval : TenantEntity
+{
+    public Guid PageId { get; set; }
+    /// <summary>The version submitted.</summary>
+    public Guid VersionId { get; set; }
+    public Guid RequestedBy { get; set; }
+    /// <summary>jsonb array of steps: { "approvers": [user ids], "decision": null|"approved"|"rejected", "decidedBy", "decidedAt", "comment" }.</summary>
+    public string Steps { get; set; } = "[]";
+    public int CurrentStep { get; set; }
+    public PageApprovalStatus Status { get; set; }
+    /// <summary>Publish at this time once approved (scheduled publishing that needs approval).</summary>
+    public DateTime? PublishAt { get; set; }
+    /// <summary>Optimistic concurrency (PostgreSQL xmin): two approvers deciding at once → one decision.</summary>
+    public uint RowVersion { get; set; }
+}
+
+/// <summary>A view of a page (analytics, spec 6.9). Partitioned by month; the user is kept only when the tenant allows it.</summary>
+public class PageView
+{
+    public Guid Id { get; set; } = Guid.CreateVersion7();
+    public Guid PageId { get; set; }
+    public Guid SiteId { get; set; }
+    public Guid? UserId { get; set; }
+    public DateTime ViewedAt { get; set; }
+    public ViewDevice Device { get; set; }
+    public string? ReferrerKind { get; set; }
+    public int? DurationBucket { get; set; }
+}

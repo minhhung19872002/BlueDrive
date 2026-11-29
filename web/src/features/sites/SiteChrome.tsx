@@ -1,0 +1,151 @@
+import type { ReactNode } from 'react'
+import { Alert, Avatar, Button, Space, Tooltip, Typography } from 'antd'
+import { SettingOutlined, StarFilled, StarOutlined } from '@ant-design/icons'
+import { useTranslation } from 'react-i18next'
+import { Link } from 'react-router-dom'
+import { followSite, siteKeys, type Site } from '@/api/sites'
+import { useApiMutation } from '@/hooks/useApiMutation'
+import SiteNavMenu from './SiteNavMenu'
+import { nodeHref, nodeTitle } from './siteLinks'
+import SiteThemeScope from './SiteThemeScope'
+
+const RTL = ['ar', 'he']
+
+function initials(title: string) {
+  return title
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((w) => w[0]!.toUpperCase())
+    .join('')
+}
+
+interface Props {
+  site: Site
+  children: ReactNode
+  /** Navigation key to highlight. */
+  selected?: string
+}
+
+/**
+ * A site's frame (S-103, S-104, S-704): header in one of four layouts with the theme's background or an image, the site navigation
+ * (horizontal or vertical), the read-only / locked banner, the content and — on communication sites — the footer.
+ */
+export default function SiteChrome({ site, children, selected }: Props) {
+  const { t, i18n } = useTranslation()
+  const header = site.header
+  const nav = header.navigation
+  const follow = useApiMutation(() => followSite(site.id, !site.following), {
+    successMessage: () => (site.following ? t('sites.unfollowed') : t('sites.followed')),
+    invalidate: [siteKeys.all],
+  })
+  const bgClass = header.background.kind === 'image' ? 'bs-header-image' : header.background.kind === 'theme' ? `bs-header-${header.background.themeColor}` : ''
+  const bgStyle =
+    header.background.kind === 'image' && site.headerImageUrl
+      ? {
+          backgroundImage: `linear-gradient(rgba(0,0,0,${header.background.overlay / 100}), rgba(0,0,0,${header.background.overlay / 100})), url("${site.headerImageUrl}")`,
+          backgroundPosition: `${header.background.focalX}% ${header.background.focalY}%`,
+        }
+      : undefined
+  const logo = site.logoUrl ? (
+    <img src={site.logoUrl} alt="" className="bs-logo-img" />
+  ) : (
+    <Avatar shape="square" size={header.layout === 'minimal' ? 32 : 48} className="bs-logo-fallback">
+      {initials(site.title)}
+    </Avatar>
+  )
+  const rtl = RTL.includes(site.languages.default)
+  const horizontalNav = !nav.hidden && nav.orientation === 'horizontal'
+  const verticalNav = !nav.hidden && nav.orientation === 'vertical' && site.navigation.length > 0
+
+  return (
+    <SiteThemeScope palette={site.theme.palette} dark={site.theme.isDark} rtl={rtl}>
+      <header className={`bs-header bs-header-${header.layout} ${bgClass}`} style={bgStyle}>
+        <div className="bs-header-row">
+          <Link to={`/sites/${site.alias}`} className="bs-logo" aria-label={site.title}>
+            {logo}
+          </Link>
+          {!header.hideTitle && (
+            <div className="bs-title-block">
+              <Link to={`/sites/${site.alias}`} className="bs-title">
+                {site.title}
+              </Link>
+              {header.layout === 'extended' && site.description && <div className="bs-subtitle">{site.description}</div>}
+            </div>
+          )}
+          {horizontalNav && header.layout !== 'standard' && header.layout !== 'extended' && (
+            <SiteNavMenu site={site} nodes={site.navigation} orientation="horizontal" menuStyle={nav.style} selected={selected} />
+          )}
+          <Space className="bs-header-actions">
+            <Tooltip title={site.following ? t('sites.unfollow') : t('sites.follow')}>
+              <Button
+                type="text"
+                aria-pressed={site.following}
+                aria-label={site.following ? t('sites.unfollow') : t('sites.follow')}
+                icon={site.following ? <StarFilled /> : <StarOutlined />}
+                loading={follow.isPending}
+                onClick={() => follow.mutate()}
+              />
+            </Tooltip>
+            {(site.rights.manage || site.rights.design || site.rights.administer) && (
+              <Tooltip title={t('sites.settings.title')}>
+                <Link to={`/sites/${site.alias}/settings`} aria-label={t('sites.settings.title')}>
+                  <Button type="text" icon={<SettingOutlined />} />
+                </Link>
+              </Tooltip>
+            )}
+          </Space>
+        </div>
+        {horizontalNav && (header.layout === 'standard' || header.layout === 'extended') && (
+          <div className="bs-header-navrow">
+            <SiteNavMenu site={site} nodes={site.navigation} orientation="horizontal" menuStyle={nav.style} selected={selected} />
+          </div>
+        )}
+      </header>
+      {site.lockState === 'read_only' && <Alert type="warning" banner message={t('sites.readOnlyBanner')} />}
+      {site.status === 'archived' && <Alert type="info" banner message={t('sites.archivedBanner')} />}
+      <div className={verticalNav ? 'bs-body bs-body-with-nav' : 'bs-body'}>
+        {verticalNav && (
+          <aside className="bs-quicklaunch">
+            <SiteNavMenu site={site} nodes={site.navigation} orientation="vertical" menuStyle="cascading" selected={selected} />
+          </aside>
+        )}
+        <main className="bs-main">{children}</main>
+      </div>
+      {site.type === 'communication' && site.footer.enabled && (
+        <footer className={`bs-footer bs-footer-${site.footer.layout}`}>
+          <div className="bs-footer-brand">
+            {site.footerLogoUrl && <img src={site.footerLogoUrl} alt="" className="bs-footer-logo" />}
+            <Typography.Text strong style={{ color: 'inherit' }}>
+              {site.footer.displayName || site.title}
+            </Typography.Text>
+          </div>
+          <div className="bs-footer-links">
+            {site.footerNavigation.map((col) => (
+              <div key={col.id} className="bs-footer-column">
+                <FooterLink site={site} node={col} strong={site.footer.layout === 'extended'} lang={i18n.language} />
+                {site.footer.layout === 'extended' &&
+                  col.children.map((leaf) => <FooterLink key={leaf.id} site={site} node={leaf} lang={i18n.language} />)}
+              </div>
+            ))}
+          </div>
+        </footer>
+      )}
+    </SiteThemeScope>
+  )
+}
+
+function FooterLink({ site, node, strong, lang }: { site: Site; node: Site['navigation'][number]; strong?: boolean; lang: string }) {
+  const href = nodeHref(site, node)
+  const text = nodeTitle(node, lang)
+  if (!href) return <span className={strong ? 'bs-footer-heading' : undefined}>{text}</span>
+  return href.startsWith('/') ? (
+    <Link to={href} className={strong ? 'bs-footer-heading' : 'bs-footer-link'} target={node.openInNewTab ? '_blank' : undefined}>
+      {text}
+    </Link>
+  ) : (
+    <a href={href} className={strong ? 'bs-footer-heading' : 'bs-footer-link'} target={node.openInNewTab ? '_blank' : undefined} rel="noopener noreferrer">
+      {text}
+    </a>
+  )
+}

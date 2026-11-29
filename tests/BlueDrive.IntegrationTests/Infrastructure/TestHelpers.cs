@@ -26,6 +26,7 @@ public static class TestHelpers
     public const string AdminNewPassword = "Admin@NewPass2026";
     private static readonly SemaphoreSlim AdminLock = new(1, 1);
     private static TokenPair? _adminTokens;
+    private static DateTime _adminTokensAt;
 
     public static async Task<JsonElement> ReadJsonAsync(this HttpResponseMessage res)
     {
@@ -61,6 +62,13 @@ public static class TestHelpers
                     new { currentPassword = ApiFactory.AdminPassword, newPassword = AdminNewPassword, signOutOtherSessions = false });
                 var json = await changed.ReadJsonAsync();
                 _adminTokens = new TokenPair(json.GetProperty("accessToken").GetString()!, json.GetProperty("refreshToken").GetString()!);
+                _adminTokensAt = DateTime.UtcNow;
+            }
+            else if (DateTime.UtcNow - _adminTokensAt > TimeSpan.FromMinutes(10))
+            {
+                // Access tokens live 15 minutes and a full run takes longer: sign in again before the shared token runs out.
+                _adminTokens = await LoginAsync(factory.CreateClient(), "admin", AdminNewPassword);
+                _adminTokensAt = DateTime.UtcNow;
             }
             return factory.CreateClient().WithToken(_adminTokens.AccessToken);
         }

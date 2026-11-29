@@ -1,0 +1,82 @@
+/* BlueSite: every colour comes from the site theme's variables (--site-*), never written in (spec 14.9). */
+.bs-site {
+  background: var(--site-bg);
+  color: var(--site-text);
+  min-height: 100%;
+  border-radius: 8px;
+  overflow: hidden;
+}
+.bs-site a { color: var(--site-link); }
+
+.bs-header { background: var(--site-bg); border-bottom: 1px solid var(--site-neutral); }
+.bs-header-neutral { background: var(--site-neutral); }
+.bs-header-soft { background: var(--site-soft); }
+.bs-header-strong, .bs-header-primary { background: var(--site-primary); color: var(--site-on-primary); }
+.bs-header-strong .bs-title, .bs-header-primary .bs-title,
+.bs-header-strong .bs-subtitle, .bs-header-primary .bs-subtitle,
+.bs-header-strong .bs-nav-link, .bs-header-primary .bs-nav-link,
+.bs-header-strong .ant-btn, .bs-header-primary .ant-btn { color: var(--site-on-primary); }
+.bs-header-image { background-size: cover; color: #ffffff; }
+.bs-header-image .bs-title, .bs-header-image .bs-subtitle, .bs-header-image .bs-nav-link, .bs-header-image .ant-btn { color: #ffffff; }
+.bs-header-strong .ant-menu, .bs-header-primary .ant-menu, .bs-header-image .ant-menu { background: transparent; color: inherit; }
+.bs-header-strong .ant-menu-item, .bs-header-primary .ant-menu-item, .bs-header-image .ant-menu-item,
+.bs-header-strong .ant-menu-submenu-title, .bs-header-primary .ant-menu-submenu-title, .bs-header-image .ant-menu-submenu-title { color: inherit !important; }
+
+.bs-header-row { display: flex; align-items: center; gap: 16px; padding: 12px 24px; min-height: 64px; flex-wrap: wrap; }
+.bs-header-minimal .bs-header-row { min-height: 48px; padding: 6px 16px; }
+.bs-header-standard .bs-header-row { min-height: 88px; }
+.bs-header-extended .bs-header-row { min-height: 160px; align-items: flex-end; padding-bottom: 20px; }
+.bs-header-navrow { padding: 0 16px; }
+.bs-logo { display: inline-flex; flex: none; }
+.bs-logo-img { max-width: 192px; max-height: 64px; object-fit: contain; }
+.bs-header-minimal .bs-logo-img { max-height: 32px; }
+.bs-logo-fallback { background: var(--site-primary) !important; color: var(--site-on-primary) !important; font-weight: 600; }
+.bs-title-block { min-width: 0; }
+.bs-title { font-size: 20px; font-weight: 600; color: var(--site-text); text-decoration: none; display: block; }
+.bs-site .bs-header .bs-title { color: inherit; }
+.bs-header-minimal .bs-title { font-size: 16px; }
+.bs-header-extended .bs-title { font-size: 28px; }
+.bs-subtitle { opacity: 0.85; margin-top: 4px; }
+.bs-header-actions { margin-inline-start: auto; }
+
+.bs-nav-horizontal { flex: 1 1 auto; min-width: 0; }
+.bs-nav-horizontal .ant-menu-horizontal { border-bottom: none; background: transparent; line-height: 44px; }
+.bs-nav-mega { display: flex; gap: 4px; flex-wrap: wrap; }
+.bs-nav-link { background: none; border: none; cursor: pointer; padding: 8px 12px; font: inherit; color: var(--site-text); border-radius: 4px; }
+.bs-nav-link:hover, .bs-nav-link:focus-visible { background: var(--site-soft); outline: 2px solid transparent; }
+.bs-mega-panel { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 16px 24px; padding: 20px 24px;
+  background: var(--site-bg, #fff); border-radius: 8px; box-shadow: 0 6px 24px rgba(0, 0, 0, 0.18); min-width: 360px; max-width: min(960px, 96vw); }
+.bs-mega-column { display: flex; flex-direction: column; gap: 4px; }
+.bs-mega-heading, .bs-mega-link { background: none; border: none; text-align: start; cursor: pointer; font: inherit; padding: 4px 0; color: var(--site-text, #242424); }
+.bs-mega-heading { font-weight: 600; }
+.bs-mega-link:hover, .bs-mega-heading:hover { text-decoration: underline; }
+
+.bs-body { padding: 16px 24px 32px; }
+.bs-body-with-nav { display: grid; grid-template-columns: 240px minmax(0, 1fr); gap: 16px; }
+.bs-quicklaunch .ant-menu { background: transparent; border-inline-end: none !important; }
+.bs-main { min-width: 0; }
+
+.bs-footer { background: var(--site-neutral); color: var(--site-text); padding: 20px 24px; display: flex; gap: 32px; flex-wrap: wrap; align-items: flex-start; }
+.bs-footer-brand { display: flex; align-items: center; gap: 12px; }
+.bs-footer-logo { max-height: 40px; max-width: 160px; object-fit: contain; }
+.bs-footer-links { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px 24px; flex: 1; }
+.bs-footer-column { display: flex; flex-direction: column; gap: 4px; }
+.bs-footer-heading { font-weight: 600; }
+
+.bs-site-card { height: 100%; }
+.bs-site-card-banner { height: 56px; background: var(--site-primary); display: flex; align-items: center; padding: 0 16px; color: var(--site-on-primary); }
+.bs-template-card.ant-card { cursor: pointer; height: 100%; }
+.bs-template-card-selected.ant-card { border-color: var(--bd-primary); box-shadow: 0 0 0 2px var(--bd-primary); }
+.bs-theme-swatch { display: inline-flex; gap: 2px; }
+.bs-theme-swatch span { width: 16px; height: 16px; border-radius: 3px; border: 1px solid rgba(0, 0, 0, 0.1); }
+
+/* 375 px wide: one column, no horizontal scroll (spec 8). */
+@media (max-width: 767px) {
+  .bs-header-row { padding: 8px 12px; gap: 8px; }
+  .bs-header-extended .bs-header-row { min-height: 112px; }
+  .bs-body { padding: 12px; }
+  .bs-body-with-nav { grid-template-columns: minmax(0, 1fr); }
+  .bs-title { font-size: 17px; }
+  .bs-header-extended .bs-title { font-size: 22px; }
+  .bs-mega-panel { min-width: 0; grid-template-columns: 1fr; }
+}

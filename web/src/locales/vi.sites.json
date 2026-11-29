@@ -1,0 +1,674 @@
+{
+  "menu": {
+    "sites": "Site"
+  },
+  "header": {
+    "language": "Ngôn ngữ"
+  },
+  "common": {
+    "save": "Lưu",
+    "cancel": "Hủy",
+    "delete": "Xóa",
+    "yes": "Có",
+    "no": "Không",
+    "confirm": "Xác nhận",
+    "edit": "Sửa",
+    "close": "Đóng"
+  },
+  "sites": {
+    "type": "Loại",
+    "hub": "Hub",
+    "follow": "Theo dõi",
+    "unfollow": "Bỏ theo dõi",
+    "followed": "Đã theo dõi site",
+    "unfollowed": "Đã bỏ theo dõi site",
+    "following": "Đang theo dõi",
+    "readOnlyBanner": "Site đang ở chế độ chỉ đọc (bảo trì): xem được, không sửa được.",
+    "archivedBanner": "Site đã lưu trữ: chỉ đọc.",
+    "types": {
+      "team": "Site nhóm",
+      "teamHint": "Làm việc chung: chia sẻ tài liệu, lập kế hoạch, theo dõi công việc.",
+      "communication": "Site truyền thông",
+      "communicationHint": "Truyền đạt tới nhiều người: tin tức, sự kiện, tài nguyên; ít người soạn."
+    },
+    "privacy": {
+      "private": "Riêng tư — chỉ thành viên",
+      "public": "Công khai — mọi người trong tổ chức"
+    },
+    "languages": {
+      "en": "Tiếng Anh",
+      "vi": "Tiếng Việt",
+      "fr": "Tiếng Pháp",
+      "de": "Tiếng Đức",
+      "es": "Tiếng Tây Ban Nha",
+      "it": "Tiếng Ý",
+      "pt": "Tiếng Bồ Đào Nha",
+      "ja": "Tiếng Nhật",
+      "ko": "Tiếng Hàn",
+      "zh": "Tiếng Trung",
+      "th": "Tiếng Thái",
+      "id": "Tiếng Indonesia",
+      "ms": "Tiếng Mã Lai",
+      "ar": "Tiếng Ả Rập",
+      "he": "Tiếng Do Thái",
+      "ru": "Tiếng Nga"
+    },
+    "start": {
+      "title": "Site",
+      "description": "Site bạn hay vào, theo dõi và mở được.",
+      "frequent": "Hay vào",
+      "followed": "Đang theo dõi",
+      "all": "Mọi site",
+      "search": "Tìm site",
+      "empty": {
+        "frequent": "Site bạn vào sẽ hiện ở đây.",
+        "followed": "Theo dõi một site để thấy ở đây.",
+        "all": "Chưa có site nào."
+      }
+    },
+    "create": {
+      "button": "Tạo site",
+      "title": "Tạo site",
+      "stepType": "Loại site",
+      "stepTemplate": "Mẫu",
+      "stepDetails": "Thông tin",
+      "next": "Tiếp",
+      "back": "Quay lại",
+      "create": "Tạo site",
+      "sendRequest": "Gửi yêu cầu",
+      "name": "Tên site",
+      "nameRequired": "Vui lòng nhập tên site.",
+      "address": "Địa chỉ site",
+      "addressRequired": "Vui lòng nhập địa chỉ site.",
+      "addressHint": "Chữ thường không dấu, chữ số và _ - ' . — kiểm tra ngay khi gõ.",
+      "description": "Mô tả",
+      "privacy": "Quyền riêng tư",
+      "language": "Ngôn ngữ mặc định",
+      "timeZone": "Múi giờ",
+      "reason": "Lý do cần site",
+      "approvalNeeded": "Tổ chức duyệt site mới: quản trị viên sẽ xem xét yêu cầu của bạn.",
+      "requestSent": "Đã gửi yêu cầu",
+      "requestSentHint": "Bạn sẽ nhận thông báo khi quản trị viên quyết định."
+    },
+    "templates": {
+      "blank-team": {
+        "name": "Site nhóm trống",
+        "description": "Chỉ có các thư viện mặc định."
+      },
+      "blank-communication": {
+        "name": "Site truyền thông trống",
+        "description": "Chỉ có các thư viện mặc định."
+      },
+      "team-project": {
+        "name": "Dự án",
+        "description": "Kế hoạch, thiết kế, biên bản họp và tiến độ của dự án."
+      },
+      "team-department": {
+        "name": "Phòng ban",
+        "description": "Văn bản, báo cáo và biểu mẫu của phòng ban."
+      },
+      "team-training": {
+        "name": "Đào tạo",
+        "description": "Khoá học, tài liệu và bản ghi."
+      },
+      "comm-internal": {
+        "name": "Truyền thông nội bộ",
+        "description": "Tin tức và tài nguyên cho cả tổ chức."
+      },
+      "comm-event": {
+        "name": "Sự kiện",
+        "description": "Chương trình, diễn giả và tài liệu sự kiện."
+      },
+      "comm-crisis": {
+        "name": "Truyền thông khủng hoảng",
+        "description": "Cập nhật và hướng dẫn chính thức khi có sự cố."
+      }
+    },
+    "nav": {
+      "label": "Điều hướng site",
+      "title": "Điều hướng site",
+      "footerTitle": "Liên kết chân trang",
+      "add": "Thêm liên kết",
+      "addChild": "Thêm liên kết con",
+      "newLink": "Liên kết mới",
+      "empty": "Chưa có liên kết.",
+      "moveUp": "Lên",
+      "moveDown": "Xuống",
+      "limits": "Tối đa {{levels}} cấp, 500 liên kết mỗi cấp. Kéo thả để sắp xếp.",
+      "editLink": "Sửa liên kết",
+      "linkTitle": "Tên liên kết",
+      "target": "Mở tới",
+      "targets": {
+        "url": "Địa chỉ",
+        "library": "Thư viện tài liệu",
+        "label": "Nhãn (không liên kết)",
+        "page": "Trang",
+        "list": "Danh sách",
+        "site": "Site"
+      },
+      "url": "Địa chỉ",
+      "urlHint": "http(s)://…, mailto:… hoặc đường dẫn bắt đầu bằng /",
+      "library": "Thư viện",
+      "newTab": "Mở ở thẻ mới",
+      "translations": "Tên đã dịch",
+      "audiences": "Đối tượng mục tiêu",
+      "audiencesHint": "Chỉ các nhóm này thấy liên kết (để trống = mọi người).",
+      "selectHint": "Chọn một liên kết để sửa."
+    },
+    "look": {
+      "theme": "Chủ đề",
+      "header": "Đầu trang",
+      "background": "Nền",
+      "layouts": {
+        "minimal": "Tối giản",
+        "compact": "Gọn",
+        "standard": "Chuẩn",
+        "extended": "Mở rộng"
+      },
+      "backgrounds": {
+        "none": "Không",
+        "neutral": "Trung tính",
+        "soft": "Nhạt",
+        "strong": "Đậm",
+        "image": "Ảnh"
+      },
+      "uploadImage": "Tải ảnh lên",
+      "changeImage": "Đổi ảnh",
+      "overlay": "Lớp phủ %",
+      "focal": "Điểm lấy nét X / Y %",
+      "hideTitle": "Ẩn tên site",
+      "logo": "Logo site",
+      "removeLogo": "Bỏ logo",
+      "navigation": "Điều hướng",
+      "horizontal": "Ngang",
+      "vertical": "Dọc",
+      "cascading": "Menu xếp tầng",
+      "mega": "Menu lớn",
+      "menuStyle": "Kiểu menu",
+      "hideNavigation": "Ẩn điều hướng",
+      "footer": "Chân trang",
+      "footerEnabled": "Hiện chân trang",
+      "footerSimple": "Đơn giản",
+      "footerExtended": "Mở rộng",
+      "footerName": "Tên hiện ở chân trang",
+      "footerLogo": "Logo chân trang"
+    },
+    "regional": {
+      "locale": "Định dạng ngày và số",
+      "firstDay": "Ngày đầu tuần",
+      "time24": "Đồng hồ 24 giờ",
+      "workDays": "Ngày làm việc",
+      "workStart": "Giờ bắt đầu",
+      "workEnd": "Giờ kết thúc",
+      "defaultLanguage": "Ngôn ngữ mặc định",
+      "translations": "Ngôn ngữ dịch trang",
+      "translationsHint": "Trang, điều hướng và tên site dịch được sang các ngôn ngữ này.",
+      "days": {
+        "0": "Chủ nhật",
+        "1": "Thứ hai",
+        "2": "Thứ ba",
+        "3": "Thứ tư",
+        "4": "Thứ năm",
+        "5": "Thứ sáu",
+        "6": "Thứ bảy"
+      }
+    },
+    "settings": {
+      "title": "Cài đặt site",
+      "saved": "Đã lưu",
+      "info": "Thông tin site",
+      "look": "Giao diện",
+      "navigation": "Điều hướng",
+      "footerNavigation": "Chân trang",
+      "regional": "Vùng và ngôn ngữ",
+      "templates": "Mẫu site",
+      "members": "Thành viên",
+      "permissions": "Quyền",
+      "danger": "Địa chỉ, khoá, xoá",
+      "privacyHint": "Công khai: mọi người trong tổ chức đọc được site (trừ khách ngoài).",
+      "classification": "Nhãn phân loại",
+      "membersHint": "Chủ sở hữu quản lý site, thành viên sửa nội dung, khách xem chỉ đọc.",
+      "manageMembers": "Quản lý thành viên"
+    },
+    "templateRuns": {
+      "choose": "Chọn mẫu",
+      "apply": "Áp mẫu",
+      "applied": "Đã áp mẫu",
+      "appliedWithErrors": "Đã áp mẫu, có lỗi — xem nhật ký",
+      "template": "Mẫu",
+      "version": "Phiên bản",
+      "status": "Kết quả",
+      "when": "Lúc",
+      "action": "Hành động",
+      "target": "Đối tượng",
+      "outcome": "Kết quả",
+      "message": "Ghi chú",
+      "statuses": {
+        "running": "Đang chạy",
+        "succeeded": "Thành công",
+        "failed": "Có lỗi"
+      },
+      "outcomes": {
+        "done": "Đã làm",
+        "skipped": "Bỏ qua (đã có)",
+        "failed": "Lỗi"
+      },
+      "verbs": {
+        "createLibrary": "Tạo thư viện",
+        "createFolder": "Tạo thư mục",
+        "addLibraryColumn": "Thêm cột",
+        "applyTheme": "Áp chủ đề",
+        "setHeader": "Đặt đầu trang",
+        "setFooter": "Đặt chân trang",
+        "setRegional": "Đặt cài đặt vùng",
+        "addNavigationLink": "Thêm liên kết điều hướng"
+      }
+    },
+    "admin": {
+      "address": "Địa chỉ site",
+      "addressHint": "Chỉ quản trị viên. Địa chỉ cũ tiếp tục chuyển hướng sang địa chỉ mới. Site hub và site đang khoá không đổi được địa chỉ.",
+      "changeAddress": "Đổi địa chỉ",
+      "addressChanged": "Đã đổi địa chỉ",
+      "lock": "Khoá site",
+      "lockSaved": "Đã lưu trạng thái khoá",
+      "lockStates": {
+        "none": "Không khoá",
+        "read_only": "Chỉ đọc",
+        "no_access": "Không truy cập"
+      },
+      "delete": "Xoá site",
+      "deleted": "Đã xoá site",
+      "deleteHint": "Site cùng toàn bộ nội dung vào thùng rác. Quản trị viên khôi phục được trong 93 ngày; địa chỉ site vẫn được giữ.",
+      "deleteTitle": "Xoá site \"{{name}}\"?"
+    },
+    "requests": {
+      "mine": "Yêu cầu tạo site của tôi",
+      "pendingTitle": "Yêu cầu tạo site chờ duyệt",
+      "hint": "Yêu cầu tạo khi tổ chức bắt duyệt site mới.",
+      "requester": "Người yêu cầu",
+      "createdAt": "Ngày gửi",
+      "status": "Trạng thái",
+      "note": "Ghi chú",
+      "approve": "Duyệt",
+      "reject": "Từ chối",
+      "cancel": "Huỷ yêu cầu",
+      "approved": "Đã duyệt: site đã được tạo",
+      "rejected": "Đã từ chối yêu cầu",
+      "cancelled": "Đã huỷ yêu cầu",
+      "approveTitle": "Duyệt site \"{{name}}\"?",
+      "rejectTitle": "Từ chối site \"{{name}}\"?",
+      "statuses": {
+        "pending": "Chờ duyệt",
+        "approved": "Đã duyệt",
+        "rejected": "Từ chối",
+        "cancelled": "Đã huỷ"
+      }
+    },
+    "contents": {
+      "title": "Nội dung site",
+      "trash": "Thùng rác",
+      "usage": "Đã dùng {{used}} / {{quota}}",
+      "name": "Tên",
+      "kind": "Loại",
+      "documentLibrary": "Thư viện tài liệu",
+      "items": "Mục",
+      "size": "Dung lượng",
+      "modified": "Sửa lần cuối"
+    },
+    "home": {
+      "documents": "Tài liệu"
+    },
+    "locked": {
+      "title": "Site đang bị khoá",
+      "hint": "Quản trị viên đã đóng site: hiện không ai truy cập được."
+    },
+    "notFound": {
+      "title": "Không tìm thấy site",
+      "hint": "Site không tồn tại hoặc bạn không có quyền truy cập."
+    }
+  },
+  "pages": {
+    "home": "Trang chủ",
+    "news": "Tin",
+    "notFound": "Không tìm thấy trang",
+    "by": "Tác giả: {{name}}",
+    "seeAll": "Xem tất cả",
+    "restore": "Khôi phục",
+    "restored": "Đã khôi phục trang",
+    "like": "Thích",
+    "likes": "{{count}} lượt thích",
+    "likesTitle": "Người đã thích",
+    "views": "{{count}} lượt xem",
+    "commentsCount": "{{count}} bình luận",
+    "lockedBy": "{{name}} đang sửa",
+    "scheduledFor": "Xuất bản lúc {{date}}",
+    "unpublishedChanges": "Có thay đổi chưa xuất bản",
+    "draftBanner": "Bạn đang xem bản nháp: người đọc chưa thấy trang này.",
+    "status": {
+      "draft": "Bản nháp",
+      "published": "Đã xuất bản",
+      "scheduled": "Đã hẹn giờ",
+      "pending_approval": "Chờ duyệt"
+    },
+    "groups": {
+      "text": "Văn bản, bố cục",
+      "media": "Hình ảnh, phương tiện",
+      "data": "Tài liệu, dữ liệu"
+    },
+    "layouts": {
+      "one": "Một cột",
+      "two": "Hai cột",
+      "three": "Ba cột",
+      "oneThirdLeft": "Một phần ba trái",
+      "oneThirdRight": "Một phần ba phải",
+      "fullWidth": "Toàn chiều rộng"
+    },
+    "pageLayouts": {
+      "article": "Bài viết",
+      "home": "Trang chủ",
+      "blank": "Trống",
+      "app": "Ứng dụng (một khối)"
+    },
+    "titleStyles": {
+      "image": "Ảnh nền",
+      "plain": "Đơn giản",
+      "colorBlock": "Khối màu",
+      "overlap": "Chồng lên"
+    },
+    "webParts": {
+      "text": "Văn bản",
+      "markdown": "Markdown",
+      "code": "Mã nguồn",
+      "divider": "Ngăn cách",
+      "spacer": "Khoảng trống",
+      "toc": "Mục lục trang",
+      "banner": "Biểu ngữ",
+      "button": "Nút",
+      "callToAction": "Kêu gọi hành động",
+      "image": "Ảnh",
+      "imageGallery": "Bộ sưu tập ảnh",
+      "hero": "Hero",
+      "video": "Video",
+      "embed": "Nhúng",
+      "fileViewer": "Xem tệp",
+      "documentLibrary": "Thư viện tài liệu",
+      "pageProperties": "Thuộc tính trang",
+      "recentDocuments": "Tài liệu gần đây"
+    },
+    "options": {
+      "left": "Trái",
+      "center": "Giữa",
+      "right": "Phải",
+      "primary": "Nổi bật",
+      "default": "Thường",
+      "none": "Không",
+      "neutral": "Trung tính",
+      "soft": "Nhạt",
+      "strong": "Đậm",
+      "grid": "Lưới",
+      "carousel": "Băng chuyền",
+      "tiles": "Ô",
+      "layers": "Lớp",
+      "compact": "Gọn",
+      "filmstrip": "Băng phim",
+      "original": "Gốc"
+    },
+    "toc": {
+      "empty": "Các tiêu đề của trang sẽ hiện ở đây."
+    },
+    "recent": {
+      "empty": "Chưa có tài liệu."
+    },
+    "fileViewer": {
+      "open": "Mở"
+    },
+    "properties": {
+      "author": "Tác giả",
+      "modified": "Sửa lần cuối",
+      "published": "Ngày xuất bản",
+      "description": "Mô tả"
+    },
+    "list": {
+      "title": "Trang của site",
+      "pages": "Trang",
+      "templates": "Mẫu trang",
+      "deleted": "Đã xoá",
+      "search": "Tìm trang",
+      "new": "Trang mới",
+      "status": "Trạng thái",
+      "editing": "Đang sửa",
+      "titleRequired": "Vui lòng nhập tiêu đề.",
+      "template": "Bắt đầu từ",
+      "blank": "Trang trống",
+      "layout": "Bố cục",
+      "asNews": "Đăng thành tin"
+    },
+    "details": {
+      "title": "Chi tiết trang",
+      "slug": "Địa chỉ trang",
+      "comments": "Bình luận trên trang"
+    },
+    "saved": {
+      "save": "Lưu để đọc sau",
+      "saved": "Đã lưu để đọc sau",
+      "added": "Đã lưu để đọc sau",
+      "removed": "Đã bỏ khỏi danh sách đọc sau"
+    },
+    "comments": {
+      "title": "Bình luận",
+      "placeholder": "Viết bình luận",
+      "mention": "Nhắc tên (@)",
+      "post": "Gửi",
+      "off": "Bình luận đang tắt trên trang này.",
+      "empty": "Chưa có bình luận."
+    },
+    "approval": {
+      "pending": "Đang chờ duyệt — bước {{step}}/{{steps}}",
+      "approveTitle": "Duyệt trang này?",
+      "rejectTitle": "Từ chối trang này?",
+      "comment": "Ghi chú (không bắt buộc)",
+      "reason": "Lý do (bắt buộc)",
+      "approved": "Đã duyệt",
+      "rejected": "Đã từ chối"
+    },
+    "flow": {
+      "title": "Duyệt trang",
+      "enabled": "Trang cần được duyệt trước khi xuất bản",
+      "hint": "Các bước được duyệt lần lượt; từ chối cần lý do và trả trang về người soạn.",
+      "step": "Bước {{n}}",
+      "addStep": "Thêm bước",
+      "approvers": "Người duyệt",
+      "anyApprover": "Bất kỳ ai có quyền duyệt trang"
+    },
+    "versions": {
+      "title": "Lịch sử phiên bản",
+      "compare": "So sánh",
+      "pickTwo": "Chọn hai phiên bản để so sánh.",
+      "version": "Phiên bản",
+      "by": "Người tạo",
+      "when": "Lúc",
+      "comment": "Ghi chú",
+      "restore": "Khôi phục",
+      "restored": "Đã khôi phục thành phiên bản {{version}}",
+      "diffTitle": "Thay đổi từ {{from}} đến {{to}}",
+      "titleChanged": "Tiêu đề: {{from}} → {{to}}",
+      "noChanges": "Các khối không thay đổi.",
+      "kinds": {
+        "added": "Thêm",
+        "removed": "Bỏ",
+        "changed": "Sửa"
+      }
+    },
+    "commands": {
+      "edit": "Sửa",
+      "details": "Chi tiết trang",
+      "copyLink": "Sao chép liên kết",
+      "linkCopied": "Đã sao chép liên kết",
+      "email": "Gửi qua email",
+      "emailMessage": "Lời nhắn (không bắt buộc)",
+      "emailHint": "Chỉ người đã mở được trang mới nhận; thao tác này không chia sẻ trang.",
+      "emailed": "Đã gửi tới {{count}} người",
+      "recipients": "Người nhận",
+      "copy": "Sao chép trang",
+      "copyOf": "Bản sao của {{title}}",
+      "copied": "Đã sao chép trang",
+      "targetSite": "Site",
+      "saveTemplate": "Lưu thành mẫu",
+      "templateOf": "Mẫu - {{title}}",
+      "templateSaved": "Đã lưu mẫu trang",
+      "promoteNews": "Đăng thành tin",
+      "removeNews": "Chuyển lại thành trang",
+      "isNews": "Đã đăng thành tin",
+      "notNews": "Đã chuyển lại thành trang",
+      "setHome": "Đặt làm trang chủ",
+      "homeSet": "Đã đặt làm trang chủ",
+      "unpublish": "Bỏ xuất bản",
+      "deleteTitle": "Xoá trang {{title}}?",
+      "more": "Thêm",
+      "failed": "Thao tác không thành công"
+    },
+    "editor": {
+      "toolbar": "Trình soạn trang",
+      "close": "Đóng",
+      "back": "Quay lại",
+      "undo": "Hoàn tác (Ctrl+Z)",
+      "redo": "Làm lại (Ctrl+Y)",
+      "status": {
+        "idle": "",
+        "dirty": "Có thay đổi chưa lưu",
+        "saving": "Đang lưu…",
+        "saved": "Đã lưu bản nháp",
+        "error": "Chưa lưu được"
+      },
+      "previewDesktop": "Xem trên máy tính",
+      "previewMobile": "Xem trên điện thoại",
+      "a11y": "Kiểm tra truy cập",
+      "discard": "Bỏ thay đổi",
+      "discardTitle": "Bỏ các thay đổi từ phiên bản đã lưu gần nhất?",
+      "saveDraft": "Lưu bản nháp",
+      "publish": "Xuất bản",
+      "republish": "Xuất bản lại",
+      "schedule": "Hẹn giờ xuất bản (không bắt buộc)",
+      "scheduleAt": "Ngày giờ",
+      "schedulePublish": "Hẹn giờ",
+      "comment": "Ghi chú phiên bản (không bắt buộc)",
+      "published": {
+        "published": "Đã xuất bản trang",
+        "scheduled": "Đã hẹn giờ xuất bản",
+        "pending_approval": "Đã gửi duyệt",
+        "draft": "Đã lưu"
+      },
+      "leaveTitle": "Lưu thay đổi?",
+      "leaveHint": "Thay đổi gần nhất chưa được lưu thành bản nháp.",
+      "locked": "Người khác đang sửa trang này",
+      "title": "Tiêu đề trang",
+      "addSection": "Thêm phần",
+      "addWebPart": "Thêm khối",
+      "searchWebParts": "Tìm khối",
+      "section": "Phần {{n}}",
+      "sectionSettings": "Cài đặt phần",
+      "layout": "Bố cục phần",
+      "duplicate": "Nhân bản",
+      "moveLeft": "Sang cột trái",
+      "moveRight": "Sang cột phải",
+      "properties": "Thuộc tính",
+      "emptyColumn": "Cột trống",
+      "vertical": "Phần dọc",
+      "verticalSection": "Phần dọc (bên phải)",
+      "audienced": "Có đối tượng",
+      "background": "Nền",
+      "collapsible": "Phần thu gọn được",
+      "collapsibleTitle": "Tiêu đề phần",
+      "expandedByDefault": "Mặc định mở",
+      "titleArea": "Vùng tiêu đề",
+      "showTitleArea": "Hiện vùng tiêu đề",
+      "titleStyle": "Kiểu vùng tiêu đề",
+      "showAuthor": "Hiện tác giả",
+      "authorName": "Tên tác giả",
+      "showDate": "Hiện ngày xuất bản",
+      "showTopic": "Hiện chữ trên tiêu đề",
+      "topic": "Chữ trên tiêu đề"
+    },
+    "pane": {
+      "inline": "Sửa nội dung trực tiếp trên trang.",
+      "uploadFile": "Tải tệp lên",
+      "fileId": "…hoặc mã tệp",
+      "item": "Mục",
+      "addItem": "Thêm",
+      "everyone": "Mọi người (không giới hạn)",
+      "image": "Ảnh",
+      "alt": "Văn bản thay thế",
+      "caption": "Chú thích",
+      "link": "Liên kết",
+      "markdown": "Markdown",
+      "language": "Ngôn ngữ",
+      "code": "Mã nguồn",
+      "lineNumbers": "Số dòng",
+      "wrap": "Xuống dòng",
+      "widthPercent": "Độ rộng (%)",
+      "height": "Chiều cao (px)",
+      "title": "Tiêu đề",
+      "levels": "Số cấp tiêu đề",
+      "subtitle": "Phụ đề",
+      "background": "Nền",
+      "overlay": "Lớp phủ (%)",
+      "alignment": "Căn lề",
+      "label": "Chữ trên nút",
+      "style": "Kiểu",
+      "text": "Nội dung",
+      "aspect": "Cắt ảnh",
+      "focalX": "Điểm lấy nét X (%)",
+      "focalY": "Điểm lấy nét Y (%)",
+      "layout": "Bố cục",
+      "images": "Ảnh",
+      "tiles": "Các ô",
+      "tile": "Ô",
+      "description": "Mô tả",
+      "video": "Video",
+      "showTitle": "Hiện tiêu đề",
+      "embedSource": "Địa chỉ hoặc mã iframe",
+      "embedHint": "Chỉ trang https thuộc các miền được phép; không nhận mã script.",
+      "file": "Tệp",
+      "library": "Thư viện",
+      "itemCount": "Số mục",
+      "columns": "Thuộc tính hiển thị",
+      "columnsHint": "author, modified, published, description hoặc mã cột; để trống = tất cả"
+    },
+    "rte": {
+      "toolbar": "Định dạng văn bản",
+      "style": "Kiểu chữ",
+      "paragraph": "Đoạn văn",
+      "heading": "Tiêu đề {{level}}",
+      "quote": "Trích dẫn",
+      "codeBlock": "Khối mã",
+      "bold": "Đậm",
+      "italic": "Nghiêng",
+      "underline": "Gạch chân",
+      "strike": "Gạch ngang",
+      "bullets": "Danh sách dấu chấm",
+      "numbers": "Danh sách số",
+      "alignLeft": "Căn trái",
+      "alignCenter": "Căn giữa",
+      "alignRight": "Căn phải",
+      "link": "Liên kết",
+      "color": "Màu chủ đề",
+      "noColor": "Bỏ màu",
+      "table": "Bảng (thêm dòng)",
+      "addColumn": "Thêm cột",
+      "deleteTable": "Xoá bảng"
+    },
+    "a11y": {
+      "none": "Không thấy vấn đề nào.",
+      "select": "Chọn",
+      "noTitle": "Trang chưa có tiêu đề.",
+      "titleImageContrast": "Kiểm tra tiêu đề vẫn đọc rõ trên ảnh vùng tiêu đề.",
+      "sectionImageContrast": "Một phần có nền ảnh: kiểm tra chữ vẫn đọc rõ.",
+      "imageAlt": "Một ảnh chưa có văn bản thay thế.",
+      "galleryAlt": "Ảnh {{n}} của bộ sưu tập chưa có văn bản thay thế.",
+      "frameTitle": "Một video hoặc khối nhúng chưa có tiêu đề.",
+      "buttonLabel": "Một nút chưa có chữ.",
+      "headingJump": "Tiêu đề nhảy từ cấp {{from}} lên cấp {{to}}.",
+      "emptyLink": "Một liên kết không có chữ."
+    }
+  }
+}

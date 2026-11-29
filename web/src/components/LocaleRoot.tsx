@@ -1,0 +1,24 @@
+import { useEffect, type ReactNode } from 'react'
+import { ConfigProvider } from 'antd'
+import enUS from 'antd/es/locale/en_US'
+import viVN from 'antd/es/locale/vi_VN'
+import dayjs from 'dayjs'
+import 'dayjs/locale/en'
+import 'dayjs/locale/vi'
+import { useTranslation } from 'react-i18next'
+import { theme } from '@/theme'
+
+/** AntD, dayjs and the page language follow the interface language (Vietnamese or English). */
+export default function LocaleRoot({ children }: { children: ReactNode }) {
+  const { i18n } = useTranslation()
+  const lang = i18n.language === 'en' ? 'en' : 'vi'
+  dayjs.locale(lang)
+  useEffect(() => {
+    document.documentElement.lang = lang
+  }, [lang])
+  return (
+    <ConfigProvider locale={lang === 'en' ? enUS : viVN} theme={theme}>
+      {children}
+    </ConfigProvider>
+  )
+}

@@ -132,8 +132,9 @@ public sealed class ItemPermissionService(IAppDbContext db, IPermissionService r
         else if (space.Locked) restrictions.Add("Không gian đang bị khóa hoặc đã lưu trữ: chỉ còn quyền đọc.");
         if (space.NoDownload) restrictions.Add("Không gian tắt tải xuống: chỉ người quản lý Space tải xuống, in, sao chép được.");
         var facts = await FileFactsAsync(node.Kind, node.Id, ct);
-        if (facts is { Approved: false }) restrictions.Add("Tệp chưa được duyệt: chỉ người tải lên, người sửa và người duyệt thấy.");
-        if (facts is { Published: false }) restrictions.Add("Tệp mới có bản nháp: chỉ người tạo, người sửa và người được xem bản nháp thấy.");
+        if (node.Kind == SecurableKind.Page && facts is { Published: false }) restrictions.Add("Trang chưa xuất bản: chỉ người tạo, người sửa và người duyệt thấy.");
+        else if (facts is { Approved: false }) restrictions.Add("Tệp chưa được duyệt: chỉ người tải lên, người sửa và người duyệt thấy.");
+        if (node.Kind == SecurableKind.File && facts is { Published: false }) restrictions.Add("Tệp mới có bản nháp: chỉ người tạo, người sửa và người được xem bản nháp thấy.");
         if (facts?.CheckedOutBy is { } holder && holder != userId) restrictions.Add("Tệp đang được người khác check-out: chỉ đọc.");
         return new PermissionExplanation(await GetEffectiveAsync(userId, itemId, ct), scope.Name, scope.Id != node.Id, sources, restrictions);
     }
@@ -198,12 +199,11 @@ public sealed class ItemPermissionService(IAppDbContext db, IPermissionService r
         SecurableKind.File => await db.Files.AnyAsync(f => f.Id == id && !f.IsDeleted, ct),
         SecurableKind.Folder => await db.Folders.AnyAsync(f => f.Id == id && !f.IsDeleted, ct),
         SecurableKind.Space or SecurableKind.Drive => await db.Workspaces.AnyAsync(w => w.Id == id, ct),
+        SecurableKind.Page => await db.Pages.AnyAsync(p => p.Id == id && p.DeletedAt == null, ct),
         _ => true,
     };
 
-    private async Task<Restrictions.FileFacts?> FileFactsAsync(SecurableKind kind, Guid id, CancellationToken ct) =>
-        kind != SecurableKind.File ? null
-        : await db.Files.AsNoTracking().Where(f => f.Id == id).Select(f => new Restrictions.FileFacts(f.CreatedBy, f.ApprovalStatus == ApprovalStatus.Approved, f.CheckedOutBy, f.PublishedVersionId != null)).FirstOrDefaultAsync(ct);
+    private Task<Restrictions.FileFacts?> FileFactsAsync(SecurableKind kind, Guid id, CancellationToken ct) => Restrictions.FactsAsync(db, kind, id, ct);
 
 }
 
@@ -226,7 +226,7 @@ public static class Restrictions
     public sealed record User(Guid UserId, bool CanViewDocs, AccessRight RoleCap, IReadOnlyList<Guid> Principals)
     {
         /// <summary>Reading, drafts, activity and comments come with seeing documents at all; each write needs its function.</summary>
-        private const AccessRight Always = AccessRights.Read | AccessRight.ViewDrafts | AccessRight.ViewActivity | AccessRight.Comment;
+        private const AccessRight Always = AccessRights.Read | AccessRight.ViewDrafts | AccessRight.ViewActivity | AccessRight.Comment | AccessRight.ViewPageAnalytics;
 
         public bool CanEditDocs => RoleCap.Has(AccessRight.EditItems);
 
@@ -237,10 +237,12 @@ public static class Restrictions
             if (codes.Contains(Perm.DocUpload)) cap |= AccessRight.AddItems | AccessRight.CreateFolders;
             if (codes.Contains(Perm.DocEdit))
                 cap |= AccessRight.EditItems | AccessRight.EditOwnItemsOnly | AccessRight.RenameMove | AccessRight.CheckOutOverride | AccessRight.RestoreVersions
-                       | AccessRight.ManageLibrarySettings | AccessRight.ManageSpace | AccessRight.ManageRetention;
+                       | AccessRight.ManageLibrarySettings | AccessRight.ManageSpace | AccessRight.ManageRetention
+                       // BlueSite: pages, lists and the site's design are content edits of the site.
+                       | AccessRight.AddAndCustomizePages | AccessRight.ManageSiteDesign | AccessRight.ManageLists | AccessRight.ManageHub;
             if (codes.Contains(Perm.DocDelete)) cap |= AccessRight.DeleteItems;
             if (codes.Contains(Perm.DocShare)) cap |= AccessRight.ShareInternal | AccessRight.ShareExternal | AccessRight.CreateLinks | AccessRight.ManagePermissions;
-            if (codes.Contains(Perm.DocApprove)) cap |= AccessRight.ApproveItems;
+            if (codes.Contains(Perm.DocApprove)) cap |= AccessRight.ApproveItems | AccessRight.ApprovePages;
             return new User(userId, codes.Contains(Perm.DocView), cap, principals);
         }
     }
@@ -248,6 +250,19 @@ public static class Restrictions
     /// <param name="CheckedOutBy">Spec 3.4: a file checked out by someone else is read only (but for who may override a check-out).</param>
     /// <param name="Published">Spec 1.4: a file with only drafts (minor versions) is seen by its author and by who may edit, approve or see drafts.</param>
     public sealed record FileFacts(Guid? CreatedBy, bool Approved, Guid? CheckedOutBy = null, bool Published = true);
+
+    /// <summary>
+    /// Facts of a file — and of a BlueSite page, under the same rule: a page never published (or unpublished) is seen only by its author and
+    /// by who may edit, approve or see drafts. Shared by the engine and the reference evaluator.
+    /// </summary>
+    public static async Task<FileFacts?> FactsAsync(IAppDbContext db, SecurableKind kind, Guid id, CancellationToken ct) => kind switch
+    {
+        SecurableKind.File => await db.Files.AsNoTracking().Where(f => f.Id == id)
+            .Select(f => new FileFacts(f.CreatedBy, f.ApprovalStatus == ApprovalStatus.Approved, f.CheckedOutBy, f.PublishedVersionId != null)).FirstOrDefaultAsync(ct),
+        SecurableKind.Page => await db.Pages.AsNoTracking().Where(p => p.Id == id)
+            .Select(p => new FileFacts(p.CreatedBy, true, null, p.PublishedVersionId != null)).FirstOrDefaultAsync(ct),
+        _ => null,
+    };
 
     public static AccessRight Apply(User user, bool owner, AccessRight direct, AccessRight membership, FileFacts? file, bool locked)
     {

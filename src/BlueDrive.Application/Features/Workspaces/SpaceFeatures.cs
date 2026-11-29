@@ -209,6 +209,8 @@ public sealed class SpaceHandlers(IAppDbContext db, ICurrentUser me, IItemPermis
         if (ws.Status != SpaceStatus.Deleted) throw new AppException("Space không ở trong thùng rác.");
         ws.Status = SpaceStatus.Active;
         ws.StatusChangedAt = clock.GetUtcNow().UtcDateTime;
+        // A BlueSite site on this Space comes back with it.
+        await db.Sites.Where(x => x.SpaceId == ws.Id).ExecuteUpdateAsync(u => u.SetProperty(x => x.DeletedAt, (DateTime?)null), ct);
         await db.SaveChangesAsync(ct);
         await audit.LogAsync(new AuditEntry(AuditAction.Restore, ResourceType.Workspace, ws.Id, ws.Name, ws.Id), ct);
         return Unit.Value;

@@ -558,6 +558,11 @@
     "cronRequired": "Vui lòng nhập lịch (cron).",
     "numberRequired": "Vui lòng nhập giá trị số.",
     "tagsPlaceholder": "Nhập giá trị rồi nhấn Enter",
+    "siteCreation": {
+      "everyone": "Mọi người tự tạo site",
+      "approval": "Gửi yêu cầu, quản trị viên duyệt",
+      "admins": "Chỉ quản trị viên tạo site"
+    },
     "changedCount": "{{count}} thay đổi chưa lưu",
     "undo": "Hoàn tác",
     "save": "Lưu cấu hình",

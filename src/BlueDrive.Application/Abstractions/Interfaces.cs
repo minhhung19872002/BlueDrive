@@ -8,6 +8,20 @@ namespace BlueDrive.Application.Abstractions;
 public interface IAppDbContext
 {
     DbSet<Organization> Organizations { get; }
+    // BlueSite
+    DbSet<Site> Sites { get; }
+    DbSet<SiteRequest> SiteRequests { get; }
+    DbSet<NavigationNode> NavigationNodes { get; }
+    DbSet<SiteTheme> SiteThemes { get; }
+    DbSet<SiteTemplate> SiteTemplates { get; }
+    DbSet<SiteTemplateApplication> SiteTemplateApplications { get; }
+    DbSet<SiteFollow> SiteFollows { get; }
+    DbSet<Page> Pages { get; }
+    DbSet<PageVersion> PageVersions { get; }
+    DbSet<PageLike> PageLikes { get; }
+    DbSet<SavedForLater> SavedForLater { get; }
+    DbSet<PageApproval> PageApprovals { get; }
+    DbSet<PageView> PageViews { get; }
     DbSet<FileText> FileTexts { get; }
     DbSet<Space> Spaces { get; }
     DbSet<PersonalDrive> PersonalDrives { get; }

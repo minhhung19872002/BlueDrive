@@ -32,6 +32,7 @@ public sealed class ReferencePermissionEvaluator(IAppDbContext db, IPermissionSe
             SecurableKind.File => await db.Files.AnyAsync(f => f.Id == node.Id && !f.IsDeleted, ct),
             SecurableKind.Folder => await db.Folders.AnyAsync(f => f.Id == node.Id && !f.IsDeleted, ct),
             SecurableKind.Space or SecurableKind.Drive => await db.Workspaces.AnyAsync(w => w.Id == node.Id, ct),
+            SecurableKind.Page => await db.Pages.AnyAsync(p => p.Id == node.Id && p.DeletedAt == null, ct),
             _ => true,
         };
         if (!there) return AccessRight.None;
@@ -53,8 +54,7 @@ public sealed class ReferencePermissionEvaluator(IAppDbContext db, IPermissionSe
             if (e.Source == AclSource.SpaceDefault) membership |= level.Permissions;
             else direct |= level.Permissions;
         }
-        Restrictions.FileFacts? file = node.Kind != SecurableKind.File ? null
-            : await db.Files.AsNoTracking().Where(f => f.Id == node.Id).Select(f => new Restrictions.FileFacts(f.CreatedBy, f.ApprovalStatus == ApprovalStatus.Approved, f.CheckedOutBy, f.PublishedVersionId != null)).FirstOrDefaultAsync(ct);
+        var file = await Restrictions.FactsAsync(db, node.Kind, node.Id, ct);
         var state = await SpaceState.LoadAsync(db, node.SpaceId ?? node.PersonalDriveId, ct);
         var rights = state.Apply(Restrictions.Apply(who, node.OwnerUserId == user.UserId, direct, membership, file, state.Locked));
         var label = node.Kind is SecurableKind.File or SecurableKind.Folder ? (await new Labels(db).ForAsync(node.Id, ct))?.Label : null;

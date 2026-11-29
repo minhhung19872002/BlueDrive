@@ -30,12 +30,20 @@ public sealed class ReferenceDataSeeder(
         permissionService.Invalidate();
     }
 
+    /// <summary>Permission codes created by this start (a new release): system roles get them when their defaults have them.</summary>
+    private readonly HashSet<string> _newPermissions = [];
+
     private async Task SeedPermissionsAsync(CancellationToken ct)
     {
         var existing = await db.Permissions.ToDictionaryAsync(p => p.Code, ct);
+        var firstRun = existing.Count == 0;
         foreach (var def in Perm.All)
         {
-            if (!existing.TryGetValue(def.Code, out var p)) db.Permissions.Add(p = new Permission { Code = def.Code });
+            if (!existing.TryGetValue(def.Code, out var p))
+            {
+                db.Permissions.Add(p = new Permission { Code = def.Code });
+                if (!firstRun) _newPermissions.Add(def.Code);
+            }
             p.Module = def.Function;
             p.ModuleName = def.FunctionName;
             p.Action = def.Action;
@@ -112,6 +120,9 @@ public sealed class ReferenceDataSeeder(
                 role.Name = name;
                 role.Description = desc;
             }
+            // A permission new in this release goes to the system roles whose defaults hold it (once: removing it later is kept).
+            foreach (var p in Perm.DefaultRolePermissions[code].Where(_newPermissions.Contains).Except(role.Permissions.Select(x => x.PermissionCode)))
+                role.Permissions.Add(new RolePermission { RoleId = role.Id, PermissionCode = p });
             if (code == Perm.Roles.Admin)
             {
                 // The administrator role always holds every permission (new permissions included).

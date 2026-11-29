@@ -94,6 +94,26 @@ public sealed class AclEditor(IAppDbContext db, TimeProvider clock)
         await BumpAsync(entry.ScopeId, ct);
     }
 
+    /// <summary>
+    /// A new node of the tree that is not a folder or a file (BlueSite: the pages library, pages, lists, list items): it inherits its parent's
+    /// scope like a new file does (the folders and files of the current model get theirs from the save interceptor).
+    /// </summary>
+    public Securable NewChild(Securable parent, Guid id, SecurableKind kind, string name, Guid? libraryId = null) => new()
+    {
+        Id = id, Kind = kind, ParentId = parent.Id, LibraryId = libraryId ?? (kind == SecurableKind.Library ? id : parent.LibraryId ?? parent.Id),
+        SpaceId = parent.SpaceId, PersonalDriveId = parent.PersonalDriveId, OwnerUserId = parent.OwnerUserId,
+        Path = $"{parent.Path}.{PermissionProjection.Label(id)}", Name = name.Length > 255 ? name[..255] : name, AclScopeId = parent.AclScopeId,
+    };
+
+    public async Task<Securable> AddNodeAsync(Guid parentId, Guid id, SecurableKind kind, string name, CancellationToken ct, Guid? libraryId = null)
+    {
+        var parent = await db.Securables.AsNoTracking().FirstOrDefaultAsync(s => s.Id == parentId && !s.IsDeleted, ct) ?? throw new NotFoundException("Không tìm thấy nút cha.");
+        var node = NewChild(parent, id, kind, name, libraryId);
+        db.Securables.Add(node);
+        await db.SaveChangesAsync(ct);
+        return node;
+    }
+
     // ------------------------------------------------------------------------------------------------ parts
 
     /// <summary>A principal that no longer exists (a group or role deleted): its entries go, the scopes it was on get new versions.</summary>

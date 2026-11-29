@@ -32,6 +32,18 @@ public sealed class Libraries(IAppDbContext db, IFileContentService content, Quo
         return await db.LibrarySettings.AsNoTracking().FirstOrDefaultAsync(l => l.Id == id, ct) ?? Default(id, workspaceId, true);
     }
 
+    /// <summary>A library of its own: a top folder marked as library, with its settings row (also used by BlueSite's templates and site provisioning).</summary>
+    public static async Task<Folder> CreateFolderLibraryAsync(IAppDbContext db, Guid workspaceId, string name, TimeProvider clock, CancellationToken ct)
+    {
+        var folder = new Folder { WorkspaceId = workspaceId, IsLibrary = true };
+        folder.Name = await StorageNames.UniqueFolderNameAsync(db, workspaceId, null, name, folder.Id, ct);
+        folder.Path = StorageNames.FolderPath(null, folder.Id);
+        db.Folders.Add(folder);
+        db.LibrarySettings.Add(new LibrarySettings { Id = folder.Id, WorkspaceId = workspaceId, Name = folder.Name, CreatedAt = clock.GetUtcNow().UtcDateTime });
+        await db.SaveChangesAsync(ct);
+        return folder;
+    }
+
     public static LibrarySettings Default(Guid id, Guid workspaceId, bool isDefault) =>
         new() { Id = id, WorkspaceId = workspaceId, IsDefault = isDefault, Name = isDefault ? "Tài liệu" : "Thư viện" };
 
@@ -223,12 +235,7 @@ public sealed class LibraryHandlers(IAppDbContext db, ICurrentUser me, IItemPerm
         if (!(await engine.GetEffectiveAsync(uid, ws.Id, ct)).Has(AccessRight.ManageSpace)) throw new ForbiddenException("Chỉ Quản lý Space tạo được thư viện.");
         var name = cmd.Name.Trim();
         if (name.Length == 0) throw new AppException("Vui lòng nhập tên thư viện.");
-        var folder = new Folder { WorkspaceId = ws.Id, IsLibrary = true };
-        folder.Name = await StorageNames.UniqueFolderNameAsync(db, ws.Id, null, name, folder.Id, ct);
-        folder.Path = StorageNames.FolderPath(null, folder.Id);
-        db.Folders.Add(folder);
-        db.LibrarySettings.Add(new LibrarySettings { Id = folder.Id, WorkspaceId = ws.Id, Name = folder.Name, CreatedAt = clock.GetUtcNow().UtcDateTime });
-        await db.SaveChangesAsync(ct);
+        var folder = await Libraries.CreateFolderLibraryAsync(db, ws.Id, name, clock, ct);
         await audit.LogAsync(new AuditEntry(AuditAction.Create, ResourceType.Folder, folder.Id, folder.Name, ws.Id, new { library = true }), ct);
         return folder.Id;
     }

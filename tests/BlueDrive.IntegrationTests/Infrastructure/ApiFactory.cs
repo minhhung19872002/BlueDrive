@@ -56,6 +56,16 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         });
     }
 
+    /// <summary>
+    /// Whole-system operations (rebuilding the permission model, purging a Space) take more than HttpClient's default 100 s once a full run
+    /// has filled the database; they are admin repair tools, not interactive calls.
+    /// </summary>
+    protected override void ConfigureClient(HttpClient client)
+    {
+        base.ConfigureClient(client);
+        client.Timeout = TimeSpan.FromMinutes(5);
+    }
+
     async Task IAsyncLifetime.DisposeAsync()
     {
         await base.DisposeAsync();

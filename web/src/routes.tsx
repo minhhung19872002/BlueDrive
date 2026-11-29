@@ -47,6 +47,15 @@ const layoutRoutes: AppRoute[] = [
   { path: 'access-requests', Component: lazy(() => import('@/pages/drive/AccessRequestsPage')) },
   { path: 'approvals', perm: 'doc.approve', Component: lazy(() => import('@/pages/drive/ApprovalsPage')) },
   { path: 'search', Component: lazy(() => import('@/pages/search/SearchPage')) },
+  // BlueSite (licensed: the API answers 404 without the licence, the menu hides the entry).
+  { path: 'sites', Component: lazy(() => import('@/pages/sites/SitesStartPage')) },
+  { path: 'sites/requests', Component: lazy(() => import('@/pages/sites/SiteRequestsPage').then((m) => ({ default: () => <m.default pending={false} /> }))) },
+  {
+    path: 'sites/admin/requests',
+    perm: 'site.admin',
+    Component: lazy(() => import('@/pages/sites/SiteRequestsPage').then((m) => ({ default: () => <m.default pending /> }))),
+  },
+  { path: 'sites/:alias/*', Component: lazy(() => import('@/pages/sites/SitePage')) },
   { path: 'profile', Component: lazy(() => import('@/pages/account/ProfilePage')) },
   { path: 'change-password', Component: lazy(() => import('@/pages/account/ChangePasswordPage')) },
   { path: 'sessions', Component: lazy(() => import('@/pages/account/MySessionsPage')) },

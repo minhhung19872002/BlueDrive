@@ -7,9 +7,16 @@ using NpgsqlTypes;
 
 namespace BlueDrive.Infrastructure.Persistence;
 
-public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(options), IAppDbContext, IDataProtectionKeyContext
+public partial class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(options), IAppDbContext, IDataProtectionKeyContext
 {
     public DbSet<Organization> Organizations => Set<Organization>();
+    public DbSet<Site> Sites => Set<Site>();
+    public DbSet<SiteRequest> SiteRequests => Set<SiteRequest>();
+    public DbSet<NavigationNode> NavigationNodes => Set<NavigationNode>();
+    public DbSet<SiteTheme> SiteThemes => Set<SiteTheme>();
+    public DbSet<SiteTemplate> SiteTemplates => Set<SiteTemplate>();
+    public DbSet<SiteTemplateApplication> SiteTemplateApplications => Set<SiteTemplateApplication>();
+    public DbSet<SiteFollow> SiteFollows => Set<SiteFollow>();
     public DbSet<User> Users => Set<User>();
     public DbSet<PasswordHistory> PasswordHistories => Set<PasswordHistory>();
     public DbSet<UserGroup> UserGroups => Set<UserGroup>();
@@ -350,6 +357,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
         b.Entity<WorkspaceGroupMember>(e => { e.HasKey(x => new { x.WorkspaceId, x.PrincipalId }); e.HasIndex(x => x.PrincipalId); });
         b.Entity<GuestOtp>(e => { e.HasIndex(x => new { x.UserId, x.CreatedAt }); e.Property(x => x.CodeHash).HasMaxLength(64); });
         ConfigureAccessModel(b);
+        ConfigureSites(b);
+        ConfigurePages(b);
         b.Entity<FileText>(e =>
         {
             e.HasKey(x => x.FileId);

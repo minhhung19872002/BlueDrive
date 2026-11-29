@@ -4,7 +4,12 @@ namespace BlueDrive.Domain.Enums;
 
 public enum SpaceStatus { Active, Archived, Deleted }
 
-public enum SecurableKind { Space, Drive, Library, Folder, File, Shortcut }
+public enum SecurableKind
+{
+    Space, Drive, Library, Folder, File, Shortcut,
+    // BlueSite (docs/00-quyet-dinh-ky-thuat-bluesite.md): nodes owned by the site layer, never rebuilt by the permission projection.
+    Page, List, ListItem,
+}
 
 public enum PrincipalKind { User, Group, OrgUnit, OrgUnitTree, SpaceGroup, Everyone, Guest, Link, Role }
 
@@ -29,4 +34,9 @@ public enum OwnershipTransferStatus { Pending, Accepted, Declined, Cancelled }
 public enum VersioningMode { Major, MajorMinor }
 
 /// <summary>Spec 1.4: types of a library's metadata columns.</summary>
-public enum ColumnType { Text, MultilineText, Number, DateTime, Choice, MultiChoice, Boolean, Person, Catalog, Link, Tags }
+public enum ColumnType
+{
+    Text, MultilineText, Number, DateTime, Choice, MultiChoice, Boolean, Person, Catalog, Link, Tags,
+    // BlueSite shared column engine (Z2): lists and libraries.
+    Currency, Image, Lookup, Calculated, Term, Rating,
+}

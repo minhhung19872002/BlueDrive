@@ -4,38 +4,58 @@ Mỗi thao tác API cần một **quyền nguyên tử** (`AccessRight`, `src/Bl
 hợp (OR) các quyền của mọi cấp quyền được cấp cho họ (trực tiếp, qua nhóm, nhóm lồng, đơn vị, nhóm Space, liên kết) trên scope của mục, sau đó
 trừ đi các **hạn chế** (mục 3.4 đặc tả: vai trò Chỉ xem, Space khóa / lưu trữ, nhãn, chưa duyệt, đang check-out, Drive của người khác…).
 
-Bảng dưới là 8 cấp quyền có sẵn. Cấp tùy biến do quản trị tạo ở *Quản trị → Cấp quyền truy cập*. Test `PermissionMatrixDocTests` đọc chính
+Bảng dưới là 9 cấp quyền có sẵn (BlueSite thêm `hierarchy_manager` — "Quản lý cấu trúc", tương đương *Manage Hierarchy* của SharePoint). Cấp tùy biến do quản trị tạo ở *Quản trị → Cấp quyền truy cập*. Test `PermissionMatrixDocTests` đọc chính
 bảng này và đối chiếu từng ô với mã: sửa cấp quyền mà không sửa bảng thì CI đỏ.
 
 <!-- matrix:start -->
-| Thao tác (API) | Quyền | `owner` | `content_manager` | `editor` | `contributor` | `commenter` | `viewer` | `view_only` | `approver` |
-|---|---|---|---|---|---|---|---|---|---|
-| Thấy trong danh sách, xem thông tin (`GET /files/{id}`, danh sách, tìm kiếm) | `ViewItems` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
-| Xem nội dung, xem trước, mở ONLYOFFICE chế độ xem | `OpenItems` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
-| Tải xuống, đồng bộ xuống máy (`download-url`, `sync/items/{id}/content`) | `Download` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | — | ✓ |
-| In (trình xem, ONLYOFFICE) | `Print` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | — | ✓ |
-| Sao chép nội dung trong trình xem | `CopyContent` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | — | ✓ |
-| Xem các phiên bản (`/files/{id}/versions`) | `ViewVersions` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | — | ✓ |
-| Thấy bản nháp, bản chưa duyệt | `ViewDrafts` | ✓ | ✓ | ✓ | — | — | — | — | ✓ |
-| Xem hoạt động (ai đã xem, đã sửa) | `ViewActivity` | ✓ | ✓ | — | — | — | — | — | — |
-| Tải lên, tạo tệp (`/files/upload`, `/office/new`) | `AddItems` | ✓ | ✓ | ✓ | ✓ | — | — | — | — |
-| Tạo thư mục (`POST /folders`) | `CreateFolders` | ✓ | ✓ | ✓ | — | — | — | — | — |
-| Sửa nội dung, thông tin, tạo phiên bản, ONLYOFFICE sửa | `EditItems` | ✓ | ✓ | ✓ | — | — | — | — | — |
-| Chỉ sửa / xóa tệp do mình tạo | `EditOwnItemsOnly` | ✓ | ✓ | — | ✓ | — | — | — | — |
-| Đổi tên, di chuyển (`/files/{id}/name`, `/items/move`) | `RenameMove` | ✓ | ✓ | ✓ | — | — | — | — | — |
-| Xóa vào thùng rác (`/items/delete`) | `DeleteItems` | ✓ | ✓ | ✓ | — | — | — | — | — |
-| Bình luận, ONLYOFFICE nhận xét | `Comment` | ✓ | ✓ | ✓ | ✓ | ✓ | — | — | — |
-| Khôi phục phiên bản | `RestoreVersions` | ✓ | ✓ | ✓ | — | — | — | — | — |
-| Hủy check-out của người khác | `CheckOutOverride` | ✓ | ✓ | — | — | — | — | — | — |
-| Chia sẻ cho người trong đơn vị (`/items/{id}/permissions`) | `ShareInternal` | ✓ | ✓ | ✓ | — | — | — | — | — |
-| Chia sẻ cho khách, liên kết "Bất kỳ ai" | `ShareExternal` | ✓ | ✓ | — | — | — | — | — | — |
-| Tạo liên kết chia sẻ (`/share-links`) | `CreateLinks` | ✓ | ✓ | — | — | — | — | — | — |
-| Quản lý quyền, ngắt / khôi phục kế thừa, hạ nhãn (`/items/{id}/inheritance`, `/items/{id}/label`) | `ManagePermissions` | ✓ | ✓ | — | — | — | — | — | — |
-| Phê duyệt nội dung | `ApproveItems` | ✓ | ✓ | — | — | — | — | — | ✓ |
-| Cài đặt thư viện (cột, dạng xem, phiên bản) | `ManageLibrarySettings` | ✓ | ✓ | — | — | — | — | — | — |
-| Quản lý Space (thành viên, cài đặt, quota, thùng rác tầng 2) | `ManageSpace` | ✓ | — | — | — | — | — | — | — |
-| Quản lý lưu giữ | `ManageRetention` | ✓ | — | — | — | — | — | — | — |
+| Thao tác (API) | Quyền | `owner` | `content_manager` | `editor` | `contributor` | `commenter` | `viewer` | `view_only` | `approver` | `hierarchy_manager` |
+|---|---|---|---|---|---|---|---|---|---|---|
+| Thấy trong danh sách, xem thông tin (`GET /files/{id}`, danh sách, tìm kiếm) | `ViewItems` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| Xem nội dung, xem trước, mở ONLYOFFICE chế độ xem | `OpenItems` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| Tải xuống, đồng bộ xuống máy (`download-url`, `sync/items/{id}/content`) | `Download` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | — | ✓ | ✓ |
+| In (trình xem, ONLYOFFICE) | `Print` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | — | ✓ | ✓ |
+| Sao chép nội dung trong trình xem | `CopyContent` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | — | ✓ | ✓ |
+| Xem các phiên bản (`/files/{id}/versions`) | `ViewVersions` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | — | ✓ | ✓ |
+| Thấy bản nháp, bản chưa duyệt | `ViewDrafts` | ✓ | ✓ | ✓ | — | — | — | — | ✓ | ✓ |
+| Xem hoạt động (ai đã xem, đã sửa) | `ViewActivity` | ✓ | ✓ | — | — | — | — | — | — | ✓ |
+| Tải lên, tạo tệp (`/files/upload`, `/office/new`) | `AddItems` | ✓ | ✓ | ✓ | ✓ | — | — | — | — | ✓ |
+| Tạo thư mục (`POST /folders`) | `CreateFolders` | ✓ | ✓ | ✓ | — | — | — | — | — | ✓ |
+| Sửa nội dung, thông tin, tạo phiên bản, ONLYOFFICE sửa | `EditItems` | ✓ | ✓ | ✓ | — | — | — | — | — | ✓ |
+| Chỉ sửa / xóa tệp do mình tạo | `EditOwnItemsOnly` | ✓ | ✓ | — | ✓ | — | — | — | — | — |
+| Đổi tên, di chuyển (`/files/{id}/name`, `/items/move`) | `RenameMove` | ✓ | ✓ | ✓ | — | — | — | — | — | ✓ |
+| Xóa vào thùng rác (`/items/delete`) | `DeleteItems` | ✓ | ✓ | ✓ | — | — | — | — | — | ✓ |
+| Bình luận, ONLYOFFICE nhận xét | `Comment` | ✓ | ✓ | ✓ | ✓ | ✓ | — | — | — | ✓ |
+| Khôi phục phiên bản | `RestoreVersions` | ✓ | ✓ | ✓ | — | — | — | — | — | ✓ |
+| Hủy check-out của người khác | `CheckOutOverride` | ✓ | ✓ | — | — | — | — | — | — | — |
+| Chia sẻ cho người trong đơn vị (`/items/{id}/permissions`) | `ShareInternal` | ✓ | ✓ | ✓ | — | — | — | — | — | ✓ |
+| Chia sẻ cho khách, liên kết "Bất kỳ ai" | `ShareExternal` | ✓ | ✓ | — | — | — | — | — | — | — |
+| Tạo liên kết chia sẻ (`/share-links`) | `CreateLinks` | ✓ | ✓ | — | — | — | — | — | — | — |
+| Quản lý quyền, ngắt / khôi phục kế thừa, hạ nhãn (`/items/{id}/inheritance`, `/items/{id}/label`) | `ManagePermissions` | ✓ | ✓ | — | — | — | — | — | — | ✓ |
+| Phê duyệt nội dung | `ApproveItems` | ✓ | ✓ | — | — | — | — | — | ✓ | — |
+| Cài đặt thư viện (cột, dạng xem, phiên bản) | `ManageLibrarySettings` | ✓ | ✓ | — | — | — | — | — | — | — |
+| Quản lý Space (thành viên, cài đặt, quota, thùng rác tầng 2) | `ManageSpace` | ✓ | — | — | — | — | — | — | — | — |
+| Quản lý lưu giữ | `ManageRetention` | ✓ | — | — | — | — | — | — | — | — |
+| Tạo, sửa, xuất bản trang và tin, thêm khối (`/sites/{id}/pages`) | `AddAndCustomizePages` | ✓ | ✓ | ✓ | — | — | — | — | — | ✓ |
+| Thiết kế site: điều hướng, chủ đề, đầu / chân trang, logo (`/sites/{id}/look`, `/navigation`) | `ManageSiteDesign` | ✓ | ✓ | — | — | — | — | — | — | ✓ |
+| Tạo, xóa danh sách; cột, dạng xem, quy tắc, biểu mẫu (`/sites/{id}/lists`) | `ManageLists` | ✓ | ✓ | ✓ | — | — | — | — | — | ✓ |
+| Đăng ký hub, gắn site vào hub, điều hướng hub | `ManageHub` | ✓ | — | — | — | — | — | — | — | — |
+| Duyệt trang trong luồng duyệt trang | `ApprovePages` | ✓ | ✓ | — | — | — | — | — | ✓ | — |
+| Xem phân tích trang và site | `ViewPageAnalytics` | ✓ | ✓ | ✓ | — | — | — | — | — | ✓ |
 <!-- matrix:end -->
+
+## Đối chiếu với cấp quyền SharePoint (BlueSite, S-105)
+
+| SharePoint | BlueDrive / BlueSite |
+|---|---|
+| Full Control (Toàn quyền) | `owner` — Chủ sở hữu / Quản lý |
+| Design (Thiết kế) | `content_manager` — Quản lý nội dung (trang, danh sách, thiết kế site, quyền) |
+| Edit (Sửa) | `editor` — Chỉnh sửa (gồm tạo trang, quản lý danh sách) |
+| Contribute (Đóng góp) | `contributor` — Đóng góp |
+| Read (Đọc) | `viewer` — Chỉ xem |
+| View Only (Chỉ xem) | `view_only` — Chỉ xem (không tải) |
+| Approve (Phê duyệt) | `approver` — Duyệt nội dung (tệp và trang) |
+| Manage Hierarchy (Quản lý cấu trúc phân cấp) | `hierarchy_manager` — Quản lý cấu trúc |
+| — | `commenter` — Bình luận (riêng BlueDrive, kiểu Google Drive) |
 
 ## Vai trò hệ thống (RBAC) giới hạn thêm
 
