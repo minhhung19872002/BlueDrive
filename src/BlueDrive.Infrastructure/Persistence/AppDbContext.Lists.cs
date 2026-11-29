@@ -13,6 +13,9 @@ public partial class AppDbContext
     public DbSet<ListRule> ListRules => Set<ListRule>();
     public DbSet<ListForm> ListForms => Set<ListForm>();
     public DbSet<ListRuleFiring> ListRuleFirings => Set<ListRuleFiring>();
+    public DbSet<TermGroup> TermGroups => Set<TermGroup>();
+    public DbSet<ContentType> ContentTypes => Set<ContentType>();
+    public DbSet<ContentTypeLink> ContentTypeLinks => Set<ContentTypeLink>();
 
     private void ConfigureLists(ModelBuilder b)
     {
@@ -80,6 +83,38 @@ public partial class AppDbContext
         });
         // The few list items (and pages) with their own ACL, for the anti-join that trims a list view (ListQuery).
         b.Entity<Securable>().HasIndex([nameof(Securable.ParentId)], "ix_securables_unique_children").HasFilter(npgsql ? "has_unique_acl" : "HasUniqueAcl");
+        b.Entity<TermGroup>(e =>
+        {
+            e.ToTable("term_groups", Schema("taxonomy"));
+            e.Property(x => x.Name).HasMaxLength(255);
+            e.Property(x => x.Description).HasMaxLength(2000);
+        });
+        b.Entity<Catalog>(e =>
+        {
+            e.Property(x => x.Labels).HasColumnType(Json());
+            e.HasIndex(x => x.TermGroupId);
+        });
+        b.Entity<CatalogItem>(e =>
+        {
+            e.Property(x => x.Labels).HasColumnType(Json());
+            e.HasIndex(x => x.SourceTermId);
+        });
+        b.Entity<ContentType>(e =>
+        {
+            e.ToTable("content_types", Schema("schema"));
+            e.HasIndex(x => new { x.Scope, x.ScopeId });
+            e.HasIndex(x => x.ParentId);
+            e.Property(x => x.Name).HasMaxLength(255);
+            e.Property(x => x.Description).HasMaxLength(2000);
+            e.Property(x => x.Columns).HasColumnType(Json());
+        });
+        b.Entity<ContentTypeLink>(e =>
+        {
+            e.ToTable("content_type_links", Schema("schema"));
+            e.HasKey(x => new { x.ContainerId, x.ContentTypeId });
+            e.HasOne<ContentType>().WithMany().HasForeignKey(x => x.ContentTypeId).OnDelete(DeleteBehavior.Cascade);
+            e.HasIndex(x => x.ContentTypeId);
+        });
         b.Entity<LibraryColumn>(e =>
         {
             e.Property(x => x.Description).HasMaxLength(1000);

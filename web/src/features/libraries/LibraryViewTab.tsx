@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react'
 import { Button, Dropdown, Empty, Input, Modal, Select, Space, Switch, Table, Tag, Typography, type TableProps } from 'antd'
 import { EditOutlined, FileAddOutlined, PlusOutlined } from '@ant-design/icons'
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
+import MetadataTree from '@/features/lists/MetadataTree'
 import { useTranslation } from 'react-i18next'
 import {
   createFromTemplate,
@@ -54,7 +55,8 @@ export default function LibraryViewTab({ workspaceId }: { workspaceId: string })
   const [newFrom, setNewFrom] = useState<{ id: string; name: string } | null>(null)
   const [newName, setNewName] = useState('')
   const table = useServerTable<{ q?: string }>({})
-  const params = { ...table.params, viewId, folderId: folderId ?? undefined }
+  const [metadata, setMetadata] = useState<{ column: string; terms: string[] } | null>(null)
+  const params = { ...table.params, viewId, folderId: folderId ?? undefined, metadataColumn: metadata?.column, metadataValues: metadata?.terms }
   const page = useQuery({
     queryKey: ['library-items', workspaceId, lib, params],
     queryFn: () => queryLibrary(workspaceId, lib!, params),
@@ -129,8 +131,13 @@ export default function LibraryViewTab({ workspaceId }: { workspaceId: string })
   const groups = view?.groupBy ? Array.from(new Set(items.map((r) => r.group ?? ''))) : null
 
   if (libraries.isLoading) return null
+  // Metadata navigation (spec 6.6): the tree of the library's first catalog/term column filters its documents.
+  const termColumn = page.data?.columns.find((c) => (c.type === 'catalog' || (c.type as string) === 'term') && c.catalogId)
   return (
     <>
+      {termColumn?.catalogId && (
+        <MetadataTree setId={termColumn.catalogId} title={termColumn.name} onSelect={(terms) => setMetadata(terms ? { column: termColumn.key, terms } : null)} />
+      )}
       <Space wrap style={{ marginBottom: 12 }}>
         <Select
           style={{ minWidth: 200 }}

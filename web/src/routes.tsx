@@ -57,6 +57,8 @@ const layoutRoutes: AppRoute[] = [
   },
   { path: 'sites/:alias/*', Component: lazy(() => import('@/pages/sites/SitePage')) },
   { path: 'forms/:token', Component: lazy(() => import('@/pages/sites/ListFormPage')) },
+  { path: 'sites/admin/term-store', Component: lazy(() => import('@/features/lists/TermStoreScreen')) },
+  { path: 'sites/admin/content-types', Component: lazy(() => import('@/features/lists/ContentTypesScreen')) },
   { path: 'profile', Component: lazy(() => import('@/pages/account/ProfilePage')) },
   { path: 'change-password', Component: lazy(() => import('@/pages/account/ChangePasswordPage')) },
   { path: 'sessions', Component: lazy(() => import('@/pages/account/MySessionsPage')) },

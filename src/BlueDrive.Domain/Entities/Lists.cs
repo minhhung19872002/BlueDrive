@@ -98,3 +98,43 @@ public class EventRegistration
     public DateTime RegisteredAt { get; set; }
 }
 
+/// <summary>A group of term sets with its own managers (spec 6.6, taxonomy.term_groups).</summary>
+public class TermGroup : TenantEntity
+{
+    public string Name { get; set; } = "";
+    public string? Description { get; set; }
+    /// <summary>Principals who manage the group's sets and terms (besides site administrators).</summary>
+    public List<Guid> ManagerIds { get; set; } = [];
+}
+
+/// <summary>
+/// A content type (spec 6.6): organisation, hub or site scope, inherits its parent's columns and adds its own, may carry a document template;
+/// published versions are synced to the lists and libraries that use it by the Worker.
+/// </summary>
+public class ContentType : TenantEntity
+{
+    public ContentTypeScope Scope { get; set; }
+    /// <summary>The hub or site of a hub/site content type.</summary>
+    public Guid? ScopeId { get; set; }
+    public Guid? ParentId { get; set; }
+    public string Name { get; set; } = "";
+    public string? Description { get; set; }
+    /// <summary>jsonb array of column definitions (key, name, type, required, choices, termSetId, multi, currency).</summary>
+    public string Columns { get; set; } = "[]";
+    public Guid? DocumentTemplateFileId { get; set; }
+    /// <summary>Changes since creation; the published version is what lists and libraries receive.</summary>
+    public int Version { get; set; } = 1;
+    public int PublishedVersion { get; set; }
+}
+
+/// <summary>A content type used by a list or a library, and the version last synced into its columns.</summary>
+public class ContentTypeLink
+{
+    public Guid ContainerId { get; set; }
+    public ColumnOwnerKind ContainerKind { get; set; }
+    public Guid WorkspaceId { get; set; }
+    public Guid ContentTypeId { get; set; }
+    public int SyncedVersion { get; set; }
+    public bool IsDefault { get; set; }
+}
+

@@ -46,6 +46,7 @@ public static class DependencyInjection
         services.AddScoped<Features.Lists.ListSchema>();
         services.AddScoped<Features.Lists.ListItemStore>();
         services.AddScoped<Features.Lists.ListRuleEngine>();
+        services.AddScoped<Features.Lists.ContentTypeSync>();
         services.AddScoped<Abstractions.IResourceAccessChecker, Security.ResourceAccessChecker>();
         services.AddScoped<Features.Storage.QuotaService>();
         services.AddSingleton<Features.Office.OfficeEditingTracker>();

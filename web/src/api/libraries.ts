@@ -158,9 +158,9 @@ export interface LibraryPage extends Paged<LibraryRow> {
 export async function queryLibrary(
   workspaceId: string,
   libraryId: string,
-  params: PageParams & { q?: string; viewId?: string; folderId?: string },
+  params: PageParams & { q?: string; viewId?: string; folderId?: string; metadataColumn?: string; metadataValues?: string[] },
 ): Promise<LibraryPage> {
-  const { data } = await api.get<LibraryPage>(`/workspaces/${workspaceId}/libraries/${libraryId}/items`, { params })
+  const { data } = await api.get<LibraryPage>(`/workspaces/${workspaceId}/libraries/${libraryId}/items`, { params, paramsSerializer: { indexes: null } })
   return data
 }
 

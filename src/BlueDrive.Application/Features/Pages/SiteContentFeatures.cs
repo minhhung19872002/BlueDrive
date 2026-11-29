@@ -99,6 +99,8 @@ public sealed class SiteContentHandlers(IAppDbContext db, ICurrentUser me, SiteA
             var visible = filter.Visible(viewer);
             var pages = db.Pages.AsNoTracking().Where(p => p.DeletedAt == null && !p.IsTemplate && p.PublishedVersionId != null && visible.Contains(p.Id))
                 .Join(liveSites, p => p.SiteId, s => s.Id, (p, s) => new { p, s });
+            var principals = viewer.Principals;
+            pages = pages.Where(x => x.p.Audiences.Count == 0 || x.p.CreatedBy == uid || x.p.Audiences.Any(a => principals.Contains(a)));
             if (!kinds.Contains("page")) pages = pages.Where(x => x.p.IsNews);
             if (!kinds.Contains("news")) pages = pages.Where(x => !x.p.IsNews);
             if (spaceId is { } sp) pages = pages.Where(x => x.s.SpaceId == sp);

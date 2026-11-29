@@ -39,7 +39,12 @@ public sealed class SaveViewValidator : AbstractValidator<SaveViewCommand>
 public sealed record DeleteViewCommand(Guid WorkspaceId, Guid LibraryId, Guid Id) : IRequest<Unit>;
 
 /// <param name="FolderId">The folder shown (not for a flat view); null = the library's top.</param>
-public sealed record QueryLibraryQuery(Guid WorkspaceId, Guid LibraryId, Guid? ViewId, Guid? FolderId) : PageQuery, IRequest<LibraryPageDto>;
+public sealed record QueryLibraryQuery(Guid WorkspaceId, Guid LibraryId, Guid? ViewId, Guid? FolderId) : PageQuery, IRequest<LibraryPageDto>
+{
+    /// <summary>BlueSite metadata navigation (spec 6.6): a catalog/term column and the chosen term with its descendants.</summary>
+    public string? MetadataColumn { get; init; }
+    public string[]? MetadataValues { get; init; }
+}
 
 public sealed record LibraryRowDto(DriveItemDto Item, IReadOnlyDictionary<string, JsonElement?> Values, string? Group);
 
@@ -160,6 +165,16 @@ public sealed class LibraryViewHandlers(IAppDbContext db, ICurrentUser me, IItem
             folders = filter.Folders(db.Folders.AsNoTracking().Where(f => f.WorkspaceId == q.WorkspaceId && f.ParentId == current && !f.IsDeleted && (root != null || !f.IsLibrary)), viewer);
         }
         foreach (var f in view.Filters) files = ApplyFilter(files, f, byKey);
+        if (q.MetadataColumn is { } mc && byKey.TryGetValue(mc, out var termColumn) && termColumn.Type is ColumnType.Catalog or ColumnType.Term && q.MetadataValues is { Length: > 0 } terms)
+        {
+            // Every file tagged with the term or one below it (several values: the term itself, stored joined).
+            var tcid = termColumn.Id;
+            var wanted = terms.Take(500).ToList();
+            var first = wanted[0];
+            files = termColumn.Multi
+                ? files.Where(x => db.FileColumnValues.Any(v => v.FileId == x.Id && v.ColumnId == tcid && v.TextValue != null && v.TextValue.Contains(first)))
+                : files.Where(x => db.FileColumnValues.Any(v => v.FileId == x.Id && v.ColumnId == tcid && v.TextValue != null && wanted.Contains(v.TextValue)));
+        }
         if (!string.IsNullOrWhiteSpace(q.Q))
         {
             var term = TextUtil.Unaccent(q.Q.Trim());

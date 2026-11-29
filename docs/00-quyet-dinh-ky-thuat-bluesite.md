@@ -263,3 +263,18 @@ Không dùng gói trả phí/"Pro" nào của TipTap.
   **Điều hướng toàn cục** = `NavigationArea.Global` trên site trang chủ; `GET /global-navigation` cắt theo đối tượng, địa chỉ site trang chủ chỉ trả
   cho người mở được nó; nút ở thanh đầu BlueDrive (người có giấy phép BlueSite).
 - **Trang bắt đầu** `/sites`: site hay vào/theo dõi/mọi site, tin cho tôi, tệp gần đây, tạo site; **thư mục site** = "mọi site" lọc hub và loại.
+
+## 17. Quyết định Phase 6 (kho thuật ngữ, kiểu nội dung, đa ngôn ngữ, đối tượng)
+
+- **Kho thuật ngữ** mở rộng `Catalog`/`CatalogItem` (không bảng song song): `taxonomy.term_groups` (người quản lý là principal), tập thuật ngữ = catalog
+  có `term_group_id`; thuật ngữ thêm `labels` (jsonb theo ngôn ngữ), `synonyms`, `is_deprecated`, `source_term_id` (dùng lại: bản sao đi theo tên gốc).
+  Thuật ngữ ngưng dùng không còn được gán mới (kiểm ở `ListItemStore`) và không hiện ở bộ chọn.
+- **Kiểu nội dung** `schema.content_types` (phạm vi tổ chức/hub/site, cha → con, cột jsonb, mẫu tài liệu, `version` / `published_version`),
+  `schema.content_type_links` (danh sách hoặc thư viện, phiên bản đã đồng bộ). Gắn → thêm cột vào `library_columns` của vùng chứa; xuất bản phiên bản mới →
+  việc Worker `bluesite-content-type-sync` (5 phút) thêm cột mới, cập nhật tên/lựa chọn/bắt buộc; cột khác kiểu ở vùng chứa được giữ nguyên dữ liệu.
+- **Điều hướng siêu dữ liệu**: cây thuật ngữ của cột Thuật ngữ/Danh mục đầu tiên; chọn một thuật ngữ lọc cả nhánh (danh sách: phép `in`; thư viện:
+  `metadataColumn`/`metadataValues` của truy vấn thư viện).
+- **Bản dịch trang**: trang `translation_of_id` cùng slug, khác ngôn ngữ (ngôn ngữ phải được bật ở cài đặt vùng của site); người dịch phải sửa được trang;
+  xuất bản lại trang gốc → bản dịch "Đã dịch" thành "Cần cập nhật" và người dịch được báo. Tra theo slug: bản ngôn ngữ của người đọc nếu họ mở được, không
+  thì bản gốc.
+- **Đối tượng của trang** `pages.audiences` (uuid[]) lọc trong truy vấn Tin và Nội dung nổi bật (tác giả luôn thấy); như SharePoint, đây không phải quyền.

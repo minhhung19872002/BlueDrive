@@ -108,8 +108,8 @@ BlueSite **bằng hoặc hơn** SharePoint; ngưỡng sinh ra từ giới hạn 
 | S-205 | Phiên bản, xuất bản, hẹn giờ, phê duyệt, so sánh, khôi phục, bỏ xuất bản |  |  | Xong | Hẹn giờ luôn bật (SharePoint cần bật ở thư viện Trang); luồng duyệt nhiều bước dựng sẵn | `PageTests`.`Versions_compare_and_restore`, `Scheduled_and_approved_publishing` |
 | S-206 | Soạn đồng thời (khoá khi sửa) |  |  | Xong | Z7: khoá khi sửa, hết hạn sau 5 phút không hoạt động như SharePoint khi không đồng soạn; chủ site mở khoá | `PageTests`.`Editing_is_locked_to_one_person…` |
 | S-207 | Thao tác trang (sao chép, trang chủ, lưu mẫu, đổi tên, thành tin, email, chia sẻ, thuộc tính, neo) |  |  | Xong | Gửi email không cấp quyền (như SharePoint); chia sẻ dùng hộp thoại quyền của BlueDrive | `PageTests`.`Likes_comments_views_saved_for_later_and_page_operations` |
-| S-208 | Trang đa ngôn ngữ | | | Chưa làm | | |
-| S-209 | Đối tượng mục tiêu |  |  | Đang làm | Lọc theo đối tượng ở máy chủ cho phần, khối, liên kết điều hướng đã có; bật cho thư viện Trang và gắn đối tượng cho trang ở Phase 6 | `PageContentTests`.`Viewers_only_get_what_their_audiences_allow` |
+| S-208 | Trang đa ngôn ngữ | Bật ngôn ngữ cho site, tạo bản dịch từ bản sao, giao người dịch, báo khi trang gốc đổi | chỉ đối chiếu theo tài liệu [P] | Xong | Bản dịch cùng địa chỉ, khác ngôn ngữ; người đọc thấy bản ngôn ngữ của họ khi đã xuất bản, chưa thì thấy bản gốc; tên site chưa dịch được (điều hướng dịch được) | `TaxonomyTests.Translations_start_as_copies…` |
+| S-209 | Đối tượng mục tiêu | Đối tượng cho trang, phần, khối, liên kết điều hướng | chỉ đối chiếu theo tài liệu [P] [NW] | Xong | Lọc ở máy chủ cho phần, khối, liên kết điều hướng, và trang trong khối Tin/Nội dung nổi bật (tác giả vẫn thấy); không phải cơ chế bảo mật — trang vẫn mở được bằng địa chỉ (như SharePoint) | `PageContentTests` (đối tượng), `TaxonomyTests.Translations…` |
 | S-210 | Thích, bình luận, lượt xem, lưu để đọc sau |  |  | Xong | Người có quyền đọc được thích và bình luận (như SharePoint), khác quy tắc bình luận tệp của BlueDrive | `PageTests`.`Likes_comments_views…` |
 | S-211 | Phân tích trang | | | Chưa làm | | |
 
@@ -177,10 +177,10 @@ BlueSite **bằng hoặc hơn** SharePoint; ngưỡng sinh ra từ giới hạn 
 
 | Mã | Chức năng | Nguồn | BlueSite | Khác biệt | Bằng chứng |
 |---|---|---|---|---|---|
-| S-601 | Kiểu nội dung tổ chức/hub/site, kế thừa, mẫu tài liệu, nhiều kiểu/thư viện | | Chưa làm | | |
-| S-602 | Xuất bản kiểu nội dung xuống site | | Chưa làm | | |
-| S-603 | Kho thuật ngữ: nhóm, bộ, thuật ngữ lồng, nhãn đa ngôn ngữ, đồng nghĩa, dùng lại, không dùng nữa, sắp xếp | | Chưa làm | | |
-| S-604 | Cột Thuật ngữ, điều hướng theo siêu dữ liệu | | Chưa làm | | |
+| S-601 | Kiểu nội dung tổ chức/hub/site, kế thừa, mẫu tài liệu, nhiều kiểu/thư viện | chỉ đối chiếu theo tài liệu | Xong | Kế thừa: kiểu con thêm cột, không bớt; chưa nhận cột tính toán/tra cứu; mẫu tài liệu chỉ dùng được ở thư viện cùng Space với tệp mẫu (báo cho người gắn) | `TaxonomyTests.Content_types_inherit…` |
+| S-602 | Xuất bản kiểu nội dung xuống site | chỉ đối chiếu theo tài liệu | Xong | Phiên bản + xuất bản có chủ đích (kiểu tổ chức/hub); Worker đồng bộ mỗi 5 phút (`bluesite-content-type-sync`); kiểu của site áp ngay | `TaxonomyTests.Content_types_inherit…` |
+| S-603 | Kho thuật ngữ: nhóm, bộ, thuật ngữ lồng, nhãn đa ngôn ngữ, đồng nghĩa, dùng lại, không dùng nữa, sắp tuỳ chỉnh | chỉ đối chiếu theo tài liệu | Xong | Nền là `Catalog`/`CatalogItem`; tối đa 30.000 thuật ngữ/tập; dùng lại = bản sao theo tên gốc | `TaxonomyTests.Term_sets_have…` |
+| S-604 | Cột Thuật ngữ, điều hướng theo siêu dữ liệu | chỉ đối chiếu theo tài liệu | Xong | Cây thuật ngữ lọc danh sách và thư viện (chọn một nhánh); cột nhiều giá trị ở thư viện lọc theo đúng thuật ngữ chọn | `TaxonomyTests.Term_sets_have…` |
 
 ## 6.7 Hub, trang chủ tổ chức, điều hướng
 

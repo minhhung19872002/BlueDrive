@@ -15,6 +15,7 @@ import PeopleAccessTab from '@/features/sharing/PeopleAccessTab'
 import { useApiMutation } from '@/hooks/useApiMutation'
 import { formatDateTime } from '@/utils/format'
 import { ColumnEditor, ViewEditor } from './SchemaEditors'
+import { ContainerContentTypes } from './ContentTypesScreen'
 
 function General({ list }: { list: SiteListInfo }) {
   const { t } = useTranslation()
@@ -364,6 +365,7 @@ export default function ListSettingsScreen({ site, listId }: { site: Site; listI
         items={[
           { key: 'general', label: t('lists.settings.general'), children: <General key={l.updatedAt ?? ''} list={l} /> },
           { key: 'columns', label: t('lists.settings.columns'), children: <Columns list={l} /> },
+          { key: 'types', label: t('taxonomy.contentTypes'), children: <ContainerContentTypes containerId={l.id} kind="list" siteId={l.siteId} /> },
           { key: 'views', label: t('lists.settings.views'), children: <Views list={l} /> },
           { key: 'form', label: t('lists.settings.form'), children: <FormDesigner list={l} /> },
           { key: 'rules', label: t('lists.settings.rules'), children: <Rules list={l} /> },

@@ -45,3 +45,4 @@
   .bs-lane { flex-basis: 85vw; }
 }
 .bs-board-card .ant-card-head-wrapper { min-width: 0; } .bs-board-card .ant-card-head-title { white-space: normal; } .bs-board-card .ant-card-extra .ant-select { max-width: 110px; }
+.bs-metadata-nav { border: 1px solid #f0f0f0; border-radius: 8px; padding: 8px; max-width: 320px; }

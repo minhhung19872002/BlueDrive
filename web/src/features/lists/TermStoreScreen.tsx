@@ -1,0 +1,166 @@
+import { useState } from 'react'
+import { App, Button, Card, Checkbox, Col, Empty, Form, Input, InputNumber, Modal, Popconfirm, Row, Select, Space, Spin, Tag, Tree, Typography } from 'antd'
+import { DeleteOutlined, PlusOutlined } from '@ant-design/icons'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { useTranslation } from 'react-i18next'
+import type { DataNode } from 'antd/es/tree'
+import { deleteTerm, getTermSet, reuseTerm, saveTerm, saveTermGroup, saveTermSet, searchTerms, termLabel, termStore, type Term } from '@/api/taxonomy'
+import PrincipalSelect from '@/features/sharing/PrincipalSelect'
+import { splitPrincipal, type PrincipalValue } from '@/features/sharing/levels'
+import { useApiMutation } from '@/hooks/useApiMutation'
+
+function TermEditor({ setId, term, parentId, terms, onClose }: { setId: string; term: Term | null; parentId: string | null; terms: Term[]; onClose: () => void }) {
+  const { t } = useTranslation()
+  const qc = useQueryClient()
+  const [name, setName] = useState(term?.name ?? '')
+  const [en, setEn] = useState(term?.labels?.en ?? '')
+  const [vi, setVi] = useState(term?.labels?.vi ?? '')
+  const [synonyms, setSynonyms] = useState<string[]>(term?.synonyms ?? [])
+  const [parent, setParent] = useState<string | null>(term?.parentId ?? parentId)
+  const [order, setOrder] = useState(term?.sortOrder ?? 0)
+  const [deprecated, setDeprecated] = useState(term?.isDeprecated ?? false)
+  const save = useApiMutation(() => saveTerm(setId, { parentId: parent, name, labels: { ...(en ? { en } : {}), ...(vi ? { vi } : {}) }, synonyms, sortOrder: order, isDeprecated: deprecated }, term?.id), {
+    successMessage: t('taxonomy.saved'),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ['term-sets', setId] })
+      onClose()
+    },
+  })
+  const reused = !!term?.sourceTermId
+  return (
+    <Modal open title={term ? t('taxonomy.editTerm') : t('taxonomy.addTerm')} onCancel={onClose} onOk={() => save.mutate()} okButtonProps={{ disabled: !name.trim() }} confirmLoading={save.isPending}>
+      <Form layout="vertical">
+        <Form.Item label={t('taxonomy.name')} required extra={reused ? t('taxonomy.reusedHint') : undefined}><Input value={name} disabled={reused} maxLength={255} onChange={(e) => setName(e.target.value)} autoFocus /></Form.Item>
+        <Row gutter={12}>
+          <Col span={12}><Form.Item label="English"><Input value={en} disabled={reused} maxLength={255} onChange={(e) => setEn(e.target.value)} /></Form.Item></Col>
+          <Col span={12}><Form.Item label="Tiếng Việt"><Input value={vi} disabled={reused} maxLength={255} onChange={(e) => setVi(e.target.value)} /></Form.Item></Col>
+        </Row>
+        <Form.Item label={t('taxonomy.synonyms')}><Select mode="tags" value={synonyms} onChange={setSynonyms} /></Form.Item>
+        <Form.Item label={t('taxonomy.parent')}>
+          <Select allowClear value={parent ?? undefined} onChange={(v) => setParent(v ?? null)} options={terms.filter((x) => x.id !== term?.id).map((x) => ({ value: x.id, label: x.name }))} />
+        </Form.Item>
+        <Space>
+          <Form.Item label={t('taxonomy.order')}><InputNumber value={order} onChange={(v) => setOrder(v ?? 0)} /></Form.Item>
+          <Checkbox checked={deprecated} onChange={(e) => setDeprecated(e.target.checked)}>{t('taxonomy.deprecated')}</Checkbox>
+        </Space>
+      </Form>
+    </Modal>
+  )
+}
+
+function ReuseModal({ setId, groups, onClose }: { setId: string; groups: { id: string; name: string }[]; onClose: () => void }) {
+  const { t, i18n } = useTranslation()
+  const qc = useQueryClient()
+  const [from, setFrom] = useState<string>()
+  const [q, setQ] = useState('')
+  const [term, setTerm] = useState<string>()
+  const found = useQuery({ queryKey: ['term-search', from, q], queryFn: () => searchTerms(from!, q, i18n.language), enabled: !!from })
+  const reuse = useApiMutation(() => reuseTerm(setId, term!), { successMessage: t('taxonomy.saved'), onSuccess: () => { void qc.invalidateQueries({ queryKey: ['term-sets', setId] }); onClose() } })
+  return (
+    <Modal open title={t('taxonomy.reuse')} onCancel={onClose} onOk={() => reuse.mutate()} okButtonProps={{ disabled: !term }} confirmLoading={reuse.isPending}>
+      <Space direction="vertical" style={{ width: '100%' }}>
+        <Select style={{ width: '100%' }} placeholder={t('taxonomy.fromSet')} value={from} onChange={setFrom} options={groups.filter((g) => g.id !== setId).map((g) => ({ value: g.id, label: g.name }))} />
+        <Select style={{ width: '100%' }} showSearch filterOption={false} onSearch={setQ} placeholder={t('taxonomy.searchTerm')} value={term} onChange={setTerm}
+          options={(found.data ?? []).map((m) => ({ value: m.id, label: m.path }))} />
+      </Space>
+    </Modal>
+  )
+}
+
+function SetPanel({ setId, allSets }: { setId: string; allSets: { id: string; name: string }[] }) {
+  const { t, i18n } = useTranslation()
+  const qc = useQueryClient()
+  const set = useQuery({ queryKey: ['term-sets', setId], queryFn: () => getTermSet(setId) })
+  const [editing, setEditing] = useState<{ term: Term | null; parentId: string | null } | null>(null)
+  const [reusing, setReusing] = useState(false)
+  const remove = useApiMutation((id: string) => deleteTerm(id), { onSuccess: () => void qc.invalidateQueries({ queryKey: ['term-sets', setId] }) })
+  if (!set.data) return <Spin />
+  const terms = set.data.terms
+  const tree = (parent: string | null): DataNode[] =>
+    terms.filter((x) => (x.parentId ?? null) === parent).map((x) => ({
+      key: x.id,
+      title: (
+        <Space size={4}>
+          <span>{termLabel(x, i18n.language)}</span>
+          {x.isDeprecated && <Tag>{t('taxonomy.deprecated')}</Tag>}
+          {x.sourceTermId && <Tag color="blue">{t('taxonomy.reused')}</Tag>}
+          {x.synonyms.length > 0 && <Typography.Text type="secondary">({x.synonyms.join(', ')})</Typography.Text>}
+          {set.data!.canManage && (
+            <>
+              <Button size="small" type="link" onClick={(e) => { e.stopPropagation(); setEditing({ term: x, parentId: x.parentId ?? null }) }}>{t('common.edit')}</Button>
+              <Button size="small" type="link" icon={<PlusOutlined />} aria-label={t('taxonomy.addChild')} onClick={(e) => { e.stopPropagation(); setEditing({ term: null, parentId: x.id }) }} />
+              <Popconfirm title={t('taxonomy.deleteConfirm')} onConfirm={() => remove.mutate(x.id)}><Button size="small" type="link" danger icon={<DeleteOutlined />} aria-label={t('common.delete')} /></Popconfirm>
+            </>
+          )}
+        </Space>
+      ),
+      children: tree(x.id),
+    }))
+  return (
+    <Card size="small" title={set.data.set.name} extra={set.data.canManage && (
+      <Space>
+        <Button size="small" icon={<PlusOutlined />} onClick={() => setEditing({ term: null, parentId: null })}>{t('taxonomy.addTerm')}</Button>
+        <Button size="small" onClick={() => setReusing(true)}>{t('taxonomy.reuse')}</Button>
+      </Space>
+    )}>
+      {terms.length === 0 ? <Empty description={t('taxonomy.noTerms')} /> : <Tree blockNode defaultExpandAll selectable={false} treeData={tree(null)} />}
+      {editing && <TermEditor setId={setId} term={editing.term} parentId={editing.parentId} terms={terms} onClose={() => setEditing(null)} />}
+      {reusing && <ReuseModal setId={setId} groups={allSets} onClose={() => setReusing(false)} />}
+    </Card>
+  )
+}
+
+/** The term store (spec 6.6): groups (site administrators), term sets and terms (the group's managers). */
+export default function TermStoreScreen() {
+  const { t } = useTranslation()
+  const { modal } = App.useApp()
+  const qc = useQueryClient()
+  const store = useQuery({ queryKey: ['term-store'], queryFn: termStore })
+  const [setId, setSetId] = useState<string>()
+  const [groupName, setGroupName] = useState('')
+  const [managers, setManagers] = useState<PrincipalValue[]>([])
+  const addGroup = useApiMutation(() => saveTermGroup({ name: groupName, managerIds: managers.map((m) => splitPrincipal(m.value).id) }), {
+    successMessage: t('taxonomy.saved'),
+    onSuccess: () => { setGroupName(''); setManagers([]); void qc.invalidateQueries({ queryKey: ['term-store'] }) },
+  })
+  const addSet = (groupId: string) => {
+    let name = ''
+    modal.confirm({
+      title: t('taxonomy.addSet'),
+      content: <Input autoFocus onChange={(e) => (name = e.target.value)} aria-label={t('taxonomy.name')} />,
+      onOk: async () => {
+        const id = await saveTermSet({ groupId, name })
+        await qc.invalidateQueries({ queryKey: ['term-store'] })
+        setSetId(id)
+      },
+    })
+  }
+  const allSets = (store.data ?? []).flatMap((g) => g.sets.map((s) => ({ id: s.id, name: `${g.name} › ${s.name}` })))
+  return (
+    <Space direction="vertical" size={16} style={{ width: '100%' }}>
+      <Typography.Title level={3} style={{ margin: 0 }}>{t('taxonomy.title')}</Typography.Title>
+      <Row gutter={16}>
+        <Col xs={24} md={9}>
+          <Space direction="vertical" style={{ width: '100%' }}>
+            {(store.data ?? []).map((g) => (
+              <Card key={g.id} size="small" title={g.name} extra={g.canManage && <Button size="small" icon={<PlusOutlined />} onClick={() => addSet(g.id)}>{t('taxonomy.addSet')}</Button>}>
+                {g.sets.length === 0 ? <Typography.Text type="secondary">{t('taxonomy.noSets')}</Typography.Text> : g.sets.map((s) => (
+                  <Button key={s.id} type={s.id === setId ? 'primary' : 'text'} block style={{ textAlign: 'start' }} onClick={() => setSetId(s.id)}>{s.name} ({s.termCount})</Button>
+                ))}
+              </Card>
+            ))}
+            <Card size="small" title={t('taxonomy.addGroup')}>
+              <Space direction="vertical" style={{ width: '100%' }}>
+                <Input placeholder={t('taxonomy.name')} value={groupName} onChange={(e) => setGroupName(e.target.value)} />
+                <PrincipalSelect multiple types={['user', 'group']} value={managers} onChange={setManagers} placeholder={t('taxonomy.managers')} />
+                <Button type="primary" disabled={!groupName.trim()} loading={addGroup.isPending} onClick={() => addGroup.mutate()}>{t('taxonomy.addGroup')}</Button>
+                <Typography.Text type="secondary">{t('taxonomy.groupHint')}</Typography.Text>
+              </Space>
+            </Card>
+          </Space>
+        </Col>
+        <Col xs={24} md={15}>{setId ? <SetPanel key={setId} setId={setId} allSets={allSets} /> : <Empty description={t('taxonomy.chooseSet')} />}</Col>
+      </Row>
+    </Space>
+  )
+}

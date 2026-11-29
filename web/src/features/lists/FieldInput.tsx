@@ -10,6 +10,7 @@ import { lookupUsers } from '@/api/users'
 import { uploadSmallFile } from '@/api/comments'
 import { getDownloadUrl } from '@/api/drive'
 import { getCatalogOptions } from '@/api/catalogs'
+import { TermPicker } from './MetadataTree'
 import { useDebouncedValue } from '@/hooks/useDebouncedValue'
 
 export interface FieldEnv {
@@ -182,8 +183,9 @@ export default function FieldInput({ column, value, onChange, env, autoFocus }: 
       return <LookupInput column={column} value={value} onChange={onChange} env={env} />
     case 'image':
       return <ImageInput column={column} value={value} onChange={onChange} env={env} />
-    case 'catalog':
     case 'term':
+      return column.termSetId ? <TermPicker setId={column.termSetId} value={value as string | string[] | null} onChange={onChange} multiple={column.multi} label={column.name} /> : null
+    case 'catalog':
       return <CatalogInput column={column} value={value} onChange={onChange} />
     case 'calculated':
       return <Input value={value == null ? '' : String(value)} readOnly aria-label={column.name} />

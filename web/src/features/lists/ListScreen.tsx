@@ -18,6 +18,7 @@ import ItemPanel from './ItemPanel'
 import ListGrid from './ListGrid'
 import { BoardView, CalendarView, GalleryView } from './ListBoards'
 import { ViewEditor } from './SchemaEditors'
+import MetadataTree from './MetadataTree'
 import type { FieldEnv } from './FieldInput'
 
 /** Filter pane (spec 6.4.3): values of choice, yes/no and person columns, ANDed between columns ("in" within one). */
@@ -113,7 +114,11 @@ export default function ListScreen({ site, listId }: { site: Site; listId: strin
     return all.find((v) => v.id === params.get('view')) ?? all.find((v) => v.isDefault) ?? all[0]
   }, [views.data, params])
   const openItem = params.get('item')
-  const filters: ListFilter[] = Object.entries(pane).filter(([, v]) => v.length > 0).map(([column, v]) => ({ column, op: 'in', value: v }))
+  const [metadata, setMetadata] = useState<{ column: string; terms: string[] } | null>(null)
+  const filters: ListFilter[] = [
+    ...Object.entries(pane).filter(([, v]) => v.length > 0).map(([column, v]) => ({ column, op: 'in' as const, value: v })),
+    ...(metadata ? [{ column: metadata.column, op: 'in' as const, value: metadata.terms }] : []),
+  ]
   const flat = view && (view.kind === 'list' || view.kind === 'compact' || view.kind === 'gallery')
   const items = useInfiniteQuery({
     queryKey: ['lists', listId, 'items', view?.id, filters, term],
@@ -218,6 +223,14 @@ export default function ListScreen({ site, listId }: { site: Site; listId: strin
       )}
       {merged?.totalIsLowerBound && <Typography.Text type="secondary">{t('lists.countMore', { count: merged.total })}</Typography.Text>}
       {!view && <Empty />}
+      {(() => {
+        // Metadata navigation (spec 6.6): the first term or catalog column's tree filters the view.
+        const termColumn = columns.data.find((c) => (c.type === 'term' && c.termSetId) || (c.type === 'catalog' && c.catalogId))
+        const setId = termColumn ? (termColumn.type === 'term' ? termColumn.termSetId : termColumn.catalogId) : null
+        return termColumn && setId && flat ? (
+          <MetadataTree setId={setId} title={termColumn.name} onSelect={(terms) => setMetadata(terms ? { column: termColumn.key, terms } : null)} />
+        ) : null
+      })()}
       {view && common && view.kind === 'board' && <BoardView {...common} />}
       {view && common && view.kind === 'calendar' && <CalendarView {...common} />}
       {view && flat && (items.isLoading ? <Spin /> : merged && (

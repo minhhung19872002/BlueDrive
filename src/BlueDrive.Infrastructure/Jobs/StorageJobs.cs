@@ -162,6 +162,7 @@ public sealed class StorageRecurringJobs(IRecurringJobManager jobs) : IRecurring
         jobs.AddOrUpdate<PublishScheduledPagesJob>("bluesite-scheduled-pages", j => j.RunAsync(CancellationToken.None), "* * * * *");
         // Hourly: a site's "today" starts at its own midnight; rule_firings keeps one notification per item, rule and day.
         jobs.AddOrUpdate<ListDateRulesJob>("bluesite-list-date-rules", j => j.RunAsync(CancellationToken.None), "5 * * * *");
+        jobs.AddOrUpdate<ContentTypeSyncJob>("bluesite-content-type-sync", j => j.RunAsync(CancellationToken.None), "*/5 * * * *");
         return Task.CompletedTask;
     }
 }
@@ -202,6 +203,20 @@ public sealed class ListDateRulesJob(Application.Features.Lists.ListRuleEngine r
     {
         var n = await rules.RunDateRulesAsync(clock.GetUtcNow().UtcDateTime, ct);
         if (n > 0) logger.LogInformation("Đã gửi {Count} thông báo tới ngày của danh sách", n);
+        return n;
+    }
+}
+
+/// <summary>BlueSite: published content types reach the lists and libraries that use them (spec 6.6).</summary>
+public sealed class ContentTypeSyncJob(Application.Features.Lists.ContentTypeSync sync, ILogger<ContentTypeSyncJob> logger)
+{
+    [AutomaticRetry(Attempts = 1)]
+    [DisableConcurrentExecution(600)]
+    [Queue(HangfireSetup.QueueMaintenance)]
+    public async Task<int> RunAsync(CancellationToken ct)
+    {
+        var n = await sync.SyncDueAsync(ct);
+        if (n > 0) logger.LogInformation("Đã đồng bộ {Count} nơi dùng kiểu nội dung", n);
         return n;
     }
 }

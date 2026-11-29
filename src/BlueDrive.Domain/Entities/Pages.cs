@@ -31,6 +31,10 @@ public class Page : TenantEntity
     public bool IsTemplate { get; set; }
     public string Language { get; set; } = "en";
     public Guid? TranslationOfId { get; set; }
+    /// <summary>Who translates this translation (spec 6.2.8); told when the source page changes.</summary>
+    public Guid? TranslatorId { get; set; }
+    /// <summary>Audiences of the page (spec 6.2.9): principals; empty = everyone. Filtered on the server for readers.</summary>
+    public List<Guid> Audiences { get; set; } = [];
     public TranslationStatus? TranslationStatus { get; set; }
     public Guid? ThumbnailFileId { get; set; }
     /// <summary>jsonb: author shown in the title area (user id or a free name).</summary>

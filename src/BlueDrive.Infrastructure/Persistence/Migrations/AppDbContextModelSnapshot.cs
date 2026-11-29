@@ -436,6 +436,10 @@ namespace BlueDrive.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("created_by");
 
+                    b.Property<bool>("CustomSort")
+                        .HasColumnType("boolean")
+                        .HasColumnName("custom_sort");
+
                     b.Property<string>("Description")
                         .HasColumnType("text")
                         .HasColumnName("description");
@@ -443,6 +447,10 @@ namespace BlueDrive.Infrastructure.Persistence.Migrations
                     b.Property<bool>("IsSystem")
                         .HasColumnType("boolean")
                         .HasColumnName("is_system");
+
+                    b.Property<string>("Labels")
+                        .HasColumnType("jsonb")
+                        .HasColumnName("labels");
 
                     b.Property<string>("Name")
                         .IsRequired()
@@ -452,6 +460,10 @@ namespace BlueDrive.Infrastructure.Persistence.Migrations
                     b.Property<int>("SortOrder")
                         .HasColumnType("integer")
                         .HasColumnName("sort_order");
+
+                    b.Property<Guid?>("TermGroupId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("term_group_id");
 
                     b.Property<DateTime?>("UpdatedAt")
                         .HasColumnType("timestamp with time zone")
@@ -467,6 +479,9 @@ namespace BlueDrive.Infrastructure.Persistence.Migrations
                     b.HasIndex("Code")
                         .IsUnique()
                         .HasDatabaseName("ix_catalogs_code");
+
+                    b.HasIndex("TermGroupId")
+                        .HasDatabaseName("ix_catalogs_term_group_id");
 
                     b.ToTable("catalogs", (string)null);
                 });
@@ -499,6 +514,14 @@ namespace BlueDrive.Infrastructure.Persistence.Migrations
                         .HasColumnType("boolean")
                         .HasColumnName("is_active");
 
+                    b.Property<bool>("IsDeprecated")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_deprecated");
+
+                    b.Property<string>("Labels")
+                        .HasColumnType("jsonb")
+                        .HasColumnName("labels");
+
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasColumnType("text")
@@ -512,6 +535,15 @@ namespace BlueDrive.Infrastructure.Persistence.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("sort_order");
 
+                    b.Property<Guid?>("SourceTermId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("source_term_id");
+
+                    b.PrimitiveCollection<List<string>>("Synonyms")
+                        .IsRequired()
+                        .HasColumnType("text[]")
+                        .HasColumnName("synonyms");
+
                     b.Property<DateTime?>("UpdatedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("updated_at");
@@ -522,6 +554,9 @@ namespace BlueDrive.Infrastructure.Persistence.Migrations
 
                     b.HasKey("Id")
                         .HasName("pk_catalog_items");
+
+                    b.HasIndex("SourceTermId")
+                        .HasDatabaseName("ix_catalog_items_source_term_id");
 
                     b.HasIndex("CatalogId", "Code")
                         .IsUnique()
@@ -724,6 +759,128 @@ namespace BlueDrive.Infrastructure.Persistence.Migrations
                         .HasDatabaseName("ix_comments_file_id_created_at");
 
                     b.ToTable("comments", (string)null);
+                });
+
+            modelBuilder.Entity("BlueDrive.Domain.Entities.ContentType", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Columns")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("columns");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("deleted_at");
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)")
+                        .HasColumnName("description");
+
+                    b.Property<Guid?>("DocumentTemplateFileId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("document_template_file_id");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(255)
+                        .HasColumnType("character varying(255)")
+                        .HasColumnName("name");
+
+                    b.Property<Guid?>("ParentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("parent_id");
+
+                    b.Property<int>("PublishedVersion")
+                        .HasColumnType("integer")
+                        .HasColumnName("published_version");
+
+                    b.Property<string>("Scope")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("scope");
+
+                    b.Property<Guid?>("ScopeId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("scope_id");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid?>("UpdatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("updated_by");
+
+                    b.Property<int>("Version")
+                        .HasColumnType("integer")
+                        .HasColumnName("version");
+
+                    b.HasKey("Id")
+                        .HasName("pk_content_types");
+
+                    b.HasIndex("ParentId")
+                        .HasDatabaseName("ix_content_types_parent_id");
+
+                    b.HasIndex("Scope", "ScopeId")
+                        .HasDatabaseName("ix_content_types_scope_scope_id");
+
+                    b.ToTable("content_types", "schema");
+                });
+
+            modelBuilder.Entity("BlueDrive.Domain.Entities.ContentTypeLink", b =>
+                {
+                    b.Property<Guid>("ContainerId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("container_id");
+
+                    b.Property<Guid>("ContentTypeId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("content_type_id");
+
+                    b.Property<string>("ContainerKind")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("container_kind");
+
+                    b.Property<bool>("IsDefault")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_default");
+
+                    b.Property<int>("SyncedVersion")
+                        .HasColumnType("integer")
+                        .HasColumnName("synced_version");
+
+                    b.Property<Guid>("WorkspaceId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("workspace_id");
+
+                    b.HasKey("ContainerId", "ContentTypeId")
+                        .HasName("pk_content_type_links");
+
+                    b.HasIndex("ContentTypeId")
+                        .HasDatabaseName("ix_content_type_links_content_type_id");
+
+                    b.ToTable("content_type_links", "schema");
                 });
 
             modelBuilder.Entity("BlueDrive.Domain.Entities.EmergencyAccess", b =>
@@ -2542,6 +2699,11 @@ namespace BlueDrive.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
+                    b.PrimitiveCollection<List<Guid>>("Audiences")
+                        .IsRequired()
+                        .HasColumnType("uuid[]")
+                        .HasColumnName("audiences");
+
                     b.Property<string>("AuthorByline")
                         .IsRequired()
                         .HasColumnType("jsonb")
@@ -2692,6 +2854,10 @@ namespace BlueDrive.Infrastructure.Persistence.Migrations
                         .HasMaxLength(40)
                         .HasColumnType("character varying(40)")
                         .HasColumnName("translation_status");
+
+                    b.Property<Guid?>("TranslatorId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("translator_id");
 
                     b.Property<DateTime?>("UpdatedAt")
                         .HasColumnType("timestamp with time zone")
@@ -5377,6 +5543,59 @@ namespace BlueDrive.Infrastructure.Persistence.Migrations
                     b.ToTable("system_settings", (string)null);
                 });
 
+            modelBuilder.Entity("BlueDrive.Domain.Entities.TermGroup", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("deleted_at");
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)")
+                        .HasColumnName("description");
+
+                    b.PrimitiveCollection<List<Guid>>("ManagerIds")
+                        .IsRequired()
+                        .HasColumnType("uuid[]")
+                        .HasColumnName("manager_ids");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(255)
+                        .HasColumnType("character varying(255)")
+                        .HasColumnName("name");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid?>("UpdatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("updated_by");
+
+                    b.HasKey("Id")
+                        .HasName("pk_term_groups");
+
+                    b.ToTable("term_groups", "taxonomy");
+                });
+
             modelBuilder.Entity("BlueDrive.Domain.Entities.TicketEvent", b =>
                 {
                     b.Property<Guid>("Id")
@@ -5944,6 +6163,16 @@ namespace BlueDrive.Infrastructure.Persistence.Migrations
                         .HasConstraintName("fk_catalog_items_catalogs_catalog_id");
 
                     b.Navigation("Catalog");
+                });
+
+            modelBuilder.Entity("BlueDrive.Domain.Entities.ContentTypeLink", b =>
+                {
+                    b.HasOne("BlueDrive.Domain.Entities.ContentType", null)
+                        .WithMany()
+                        .HasForeignKey("ContentTypeId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_content_type_links_content_types_content_type_id");
                 });
 
             modelBuilder.Entity("BlueDrive.Domain.Entities.EventRegistration", b =>

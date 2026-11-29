@@ -263,6 +263,7 @@ public sealed class PageStore(IAppDbContext db, AclEditor acl, IContentSanitizer
         await db.SaveChangesAsync(ct);
         await TouchNodeAsync(page, ct);
         await audit.LogAsync(new AuditEntry(AuditAction.Approve, ResourceType.Page, page.Id, page.Title, null, new { published = $"{page.Major}.0", comment }), ct);
+        if (page.TranslationOfId is null) await PageTranslations.SourceChangedAsync(db, notifier, page, ct);
         return v;
     }
 

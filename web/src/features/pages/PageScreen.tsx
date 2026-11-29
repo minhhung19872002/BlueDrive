@@ -45,6 +45,7 @@ import { listSites, siteKeys, type Site } from '@/api/sites'
 import { lookupUsers as searchUsers } from '@/api/users'
 import { useApiMutation } from '@/hooks/useApiMutation'
 import { formatDateTime } from '@/utils/format'
+import PageTranslationsBar from './PageTranslationsBar'
 import PageEditor from './PageEditor'
 import PageRenderer from './PageRenderer'
 
@@ -355,6 +356,7 @@ export default function PageScreen({ site, pageId }: { site: Site; pageId: strin
           {s.scheduledAt && <Typography.Text type="secondary">{t('pages.scheduledFor', { date: formatDateTime(s.scheduledAt) })}</Typography.Text>}
           {page.hasUnpublishedChanges && <Tag>{t('pages.unpublishedChanges')}</Tag>}
           {s.isNews && <Tag color="purple">{t('pages.news')}</Tag>}
+          <PageTranslationsBar site={site} page={page} />
         </Space>
         <Space wrap>
           <Tooltip title={t('pages.views', { count: page.views })}>

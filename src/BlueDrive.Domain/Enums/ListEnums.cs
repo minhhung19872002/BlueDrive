@@ -20,3 +20,5 @@ public enum ViewKind { List, Compact, Gallery, Board, Calendar }
 
 /// <summary>Deleting an item another list looks up: refused, or the looking-up items deleted too.</summary>
 public enum LookupDeleteBehavior { Restrict, Cascade }
+
+public enum ContentTypeScope { Tenant, Hub, Site }

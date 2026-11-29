@@ -1,0 +1,138 @@
+using System.Net;
+using System.Net.Http.Json;
+using System.Text.Json;
+using BlueDrive.Application.Features.Lists;
+using BlueDrive.IntegrationTests.Infrastructure;
+using FluentAssertions;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace BlueDrive.IntegrationTests;
+
+/// <summary>BlueSite Phase 6: term store, content types, multilingual pages, page audiences (spec 6.6, 6.2.8–9; S-601 … S-604, S-208, S-209).</summary>
+[Collection(ApiCollection.Name)]
+public class TaxonomyTests(ApiFactory factory)
+{
+    private static async Task<Guid> IdAsync(HttpResponseMessage r)
+    {
+        r.StatusCode.Should().Be(HttpStatusCode.OK, await r.Content.ReadAsStringAsync());
+        return (await r.ReadJsonAsync()).GetProperty("id").GetGuid();
+    }
+
+    [Fact]
+    public async Task Term_sets_have_nested_terms_synonyms_labels_reuse_and_deprecation()
+    {
+        await SiteTests.EnableSitesAsync(factory);
+        var admin = await factory.AdminClientAsync();
+        var (manager, managerId, _) = await factory.CreateUserClientAsync("bien_tap");
+        var (other, _, _) = await factory.CreateUserClientAsync("bien_tap");
+        var group = await IdAsync(await admin.PostAsJsonAsync("/api/v1/term-groups", new { name = $"Phân loại {Guid.NewGuid():N}"[..20], managerIds = new[] { managerId } }));
+        (await other.PostAsJsonAsync("/api/v1/term-sets", new { groupId = group, name = "Phòng ban" })).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        var set = await IdAsync(await manager.PostAsJsonAsync("/api/v1/term-sets", new { groupId = group, name = "Phòng ban" }));
+        var hr = await IdAsync(await manager.PostAsJsonAsync($"/api/v1/term-sets/{set}/terms", new { name = "Nhân sự", labels = new { en = "Human resources" }, synonyms = new[] { "HR" } }));
+        var payroll = await IdAsync(await manager.PostAsJsonAsync($"/api/v1/term-sets/{set}/terms", new { parentId = hr, name = "Tiền lương" }));
+        (await manager.PutAsJsonAsync($"/api/v1/term-sets/{set}/terms/{hr}", new { parentId = payroll, name = "Nhân sự" })).StatusCode.Should().Be(HttpStatusCode.BadRequest, "no cycle");
+
+        var bySynonym = await (await other.GetAsync($"/api/v1/term-sets/{set}/search?query=hr&language=en")).ReadJsonAsync();
+        bySynonym.EnumerateArray().Select(t => t.GetProperty("label").GetString()).Should().Contain("Human resources");
+        var path = await (await other.GetAsync($"/api/v1/term-sets/{set}/search?query=luong&language=vi")).ReadJsonAsync();
+        path[0].GetProperty("path").GetString().Should().Be("Nhân sự › Tiền lương");
+
+        // Reuse in another set: the copy follows the source's name.
+        var other2 = await IdAsync(await manager.PostAsJsonAsync("/api/v1/term-sets", new { groupId = group, name = "Chủ đề" }));
+        var copy = await IdAsync(await manager.PostAsJsonAsync($"/api/v1/term-sets/{other2}/reuse", new { sourceTermId = hr }));
+        (await manager.PutAsJsonAsync($"/api/v1/term-sets/{set}/terms/{hr}", new { name = "Tổ chức nhân sự", synonyms = new[] { "HR" } })).IsSuccessStatusCode.Should().BeTrue();
+        var reused = await (await manager.GetAsync($"/api/v1/term-sets/{other2}")).ReadJsonAsync();
+        reused.GetProperty("terms").EnumerateArray().Single(t => t.GetProperty("id").GetGuid() == copy).GetProperty("name").GetString().Should().Be("Tổ chức nhân sự");
+        (await manager.DeleteAsync($"/api/v1/terms/{hr}")).StatusCode.Should().Be(HttpStatusCode.Conflict);
+
+        // A term column takes terms of its set; a deprecated term is not offered nor assigned any more.
+        var site = await SiteTests.CreateSiteAsync(manager, "Thuật ngữ");
+        var list = await IdAsync(await manager.PostAsJsonAsync($"/api/v1/sites/{site.GetProperty("id").GetGuid()}/lists", new { title = "Hồ sơ" }));
+        await IdAsync(await manager.PostAsJsonAsync($"/api/v1/lists/{list}/columns", new { name = "Dept", type = "term", termSetId = set }));
+        (await manager.PostAsJsonAsync($"/api/v1/lists/{list}/items", new { values = new { title = "A", dept = payroll.ToString() } })).IsSuccessStatusCode.Should().BeTrue();
+        (await manager.PostAsJsonAsync($"/api/v1/lists/{list}/items", new { values = new { title = "B", dept = copy.ToString() } })).StatusCode.Should().Be(HttpStatusCode.BadRequest, "a term of another set");
+        (await manager.PutAsJsonAsync($"/api/v1/term-sets/{set}/terms/{payroll}", new { parentId = hr, name = "Tiền lương", isDeprecated = true })).IsSuccessStatusCode.Should().BeTrue();
+        (await manager.PostAsJsonAsync($"/api/v1/lists/{list}/items", new { values = new { title = "C", dept = payroll.ToString() } })).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await (await other.GetAsync($"/api/v1/term-sets/{set}/search?query=luong")).ReadJsonAsync()).GetArrayLength().Should().Be(0);
+    }
+
+    [Fact]
+    public async Task Content_types_inherit_attach_and_published_versions_reach_their_lists()
+    {
+        await SiteTests.EnableSitesAsync(factory);
+        var admin = await factory.AdminClientAsync();
+        var (owner, _, _) = await factory.CreateUserClientAsync("bien_tap");
+        var site = await SiteTests.CreateSiteAsync(owner, "Hợp đồng");
+        var siteId = site.GetProperty("id").GetGuid();
+        (await owner.PostAsJsonAsync("/api/v1/content-types", new { scope = "tenant", name = "Tài liệu", columns = Array.Empty<object>() })).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        var parent = await IdAsync(await admin.PostAsJsonAsync("/api/v1/content-types", new
+        {
+            scope = "tenant", name = $"Tài liệu {Guid.NewGuid():N}"[..16], columns = new object[] { new { key = "doc_no", name = "Số hiệu", type = "text", required = true } },
+        }));
+        var contract = await IdAsync(await admin.PostAsJsonAsync("/api/v1/content-types", new
+        {
+            scope = "tenant", parentId = parent, name = $"Hợp đồng {Guid.NewGuid():N}"[..16],
+            columns = new object[] { new { key = "value", name = "Giá trị", type = "currency", currency = "VND" } },
+        }));
+        var list = await IdAsync(await owner.PostAsJsonAsync($"/api/v1/sites/{siteId}/lists", new { title = "Hợp đồng" }));
+        (await owner.PostAsJsonAsync($"/api/v1/containers/{list}/content-types", new { contentTypeId = contract, kind = "list" })).StatusCode.Should().Be(HttpStatusCode.BadRequest, "not published yet");
+        (await admin.PostAsync($"/api/v1/content-types/{contract}/publish", null)).IsSuccessStatusCode.Should().BeTrue();
+        (await owner.PostAsJsonAsync($"/api/v1/containers/{list}/content-types", new { contentTypeId = contract, kind = "list", isDefault = true })).IsSuccessStatusCode.Should().BeTrue();
+        var keys = (await (await owner.GetAsync($"/api/v1/lists/{list}/columns")).ReadJsonAsync()).EnumerateArray().Select(c => c.GetProperty("key").GetString()).ToList();
+        keys.Should().Contain(["doc_no", "value"], "the parent's columns come with the child");
+
+        // A new version reaches the list once published and synced by the Worker job.
+        (await admin.PutAsJsonAsync($"/api/v1/content-types/{contract}", new
+        {
+            scope = "tenant", parentId = parent, name = "Hợp đồng mới", columns = new object[] { new { key = "value", name = "Giá trị", type = "currency", currency = "VND" }, new { key = "signed", name = "Ngày ký", type = "date_time" } },
+        })).IsSuccessStatusCode.Should().BeTrue();
+        (await (await admin.PostAsync($"/api/v1/content-types/{contract}/publish", null)).ReadJsonAsync()).GetProperty("pending").GetInt32().Should().Be(1);
+        using (var scope = factory.Services.CreateScope())
+            (await scope.ServiceProvider.GetRequiredService<ContentTypeSync>().SyncDueAsync(CancellationToken.None)).Should().BeGreaterThanOrEqualTo(1);
+        var after = (await (await owner.GetAsync($"/api/v1/lists/{list}/columns")).ReadJsonAsync()).EnumerateArray().Select(c => c.GetProperty("key").GetString()).ToList();
+        after.Should().Contain("signed");
+        var linked = await (await owner.GetAsync($"/api/v1/containers/{list}/content-types?kind=list")).ReadJsonAsync();
+        linked[0].GetProperty("syncedVersion").GetInt32().Should().Be(linked[0].GetProperty("publishedVersion").GetInt32());
+
+        // A site's own type inherits from the organisation's and reaches its lists at once.
+        var local = await IdAsync(await owner.PostAsJsonAsync("/api/v1/content-types", new { scope = "site", scopeId = siteId, parentId = parent, name = "Biên bản", columns = new object[] { new { key = "room", name = "Phòng", type = "text" } } }));
+        var types = await (await owner.GetAsync($"/api/v1/content-types?siteId={siteId}")).ReadJsonAsync();
+        types.EnumerateArray().Single(t => t.GetProperty("id").GetGuid() == local).GetProperty("inheritedColumns").EnumerateArray().Select(c => c.GetProperty("key").GetString()).Should().Contain("doc_no");
+    }
+
+    [Fact]
+    public async Task Translations_start_as_copies_follow_the_source_and_audiences_filter_news()
+    {
+        await SiteTests.EnableSitesAsync(factory);
+        var admin = await factory.AdminClientAsync();
+        var (owner, ownerId, _) = await factory.CreateUserClientAsync("bien_tap");
+        var (reader, readerId, _) = await factory.CreateUserClientAsync("chi_xem");
+        var site = await SiteTests.CreateSiteAsync(owner, "Đa ngôn ngữ", type: "communication", privacy: "public");
+        var siteId = site.GetProperty("id").GetGuid();
+        var regional = site.GetProperty("regional");
+        (await owner.PutAsJsonAsync($"/api/v1/sites/{siteId}/regional", new { regional, languages = new { @default = "en", translations = new[] { "vi" } } })).IsSuccessStatusCode.Should().BeTrue();
+        var source = await NewsTests.PublishNewsAsync(owner, siteId, "Annual report");
+        (await owner.PostAsJsonAsync($"/api/v1/pages/{source}/translations", new { language = "fr" })).StatusCode.Should().Be(HttpStatusCode.BadRequest, "French is not enabled");
+        var vi = await IdAsync(await owner.PostAsJsonAsync($"/api/v1/pages/{source}/translations", new { language = "vi", translatorId = ownerId }));
+        var draft = await (await owner.GetAsync($"/api/v1/pages/{vi}")).ReadJsonAsync();
+        draft.GetProperty("translationOfId").GetGuid().Should().Be(source);
+        // Readers in Vietnamese get the source until the translation is published.
+        var slug = draft.GetProperty("summary").GetProperty("slug").GetString();
+        (await (await reader.GetAsync($"/api/v1/sites/{siteId}/pages/by-slug/{slug}?language=vi")).ReadJsonAsync()).GetProperty("summary").GetProperty("id").GetGuid().Should().Be(source);
+        (await owner.PutAsJsonAsync($"/api/v1/pages/{vi}/translation", new { status = "done", translatorId = ownerId })).IsSuccessStatusCode.Should().BeTrue();
+        // Publishing the source again marks finished translations for an update.
+        (await owner.PostAsync($"/api/v1/pages/{source}/checkout", null)).IsSuccessStatusCode.Should().BeTrue();
+        (await owner.PostAsJsonAsync($"/api/v1/pages/{source}/publish", new { comment = "v2" })).IsSuccessStatusCode.Should().BeTrue();
+        var page = await (await owner.GetAsync($"/api/v1/pages/{source}")).ReadJsonAsync();
+        page.GetProperty("translations").EnumerateArray().Single().GetProperty("status").GetString().Should().Be("needs_update");
+
+        // Audiences: a targeted news post is filtered out for people outside the audience (on the server).
+        var group = (await (await admin.PostAsJsonAsync("/api/v1/user-groups", new { name = $"Đội {Guid.NewGuid():N}"[..18], memberIds = Array.Empty<Guid>() })).ReadJsonAsync()).GetProperty("id").GetGuid();
+        (await owner.PutAsJsonAsync($"/api/v1/pages/{source}/audiences", new { audiences = new[] { group } })).StatusCode.Should().Be(HttpStatusCode.NoContent);
+        var forReader = await (await reader.GetAsync($"/api/v1/news?source=site&siteIds={siteId}")).ReadJsonAsync();
+        forReader.EnumerateArray().Should().NotContain(n => n.GetProperty("pageId").GetGuid() == source);
+        var forOwner = await (await owner.GetAsync($"/api/v1/news?source=site&siteIds={siteId}")).ReadJsonAsync();
+        forOwner.EnumerateArray().Should().Contain(n => n.GetProperty("pageId").GetGuid() == source, "the author still sees it");
+        _ = readerId;
+    }
+}

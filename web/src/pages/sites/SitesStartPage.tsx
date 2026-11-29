@@ -78,6 +78,8 @@ export default function SitesStartPage() {
               <Button>{t('sites.requests.mine')}</Button>
             </Link>
             {entitlements.data?.canAdministerSites && <Button onClick={() => setGlobalNav(true)}>{t('hubs.global')}</Button>}
+            <Link to="/sites/admin/term-store"><Button>{t('taxonomy.title')}</Button></Link>
+            {entitlements.data?.canAdministerSites && <Link to="/sites/admin/content-types"><Button>{t('taxonomy.contentTypes')}</Button></Link>}
             {entitlements.data?.canAdministerSites && (
               <Link to="/sites/admin/requests">
                 <Button>{t('sites.requests.pendingTitle')}</Button>

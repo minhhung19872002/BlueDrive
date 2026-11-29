@@ -247,13 +247,16 @@ public sealed class ListItemStore(IAppDbContext db, AclEditor acl, ListRuleEngin
         // References must exist: people, lookups (live items of the target list), images (files).
         foreach (var col in c.Columns.Where(x => input.ContainsKey(x.Key) && values[x.Key] is not null))
         {
-            var ids = values[col.Key] is JsonArray a ? a.Select(x => Guid.Parse(x!.ToString())).ToList() : col.Type is ColumnType.Person or ColumnType.Lookup or ColumnType.Image ? [Guid.Parse(values[col.Key]!.ToString())] : [];
+            var ids = values[col.Key] is JsonArray a ? a.Select(x => Guid.Parse(x!.ToString())).ToList() : col.Type is ColumnType.Person or ColumnType.Lookup or ColumnType.Image or ColumnType.Term or ColumnType.Catalog ? [Guid.Parse(values[col.Key]!.ToString())] : [];
             if (ids.Count == 0) continue;
             var found = col.Type switch
             {
                 ColumnType.Person => await db.Users.CountAsync(u => ids.Contains(u.Id), ct),
                 ColumnType.Lookup => await db.ListItems.CountAsync(i => ids.Contains(i.Id) && i.ListId == col.LookupListId && i.DeletedAt == null, ct),
                 ColumnType.Image => await db.Files.CountAsync(f => ids.Contains(f.Id) && !f.IsDeleted, ct),
+                // Terms of the column's set, active and not deprecated (spec 6.6: deprecated terms are not assigned any more).
+                ColumnType.Term => await db.CatalogItems.CountAsync(i => ids.Contains(i.Id) && i.CatalogId == col.TermSetId && i.IsActive && !i.IsDeprecated, ct),
+                ColumnType.Catalog => await db.CatalogItems.CountAsync(i => ids.Contains(i.Id) && i.CatalogId == col.CatalogId && i.IsActive && !i.IsDeprecated, ct),
                 _ => ids.Count,
             };
             if (found != ids.Count) throw new AppException($"Giá trị của cột \"{col.Name}\" trỏ tới mục không còn tồn tại.");

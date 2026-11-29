@@ -25,7 +25,16 @@ public sealed record PageApprovalDto(Guid Id, PageApprovalStatus Status, int Cur
 
 public sealed record PageDto(PageSummaryDto Summary, JsonElement Content, bool ShowsDraft, IReadOnlyDictionary<Guid, string> Media, PageRights Rights, PageLockDto? Lock,
     int Likes, bool LikedByMe, int Comments, long Views, bool SavedForLater, bool CommentsEnabled, JsonElement Properties, Guid? ThumbnailFileId,
-    PageApprovalDto? Approval, string? PublishedVersion, bool HasUnpublishedChanges, string SiteAlias);
+    PageApprovalDto? Approval, string? PublishedVersion, bool HasUnpublishedChanges, string SiteAlias)
+{
+    /// <summary>The page in the site's other languages (spec 6.2.8) that the viewer can open, for the language switcher.</summary>
+    public IReadOnlyList<PageTranslationDto> Translations { get; init; } = [];
+    public IReadOnlyList<Guid> Audiences { get; init; } = [];
+    public Guid? TranslationOfId { get; init; }
+    public string? TranslationStatus { get; init; }
+}
+
+public sealed record PageTranslationDto(Guid PageId, string Language, TranslationStatus? Status, bool Published, Guid? TranslatorId, string? TranslatorName);
 
 public sealed record PageVersionDto(Guid Id, string Version, string Title, Guid? CreatedBy, string? CreatedByName, DateTime CreatedAt, string? Comment, bool IsPublished);
 
@@ -186,7 +195,9 @@ public sealed class PageHandlers(IAppDbContext db, PageAccess access, SiteAccess
     {
         var slug = SiteAliases.Normalize(q.Slug);
         var candidates = await db.Pages.AsNoTracking().Where(p => p.SiteId == q.SiteId && p.Slug == slug && p.DeletedAt == null).Select(p => new { p.Id, p.Language }).ToListAsync(ct);
-        var id = (candidates.FirstOrDefault(c => c.Language == q.Language) ?? candidates.FirstOrDefault())?.Id ?? throw new NotFoundException("Không tìm thấy trang.");
+        var preferred = candidates.FirstOrDefault(c => c.Language == q.Language);
+        var id = preferred is not null && await engine.HasAsync(access.UserId, preferred.Id, AccessRight.ViewItems, ct) ? preferred.Id
+            : (candidates.FirstOrDefault(c => c.Language != q.Language) ?? candidates.FirstOrDefault())?.Id ?? throw new NotFoundException("Không tìm thấy trang.");
         return await Handle(new GetPageQuery(id), ct);
     }
 
@@ -244,7 +255,13 @@ public sealed class PageHandlers(IAppDbContext db, PageAccess access, SiteAccess
             await db.Comments.CountAsync(c => c.FileId == page.Id && !c.IsDeleted, ct), await db.PageViews.LongCountAsync(v => v.PageId == page.Id, ct),
             await db.SavedForLater.AnyAsync(s => s.PageId == page.Id && s.UserId == uid && s.DeletedAt == null, ct), commentsOn,
             JsonDocument.Parse(page.Properties).RootElement.Clone(), page.ThumbnailFileId, approval, published,
-            seesDrafts && page.PublishedVersionId is not null && page.Minor > 0, site.UrlAlias);
+            seesDrafts && page.PublishedVersionId is not null && page.Minor > 0, site.UrlAlias)
+        {
+            Translations = await PageTranslations.VisibleAsync(db, engine, uid, page, ct),
+            Audiences = page.Audiences,
+            TranslationOfId = page.TranslationOfId,
+            TranslationStatus = page.TranslationStatus is { } ts ? System.Text.Json.JsonNamingPolicy.SnakeCaseLower.ConvertName(ts.ToString()) : null,
+        };
     }
 
     // ------------------------------------------------------------------------------------------------ editing (lock, auto-save, draft, publish)

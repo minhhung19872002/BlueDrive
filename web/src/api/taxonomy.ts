@@ -1,0 +1,134 @@
+import { api } from './client'
+import type { ColumnType } from './lists'
+
+export interface TermSetSummary {
+  id: string
+  name: string
+  description?: string | null
+  labels?: Record<string, string> | null
+  customSort: boolean
+  termCount: number
+}
+
+export interface TermGroup {
+  id: string
+  name: string
+  description?: string | null
+  managerIds: string[]
+  canManage: boolean
+  sets: TermSetSummary[]
+}
+
+export interface Term {
+  id: string
+  setId: string
+  parentId?: string | null
+  name: string
+  labels?: Record<string, string> | null
+  synonyms: string[]
+  isDeprecated: boolean
+  sourceTermId?: string | null
+  sortOrder: number
+  isActive: boolean
+}
+
+export interface TermSet {
+  set: TermSetSummary
+  canManage: boolean
+  terms: Term[]
+}
+
+export interface TermMatch {
+  id: string
+  label: string
+  path: string
+  isDeprecated: boolean
+}
+
+export interface CtColumn {
+  key: string
+  name: string
+  type: ColumnType
+  required?: boolean
+  choices?: string[]
+  termSetId?: string | null
+  multi?: boolean
+  currency?: string | null
+}
+
+export interface ContentType {
+  id: string
+  scope: 'tenant' | 'hub' | 'site'
+  scopeId?: string | null
+  parentId?: string | null
+  name: string
+  description?: string | null
+  columns: CtColumn[]
+  inheritedColumns: CtColumn[]
+  documentTemplateFileId?: string | null
+  version: number
+  publishedVersion: number
+  canEdit: boolean
+}
+
+export interface ContentTypeLink {
+  contentTypeId: string
+  name: string
+  syncedVersion: number
+  publishedVersion: number
+  isDefault: boolean
+}
+
+export const termStore = async () => (await api.get<TermGroup[]>('/term-store')).data
+export const saveTermGroup = async (body: { name: string; description?: string; managerIds?: string[] }, id?: string) =>
+  id ? (await api.put<{ id: string }>(`/term-groups/${id}`, body)).data.id : (await api.post<{ id: string }>('/term-groups', body)).data.id
+export const deleteTermGroup = async (id: string) => {
+  await api.delete(`/term-groups/${id}`)
+}
+export const saveTermSet = async (body: { groupId: string; name: string; description?: string; labels?: Record<string, string>; customSort?: boolean }, id?: string) =>
+  id ? (await api.put<{ id: string }>(`/term-sets/${id}`, body)).data.id : (await api.post<{ id: string }>('/term-sets', body)).data.id
+export const getTermSet = async (id: string) => (await api.get<TermSet>(`/term-sets/${id}`)).data
+export const searchTerms = async (setId: string, query: string, language: string) =>
+  (await api.get<TermMatch[]>(`/term-sets/${setId}/search`, { params: { query: query || undefined, language } })).data
+export const saveTerm = async (setId: string, body: { parentId?: string | null; name: string; labels?: Record<string, string>; synonyms?: string[]; sortOrder?: number; isDeprecated?: boolean }, id?: string) =>
+  id ? (await api.put<{ id: string }>(`/term-sets/${setId}/terms/${id}`, body)).data.id : (await api.post<{ id: string }>(`/term-sets/${setId}/terms`, body)).data.id
+export const reuseTerm = async (setId: string, sourceTermId: string, parentId?: string | null) =>
+  (await api.post<{ id: string }>(`/term-sets/${setId}/reuse`, { sourceTermId, parentId })).data.id
+export const deleteTerm = async (id: string) => {
+  await api.delete(`/terms/${id}`)
+}
+
+export const listContentTypes = async (siteId?: string) => (await api.get<ContentType[]>('/content-types', { params: { siteId } })).data
+export const saveContentType = async (body: Omit<ContentType, 'id' | 'inheritedColumns' | 'version' | 'publishedVersion' | 'canEdit'>, id?: string) =>
+  id ? (await api.put<{ id: string }>(`/content-types/${id}`, body)).data.id : (await api.post<{ id: string }>('/content-types', body)).data.id
+export const publishContentType = async (id: string) => (await api.post<{ pending: number }>(`/content-types/${id}/publish`)).data.pending
+export const deleteContentType = async (id: string) => {
+  await api.delete(`/content-types/${id}`)
+}
+export const linkedContentTypes = async (containerId: string, kind: 'list' | 'library', workspaceId?: string) =>
+  (await api.get<ContentTypeLink[]>(`/containers/${containerId}/content-types`, { params: { kind, workspaceId } })).data
+export const attachContentType = async (containerId: string, body: { contentTypeId: string; kind: 'list' | 'library'; workspaceId?: string; isDefault?: boolean }) =>
+  (await api.post<{ note?: string | null }>(`/containers/${containerId}/content-types`, body)).data.note
+export const detachContentType = async (containerId: string, typeId: string) => {
+  await api.delete(`/containers/${containerId}/content-types/${typeId}`)
+}
+
+export const createTranslation = async (pageId: string, language: string, translatorId?: string) =>
+  (await api.post<{ id: string }>(`/pages/${pageId}/translations`, { language, translatorId })).data.id
+export const updateTranslation = async (pageId: string, status: 'not_started' | 'in_progress' | 'done' | 'needs_update', translatorId?: string | null) => {
+  await api.put(`/pages/${pageId}/translation`, { status, translatorId })
+}
+export const setPageAudiences = async (pageId: string, audiences: string[]) => {
+  await api.put(`/pages/${pageId}/audiences`, { audiences })
+}
+
+/** A term and every term below it (metadata navigation shows a node's whole branch). */
+export function branch(terms: Term[], id: string): string[] {
+  const out = [id]
+  for (let i = 0; i < out.length; i++) terms.filter((t) => t.parentId === out[i]).forEach((t) => out.push(t.id))
+  return out
+}
+
+export function termLabel(t: Term, lang: string): string {
+  return t.labels?.[lang] || t.name
+}

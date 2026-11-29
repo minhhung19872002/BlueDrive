@@ -11,6 +11,12 @@ public class Catalog : AuditableEntity
     public bool IsSystem { get; set; }
     public int SortOrder { get; set; }
     public List<CatalogItem> Items { get; set; } = [];
+    // BlueSite term store (spec 6.6): a catalog in a term group is a term set.
+    public Guid? TermGroupId { get; set; }
+    /// <summary>jsonb { lang: name } — names of the set in other languages.</summary>
+    public string? Labels { get; set; }
+    /// <summary>Terms in the order chosen by its managers (else by name).</summary>
+    public bool CustomSort { get; set; }
 }
 
 public class CatalogItem : AuditableEntity
@@ -22,6 +28,14 @@ public class CatalogItem : AuditableEntity
     public string Name { get; set; } = "";
     public int SortOrder { get; set; }
     public bool IsActive { get; set; } = true;
+    // BlueSite term store (spec 6.6).
+    /// <summary>jsonb { lang: label } — the term in other languages.</summary>
+    public string? Labels { get; set; }
+    public List<string> Synonyms { get; set; } = [];
+    /// <summary>Deprecated: kept on items that have it, not offered any more.</summary>
+    public bool IsDeprecated { get; set; }
+    /// <summary>A reused term: shown in this set, its name and labels follow the source term.</summary>
+    public Guid? SourceTermId { get; set; }
 }
 
 public class Workspace : AuditableEntity

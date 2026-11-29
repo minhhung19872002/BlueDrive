@@ -88,6 +88,9 @@ public sealed class NewsHandlers(IAppDbContext db, PageAccess access, SiteAccess
             default:
                 throw new AppException("Nguồn tin không hợp lệ.");
         }
+        // Audience targeting (spec 6.2.9): a targeted page shows to its audiences (and its author), filtered here, not in the browser.
+        var principals = viewer.Principals;
+        rows = rows.Where(x => x.p.Audiences.Count == 0 || x.p.CreatedBy == uid || x.p.Audiences.Any(a => principals.Contains(a)));
         if (q.AuthorId is { } author) rows = rows.Where(x => x.p.CreatedBy == author);
         if (!string.IsNullOrWhiteSpace(q.Search))
         {
