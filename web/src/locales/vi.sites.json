@@ -1348,6 +1348,8 @@
       "webparts": "Khối tuỳ chỉnh"
     },
     "search": "Tìm site",
+    "selectSite": "Chọn {{name}}",
+    "selectAll": "Chọn tất cả trên trang",
     "export": "Xuất",
     "days": "ngày",
     "statuses": {

@@ -160,7 +160,7 @@ export default function SearchAdminScreen() {
             dataSource={bookmarks.data ?? []}
             pagination={false}
             columns={[
-              { title: t('siteSearch.admin.bookmarkTitle'), dataIndex: 'title', render: (v: string, b) => <a onClick={() => setEditing(b)}>{v}</a> },
+              { title: t('siteSearch.admin.bookmarkTitle'), dataIndex: 'title', render: (v: string, b) => <Button type="link" style={{ padding: 0 }} onClick={() => setEditing(b)}>{v}</Button> },
               { title: t('siteSearch.admin.keywords'), dataIndex: 'keywords', render: (k: string[]) => k.map((x) => <Tag key={x}>{x}</Tag>) },
               {
                 title: t('siteSearch.admin.status'),

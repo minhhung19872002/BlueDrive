@@ -69,8 +69,10 @@ export default function SiteChrome({ site, children, selected }: Props) {
       )}
       <header className={`bs-header bs-header-${header.layout} ${bgClass}`} style={bgStyle}>
         <div className="bs-header-row">
-          <Link to={`/sites/${site.alias}`} className="bs-logo" aria-label={site.title}>
-            {logo}
+          <Link to={`/sites/${site.alias}`} className="bs-logo">
+            {/* The initials are decoration: the link is named by the site's title (WCAG 2.5.3 label in name). */}
+            <span aria-hidden="true">{logo}</span>
+            <span className="bs-sr-only">{site.title}</span>
           </Link>
           {!header.hideTitle && (
             <div className="bs-title-block">

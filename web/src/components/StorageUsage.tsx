@@ -25,7 +25,7 @@ export default function StorageUsage({ compact = false }: StorageUsageProps) {
   if (compact) {
     return (
       <Tooltip title={`${t('sider.storage')}: ${label}`} placement="right">
-        <Progress type="circle" size={32} percent={percent} strokeColor={strokeColor(percent)} format={() => ''} />
+        <Progress type="circle" size={32} percent={percent} strokeColor={strokeColor(percent)} format={() => ''} aria-label={`${t('sider.storage')}: ${label}`} />
       </Tooltip>
     )
   }
@@ -35,7 +35,7 @@ export default function StorageUsage({ compact = false }: StorageUsageProps) {
       <Typography.Text type="secondary">
         <CloudOutlined /> {t('sider.storage')}
       </Typography.Text>
-      <Progress percent={percent} showInfo={false} size="small" strokeColor={strokeColor(percent)} />
+      <Progress percent={percent} showInfo={false} size="small" strokeColor={strokeColor(percent)} aria-label={`${t('sider.storage')}: ${label}`} />
       <Typography.Text style={{ fontSize: 12 }}>{label}</Typography.Text>
     </div>
   )

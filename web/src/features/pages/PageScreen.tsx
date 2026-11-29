@@ -177,7 +177,7 @@ function Comments({ page }: { page: Page }) {
   })
   return (
     <section id="comments" className="bs-comments" aria-label={t('pages.comments.title')}>
-      <Typography.Title level={4}>{t('pages.comments.title')}</Typography.Title>
+      <Typography.Title level={2} style={{ fontSize: 20 }}>{t('pages.comments.title')}</Typography.Title>
       {page.commentsEnabled ? (
         <Space direction="vertical" style={{ width: '100%' }}>
           <Input.TextArea rows={3} value={text} maxLength={5000} onChange={(e) => setText(e.target.value)} placeholder={t('pages.comments.placeholder')} aria-label={t('pages.comments.placeholder')} />
@@ -186,6 +186,7 @@ function Comments({ page }: { page: Page }) {
               mode="multiple"
               style={{ minWidth: 260 }}
               placeholder={t('pages.comments.mention')}
+              aria-label={t('pages.comments.mention')}
               value={mentions}
               onChange={setMentions}
               filterOption={false}

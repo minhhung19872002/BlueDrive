@@ -22,9 +22,12 @@ Bảng đối chiếu không còn dòng "Chưa làm" / "Đang làm" (trừ mục
 
 1. ✅ `scripts/ci.ps1` xanh (30/11/2026: các bước không tích hợp chạy liền, phép thử tích hợp chạy theo 4 nhóm lớp vì máy dev thiếu RAM; GitHub Actions chạy đủ) (build, unit, integration Testcontainers, web lint/build, mobile, `docker compose config`).
 2. ✅ Đo lại tải 1.000.000 mục danh sách (30/11/2026): mọi kịch bản p95 ≤ 188 ms, 0 mục bị lộ — `docs/00-quyet-dinh-ky-thuat-bluesite.md` mục 14.
-3. Đo tìm kiếm thống nhất (mục tiêu p95 < 1 s) và mở trang chủ site đã đệm (p95 < 200 ms) bằng k6 trên máy thử nghiệm.
-4. E2E Playwright trên stack đầy đủ; kiểm tra truy cập (WCAG 2.1 AA) trang người dùng soạn, trình soạn bằng bàn phím, khổ 375×812.
-5. Sao lưu → phục hồi thử trên máy thử nghiệm: các schema `site`, `pages`, `lists`, `taxonomy`, `schema`, `search`, `analytics` nằm trong bản sao lưu
+3. Đo tìm kiếm thống nhất (mục tiêu p95 < 1 s) và mở trang chủ site đã đệm (p95 < 200 ms) bằng k6 trên máy thử nghiệm (máy dev chưa cài k6; cần dữ liệu 5 triệu đối tượng đã lập chỉ mục).
+4. ✅ E2E `web/e2e/bluesite.spec.ts` (site, trang xuất bản, tìm kiếm không dấu có tô sáng, phân tích, trung tâm quản trị, khổ 375×812 không cuộn ngang,
+   tên truy cập của mọi điều khiển) xanh ngày 30/11/2026. Lighthouse (axe) mục Accessibility = 100 trên trang site, kết quả tìm kiếm, trung tâm quản trị
+   (desktop) và phân tích (điện thoại) sau khi sửa: độ tương phản chữ phụ/placeholder (token AntD), nhãn ô chọn và ô đánh dấu, tiêu đề bình luận h2,
+   tên logo site, tiêu đề bảng là nút thay cho `<a>` không `href`. Còn lại: kiểm tra bằng trình đọc màn hình thật và bàn phím trong trình soạn trang.
+5. Sao lưu → phục hồi: `BackupRestoreTests` (toàn cơ sở dữ liệu + tệp) xanh trong CI; còn thử trên máy thử nghiệm: các schema `site`, `pages`, `lists`, `taxonomy`, `schema`, `search`, `analytics` nằm trong bản sao lưu
    PostgreSQL toàn cơ sở dữ liệu; sau phục hồi chạy `POST /api/v1/search/reindex` và `POST /api/v1/sites/analytics/recompute?days=90`.
 6. Rà bảo mật lần cuối: khối tuỳ chỉnh (CSP `sandbox`, không `allow-same-origin`), thẻ `bsa_`/`bsw_` không mở API nội bộ, webhook chặn địa chỉ nội bộ,
    liên kết xem trước chặn SSRF, HTML trang qua bộ lọc, 404 cho đối tượng không có quyền.

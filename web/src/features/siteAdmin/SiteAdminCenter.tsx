@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Alert, Button, Drawer, Form, Input, InputNumber, Modal, Popconfirm, Select, Space, Table, Tabs, Tag, Typography } from 'antd'
+import { Alert, Button, Checkbox, Drawer, Form, Input, InputNumber, Modal, Popconfirm, Select, Space, Table, Tabs, Tag, Typography } from 'antd'
 import { DownloadOutlined } from '@ant-design/icons'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
@@ -123,9 +123,9 @@ function ActiveSites() {
     <>
       <Space wrap style={{ marginBottom: 12 }}>
         <Input.Search allowClear placeholder={t('siteAdmin.search')} onSearch={(v) => { setQuery(v); setPage(1) }} style={{ width: 280 }} />
-        <Select value={status} style={{ width: 200 }} onChange={(v) => { setParams({ status: v }); setPage(1) }}
+        <Select value={status} style={{ width: 200 }} aria-label={t('siteAdmin.state')} onChange={(v) => { setParams({ status: v }); setPage(1) }}
           options={(['active', 'locked', 'ownerless', 'inactive', 'deleted', 'all'] as AdminSiteStatus[]).map((s) => ({ value: s, label: t(`siteAdmin.statuses.${s}`) }))} />
-        <Select value={sort} style={{ width: 200 }} onChange={setSort}
+        <Select value={sort} style={{ width: 200 }} aria-label={t('siteSearch.sort.label')} onChange={setSort}
           options={(['title', 'storage', 'activity', 'created'] as const).map((s) => ({ value: s, label: t(`siteAdmin.sorts.${s}`) }))} />
         <Button icon={<DownloadOutlined />} onClick={() => void exportAdminSites(filter, 'xlsx')}>{t('siteAdmin.export')}</Button>
         {selected.length > 0 && (
@@ -135,16 +135,27 @@ function ActiveSites() {
           </Space>
         )}
       </Space>
+      <div className="bs-table-scroll">
       <Table
         rowKey="id"
         size="small"
         loading={data.isLoading}
         dataSource={data.data?.items ?? []}
-        rowSelection={{ selectedRowKeys: selected, onChange: (k) => setSelected(k as string[]) }}
+        rowSelection={{
+          selectedRowKeys: selected,
+          onChange: (k) => setSelected(k as string[]),
+          getCheckboxProps: (r) => ({ 'aria-label': t('siteAdmin.selectSite', { name: r.title }) }) as Record<string, string>,
+          columnTitle: (
+            <Checkbox
+              aria-label={t('siteAdmin.selectAll')}
+              checked={(data.data?.items.length ?? 0) > 0 && (data.data?.items ?? []).every((r) => selected.includes(r.id))}
+              onChange={(e) => setSelected(e.target.checked ? (data.data?.items ?? []).map((r) => r.id) : [])}
+            />
+          ),
+        }}
         pagination={{ current: page, pageSize: 50, total: data.data?.total ?? 0, onChange: setPage, showSizeChanger: false }}
-        scroll={{ x: 1100 }}
         columns={[
-          { title: t('siteAdmin.site'), render: (_, r) => <a onClick={() => setOpen(r)}>{r.title}</a> },
+          { title: t('siteAdmin.site'), render: (_, r) => <Button type="link" style={{ padding: 0 }} onClick={() => setOpen(r)}>{r.title}</Button> },
           { title: t('siteAdmin.type'), render: (_, r) => <>{t(`sites.types.${r.type}`)}{r.isHub && <Tag color="blue" style={{ marginLeft: 4 }}>hub</Tag>}{r.isHomeSite && <Tag color="gold">{t('siteAdmin.home')}</Tag>}</> },
           { title: t('siteAdmin.hub'), dataIndex: 'hubTitle' },
           { title: t('siteAdmin.owners'), render: (_, r) => (r.owners.length ? r.owners.join(', ') : <Tag color="red">{t('siteAdmin.statuses.ownerless')}</Tag>) },
@@ -155,6 +166,7 @@ function ActiveSites() {
           { title: t('siteAdmin.state'), render: (_, r) => (r.deletedAt ? <Tag>{t('siteAdmin.statuses.deleted')}</Tag> : r.lockState !== 'none' ? <Tag color="orange">{t(`siteAdmin.locks.${r.lockState}`)}</Tag> : null) },
         ]}
       />
+      </div>
       {open && <SiteActions row={open} onClose={() => setOpen(null)} />}
     </>
   )

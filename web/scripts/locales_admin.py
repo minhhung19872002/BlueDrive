@@ -8,7 +8,7 @@ SITE_ADMIN = {
                      "Ai được tạo site, mẫu và dung lượng mặc định, chia sẻ ngoài và chính sách site không hoạt động nằm trong cấu hình hệ thống (BlueSite, Chia sẻ)."),
     "tabs": {"sites": ("Active sites", "Site đang hoạt động"), "reports": ("Governance reports", "Báo cáo quản trị dữ liệu"),
              "reviews": ("Access reviews", "Rà soát quyền truy cập"), "assets": ("Organisation assets", "Tài sản của tổ chức"), "webparts": ("Custom web parts", "Khối tuỳ chỉnh")},
-    "search": ("Search sites", "Tìm site"), "export": ("Export", "Xuất"), "days": ("days", "ngày"),
+    "search": ("Search sites", "Tìm site"), "selectSite": ("Select {{name}}", "Chọn {{name}}"), "selectAll": ("Select all on this page", "Chọn tất cả trên trang"), "export": ("Export", "Xuất"), "days": ("days", "ngày"),
     "statuses": {"active": ("Active", "Đang hoạt động"), "locked": ("Locked", "Bị khoá"), "ownerless": ("No owner", "Không có chủ"),
                  "inactive": ("Inactive", "Không hoạt động"), "deleted": ("Deleted", "Đã xoá"), "all": ("All", "Tất cả")},
     "sorts": {"title": ("By name", "Theo tên"), "storage": ("Most storage", "Dung lượng nhiều nhất"), "activity": ("Recent activity", "Hoạt động gần đây"),

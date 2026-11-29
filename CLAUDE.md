@@ -71,3 +71,4 @@ cd mobile; npx tsc --noEmit; npx expo lint              # app Expo SDK 58 (đọ
 - BlueSite danh sách: chỉ mục cột `(expr NULLS FIRST, id)` + sắp `id` cùng chiều + con trỏ so sánh theo hàng (không `OR`) — đổi một trong ba là 1 triệu mục chậm hàng giây (`tests/load/bluesite/lists-1m-*`).
 - Chỉ mục có `HasFilter`: viết theo `npgsql ? "deleted_at IS NULL" : "DeletedAt IS NULL"` — phép thử thuộc tính quyền dựng SQLite không snake_case (`PermissionEngineProperties` lỗi "no such column").
 - Máy dev chạy nhiều stack Docker: `scripts/ci.ps1` đầy đủ có thể bị dừng vì thiếu RAM → chạy `-SkipIntegration` rồi phép thử tích hợp theo nhóm lớp (`--filter FullyQualifiedName~…`).
+- Web: `dayjs.extend(localizedFormat)` đặt ở `LocaleRoot` (dùng chung); nạp trong một mô-đun lười thì màn hình khác in chữ "L" thay cho ngày. Ô bấm trong bảng dùng `<Button type="link">`, không `<a onClick>` (không `href` = không bàn phím, không vai trò link).

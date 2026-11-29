@@ -1348,6 +1348,8 @@
       "webparts": "Custom web parts"
     },
     "search": "Search sites",
+    "selectSite": "Select {{name}}",
+    "selectAll": "Select all on this page",
     "export": "Export",
     "days": "days",
     "statuses": {

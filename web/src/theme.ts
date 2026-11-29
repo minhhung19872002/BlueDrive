@@ -12,6 +12,10 @@ export const theme: ThemeConfig = {
     colorLink: PRIMARY_COLOR,
     fontFamily: FONT_FAMILY,
     borderRadius: 6,
+    // WCAG 2.1 AA contrast (4.5:1) on white and on the light body background: AntD's defaults (45 % / 25 % black) fall below it.
+    colorTextSecondary: 'rgba(0, 0, 0, 0.62)',
+    colorTextDescription: 'rgba(0, 0, 0, 0.62)',
+    colorTextPlaceholder: 'rgba(0, 0, 0, 0.55)',
   },
   components: {
     Layout: {
