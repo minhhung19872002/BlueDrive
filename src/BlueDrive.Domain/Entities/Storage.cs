@@ -317,6 +317,32 @@ public class LibraryColumn : Entity
     /// <summary>Type Catalog: the shared catalog whose items are offered.</summary>
     public Guid? CatalogId { get; set; }
     public int SortOrder { get; set; }
+
+    // BlueSite (decision Z2): the same engine serves lists — LibraryId is then the list's id.
+    public ColumnOwnerKind OwnerKind { get; set; }
+    public string? Description { get; set; }
+    /// <summary>jsonb: declarative column formatting (colours of choices, data bars, icons).</summary>
+    public string? Format { get; set; }
+    /// <summary>An expression index exists for this column (lists).</summary>
+    public bool IsIndexed { get; set; }
+    /// <summary>jsonb: { "en": "...", "vi": "..." }.</summary>
+    public string? TitleTranslations { get; set; }
+    /// <summary>Calculated: the formula; other types: a column validation formula (true = valid).</summary>
+    public string? Formula { get; set; }
+    public ColumnType? ResultType { get; set; }
+    public Guid? LookupListId { get; set; }
+    /// <summary>Key of the looked-up list's column that is shown (title by default).</summary>
+    public string? LookupColumn { get; set; }
+    /// <summary>jsonb array of more columns of the target list shown next to the lookup.</summary>
+    public string? LookupExtra { get; set; }
+    public LookupDeleteBehavior LookupDelete { get; set; }
+    public Guid? TermSetId { get; set; }
+    /// <summary>Several values (person, lookup, term, image not).</summary>
+    public bool Multi { get; set; }
+    /// <summary>ISO 4217 code of a currency column.</summary>
+    public string? Currency { get; set; }
+    /// <summary>Hidden from forms and new views (system columns of a template).</summary>
+    public bool Hidden { get; set; }
 }
 
 /// <summary>A file's value in a column; the typed copies serve sorting and filtering.</summary>
@@ -355,6 +381,21 @@ public class LibraryView : Entity
     public bool Flat { get; set; }
     public bool IsDefault { get; set; }
     public DateTime CreatedAt { get; set; }
+
+    // BlueSite (decision Z2): list views.
+    public ViewKind Kind { get; set; }
+    public string? GroupBy2 { get; set; }
+    public bool GroupDescending { get; set; }
+    public string? BoardColumn { get; set; }
+    public string? CalendarStart { get; set; }
+    public string? CalendarEnd { get; set; }
+    /// <summary>jsonb: { "image": key, "fields": [keys] } of gallery and board cards.</summary>
+    public string? Card { get; set; }
+    /// <summary>jsonb: { key: "count"|"sum"|"avg"|"min"|"max" }.</summary>
+    public string? Totals { get; set; }
+    /// <summary>jsonb: conditional formatting of rows (see ViewFormat).</summary>
+    public string? Format { get; set; }
+    public int SortOrder { get; set; }
 }
 
 /// <summary>A document template offered by "Mới" in a library (spec 1.4): a file of the Space copied when used.</summary>

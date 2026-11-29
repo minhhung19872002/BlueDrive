@@ -359,6 +359,7 @@ public partial class AppDbContext(DbContextOptions<AppDbContext> options) : DbCo
         ConfigureAccessModel(b);
         ConfigureSites(b);
         ConfigurePages(b);
+        ConfigureLists(b);
         b.Entity<FileText>(e =>
         {
             e.HasKey(x => x.FileId);

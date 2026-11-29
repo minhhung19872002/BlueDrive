@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next'
 import { uploadSmallFile } from '@/api/comments'
 import { getSiteContents, siteKeys } from '@/api/sites'
 import { listUserGroups } from '@/api/users'
+import { listKeys, listViews, siteLists } from '@/api/lists'
 import { useFileUrl, useWebPartEnv } from './context'
 import type { Field } from './fields'
 
@@ -68,7 +69,18 @@ function LibraryField({ value, onChange }: { value?: string; onChange: (v: strin
   return <Select value={value} onChange={onChange} options={(contents.data?.libraries ?? []).map((l) => ({ value: l.id, label: l.name }))} style={{ width: '100%' }} />
 }
 
-function FieldInput({ field, value, onChange }: { field: Field; value: unknown; onChange: (v: unknown) => void }) {
+function SiteListField({ value, onChange }: { value?: string; onChange: (v: string) => void }) {
+  const { site } = useWebPartEnv()
+  const lists = useQuery({ queryKey: listKeys.site(site.id), queryFn: () => siteLists(site.id) })
+  return <Select value={value} onChange={onChange} options={(lists.data ?? []).map((l) => ({ value: l.id, label: l.title }))} style={{ width: '100%' }} />
+}
+
+function ListViewField({ listId, value, onChange }: { listId?: string; value?: string; onChange: (v: string | undefined) => void }) {
+  const views = useQuery({ queryKey: listKeys.views(listId ?? ''), queryFn: () => listViews(listId!), enabled: !!listId })
+  return <Select allowClear disabled={!listId} value={value} onChange={onChange} options={(views.data ?? []).filter((v) => !v.personal).map((v) => ({ value: v.id, label: v.name }))} style={{ width: '100%' }} />
+}
+
+function FieldInput({ field, value, onChange, props }: { field: Field; value: unknown; onChange: (v: unknown) => void; props?: Props }) {
   const { t } = useTranslation()
   const label = t(field.label)
   switch (field.kind) {
@@ -94,6 +106,10 @@ function FieldInput({ field, value, onChange }: { field: Field; value: unknown; 
       return <FileField value={value as string | undefined} onChange={onChange} accept={field.accept} />
     case 'library':
       return <LibraryField value={value as string | undefined} onChange={onChange} />
+    case 'siteList':
+      return <SiteListField value={value as string | undefined} onChange={onChange} />
+    case 'listView':
+      return <ListViewField listId={props?.listId as string | undefined} value={value as string | undefined} onChange={onChange} />
     case 'tags':
       return <Select mode="tags" value={(value as string[]) ?? []} onChange={onChange} style={{ width: '100%' }} aria-label={label} />
     default:
@@ -141,7 +157,7 @@ export function PropertyPane({ fields, props, onChange }: { fields: Field[]; pro
           {f.kind === 'list' ? (
             <ListField field={f} value={props[f.key]} onChange={(v) => onChange({ ...props, [f.key]: v })} />
           ) : (
-            <FieldInput field={f} value={props[f.key]} onChange={(v) => onChange({ ...props, [f.key]: v })} />
+            <FieldInput field={f} value={props[f.key]} onChange={(v) => onChange({ ...props, [f.key]: v })} props={props} />
           )}
         </Form.Item>
       ))}

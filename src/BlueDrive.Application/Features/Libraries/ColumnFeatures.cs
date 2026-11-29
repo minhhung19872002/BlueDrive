@@ -48,8 +48,43 @@ public static class ColumnValues
             return ("null", null, null, null);
         }
         string Fail(string why) => throw new AppException(c.ValidationMessage ?? $"Giá trị của cột \"{c.Name}\" {why}.");
+        // BlueSite: people, lookups and terms may hold several values.
+        if (c.Multi && c.Type is ColumnType.Person or ColumnType.Lookup or ColumnType.Term or ColumnType.Catalog)
+        {
+            var items = v.ValueKind == JsonValueKind.Array ? v.EnumerateArray().ToList() : [v];
+            var ids = new List<string>();
+            foreach (var x in items)
+            {
+                if (x.ValueKind != JsonValueKind.String || !Guid.TryParse(x.GetString(), out var g)) Fail("không hợp lệ");
+                else if (!ids.Contains(g.ToString())) ids.Add(g.ToString());
+            }
+            if (ids.Count > 100) Fail("có quá 100 giá trị");
+            if (ids.Count == 0)
+            {
+                if (c.Required) throw new AppException($"Cột \"{c.Name}\" là bắt buộc.");
+                return ("null", null, null, null);
+            }
+            return (JsonSerializer.Serialize(ids), string.Join(", ", ids), null, null);
+        }
         switch (c.Type)
         {
+            case ColumnType.Calculated:
+                return (Fail("được tính tự động, không nhập được"), null, null, null);
+            case ColumnType.Currency or ColumnType.Rating:
+            {
+                decimal n = 0;
+                if (!(v.ValueKind == JsonValueKind.Number && v.TryGetDecimal(out n))
+                    && !(v.ValueKind == JsonValueKind.String && decimal.TryParse(v.GetString(), NumberStyles.Number, CultureInfo.InvariantCulture, out n)))
+                    Fail("phải là số");
+                if (c.Type == ColumnType.Rating && (n < 0 || n > 5 || n != Math.Round(n))) Fail("phải là số nguyên từ 0 đến 5");
+                if (c.Type == ColumnType.Currency) n = Math.Round(n, 4);
+                return (n.ToString(CultureInfo.InvariantCulture), n.ToString(CultureInfo.InvariantCulture), n, null);
+            }
+            case ColumnType.Image or ColumnType.Lookup or ColumnType.Term:
+            {
+                if (v.ValueKind != JsonValueKind.String || !Guid.TryParse(v.GetString(), out var g)) return (Fail("không hợp lệ"), null, null, null);
+                return (JsonSerializer.Serialize(g.ToString()), g.ToString(), null, null);
+            }
             case ColumnType.Text or ColumnType.MultilineText or ColumnType.Link:
             {
                 if (v.ValueKind != JsonValueKind.String) Fail("phải là văn bản");
@@ -198,7 +233,7 @@ public sealed class ColumnHandlers(IAppDbContext db, ICurrentUser me, IItemPermi
         if (cmd.SortOrder > 0) column.SortOrder = cmd.SortOrder; // new columns go last
         // A default must itself be a valid value.
         column.DefaultValue = cmd.DefaultValue is { } d && d.ValueKind != JsonValueKind.Null
-            ? ColumnValues.Normalize(new LibraryColumn { Name = column.Name, Type = column.Type, Choices = column.Choices, Validation = column.Validation }, d).Json
+            ? ColumnValues.Normalize(new LibraryColumn { Name = column.Name, Type = column.Type, Choices = column.Choices, Validation = column.Validation, Multi = column.Multi }, d).Json
             : null;
         await db.SaveChangesAsync(ct);
         await audit.LogAsync(new AuditEntry(AuditAction.ConfigChange, ResourceType.Folder, cmd.LibraryId, column.Name, cmd.WorkspaceId, new { column = column.Key, type = column.Type }), ct);

@@ -17,6 +17,7 @@ import {
   ProfileOutlined,
   StarOutlined,
   VideoCameraOutlined,
+  UnorderedListOutlined,
 } from '@ant-design/icons'
 import { CODE_LANGUAGES, type Field } from './fields'
 import * as V from './views'
@@ -155,6 +156,15 @@ export const webParts: Record<string, WebPartDefinition> = {
     group: 'data', icon: <FolderOpenOutlined />, label: 'pages.webParts.documentLibrary', defaults: () => ({ itemCount: 10 }), View: V.DocumentLibraryView,
     fields: [
       { key: 'libraryId', label: 'pages.pane.library', kind: 'library' },
+      { key: 'title', label: 'pages.pane.title', kind: 'text', max: 255 },
+      { key: 'itemCount', label: 'pages.pane.itemCount', kind: 'number', min: 5, max: 100 },
+    ],
+  },
+  list: {
+    group: 'data', icon: <UnorderedListOutlined />, label: 'pages.webParts.list', defaults: () => ({ itemCount: 10 }), View: V.ListWebPartView,
+    fields: [
+      { key: 'listId', label: 'pages.pane.list', kind: 'siteList' },
+      { key: 'viewId', label: 'pages.pane.view', kind: 'listView' },
       { key: 'title', label: 'pages.pane.title', kind: 'text', max: 255 },
       { key: 'itemCount', label: 'pages.pane.itemCount', kind: 'number', min: 5, max: 100 },
     ],

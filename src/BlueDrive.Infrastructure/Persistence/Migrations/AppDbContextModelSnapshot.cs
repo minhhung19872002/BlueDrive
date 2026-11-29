@@ -1320,9 +1320,36 @@ namespace BlueDrive.Infrastructure.Persistence.Migrations
                         .HasColumnType("text[]")
                         .HasColumnName("choices");
 
+                    b.Property<string>("Currency")
+                        .HasMaxLength(3)
+                        .HasColumnType("character varying(3)")
+                        .HasColumnName("currency");
+
                     b.Property<string>("DefaultValue")
                         .HasColumnType("text")
                         .HasColumnName("default_value");
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("description");
+
+                    b.Property<string>("Format")
+                        .HasColumnType("jsonb")
+                        .HasColumnName("format");
+
+                    b.Property<string>("Formula")
+                        .HasMaxLength(4000)
+                        .HasColumnType("character varying(4000)")
+                        .HasColumnName("formula");
+
+                    b.Property<bool>("Hidden")
+                        .HasColumnType("boolean")
+                        .HasColumnName("hidden");
+
+                    b.Property<bool>("IsIndexed")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_indexed");
 
                     b.Property<string>("Key")
                         .IsRequired()
@@ -1334,19 +1361,61 @@ namespace BlueDrive.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("library_id");
 
+                    b.Property<string>("LookupColumn")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("lookup_column");
+
+                    b.Property<string>("LookupDelete")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("lookup_delete");
+
+                    b.Property<string>("LookupExtra")
+                        .HasColumnType("jsonb")
+                        .HasColumnName("lookup_extra");
+
+                    b.Property<Guid?>("LookupListId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("lookup_list_id");
+
+                    b.Property<bool>("Multi")
+                        .HasColumnType("boolean")
+                        .HasColumnName("multi");
+
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(255)
                         .HasColumnType("character varying(255)")
                         .HasColumnName("name");
 
+                    b.Property<string>("OwnerKind")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("owner_kind");
+
                     b.Property<bool>("Required")
                         .HasColumnType("boolean")
                         .HasColumnName("required");
 
+                    b.Property<string>("ResultType")
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("result_type");
+
                     b.Property<int>("SortOrder")
                         .HasColumnType("integer")
                         .HasColumnName("sort_order");
+
+                    b.Property<Guid?>("TermSetId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("term_set_id");
+
+                    b.Property<string>("TitleTranslations")
+                        .HasColumnType("jsonb")
+                        .HasColumnName("title_translations");
 
                     b.Property<string>("Type")
                         .IsRequired()
@@ -1496,6 +1565,22 @@ namespace BlueDrive.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
+                    b.Property<string>("BoardColumn")
+                        .HasColumnType("text")
+                        .HasColumnName("board_column");
+
+                    b.Property<string>("CalendarEnd")
+                        .HasColumnType("text")
+                        .HasColumnName("calendar_end");
+
+                    b.Property<string>("CalendarStart")
+                        .HasColumnType("text")
+                        .HasColumnName("calendar_start");
+
+                    b.Property<string>("Card")
+                        .HasColumnType("jsonb")
+                        .HasColumnName("card");
+
                     b.PrimitiveCollection<List<string>>("Columns")
                         .IsRequired()
                         .HasColumnType("text[]")
@@ -1514,13 +1599,31 @@ namespace BlueDrive.Infrastructure.Persistence.Migrations
                         .HasColumnType("boolean")
                         .HasColumnName("flat");
 
+                    b.Property<string>("Format")
+                        .HasColumnType("jsonb")
+                        .HasColumnName("format");
+
                     b.Property<string>("GroupBy")
                         .HasColumnType("text")
                         .HasColumnName("group_by");
 
+                    b.Property<string>("GroupBy2")
+                        .HasColumnType("text")
+                        .HasColumnName("group_by2");
+
+                    b.Property<bool>("GroupDescending")
+                        .HasColumnType("boolean")
+                        .HasColumnName("group_descending");
+
                     b.Property<bool>("IsDefault")
                         .HasColumnType("boolean")
                         .HasColumnName("is_default");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("kind");
 
                     b.Property<Guid>("LibraryId")
                         .HasColumnType("uuid")
@@ -1544,6 +1647,14 @@ namespace BlueDrive.Infrastructure.Persistence.Migrations
                         .HasColumnType("boolean")
                         .HasColumnName("sort_descending");
 
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("integer")
+                        .HasColumnName("sort_order");
+
+                    b.Property<string>("Totals")
+                        .HasColumnType("jsonb")
+                        .HasColumnName("totals");
+
                     b.Property<Guid>("WorkspaceId")
                         .HasColumnType("uuid")
                         .HasColumnName("workspace_id");
@@ -1555,6 +1666,358 @@ namespace BlueDrive.Infrastructure.Persistence.Migrations
                         .HasDatabaseName("ix_library_views_library_id_owner_user_id");
 
                     b.ToTable("library_views", (string)null);
+                });
+
+            modelBuilder.Entity("BlueDrive.Domain.Entities.ListAttachment", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("ContentType")
+                        .IsRequired()
+                        .HasMaxLength(255)
+                        .HasColumnType("character varying(255)")
+                        .HasColumnName("content_type");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("deleted_at");
+
+                    b.Property<string>("FileName")
+                        .IsRequired()
+                        .HasMaxLength(255)
+                        .HasColumnType("character varying(255)")
+                        .HasColumnName("file_name");
+
+                    b.Property<bool>("IsEncrypted")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_encrypted");
+
+                    b.Property<Guid>("ItemId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("item_id");
+
+                    b.Property<long>("SizeBytes")
+                        .HasColumnType("bigint")
+                        .HasColumnName("size_bytes");
+
+                    b.Property<string>("StorageKey")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("storage_key");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid?>("UpdatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("updated_by");
+
+                    b.Property<string>("WrappedKey")
+                        .HasColumnType("text")
+                        .HasColumnName("wrapped_key");
+
+                    b.HasKey("Id")
+                        .HasName("pk_attachments");
+
+                    b.HasIndex("ItemId")
+                        .HasDatabaseName("ix_attachments_item_id");
+
+                    b.ToTable("attachments", "lists");
+                });
+
+            modelBuilder.Entity("BlueDrive.Domain.Entities.ListForm", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid?>("ContentTypeId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("content_type_id");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("deleted_at");
+
+                    b.Property<string>("Layout")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("layout");
+
+                    b.Property<Guid>("ListId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("list_id");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid?>("UpdatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("updated_by");
+
+                    b.HasKey("Id")
+                        .HasName("pk_forms");
+
+                    b.HasIndex("ListId", "ContentTypeId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_forms_list_id_content_type_id")
+                        .HasFilter("deleted_at IS NULL");
+
+                    b.ToTable("forms", "lists");
+                });
+
+            modelBuilder.Entity("BlueDrive.Domain.Entities.ListItem", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("ApprovalStatus")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("approval_status");
+
+                    b.Property<Guid?>("ContentTypeId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("content_type_id");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("deleted_at");
+
+                    b.Property<Guid>("ListId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("list_id");
+
+                    b.Property<int>("Number")
+                        .HasColumnType("integer")
+                        .HasColumnName("number");
+
+                    b.Property<string>("PublishedValues")
+                        .HasColumnType("jsonb")
+                        .HasColumnName("published_values");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid?>("UpdatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("updated_by");
+
+                    b.Property<string>("Values")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("values");
+
+                    b.Property<int>("VersionMajor")
+                        .HasColumnType("integer")
+                        .HasColumnName("version_major");
+
+                    b.Property<int>("VersionMinor")
+                        .HasColumnType("integer")
+                        .HasColumnName("version_minor");
+
+                    b.HasKey("Id")
+                        .HasName("pk_list_items");
+
+                    b.HasIndex("ListId", "ApprovalStatus")
+                        .HasDatabaseName("ix_list_items_list_id_approval_status");
+
+                    b.HasIndex("ListId", "Id")
+                        .HasDatabaseName("ix_list_items_list_id_id");
+
+                    b.HasIndex("ListId", "Number")
+                        .IsUnique()
+                        .HasDatabaseName("ix_list_items_list_id_number");
+
+                    b.ToTable("list_items", "lists");
+                });
+
+            modelBuilder.Entity("BlueDrive.Domain.Entities.ListItemVersion", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("ItemId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("item_id");
+
+                    b.Property<int>("Major")
+                        .HasColumnType("integer")
+                        .HasColumnName("major");
+
+                    b.Property<int>("Minor")
+                        .HasColumnType("integer")
+                        .HasColumnName("minor");
+
+                    b.Property<DateTime>("ModifiedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("modified_at");
+
+                    b.Property<Guid?>("ModifiedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("modified_by");
+
+                    b.Property<string>("Values")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("values");
+
+                    b.HasKey("Id")
+                        .HasName("pk_list_item_versions");
+
+                    b.HasIndex("ItemId", "Major", "Minor")
+                        .IsUnique()
+                        .HasDatabaseName("ix_list_item_versions_item_id_major_minor");
+
+                    b.ToTable("list_item_versions", "lists");
+                });
+
+            modelBuilder.Entity("BlueDrive.Domain.Entities.ListRule", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Action")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("action");
+
+                    b.Property<string>("Condition")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("condition");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("deleted_at");
+
+                    b.Property<bool>("Enabled")
+                        .HasColumnType("boolean")
+                        .HasColumnName("enabled");
+
+                    b.Property<Guid>("ListId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("list_id");
+
+                    b.Property<string>("Name")
+                        .HasMaxLength(255)
+                        .HasColumnType("character varying(255)")
+                        .HasColumnName("name");
+
+                    b.Property<Guid?>("OwnerUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("owner_user_id");
+
+                    b.Property<string>("Recipients")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("recipients");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<string>("Trigger")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("trigger");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid?>("UpdatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("updated_by");
+
+                    b.HasKey("Id")
+                        .HasName("pk_rules");
+
+                    b.HasIndex("ListId", "Trigger")
+                        .HasDatabaseName("ix_rules_list_id_trigger");
+
+                    b.ToTable("rules", "lists");
+                });
+
+            modelBuilder.Entity("BlueDrive.Domain.Entities.ListRuleFiring", b =>
+                {
+                    b.Property<Guid>("RuleId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("rule_id");
+
+                    b.Property<Guid>("ItemId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("item_id");
+
+                    b.Property<DateOnly>("Day")
+                        .HasColumnType("date")
+                        .HasColumnName("day");
+
+                    b.HasKey("RuleId", "ItemId", "Day")
+                        .HasName("pk_rule_firings");
+
+                    b.ToTable("rule_firings", "lists");
                 });
 
             modelBuilder.Entity("BlueDrive.Domain.Entities.MembershipVersion", b =>
@@ -3137,6 +3600,10 @@ namespace BlueDrive.Infrastructure.Persistence.Migrations
                     b.HasIndex("SpaceId")
                         .HasDatabaseName("ix_securables_space_id");
 
+                    b.HasIndex(new[] { "ParentId" }, "ix_securables_unique_children")
+                        .HasDatabaseName("ix_securables_parent_id1")
+                        .HasFilter("has_unique_acl");
+
                     b.ToTable("securables", (string)null);
                 });
 
@@ -3752,6 +4219,80 @@ namespace BlueDrive.Infrastructure.Persistence.Migrations
                         .HasDatabaseName("ix_follows_user_id_target_kind_target_id");
 
                     b.ToTable("follows", "site");
+                });
+
+            modelBuilder.Entity("BlueDrive.Domain.Entities.SiteList", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("deleted_at");
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)")
+                        .HasColumnName("description");
+
+                    b.Property<int>("ItemCount")
+                        .HasColumnType("integer")
+                        .HasColumnName("item_count");
+
+                    b.Property<int>("LastItemNumber")
+                        .HasColumnType("integer")
+                        .HasColumnName("last_item_number");
+
+                    b.Property<string>("Settings")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("settings");
+
+                    b.Property<Guid>("SiteId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("site_id");
+
+                    b.Property<string>("Template")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("template");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(255)
+                        .HasColumnType("character varying(255)")
+                        .HasColumnName("title");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid?>("UpdatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("updated_by");
+
+                    b.HasKey("Id")
+                        .HasName("pk_lists");
+
+                    b.HasIndex("SiteId")
+                        .HasDatabaseName("ix_lists_site_id");
+
+                    b.ToTable("lists", "lists");
                 });
 
             modelBuilder.Entity("BlueDrive.Domain.Entities.SiteRequest", b =>
@@ -5349,6 +5890,66 @@ namespace BlueDrive.Infrastructure.Persistence.Migrations
                         .HasConstraintName("fk_incident_events_security_incidents_incident_id");
                 });
 
+            modelBuilder.Entity("BlueDrive.Domain.Entities.ListAttachment", b =>
+                {
+                    b.HasOne("BlueDrive.Domain.Entities.ListItem", null)
+                        .WithMany()
+                        .HasForeignKey("ItemId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_attachments_list_items_item_id");
+                });
+
+            modelBuilder.Entity("BlueDrive.Domain.Entities.ListForm", b =>
+                {
+                    b.HasOne("BlueDrive.Domain.Entities.SiteList", null)
+                        .WithMany()
+                        .HasForeignKey("ListId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_forms_lists_list_id");
+                });
+
+            modelBuilder.Entity("BlueDrive.Domain.Entities.ListItem", b =>
+                {
+                    b.HasOne("BlueDrive.Domain.Entities.SiteList", null)
+                        .WithMany()
+                        .HasForeignKey("ListId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_list_items_lists_list_id");
+                });
+
+            modelBuilder.Entity("BlueDrive.Domain.Entities.ListItemVersion", b =>
+                {
+                    b.HasOne("BlueDrive.Domain.Entities.ListItem", null)
+                        .WithMany()
+                        .HasForeignKey("ItemId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_list_item_versions_list_items_item_id");
+                });
+
+            modelBuilder.Entity("BlueDrive.Domain.Entities.ListRule", b =>
+                {
+                    b.HasOne("BlueDrive.Domain.Entities.SiteList", null)
+                        .WithMany()
+                        .HasForeignKey("ListId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_rules_lists_list_id");
+                });
+
+            modelBuilder.Entity("BlueDrive.Domain.Entities.ListRuleFiring", b =>
+                {
+                    b.HasOne("BlueDrive.Domain.Entities.ListRule", null)
+                        .WithMany()
+                        .HasForeignKey("RuleId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_rule_firings_rules_rule_id");
+                });
+
             modelBuilder.Entity("BlueDrive.Domain.Entities.Organization", b =>
                 {
                     b.HasOne("BlueDrive.Domain.Entities.Organization", "Parent")
@@ -5437,6 +6038,16 @@ namespace BlueDrive.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_sites_workspaces_space_id");
+                });
+
+            modelBuilder.Entity("BlueDrive.Domain.Entities.SiteList", b =>
+                {
+                    b.HasOne("BlueDrive.Domain.Entities.Site", null)
+                        .WithMany()
+                        .HasForeignKey("SiteId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_lists_sites_site_id");
                 });
 
             modelBuilder.Entity("BlueDrive.Domain.Entities.SiteTemplateApplication", b =>

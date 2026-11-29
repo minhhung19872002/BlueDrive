@@ -1,0 +1,47 @@
+/* BlueSite lists (Phase 3): grid, board, calendar, gallery, forms. Colours of formatting come from listDisplay COLOR_TOKENS (AA contrast). */
+.bs-grid-wrap { overflow-x: auto; border: 1px solid #f0f0f0; border-radius: 8px; }
+.bs-grid { width: 100%; border-collapse: collapse; font-size: 14px; }
+.bs-grid th { text-align: start; font-weight: 600; background: #fafafa; padding: 10px 12px; border-bottom: 1px solid #f0f0f0; white-space: nowrap; position: sticky; top: 0; z-index: 1; }
+.bs-grid td { padding: 8px 12px; border-bottom: 1px solid #f0f0f0; vertical-align: top; min-width: 120px; max-width: 360px; overflow-wrap: anywhere; }
+.bs-grid-compact td { padding: 3px 10px; }
+.bs-grid .bs-cell-check { width: 40px; min-width: 40px; }
+.bs-grid .bs-cell-meta { min-width: 80px; white-space: nowrap; }
+.bs-grid tbody tr:hover { background: rgba(0, 0, 0, 0.025); }
+.bs-grid .bs-row-selected { background: #e6f4ff; }
+.bs-grid .bs-cell-active { outline: 2px solid #1677ff; outline-offset: -2px; }
+.bs-grid .bs-cell-dirty { background: #fffbe6; }
+.bs-grid .bs-group-row td { background: #f5f5f5; padding: 6px 12px; }
+.bs-grid tfoot td { background: #fafafa; border-top: 2px solid #f0f0f0; }
+.bs-grid-empty { text-align: center; color: rgba(0, 0, 0, 0.45); padding: 32px !important; }
+.bs-databar { position: relative; min-width: 100px; height: 22px; background: #f5f5f5; border-radius: 4px; overflow: hidden; }
+.bs-databar > div { position: absolute; inset-block: 0; inset-inline-start: 0; opacity: 0.35; }
+.bs-databar > span { position: relative; padding-inline: 6px; line-height: 22px; }
+.bs-board { display: flex; gap: 12px; overflow-x: auto; align-items: flex-start; padding-bottom: 8px; }
+.bs-lane { flex: 0 0 280px; width: 280px; min-width: 0; background: #f5f5f5; border-radius: 8px; padding: 8px; display: flex; flex-direction: column; gap: 8px; min-height: 120px; }
+.bs-lane-over { outline: 2px dashed #1677ff; }
+.bs-lane-head { border-top: 4px solid #bfbfbf; padding-top: 6px; }
+.bs-board-card { cursor: grab; }
+.bs-card-fields { margin: 0; display: grid; gap: 2px; font-size: 12px; }
+.bs-card-fields div { display: flex; gap: 6px; }
+.bs-card-fields dt { opacity: 0.65; }
+.bs-card-fields dd { margin: 0; }
+.bs-calendar-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); border: 1px solid #f0f0f0; border-radius: 8px; overflow: hidden; }
+.bs-calendar-head { background: #fafafa; padding: 6px; font-weight: 600; text-align: center; border-bottom: 1px solid #f0f0f0; }
+.bs-calendar-day { min-height: 104px; padding: 4px; border-inline-end: 1px solid #f0f0f0; border-bottom: 1px solid #f0f0f0; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.bs-calendar-out { background: #fafafa; color: rgba(0, 0, 0, 0.45); }
+.bs-calendar-today .bs-calendar-num { background: #1677ff; color: #fff; border-radius: 10px; padding: 0 6px; }
+.bs-calendar-num { align-self: flex-start; font-size: 12px; }
+.bs-calendar-item { border: 0; background: #e6f4ff; color: #0a3f70; border-radius: 4px; padding: 1px 6px; font-size: 12px; text-align: start; cursor: pointer;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bs-calendar-item:focus-visible { outline: 2px solid #1677ff; }
+.bs-gallery-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; }
+.bs-form-section { border: 0; padding: 0; margin: 0 0 8px; min-width: 0; }
+.bs-form-section legend { font-weight: 600; font-size: 15px; margin-bottom: 8px; }
+.bs-template-selected { border-color: #1677ff; box-shadow: 0 0 0 2px rgba(22, 119, 255, 0.25); }
+.bs-mono, .bs-mono textarea { font-family: ui-monospace, Consolas, monospace; }
+@media (max-width: 767px) {
+  .bs-calendar-day { min-height: 64px; }
+  .bs-calendar-item { font-size: 11px; padding: 0 3px; }
+  .bs-lane { flex-basis: 85vw; }
+}
+.bs-board-card .ant-card-head-wrapper { min-width: 0; } .bs-board-card .ant-card-head-title { white-space: normal; } .bs-board-card .ant-card-extra .ant-select { max-width: 110px; }

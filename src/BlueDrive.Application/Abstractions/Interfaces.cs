@@ -22,6 +22,13 @@ public interface IAppDbContext
     DbSet<SavedForLater> SavedForLater { get; }
     DbSet<PageApproval> PageApprovals { get; }
     DbSet<PageView> PageViews { get; }
+    DbSet<SiteList> Lists { get; }
+    DbSet<ListItem> ListItems { get; }
+    DbSet<ListItemVersion> ListItemVersions { get; }
+    DbSet<ListAttachment> ListAttachments { get; }
+    DbSet<ListRule> ListRules { get; }
+    DbSet<ListForm> ListForms { get; }
+    DbSet<ListRuleFiring> ListRuleFirings { get; }
     DbSet<FileText> FileTexts { get; }
     DbSet<Space> Spaces { get; }
     DbSet<PersonalDrive> PersonalDrives { get; }

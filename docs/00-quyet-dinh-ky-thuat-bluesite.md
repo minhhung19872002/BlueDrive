@@ -178,3 +178,53 @@ Không dùng gói trả phí/"Pro" nào của TipTap.
 - **Thư viện ngoài**: HtmlSanitizer 11.0.74 (MIT), Markdig 1.6.0 (BSD-2), TipTap 3.x lõi (MIT), highlight.js 11 (BSD-3) — như mục 9.
 - **Hiệu năng quyền**: `SpaceState.LoadAsync` đọc trạng thái Space và khoá site trong **một** truy vấn (mỗi quyết định chưa có trong bộ đệm gọi nó).
 - **Hạ tầng phép thử**: HttpClient của integration test chờ tối đa 5 phút (dựng lại toàn bộ mô hình quyền đã sát 100 s mặc định ngay ở bản trước BlueSite; tối ưu bộ chiếu toàn phần để ở Phase 12 — hiệu năng). Token admin dùng chung trong integration test được đăng nhập lại sau 10 phút (token sống 15 phút, cả bộ chạy lâu hơn).
+
+## 14. Quyết định Phase 3 (danh sách, bộ máy cột dùng chung)
+
+- **Lưu trữ** (theo Z2, Z3): `lists.lists`, `lists.list_items` (`values` jsonb theo mã cột, `published_values` cho phê duyệt, `number` = ID của
+  SharePoint, không dùng lại), `list_item_versions`, `attachments`, `rules`, `forms`, `rule_firings`. Cột và dạng xem nằm ở `library_columns` /
+  `library_views` (`owner_kind = list`, `library_id` = id danh sách); migration chỉ **thêm** cột, giá trị mặc định cho dòng thư viện cũ là
+  `owner_kind = library`, `kind = list`, `lookup_delete = restrict`. Luật kiểm giá trị dùng chung `ColumnValues.Normalize` (thêm nhánh Tiền tệ,
+  Đánh giá, Ảnh, Tra cứu, Thuật ngữ, nhiều giá trị) — phép thử thư viện cũ chạy nguyên.
+- **Một lối ghi**: `ListItemStore` cho tạo, sửa, sửa hàng loạt (≤ 500, tất cả hoặc không), nhập, xoá, khôi phục, khôi phục phiên bản và biểu mẫu
+  chia sẻ. Mỗi mục là nút `list_item` của cây quyền dưới nút `list` (cha là gốc Space của site). Duy nhất: khoá tư vấn theo (danh sách, cột)
+  trong giao dịch + so sánh không phân biệt hoa thường; cột duy nhất luôn được đánh chỉ mục (như SharePoint).
+- **Công thức**: bộ máy tự viết (`Features/Lists/Formulas`, hàm ở `bluesite-ham-cong-thuc.md`); cột tính toán tính khi lưu mục theo thứ tự phụ
+  thuộc (chặn vòng), đổi công thức thì tính lại mọi mục theo trang 500; kiểm hợp lệ cột chạy khi giá trị cột đổi, kiểm hợp lệ mục mỗi lần lưu.
+  Ngày lưu UTC, công thức thấy giờ địa phương của site.
+- **Truy vấn dạng xem** (`ListQuery`, SQL tham số hoá; mã cột phải khớp `^[a-z0-9_]{1,64}$` trước khi vào câu SQL):
+  - chỉ mục biểu thức riêng phần `((values->>'k')[::numeric] NULLS FIRST, id) WHERE list_id = … AND deleted_at IS NULL` (mảng: GIN), tối đa 20 cột/danh sách;
+  - thứ tự: ô trống **đầu** khi tăng, **cuối** khi giảm (như SharePoint), `id` cùng chiều — đúng thứ tự của chỉ mục đọc xuôi/ngược;
+  - con trỏ keyset so sánh theo hàng `(expr, id) > (v, id)` chia đoạn rỗng/không rỗng (không dùng `OR`); OFFSET chỉ cho dạng xem nhóm;
+  - cắt quyền: khi phạm vi ACL của danh sách thấy được, chỉ loại các mục có ACL riêng mà người xem không thấy (anti-join trên chỉ mục riêng phần
+    `securables(parent_id) WHERE has_unique_acl`); nếu không (quyền chỉ cấp trên riêng danh sách) kiểm từng mục như `AccessFilter`;
+  - "chỉ đọc mục của mình", phê duyệt (người đọc thấy `published_values`), xoá mềm — cùng câu SQL;
+  - đếm tổng dừng ở 5.000 (`TotalIsLowerBound` → giao diện ghi "5.000+"); đếm nhóm đọc tối đa 100.000 mục (`GroupsAreLowerBounds`); trong nhóm
+    không sắp thì theo `id` (v7 = thứ tự tạo) để chỉ mục cột nhóm cho sẵn thứ tự.
+- **Số đo nghiệm thu** (`tests/load/bluesite/lists-1m-seed.sql` + `lists-1m-bench.py`, 30/30 lần, PostgreSQL 16 Docker trên máy dev đang chạy
+  các stack khác, đo ở máy khách HTTP gồm API + bộ quyền + SQL; 1.000.000 mục, 1 % có ACL riêng bị ẩn), ngày 30/11/2026:
+
+  | Kịch bản (100 dòng) | p50 ms | p95 ms |
+  |---|---|---|
+  | dạng xem mặc định | 119 | 228 |
+  | `status = Active`, sắp `due` giảm | 91 | 172 |
+  | `priority > 90`, sắp `priority` | 79 | 112 |
+  | `due` trong tháng 11/2026, sắp `due` | 58 | 77 |
+  | trang 50 theo con trỏ (sắp `due` giảm) | 51 | 141 |
+  | đếm `status = Active` (tải song song, dừng ở 5.000) | 113 | 204 |
+  | nhóm theo `status` (đếm nhóm + 100 dòng đầu) | 98 | 122 |
+
+  Đạt mục tiêu đặc tả 8 (p95 < 400 ms). **Lưu ý**: lần đo này chạy trước bản sửa điều kiện `IS NOT TRUE` của phép cắt quyền (lỗi để lộ 1 % mục ACL riêng, đã có phép thử chặn); phải đo lại bằng `lists-1m-bench.py` (kịch bản cuối kiểm 0 dòng bị lộ) — việc của Phase 12 nếu chưa làm trước đó. Lần đo trước khi sửa: trang 50 bằng con trỏ có `OR` p95 2,7 s; đếm nhóm với `EXISTS … OR` 26 s.
+- **Quy tắc**: chạy sau khi lưu (thông báo trong ứng dụng; email qua `IEmailSender`, lỗi máy thư không làm hỏng thao tác); người nhận chỉ được báo
+  khi mở được mục; "đặt giá trị" chạy trước khi lưu trong cùng phiên bản và không kích hoạt quy tắc lần nữa; "tới ngày" là việc Worker mỗi giờ
+  (ngày của site tính theo múi giờ của site, `rule_firings` giữ một lần/mục/quy tắc/ngày); cảnh báo cá nhân chỉ người tạo thấy và sửa.
+- **Biểu mẫu**: thứ tự, nhóm, đầu/chân, công thức hiện/ẩn tính ở máy chủ (`form/evaluate`, cùng bộ máy với lúc lưu); cột bắt buộc không được ẩn
+  theo điều kiện. **Chia sẻ biểu mẫu**: mã ngẫu nhiên 24 byte trong cài đặt danh sách (chỉ người quản lý danh sách thấy); người có giấy phép
+  BlueSite trong tổ chức thêm mục qua liên kết mà không thấy danh sách; tắt là liên kết cũ hết dùng.
+- **Định dạng khai báo**: màu là tên trong bảng màu cố định, biểu tượng trong tập cố định; không nhận CSS/HTML người dùng gõ (khác JSON định dạng
+  cột của SharePoint — `Khác có chủ ý`).
+- **Nhập/xuất**: `.xlsx` (IExcelReader có sẵn) và CSV (RFC 4180, tự nhận dấu phân cách); đoán kiểu Có/Không, Số, Ngày, Liên kết, Lựa chọn (giá trị
+  lặp), Văn bản nhiều dòng; dòng lỗi bỏ qua và báo (100 lỗi đầu). Xuất theo đúng truy vấn của màn hình (bộ lọc, tìm, cắt quyền), trần
+  100.000 dòng ghi rõ trong tệp; CSV chặn chèn công thức (`'` trước `= + - @`).
+- **Đính kèm**: lưu qua `IFileContentService` (mã hoá lúc nghỉ như tài liệu), ≤ 250 MB (như SharePoint), chặn phần mở rộng thực thi và kiểm
+  chữ ký tệp; tải về cần quyền Tải xuống trên mục.

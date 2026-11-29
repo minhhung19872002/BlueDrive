@@ -2,7 +2,7 @@
 export interface Field {
   key: string
   label: string
-  kind: 'text' | 'textarea' | 'number' | 'switch' | 'select' | 'image' | 'file' | 'library' | 'tags' | 'list'
+  kind: 'text' | 'textarea' | 'number' | 'switch' | 'select' | 'image' | 'file' | 'library' | 'tags' | 'list' | 'siteList' | 'listView'
   options?: string[]
   min?: number
   max?: number

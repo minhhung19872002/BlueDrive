@@ -1,0 +1,421 @@
+using System.Net;
+using System.Net.Http.Headers;
+using System.Net.Http.Json;
+using System.Text;
+using System.Text.Json;
+using BlueDrive.Infrastructure.Persistence;
+using BlueDrive.IntegrationTests.Infrastructure;
+using FluentAssertions;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace BlueDrive.IntegrationTests;
+
+/// <summary>BlueSite Phase 3: lists on the shared column engine (spec 6.4; docs/doi-chieu-sharepoint.md S-401 …).</summary>
+[Collection(ApiCollection.Name)]
+public class ListTests(ApiFactory factory)
+{
+    private const string ReaderLevel = "0193f000-0000-7000-8000-000000000006";
+
+    private sealed record Ctx(HttpClient Owner, HttpClient Member, Guid MemberId, HttpClient Visitor, Guid VisitorId, Guid SiteId, Guid SpaceId);
+
+    private async Task<Ctx> SiteAsync()
+    {
+        await SiteTests.EnableSitesAsync(factory);
+        var (owner, _, _) = await factory.CreateUserClientAsync("bien_tap");
+        var (member, memberId, _) = await factory.CreateUserClientAsync("bien_tap");
+        var (visitor, visitorId, _) = await factory.CreateUserClientAsync("chi_xem");
+        var site = await SiteTests.CreateSiteAsync(owner, "Danh sách thử");
+        var spaceId = site.GetProperty("spaceId").GetGuid();
+        (await owner.PostAsJsonAsync($"/api/v1/workspaces/{spaceId}/members", new { userIds = new[] { memberId }, role = "editor" })).IsSuccessStatusCode.Should().BeTrue();
+        (await owner.PostAsJsonAsync($"/api/v1/items/{spaceId}/permissions",
+            new { targets = new[] { new { kind = "user", id = visitorId } }, levelId = ReaderLevel, notify = false })).IsSuccessStatusCode.Should().BeTrue();
+        return new Ctx(owner, member, memberId, visitor, visitorId, site.GetProperty("id").GetGuid(), spaceId);
+    }
+
+    private static async Task<Guid> CreateListAsync(HttpClient c, Guid siteId, string title, string template = "custom")
+    {
+        var r = await c.PostAsJsonAsync($"/api/v1/sites/{siteId}/lists", new { title, template });
+        r.StatusCode.Should().Be(HttpStatusCode.OK, await r.Content.ReadAsStringAsync());
+        return (await r.ReadJsonAsync()).GetProperty("id").GetGuid();
+    }
+
+    private static async Task<Guid> AddColumnAsync(HttpClient c, Guid listId, object body)
+    {
+        var r = await c.PostAsJsonAsync($"/api/v1/lists/{listId}/columns", body);
+        r.StatusCode.Should().Be(HttpStatusCode.OK, await r.Content.ReadAsStringAsync());
+        return (await r.ReadJsonAsync()).GetProperty("id").GetGuid();
+    }
+
+    private static async Task<JsonElement> AddItemAsync(HttpClient c, Guid listId, object values)
+    {
+        var r = await c.PostAsJsonAsync($"/api/v1/lists/{listId}/items", new { values });
+        r.StatusCode.Should().Be(HttpStatusCode.OK, await r.Content.ReadAsStringAsync());
+        return await r.ReadJsonAsync();
+    }
+
+    private static async Task<JsonElement> QueryAsync(HttpClient c, Guid listId, object? body = null)
+    {
+        var r = await c.PostAsJsonAsync($"/api/v1/lists/{listId}/items/query", body ?? new { });
+        r.StatusCode.Should().Be(HttpStatusCode.OK, await r.Content.ReadAsStringAsync());
+        return await r.ReadJsonAsync();
+    }
+
+    private static IEnumerable<string?> Titles(JsonElement page) => page.GetProperty("items").EnumerateArray().Select(i => i.GetProperty("values").TryGetProperty("title", out var t) ? t.GetString() : null);
+
+    [Fact]
+    public async Task A_list_from_a_template_has_its_columns_views_and_indexes_and_items_follow_the_column_rules()
+    {
+        var c = await SiteAsync();
+        var listId = await CreateListAsync(c.Owner, c.SiteId, "Vấn đề", "issues");
+        var columns = (await (await c.Owner.GetAsync($"/api/v1/lists/{listId}/columns")).ReadJsonAsync()).EnumerateArray().ToList();
+        columns.Select(x => x.GetProperty("key").GetString()).Should().Contain(["title", "status", "priority", "assigned_to", "due", "days_allowed"]);
+        var views = (await (await c.Owner.GetAsync($"/api/v1/lists/{listId}/views")).ReadJsonAsync()).EnumerateArray().ToList();
+        views.Should().Contain(v => v.GetProperty("kind").GetString() == "board" && v.GetProperty("boardColumn").GetString() == "status");
+        // "Đánh chỉ mục" makes a real expression index (decision Z3).
+        using (var scope = factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            var indexes = await db.Database.SqlQuery<string>($"SELECT indexname AS \"Value\" FROM pg_indexes WHERE schemaname = 'lists' AND indexdef LIKE {"%" + listId + "%"}").ToListAsync();
+            indexes.Should().HaveCount(3, "status, assigned_to and due are indexed in the issue tracker template");
+        }
+
+        var item = await AddItemAsync(c.Member, listId, new { title = "Máy in hỏng", status = "New", priority = "High", due = "2026-12-05T00:00:00Z" });
+        item.GetProperty("values").GetProperty("days_allowed").ValueKind.Should().Be(JsonValueKind.Number, "the calculated column is computed on save");
+        // Required, choices and types are the shared column rules (ColumnValues.Normalize).
+        (await c.Member.PostAsJsonAsync($"/api/v1/lists/{listId}/items", new { values = new { status = "New" } })).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        var bad = await c.Member.PostAsJsonAsync($"/api/v1/lists/{listId}/items", new { values = new { title = "X", status = "Maybe" } });
+        bad.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await bad.Content.ReadAsStringAsync()).Should().Contain("lựa chọn");
+        (await c.Member.PostAsJsonAsync($"/api/v1/lists/{listId}/items", new { values = new { title = "X", status = "New", days_allowed = 3 } })).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        // Readers read but do not add.
+        (await c.Visitor.PostAsJsonAsync($"/api/v1/lists/{listId}/items", new { values = new { title = "X", status = "New" } })).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        Titles(await QueryAsync(c.Visitor, listId)).Should().Contain("Máy in hỏng");
+        (await (await c.Owner.GetAsync($"/api/v1/lists/{listId}")).ReadJsonAsync()).GetProperty("itemCount").GetInt32().Should().Be(1);
+    }
+
+    [Fact]
+    public async Task Formulas_validation_and_uniqueness_are_checked_on_the_server()
+    {
+        var c = await SiteAsync();
+        var listId = await CreateListAsync(c.Owner, c.SiteId, "Đơn hàng");
+        await AddColumnAsync(c.Owner, listId, new { name = "Code", type = "text", unique = true });
+        await AddColumnAsync(c.Owner, listId, new { name = "Qty", type = "number", formula = "=[Qty]>0", validationMessage = "Số lượng phải lớn hơn 0" });
+        await AddColumnAsync(c.Owner, listId, new { name = "Price", type = "currency", currency = "VND" });
+        await AddColumnAsync(c.Owner, listId, new { name = "Total", type = "calculated", formula = "=[Qty]*[Price]", resultType = "currency" });
+        await AddColumnAsync(c.Owner, listId, new { name = "Label", type = "calculated", formula = "=UPPER([Code])&\"-\"&TEXT([Total],\"#,##0\")", resultType = "text" });
+        // Calculated columns cannot use volatile values; cycles and unknown columns are refused.
+        (await c.Owner.PostAsJsonAsync($"/api/v1/lists/{listId}/columns", new { name = "Bad", type = "calculated", formula = "=TODAY()", resultType = "datetime" })).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await c.Owner.PostAsJsonAsync($"/api/v1/lists/{listId}/columns", new { name = "Bad", type = "calculated", formula = "=[Nope]+1", resultType = "number" })).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        // Item validation across columns.
+        var list = await (await c.Owner.GetAsync($"/api/v1/lists/{listId}")).ReadJsonAsync();
+        (await c.Owner.PutAsJsonAsync($"/api/v1/lists/{listId}", new
+        {
+            title = "Đơn hàng", description = (string?)null,
+            settings = new { versioning = true, versionLimit = 50, attachments = true, comments = true, itemRead = "all", itemEdit = "all", validation = "=[Price]<=1000000", validationMessage = "Giá tối đa 1 triệu" },
+        })).StatusCode.Should().Be(HttpStatusCode.NoContent);
+        _ = list;
+
+        var a = await AddItemAsync(c.Member, listId, new { title = "A", code = "ab1", qty = 2, price = 1500 });
+        a.GetProperty("values").GetProperty("total").GetDecimal().Should().Be(3000);
+        a.GetProperty("values").GetProperty("label").GetString().Should().Be("AB1-3,000");
+        var dup = await c.Member.PostAsJsonAsync($"/api/v1/lists/{listId}/items", new { values = new { title = "B", code = "AB1", qty = 1, price = 1 } });
+        dup.StatusCode.Should().Be(HttpStatusCode.Conflict, "uniqueness ignores case like SharePoint");
+        var zero = await c.Member.PostAsJsonAsync($"/api/v1/lists/{listId}/items", new { values = new { title = "C", code = "c1", qty = 0, price = 1 } });
+        (await zero.Content.ReadAsStringAsync()).Should().Contain("Số lượng phải lớn hơn 0");
+        var expensive = await c.Member.PostAsJsonAsync($"/api/v1/lists/{listId}/items", new { values = new { title = "D", code = "d1", qty = 1, price = 2000000 } });
+        (await expensive.Content.ReadAsStringAsync()).Should().Contain("Giá tối đa 1 triệu");
+
+        // Changing a formula recomputes every item.
+        var totalId = (await (await c.Owner.GetAsync($"/api/v1/lists/{listId}/columns")).ReadJsonAsync()).EnumerateArray().First(x => x.GetProperty("key").GetString() == "total").GetProperty("id").GetGuid();
+        (await c.Owner.PutAsJsonAsync($"/api/v1/lists/{listId}/columns/{totalId}", new { name = "Total", type = "calculated", formula = "=[Qty]*[Price]*2", resultType = "currency" }))
+            .IsSuccessStatusCode.Should().BeTrue();
+        var page = await QueryAsync(c.Member, listId);
+        page.GetProperty("items")[0].GetProperty("values").GetProperty("total").GetDecimal().Should().Be(6000);
+        // A column used by a formula cannot be deleted.
+        var qtyId = (await (await c.Owner.GetAsync($"/api/v1/lists/{listId}/columns")).ReadJsonAsync()).EnumerateArray().First(x => x.GetProperty("key").GetString() == "qty").GetProperty("id").GetGuid();
+        (await c.Owner.DeleteAsync($"/api/v1/lists/{listId}/columns/{qtyId}")).StatusCode.Should().Be(HttpStatusCode.Conflict);
+    }
+
+    [Fact]
+    public async Task Views_filter_sort_group_total_and_page_with_a_cursor()
+    {
+        var c = await SiteAsync();
+        var listId = await CreateListAsync(c.Owner, c.SiteId, "Công việc");
+        await AddColumnAsync(c.Owner, listId, new { name = "Status", type = "choice", choices = new[] { "Open", "Done" }, isIndexed = true });
+        await AddColumnAsync(c.Owner, listId, new { name = "Points", type = "number", isIndexed = true });
+        for (var i = 1; i <= 9; i++) await AddItemAsync(c.Member, listId, new { title = $"Việc {i}", status = i % 3 == 0 ? "Done" : "Open", points = i });
+
+        // Keyset paging over a sort: every item once, in order.
+        var seen = new List<string?>();
+        string? cursor = null;
+        do
+        {
+            var page = await QueryAsync(c.Visitor, listId, new { sortBy = "points", sortDescending = true, pageSize = 4, cursor });
+            page.GetProperty("total").GetInt64().Should().Be(9);
+            seen.AddRange(Titles(page));
+            cursor = page.GetProperty("nextCursor").GetString();
+        } while (cursor is not null);
+        seen.Should().Equal(Enumerable.Range(1, 9).Reverse().Select(i => $"Việc {i}"));
+
+        var filtered = await QueryAsync(c.Visitor, listId, new { filters = new object[] { new { column = "status", op = "eq", value = "Done" }, new { column = "points", op = "gt", value = 3 } } });
+        Titles(filtered).Should().BeEquivalentTo(["Việc 6", "Việc 9"]);
+        Titles(await QueryAsync(c.Visitor, listId, new { search = "viec 7" })).Should().Equal("Việc 7");
+        Titles(await QueryAsync(c.Visitor, listId, new { filters = new object[] { new { column = "status", op = "in", value = new[] { "Done" } } } })).Should().HaveCount(3);
+
+        // A view with grouping and totals (count per group over every matching item, not the page).
+        var viewResponse = await c.Owner.PostAsJsonAsync($"/api/v1/lists/{listId}/views", new
+        {
+            name = "Theo trạng thái", kind = "list", personal = false, isDefault = false, columns = new[] { "title", "status", "points" }, groupBy = "status",
+            totals = new Dictionary<string, string> { ["points"] = "sum", ["title"] = "count" },
+        });
+        viewResponse.StatusCode.Should().Be(HttpStatusCode.OK, await viewResponse.Content.ReadAsStringAsync());
+        var viewId = (await viewResponse.ReadJsonAsync()).GetProperty("id").GetGuid();
+        var grouped = await QueryAsync(c.Visitor, listId, new { viewId, pageSize = 2 });
+        grouped.GetProperty("groups").EnumerateArray().Select(g => (g.GetProperty("value").GetString(), g.GetProperty("count").GetInt32())).Should().BeEquivalentTo([("Done", 3), ("Open", 6)]);
+        grouped.GetProperty("totals").GetProperty("points").GetDecimal().Should().Be(45);
+        grouped.GetProperty("totals").GetProperty("title").GetDecimal().Should().Be(9);
+        // Readers make personal views only; public views are for who manages the list.
+        (await c.Visitor.PostAsJsonAsync($"/api/v1/lists/{listId}/views", new { name = "Của tôi", kind = "list", personal = false, isDefault = false, columns = new[] { "title" } }))
+            .StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        (await c.Visitor.PostAsJsonAsync($"/api/v1/lists/{listId}/views", new { name = "Của tôi", kind = "list", personal = true, isDefault = false, columns = new[] { "title" } }))
+            .StatusCode.Should().Be(HttpStatusCode.OK);
+        (await c.Owner.PostAsJsonAsync($"/api/v1/lists/{listId}/views", new { name = "Bảng", kind = "board", personal = false, isDefault = false, columns = new[] { "title" }, boardColumn = "points" }))
+            .StatusCode.Should().Be(HttpStatusCode.BadRequest, "a board splits by a choice column");
+    }
+
+    [Fact]
+    public async Task Item_permissions_and_own_items_settings_trim_views_in_SQL()
+    {
+        var c = await SiteAsync();
+        var listId = await CreateListAsync(c.Owner, c.SiteId, "Hồ sơ");
+        var secret = await AddItemAsync(c.Owner, listId, new { title = "Bí mật" });
+        await AddItemAsync(c.Owner, listId, new { title = "Công khai" });
+        var secretId = secret.GetProperty("id").GetGuid();
+        // Stop inheriting without copying: only who manages it keeps access (S-409 item-level permissions).
+        (await c.Owner.PostAsync($"/api/v1/items/{secretId}/inheritance?copy=false", null)).IsSuccessStatusCode.Should().BeTrue();
+        var page = await QueryAsync(c.Visitor, listId);
+        Titles(page).Should().Equal("Công khai");
+        page.GetProperty("total").GetInt64().Should().Be(1, "the count is over the trimmed set");
+        (await c.Visitor.GetAsync($"/api/v1/list-items/{secretId}")).StatusCode.Should().Be(HttpStatusCode.NotFound);
+        Titles(await QueryAsync(c.Owner, listId)).Should().HaveCount(2);
+
+        // "Người dùng chỉ đọc mục của mình": for people without "Quản lý danh sách" (SharePoint's Edit level has it, so members see all).
+        var (contributor, contributorId, _) = await factory.CreateUserClientAsync("bien_tap");
+        (await c.Owner.PostAsJsonAsync($"/api/v1/items/{c.SpaceId}/permissions",
+            new { targets = new[] { new { kind = "user", id = contributorId } }, levelId = "0193f000-0000-7000-8000-000000000004", notify = false })).IsSuccessStatusCode.Should().BeTrue();
+        var other = await CreateListAsync(c.Owner, c.SiteId, "Phiếu");
+        await AddItemAsync(c.Owner, other, new { title = "Của chủ" });
+        var mine = (await AddItemAsync(contributor, other, new { title = "Của người đóng góp" })).GetProperty("id").GetGuid();
+        (await c.Owner.PutAsJsonAsync($"/api/v1/lists/{other}", new
+        {
+            title = "Phiếu", description = (string?)null, settings = new { versioning = true, versionLimit = 50, attachments = true, comments = true, itemRead = "own", itemEdit = "own" },
+        })).StatusCode.Should().Be(HttpStatusCode.NoContent);
+        Titles(await QueryAsync(contributor, other)).Should().Equal("Của người đóng góp");
+        Titles(await QueryAsync(c.Member, other)).Should().HaveCount(2, "who manages the list sees every item");
+        var ownersItem = (await QueryAsync(c.Owner, other)).GetProperty("items").EnumerateArray().First(i => i.GetProperty("id").GetGuid() != mine).GetProperty("id").GetGuid();
+        (await contributor.GetAsync($"/api/v1/list-items/{ownersItem}")).StatusCode.Should().Be(HttpStatusCode.NotFound);
+        (await contributor.PatchAsJsonAsync($"/api/v1/list-items/{mine}", new { values = new { title = "Đã sửa" } })).IsSuccessStatusCode.Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task Content_approval_hides_pending_items_and_keeps_the_approved_values_for_readers()
+    {
+        var c = await SiteAsync();
+        var listId = await CreateListAsync(c.Owner, c.SiteId, "Tin nội bộ");
+        (await c.Owner.PutAsJsonAsync($"/api/v1/lists/{listId}", new
+        {
+            title = "Tin nội bộ", description = (string?)null, settings = new { versioning = true, versionLimit = 50, attachments = true, contentApproval = true, comments = true, itemRead = "all", itemEdit = "all" },
+        })).StatusCode.Should().Be(HttpStatusCode.NoContent);
+        var item = await AddItemAsync(c.Member, listId, new { title = "Bản một" });
+        item.GetProperty("approvalStatus").GetString().Should().Be("pending");
+        var id = item.GetProperty("id").GetGuid();
+        Titles(await QueryAsync(c.Visitor, listId)).Should().BeEmpty();
+        (await c.Visitor.GetAsync($"/api/v1/list-items/{id}")).StatusCode.Should().Be(HttpStatusCode.NotFound);
+        (await c.Member.PostAsJsonAsync($"/api/v1/list-items/{id}/decision", new { approve = true })).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+
+        var (approver, approverId, _) = await factory.CreateUserClientAsync("phe_duyet");
+        (await c.Owner.PostAsJsonAsync($"/api/v1/workspaces/{c.SpaceId}/members", new { userIds = new[] { approverId }, role = "approver" })).IsSuccessStatusCode.Should().BeTrue();
+        (await approver.PostAsJsonAsync($"/api/v1/list-items/{id}/decision", new { approve = true, comment = "OK" })).StatusCode.Should().Be(HttpStatusCode.NoContent);
+        Titles(await QueryAsync(c.Visitor, listId)).Should().Equal("Bản một");
+
+        (await c.Member.PatchAsJsonAsync($"/api/v1/list-items/{id}", new { values = new { title = "Bản hai" } })).IsSuccessStatusCode.Should().BeTrue();
+        Titles(await QueryAsync(c.Visitor, listId)).Should().Equal("Bản một");
+        Titles(await QueryAsync(c.Member, listId)).Should().Equal("Bản hai");
+    }
+
+    [Fact]
+    public async Task Lookups_resolve_titles_and_protect_or_cascade_on_delete()
+    {
+        var c = await SiteAsync();
+        var customers = await CreateListAsync(c.Owner, c.SiteId, "Khách hàng");
+        await AddColumnAsync(c.Owner, customers, new { name = "City", type = "text" });
+        var acme = (await AddItemAsync(c.Owner, customers, new { title = "ACME", city = "Hà Nội" })).GetProperty("id").GetGuid();
+        var orders = await CreateListAsync(c.Owner, c.SiteId, "Đơn");
+        var lookupId = await AddColumnAsync(c.Owner, orders, new { name = "Customer", type = "lookup", lookupListId = customers, lookupExtra = new[] { "city" }, lookupDelete = "restrict" });
+        var order = await AddItemAsync(c.Owner, orders, new { title = "Đơn 1", customer = acme.ToString() });
+        order.GetProperty("values").GetProperty("customer").GetString().Should().Be(acme.ToString());
+        var page = await QueryAsync(c.Visitor, orders);
+        page.GetProperty("lookups").GetProperty(acme.ToString()).GetProperty("title").GetString().Should().Be("ACME");
+        page.GetProperty("lookups").GetProperty(acme.ToString()).GetProperty("city").GetString().Should().Be("Hà Nội");
+        (await c.Owner.PostAsJsonAsync($"/api/v1/lists/{orders}/items", new { values = new { title = "X", customer = Guid.NewGuid().ToString() } })).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        var options = await (await c.Owner.GetAsync($"/api/v1/lists/{orders}/columns/customer/lookup?query=acm")).ReadJsonAsync();
+        options.EnumerateArray().Single().GetProperty("title").GetString().Should().Be("ACME");
+
+        (await c.Owner.PostAsJsonAsync($"/api/v1/lists/{customers}/items/delete", new { ids = new[] { acme } })).StatusCode.Should().Be(HttpStatusCode.Conflict);
+        (await c.Owner.DeleteAsync($"/api/v1/lists/{customers}")).StatusCode.Should().Be(HttpStatusCode.Conflict);
+        (await c.Owner.PutAsJsonAsync($"/api/v1/lists/{orders}/columns/{lookupId}", new { name = "Customer", type = "lookup", lookupListId = customers, lookupDelete = "cascade" }))
+            .IsSuccessStatusCode.Should().BeTrue();
+        (await c.Owner.PostAsJsonAsync($"/api/v1/lists/{customers}/items/delete", new { ids = new[] { acme } })).IsSuccessStatusCode.Should().BeTrue();
+        Titles(await QueryAsync(c.Owner, orders)).Should().BeEmpty("the order went with its customer");
+        // Both are in their list's recycle bin and come back.
+        (await (await c.Owner.GetAsync($"/api/v1/lists/{orders}/items/deleted")).ReadJsonAsync()).EnumerateArray().Should().ContainSingle();
+        (await c.Owner.PostAsJsonAsync($"/api/v1/lists/{customers}/items/restore", new { ids = new[] { acme } })).IsSuccessStatusCode.Should().BeTrue();
+        (await (await c.Owner.GetAsync($"/api/v1/lists/{customers}")).ReadJsonAsync()).GetProperty("itemCount").GetInt32().Should().Be(1);
+    }
+
+    [Fact]
+    public async Task Versions_bulk_edit_attachments_and_comments()
+    {
+        var c = await SiteAsync();
+        var listId = await CreateListAsync(c.Owner, c.SiteId, "Tài sản");
+        await AddColumnAsync(c.Owner, listId, new { name = "Owner", type = "person" });
+        var a = (await AddItemAsync(c.Member, listId, new { title = "Laptop" })).GetProperty("id").GetGuid();
+        var b = (await AddItemAsync(c.Member, listId, new { title = "Màn hình" })).GetProperty("id").GetGuid();
+        (await c.Member.PatchAsJsonAsync($"/api/v1/list-items/{a}", new { values = new { title = "Laptop 14\"" } })).IsSuccessStatusCode.Should().BeTrue();
+        var versions = (await (await c.Member.GetAsync($"/api/v1/list-items/{a}/versions")).ReadJsonAsync()).EnumerateArray().ToList();
+        versions.Select(v => v.GetProperty("label").GetString()).Should().Equal("2.0", "1.0");
+        (await c.Member.PostAsync($"/api/v1/list-items/{a}/versions/{versions[1].GetProperty("id").GetGuid()}/restore", null)).StatusCode.Should().Be(HttpStatusCode.NoContent);
+        var restored = await (await c.Member.GetAsync($"/api/v1/list-items/{a}")).ReadJsonAsync();
+        restored.GetProperty("items")[0].GetProperty("values").GetProperty("title").GetString().Should().Be("Laptop");
+        restored.GetProperty("items")[0].GetProperty("version").GetInt32().Should().Be(3);
+
+        // Grid paste: all or nothing, the error names the item.
+        var bad = await c.Member.PatchAsJsonAsync($"/api/v1/lists/{listId}/items", new
+        {
+            items = new object[] { new { id = a, values = new { owner = c.MemberId.ToString() } }, new { id = b, values = new { owner = "not-a-person" } } },
+        });
+        bad.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await bad.Content.ReadAsStringAsync()).Should().Contain("#2");
+        var page = await QueryAsync(c.Member, listId);
+        page.GetProperty("items").EnumerateArray().Select(i => i.GetProperty("values").TryGetProperty("owner", out var o)).Should().OnlyContain(has => !has, "nothing of the failed batch was saved");
+        (await c.Member.PatchAsJsonAsync($"/api/v1/lists/{listId}/items", new
+        {
+            items = new object[] { new { id = a, values = new { owner = c.MemberId.ToString() } }, new { id = b, values = new { owner = c.MemberId.ToString() } } },
+        })).IsSuccessStatusCode.Should().BeTrue();
+        var withPeople = await QueryAsync(c.Visitor, listId);
+        withPeople.GetProperty("people").GetProperty(c.MemberId.ToString()).GetString().Should().NotBeNullOrEmpty();
+
+        using var form = new MultipartFormDataContent();
+        var file = new ByteArrayContent(Encoding.UTF8.GetBytes("serial: 123"));
+        file.Headers.ContentType = new MediaTypeHeaderValue("text/plain");
+        form.Add(file, "file", "serial.txt");
+        var att = await (await c.Member.PostAsync($"/api/v1/list-items/{a}/attachments", form)).ReadJsonAsync();
+        var download = await c.Visitor.GetAsync($"/api/v1/list-items/{a}/attachments/{att.GetProperty("id").GetGuid()}");
+        (await download.Content.ReadAsStringAsync()).Should().Be("serial: 123");
+        using var exe = new MultipartFormDataContent { { new ByteArrayContent([0x4D, 0x5A, 0, 0]), "file", "tool.exe" } };
+        (await c.Member.PostAsync($"/api/v1/list-items/{a}/attachments", exe)).StatusCode.Should().Be(HttpStatusCode.UnsupportedMediaType);
+
+        (await c.Visitor.PostAsJsonAsync($"/api/v1/list-items/{a}/comments", new { content = "Xem" })).StatusCode.Should().Be(HttpStatusCode.Forbidden, "\"Chỉ xem\" does not comment");
+        (await c.Member.PostAsJsonAsync($"/api/v1/list-items/{a}/comments", new { content = "Đã kiểm tra @người xem", mentions = new[] { c.VisitorId } })).IsSuccessStatusCode.Should().BeTrue();
+        (await (await c.Visitor.GetAsync($"/api/v1/list-items/{a}/comments")).ReadJsonAsync()).EnumerateArray().Should().ContainSingle();
+        using (var scope = factory.Services.CreateScope())
+            (await scope.ServiceProvider.GetRequiredService<AppDbContext>().Notifications.CountAsync(n => n.UserId == c.VisitorId && n.Type == "mention")).Should().Be(1);
+    }
+
+    [Fact]
+    public async Task Rules_notify_only_people_who_can_see_the_item_and_set_values()
+    {
+        var c = await SiteAsync();
+        var listId = await CreateListAsync(c.Owner, c.SiteId, "Yêu cầu");
+        await AddColumnAsync(c.Owner, listId, new { name = "Status", type = "choice", choices = new[] { "New", "Approved" } });
+        await AddColumnAsync(c.Owner, listId, new { name = "Reviewed", type = "boolean" });
+        var (outsider, outsiderId, _) = await factory.CreateUserClientAsync("bien_tap");
+        (await c.Owner.PostAsJsonAsync($"/api/v1/lists/{listId}/rules", new
+        {
+            name = "Báo khi duyệt", trigger = "column_changed", condition = new { column = "status", equals = "Approved" }, action = "notify",
+            recipients = new { userIds = new[] { c.VisitorId, outsiderId } },
+        })).IsSuccessStatusCode.Should().BeTrue();
+        (await c.Owner.PostAsJsonAsync($"/api/v1/lists/{listId}/rules", new
+        {
+            trigger = "column_changed", condition = new { column = "status", equals = "Approved" }, action = "set_value", recipients = new { column = "reviewed", value = true },
+        })).IsSuccessStatusCode.Should().BeTrue();
+        // A personal alert: any change by others.
+        (await c.Member.PostAsJsonAsync($"/api/v1/lists/{listId}/rules", new { trigger = "item_created", condition = new { }, action = "notify", recipients = new { }, personal = true }))
+            .IsSuccessStatusCode.Should().BeTrue();
+        (await c.Visitor.PostAsJsonAsync($"/api/v1/lists/{listId}/rules", new { trigger = "item_created", condition = new { }, action = "notify", recipients = new { userIds = new[] { outsiderId } } }))
+            .StatusCode.Should().Be(HttpStatusCode.Forbidden);
+
+        var item = await AddItemAsync(c.Owner, listId, new { title = "Mua ghế", status = "New" });
+        var id = item.GetProperty("id").GetGuid();
+        var updated = await (await c.Owner.PatchAsJsonAsync($"/api/v1/list-items/{id}", new { values = new { status = "Approved" } })).ReadJsonAsync();
+        updated.GetProperty("values").GetProperty("reviewed").GetBoolean().Should().BeTrue();
+
+        using var scope = factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        (await db.Notifications.CountAsync(n => n.UserId == c.VisitorId && n.Type == "list_rule")).Should().Be(1);
+        (await db.Notifications.CountAsync(n => n.UserId == outsiderId && n.Type == "list_rule")).Should().Be(0, "the outsider cannot open the list");
+        (await db.Notifications.CountAsync(n => n.UserId == c.MemberId && n.Type == "list_rule")).Should().Be(1, "the member's alert on new items");
+        _ = outsider;
+    }
+
+    [Fact]
+    public async Task A_list_is_created_from_a_CSV_file_and_exported_with_the_view_filters()
+    {
+        var c = await SiteAsync();
+        var csv = "Tên;Ngày;Số tiền;Đã trả;Loại\n" + string.Join("\n", Enumerable.Range(1, 12).Select(i => $"Hoá đơn {i};{i:00}/11/2026;{i * 1000};{(i % 2 == 0 ? "có" : "không")};{(i % 3 == 0 ? "A" : "B")}"));
+        using var preview = new MultipartFormDataContent { { new ByteArrayContent(Encoding.UTF8.GetBytes(csv)), "file", "hoa-don.csv" } };
+        var guess = await (await c.Owner.PostAsync($"/api/v1/sites/{c.SiteId}/lists/import/preview", preview)).ReadJsonAsync();
+        guess.GetProperty("rowCount").GetInt32().Should().Be(12);
+        guess.GetProperty("columns").EnumerateArray().Select(x => x.GetProperty("type").GetString()).Should().Equal("text", "date_time", "number", "boolean", "choice");
+
+        using var create = new MultipartFormDataContent
+        {
+            { new ByteArrayContent(Encoding.UTF8.GetBytes(csv)), "file", "hoa-don.csv" },
+            { new StringContent("Hoá đơn"), "title" },
+            { new StringContent(JsonSerializer.Serialize(guess.GetProperty("columns").EnumerateArray().Select(x => new
+                { header = x.GetProperty("header").GetString(), name = x.GetProperty("header").GetString(), type = x.GetProperty("type").GetString(), isTitle = x.GetProperty("header").GetString() == "Tên" }))), "columns" },
+        };
+        var result = await (await c.Owner.PostAsync($"/api/v1/sites/{c.SiteId}/lists/import", create)).ReadJsonAsync();
+        result.GetProperty("imported").GetInt32().Should().Be(12);
+        result.GetProperty("errors").GetArrayLength().Should().Be(0);
+        var listId = result.GetProperty("listId").GetGuid();
+        var columns = (await (await c.Owner.GetAsync($"/api/v1/lists/{listId}/columns")).ReadJsonAsync()).EnumerateArray().ToDictionary(x => x.GetProperty("name").GetString()!, x => x.GetProperty("key").GetString()!);
+
+        var export = await c.Owner.PostAsJsonAsync($"/api/v1/lists/{listId}/export", new { format = "csv", filters = new object[] { new { column = columns["Loại"], op = "eq", value = "A" } } });
+        export.StatusCode.Should().Be(HttpStatusCode.OK);
+        var text = await export.Content.ReadAsStringAsync();
+        text.Split('\n', StringSplitOptions.RemoveEmptyEntries).Should().HaveCount(5, "the header and the 4 items of type A");
+        text.Should().Contain("Hoá đơn 3").And.NotContain("Hoá đơn 2,");
+
+        // Import more rows into the existing list; a bad row is reported, the others go in.
+        using var more = new MultipartFormDataContent
+        {
+            { new ByteArrayContent(Encoding.UTF8.GetBytes("Tên,Số tiền\nThêm 1,500\nThêm 2,abc")), "file", "them.csv" },
+            { new StringContent(JsonSerializer.Serialize(new Dictionary<string, string> { ["Tên"] = "title", ["Số tiền"] = columns["Số tiền"] })), "mapping" },
+        };
+        var appended = await (await c.Owner.PostAsync($"/api/v1/lists/{listId}/import", more)).ReadJsonAsync();
+        appended.GetProperty("imported").GetInt32().Should().Be(1);
+        appended.GetProperty("errors")[0].GetProperty("row").GetInt32().Should().Be(3);
+    }
+
+    [Fact]
+    public async Task A_shared_form_adds_items_without_giving_access_to_the_list()
+    {
+        var c = await SiteAsync();
+        var listId = await CreateListAsync(c.Owner, c.SiteId, "Góp ý");
+        await AddColumnAsync(c.Owner, listId, new { name = "Detail", type = "multiline_text", required = true });
+        var token = (await (await c.Owner.PostAsJsonAsync($"/api/v1/lists/{listId}/form-link", new { enabled = true })).ReadJsonAsync()).GetProperty("token").GetString()!;
+        var seen = (await (await c.Visitor.GetAsync($"/api/v1/lists/{listId}")).ReadJsonAsync()).GetProperty("settings");
+        (seen.TryGetProperty("formToken", out var hidden) && hidden.ValueKind == JsonValueKind.String).Should().BeFalse("the link is for who manages the list");
+        var (outsider, _, _) = await factory.CreateUserClientAsync("chi_xem");
+        (await outsider.GetAsync($"/api/v1/lists/{listId}")).StatusCode.Should().Be(HttpStatusCode.NotFound);
+        var form = await (await outsider.GetAsync($"/api/v1/list-forms/{token}")).ReadJsonAsync();
+        form.GetProperty("listTitle").GetString().Should().Be("Góp ý");
+        (await outsider.PostAsJsonAsync($"/api/v1/list-forms/{token}", new { values = new { title = "Ý kiến" } })).StatusCode.Should().Be(HttpStatusCode.BadRequest, "Detail is required");
+        (await outsider.PostAsJsonAsync($"/api/v1/list-forms/{token}", new { values = new { title = "Ý kiến", detail = "Thêm ghế" } })).IsSuccessStatusCode.Should().BeTrue();
+        Titles(await QueryAsync(c.Owner, listId)).Should().Equal("Ý kiến");
+        (await c.Owner.PostAsJsonAsync($"/api/v1/lists/{listId}/form-link", new { enabled = false })).IsSuccessStatusCode.Should().BeTrue();
+        (await outsider.GetAsync($"/api/v1/list-forms/{token}")).StatusCode.Should().Be(HttpStatusCode.NotFound);
+    }
+}

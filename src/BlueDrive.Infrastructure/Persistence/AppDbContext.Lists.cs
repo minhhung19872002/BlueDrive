@@ -1,0 +1,100 @@
+using BlueDrive.Domain.Entities;
+using Microsoft.EntityFrameworkCore;
+
+namespace BlueDrive.Infrastructure.Persistence;
+
+/// <summary>BlueSite lists (schema <c>lists</c>); columns and views live in library_columns / library_views (decision Z2).</summary>
+public partial class AppDbContext
+{
+    public DbSet<SiteList> Lists => Set<SiteList>();
+    public DbSet<ListItem> ListItems => Set<ListItem>();
+    public DbSet<ListItemVersion> ListItemVersions => Set<ListItemVersion>();
+    public DbSet<ListAttachment> ListAttachments => Set<ListAttachment>();
+    public DbSet<ListRule> ListRules => Set<ListRule>();
+    public DbSet<ListForm> ListForms => Set<ListForm>();
+    public DbSet<ListRuleFiring> ListRuleFirings => Set<ListRuleFiring>();
+
+    private void ConfigureLists(ModelBuilder b)
+    {
+        var npgsql = Database.IsNpgsql();
+        string? Schema(string name) => npgsql ? name : null;
+        string? Json() => npgsql ? "jsonb" : null;
+
+        b.Entity<SiteList>(e =>
+        {
+            e.ToTable("lists", Schema("lists"));
+            e.HasOne<Site>().WithMany().HasForeignKey(x => x.SiteId).OnDelete(DeleteBehavior.Cascade);
+            e.HasIndex(x => x.SiteId);
+            e.Property(x => x.Title).HasMaxLength(255);
+            e.Property(x => x.Description).HasMaxLength(2000);
+            e.Property(x => x.Settings).HasColumnType(Json());
+        });
+        b.Entity<ListItem>(e =>
+        {
+            e.ToTable("list_items", Schema("lists"));
+            e.HasOne<SiteList>().WithMany().HasForeignKey(x => x.ListId).OnDelete(DeleteBehavior.Cascade);
+            // Default order of a view without sort: newest last, keyset on (list_id, id). Indexed columns get partial expression indexes (Z3).
+            e.HasIndex(x => new { x.ListId, x.Id });
+            e.HasIndex(x => new { x.ListId, x.ApprovalStatus });
+            e.HasIndex(x => new { x.ListId, x.Number }).IsUnique();
+            e.Property(x => x.Values).HasColumnType(Json());
+            e.Property(x => x.PublishedValues).HasColumnType(Json());
+        });
+        b.Entity<ListItemVersion>(e =>
+        {
+            e.ToTable("list_item_versions", Schema("lists"));
+            e.HasOne<ListItem>().WithMany().HasForeignKey(x => x.ItemId).OnDelete(DeleteBehavior.Cascade);
+            e.HasIndex(x => new { x.ItemId, x.Major, x.Minor }).IsUnique();
+            e.Property(x => x.Values).HasColumnType(Json());
+        });
+        b.Entity<ListAttachment>(e =>
+        {
+            e.ToTable("attachments", Schema("lists"));
+            e.HasOne<ListItem>().WithMany().HasForeignKey(x => x.ItemId).OnDelete(DeleteBehavior.Cascade);
+            e.HasIndex(x => x.ItemId);
+            e.Property(x => x.FileName).HasMaxLength(255);
+            e.Property(x => x.ContentType).HasMaxLength(255);
+            e.Property(x => x.StorageKey).HasMaxLength(500);
+        });
+        b.Entity<ListRule>(e =>
+        {
+            e.ToTable("rules", Schema("lists"));
+            e.HasOne<SiteList>().WithMany().HasForeignKey(x => x.ListId).OnDelete(DeleteBehavior.Cascade);
+            e.HasIndex(x => new { x.ListId, x.Trigger });
+            e.Property(x => x.Name).HasMaxLength(255);
+            e.Property(x => x.Condition).HasColumnType(Json());
+            e.Property(x => x.Recipients).HasColumnType(Json());
+        });
+        b.Entity<ListForm>(e =>
+        {
+            e.ToTable("forms", Schema("lists"));
+            e.HasOne<SiteList>().WithMany().HasForeignKey(x => x.ListId).OnDelete(DeleteBehavior.Cascade);
+            e.HasIndex(x => new { x.ListId, x.ContentTypeId }).IsUnique().HasFilter(npgsql ? "deleted_at IS NULL" : "DeletedAt IS NULL");
+            e.Property(x => x.Layout).HasColumnType(Json());
+        });
+        b.Entity<ListRuleFiring>(e =>
+        {
+            e.ToTable("rule_firings", Schema("lists"));
+            e.HasKey(x => new { x.RuleId, x.ItemId, x.Day });
+            e.HasOne<ListRule>().WithMany().HasForeignKey(x => x.RuleId).OnDelete(DeleteBehavior.Cascade);
+        });
+        // The few list items (and pages) with their own ACL, for the anti-join that trims a list view (ListQuery).
+        b.Entity<Securable>().HasIndex([nameof(Securable.ParentId)], "ix_securables_unique_children").HasFilter(npgsql ? "has_unique_acl" : "HasUniqueAcl");
+        b.Entity<LibraryColumn>(e =>
+        {
+            e.Property(x => x.Description).HasMaxLength(1000);
+            e.Property(x => x.Format).HasColumnType(Json());
+            e.Property(x => x.TitleTranslations).HasColumnType(Json());
+            e.Property(x => x.LookupExtra).HasColumnType(Json());
+            e.Property(x => x.Formula).HasMaxLength(4000);
+            e.Property(x => x.LookupColumn).HasMaxLength(64);
+            e.Property(x => x.Currency).HasMaxLength(3);
+        });
+        b.Entity<LibraryView>(e =>
+        {
+            e.Property(x => x.Card).HasColumnType(Json());
+            e.Property(x => x.Totals).HasColumnType(Json());
+            e.Property(x => x.Format).HasColumnType(Json());
+        });
+    }
+}

@@ -160,6 +160,8 @@ public sealed class StorageRecurringJobs(IRecurringJobManager jobs) : IRecurring
             new RecurringJobOptions { TimeZone = Reporting.VietnamTime.Zone }); // safety net: the model follows every change (AccessModelInterceptor)
         jobs.AddOrUpdate<AclExpiryJob>("acl-expiry", j => j.RunAsync(CancellationToken.None), "*/5 * * * *");
         jobs.AddOrUpdate<PublishScheduledPagesJob>("bluesite-scheduled-pages", j => j.RunAsync(CancellationToken.None), "* * * * *");
+        // Hourly: a site's "today" starts at its own midnight; rule_firings keeps one notification per item, rule and day.
+        jobs.AddOrUpdate<ListDateRulesJob>("bluesite-list-date-rules", j => j.RunAsync(CancellationToken.None), "5 * * * *");
         return Task.CompletedTask;
     }
 }
@@ -186,6 +188,20 @@ public sealed class PublishScheduledPagesJob(Application.Features.Pages.IPageSto
     {
         var n = await pages.PublishDueAsync(ct);
         if (n > 0) logger.LogInformation("Đã xuất bản {Count} trang theo lịch", n);
+        return n;
+    }
+}
+
+/// <summary>BlueSite: list rules "tới ngày" (spec 6.4.7).</summary>
+public sealed class ListDateRulesJob(Application.Features.Lists.ListRuleEngine rules, TimeProvider clock, ILogger<ListDateRulesJob> logger)
+{
+    [AutomaticRetry(Attempts = 1)]
+    [DisableConcurrentExecution(600)]
+    [Queue(HangfireSetup.QueueMaintenance)]
+    public async Task<int> RunAsync(CancellationToken ct)
+    {
+        var n = await rules.RunDateRulesAsync(clock.GetUtcNow().UtcDateTime, ct);
+        if (n > 0) logger.LogInformation("Đã gửi {Count} thông báo tới ngày của danh sách", n);
         return n;
     }
 }

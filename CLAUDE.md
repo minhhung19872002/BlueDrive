@@ -66,3 +66,7 @@ cd mobile; npx tsc --noEmit; npx expo lint              # app Expo SDK 58 (đọ
 - BlueSite: `SpaceState.LoadAsync` chạy ở mỗi quyết định quyền chưa đệm → chỉ một truy vấn (đọc thêm bảng nào cũng gộp vào câu đó, nếu không các phép thử quyền toàn cục chạy chậm gấp đôi).
 - Integration test: token admin dùng chung sống 15 phút; `AdminClientAsync` đăng nhập lại sau 10 phút (cả bộ chạy > 15 phút).
 - Chuỗi BlueSite sinh từ `web/scripts/sites-locales.py` (+ `locales_pages.py`) ra `en.sites.json`/`vi.sites.json`; `npm run lint` kiểm hai tệp đủ khoá như nhau.
+- BlueSite danh sách: `SqlQueryRaw<T>` theo quy ước snake_case của context — bí danh cột kết quả phải là snake_case (`approval_status`), riêng kiểu vô hướng dùng `AS "Value"`.
+- BlueSite danh sách: điều kiện quyền trong SQL dùng `(…) IS NOT TRUE`, không dùng `NOT (…)` — `owner_user_id = u` cho NULL làm `NOT` ra NULL và lộ mục bị ẩn (phép thử `ListTests.Item_permissions…`).
+- BlueSite danh sách: chỉ mục cột `(expr NULLS FIRST, id)` + sắp `id` cùng chiều + con trỏ so sánh theo hàng (không `OR`) — đổi một trong ba là 1 triệu mục chậm hàng giây (`tests/load/bluesite/lists-1m-*`).
+

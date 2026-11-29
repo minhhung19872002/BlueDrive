@@ -200,6 +200,8 @@ public sealed class ItemPermissionService(IAppDbContext db, IPermissionService r
         SecurableKind.Folder => await db.Folders.AnyAsync(f => f.Id == id && !f.IsDeleted, ct),
         SecurableKind.Space or SecurableKind.Drive => await db.Workspaces.AnyAsync(w => w.Id == id, ct),
         SecurableKind.Page => await db.Pages.AnyAsync(p => p.Id == id && p.DeletedAt == null, ct),
+        SecurableKind.List => await db.Lists.AnyAsync(l => l.Id == id && l.DeletedAt == null, ct),
+        SecurableKind.ListItem => await db.ListItems.AnyAsync(i => i.Id == id && i.DeletedAt == null, ct),
         _ => true,
     };
 
@@ -249,7 +251,9 @@ public static class Restrictions
 
     /// <param name="CheckedOutBy">Spec 3.4: a file checked out by someone else is read only (but for who may override a check-out).</param>
     /// <param name="Published">Spec 1.4: a file with only drafts (minor versions) is seen by its author and by who may edit, approve or see drafts.</param>
-    public sealed record FileFacts(Guid? CreatedBy, bool Approved, Guid? CheckedOutBy = null, bool Published = true);
+    /// <param name="ReadOwnOnly">A list set to "người dùng chỉ đọc mục của mình": other people's items need ManageLists (spec 6.4.6, like SharePoint's item-level permissions).</param>
+    /// <param name="EditOwnOnly">A list set to "chỉ sửa mục của mình".</param>
+    public sealed record FileFacts(Guid? CreatedBy, bool Approved, Guid? CheckedOutBy = null, bool Published = true, bool ReadOwnOnly = false, bool EditOwnOnly = false);
 
     /// <summary>
     /// Facts of a file — and of a BlueSite page, under the same rule: a page never published (or unpublished) is seen only by its author and
@@ -261,8 +265,18 @@ public static class Restrictions
             .Select(f => new FileFacts(f.CreatedBy, f.ApprovalStatus == ApprovalStatus.Approved, f.CheckedOutBy, f.PublishedVersionId != null)).FirstOrDefaultAsync(ct),
         SecurableKind.Page => await db.Pages.AsNoTracking().Where(p => p.Id == id)
             .Select(p => new FileFacts(p.CreatedBy, true, null, p.PublishedVersionId != null)).FirstOrDefaultAsync(ct),
+        SecurableKind.ListItem => await ListItemFactsAsync(db, id, ct),
         _ => null,
     };
+
+    private static async Task<FileFacts?> ListItemFactsAsync(IAppDbContext db, Guid id, CancellationToken ct)
+    {
+        var row = await db.ListItems.AsNoTracking().Where(i => i.Id == id).Join(db.Lists, i => i.ListId, l => l.Id, (i, l) => new { i.CreatedBy, i.ApprovalStatus, l.Settings })
+            .FirstOrDefaultAsync(ct);
+        if (row is null) return null;
+        var (readOwn, editOwn) = Lists.ListSettings.OwnOnly(row.Settings);
+        return new FileFacts(row.CreatedBy, row.ApprovalStatus == ItemApprovalStatus.Approved, null, true, readOwn, editOwn);
+    }
 
     public static AccessRight Apply(User user, bool owner, AccessRight direct, AccessRight membership, FileFacts? file, bool locked)
     {
@@ -276,6 +290,10 @@ public static class Restrictions
             if ((!file.Approved || !file.Published) && file.CreatedBy != user.UserId && !owner
                 && !rights.Has(AccessRight.EditItems) && !rights.Has(AccessRight.ApproveItems) && !rights.Has(AccessRight.ViewDrafts))
                 return AccessRight.None;
+            var mine = file.CreatedBy == user.UserId;
+            if (file.ReadOwnOnly && !mine && !owner && !rights.Has(AccessRight.ManageLists)) return AccessRight.None;
+            if (file.EditOwnOnly && !mine && !owner && !rights.Has(AccessRight.ManageLists))
+                rights &= ~(AccessRight.EditItems | AccessRight.DeleteItems | AccessRight.RenameMove);
             if (file.CheckedOutBy is { } holder && holder != user.UserId && !rights.Has(AccessRight.CheckOutOverride))
                 rights &= ~(AccessRight.EditItems | AccessRight.DeleteItems | AccessRight.RenameMove | AccessRight.EditOwnItemsOnly);
         }

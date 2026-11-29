@@ -88,6 +88,9 @@ public static class WebPartRegistry
         new("fileViewer", 1, "data", Obj(("fileId", Id(), true), ("height", Int(200, 2000), false))) { FileProps = ["fileId"] },
         new("documentLibrary", 1, "data", Obj(("libraryId", Id(), true), ("viewId", Id(), false), ("title", Str(255), false), ("itemCount", Int(5, 100), false)),
             (p, s, _) => CleanText(p, s, "title", 255)),
+        // BlueSite Phase 3: a view of a list of the site (the list API trims by permissions; no access → the web part shows nothing).
+        new("list", 1, "data", Obj(("listId", Id(), true), ("viewId", Id(), false), ("title", Str(255), false), ("itemCount", Int(5, 100), false)),
+            (p, s, _) => CleanText(p, s, "title", 255)),
         new("pageProperties", 1, "data", Obj(("columns", Arr(Str(64), 50), true), ("title", Str(255), false)), (p, s, _) => CleanText(p, s, "title", 255)),
         new("recentDocuments", 1, "data", Obj(("count", Int(1, 30), true), ("layout", Str(10, "compact", "filmstrip"), false), ("title", Str(255), false)),
             (p, s, _) => CleanText(p, s, "title", 255)),

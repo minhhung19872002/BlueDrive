@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Button, Card, Col, Progress, Result, Row, Skeleton, Space, Table, Tabs, Typography } from 'antd'
-import { DeleteOutlined, FileTextOutlined, FolderOpenOutlined, LockOutlined } from '@ant-design/icons'
+import { DeleteOutlined, FileTextOutlined, FolderOpenOutlined, LockOutlined, PlusOutlined, UnorderedListOutlined } from '@ant-design/icons'
 import { useQuery } from '@tanstack/react-query'
 import { isAxiosError } from 'axios'
 import { useTranslation } from 'react-i18next'
@@ -15,6 +15,10 @@ import NavigationEditor from '@/features/sites/settings/NavigationEditor'
 import { SiteDangerTab, SiteInfoTab, SiteLookTab, SiteRegionalTab, SiteTemplateTab } from '@/features/sites/settings/SiteSettingsTabs'
 import SiteChrome from '@/features/sites/SiteChrome'
 import PageScreen from '@/features/pages/PageScreen'
+import ListScreen from '@/features/lists/ListScreen'
+import ListSettingsScreen from '@/features/lists/ListSettingsScreen'
+import CreateListModal from '@/features/lists/CreateListModal'
+import { listKeys, siteLists } from '@/api/lists'
 import ApprovalFlowEditor from '@/features/pages/ApprovalFlowEditor'
 import SitePagesView from '@/features/pages/SitePagesView'
 import { getPageBySlug } from '@/api/pages'
@@ -43,6 +47,8 @@ function SiteLibraryView({ site }: { site: Site }) {
 function SiteContentsView({ site }: { site: Site }) {
   const { t } = useTranslation()
   const contents = useQuery({ queryKey: siteKeys.contents(site.id), queryFn: () => getSiteContents(site.id) })
+  const lists = useQuery({ queryKey: listKeys.site(site.id), queryFn: () => siteLists(site.id) })
+  const [creating, setCreating] = useState(false)
   const c = contents.data
   return (
     <Space direction="vertical" size={16} style={{ width: '100%' }}>
@@ -50,10 +56,14 @@ function SiteContentsView({ site }: { site: Site }) {
         <Typography.Title level={4} style={{ margin: 0 }}>
           {t('sites.contents.title')}
         </Typography.Title>
-        <Link to={`/trash?workspace=${site.spaceId}`}>
-          <Button icon={<DeleteOutlined />}>{t('sites.contents.trash')}</Button>
-        </Link>
+        <Space wrap>
+          {site.rights.manageLists && <Button type="primary" icon={<PlusOutlined />} onClick={() => setCreating(true)}>{t('lists.create.title')}</Button>}
+          <Link to={`/trash?workspace=${site.spaceId}`}>
+            <Button icon={<DeleteOutlined />}>{t('sites.contents.trash')}</Button>
+          </Link>
+        </Space>
       </Space>
+      {creating && <CreateListModal site={site} onClose={() => setCreating(false)} />}
       {c && (
         <Card size="small">
           <Space style={{ justifyContent: 'space-between', width: '100%' }} wrap>
@@ -69,10 +79,13 @@ function SiteContentsView({ site }: { site: Site }) {
           <Progress percent={percentOf(c.usedBytes, c.quotaBytes)} size="small" />
         </Card>
       )}
-      <Table<SiteLibrary>
+      <Table<SiteLibrary & { kind: 'library' | 'list' }>
         rowKey="id"
         loading={contents.isLoading}
-        dataSource={c?.libraries ?? []}
+        dataSource={[
+          ...(c?.libraries ?? []).map((l) => ({ ...l, kind: 'library' as const })),
+          ...(lists.data ?? []).map((l) => ({ id: l.id, name: l.title, itemCount: l.itemCount, sizeBytes: 0, modifiedAt: l.updatedAt, kind: 'list' as const }) as unknown as SiteLibrary & { kind: 'list' }),
+        ]}
         pagination={false}
         scroll={{ x: 600 }}
         columns={[
@@ -80,14 +93,14 @@ function SiteContentsView({ site }: { site: Site }) {
             title: t('sites.contents.name'),
             dataIndex: 'name',
             render: (v: string, r) => (
-              <Link to={`/sites/${site.alias}/lib/${r.id}`}>
-                <FolderOpenOutlined /> {v}
+              <Link to={r.kind === 'list' ? `/sites/${site.alias}/lists/${r.id}` : `/sites/${site.alias}/lib/${r.id}`}>
+                {r.kind === 'list' ? <UnorderedListOutlined /> : <FolderOpenOutlined />} {v}
               </Link>
             ),
           },
-          { title: t('sites.contents.kind'), key: 'kind', render: () => t('sites.contents.documentLibrary') },
+          { title: t('sites.contents.kind'), key: 'kind', render: (_, r) => (r.kind === 'list' ? t('lists.kind') : t('sites.contents.documentLibrary')) },
           { title: t('sites.contents.items'), dataIndex: 'itemCount' },
-          { title: t('sites.contents.size'), dataIndex: 'sizeBytes', render: (v: number) => formatBytes(v) },
+          { title: t('sites.contents.size'), dataIndex: 'sizeBytes', render: (v: number, r) => (r.kind === 'list' ? '' : formatBytes(v)) },
           { title: t('sites.contents.modified'), dataIndex: 'modifiedAt', render: (v?: string | null) => formatDateTime(v) },
         ]}
       />
@@ -158,6 +171,11 @@ function SiteSettings({ site }: { site: Site }) {
 const GUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
 /** /sites/{alias}/pages/{id | slug}: a page by its id, or by its address in the viewer's language. */
+function ListRoute({ site, settings = false }: { site: Site; settings?: boolean }) {
+  const { listId = '' } = useParams()
+  return settings ? <ListSettingsScreen site={site} listId={listId} /> : <ListScreen key={listId} site={site} listId={listId} />
+}
+
 function PageRoute({ site }: { site: Site }) {
   const { pageKey = '' } = useParams<{ pageKey: string }>()
   const { i18n } = useTranslation()
@@ -196,6 +214,8 @@ export default function SitePage() {
         <Route path="pages/:pageKey" element={<PageRoute site={site} />} />
         <Route path="contents" element={<SiteContentsView site={site} />} />
         <Route path="lib/:libraryId" element={<SiteLibraryView site={site} />} />
+        <Route path="lists/:listId" element={<ListRoute site={site} />} />
+        <Route path="lists/:listId/settings" element={<ListRoute site={site} settings />} />
         <Route path="settings" element={site.rights.manage || site.rights.design || site.rights.administer ? <SiteSettings site={site} /> : <Navigate to=".." replace />} />
         <Route path="*" element={<Row><Col span={24}><Result status="404" title={t('sites.notFound.title')} /></Col></Row>} />
       </Routes>

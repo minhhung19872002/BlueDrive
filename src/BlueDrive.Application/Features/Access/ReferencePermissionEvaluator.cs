@@ -33,6 +33,8 @@ public sealed class ReferencePermissionEvaluator(IAppDbContext db, IPermissionSe
             SecurableKind.Folder => await db.Folders.AnyAsync(f => f.Id == node.Id && !f.IsDeleted, ct),
             SecurableKind.Space or SecurableKind.Drive => await db.Workspaces.AnyAsync(w => w.Id == node.Id, ct),
             SecurableKind.Page => await db.Pages.AnyAsync(p => p.Id == node.Id && p.DeletedAt == null, ct),
+            SecurableKind.List => await db.Lists.AnyAsync(l => l.Id == node.Id && l.DeletedAt == null, ct),
+            SecurableKind.ListItem => await db.ListItems.AnyAsync(i => i.Id == node.Id && i.DeletedAt == null, ct),
             _ => true,
         };
         if (!there) return AccessRight.None;

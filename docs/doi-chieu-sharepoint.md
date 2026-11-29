@@ -18,6 +18,23 @@ Nguồn đã đọc (ngày đọc 29/11/2026):
 - [W] https://support.microsoft.com/en-us/office/using-web-parts-on-sharepoint-pages-336e8e92-3e2d-4298-ae01-d404bbe751e0
 - [E] https://support.microsoft.com/en-us/office/use-the-embed-web-part-721f3b2f-437f-45ef-ac4e-df29dba74de8
 - [S] https://learn.microsoft.com/en-us/sharepoint/allow-or-prevent-custom-script
+- Danh sách (đọc 30/11/2026): [LC] https://support.microsoft.com/office/create-a-list-in-sharepoint-0d397414-d95f-41eb-addd-5e6eff41b083 ·
+  [LX] https://support.microsoft.com/office/380cfeb5-6e14-438e-988a-c2b9bea574fa (Excel/CSV) · [LE] https://support.microsoft.com/office/49666e8c-8c48-414f-8e5e-dc0e232acd27 (từ danh sách có sẵn) ·
+  [LT] https://support.microsoft.com/office/list-and-library-column-types-and-options-0d8ddb7b-7dc7-414d-a283-ee9dca891df7 ·
+  [LK] https://support.microsoft.com/en-US/SharePoint/lists/data-and-lists/create-list-relationships-by-using-lookup-columns ·
+  [LF] https://support.microsoft.com/en-us/SharePoint/libraries/introduction-to-sharepoint-formulas-and-functions ·
+  [LI] https://support.microsoft.com/office/add-an-index-to-a-sharepoint-column-f3f00554-b7dc-44d1-a2ed-d477eac463b0 ·
+  [LV] https://support.microsoft.com/en-US/SharePoint/lists/data-and-lists/create-change-or-delete-a-view-of-a-list-or-library ·
+  [LCal] https://support.microsoft.com/en-US/SharePoint/lists/create-a-calendar-view-from-a-list · [LVF] https://support.microsoft.com/en-US/sharepoint/lists/data-and-lists/formatting-list-views ·
+  [LG] https://support.microsoft.com/en-US/SharePoint/lists/data-and-lists/edit-list-items ·
+  [LFm] https://learn.microsoft.com/en-us/sharepoint/dev/declarative-customization/list-form-conditional-show-hide , https://learn.microsoft.com/en-us/sharepoint/dev/declarative-customization/list-form-configuration ·
+  [LCm] https://support.microsoft.com/en-US/SharePoint/lists/add-and-reply-to-comments-in-list-items ·
+  [LVer] https://support.microsoft.com/en-US/SharePoint/lists/documents-and-library/how-versioning-works-in-lists-and-libraries ·
+  [LA] https://support.microsoft.com/office/require-approval-of-items-in-a-list-or-library-cd0761c4-8c3f-4ea2-9435-13c28aa23d08 ·
+  [LSh] https://support.microsoft.com/help/c270ccaf-89a2-4f7e-874a-5da98824d449 · [LR] https://support.microsoft.com/office/create-a-rule-to-automate-a-list-or-library-151ea008-7fa6-409b-b0bd-b04a3b3cacd5 ·
+  [LAl] https://support.microsoft.com/en-US/SharePoint/admin/sharepoint-alerts-retirement · [LEx] https://support.microsoft.com/office/export-to-excel-from-sharepoint-or-lists-bfb2ea48-6118-4fa9-abb6-cced9424e5d9 ·
+  [L] (giới hạn). Không tìm được trang chính thức (30/11/2026) cho: dạng xem Bảng, chia sẻ biểu mẫu của Lists, quyền mức mục "chỉ đọc mục của mình",
+  kiểm hợp lệ cột/danh sách — các dòng đó đối chiếu theo phần mô tả có trong [LV], [LFm], [LA].
 - Không đọc được (404, 29/11/2026): trang "Add sections and columns", "View and restore a previous version of a page", "Text web part", "co-authoring on pages" — các dòng liên quan đối chiếu theo [P], [W]
 
 ## Giới hạn mục tiêu (Z5)
@@ -122,15 +139,15 @@ BlueSite **bằng hoặc hơn** SharePoint; ngưỡng sinh ra từ giới hạn 
 
 | Mã | Chức năng | Nguồn | BlueSite | Khác biệt | Bằng chứng |
 |---|---|---|---|---|---|
-| S-401 | Tạo danh sách: trống, mẫu, Excel/CSV, từ danh sách khác | | Chưa làm | | |
-| S-402 | Cột: kiểu mới (tiền tệ, ảnh, tra cứu, tính toán, thuật ngữ, đánh giá), bắt buộc, duy nhất, mặc định, kiểm hợp lệ cột/mục, chỉ mục | | Chưa làm | | |
-| S-403 | Dạng xem: danh sách, gọn, thẻ, Kanban, lịch; lọc, sắp, nhóm 2 cấp, tổng; cá nhân/chung; định dạng có điều kiện | | Chưa làm | | |
-| S-404 | Sửa trong lưới, sửa hàng loạt | | Chưa làm | | |
-| S-405 | Biểu mẫu, chia sẻ biểu mẫu | | Chưa làm | | |
-| S-406 | Mục: đính kèm, bình luận, phiên bản, phê duyệt, quyền theo mục, chia sẻ, liên kết | | Chưa làm | | |
-| S-407 | Quy tắc, "báo cho tôi" | | Chưa làm | | |
-| S-408 | Xuất / nhập Excel, CSV | | Chưa làm | | |
-| S-409 | Ngưỡng xem danh sách | | Khác có chủ ý | Không có ngưỡng: chỉ mục + keyset (Z3) | `docs/00` mục 5 |
+| S-401 | Tạo danh sách: trống, mẫu, Excel/CSV, từ danh sách khác | [LC] [LX] [LE] | Xong | Mẫu là thiết kế riêng của BlueSite (6 mẫu). Excel/CSV tới 50.000 dòng (SharePoint: bảng Excel tới 5.000 dòng), đoán kiểu + chọn/đổi kiểu từng cột như màn "Customize". "Từ danh sách khác" chép cột, dạng xem chung, định dạng, biểu mẫu, cài đặt; không chép mục và quy tắc (SharePoint chép 2 quy tắc đầu) | `ListTests`.`A_list_from_a_template…`, `A_list_is_created_from_a_CSV_file…`; `ListRulesTests`.`Import_guesses_column_types` |
+| S-402 | Cột: kiểu mới (tiền tệ, ảnh, tra cứu, tính toán, thuật ngữ, đánh giá), bắt buộc, duy nhất, mặc định, kiểm hợp lệ cột/mục, chỉ mục | [LT] [LK] [LF] [LI] | Xong | Công thức: tập hàm ở `bluesite-ham-cong-thuc.md`; TODAY/NOW/[Me] cấm trong cột tính toán như SharePoint; lồng tới 64 cấp (SharePoint 8). Tra cứu cùng site, cột thêm, chặn/xoá dây chuyền (≤ 1.000 mục như SharePoint). Duy nhất không phân biệt hoa thường, tự đánh chỉ mục. Tối đa 20 cột chỉ mục; khác SharePoint: đánh chỉ mục được cả cột tính toán và nhiều giá trị (GIN). Thuật ngữ dùng danh mục (`Catalog`) làm tập thuật ngữ cho tới Phase 6 | `ListTests`.`Formulas_validation_and_uniqueness…`, `Lookups_resolve_titles…`; `FormulaTests`; `ListRulesTests` |
+| S-403 | Dạng xem: danh sách, gọn, thẻ, Kanban, lịch; lọc, sắp, nhóm 2 cấp, tổng; cá nhân/chung; định dạng có điều kiện | [LV] [LCal] [LVF] | Xong | Một cột sắp (+ thứ tự ổn định theo mã) — SharePoint cho 2; đổi được loại dạng xem sau khi tạo (SharePoint không). Tổng: đếm, tổng, trung bình, nhỏ/lớn nhất. Định dạng: quy tắc màu dòng, màu/biểu tượng lựa chọn, thanh dữ liệu bằng bảng màu cố định — không có chế độ JSON nâng cao (`Khác có chủ ý`, an toàn) | `ListTests`.`Views_filter_sort_group_total…`; `ListRulesTests`.`Formatting_accepts_only_named_colours_and_icons` |
+| S-404 | Sửa trong lưới, sửa hàng loạt | [LG] | Xong | Dán nhiều ô, điền xuống, hoàn tác; lưu cả lô trong một giao dịch (lỗi ghi số mục). Như SharePoint: không đính kèm tệp trong lưới | `ListTests`.`Versions_bulk_edit_attachments_and_comments` |
+| S-405 | Biểu mẫu, chia sẻ biểu mẫu | [LFm] | Xong | Nhóm, thứ tự, đầu/chân (văn bản, SharePoint dùng JSON), công thức hiện/ẩn tính ở máy chủ; cột bắt buộc không ẩn theo điều kiện được. Chia sẻ biểu mẫu: liên kết cho người trong tổ chức có giấy phép chỉ thêm mục | `ListTests`.`A_shared_form_adds_items…`; `ListRulesTests`.`A_required_column_cannot_be_hidden…` |
+| S-406 | Mục: đính kèm, bình luận, phiên bản, phê duyệt, quyền theo mục, chia sẻ, liên kết | [LCm] [LVer] [LA] [LSh] [L] | Xong | Đính kèm ≤ 250 MB như SharePoint. Phiên bản chính, mặc định giữ 500 như Microsoft 365. Phê duyệt: người đọc thấy bản đã duyệt gần nhất như SharePoint; người có quyền duyệt tạo/sửa thì tự được duyệt (SharePoint không nêu). Quyền theo mục, chia sẻ, sao chép liên kết dùng cây quyền chung (`items/{id}/permissions`) | `ListTests`.`Content_approval…`, `Item_permissions_and_own_items…`, `Versions_bulk_edit…` |
+| S-407 | Quy tắc, "báo cho tôi" | [LR] [LAl] | Xong | Thêm hành động "đặt giá trị cột" và thông báo trong ứng dụng (SharePoint: chỉ email); không giới hạn 2 quy tắc ngày. Microsoft bỏ Alerts từ 2026: "báo cho tôi" của BlueSite là quy tắc cá nhân. Người nhận chỉ được báo khi mở được mục | `ListTests`.`Rules_notify_only_people_who_can_see…` |
+| S-408 | Xuất / nhập Excel, CSV | [LEx] [LX] | Xong | Xuất đúng dạng xem đang xem (bộ lọc, tìm, cắt quyền), trần 100.000 dòng ghi rõ trong tệp (SharePoint CSV 30.000); xuất là tệp tĩnh, không phải kết nối làm mới được | `ListTests`.`A_list_is_created_from_a_CSV_file_and_exported…`; `ListRulesTests`.`Csv_reads…` |
+| S-409 | Ngưỡng xem danh sách | [L] [LV] | Khác có chủ ý | Không có ngưỡng 5.000 mục/dạng xem: chỉ mục biểu thức + keyset + cắt quyền trong SQL; đếm tổng hiện "5.000+" khi vượt; 1.000.000 mục đạt p95 < 400 ms | `docs/00` mục 5, 14; `tests/load/bluesite/lists-1m-*` |
 
 ## 6.5 Tin tức và nội dung nổi bật
 

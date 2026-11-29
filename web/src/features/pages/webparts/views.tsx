@@ -8,6 +8,8 @@ import { Link } from 'react-router-dom'
 import { listItems } from '@/api/drive'
 import { pageKeys, recentDocuments } from '@/api/pages'
 import { getSiteContents, siteKeys } from '@/api/sites'
+import { getList, listColumns, listKeys, queryItems } from '@/api/lists'
+import { displayValue, fieldName, itemTitle } from '@/features/lists/listDisplay'
 import { formatDateTime } from '@/utils/format'
 import { useFileUrl, useWebPartEnv } from './context'
 
@@ -358,6 +360,45 @@ export function RecentDocumentsView({ props }: { props: Props }) {
       <Button type="link" style={{ padding: 0 }} href={`/sites/${site.alias}/contents`}>
         {t('pages.seeAll')}
       </Button>
+    </Card>
+  )
+}
+
+/** "Danh sách" web part (Phase 3): a view of a list of the site. Without access the list API answers 404 and nothing shows. */
+export function ListWebPartView({ props }: { props: Props }) {
+  const { site } = useWebPartEnv()
+  const { t } = useTranslation()
+  const listId = str(props.listId)
+  const viewId = str(props.viewId) || null
+  const count = num(props.itemCount, 10)
+  const list = useQuery({ queryKey: listKeys.list(listId), queryFn: () => getList(listId), enabled: !!listId, retry: 0 })
+  const columns = useQuery({ queryKey: listKeys.columns(listId), queryFn: () => listColumns(listId), enabled: list.isSuccess })
+  const items = useQuery({
+    queryKey: ['lists', listId, 'items', 'webpart', viewId, count],
+    queryFn: () => queryItems(listId, { viewId, pageSize: count, includeTotal: false, noGroups: true }),
+    enabled: list.isSuccess,
+  })
+  if (!listId) return <Empty description={t('pages.pane.chooseList')} />
+  if (list.isError) return null
+  const page = items.data
+  const cols = columns.data ?? []
+  const keys = (page && cols.length ? ['title', ...cols.filter((c) => c.key !== 'title' && !c.hidden).slice(0, 3).map((c) => c.key)] : ['title'])
+  return (
+    <Card size="small" title={str(props.title) || list.data?.title} extra={<Link to={`/sites/${site.alias}/lists/${listId}${viewId ? `?view=${viewId}` : ''}`}>{t('pages.seeAll')}</Link>}>
+      <Table
+        size="small"
+        rowKey="id"
+        loading={items.isLoading}
+        pagination={false}
+        dataSource={page?.items ?? []}
+        scroll={{ x: 360 }}
+        columns={keys.map((k, i) => ({
+          key: k,
+          title: fieldName(k, cols, t),
+          render: (_: unknown, item: NonNullable<typeof page>['items'][number]) =>
+            i === 0 ? <Link to={`/sites/${site.alias}/lists/${listId}?item=${item.id}`}>{itemTitle(item)}</Link> : displayValue(cols.find((c) => c.key === k), k, item, page!, t),
+        }))}
+      />
     </Card>
   )
 }
