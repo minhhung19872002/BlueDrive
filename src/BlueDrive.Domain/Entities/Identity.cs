@@ -35,6 +35,8 @@ public class User : AuditableEntity
     public Guid? OrganizationId { get; set; }
     public Organization? Organization { get; set; }
     public string? Position { get; set; }
+    /// <summary>BlueSite: the person's manager in the directory (org chart web part).</summary>
+    public Guid? ManagerId { get; set; }
     public Guid? AvatarFileId { get; set; }
     public string PasswordHash { get; set; } = "";
     public DateTime? PasswordChangedAt { get; set; }

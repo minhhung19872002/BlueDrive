@@ -89,3 +89,12 @@ public class ListRuleFiring
     public Guid ItemId { get; set; }
     public DateOnly Day { get; set; }
 }
+
+/// <summary>"Đăng ký tham dự" an event (an item of an Events list, spec 6.5.6).</summary>
+public class EventRegistration
+{
+    public Guid ItemId { get; set; }
+    public Guid UserId { get; set; }
+    public DateTime RegisteredAt { get; set; }
+}
+

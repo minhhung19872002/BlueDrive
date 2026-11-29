@@ -91,6 +91,44 @@ public static class WebPartRegistry
         // BlueSite Phase 3: a view of a list of the site (the list API trims by permissions; no access → the web part shows nothing).
         new("list", 1, "data", Obj(("listId", Id(), true), ("viewId", Id(), false), ("title", Str(255), false), ("itemCount", Int(5, 100), false)),
             (p, s, _) => CleanText(p, s, "title", 255)),
+        // Phase 4: news, events, links, people (spec 6.3, 6.5). Data comes from trimmed endpoints, never from the page content.
+        new("news", 1, "news", Obj(("source", Str(10, "site", "sites", "all", "forMe"), true), ("siteIds", Arr(Id(), 50), false),
+                ("layout", Str(12, "topStory", "list", "sideBySide", "carousel", "tiles"), true), ("count", Int(1, 30), true), ("title", Str(255), false),
+                ("authorId", Id(), false), ("showAddNews", Bool(), false)),
+            (p, s, _) => CleanText(p, s, "title", 255)),
+        new("highlightedContent", 1, "news", Obj(("scope", Str(10, "site", "all"), true), ("kinds", Arr(Str(10, "page", "news", "file", "video", "listItem"), 5, 1), true),
+                ("layout", Str(10, "cards", "list", "carousel"), true), ("count", Int(1, 50), true), ("sort", Str(10, "modified", "created", "title"), false),
+                ("withinDays", Int(1, 3650), false), ("search", Str(200), false), ("title", Str(255), false)),
+            (p, s, _) => { CleanText(p, s, "title", 255); CleanText(p, s, "search", 200); }),
+        new("events", 1, "news", Obj(("listId", Id(), true), ("layout", Str(10, "cards", "compact"), true), ("count", Int(1, 30), true), ("title", Str(255), false)),
+            (p, s, _) => CleanText(p, s, "title", 255)),
+        new("quickLinks", 1, "news", Obj(("layout", Str(12, "compact", "filmstrip", "grid", "button", "list", "tiles"), true), ("title", Str(255), false),
+                ("items", Arr(Obj(("title", Str(100), true), ("url", Str(2000), true), ("description", Str(300), false), ("icon", Str(30), false), ("fileId", Id(), false)), 50, 1), true)),
+            (p, s, _) =>
+            {
+                CleanText(p, s, "title", 255);
+                foreach (var it in p["items"]!.AsArray().OfType<JsonObject>()) { CleanText(it, s, "title", 100); CleanText(it, s, "description", 300); CleanLink(it, s, "url"); }
+            }),
+        new("link", 1, "news", Obj(("url", Str(2000), true), ("title", Str(255), false), ("description", Str(500), false)),
+            (p, s, _) => { CleanLink(p, s, "url"); CleanText(p, s, "title", 255); CleanText(p, s, "description", 500); }),
+        new("sites", 1, "news", Obj(("source", Str(10, "following", "frequent", "selected"), true), ("siteIds", Arr(Id(), 50), false), ("count", Int(1, 30), true),
+                ("layout", Str(10, "cards", "compact"), true), ("title", Str(255), false)),
+            (p, s, _) => CleanText(p, s, "title", 255)),
+        new("siteActivity", 1, "news", Obj(("count", Int(1, 50), true), ("title", Str(255), false)), (p, s, _) => CleanText(p, s, "title", 255)),
+        new("savedForLater", 1, "news", Obj(("count", Int(1, 30), true), ("title", Str(255), false)), (p, s, _) => CleanText(p, s, "title", 255)),
+        new("countdown", 1, "news", Obj(("target", Str(40), true), ("title", Str(255), false), ("completedText", Str(255), false), ("url", Str(2000), false)),
+            (p, s, _) => { CleanText(p, s, "title", 255); CleanText(p, s, "completedText", 255); CleanLink(p, s, "url"); }),
+        new("worldClock", 1, "news", Obj(("zones", Arr(Obj(("zone", Str(64), true), ("label", Str(60), false)), 12, 1), true), ("title", Str(255), false)),
+            (p, s, _) =>
+            {
+                CleanText(p, s, "title", 255);
+                foreach (var it in p["zones"]!.AsArray().OfType<JsonObject>()) CleanText(it, s, "label", 60);
+            }),
+        new("people", 1, "people", Obj(("userIds", Arr(Id(), 50, 1), true), ("layout", Str(10, "compact", "descriptive"), true), ("title", Str(255), false)),
+            (p, s, _) => CleanText(p, s, "title", 255)),
+        new("orgChart", 1, "people", Obj(("userId", Id(), true), ("showReports", Bool(), false), ("title", Str(255), false)), (p, s, _) => CleanText(p, s, "title", 255)),
+        new("quickStats", 1, "data", Obj(("listId", Id(), true), ("groupBy", Str(64), false), ("label", Str(100), false), ("title", Str(255), false)),
+            (p, s, _) => { CleanText(p, s, "title", 255); CleanText(p, s, "label", 100); }),
         new("pageProperties", 1, "data", Obj(("columns", Arr(Str(64), 50), true), ("title", Str(255), false)), (p, s, _) => CleanText(p, s, "title", 255)),
         new("recentDocuments", 1, "data", Obj(("count", Int(1, 30), true), ("layout", Str(10, "compact", "filmstrip"), false), ("title", Str(255), false)),
             (p, s, _) => CleanText(p, s, "title", 255)),

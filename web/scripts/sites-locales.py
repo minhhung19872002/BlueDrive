@@ -146,11 +146,14 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from locales_pages import PAGES  # noqa: E402
 from locales_lists import LISTS, PAGES_EXTRA  # noqa: E402
+from locales_news import NEWS, PAGES_EXTRA_NEWS  # noqa: E402
 
-for group, extra in PAGES_EXTRA.items():
-    PAGES.setdefault(group, {}).update(extra)
+for extras in (PAGES_EXTRA, PAGES_EXTRA_NEWS):
+    for group, extra in extras.items():
+        PAGES.setdefault(group, {}).update(extra)
 L["pages"] = PAGES
 L["lists"] = LISTS
+L["news"] = NEWS
 
 
 def split(node, idx):

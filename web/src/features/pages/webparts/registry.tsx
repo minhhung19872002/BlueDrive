@@ -18,12 +18,23 @@ import {
   StarOutlined,
   VideoCameraOutlined,
   UnorderedListOutlined,
+  ReadOutlined,
+  CalendarOutlined,
+  GlobalOutlined,
+  ThunderboltOutlined,
+  BookOutlined,
+  FieldTimeOutlined,
+  ClockCircleOutlined,
+  TeamOutlined,
+  ApartmentOutlined,
+  BarChartOutlined,
 } from '@ant-design/icons'
 import { CODE_LANGUAGES, type Field } from './fields'
 import * as V from './views'
+import * as V4 from './views4'
 
 export interface WebPartDefinition {
-  group: 'text' | 'media' | 'data'
+  group: 'text' | 'media' | 'data' | 'news' | 'people'
   icon: ReactNode
   /** i18n key of the name shown in the toolbox. */
   label: string
@@ -169,6 +180,124 @@ export const webParts: Record<string, WebPartDefinition> = {
       { key: 'itemCount', label: 'pages.pane.itemCount', kind: 'number', min: 5, max: 100 },
     ],
   },
+  news: {
+    group: 'news', icon: <ReadOutlined />, label: 'pages.webParts.news', defaults: () => ({ source: 'site', layout: 'topStory', count: 4, showAddNews: true }), View: V4.NewsView,
+    fields: [
+      { key: 'title', label: 'pages.pane.title', kind: 'text', max: 255 },
+      { key: 'source', label: 'pages.pane.newsSource', kind: 'select', options: ['site', 'sites', 'all', 'forMe'] },
+      { key: 'siteIds', label: 'pages.pane.sites', kind: 'sites' },
+      { key: 'layout', label: 'pages.pane.layout', kind: 'select', options: ['topStory', 'list', 'sideBySide', 'carousel', 'tiles'] },
+      { key: 'count', label: 'pages.pane.itemCount', kind: 'number', min: 1, max: 30 },
+      { key: 'authorId', label: 'pages.pane.author', kind: 'person' },
+      { key: 'showAddNews', label: 'pages.pane.showAddNews', kind: 'switch' },
+    ],
+  },
+  highlightedContent: {
+    group: 'news', icon: <StarOutlined />, label: 'pages.webParts.highlightedContent', defaults: () => ({ scope: 'site', kinds: ['page', 'file'], layout: 'cards', count: 6, sort: 'modified' }),
+    View: V4.HighlightedContentView,
+    fields: [
+      { key: 'title', label: 'pages.pane.title', kind: 'text', max: 255 },
+      { key: 'scope', label: 'pages.pane.scope', kind: 'select', options: ['site', 'all'] },
+      { key: 'kinds', label: 'pages.pane.kinds', kind: 'select', options: ['page', 'news', 'file', 'video', 'listItem'], multiple: true },
+      { key: 'layout', label: 'pages.pane.layout', kind: 'select', options: ['cards', 'list', 'carousel'] },
+      { key: 'sort', label: 'pages.pane.sort', kind: 'select', options: ['modified', 'created', 'title'] },
+      { key: 'withinDays', label: 'pages.pane.withinDays', kind: 'number', min: 1, max: 3650 },
+      { key: 'search', label: 'pages.pane.search', kind: 'text', max: 200 },
+      { key: 'count', label: 'pages.pane.itemCount', kind: 'number', min: 1, max: 50 },
+    ],
+  },
+  events: {
+    group: 'news', icon: <CalendarOutlined />, label: 'pages.webParts.events', defaults: () => ({ layout: 'cards', count: 4 }), View: V4.EventsView,
+    fields: [
+      { key: 'title', label: 'pages.pane.title', kind: 'text', max: 255 },
+      { key: 'listId', label: 'pages.pane.eventList', kind: 'siteList' },
+      { key: 'layout', label: 'pages.pane.layout', kind: 'select', options: ['cards', 'compact'] },
+      { key: 'count', label: 'pages.pane.itemCount', kind: 'number', min: 1, max: 30 },
+    ],
+  },
+  quickLinks: {
+    group: 'news', icon: <ThunderboltOutlined />, label: 'pages.webParts.quickLinks', defaults: () => ({ layout: 'compact', items: [{ title: 'BlueSite', url: '/sites' }] }), View: V4.QuickLinksView,
+    fields: [
+      { key: 'title', label: 'pages.pane.title', kind: 'text', max: 255 },
+      { key: 'layout', label: 'pages.pane.layout', kind: 'select', options: ['compact', 'filmstrip', 'grid', 'button', 'list', 'tiles'] },
+      { key: 'items', label: 'pages.pane.links', kind: 'list', itemLabel: 'pages.pane.link', maxItems: 50, newItem: { title: '', url: 'https://' },
+        fields: [
+          { key: 'title', label: 'pages.pane.title', kind: 'text', max: 100 },
+          { key: 'url', label: 'pages.pane.url', kind: 'text', max: 2000 },
+          { key: 'description', label: 'pages.pane.description', kind: 'text', max: 300 },
+          { key: 'fileId', label: 'pages.pane.image', kind: 'image' },
+        ] },
+    ],
+  },
+  link: {
+    group: 'news', icon: <LinkOutlined />, label: 'pages.webParts.link', defaults: () => ({ url: 'https://' }), View: V4.LinkView,
+    fields: [
+      { key: 'url', label: 'pages.pane.url', kind: 'text', max: 2000 },
+      { key: 'title', label: 'pages.pane.title', kind: 'text', max: 255 },
+      { key: 'description', label: 'pages.pane.description', kind: 'textarea', max: 500, rows: 3 },
+    ],
+  },
+  sites: {
+    group: 'news', icon: <GlobalOutlined />, label: 'pages.webParts.sites', defaults: () => ({ source: 'following', count: 6, layout: 'cards' }), View: V4.SitesView,
+    fields: [
+      { key: 'title', label: 'pages.pane.title', kind: 'text', max: 255 },
+      { key: 'source', label: 'pages.pane.sitesSource', kind: 'select', options: ['following', 'frequent', 'selected'] },
+      { key: 'siteIds', label: 'pages.pane.sites', kind: 'sites' },
+      { key: 'layout', label: 'pages.pane.layout', kind: 'select', options: ['cards', 'compact'] },
+      { key: 'count', label: 'pages.pane.itemCount', kind: 'number', min: 1, max: 30 },
+    ],
+  },
+  siteActivity: {
+    group: 'news', icon: <ClockCircleOutlined />, label: 'pages.webParts.siteActivity', defaults: () => ({ count: 10 }), View: V4.SiteActivityView,
+    fields: [{ key: 'title', label: 'pages.pane.title', kind: 'text', max: 255 }, { key: 'count', label: 'pages.pane.itemCount', kind: 'number', min: 1, max: 50 }],
+  },
+  savedForLater: {
+    group: 'news', icon: <BookOutlined />, label: 'pages.webParts.savedForLater', defaults: () => ({ count: 5 }), View: V4.SavedForLaterView,
+    fields: [{ key: 'title', label: 'pages.pane.title', kind: 'text', max: 255 }, { key: 'count', label: 'pages.pane.itemCount', kind: 'number', min: 1, max: 30 }],
+  },
+  countdown: {
+    group: 'news', icon: <FieldTimeOutlined />, label: 'pages.webParts.countdown', defaults: () => ({ target: new Date(Date.now() + 7 * 86_400_000).toISOString() }), View: V4.CountdownView,
+    fields: [
+      { key: 'title', label: 'pages.pane.title', kind: 'text', max: 255 },
+      { key: 'target', label: 'pages.pane.target', kind: 'datetime' },
+      { key: 'completedText', label: 'pages.pane.completedText', kind: 'text', max: 255 },
+      { key: 'url', label: 'pages.pane.url', kind: 'text', max: 2000 },
+    ],
+  },
+  worldClock: {
+    group: 'news', icon: <ClockCircleOutlined />, label: 'pages.webParts.worldClock', defaults: () => ({ zones: [{ zone: 'Asia/Ho_Chi_Minh', label: 'Hanoi' }, { zone: 'Europe/London', label: 'London' }] }),
+    View: V4.WorldClockView,
+    fields: [
+      { key: 'title', label: 'pages.pane.title', kind: 'text', max: 255 },
+      { key: 'zones', label: 'pages.pane.zones', kind: 'list', itemLabel: 'pages.pane.zone', maxItems: 12, newItem: { zone: 'UTC' },
+        fields: [{ key: 'zone', label: 'pages.pane.zone', kind: 'text', max: 64, hint: 'pages.pane.zoneHint' }, { key: 'label', label: 'pages.pane.label', kind: 'text', max: 60 }] },
+    ],
+  },
+  people: {
+    group: 'people', icon: <TeamOutlined />, label: 'pages.webParts.people', defaults: () => ({ userIds: [], layout: 'descriptive' }), View: V4.PeopleView,
+    fields: [
+      { key: 'title', label: 'pages.pane.title', kind: 'text', max: 255 },
+      { key: 'userIds', label: 'pages.pane.people', kind: 'people' },
+      { key: 'layout', label: 'pages.pane.layout', kind: 'select', options: ['compact', 'descriptive'] },
+    ],
+  },
+  orgChart: {
+    group: 'people', icon: <ApartmentOutlined />, label: 'pages.webParts.orgChart', defaults: () => ({ showReports: true }), View: V4.OrgChartView,
+    fields: [
+      { key: 'title', label: 'pages.pane.title', kind: 'text', max: 255 },
+      { key: 'userId', label: 'pages.pane.person', kind: 'person' },
+      { key: 'showReports', label: 'pages.pane.showReports', kind: 'switch' },
+    ],
+  },
+  quickStats: {
+    group: 'data', icon: <BarChartOutlined />, label: 'pages.webParts.quickStats', defaults: () => ({}), View: V4.QuickStatsView,
+    fields: [
+      { key: 'title', label: 'pages.pane.title', kind: 'text', max: 255 },
+      { key: 'listId', label: 'pages.pane.list', kind: 'siteList' },
+      { key: 'groupBy', label: 'pages.pane.groupBy', kind: 'text', max: 64, hint: 'pages.pane.groupByHint' },
+      { key: 'label', label: 'pages.pane.label', kind: 'text', max: 100 },
+    ],
+  },
   pageProperties: {
     group: 'data', icon: <BarsOutlined />, label: 'pages.webParts.pageProperties', defaults: () => ({ columns: [] }), View: V.PagePropertiesView,
     fields: [{ key: 'title', label: 'pages.pane.title', kind: 'text', max: 255 }, { key: 'columns', label: 'pages.pane.columns', kind: 'tags', hint: 'pages.pane.columnsHint' }],
@@ -183,4 +312,4 @@ export const webParts: Record<string, WebPartDefinition> = {
   },
 }
 
-export const WEB_PART_GROUPS = ['text', 'media', 'data'] as const
+export const WEB_PART_GROUPS = ['text', 'media', 'data', 'news', 'people'] as const

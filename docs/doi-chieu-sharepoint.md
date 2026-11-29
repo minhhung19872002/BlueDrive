@@ -35,6 +35,19 @@ Nguồn đã đọc (ngày đọc 29/11/2026):
   [LAl] https://support.microsoft.com/en-US/SharePoint/admin/sharepoint-alerts-retirement · [LEx] https://support.microsoft.com/office/export-to-excel-from-sharepoint-or-lists-bfb2ea48-6118-4fa9-abb6-cced9424e5d9 ·
   [L] (giới hạn). Không tìm được trang chính thức (30/11/2026) cho: dạng xem Bảng, chia sẻ biểu mẫu của Lists, quyền mức mục "chỉ đọc mục của mình",
   kiểm hợp lệ cột/danh sách — các dòng đó đối chiếu theo phần mô tả có trong [LV], [LFm], [LA].
+- Tin tức và khối Phase 4 (đọc 30/11/2026): [NW] https://support.microsoft.com/en-us/office/use-the-news-web-part-on-a-sharepoint-page-c2dcee50-f5d7-434b-8cb9-a7feefd9f165 ·
+  [NB] https://support.microsoft.com/office/boost-news-from-organization-news-sites-46ad8dc5-8f3b-4d81-853d-8bbbdd0f9c83 · [NO] https://learn.microsoft.com/en-us/sharepoint/organization-news-site ·
+  [NC] https://support.microsoft.com/en-us/office/create-and-share-news-on-your-sharepoint-sites-495f8f1a-3bef-4045-b33a-55e5abe7aed7 ·
+  [ND] https://support.microsoft.com/en-us/sharepoint/sites-pages/create-and-send-a-news-digest ·
+  [HC] https://support.microsoft.com/en-us/office/use-the-highlighted-content-web-part-e34199b0-ff1a-47fb-8f4d-dbcaed329efd ·
+  [EV] https://support.microsoft.com/en-us/office/use-the-events-web-part-5fe4da93-5fa9-4695-b1ee-b0ae4c981909 ·
+  [QL] https://support.microsoft.com/en-us/office/use-the-quick-links-web-part-e1df7561-209d-4362-96d4-469f85ab2a82 ·
+  [CD] https://support.microsoft.com/en-US/SharePoint/sites-pages/use-the-countdown-timer-web-part · [WC] https://support.microsoft.com/en-us/topic/aa2ede87-e331-44f1-a116-a5b8fc67fd04 ·
+  [SW] https://support.microsoft.com/en-US/SharePoint/sites-pages/use-the-sites-web-part · [SA] https://support.microsoft.com/en-us/sharepoint/sites-pages/use-the-site-activity-web-part ·
+  [SL] https://support.microsoft.com/en-us/sharepoint/sites-pages/use-the-saved-for-later-web-part ·
+  [PW] https://support.microsoft.com/office/show-people-profiles-on-your-page-with-the-people-web-part-7e52c5f6-2d72-48fa-a9d3-d2750765fa05 ·
+  [OC] https://support.microsoft.com/en-us/office/use-the-organization-chart-web-part-77e3fd2e-568c-454c-a0b4-611eb79fce11 ·
+  [QC] https://support.microsoft.com/en-us/sharepoint/sites-pages/use-the-quick-chart-web-part
 - Không đọc được (404, 29/11/2026): trang "Add sections and columns", "View and restore a previous version of a page", "Text web part", "co-authoring on pages" — các dòng liên quan đối chiếu theo [P], [W]
 
 ## Giới hạn mục tiêu (Z5)
@@ -117,22 +130,22 @@ BlueSite **bằng hoặc hơn** SharePoint; ngưỡng sinh ra từ giới hạn 
 | S-311 | Nhúng |  | Xong | Chỉ iframe https theo danh sách miền của tenant (`bluesite.embed_hosts`), sandbox | `PageContentTests` (lược đồ + lọc), `docs/bluesite-khoi-noi-dung.md` |
 | S-312 | Xem tệp |  | Xong |  | `PageContentTests` (lược đồ + lọc), `docs/bluesite-khoi-noi-dung.md` |
 | S-313 | Thư viện tài liệu |  | Xong |  | `PageContentTests` (lược đồ + lọc), `docs/bluesite-khoi-noi-dung.md` |
-| S-314 | Danh sách | | Chưa làm | | |
+| S-314 | Danh sách | [LV] | Xong | Chọn danh sách + dạng xem chung, 5–100 dòng | `ListTests`; khối `list` |
 | S-315 | Thuộc tính trang |  | Xong |  | `PageContentTests` (lược đồ + lọc), `docs/bluesite-khoi-noi-dung.md` |
 | S-316 | Tài liệu gần đây |  | Xong |  | `PageContentTests` (lược đồ + lọc), `docs/bluesite-khoi-noi-dung.md` |
-| S-317 | Bảng số liệu nhanh | | Chưa làm | | |
-| S-318 | Tin tức | | Chưa làm | | |
-| S-319 | Nội dung nổi bật | | Chưa làm | | |
-| S-320 | Sự kiện | | Chưa làm | | |
-| S-321 | Liên kết nhanh | | Chưa làm | | |
-| S-322 | Liên kết (xem trước) | | Chưa làm | | |
-| S-323 | Site | | Chưa làm | | |
-| S-324 | Hoạt động site | | Chưa làm | | |
-| S-325 | Lưu để đọc sau | | Chưa làm | | |
-| S-326 | Đếm ngược | | Chưa làm | | |
-| S-327 | Đồng hồ thế giới | | Chưa làm | | |
-| S-328 | Người | | Chưa làm | | |
-| S-329 | Sơ đồ tổ chức | | Chưa làm | | |
+| S-317 | Bảng số liệu nhanh | [QC] | Xong | SharePoint có "Quick chart" (cột/tròn); BlueSite là số đếm chính xác + đếm theo giá trị một cột, đã cắt quyền — `Khác có chủ ý` | `NewsTests.Highlighted_content…` (`stats`) |
+| S-318 | Tin tức | [NW] | Xong | Nguồn site này / chọn site / mọi site / cho tôi; bố cục tin chính, danh sách, cạnh nhau, băng chuyền, ô. Chưa có: nguồn hub (Phase 5), băng phim, ghim vị trí, lọc theo thuộc tính trang, đối tượng (Phase 6) | `NewsTests.News_is_trimmed…` |
+| S-319 | Nội dung nổi bật | [HC] | Xong | Trang, tin, tài liệu, video, mục danh sách; site/mọi site; lọc từ khoá, tác giả, khoảng ngày; sắp mới nhất/ngày tạo/tiêu đề; tối đa 50 (SharePoint 200); không có "xem nhiều/xu hướng" (Phase 8) | `NewsTests.Highlighted_content…` |
+| S-320 | Sự kiện | [EV] | Xong | Thêm `.ics` và đăng ký tham dự (trang SharePoint không nêu) | `NewsTests.Highlighted_content…` (events, ics, registration) |
+| S-321 | Liên kết nhanh | [QL] | Xong | 6 bố cục như SharePoint; tối đa 50 liên kết; đối tượng theo liên kết ở Phase 6 | lược đồ `quickLinks` (`PageContentTests`) |
+| S-322 | Liên kết (xem trước) | [NC] | Xong | Xem trước đọc ở máy chủ có chặn SSRF; không tải ảnh trang ngoài | `LinkPreviewTests` |
+| S-323 | Site | [SW] | Xong | Theo dõi / hay vào / chọn; nguồn hub ở Phase 5 | khối `sites` |
+| S-324 | Hoạt động site | [SA] | Xong | Chỉ hiện đối tượng người xem mở được | `NewsTests.Highlighted_content…` (activity) |
+| S-325 | Lưu để đọc sau | [SL] | Xong | Trang và tin (như bản trình duyệt của SharePoint); tối đa 30 | `PageTests` (saved for later) |
+| S-326 | Đếm ngược | [CD] | Xong | Đếm xuống (không đếm lên), không ảnh nền | khối `countdown` |
+| S-327 | Đồng hồ thế giới | [WC] | Xong | Múi giờ IANA, tối đa 12 đồng hồ | khối `worldClock` |
+| S-328 | Người | [PW] | Xong | Bố cục gọn / đầy đủ, tối đa 50 người | `NewsTests.Highlighted_content…` (people) |
+| S-329 | Sơ đồ tổ chức | [OC] | Xong | Nguồn: quan hệ quản lý mới `users.manager_id` trong danh bạ BlueDrive (trang SharePoint không nêu nguồn) | `NewsTests.Highlighted_content…` (org chart, chặn vòng) |
 | S-330 | Khối gắn dịch vụ ngoài (thời tiết, bản đồ, mạng xã hội, Forms, Planner, Power BI, Viva Engage) | | Ngoài phạm vi | Đặc tả 6.3, 10 — khối Nhúng thay thế | |
 
 ## 6.4 Danh sách
@@ -153,12 +166,12 @@ BlueSite **bằng hoặc hơn** SharePoint; ngưỡng sinh ra từ giới hạn 
 
 | Mã | Chức năng | Nguồn | BlueSite | Khác biệt | Bằng chứng |
 |---|---|---|---|---|---|
-| S-501 | Tin là trang; thêm tin; mẫu tin; tin liên kết | | Chưa làm | | |
-| S-502 | Đẩy tin (boost), site tin tức chính thức | | Chưa làm | | |
-| S-503 | Khối Tin tức: nguồn, bố cục, lọc, cắt quyền | | Chưa làm | | |
-| S-504 | Thư tóm tắt tin | | Chưa làm | | |
-| S-505 | Nội dung nổi bật | | Chưa làm | | |
-| S-506 | Sự kiện, .ics, đăng ký tham dự | | Chưa làm | | |
+| S-501 | Tin là trang; thêm tin; mẫu tin; tin liên kết | [NC] | Xong | Tin liên kết: đường dẫn, tiêu đề, mô tả, ảnh tuỳ chọn như SharePoint | `NewsTests.A_news_link…` |
+| S-502 | Đẩy tin (boost), site tin tức chính thức | [NB] [NO] | Xong | Đẩy được tin của mọi site (SharePoint: chỉ site tin tức tổ chức, tối đa 10 tin/site, ≤ 4 ngày) — `Khác có chủ ý`; số site tin tức tổ chức không giới hạn | `NewsTests.News_is_trimmed…` |
+| S-503 | Khối Tin tức: nguồn, bố cục, lọc, cắt quyền | [NW] | Xong | Như S-318; tiêu đề tin ghim của SharePoint lộ cho mọi người — BlueSite luôn cắt quyền | `NewsTests.News_is_trimmed…` |
+| S-504 | Thư tóm tắt tin | [ND] | Xong | Mỗi người nhận chỉ nhận tin mình mở được (SharePoint không nêu); tối đa 2.000 người/lần; không lưu thành trang | `NewsTests.A_digest_sends…` |
+| S-505 | Nội dung nổi bật | [HC] | Xong | Như S-319 | `NewsTests.Highlighted_content…` |
+| S-506 | Sự kiện, .ics, đăng ký tham dự | [EV] | Xong | Như S-320 | `NewsTests.Highlighted_content…` |
 
 ## 6.6 Kiểu nội dung, kho thuật ngữ
 

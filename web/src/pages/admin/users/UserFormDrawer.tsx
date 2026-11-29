@@ -1,9 +1,11 @@
-import { useMemo } from 'react'
+import { useMemo, useState } from 'react'
 import { Button, Col, Drawer, Form, Grid, Input, InputNumber, Row, Select, Space, Switch, TreeSelect } from 'antd'
 import { useTranslation } from 'react-i18next'
 import { applyFieldErrors } from '@/api/formErrors'
 import { qk } from '@/api/queryKeys'
 import { createUser, updateUser } from '@/api/users'
+import { setManager } from '@/api/news'
+import ManagerPicker from './ManagerPicker'
 import { useApiMutation } from '@/hooks/useApiMutation'
 import { useAllUserGroups, useOrgTree, usePasswordPolicy, useRoles } from '@/hooks/useLookups'
 import type { SaveUserRequest, SaveUserResult, UserDto } from '@/types/admin'
@@ -46,13 +48,16 @@ function UserForm({ editing, onClose, onCreated }: Omit<UserFormDrawerProps, 'op
   const groups = useAllUserGroups()
   const policy = usePasswordPolicy()
   const treeData = useMemo(() => orgTreeToSelect(tree.data), [tree.data])
+  // The directory's manager (BlueSite org chart) is saved on its own endpoint after the user.
+  const [managerId, setManagerId] = useState<string | null>(editing?.managerId ?? null)
 
   const mutation = useApiMutation(
     (body: SaveUserRequest) => (editing ? updateUser(editing.id, body) : createUser(body)),
     {
       successMessage: editing ? t('user.updated') : t('user.created'),
       invalidate: [qk.users, qk.userGroups, qk.roles, qk.organizations],
-      onSuccess: (result, body) => {
+      onSuccess: async (result, body) => {
+        if (editing && (editing.managerId ?? null) !== managerId) await setManager(editing.id, managerId)
         onClose()
         if (!editing) onCreated?.({ username: body.username }, result)
       },
@@ -163,6 +168,13 @@ function UserForm({ editing, onClose, onCreated }: Omit<UserFormDrawerProps, 'op
               <Input maxLength={255} />
             </Form.Item>
           </Col>
+          {editing && (
+            <Col xs={24} sm={12}>
+              <Form.Item label={t('news.manager')}>
+                <ManagerPicker value={managerId} onChange={setManagerId} exclude={editing.id} />
+              </Form.Item>
+            </Col>
+          )}
           <Col xs={12}>
             <Form.Item name="quotaGb" label={t('user.quotaGb')} extra={t('user.quotaHint')}>
               <InputNumber min={0} max={100000} step={1} style={{ width: '100%' }} suffix="GB" />

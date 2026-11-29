@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Button, Card, Col, Progress, Result, Row, Skeleton, Space, Table, Tabs, Typography } from 'antd'
+import { Button, Card, Col, Progress, Result, Row, Skeleton, Space, Switch, Table, Tabs, Typography } from 'antd'
 import { DeleteOutlined, FileTextOutlined, FolderOpenOutlined, LockOutlined, PlusOutlined, UnorderedListOutlined } from '@ant-design/icons'
-import { useQuery } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { setOrgNewsSite } from '@/api/news'
+import { useApiMutation } from '@/hooks/useApiMutation'
 import { isAxiosError } from 'axios'
 import { useTranslation } from 'react-i18next'
 import { Link, Navigate, Route, Routes, useNavigate, useParams } from 'react-router-dom'
@@ -16,6 +18,7 @@ import { SiteDangerTab, SiteInfoTab, SiteLookTab, SiteRegionalTab, SiteTemplateT
 import SiteChrome from '@/features/sites/SiteChrome'
 import PageScreen from '@/features/pages/PageScreen'
 import ListScreen from '@/features/lists/ListScreen'
+import NewsScreen from '@/features/pages/NewsScreen'
 import ListSettingsScreen from '@/features/lists/ListSettingsScreen'
 import CreateListModal from '@/features/lists/CreateListModal'
 import { listKeys, siteLists } from '@/api/lists'
@@ -137,6 +140,7 @@ function SiteSettings({ site }: { site: Site }) {
       ...(site.type === 'communication' ? [{ key: 'footer', label: t('sites.settings.footerNavigation'), children: <NavigationEditor site={site} area="footer" /> }] : []),
       { key: 'regional', label: t('sites.settings.regional'), children: <SiteRegionalTab site={site} /> },
       { key: 'approval', label: t('pages.flow.title'), children: <ApprovalFlowEditor site={site} /> },
+      ...(site.rights.administer ? [{ key: 'news', label: t('news.orgNewsTab'), children: <OrgNewsTab site={site} /> }] : []),
       { key: 'templates', label: t('sites.settings.templates'), children: <SiteTemplateTab site={site} /> },
       ...(site.rights.manage
         ? [
@@ -171,6 +175,21 @@ function SiteSettings({ site }: { site: Site }) {
 const GUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
 /** /sites/{alias}/pages/{id | slug}: a page by its id, or by its address in the viewer's language. */
+function OrgNewsTab({ site }: { site: Site }) {
+  const { t } = useTranslation()
+  const qc = useQueryClient()
+  const toggle = useApiMutation((on: boolean) => setOrgNewsSite(site.id, on), { successMessage: t('news.orgNewsSaved'), onSuccess: () => void qc.invalidateQueries({ queryKey: ['sites'] }) })
+  return (
+    <Space direction="vertical">
+      <Typography.Paragraph>{t('news.orgNewsExplain')}</Typography.Paragraph>
+      <Space>
+        <Switch checked={site.isOrgNewsSite} loading={toggle.isPending} onChange={(on) => toggle.mutate(on)} aria-label={t('news.orgNewsTab')} />
+        <Typography.Text>{t('news.orgNewsTab')}</Typography.Text>
+      </Space>
+    </Space>
+  )
+}
+
 function ListRoute({ site, settings = false }: { site: Site; settings?: boolean }) {
   const { listId = '' } = useParams()
   return settings ? <ListSettingsScreen site={site} listId={listId} /> : <ListScreen key={listId} site={site} listId={listId} />
@@ -214,6 +233,8 @@ export default function SitePage() {
         <Route path="pages/:pageKey" element={<PageRoute site={site} />} />
         <Route path="contents" element={<SiteContentsView site={site} />} />
         <Route path="lib/:libraryId" element={<SiteLibraryView site={site} />} />
+        <Route path="news" element={<NewsScreen site={site} />} />
+        <Route path="news/new" element={<NewsScreen site={site} create />} />
         <Route path="lists/:listId" element={<ListRoute site={site} />} />
         <Route path="lists/:listId/settings" element={<ListRoute site={site} settings />} />
         <Route path="settings" element={site.rights.manage || site.rights.design || site.rights.administer ? <SiteSettings site={site} /> : <Navigate to=".." replace />} />

@@ -20,6 +20,9 @@ public sealed record UserDto(Guid Id, string Username, string FullName, string? 
     string? Position, bool IsActive, bool IsLocked, DateTime? LockoutEnd, bool MustChangePassword, DateTime? LastLoginAt, long QuotaBytes, long UsedBytes,
     IReadOnlyList<RefDto> Roles, IReadOnlyList<RefDto> Groups, DateTime CreatedAt)
 {
+    /// <summary>BlueSite: the manager in the directory (org chart).</summary>
+    public Guid? ManagerId { get; init; }
+
     public string Status => !IsActive ? "inactive" : IsLocked ? "locked" : "active";
 }
 
@@ -77,7 +80,7 @@ public static class UserQueries
         u.OrganizationId, u.Organization != null ? u.Organization.Name : null, u.Position, u.IsActive, u.IsLocked, u.LockoutEnd, u.MustChangePassword,
         u.LastLoginAt, u.QuotaBytes, u.UsedBytes,
         u.UserRoles.Select(r => new RefDto(r.RoleId, r.Role!.Name)).ToList(),
-        u.GroupMemberships.Select(g => new RefDto(g.GroupId, g.Group!.Name)).ToList(), u.CreatedAt));
+        u.GroupMemberships.Select(g => new RefDto(g.GroupId, g.Group!.Name)).ToList(), u.CreatedAt) { ManagerId = u.ManagerId });
 
     public static UserDto Decrypt(UserDto u, ISensitiveDataProtector pii) => u with { Email = pii.Unprotect(u.Email), Phone = pii.Unprotect(u.Phone) };
 }

@@ -57,6 +57,7 @@ export type UserStatus = 'active' | 'locked' | 'inactive'
 
 export interface UserDto {
   id: string
+  managerId?: string | null
   username: string
   fullName: string
   email: string | null

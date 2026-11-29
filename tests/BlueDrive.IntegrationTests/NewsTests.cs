@@ -1,0 +1,164 @@
+using System.Net;
+using System.Net.Http.Json;
+using System.Text.Json;
+using BlueDrive.IntegrationTests.Infrastructure;
+using FluentAssertions;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace BlueDrive.IntegrationTests;
+
+/// <summary>BlueSite Phase 4: news, boosting, digests, highlighted content, events, people (spec 6.3, 6.5; S-501 …).</summary>
+[Collection(ApiCollection.Name)]
+public class NewsTests(ApiFactory factory)
+{
+    private const string ReaderLevel = "0193f000-0000-7000-8000-000000000006";
+
+    private static object Content(string html) => new
+    {
+        schemaVersion = 1,
+        titleArea = new { style = "plain", showAuthor = true, showPublishedDate = true },
+        sections = new object[] { new { id = "s1", layout = "one", columns = new object[] { new { webParts = new object[] { new { id = "w1", type = "text", props = new { html } } } } } } },
+    };
+
+    public static async Task<Guid> PublishNewsAsync(HttpClient c, Guid siteId, string title)
+    {
+        var page = await (await c.PostAsJsonAsync($"/api/v1/sites/{siteId}/pages", new { title, layout = "article", isNews = true })).ReadJsonAsync();
+        var id = page.GetProperty("id").GetGuid();
+        (await c.PostAsync($"/api/v1/pages/{id}/checkout", null)).IsSuccessStatusCode.Should().BeTrue();
+        (await c.PutAsJsonAsync($"/api/v1/pages/{id}/content", new { content = Content($"<p>{title}</p>") })).IsSuccessStatusCode.Should().BeTrue();
+        (await c.PostAsJsonAsync($"/api/v1/pages/{id}/publish", new { comment = "tin" })).IsSuccessStatusCode.Should().BeTrue();
+        return id;
+    }
+
+    private static List<string?> Titles(JsonElement news) => news.EnumerateArray().Select(n => n.GetProperty("title").GetString()).ToList();
+
+    [Fact]
+    public async Task News_is_trimmed_boosted_and_org_news_comes_first_for_me()
+    {
+        await SiteTests.EnableSitesAsync(factory);
+        var (owner, _, _) = await factory.CreateUserClientAsync("bien_tap");
+        var (reader, readerId, _) = await factory.CreateUserClientAsync("chi_xem");
+        var open = await SiteTests.CreateSiteAsync(owner, "Tin mở");
+        var closed = await SiteTests.CreateSiteAsync(owner, "Tin kín");
+        var openId = open.GetProperty("id").GetGuid();
+        var closedId = closed.GetProperty("id").GetGuid();
+        (await owner.PostAsJsonAsync($"/api/v1/items/{open.GetProperty("spaceId").GetGuid()}/permissions",
+            new { targets = new[] { new { kind = "user", id = readerId } }, levelId = ReaderLevel, notify = false })).IsSuccessStatusCode.Should().BeTrue();
+        var first = await PublishNewsAsync(owner, openId, "Tin một");
+        await PublishNewsAsync(owner, openId, "Tin hai");
+        await PublishNewsAsync(owner, closedId, "Tin bí mật");
+        // A draft news page is not news yet for readers.
+        await owner.PostAsJsonAsync($"/api/v1/sites/{openId}/pages", new { title = "Tin nháp", layout = "article", isNews = true });
+
+        var all = await (await reader.GetAsync("/api/v1/news?source=all&take=50")).ReadJsonAsync();
+        Titles(all).Should().Contain(["Tin một", "Tin hai"]).And.NotContain("Tin bí mật").And.NotContain("Tin nháp");
+        Titles(all).IndexOf("Tin hai").Should().BeLessThan(Titles(all).IndexOf("Tin một"), "newest first");
+
+        (await reader.PutAsJsonAsync($"/api/v1/pages/{first}/boost", new { order = 1, until = DateTime.UtcNow.AddDays(3) })).StatusCode.Should().Be(HttpStatusCode.Forbidden,
+            "a reader sees the news but cannot boost it");
+        (await owner.PutAsJsonAsync($"/api/v1/pages/{first}/boost", new { order = 1, until = DateTime.UtcNow.AddDays(3) })).StatusCode.Should().Be(HttpStatusCode.NoContent);
+        var boosted = await (await reader.GetAsync($"/api/v1/news?source=site&siteIds={openId}")).ReadJsonAsync();
+        Titles(boosted)[0].Should().Be("Tin một");
+        boosted[0].GetProperty("boosted").GetBoolean().Should().BeTrue();
+
+        // Organisation news sites: an administrator marks them; "news for me" includes them even if not followed.
+        var admin = await factory.AdminClientAsync();
+        (await owner.PutAsJsonAsync($"/api/v1/sites/{openId}/org-news", new { on = true })).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        (await admin.PutAsJsonAsync($"/api/v1/sites/{openId}/org-news", new { on = true })).StatusCode.Should().Be(HttpStatusCode.NoContent);
+        var forMe = await (await reader.GetAsync("/api/v1/news?source=forMe")).ReadJsonAsync();
+        forMe.EnumerateArray().Should().Contain(n => n.GetProperty("orgNews").GetBoolean());
+        (await admin.PutAsJsonAsync($"/api/v1/sites/{openId}/org-news", new { on = false })).IsSuccessStatusCode.Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task A_news_link_is_posted_and_internal_addresses_are_never_fetched()
+    {
+        await SiteTests.EnableSitesAsync(factory);
+        var (owner, _, _) = await factory.CreateUserClientAsync("bien_tap");
+        var site = await SiteTests.CreateSiteAsync(owner, "Tin liên kết");
+        var siteId = site.GetProperty("id").GetGuid();
+        var preview = await (await owner.PostAsJsonAsync("/api/v1/link-preview", new { url = "http://127.0.0.1:5432/" })).ReadJsonAsync();
+        preview.GetProperty("title").ValueKind.Should().Be(JsonValueKind.Null, "loopback is refused before connecting");
+        (await owner.PostAsJsonAsync("/api/v1/link-preview", new { url = "file:///etc/passwd" })).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        var id = (await (await owner.PostAsJsonAsync($"/api/v1/sites/{siteId}/news-links", new { url = "https://example.org/report", title = "Báo cáo năm" })).ReadJsonAsync()).GetProperty("id").GetGuid();
+        var news = await (await owner.GetAsync($"/api/v1/news?source=site&siteIds={siteId}")).ReadJsonAsync();
+        var link = news.EnumerateArray().Single(n => n.GetProperty("pageId").GetGuid() == id);
+        link.GetProperty("isLink").GetBoolean().Should().BeTrue();
+        link.GetProperty("linkUrl").GetString().Should().Be("https://example.org/report");
+    }
+
+    [Fact]
+    public async Task A_digest_sends_each_person_only_the_news_they_can_open()
+    {
+        await SiteTests.EnableSitesAsync(factory);
+        var (owner, _, _) = await factory.CreateUserClientAsync("bien_tap");
+        var (_, readerId, readerName) = await factory.CreateUserClientAsync("chi_xem");
+        var (_, outsiderId, outsiderName) = await factory.CreateUserClientAsync("chi_xem");
+        var site = await SiteTests.CreateSiteAsync(owner, "Bản tin");
+        var siteId = site.GetProperty("id").GetGuid();
+        (await owner.PostAsJsonAsync($"/api/v1/items/{site.GetProperty("spaceId").GetGuid()}/permissions",
+            new { targets = new[] { new { kind = "user", id = readerId } }, levelId = ReaderLevel, notify = false })).IsSuccessStatusCode.Should().BeTrue();
+        var news = await PublishNewsAsync(owner, siteId, "Lịch nghỉ Tết");
+        var input = new { siteId, subject = "Bản tin tuần", intro = "Chào mọi người <b>", pageIds = new[] { news }, userIds = new[] { readerId, outsiderId } };
+        var html = await (await owner.PostAsJsonAsync("/api/v1/news-digests/preview", input)).Content.ReadAsStringAsync();
+        html.Should().Contain("Lịch nghỉ Tết").And.Contain("&lt;b&gt;").And.NotContain("<b>");
+        var mail = factory.Services.GetRequiredService<FakeEmailSender>();
+        var before = mail.Sent.Count;
+        var sent = await (await owner.PostAsJsonAsync("/api/v1/news-digests", input)).ReadJsonAsync();
+        sent.GetProperty("sent").GetInt32().Should().Be(1);
+        mail.Sent.Skip(before).Should().ContainSingle(m => m.To == $"{readerName}@example.gov.vn");
+        mail.Sent.Skip(before).Should().NotContain(m => m.To == $"{outsiderName}@example.gov.vn");
+    }
+
+    [Fact]
+    public async Task Highlighted_content_events_people_activity_and_stats_are_trimmed()
+    {
+        await SiteTests.EnableSitesAsync(factory);
+        var (owner, ownerId, _) = await factory.CreateUserClientAsync("bien_tap");
+        var (reader, readerId, _) = await factory.CreateUserClientAsync("chi_xem");
+        var site = await SiteTests.CreateSiteAsync(owner, "Phòng sự kiện");
+        var siteId = site.GetProperty("id").GetGuid();
+        var spaceId = site.GetProperty("spaceId").GetGuid();
+        (await owner.PostAsJsonAsync($"/api/v1/items/{spaceId}/permissions",
+            new { targets = new[] { new { kind = "user", id = readerId } }, levelId = ReaderLevel, notify = false })).IsSuccessStatusCode.Should().BeTrue();
+        await PublishNewsAsync(owner, siteId, "Tin sự kiện");
+        var events = (await (await owner.PostAsJsonAsync($"/api/v1/sites/{siteId}/lists", new { title = "Lịch", template = "events" })).ReadJsonAsync()).GetProperty("id").GetGuid();
+        var start = DateTime.UtcNow.Date.AddDays(3).AddHours(2);
+        var ev = (await (await owner.PostAsJsonAsync($"/api/v1/lists/{events}/items", new
+        {
+            values = new { title = "Hội thảo, quý I", start = start.ToString("O"), end = start.AddHours(2).ToString("O"), location = "Phòng 301" },
+        })).ReadJsonAsync()).GetProperty("id").GetGuid();
+        var secret = (await (await owner.PostAsJsonAsync($"/api/v1/lists/{events}/items", new
+        {
+            values = new { title = "Họp kín", start = start.ToString("O"), end = start.AddHours(1).ToString("O") },
+        })).ReadJsonAsync()).GetProperty("id").GetGuid();
+        (await owner.PostAsync($"/api/v1/items/{secret}/inheritance?copy=false", null)).IsSuccessStatusCode.Should().BeTrue();
+
+        var upcoming = await (await reader.GetAsync($"/api/v1/lists/{events}/events")).ReadJsonAsync();
+        upcoming.EnumerateArray().Select(e => e.GetProperty("title").GetString()).Should().Equal("Hội thảo, quý I");
+        (await (await reader.PutAsJsonAsync($"/api/v1/list-items/{ev}/registration", new { register = true })).ReadJsonAsync()).GetProperty("count").GetInt32().Should().Be(1);
+        (await reader.PutAsJsonAsync($"/api/v1/list-items/{secret}/registration", new { register = true })).StatusCode.Should().Be(HttpStatusCode.NotFound);
+        var ics = await (await reader.GetAsync($"/api/v1/list-items/{ev}/ics")).Content.ReadAsStringAsync();
+        ics.Should().Contain("BEGIN:VEVENT").And.Contain("SUMMARY:Hội thảo\\, quý I").And.Contain("LOCATION:Phòng 301");
+
+        var highlighted = await (await reader.PostAsJsonAsync("/api/v1/highlighted-content", new { scope = "site", siteId, kinds = new[] { "news", "listItem" }, take = 20 })).ReadJsonAsync();
+        var titles = highlighted.EnumerateArray().Select(h => h.GetProperty("title").GetString()).ToList();
+        titles.Should().Contain("Tin sự kiện").And.Contain("Hội thảo, quý I").And.NotContain("Họp kín");
+
+        var stats = await (await reader.PostAsJsonAsync($"/api/v1/lists/{events}/stats", new { filters = Array.Empty<object>() })).ReadJsonAsync();
+        stats.GetProperty("count").GetInt64().Should().Be(1, "the item with its own permissions is not counted for the reader");
+
+        var activity = await (await reader.GetAsync($"/api/v1/sites/{siteId}/activity")).ReadJsonAsync();
+        activity.EnumerateArray().Select(a => a.GetProperty("name").GetString()).Should().NotContain("Họp kín");
+
+        // Org chart from the directory's manager relation; administrators set it, cycles are refused.
+        var admin = await factory.AdminClientAsync();
+        (await owner.PutAsJsonAsync($"/api/v1/users/{readerId}/manager", new { managerId = ownerId })).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        (await admin.PutAsJsonAsync($"/api/v1/users/{readerId}/manager", new { managerId = ownerId })).StatusCode.Should().Be(HttpStatusCode.NoContent);
+        (await admin.PutAsJsonAsync($"/api/v1/users/{ownerId}/manager", new { managerId = readerId })).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        var chart = await (await reader.GetAsync($"/api/v1/people/{readerId}/org-chart")).ReadJsonAsync();
+        chart.GetProperty("managers").EnumerateArray().Select(m => m.GetProperty("id").GetGuid()).Should().Equal(ownerId);
+        var mine = await (await reader.GetAsync($"/api/v1/people/{ownerId}/org-chart")).ReadJsonAsync();
+        mine.GetProperty("reports").EnumerateArray().Select(m => m.GetProperty("id").GetGuid()).Should().Contain(readerId);
+    }
+}

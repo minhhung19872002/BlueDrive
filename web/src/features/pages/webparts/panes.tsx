@@ -1,4 +1,4 @@
-import { Button, Card, Form, Input, InputNumber, Select, Space, Switch, Typography, Upload } from 'antd'
+import { Button, Card, DatePicker, Form, Input, InputNumber, Select, Space, Switch, Typography, Upload } from 'antd'
 import { DeleteOutlined, PlusOutlined, UploadOutlined } from '@ant-design/icons'
 import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
@@ -6,6 +6,10 @@ import { uploadSmallFile } from '@/api/comments'
 import { getSiteContents, siteKeys } from '@/api/sites'
 import { listUserGroups } from '@/api/users'
 import { listKeys, listViews, siteLists } from '@/api/lists'
+import { listSites } from '@/api/sites'
+import { lookupUsers } from '@/api/users'
+import dayjs from 'dayjs'
+import { useState } from 'react'
 import { useFileUrl, useWebPartEnv } from './context'
 import type { Field } from './fields'
 
@@ -80,6 +84,23 @@ function ListViewField({ listId, value, onChange }: { listId?: string; value?: s
   return <Select allowClear disabled={!listId} value={value} onChange={onChange} options={(views.data ?? []).filter((v) => !v.personal).map((v) => ({ value: v.id, label: v.name }))} style={{ width: '100%' }} />
 }
 
+function SitesField({ value, onChange }: { value?: string[]; onChange: (v: string[]) => void }) {
+  const sites = useQuery({ queryKey: ['sites', 'all-for-picker'], queryFn: () => listSites('all') })
+  return <Select mode="multiple" value={value ?? []} onChange={onChange} optionFilterProp="label" options={(sites.data ?? []).map((s) => ({ value: s.id, label: s.title }))} style={{ width: '100%' }} />
+}
+
+function PeopleField({ value, onChange, multiple }: { value?: string | string[]; onChange: (v: unknown) => void; multiple: boolean }) {
+  const [q, setQ] = useState('')
+  const found = useQuery({ queryKey: ['users', 'lookup', q], queryFn: () => lookupUsers(q, 20) })
+  const selected = Array.isArray(value) ? value : value ? [value] : []
+  const options = new Map<string, string>(selected.map((id) => [id, id]))
+  ;(found.data ?? []).forEach((u) => options.set(u.id, u.fullName))
+  return (
+    <Select mode={multiple ? 'multiple' : undefined} allowClear showSearch filterOption={false} onSearch={setQ} value={multiple ? selected : selected[0]} onChange={onChange}
+      style={{ width: '100%' }} options={[...options].map(([v, l]) => ({ value: v, label: l }))} />
+  )
+}
+
 function FieldInput({ field, value, onChange, props }: { field: Field; value: unknown; onChange: (v: unknown) => void; props?: Props }) {
   const { t } = useTranslation()
   const label = t(field.label)
@@ -93,6 +114,7 @@ function FieldInput({ field, value, onChange, props }: { field: Field; value: un
     case 'select':
       return (
         <Select
+          mode={field.multiple ? 'multiple' : undefined}
           value={value as string}
           onChange={onChange}
           aria-label={label}
@@ -110,6 +132,14 @@ function FieldInput({ field, value, onChange, props }: { field: Field; value: un
       return <SiteListField value={value as string | undefined} onChange={onChange} />
     case 'listView':
       return <ListViewField listId={props?.listId as string | undefined} value={value as string | undefined} onChange={onChange} />
+    case 'sites':
+      return <SitesField value={value as string[] | undefined} onChange={onChange} />
+    case 'person':
+      return <PeopleField value={value as string | undefined} onChange={onChange} multiple={false} />
+    case 'people':
+      return <PeopleField value={value as string[] | undefined} onChange={onChange} multiple />
+    case 'datetime':
+      return <DatePicker showTime value={typeof value === 'string' && value ? dayjs(value) : null} onChange={(d) => onChange(d ? d.toISOString() : undefined)} style={{ width: '100%' }} aria-label={label} />
     case 'tags':
       return <Select mode="tags" value={(value as string[]) ?? []} onChange={onChange} style={{ width: '100%' }} aria-label={label} />
     default:

@@ -228,3 +228,26 @@ Không dùng gói trả phí/"Pro" nào của TipTap.
   100.000 dòng ghi rõ trong tệp; CSV chặn chèn công thức (`'` trước `= + - @`).
 - **Đính kèm**: lưu qua `IFileContentService` (mã hoá lúc nghỉ như tài liệu), ≤ 250 MB (như SharePoint), chặn phần mở rộng thực thi và kiểm
   chữ ký tệp; tải về cần quyền Tải xuống trên mục.
+
+## 15. Quyết định Phase 4 (tin tức, nội dung nổi bật, sự kiện, con người)
+
+- **Tin** là trang `is_news` (đã có từ Phase 2); **tin liên kết** là trang `news_kind = link` + `news_link_url`, xuất bản ngay. Xem trước liên kết
+  (`ILinkPreviewService`) chạy ở máy chủ với chặn SSRF tại tầng kết nối: phân giải DNS rồi từ chối nếu *bất kỳ* địa chỉ nào là nội bộ
+  (loopback, 10/8, 172.16/12, 192.168/16, 169.254/16, 100.64/10, fc00::/7, fe80::/10, IPv4 ánh xạ), không theo chuyển hướng, 5 s, 512 KB, chỉ HTML;
+  không lưu ảnh của trang ngoài (trình duyệt người đọc không tải ảnh bên thứ ba). Phép thử `LinkPreviewTests`, `NewsTests.A_news_link…`.
+- **Đẩy tin**: `boost_order` + `boost_until` (bắt buộc có hạn), quyền Thêm/sửa trang. **Site tin tức của tổ chức**: cờ `is_org_news_site`, chỉ quản trị
+  viên site đặt, có thể nhiều site.
+- **Truy vấn tin** (`NewsQuery`): một câu SQL đã cắt quyền (`AccessFilter.Visible` + chỉ trang đã xuất bản + site không xoá/khoá), thứ tự: tin đang
+  đẩy (theo thứ tự) → tin site tổ chức (trừ nguồn "site này") → mới nhất. "Tin cho tôi" = site theo dõi + site đã xem 30 ngày + site tin tức tổ chức.
+- **Thư tóm tắt tin**: người gửi chỉ chọn được tin mình đọc được; **mỗi người nhận chỉ nhận các tin họ mở được** (không có thì không gửi), tối đa
+  2.000 người/lần, nội dung mã hoá HTML ở máy chủ, xem trước trong iframe `sandbox`. Ghi `pages.news_digests`.
+- **Nội dung nổi bật**: trang/tin (đã xuất bản), tệp/video (`AccessFilter.Files` — gồm luật tệp chưa duyệt), mục danh sách (đã duyệt, bỏ danh sách
+  "chỉ đọc mục của mình" trừ mục của người xem) — mỗi loại một truy vấn đã cắt quyền, gộp và sắp ở máy chủ.
+- **Sự kiện**: đọc danh sách mẫu Sự kiện bằng chính truy vấn dạng xem (cắt quyền, phê duyệt). Đăng ký tham dự: `lists.event_registrations`; tệp
+  `.ics` theo RFC 5545 (escape `\ ; ,` và xuống dòng).
+- **Con người**: thẻ hồ sơ từ danh bạ BlueDrive; **sơ đồ tổ chức** dùng cột mới `users.manager_id` (thêm, không phá), quản trị viên người dùng
+  đặt trong biểu mẫu người dùng; chặn vòng quản lý.
+- **Hoạt động site**: nhật ký kiểm toán của Space (tạo, tải lên, sửa, bình luận, đổi tên, chuyển) — chỉ hiện đối tượng người xem mở được *bây giờ*.
+- **Số liệu nhanh**: đếm chính xác (không chặn 5.000) trên cùng câu SQL đã cắt quyền của danh sách, kèm đếm theo giá trị một cột.
+- **Khối mới** (13): Tin tức, Nội dung nổi bật, Sự kiện, Liên kết nhanh, Liên kết, Site, Hoạt động site, Lưu để đọc sau, Đếm ngược, Đồng hồ thế giới,
+  Người, Sơ đồ tổ chức, Số liệu nhanh — lược đồ ở `WebPartRegistry`, dữ liệu luôn lấy từ API đã cắt quyền (nội dung trang chỉ lưu tham số).

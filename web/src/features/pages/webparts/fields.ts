@@ -2,8 +2,10 @@
 export interface Field {
   key: string
   label: string
-  kind: 'text' | 'textarea' | 'number' | 'switch' | 'select' | 'image' | 'file' | 'library' | 'tags' | 'list' | 'siteList' | 'listView'
+  kind: 'text' | 'textarea' | 'number' | 'switch' | 'select' | 'image' | 'file' | 'library' | 'tags' | 'list' | 'siteList' | 'listView' | 'sites' | 'person' | 'people' | 'datetime'
   options?: string[]
+  /** select: several values. */
+  multiple?: boolean
   min?: number
   max?: number
   rows?: number

@@ -22,6 +22,8 @@ public interface IAppDbContext
     DbSet<SavedForLater> SavedForLater { get; }
     DbSet<PageApproval> PageApprovals { get; }
     DbSet<PageView> PageViews { get; }
+    DbSet<NewsDigest> NewsDigests { get; }
+    DbSet<EventRegistration> EventRegistrations { get; }
     DbSet<SiteList> Lists { get; }
     DbSet<ListItem> ListItems { get; }
     DbSet<ListItemVersion> ListItemVersions { get; }

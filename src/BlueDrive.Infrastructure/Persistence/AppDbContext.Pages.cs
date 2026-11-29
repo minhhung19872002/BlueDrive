@@ -12,6 +12,8 @@ public partial class AppDbContext
     public DbSet<SavedForLater> SavedForLater => Set<SavedForLater>();
     public DbSet<PageApproval> PageApprovals => Set<PageApproval>();
     public DbSet<PageView> PageViews => Set<PageView>();
+    public DbSet<NewsDigest> NewsDigests => Set<NewsDigest>();
+    public DbSet<EventRegistration> EventRegistrations => Set<EventRegistration>();
 
     private void ConfigurePages(ModelBuilder b)
     {
@@ -69,6 +71,26 @@ public partial class AppDbContext
             else e.Ignore(x => x.RowVersion);
             e.HasOne<Page>().WithMany().HasForeignKey(x => x.PageId).OnDelete(DeleteBehavior.Cascade);
         });
+        b.Entity<NewsDigest>(e =>
+        {
+            e.ToTable("news_digests", Schema("pages"));
+            e.HasOne<Site>().WithMany().HasForeignKey(x => x.SiteId).OnDelete(DeleteBehavior.Cascade);
+            e.HasIndex(x => x.SiteId);
+            e.Property(x => x.Subject).HasMaxLength(255);
+            e.Property(x => x.Intro).HasMaxLength(4000);
+            e.Property(x => x.PageIds).HasColumnType(Json());
+            e.Property(x => x.Recipients).HasColumnType(Json());
+        });
+        b.Entity<EventRegistration>(e =>
+        {
+            e.ToTable("event_registrations", Schema("lists"));
+            e.HasKey(x => new { x.ItemId, x.UserId });
+            e.HasOne<ListItem>().WithMany().HasForeignKey(x => x.ItemId).OnDelete(DeleteBehavior.Cascade);
+            e.HasIndex(x => x.UserId);
+        });
+        // Boosted news first (spec 6.5.2), then the newest.
+        b.Entity<Page>().HasIndex(x => new { x.IsNews, x.BoostUntil, x.BoostOrder });
+        b.Entity<User>().HasIndex(x => x.ManagerId);
         b.Entity<PageView>(e =>
         {
             e.ToTable("page_views", Schema("analytics"));

@@ -101,3 +101,18 @@ public class PageView
     public string? ReferrerKind { get; set; }
     public int? DurationBucket { get; set; }
 }
+
+/// <summary>"Thư tóm tắt tin" (spec 6.5.4): chosen news, an introduction, recipients; each recipient gets only the news they can open.</summary>
+public class NewsDigest : TenantEntity
+{
+    public Guid SiteId { get; set; }
+    public string Subject { get; set; } = "";
+    public string? Intro { get; set; }
+    /// <summary>jsonb array of page ids, in the order shown.</summary>
+    public string PageIds { get; set; } = "[]";
+    /// <summary>jsonb: { "userIds": [...], "groupIds": [...] }.</summary>
+    public string Recipients { get; set; } = "{}";
+    public DateTime? SentAt { get; set; }
+    public int SentCount { get; set; }
+}
+

@@ -52,3 +52,22 @@ thêm vào cả hai sổ cùng lúc.
 
 Tăng `schemaVersion` thì thêm bước chuyển trong `PageContent.Upgrade` và một phép thử (như `Older_content_is_upgraded_to_the_current_schema`).
 Trang cũ được nâng cấp khi đọc; lưu lại thì ghi theo lược đồ mới.
+
+## Khối Phase 3–4 (dữ liệu lấy từ API đã cắt quyền; trang chỉ lưu tham số)
+
+| Khóa | Thuộc tính (bắt buộc in đậm) | Dữ liệu |
+|---|---|---|
+| `list` | **listId**, viewId, title, itemCount 5–100 | `POST /lists/{id}/items/query` |
+| `quickStats` | **listId**, groupBy (mã cột), label, title | `POST /lists/{id}/stats` (đếm chính xác) |
+| `news` | **source** site/sites/all/forMe, siteIds ≤ 50, **layout** topStory/list/sideBySide/carousel/tiles, **count** 1–30, authorId, showAddNews, title | `GET /news` |
+| `highlightedContent` | **scope** site/all, **kinds** page/news/file/video/listItem, **layout** cards/list/carousel, **count** 1–50, sort, withinDays, search, title | `POST /highlighted-content` |
+| `events` | **listId** (danh sách mẫu Sự kiện), **layout** cards/compact, **count** 1–30, title | `GET /lists/{id}/events`, `.ics`, đăng ký |
+| `quickLinks` | **layout** compact/filmstrip/grid/button/list/tiles, **items** 1–50 (title, url, description, icon, fileId), title | — (URL qua bộ lọc liên kết) |
+| `link` | **url**, title, description | — (không tải ảnh bên thứ ba) |
+| `sites` | **source** following/frequent/selected, siteIds, **count**, **layout** cards/compact, title | `GET /sites?kind=` |
+| `siteActivity` | **count** 1–50, title | `GET /sites/{id}/activity` |
+| `savedForLater` | **count** 1–30, title | `GET /me/saved-pages` |
+| `countdown` | **target** (ISO), title, completedText, url | — |
+| `worldClock` | **zones** 1–12 (zone IANA, label), title | — (giờ tính ở trình duyệt) |
+| `people` | **userIds** 1–50, **layout** compact/descriptive, title | `GET /people` |
+| `orgChart` | **userId**, showReports, title | `GET /people/{id}/org-chart` |
