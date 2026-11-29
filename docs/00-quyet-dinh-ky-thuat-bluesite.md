@@ -214,7 +214,23 @@ Không dùng gói trả phí/"Pro" nào của TipTap.
   | đếm `status = Active` (tải song song, dừng ở 5.000) | 113 | 204 |
   | nhóm theo `status` (đếm nhóm + 100 dòng đầu) | 98 | 122 |
 
-  Đạt mục tiêu đặc tả 8 (p95 < 400 ms). **Lưu ý**: lần đo này chạy trước bản sửa điều kiện `IS NOT TRUE` của phép cắt quyền (lỗi để lộ 1 % mục ACL riêng, đã có phép thử chặn); phải đo lại bằng `lists-1m-bench.py` (kịch bản cuối kiểm 0 dòng bị lộ) — việc của Phase 12 nếu chưa làm trước đó. Lần đo trước khi sửa: trang 50 bằng con trỏ có `OR` p95 2,7 s; đếm nhóm với `EXISTS … OR` 26 s.
+  Đạt mục tiêu đặc tả 8 (p95 < 400 ms). Lần đo này chạy trước bản sửa `IS NOT TRUE` của phép cắt quyền (đã có phép thử chặn).
+- **Đo lại ở Phase 12** (30/11/2026, cùng máy và dữ liệu, sau `ANALYZE`, 30/30 lần, kịch bản cuối kiểm 0 dòng bị lộ):
+
+  | Kịch bản (100 dòng) | p50 ms | p95 ms |
+  |---|---|---|
+  | dạng xem mặc định | 72 | 82 |
+  | `status = Active`, sắp `due` giảm | 75 | 88 |
+  | `priority > 90`, sắp `priority` | 74 | 86 |
+  | `due` trong tháng 11/2026, sắp `due` | 75 | 83 |
+  | trang 50 theo con trỏ (sắp `due` giảm) | 76 | 94 |
+  | đếm `status = Active` (dừng ở 5.000) | 81 | 99 |
+  | nhóm theo `status` (đếm nhóm + 100 dòng đầu) | 147 | 188 |
+  | `priority = 0` — đúng 1 % mục có ACL riêng, đều bị ẩn (0 dòng trả về) | 80 | 97 |
+
+  Kịch bản cuối ban đầu mất p95 2,96 s: không sắp xếp nên PostgreSQL đi chỉ mục `(list_id, number)` và đọc cả 1.000.000 mục tìm 100 mục thấy được
+  (mọi mục khớp đều bị cắt). Sửa: **không sắp mà có lọc `eq` trên cột có chỉ mục thì đọc chỉ mục (biểu thức, id) của cột đó** — mọi dòng cùng giá trị nên
+  thứ tự là theo `id` (v7 = thứ tự tạo, như dạng xem nhóm); phép thử `ListTests.Views_filter_sort_group_total_and_page_with_a_cursor` giữ thứ tự và con trỏ. Lần đo trước khi sửa: trang 50 bằng con trỏ có `OR` p95 2,7 s; đếm nhóm với `EXISTS … OR` 26 s.
 - **Quy tắc**: chạy sau khi lưu (thông báo trong ứng dụng; email qua `IEmailSender`, lỗi máy thư không làm hỏng thao tác); người nhận chỉ được báo
   khi mở được mục; "đặt giá trị" chạy trước khi lưu trong cùng phiên bản và không kích hoạt quy tắc lần nữa; "tới ngày" là việc Worker mỗi giờ
   (ngày của site tính theo múi giờ của site, `rule_firings` giữ một lần/mục/quy tắc/ngày); cảnh báo cá nhân chỉ người tạo thấy và sửa.

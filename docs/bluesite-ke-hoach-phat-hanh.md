@@ -20,9 +20,8 @@ Bảng đối chiếu không còn dòng "Chưa làm" / "Đang làm" (trừ mục
 
 ## 2. Điều kiện trước khi phát hành
 
-1. `scripts/ci.ps1` xanh trên máy 16 GB (build, unit, integration Testcontainers, web lint/build, mobile, `docker compose config`).
-2. Đo lại tải 1.000.000 mục danh sách (`tests/load/bluesite/lists-1m-seed.sql`, `lists-1m-bench.py`) sau sửa `IS NOT TRUE` của Phase 3,
-   ghi kết quả vào `docs/bao-cao-kiem-thu-tai.md` (mục tiêu p95 < 400 ms cho 100 dòng có lọc/sắp trên cột có chỉ mục).
+1. ✅ `scripts/ci.ps1` xanh (30/11/2026: các bước không tích hợp chạy liền, phép thử tích hợp chạy theo 4 nhóm lớp vì máy dev thiếu RAM; GitHub Actions chạy đủ) (build, unit, integration Testcontainers, web lint/build, mobile, `docker compose config`).
+2. ✅ Đo lại tải 1.000.000 mục danh sách (30/11/2026): mọi kịch bản p95 ≤ 188 ms, 0 mục bị lộ — `docs/00-quyet-dinh-ky-thuat-bluesite.md` mục 14.
 3. Đo tìm kiếm thống nhất (mục tiêu p95 < 1 s) và mở trang chủ site đã đệm (p95 < 200 ms) bằng k6 trên máy thử nghiệm.
 4. E2E Playwright trên stack đầy đủ; kiểm tra truy cập (WCAG 2.1 AA) trang người dùng soạn, trình soạn bằng bàn phím, khổ 375×812.
 5. Sao lưu → phục hồi thử trên máy thử nghiệm: các schema `site`, `pages`, `lists`, `taxonomy`, `schema`, `search`, `analytics` nằm trong bản sao lưu

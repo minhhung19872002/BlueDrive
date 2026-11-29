@@ -160,6 +160,16 @@ public class ListTests(ApiFactory factory)
 
         var filtered = await QueryAsync(c.Visitor, listId, new { filters = new object[] { new { column = "status", op = "eq", value = "Done" }, new { column = "points", op = "gt", value = 3 } } });
         Titles(filtered).Should().BeEquivalentTo(["Việc 6", "Việc 9"]);
+        // Unsorted "equals" on an indexed column reads that column's index: still creation order, and keyset paging still sees every item once.
+        var open = new List<string?>();
+        cursor = null;
+        do
+        {
+            var page = await QueryAsync(c.Visitor, listId, new { filters = new object[] { new { column = "status", op = "eq", value = "Open" } }, pageSize = 4, cursor });
+            open.AddRange(Titles(page));
+            cursor = page.GetProperty("nextCursor").GetString();
+        } while (cursor is not null);
+        open.Should().Equal(new[] { 1, 2, 4, 5, 7, 8 }.Select(i => $"Việc {i}"));
         Titles(await QueryAsync(c.Visitor, listId, new { search = "viec 7" })).Should().Equal("Việc 7");
         Titles(await QueryAsync(c.Visitor, listId, new { filters = new object[] { new { column = "status", op = "in", value = new[] { "Done" } } } })).Should().HaveCount(3);
 

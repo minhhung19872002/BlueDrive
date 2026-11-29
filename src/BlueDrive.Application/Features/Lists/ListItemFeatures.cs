@@ -105,7 +105,18 @@ public sealed class ListItemHandlers(IAppDbContext db, ListAccess access, ListIt
         query.Search(q.Search);
         var pageSize = Math.Clamp(q.PageSize, 1, ListQuery.MaxPageSize);
         var page = Math.Max(1, q.Page);
-        var order = query.SortOrder(q.SortBy ?? view?.SortBy, q.SortDescending ?? (q.SortBy is null && (view?.SortDescending ?? false)));
+        var sortKey = q.SortBy ?? view?.SortBy;
+        var descending = q.SortDescending ?? (q.SortBy is null && (view?.SortDescending ?? false));
+        if (sortKey is null)
+        {
+            // Not sorted, but filtered "equals" on an indexed column: read that column's index (expr, id). Every row has the same value, so the
+            // order is the id's (v7 = creation, like the item number, as in grouped views) — while the item-number index would make PostgreSQL
+            // walk the whole list when the trimming hides the matches (tests/load/bluesite: 1 % hidden items, 1.6 s → index range).
+            var indexed = (q.Filters ?? []).Concat(view is not null && !q.IgnoreViewFilters ? JsonSerializer.Deserialize<List<ListFilter>>(view.Filters, ListFormat.Web) ?? [] : [])
+                .FirstOrDefault(f => f.Op == "eq" && columns.Any(c => c.Key == f.Column && c.IsIndexed));
+            if (indexed is not null) sortKey = indexed.Column;
+        }
+        var order = query.SortOrder(sortKey, descending);
         var groupBy = q.NoGroups ? null : view?.GroupBy;
         List<ListItemRow> rows;
         List<ListGroupDto>? groups = null;
