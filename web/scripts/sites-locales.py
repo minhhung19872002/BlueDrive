@@ -149,8 +149,11 @@ from locales_lists import LISTS, PAGES_EXTRA  # noqa: E402
 from locales_news import NEWS, PAGES_EXTRA_NEWS  # noqa: E402
 from locales_hubs import HUBS  # noqa: E402
 from locales_taxonomy import TAXONOMY  # noqa: E402
+from locales_search import SEARCH  # noqa: E402
+from locales_analytics import ANALYTICS  # noqa: E402
+from locales_admin import PAGES_EXTRA_EXT, SITE_ADMIN  # noqa: E402
 
-for extras in (PAGES_EXTRA, PAGES_EXTRA_NEWS):
+for extras in (PAGES_EXTRA, PAGES_EXTRA_NEWS, PAGES_EXTRA_EXT):
     for group, extra in extras.items():
         PAGES.setdefault(group, {}).update(extra)
 L["pages"] = PAGES
@@ -158,6 +161,9 @@ L["lists"] = LISTS
 L["news"] = NEWS
 L["hubs"] = HUBS
 L["taxonomy"] = TAXONOMY
+L["siteSearch"] = SEARCH
+L["analytics"] = ANALYTICS
+L["siteAdmin"] = SITE_ADMIN
 
 
 def split(node, idx):

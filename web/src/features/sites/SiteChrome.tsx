@@ -1,7 +1,8 @@
 import type { ReactNode } from 'react'
 import { Alert, Avatar, Button, Space, Tooltip, Typography } from 'antd'
-import { SettingOutlined, StarFilled, StarOutlined } from '@ant-design/icons'
+import { SettingOutlined, StarFilled, StarOutlined, BarChartOutlined } from '@ant-design/icons'
 import { useTranslation } from 'react-i18next'
+import SiteSearchBox from '@/features/search/SiteSearchBox'
 import { Link } from 'react-router-dom'
 import { followSite, siteKeys, type Site } from '@/api/sites'
 import { useApiMutation } from '@/hooks/useApiMutation'
@@ -83,6 +84,7 @@ export default function SiteChrome({ site, children, selected }: Props) {
             <SiteNavMenu site={site} nodes={site.navigation} orientation="horizontal" menuStyle={nav.style} selected={selected} />
           )}
           <Space className="bs-header-actions">
+            <SiteSearchBox siteId={site.id} className="bs-header-search" />
             <Tooltip title={site.following ? t('sites.unfollow') : t('sites.follow')}>
               <Button
                 type="text"
@@ -93,6 +95,13 @@ export default function SiteChrome({ site, children, selected }: Props) {
                 onClick={() => follow.mutate()}
               />
             </Tooltip>
+            {site.rights.viewAnalytics && (
+              <Tooltip title={t('analytics.siteTitle')}>
+                <Link to={`/sites/${site.alias}/analytics`} aria-label={t('analytics.siteTitle')}>
+                  <Button type="text" icon={<BarChartOutlined />} />
+                </Link>
+              </Tooltip>
+            )}
             {(site.rights.manage || site.rights.design || site.rights.administer) && (
               <Tooltip title={t('sites.settings.title')}>
                 <Link to={`/sites/${site.alias}/settings`} aria-label={t('sites.settings.title')}>

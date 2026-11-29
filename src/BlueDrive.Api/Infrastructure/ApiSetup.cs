@@ -61,11 +61,16 @@ public static class ApiSetup
         services.Configure<ForwardedHeadersOptions>(o => TrustedProxyNetworks.Apply(o, config["ReverseProxy:TrustedProxies"]));
 
         var origins = config.GetSection("Cors:Origins").Get<string[]>() ?? [];
-        services.AddCors(o => o.AddDefaultPolicy(p =>
+        services.AddCors(o =>
         {
-            if (origins.Length > 0) p.WithOrigins(origins).AllowAnyHeader().AllowAnyMethod().AllowCredentials()
-                .WithExposedHeaders("Location", "Upload-Offset", "Upload-Length", "Tus-Resumable", "Content-Disposition");
-        }));
+            o.AddDefaultPolicy(p =>
+            {
+                if (origins.Length > 0) p.WithOrigins(origins).AllowAnyHeader().AllowAnyMethod().AllowCredentials()
+                    .WithExposedHeaders("Location", "Upload-Offset", "Upload-Length", "Tus-Resumable", "Content-Disposition");
+            });
+            // BlueSite public API: any origin (sandboxed web parts send "null"), never credentials — the token is in the Authorization header.
+            o.AddPolicy(PublicApiCors.Policy, p => p.AllowAnyOrigin().WithHeaders("Authorization", "Content-Type").WithMethods("GET", "POST", "PATCH", "DELETE"));
+        });
         return services;
     }
 

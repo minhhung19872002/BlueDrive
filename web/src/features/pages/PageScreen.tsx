@@ -15,6 +15,8 @@ import {
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { isAxiosError } from 'axios'
 import { useTranslation } from 'react-i18next'
+import { sendReadTime } from '@/api/analytics'
+import PageAnalyticsDrawer from '@/features/analytics/PageAnalyticsDrawer'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import {
   addPageComment,
@@ -222,13 +224,40 @@ export default function PageScreen({ site, pageId }: { site: Site; pageId: strin
   const [editing, setEditing] = useState(search.get('edit') === '1')
   const [versions, setVersions] = useState(false)
   const [details, setDetails] = useState(false)
+  const [analytics, setAnalytics] = useState(false)
   const view = useQuery({ queryKey: pageKeys.page(pageId, 'view'), queryFn: () => getPage(pageId, 'view'), retry: 0 })
   const edit = useQuery({ queryKey: pageKeys.page(pageId, 'edit'), queryFn: () => getPage(pageId, 'edit'), enabled: editing, gcTime: 0 })
   const page = view.data
 
-  // One view per opening (analytics, S-210 "lượt xem").
+  // One view per opening (analytics, S-210 "lượt xem"); the reading time (visible time only) is sent when the reader leaves (S-211).
   useEffect(() => {
-    if (page && !page.showsDraft) void recordPageView(page.summary.id, window.innerWidth < 768 ? 'mobile' : 'desktop').catch(() => undefined)
+    if (!page || page.showsDraft) return
+    let viewId: string | null = null
+    let sent = false
+    let visibleSince = document.visibilityState === 'visible' ? Date.now() : null
+    let readMs = 0
+    const onVisibility = () => {
+      if (document.visibilityState === 'visible') visibleSince = Date.now()
+      else if (visibleSince !== null) {
+        readMs += Date.now() - visibleSince
+        visibleSince = null
+      }
+    }
+    const finish = () => {
+      if (sent || !viewId) return
+      sent = true
+      sendReadTime(viewId, (readMs + (visibleSince !== null ? Date.now() - visibleSince : 0)) / 1000)
+    }
+    void recordPageView(page.summary.id, window.innerWidth < 768 ? 'mobile' : 'desktop')
+      .then((id) => (viewId = id))
+      .catch(() => undefined)
+    document.addEventListener('visibilitychange', onVisibility)
+    window.addEventListener('pagehide', finish)
+    return () => {
+      document.removeEventListener('visibilitychange', onVisibility)
+      window.removeEventListener('pagehide', finish)
+      finish()
+    }
   }, [page?.summary.id]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const like = useApiMutation(() => likePage(pageId, !page?.likedByMe), { invalidate: [pageKeys.page(pageId, 'view')] })
@@ -310,6 +339,7 @@ export default function PageScreen({ site, pageId }: { site: Site; pageId: strin
     try {
       if (key === 'details') setDetails(true)
       else if (key === 'versions') setVersions(true)
+      else if (key === 'analytics') setAnalytics(true)
       else if (key === 'copy') copyTo()
       else if (key === 'email') sendEmail()
       else if (key === 'link') {
@@ -372,6 +402,7 @@ export default function PageScreen({ site, pageId }: { site: Site; pageId: strin
               items: [
                 { key: 'details', label: t('pages.commands.details') },
                 { key: 'versions', label: t('pages.versions.title') },
+                ...(page.rights.viewAnalytics ? [{ key: 'analytics', label: t('analytics.pageTitle') }] : []),
                 { key: 'link', label: t('pages.commands.copyLink'), icon: <LinkOutlined /> },
                 { key: 'email', label: t('pages.commands.email') },
                 ...(page.rights.edit ? [{ key: 'copy', label: t('pages.commands.copy') }, { key: 'template', label: t('pages.commands.saveTemplate') }] : []),
@@ -426,6 +457,7 @@ export default function PageScreen({ site, pageId }: { site: Site; pageId: strin
         </div>
       )}
       <VersionsDrawer page={page} open={versions} onClose={() => setVersions(false)} />
+      {page.rights.viewAnalytics && <PageAnalyticsDrawer pageId={page.summary.id} open={analytics} onClose={() => setAnalytics(false)} />}
       <DetailsDrawer page={page} open={details} onClose={() => setDetails(false)} />
     </div>
   )

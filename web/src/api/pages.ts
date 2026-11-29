@@ -300,8 +300,10 @@ export async function addPageComment(id: string, content: string, mentions: stri
   return data
 }
 
-export async function recordPageView(id: string, device: 'desktop' | 'mobile') {
-  await api.post(`/pages/${id}/views`, { device })
+/** Returns the view's id: the page screen reports the reading time with it when the reader leaves. */
+export async function recordPageView(id: string, device: 'desktop' | 'mobile'): Promise<string> {
+  const { data } = await api.post<{ id: string }>(`/pages/${id}/views`, { device })
+  return data.id
 }
 
 export async function savePageForLater(id: string, save: boolean) {

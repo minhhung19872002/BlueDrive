@@ -90,7 +90,7 @@ PAGES = {
              "titleStyle": ("Title area layout", "Kiểu vùng tiêu đề"), "showAuthor": ("Show the author", "Hiện tác giả"), "authorName": ("Author name", "Tên tác giả"),
              "showDate": ("Show the published date", "Hiện ngày xuất bản"), "showTopic": ("Show text above the title", "Hiện chữ trên tiêu đề"),
              "topic": ("Text above the title", "Chữ trên tiêu đề")},
-  "pane": {"inline": ("Edit the text on the page.", "Sửa nội dung trực tiếp trên trang."), "uploadFile": ("Upload a file", "Tải tệp lên"),
+  "pane": {"inline": ("Edit the text on the page.", "Sửa nội dung trực tiếp trên trang."), "noOrgAssets": ("No approved image available to you.", "Chưa có ảnh được duyệt nào bạn xem được."), "uploadFile": ("Upload a file", "Tải tệp lên"),
            "fileId": ("…or a file id", "…hoặc mã tệp"), "item": ("Item", "Mục"), "addItem": ("Add", "Thêm"),
            "everyone": ("Everyone (no audience)", "Mọi người (không giới hạn)"), "image": ("Image", "Ảnh"), "alt": ("Alternative text", "Văn bản thay thế"),
            "caption": ("Caption", "Chú thích"), "link": ("Link", "Liên kết"), "markdown": ("Markdown", "Markdown"), "language": ("Language", "Ngôn ngữ"),

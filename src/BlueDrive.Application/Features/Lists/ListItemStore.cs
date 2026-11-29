@@ -15,7 +15,8 @@ namespace BlueDrive.Application.Features.Lists;
 /// The one writer of list items (like <c>IPageStore</c> for pages): every create, edit, bulk edit, import, delete and restore goes through
 /// here so the column rules, calculated columns, validation, uniqueness, lookups, versions, approval and rules are the same on every path.
 /// </summary>
-public sealed class ListItemStore(IAppDbContext db, AclEditor acl, ListRuleEngine rules, IAuditLogger audit)
+public sealed class ListItemStore(IAppDbContext db, AclEditor acl, ListRuleEngine rules, IAuditLogger audit, Search.ISearchIndexer search,
+    Extensibility.ListWebhookDispatcher webhooks)
 {
     public sealed record Context(SiteList List, Site Site, IReadOnlyList<LibraryColumn> Columns, ListValues.Clock Clock, Guid UserId, string UserName, bool CanApprove)
     {
@@ -40,6 +41,8 @@ public sealed class ListItemStore(IAppDbContext db, AclEditor acl, ListRuleEngin
     public async Task<ListItem> CreateAsync(Context c, IReadOnlyDictionary<string, JsonElement> input, CancellationToken ct)
     {
         var (item, values) = await InTransactionAsync(() => CreateCoreAsync(c, input, ct), ct);
+        await search.IndexListItemAsync(item.Id, ct);
+        await webhooks.ItemChangedAsync(item.ListId, item.Id, ListChangeKind.Added, ct);
         if (!Batch)
         {
             await RecountAsync(c.List.Id, ct);
@@ -78,6 +81,8 @@ public sealed class ListItemStore(IAppDbContext db, AclEditor acl, ListRuleEngin
         var before = Parse(item.Values);
         var values = await InTransactionAsync(() => UpdateCoreAsync(c, item, before, patch, ct), ct);
         if (values is null) return item;
+        await search.IndexListItemAsync(item.Id, ct);
+        await webhooks.ItemChangedAsync(item.ListId, item.Id, ListChangeKind.Updated, ct);
         await PruneVersionsAsync(c, item.Id, ct);
         if (!Batch)
         {
@@ -126,6 +131,8 @@ public sealed class ListItemStore(IAppDbContext db, AclEditor acl, ListRuleEngin
         item.ApprovalStatus = approve ? ItemApprovalStatus.Approved : ItemApprovalStatus.Rejected;
         if (approve) item.PublishedValues = null;
         await db.SaveChangesAsync(ct);
+        await search.IndexListItemAsync(item.Id, ct);
+        await webhooks.ItemChangedAsync(item.ListId, item.Id, ListChangeKind.Updated, ct);
         await audit.LogAsync(new AuditEntry(approve ? AuditAction.Approve : AuditAction.Reject, ResourceType.ListItem, item.Id, ListRuleEngine.Title(Parse(item.Values), item),
             c.Site.SpaceId, new { listId = c.List.Id, comment }), ct);
     }
@@ -167,6 +174,8 @@ public sealed class ListItemStore(IAppDbContext db, AclEditor acl, ListRuleEngin
         item.UpdatedBy = c.UserId;
         await db.SaveChangesAsync(ct);
         await db.Securables.Where(s => s.Id == item.Id).ExecuteUpdateAsync(u => u.SetProperty(s => s.IsDeleted, true), ct);
+        await search.RemoveAsync(item.Id, ct);
+        await webhooks.ItemChangedAsync(item.ListId, item.Id, ListChangeKind.Deleted, ct);
         var values = Parse(item.Values);
         if (!Batch)
         {
@@ -190,6 +199,8 @@ public sealed class ListItemStore(IAppDbContext db, AclEditor acl, ListRuleEngin
         item.DeletedAt = null;
         await db.SaveChangesAsync(ct);
         await db.Securables.Where(s => s.Id == item.Id).ExecuteUpdateAsync(u => u.SetProperty(s => s.IsDeleted, false), ct);
+        await search.IndexListItemAsync(item.Id, ct);
+        await webhooks.ItemChangedAsync(item.ListId, item.Id, ListChangeKind.Restored, ct);
         await RecountAsync(c.List.Id, ct);
         await audit.LogAsync(new AuditEntry(AuditAction.Restore, ResourceType.ListItem, item.Id, ListRuleEngine.Title(Parse(item.Values), item), c.Site.SpaceId, new { listId = c.List.Id }), ct);
     }

@@ -74,6 +74,11 @@ public static class SettingKeys
     /// <summary>Analytics keep who viewed a page (off = counts only, spec 6.9).</summary>
     public const string SitesTrackViewers = "bluesite.track_viewers";
 
+    /// <summary>BlueSite lifecycle (spec 7.2): months without activity before the owners are told (0 = off), then notify or read_only.</summary>
+    public const string SitesInactiveMonths = "bluesite.inactive_months";
+
+    public const string SitesInactiveAction = "bluesite.inactive_action";
+
     public static readonly string[] DefaultAllowedExtensions =
     [
         "jpg", "jpeg", "png", "gif", "webp", "svg", "bmp", "tif", "tiff", "heic", "heif",
@@ -146,6 +151,8 @@ public static class SettingKeys
             "BlueSite", "Miền được nhúng vào trang (khối Nhúng, chỉ https, gồm miền con)", "tags"),
         new(SitesPageComments, true, "BlueSite", "Cho phép bình luận trên trang và tin tức", "boolean"),
         new(SitesTrackViewers, true, "BlueSite", "Phân tích trang ghi tên người xem (tắt = chỉ đếm lượt xem)", "boolean"),
+        new(SitesInactiveMonths, 6, "BlueSite", "Số tháng không hoạt động trước khi báo chủ site (0 = tắt)", "number"),
+        new(SitesInactiveAction, "notify", "BlueSite", "Site không hoạt động: notify (chỉ báo chủ) hoặc read_only (sau 30 ngày không phản hồi thì chuyển chỉ đọc)", "text"),
         new(SyncPollSeconds, 30, "Đồng bộ máy tính", "Chu kỳ hỏi thay đổi khi không có kết nối thời gian thực (giây)", "number"),
     ];
 

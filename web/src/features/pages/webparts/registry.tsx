@@ -1,5 +1,6 @@
 import type { ComponentType, ReactNode } from 'react'
 import {
+  AppstoreAddOutlined,
   AppstoreOutlined,
   BarsOutlined,
   CodeOutlined,
@@ -32,9 +33,10 @@ import {
 import { CODE_LANGUAGES, type Field } from './fields'
 import * as V from './views'
 import * as V4 from './views4'
+import { CustomWebPartView } from './customView'
 
 export interface WebPartDefinition {
-  group: 'text' | 'media' | 'data' | 'news' | 'people'
+  group: 'text' | 'media' | 'data' | 'news' | 'people' | 'custom'
   icon: ReactNode
   /** i18n key of the name shown in the toolbox. */
   label: string
@@ -169,6 +171,14 @@ export const webParts: Record<string, WebPartDefinition> = {
       { key: 'libraryId', label: 'pages.pane.library', kind: 'library' },
       { key: 'title', label: 'pages.pane.title', kind: 'text', max: 255 },
       { key: 'itemCount', label: 'pages.pane.itemCount', kind: 'number', min: 5, max: 100 },
+    ],
+  },
+  custom: {
+    group: 'custom', icon: <AppstoreAddOutlined />, label: 'pages.webParts.custom', defaults: () => ({ properties: {} }), View: CustomWebPartView,
+    fields: [
+      { key: 'key', label: 'pages.pane.customWebPart', kind: 'customWebPart' },
+      { key: 'title', label: 'pages.pane.title', kind: 'text', max: 255 },
+      { key: 'properties', label: 'pages.pane.customProperties', kind: 'customProps' },
     ],
   },
   list: {
@@ -312,4 +322,4 @@ export const webParts: Record<string, WebPartDefinition> = {
   },
 }
 
-export const WEB_PART_GROUPS = ['text', 'media', 'data', 'news', 'people'] as const
+export const WEB_PART_GROUPS = ['text', 'media', 'data', 'news', 'people', 'custom'] as const

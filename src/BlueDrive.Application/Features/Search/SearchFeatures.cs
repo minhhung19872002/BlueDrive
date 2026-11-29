@@ -111,6 +111,55 @@ public static class SearchText
         return new string(chars).Split(' ', StringSplitOptions.RemoveEmptyEntries).Distinct().Take(10).ToList();
     }
 
+    /// <summary>
+    /// BlueSite tokens (spec 6.8: unaccented Latin, case folded, bigrams for scripts written without spaces — CJK, Thai, Lao, Khmer…):
+    /// "Hà Nội 東京都" → ha, noi, 東京, 京都. The same function feeds the index and the query, so both sides agree.
+    /// </summary>
+    public static IReadOnlyList<string> Tokens(string? text, int max = int.MaxValue)
+    {
+        var result = new List<string>();
+        foreach (var word in Terms2(text))
+        {
+            if (!word.Any(IsUnspaced)) { result.Add(word); }
+            else
+            {
+                // Split mixed words into runs; unspaced runs become overlapping bigrams (a single character stays as is).
+                var run = new System.Text.StringBuilder();
+                void Flush(bool unspaced)
+                {
+                    if (run.Length == 0) return;
+                    var r = run.ToString();
+                    if (!unspaced || r.Length == 1) result.Add(r);
+                    else for (var i = 0; i + 1 < r.Length; i++) result.Add(r.Substring(i, 2));
+                    run.Clear();
+                }
+                bool? kind = null;
+                foreach (var ch in word)
+                {
+                    var u = IsUnspaced(ch);
+                    if (kind is { } k && k != u) Flush(k);
+                    kind = u;
+                    run.Append(ch);
+                }
+                Flush(kind ?? false);
+            }
+            if (result.Count >= max) break;
+        }
+        return result.Count > max ? result.Take(max).ToList() : result;
+    }
+
+    private static IEnumerable<string> Terms2(string? text)
+    {
+        var u = TextUtil.Unaccent(text).ToLowerInvariant();
+        var chars = u.Select(c => char.IsLetterOrDigit(c) ? c : ' ').ToArray();
+        return new string(chars).Split(' ', StringSplitOptions.RemoveEmptyEntries);
+    }
+
+    /// <summary>Han, Hiragana, Katakana, Hangul, Thai, Lao, Khmer, Myanmar: written without spaces between words.</summary>
+    public static bool IsUnspaced(char c) =>
+        c is >= '぀' and <= 'ヿ' or >= '㐀' and <= '䶿' or >= '一' and <= '鿿' or >= '豈' and <= '﫿' or >= '가' and <= '힯'
+            or >= '฀' and <= '໿' or >= 'ក' and <= '៿' or >= 'က' and <= '႟';
+
     /// <summary>Wraps matches with &lt;mark&gt; on the ORIGINAL text, matching accent-insensitively (Vietnamese letters unaccent 1:1).</summary>
     public static string? Highlight(string? text, IReadOnlyList<string> terms)
     {

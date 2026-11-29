@@ -204,7 +204,7 @@ public sealed record FileDetailDto(
 public sealed record GetFileDetailQuery(Guid Id, bool RecordView = true) : IRequest<FileDetailDto>;
 
 public sealed class GetFileDetailHandler(IAppDbContext db, ICurrentUser me, IResourceAuthorizationService auth, IContentTicketService tickets, TimeProvider clock,
-    Libraries.Libraries libraries, Access.IItemPermissionService engine, Access.Labels labels)
+    Libraries.Libraries libraries, Access.IItemPermissionService engine, Access.Labels labels, BlueDrive.Application.Abstractions.ISettingsService settings)
     : IRequestHandler<GetFileDetailQuery, FileDetailDto>
 {
     public async Task<FileDetailDto> Handle(GetFileDetailQuery q, CancellationToken ct)
@@ -226,7 +226,18 @@ public sealed class GetFileDetailHandler(IAppDbContext db, ICurrentUser me, IRes
         var catalogs = await db.FileCatalogItems.AsNoTracking().Where(c => c.FileId == f.Id)
             .Select(c => new CatalogTagDto(c.CatalogItemId, c.CatalogItem!.CatalogId, c.CatalogItem.Catalog!.Name, c.CatalogItem.Name)).ToListAsync(ct);
         var starred = await db.UserFavorites.AnyAsync(s => s.UserId == uid && s.ItemType == FavoriteItemType.File && s.ItemId == f.Id, ct);
-        if (q.RecordView) await RecentTracker.TouchAsync(db, uid, f.Id, "view", clock.GetUtcNow().UtcDateTime, ct);
+        if (q.RecordView)
+        {
+            var now = clock.GetUtcNow().UtcDateTime;
+            await RecentTracker.TouchAsync(db, uid, f.Id, "view", now, ct);
+            // BlueSite analytics: views of files in a site's libraries (the user only when the tenant keeps viewer names).
+            if (await db.Sites.AsNoTracking().Where(s => s.SpaceId == f.WorkspaceId && s.DeletedAt == null).Select(s => (Guid?)s.Id).FirstOrDefaultAsync(ct) is { } siteId)
+            {
+                var keep = await settings.GetAsync(BlueDrive.Application.Settings.SettingKeys.SitesTrackViewers, true, ct);
+                db.FileViews.Add(new FileView { FileId = f.Id, SiteId = siteId, UserId = keep ? uid : null, ViewedAt = now });
+                await db.SaveChangesAsync(ct);
+            }
+        }
         return new FileDetailDto(f.Id, f.Name, f.Title, f.Description, f.Tags, f.Extension, f.MimeType, f.MediaType, MediaTypeNames.Of(f.MediaType), f.SizeBytes,
             f.WorkspaceId, location[0].Name, f.Workspace!.Type, f.FolderId, location, f.CreatedBy, f.CreatedBy is { } c ? users.GetValueOrDefault(c) : null, f.CreatedAt,
             f.UpdatedBy, f.UpdatedBy is { } u2 ? users.GetValueOrDefault(u2) : null, f.UpdatedAt, f.ApprovalStatus, f.RejectionReason, f.ScanStatus,

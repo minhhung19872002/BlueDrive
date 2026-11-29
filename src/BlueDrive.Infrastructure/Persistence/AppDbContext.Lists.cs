@@ -83,6 +83,61 @@ public partial class AppDbContext
         });
         // The few list items (and pages) with their own ACL, for the anti-join that trims a list view (ListQuery).
         b.Entity<Securable>().HasIndex([nameof(Securable.ParentId)], "ix_securables_unique_children").HasFilter(npgsql ? "has_unique_acl" : "HasUniqueAcl");
+        b.Entity<CustomWebPart>(e =>
+        {
+            e.ToTable("custom_web_parts", Schema("site"));
+            e.HasIndex(x => new { x.Key, x.Version }).IsUnique().HasFilter(npgsql ? "deleted_at IS NULL" : "DeletedAt IS NULL");
+            e.Property(x => x.Key).HasMaxLength(200);
+            e.Property(x => x.Name).HasMaxLength(100);
+            e.Property(x => x.Description).HasMaxLength(500);
+            e.Property(x => x.Version).HasMaxLength(20);
+            e.Property(x => x.Manifest).HasColumnType("jsonb");
+            e.Property(x => x.DecisionNote).HasMaxLength(500);
+        });
+        b.Entity<AppToken>(e =>
+        {
+            e.ToTable("app_tokens", Schema("site"));
+            e.HasIndex(x => x.TokenHash).IsUnique();
+            e.HasIndex(x => x.UserId);
+            e.Property(x => x.Name).HasMaxLength(100);
+            e.Property(x => x.TokenHash).HasMaxLength(128);
+            e.Property(x => x.Prefix).HasMaxLength(16);
+        });
+        b.Entity<ListWebhook>(e =>
+        {
+            e.ToTable("webhooks", Schema("lists"));
+            e.HasIndex(x => x.ListId);
+            e.Property(x => x.Url).HasMaxLength(2000);
+            e.Property(x => x.ClientState).HasMaxLength(255);
+            e.Property(x => x.LastError).HasMaxLength(500);
+        });
+        b.Entity<SiteAccessReview>(e =>
+        {
+            e.ToTable("access_reviews", Schema("site"));
+            e.HasIndex(x => new { x.SiteId, x.Status });
+            e.Property(x => x.Snapshot).HasColumnType("jsonb");
+            e.Property(x => x.Note).HasMaxLength(1000);
+        });
+        b.Entity<OrgAssetLibrary>(e =>
+        {
+            e.ToTable("org_asset_libraries", Schema("site"));
+            e.HasIndex(x => x.LibraryId).IsUnique().HasFilter(npgsql ? "deleted_at IS NULL" : "DeletedAt IS NULL");
+            e.Property(x => x.Name).HasMaxLength(255);
+        });
+        b.Entity<SearchBookmark>(e =>
+        {
+            e.ToTable("bookmarks", Schema("search"));
+            e.Property(x => x.Title).HasMaxLength(255);
+            e.Property(x => x.Url).HasMaxLength(2000);
+            e.Property(x => x.Description).HasMaxLength(1000);
+        });
+        b.Entity<SearchVertical>(e =>
+        {
+            e.ToTable("verticals", Schema("search"));
+            e.HasIndex(x => x.SiteId);
+            e.Property(x => x.Name).HasMaxLength(100);
+            e.Property(x => x.QueryTemplate).HasMaxLength(200);
+        });
         b.Entity<TermGroup>(e =>
         {
             e.ToTable("term_groups", Schema("taxonomy"));

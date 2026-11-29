@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import {
   App,
   Button,
@@ -92,7 +93,10 @@ export default function AuditLogsPage() {
   const can = useCan()
   const { modal } = App.useApp()
   const [form] = Form.useForm<FormValues>()
-  const [filter, setFilter] = useState<AuditLogFilter>(() => toFilter(INITIAL))
+  // ?workspaceId= opens the log of one Space or site (BlueSite admin center).
+  const [search] = useSearchParams()
+  const initial = useMemo<FormValues>(() => ({ ...INITIAL, workspaceId: search.get('workspaceId') ?? undefined }), [search])
+  const [filter, setFilter] = useState<AuditLogFilter>(() => toFilter(initial))
   const [page, setPage] = useState(1)
   const [pageSize, setPageSize] = useState(50)
   const [detail, setDetail] = useState<AuditLog | null>(null)
@@ -208,7 +212,7 @@ export default function AuditLogsPage() {
         }
       />
       <Card size="small" style={{ marginBottom: 16 }}>
-        <Form<FormValues> form={form} layout="vertical" initialValues={INITIAL} onFinish={apply}>
+        <Form<FormValues> form={form} layout="vertical" initialValues={initial} onFinish={apply}>
           <Row gutter={[12, 0]}>
             <Col xs={24} md={12} xl={6}>
               <Form.Item name="userId" label={t('ops.audit.user')}>

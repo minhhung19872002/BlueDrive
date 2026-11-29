@@ -121,3 +121,27 @@ Các báo cáo xuất Excel/PDF có khối lượng lớn được xử lý nề
   | ![Trang chủ ứng dụng](images/mobile-trang-chu.png) | ![Tìm kiếm](images/mobile-tim-kiem.png) | ![Xem PDF](images/mobile-xem-pdf.png) | ![Chia sẻ liên kết](images/mobile-chia-se-lien-ket.png) |
   | **Nhóm và đơn vị** | **Được chia sẻ** | **Chi tiết tệp** | **Nghe âm thanh** |
   | ![Nhóm](images/mobile-nhom.png) | ![Được chia sẻ](images/mobile-duoc-chia-se.png) | ![Chi tiết tệp](images/mobile-chi-tiet.png) | ![Âm thanh](images/mobile-am-thanh.png) |
+
+## 13. BlueSite — site, trang, tin tức, danh sách (khi tổ chức có giấy phép BlueSite)
+
+Menu **Site** mở trang bắt đầu: tin dành cho bạn, site theo dõi, site thường dùng, tệp gần đây, ô tìm kiếm toàn tổ chức.
+
+- **Tạo site**: *Tạo site* → chọn **site nhóm** (cùng làm việc: tài liệu, danh sách) hoặc **site truyền thông** (thông tin cho nhiều người đọc), đặt tên,
+  địa chỉ, quyền riêng tư, mẫu. Tuỳ chính sách, site tạo ngay hoặc gửi yêu cầu chờ quản trị duyệt (*Yêu cầu của tôi*).
+- **Trang**: *Trang* → *Mới*. Trình soạn có các phần (1–3 cột, toàn chiều rộng) và **khối**: văn bản, ảnh, hero, liên kết nhanh, tin, sự kiện,
+  danh sách, thư viện, nhúng, khối tuỳ chỉnh đã duyệt… Lưu bản nháp, **Xuất bản** (hoặc hẹn giờ, hoặc gửi duyệt nếu site bật duyệt trang).
+  Trang có phiên bản, so sánh, khôi phục; bản dịch sang ngôn ngữ khác của site; đối tượng (nhóm thấy trang trong khối Tin/Nội dung nổi bật).
+- **Ảnh của tổ chức**: ở ô chọn ảnh của khối, nút **Tài sản của tổ chức** mở ảnh đã được duyệt dùng chung.
+- **Tin tức**: *Tin* → *Thêm tin* (trang tin hoặc liên kết). Tin hiện ở khối Tin của site, hub và trang bắt đầu; người có quyền có thể **ghim** tin
+  lên đầu đến một ngày. Có thể gửi thư tóm tắt tin.
+- **Danh sách**: *Nội dung site* → *Danh sách mới* (trống, từ mẫu, từ Excel/CSV, sao chép danh sách khác). Thêm cột (chữ, số, tiền, ngày,
+  lựa chọn, người, tra cứu, thuật ngữ, ảnh, công thức…), dạng xem (bảng, thư viện ảnh, bảng Kanban, lịch), lọc, nhóm, tổng; sửa nhanh trên lưới;
+  quy tắc (báo tin, đặt giá trị); biểu mẫu công khai; phiên bản và phê duyệt nội dung. Hàm công thức: `docs/bluesite-ham-cong-thuc.md`.
+- **Tìm kiếm**: ô tìm ở đầu mỗi site (mặc định trong site đó; đổi sang hub hoặc toàn tổ chức ở trang kết quả). Kết quả gồm trang, tin, mục danh sách,
+  tệp, site, người; lọc theo loại, site, tác giả, ngày sửa; gõ không dấu, gợi ý khi gõ. Ô vàng **Gợi ý** là kết quả quản trị đặt cho từ khoá.
+  Bạn chỉ thấy những gì bạn có quyền xem.
+- **Phân tích** (chủ site, người có quyền xem phân tích): biểu tượng biểu đồ ở đầu site → lượt xem, người xem, thời gian đọc, thiết bị,
+  lưu lượng theo ngày giờ, trang/tin/tệp xem nhiều (7/30/90 ngày). Trên một trang: *… → Phân tích trang*.
+- **Rà soát quyền** (chủ site): khi quản trị gửi đợt rà soát, bạn nhận thông báo; *Cài đặt site → Rà soát quyền* liệt kê ai có quyền, khách,
+  mục có quyền riêng, liên kết "Bất kỳ ai". Gỡ quyền thừa ở tab *Quyền* rồi bấm **Xác nhận đã rà soát**.
+- **Cho nhà phát triển**: *Site → Cho nhà phát triển* tạo thẻ API cá nhân (phạm vi, giới hạn site, thời hạn). Tài liệu API: `docs/bluesite-api.md`.

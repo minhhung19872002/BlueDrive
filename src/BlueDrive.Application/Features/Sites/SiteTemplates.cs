@@ -100,7 +100,7 @@ public static class BuiltInSiteTemplates
     ];
 
     /// <summary>Verbs the runner knows (an administrator's template is checked against them before it is saved).</summary>
-    public static readonly string[] Verbs = ["createLibrary", "createFolder", "addLibraryColumn", "applyTheme", "setHeader", "setFooter", "setRegional", "addNavigationLink", "createPage"];
+    public static readonly string[] Verbs = ["createLibrary", "createFolder", "addLibraryColumn", "applyTheme", "setHeader", "setFooter", "setRegional", "addNavigationLink", "createPage", "createList", "joinHubSite"];
 }
 
 /// <summary>Runs a template's actions on a site, as the system (the site's owner may not be the one applying it: approved requests).</summary>
@@ -298,6 +298,29 @@ public sealed class SiteTemplateRunner(IAppDbContext db, TimeProvider clock, ISe
                     await db.SaveChangesAsync(ct);
                 }
                 return new Entry(verb, title, "done", null);
+            }
+            case "createList":
+            {
+                // A list from a built-in list template (spec 6.4.1), optionally in the site's navigation.
+                var title = Required(Text(a, "titles", language), "title");
+                if (await db.Lists.AnyAsync(l => l.SiteId == site.Id && l.Title == title && l.DeletedAt == null, ct)) return new Entry(verb, title, "skipped", "exists");
+                var code = a["template"]?.GetValue<string>() ?? "custom";
+                if (!Enum.TryParse<ListTemplate>(code.Replace("_", ""), true, out var template)) throw new AppException($"Mẫu danh sách \"{code}\" không có.");
+                var schema = (Lists.ListSchema)services.GetService(typeof(Lists.ListSchema))!;
+                var list = await schema.CreateAsync(site, title, Text(a, "descriptions", language), template, ct);
+                await schema.ApplyTemplateAsync(site, list, Lists.ListTemplates.Find(template), ct);
+                if (a["inNavigation"]?.GetValue<bool>() == true) await schema.SetNavigationAsync(site, list, true, ct);
+                return new Entry(verb, title, "done", null);
+            }
+            case "joinHubSite":
+            {
+                // The hub is named by its address; a hub site itself is not moved under another hub by a template.
+                var alias = Required(a["hubAlias"]?.GetValue<string>(), "hubAlias").ToLowerInvariant();
+                var hub = await db.Sites.FirstOrDefaultAsync(h => h.UrlAlias == alias && h.IsHub && h.DeletedAt == null, ct) ?? throw new AppException($"Không có hub \"{alias}\".");
+                if (site.IsHub || hub.Id == site.Id) return new Entry(verb, alias, "skipped", "is a hub");
+                site.HubId = hub.Id;
+                await db.SaveChangesAsync(ct);
+                return new Entry(verb, alias, "done", null);
             }
         }
         throw new AppException($"Hành động \"{verb}\" không được hỗ trợ.");

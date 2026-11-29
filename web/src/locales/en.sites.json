@@ -355,7 +355,8 @@
       "media": "Images and media",
       "data": "Documents and data",
       "news": "News, events and links",
-      "people": "People"
+      "people": "People",
+      "custom": "Custom"
     },
     "layouts": {
       "one": "One column",
@@ -409,7 +410,8 @@
       "worldClock": "World clock",
       "people": "People",
       "orgChart": "Organisation chart",
-      "quickStats": "Quick stats"
+      "quickStats": "Quick stats",
+      "custom": "Custom web part"
     },
     "options": {
       "left": "Left",
@@ -628,6 +630,7 @@
     },
     "pane": {
       "inline": "Edit the text on the page.",
+      "noOrgAssets": "No approved image available to you.",
       "uploadFile": "Upload a file",
       "fileId": "…or a file id",
       "item": "Item",
@@ -694,7 +697,9 @@
       "zone": "Time zone",
       "zones": "Clocks",
       "zoneHint": "IANA name, e.g. Asia/Ho_Chi_Minh",
-      "links": "Links"
+      "links": "Links",
+      "customWebPart": "Web part",
+      "customProperties": "Properties"
     },
     "rte": {
       "toolbar": "Text formatting",
@@ -731,6 +736,12 @@
       "buttonLabel": "A button has no text.",
       "headingJump": "A heading jumps from level {{from}} to {{to}}.",
       "emptyLink": "A link has no text."
+    },
+    "custom": {
+      "choose": "Choose an approved custom web part.",
+      "none": "No approved custom web part yet.",
+      "unavailable": "This custom web part is not available (disabled or not approved).",
+      "noProperties": "This web part has no properties."
     }
   },
   "lists": {
@@ -1216,5 +1227,285 @@
     },
     "audiences": "Audiences",
     "audiencesHint": "News and highlighted content show this page only to these groups (and its author). Empty = everyone."
+  },
+  "siteSearch": {
+    "title": "Search",
+    "placeholder": "Search sites, pages, news, files and people",
+    "placeholderSite": "Search this site",
+    "empty": "Type what you are looking for.",
+    "noResults": "Nothing found.",
+    "failed": "The search could not be run.",
+    "count": "{{count}} results",
+    "bookmark": "Bookmark",
+    "modifiedFrom": "Modified from",
+    "modifiedTo": "to",
+    "scopes": {
+      "site": "This site",
+      "hub": "This hub",
+      "all": "Organisation"
+    },
+    "sort": {
+      "label": "Sort",
+      "relevance": "Most relevant",
+      "modified": "Most recent"
+    },
+    "verticals": {
+      "all": "All",
+      "files": "Files",
+      "sites": "Sites",
+      "news": "News",
+      "people": "People",
+      "images": "Images"
+    },
+    "kinds": {
+      "page": "Page",
+      "news": "News",
+      "list_item": "List item",
+      "file": "File",
+      "image": "Image",
+      "site": "Site",
+      "person": "Person"
+    },
+    "refiners": {
+      "kind": "Type",
+      "site": "Site",
+      "author": "Author"
+    },
+    "admin": {
+      "title": "Search settings",
+      "open": "Search settings",
+      "bookmarks": "Bookmarks",
+      "addBookmark": "Add a bookmark",
+      "editBookmark": "Edit bookmark",
+      "bookmarkTitle": "Title",
+      "url": "Address",
+      "description": "Description",
+      "keywords": "Keywords",
+      "keywordsHint": "Shown above the results when the search contains one of them (accents ignored).",
+      "validity": "Shown between",
+      "audiences": "Audiences",
+      "audiencesHint": "Empty = everyone. Already selected: {{count}}.",
+      "status": "Status",
+      "active": "Active",
+      "expired": "Expired",
+      "scheduled": "Scheduled",
+      "verticals": "Verticals",
+      "addVertical": "Add a vertical",
+      "verticalName": "Name",
+      "kinds": "Result types",
+      "queryTemplate": "Extra query words",
+      "queryTemplateHint": "Added to every search in this vertical.",
+      "saved": "Saved",
+      "deleted": "Deleted",
+      "deleteConfirm": "Delete?",
+      "reindex": "Rebuild the index",
+      "reindexed": "{{count}} items indexed"
+    }
+  },
+  "analytics": {
+    "siteTitle": "Site usage",
+    "pageTitle": "Page analytics",
+    "views": "Views",
+    "uniqueViewers": "Unique viewers",
+    "readTime": "Average reading time",
+    "devices": "Devices",
+    "desktopMobile": "computer / phone",
+    "trend": "Views per day",
+    "byHour": "Traffic by day and hour",
+    "topPages": "Popular pages",
+    "topNews": "Popular news",
+    "topFiles": "Most viewed files",
+    "noData": "No views yet",
+    "viewersCount": "{{count}} viewers",
+    "lastDays": "Last {{count}} days",
+    "failed": "Analytics could not be loaded.",
+    "countsOnly": "Your organisation keeps view counts only: viewers are not recorded, so unique viewers are not known.",
+    "dailyNote": "Past days are recomputed every night from the recorded views; today is live.",
+    "seconds": "{{count}} s",
+    "minutes": "{{m}} min {{s}} s",
+    "weekdays": {
+      "0": "Sun",
+      "1": "Mon",
+      "2": "Tue",
+      "3": "Wed",
+      "4": "Thu",
+      "5": "Fri",
+      "6": "Sat"
+    }
+  },
+  "siteAdmin": {
+    "title": "Site admin center",
+    "description": "Every site of the organisation: owners, storage, sharing, lifecycle and governance.",
+    "open": "Open the site",
+    "auditLog": "Audit log",
+    "policies": "Policies",
+    "policiesHint": "Who may create sites, default template and storage, external sharing and inactive-site policy are in the system settings (BlueSite, Sharing).",
+    "tabs": {
+      "sites": "Active sites",
+      "reports": "Governance reports",
+      "reviews": "Access reviews",
+      "assets": "Organisation assets",
+      "webparts": "Custom web parts"
+    },
+    "search": "Search sites",
+    "export": "Export",
+    "days": "days",
+    "statuses": {
+      "active": "Active",
+      "locked": "Locked",
+      "ownerless": "No owner",
+      "inactive": "Inactive",
+      "deleted": "Deleted",
+      "all": "All"
+    },
+    "sorts": {
+      "title": "By name",
+      "storage": "Most storage",
+      "activity": "Recent activity",
+      "created": "Newest"
+    },
+    "site": "Site",
+    "type": "Type",
+    "hub": "Hub",
+    "home": "home",
+    "owners": "Owners",
+    "storage": "Storage",
+    "lastActivity": "Last activity",
+    "label": "Label",
+    "sharing": "External sharing",
+    "state": "State",
+    "sharingLevels": {
+      "off": "Only people in the organisation",
+      "existing_guests": "Existing guests",
+      "new_and_existing_guests": "New and existing guests",
+      "anyone": "Anyone"
+    },
+    "sharingHint": "A site can only be as strict as the organisation or stricter.",
+    "locks": {
+      "none": "Not locked",
+      "read_only": "Read only",
+      "no_access": "No access"
+    },
+    "lock": "Lock",
+    "quota": "Storage limit",
+    "used": "Used: {{used}}",
+    "primaryOwner": "Primary owner",
+    "otherOwners": "Other owners",
+    "setOwners": "Change owners",
+    "noOwner": "No active owner. Suggested: {{name}}",
+    "save": "Save",
+    "saved": "Saved",
+    "delete": "Delete the site",
+    "deleted": "Deleted",
+    "deleteConfirm": "Delete this site? It can be restored for 93 days.",
+    "restore": "Restore",
+    "restored": "Restored",
+    "startReview": "Start an access review ({{count}})",
+    "reviewsStarted": "{{count}} reviews sent to the owners",
+    "reports": {
+      "external": "Sites shared outside the most",
+      "anyone_links": "Open \"Anyone\" links",
+      "unique_permissions": "Sites with many unique permissions",
+      "labels": "Sensitive content (labels)"
+    },
+    "reportHints": {
+      "external": "Links for specific people or anyone, plus permissions given to guests.",
+      "anyone_links": "Links that work without signing in; those without an expiry first.",
+      "unique_permissions": "Folders, files, pages and items that stopped inheriting the site's permissions.",
+      "labels": "Files carrying a sensitivity label, most restrictive label first."
+    },
+    "item": "Item",
+    "count": "Count",
+    "opened": "Opened",
+    "expires": "Expires",
+    "never": "never",
+    "linkRight": "Right",
+    "linkRights": {
+      "view": "View",
+      "edit": "Edit"
+    },
+    "reviewsHint": "Owners receive the list of who has access and confirm it before the due date; overdue reviews are reported to you.",
+    "reviewStatus": "Status",
+    "reviewStatuses": {
+      "pending": "Waiting",
+      "confirmed": "Confirmed",
+      "expired": "Overdue"
+    },
+    "started": "Started",
+    "due": "Due",
+    "confirmedBy": "Confirmed by",
+    "note": "Note",
+    "addAssetLibrary": "Add an asset library",
+    "assetName": "Name",
+    "assetKind": "Kind",
+    "library": "Library",
+    "assetKinds": {
+      "images": "Images",
+      "templates": "Document templates",
+      "fonts": "Fonts"
+    },
+    "assetsHint": "Approved files offered in every site's pickers; who sees them is decided by the library's permissions.",
+    "remove": "Remove",
+    "removeConfirm": "Remove this asset library? Its files stay.",
+    "accessTab": "Access review",
+    "reviewPending": "An access review is waiting for you (due {{date}})",
+    "reviewHowTo": "Check who has access below; remove what is not needed in Permissions, then confirm.",
+    "confirmReview": "Confirm the review",
+    "reviewConfirmed": "Review confirmed",
+    "accessEntries": "Permissions",
+    "guests": "Guests",
+    "uniqueItems": "Items with unique permissions",
+    "anyoneLinks": "Open \"Anyone\" links",
+    "who": "Who",
+    "guest": "guest",
+    "principalKind": "Kind",
+    "level": "Permission level",
+    "changeInPermissions": "Permissions are changed in the Permissions tab.",
+    "webparts": {
+      "upload": "Upload a package",
+      "submitted": "Package submitted for approval",
+      "badPackage": "The file is not a web part package (JSON with manifest and html).",
+      "hint": "Approved packages appear in the page editor; each runs isolated and gets only the API scopes it declares.",
+      "name": "Package",
+      "version": "Version",
+      "scopes": "API scopes",
+      "size": "Size",
+      "submittedBy": "Submitted",
+      "approve": "Approve",
+      "reject": "Reject",
+      "disable": "Disable",
+      "approveConfirm": "Approve? The web part will be able to use: {{scopes}}",
+      "statuses": {
+        "pending": "Waiting",
+        "approved": "Approved",
+        "rejected": "Rejected",
+        "disabled": "Disabled"
+      }
+    },
+    "developer": {
+      "title": "For developers",
+      "description": "Personal tokens for the BlueSite public API (docs/bluesite-api.md). A token acts with your permissions, limited to its scopes and sites.",
+      "newToken": "New token",
+      "name": "Name",
+      "sites": "Sites",
+      "sitesHint": "Empty = every site you can open.",
+      "days": "Valid for (days)",
+      "create": "Create the token",
+      "tokens": "Your tokens",
+      "allSites": "all",
+      "lastUsed": "Last used",
+      "revoke": "Revoke",
+      "revoked": "Revoked",
+      "revokeConfirm": "Revoke this token? Programs using it stop working.",
+      "createdTitle": "Token created",
+      "copyNow": "Copy it now: it will not be shown again.",
+      "scopes": {
+        "sites_read": "read sites",
+        "pages_read": "read pages",
+        "lists_read": "read lists and items",
+        "lists_write": "add, edit, delete items",
+        "lists_manage": "manage list webhooks"
+      }
+    }
   }
 }

@@ -106,6 +106,16 @@ public class PageView
     public int? DurationBucket { get; set; }
 }
 
+/// <summary>A file of a site's library opened in the viewer (analytics, spec 6.9 "tệp được xem nhiều"). Partitioned by month like page views.</summary>
+public class FileView
+{
+    public Guid Id { get; set; } = Guid.CreateVersion7();
+    public Guid FileId { get; set; }
+    public Guid SiteId { get; set; }
+    public Guid? UserId { get; set; }
+    public DateTime ViewedAt { get; set; }
+}
+
 /// <summary>"Thư tóm tắt tin" (spec 6.5.4): chosen news, an introduction, recipients; each recipient gets only the news they can open.</summary>
 public class NewsDigest : TenantEntity
 {

@@ -13,6 +13,18 @@ public enum SiteLockState { None, ReadOnly, NoAccess }
 
 public enum SiteRequestStatus { Pending, Approved, Rejected, Cancelled }
 
+/// <summary>Site access review (spec 7.5): sent to the owners, confirmed by one of them, or expired at its due date.</summary>
+public enum AccessReviewStatus { Pending, Confirmed, Expired }
+
+/// <summary>Third-party web part package (Phase 10): submitted, then approved (offered in the toolbox) or rejected; an approved one can be disabled.</summary>
+public enum CustomWebPartStatus { Pending, Approved, Rejected, Disabled }
+
+/// <summary>Kind of list change sent to webhooks (no item data: the receiver reads the item with its own rights, as SharePoint does).</summary>
+public enum ListChangeKind { Added, Updated, Deleted, Restored }
+
+/// <summary>Organisation asset library (spec 7.3): approved images, document templates, fonts.</summary>
+public enum OrgAssetKind { Images, Templates, Fonts }
+
 /// <summary>Where a navigation node is shown.</summary>
 public enum NavigationArea { Site, Footer, Hub, Global }
 

@@ -55,6 +55,20 @@ public static class DependencyInjection
         services.AddSingleton<IExcelReader, ExcelReader>();
         services.AddSingleton<IContentSanitizer, Content.ContentSanitizer>();
         services.AddSingleton<Application.Features.Pages.ILinkPreviewService, Content.LinkPreviewService>();
+        services.AddScoped<Search.DocumentSearchIndex>();
+        services.AddScoped<Application.Features.Analytics.ISiteAnalyticsStore, Analytics.SiteAnalyticsStore>();
+        services.AddScoped<Application.Features.Analytics.AnalyticsRecompute>();
+        services.AddScoped<Application.Features.Sites.SiteLifecycle>();
+        services.AddScoped<Application.Features.Extensibility.WebPartTokens>();
+        services.AddScoped<Application.Features.Extensibility.IAppTokenValidator, Application.Features.Extensibility.AppTokenValidator>();
+        services.AddScoped<Application.Features.Extensibility.ListWebhookDispatcher>();
+        services.AddScoped<Application.Features.Extensibility.ListWebhookDelivery>();
+        services.AddScoped<Application.Features.Extensibility.IWebhookQueue, Jobs.HangfireWebhookQueue>();
+        services.AddScoped<Application.Features.Extensibility.IWebhookTransport, Content.WebhookTransport>();
+        // Webhook receivers are outside: internal addresses are refused at connect time (DNS checked then), no redirects.
+        services.AddHttpClient(Content.WebhookTransport.ClientName).ConfigurePrimaryHttpMessageHandler(Content.WebhookTransport.GuardedHandler);
+        services.AddScoped<Application.Features.Search.ISearchIndexer>(sp => sp.GetRequiredService<Search.DocumentSearchIndex>());
+        services.AddScoped<Application.Features.Search.IDocumentSearch>(sp => sp.GetRequiredService<Search.DocumentSearchIndex>());
         services.AddScoped<IUserNotifier, Realtime.DbNotificationPublisher>();
         services.Configure<Storage.StorageOptions>(config.GetSection("Storage"));
         if (string.Equals(config["Storage:Provider"], "s3", StringComparison.OrdinalIgnoreCase))

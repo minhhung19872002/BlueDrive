@@ -12,6 +12,7 @@ public partial class AppDbContext
     public DbSet<SavedForLater> SavedForLater => Set<SavedForLater>();
     public DbSet<PageApproval> PageApprovals => Set<PageApproval>();
     public DbSet<PageView> PageViews => Set<PageView>();
+    public DbSet<FileView> FileViews => Set<FileView>();
     public DbSet<NewsDigest> NewsDigests => Set<NewsDigest>();
     public DbSet<EventRegistration> EventRegistrations => Set<EventRegistration>();
 
@@ -99,6 +100,13 @@ public partial class AppDbContext
             e.HasIndex(x => new { x.PageId, x.ViewedAt });
             e.HasIndex(x => new { x.SiteId, x.ViewedAt });
             e.Property(x => x.ReferrerKind).HasMaxLength(20);
+        });
+        b.Entity<FileView>(e =>
+        {
+            e.ToTable("file_views", Schema("analytics"));
+            e.HasKey(x => new { x.Id, x.ViewedAt });
+            e.HasIndex(x => new { x.FileId, x.ViewedAt });
+            e.HasIndex(x => new { x.SiteId, x.ViewedAt });
         });
     }
 }

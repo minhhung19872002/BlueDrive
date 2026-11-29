@@ -89,6 +89,20 @@ public static class WebPartRegistry
         new("documentLibrary", 1, "data", Obj(("libraryId", Id(), true), ("viewId", Id(), false), ("title", Str(255), false), ("itemCount", Int(5, 100), false)),
             (p, s, _) => CleanText(p, s, "title", 255)),
         // BlueSite Phase 3: a view of a list of the site (the list API trims by permissions; no access → the web part shows nothing).
+        // Third-party web part (Phase 10): the package key and its flat properties; the package runs in a sandboxed iframe.
+        new("custom", 1, "custom", Obj(("key", Str(200), true), ("title", Str(255), false), ("properties", new JsonObject { ["type"] = "object" }, false)),
+            (p, s, _) =>
+            {
+                CleanText(p, s, "title", 255);
+                if (p["properties"] is not JsonObject props) return;
+                if (props.Count > 20) throw new AppException("Khối tuỳ chỉnh có tối đa 20 thuộc tính.");
+                foreach (var (k, v) in props.ToList())
+                {
+                    if (k.Length > 40 || v is not JsonValue value) throw new AppException($"Thuộc tính \"{k}\" của khối tuỳ chỉnh không hợp lệ.");
+                    if (value.TryGetValue<string>(out var text)) props[k] = s.Text(text, 2000);
+                    else if (value.GetValueKind() is not (System.Text.Json.JsonValueKind.Number or System.Text.Json.JsonValueKind.True or System.Text.Json.JsonValueKind.False)) throw new AppException($"Thuộc tính \"{k}\" phải là chữ, số hoặc đúng/sai.");
+                }
+            }),
         new("list", 1, "data", Obj(("listId", Id(), true), ("viewId", Id(), false), ("title", Str(255), false), ("itemCount", Int(5, 100), false)),
             (p, s, _) => CleanText(p, s, "title", 255)),
         // Phase 4: news, events, links, people (spec 6.3, 6.5). Data comes from trimmed endpoints, never from the page content.

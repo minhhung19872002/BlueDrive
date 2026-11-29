@@ -355,7 +355,8 @@
       "media": "Hình ảnh, phương tiện",
       "data": "Tài liệu, dữ liệu",
       "news": "Tin, sự kiện, liên kết",
-      "people": "Con người"
+      "people": "Con người",
+      "custom": "Tuỳ chỉnh"
     },
     "layouts": {
       "one": "Một cột",
@@ -409,7 +410,8 @@
       "worldClock": "Đồng hồ thế giới",
       "people": "Người",
       "orgChart": "Sơ đồ tổ chức",
-      "quickStats": "Số liệu nhanh"
+      "quickStats": "Số liệu nhanh",
+      "custom": "Khối tuỳ chỉnh"
     },
     "options": {
       "left": "Trái",
@@ -628,6 +630,7 @@
     },
     "pane": {
       "inline": "Sửa nội dung trực tiếp trên trang.",
+      "noOrgAssets": "Chưa có ảnh được duyệt nào bạn xem được.",
       "uploadFile": "Tải tệp lên",
       "fileId": "…hoặc mã tệp",
       "item": "Mục",
@@ -694,7 +697,9 @@
       "zone": "Múi giờ",
       "zones": "Các đồng hồ",
       "zoneHint": "Tên IANA, ví dụ Asia/Ho_Chi_Minh",
-      "links": "Các liên kết"
+      "links": "Các liên kết",
+      "customWebPart": "Khối",
+      "customProperties": "Thuộc tính"
     },
     "rte": {
       "toolbar": "Định dạng văn bản",
@@ -731,6 +736,12 @@
       "buttonLabel": "Một nút chưa có chữ.",
       "headingJump": "Tiêu đề nhảy từ cấp {{from}} lên cấp {{to}}.",
       "emptyLink": "Một liên kết không có chữ."
+    },
+    "custom": {
+      "choose": "Chọn một khối tuỳ chỉnh đã được duyệt.",
+      "none": "Chưa có khối tuỳ chỉnh nào được duyệt.",
+      "unavailable": "Khối tuỳ chỉnh này không dùng được (đã tắt hoặc chưa duyệt).",
+      "noProperties": "Khối này không có thuộc tính."
     }
   },
   "lists": {
@@ -1216,5 +1227,285 @@
     },
     "audiences": "Đối tượng",
     "audiencesHint": "Tin và nội dung nổi bật chỉ hiện trang này cho các nhóm này (và tác giả). Để trống = mọi người."
+  },
+  "siteSearch": {
+    "title": "Tìm kiếm",
+    "placeholder": "Tìm site, trang, tin, tệp và người",
+    "placeholderSite": "Tìm trong site này",
+    "empty": "Nhập nội dung cần tìm.",
+    "noResults": "Không tìm thấy kết quả.",
+    "failed": "Không tìm được, vui lòng thử lại.",
+    "count": "{{count}} kết quả",
+    "bookmark": "Gợi ý",
+    "modifiedFrom": "Sửa từ ngày",
+    "modifiedTo": "đến ngày",
+    "scopes": {
+      "site": "Site này",
+      "hub": "Hub này",
+      "all": "Toàn tổ chức"
+    },
+    "sort": {
+      "label": "Sắp xếp",
+      "relevance": "Phù hợp nhất",
+      "modified": "Mới nhất"
+    },
+    "verticals": {
+      "all": "Tất cả",
+      "files": "Tệp",
+      "sites": "Site",
+      "news": "Tin tức",
+      "people": "Mọi người",
+      "images": "Hình ảnh"
+    },
+    "kinds": {
+      "page": "Trang",
+      "news": "Tin",
+      "list_item": "Mục danh sách",
+      "file": "Tệp",
+      "image": "Ảnh",
+      "site": "Site",
+      "person": "Người"
+    },
+    "refiners": {
+      "kind": "Loại",
+      "site": "Site",
+      "author": "Tác giả"
+    },
+    "admin": {
+      "title": "Cấu hình tìm kiếm",
+      "open": "Cấu hình tìm kiếm",
+      "bookmarks": "Gợi ý theo từ khoá",
+      "addBookmark": "Thêm gợi ý",
+      "editBookmark": "Sửa gợi ý",
+      "bookmarkTitle": "Tiêu đề",
+      "url": "Địa chỉ",
+      "description": "Mô tả",
+      "keywords": "Từ khoá",
+      "keywordsHint": "Hiện trên đầu kết quả khi câu tìm chứa một từ khoá (không phân biệt dấu).",
+      "validity": "Hiển thị trong khoảng",
+      "audiences": "Đối tượng",
+      "audiencesHint": "Để trống = mọi người. Đã chọn: {{count}}.",
+      "status": "Trạng thái",
+      "active": "Đang hiện",
+      "expired": "Hết hạn",
+      "scheduled": "Chưa đến ngày",
+      "verticals": "Dọc tìm kiếm",
+      "addVertical": "Thêm dọc",
+      "verticalName": "Tên",
+      "kinds": "Loại kết quả",
+      "queryTemplate": "Từ khoá bổ sung",
+      "queryTemplateHint": "Được thêm vào mọi lần tìm trong dọc này.",
+      "saved": "Đã lưu",
+      "deleted": "Đã xoá",
+      "deleteConfirm": "Xoá?",
+      "reindex": "Lập lại chỉ mục",
+      "reindexed": "Đã lập chỉ mục {{count}} mục"
+    }
+  },
+  "analytics": {
+    "siteTitle": "Lượt dùng site",
+    "pageTitle": "Phân tích trang",
+    "views": "Lượt xem",
+    "uniqueViewers": "Người xem",
+    "readTime": "Thời gian đọc trung bình",
+    "devices": "Thiết bị",
+    "desktopMobile": "máy tính / điện thoại",
+    "trend": "Lượt xem theo ngày",
+    "byHour": "Lưu lượng theo ngày và giờ",
+    "topPages": "Trang xem nhiều",
+    "topNews": "Tin đọc nhiều",
+    "topFiles": "Tệp xem nhiều",
+    "noData": "Chưa có lượt xem",
+    "viewersCount": "{{count}} người xem",
+    "lastDays": "{{count}} ngày qua",
+    "failed": "Không tải được số liệu.",
+    "countsOnly": "Tổ chức chỉ giữ số đếm lượt xem: không ghi người xem nên không biết số người xem.",
+    "dailyNote": "Số liệu các ngày trước được tính lại mỗi đêm từ lượt xem đã ghi; hôm nay là số liệu trực tiếp.",
+    "seconds": "{{count}} giây",
+    "minutes": "{{m}} phút {{s}} giây",
+    "weekdays": {
+      "0": "CN",
+      "1": "T2",
+      "2": "T3",
+      "3": "T4",
+      "4": "T5",
+      "5": "T6",
+      "6": "T7"
+    }
+  },
+  "siteAdmin": {
+    "title": "Trung tâm quản trị site",
+    "description": "Mọi site của tổ chức: chủ sở hữu, dung lượng, chia sẻ, vòng đời và quản trị dữ liệu.",
+    "open": "Mở site",
+    "auditLog": "Nhật ký kiểm toán",
+    "policies": "Chính sách",
+    "policiesHint": "Ai được tạo site, mẫu và dung lượng mặc định, chia sẻ ngoài và chính sách site không hoạt động nằm trong cấu hình hệ thống (BlueSite, Chia sẻ).",
+    "tabs": {
+      "sites": "Site đang hoạt động",
+      "reports": "Báo cáo quản trị dữ liệu",
+      "reviews": "Rà soát quyền truy cập",
+      "assets": "Tài sản của tổ chức",
+      "webparts": "Khối tuỳ chỉnh"
+    },
+    "search": "Tìm site",
+    "export": "Xuất",
+    "days": "ngày",
+    "statuses": {
+      "active": "Đang hoạt động",
+      "locked": "Bị khoá",
+      "ownerless": "Không có chủ",
+      "inactive": "Không hoạt động",
+      "deleted": "Đã xoá",
+      "all": "Tất cả"
+    },
+    "sorts": {
+      "title": "Theo tên",
+      "storage": "Dung lượng nhiều nhất",
+      "activity": "Hoạt động gần đây",
+      "created": "Mới tạo"
+    },
+    "site": "Site",
+    "type": "Loại",
+    "hub": "Hub",
+    "home": "trang chủ",
+    "owners": "Chủ sở hữu",
+    "storage": "Dung lượng",
+    "lastActivity": "Hoạt động gần nhất",
+    "label": "Nhãn",
+    "sharing": "Chia sẻ ngoài",
+    "state": "Trạng thái",
+    "sharingLevels": {
+      "off": "Chỉ người trong tổ chức",
+      "existing_guests": "Khách đã có",
+      "new_and_existing_guests": "Khách mới và khách đã có",
+      "anyone": "Bất kỳ ai"
+    },
+    "sharingHint": "Site chỉ được đặt bằng hoặc chặt hơn mức của tổ chức.",
+    "locks": {
+      "none": "Không khoá",
+      "read_only": "Chỉ đọc",
+      "no_access": "Không truy cập"
+    },
+    "lock": "Khoá",
+    "quota": "Hạn mức dung lượng",
+    "used": "Đã dùng: {{used}}",
+    "primaryOwner": "Chủ sở hữu chính",
+    "otherOwners": "Chủ sở hữu khác",
+    "setOwners": "Đổi chủ sở hữu",
+    "noOwner": "Không còn chủ sở hữu. Gợi ý: {{name}}",
+    "save": "Lưu",
+    "saved": "Đã lưu",
+    "delete": "Xoá site",
+    "deleted": "Đã xoá",
+    "deleteConfirm": "Xoá site này? Có thể khôi phục trong 93 ngày.",
+    "restore": "Khôi phục",
+    "restored": "Đã khôi phục",
+    "startReview": "Gửi rà soát quyền ({{count}})",
+    "reviewsStarted": "Đã gửi {{count}} đợt rà soát cho chủ site",
+    "reports": {
+      "external": "Site chia sẻ ra ngoài nhiều",
+      "anyone_links": "Liên kết \"Bất kỳ ai\" đang mở",
+      "unique_permissions": "Site có nhiều quyền riêng",
+      "labels": "Nội dung nhạy cảm (theo nhãn)"
+    },
+    "reportHints": {
+      "external": "Liên kết cho người cụ thể hoặc bất kỳ ai, cộng quyền cấp cho khách.",
+      "anyone_links": "Liên kết mở được không cần đăng nhập; liên kết không hết hạn xếp trước.",
+      "unique_permissions": "Thư mục, tệp, trang, mục không còn kế thừa quyền của site.",
+      "labels": "Tệp có nhãn nhạy cảm, nhãn chặt nhất xếp trước."
+    },
+    "item": "Mục",
+    "count": "Số lượng",
+    "opened": "Lượt mở",
+    "expires": "Hết hạn",
+    "never": "không hết hạn",
+    "linkRight": "Quyền",
+    "linkRights": {
+      "view": "Xem",
+      "edit": "Sửa"
+    },
+    "reviewsHint": "Chủ site nhận danh sách người có quyền và xác nhận trước hạn; đợt quá hạn được báo cho quản trị viên.",
+    "reviewStatus": "Trạng thái",
+    "reviewStatuses": {
+      "pending": "Chờ xác nhận",
+      "confirmed": "Đã xác nhận",
+      "expired": "Quá hạn"
+    },
+    "started": "Bắt đầu",
+    "due": "Hạn",
+    "confirmedBy": "Người xác nhận",
+    "note": "Ghi chú",
+    "addAssetLibrary": "Thêm thư viện tài sản",
+    "assetName": "Tên",
+    "assetKind": "Loại",
+    "library": "Thư viện",
+    "assetKinds": {
+      "images": "Hình ảnh",
+      "templates": "Mẫu tài liệu",
+      "fonts": "Phông chữ"
+    },
+    "assetsHint": "Tệp được duyệt, hiện trong bộ chọn của mọi site; ai thấy do quyền của thư viện quyết định.",
+    "remove": "Bỏ",
+    "removeConfirm": "Bỏ thư viện tài sản? Tệp vẫn giữ nguyên.",
+    "accessTab": "Rà soát quyền",
+    "reviewPending": "Có đợt rà soát quyền đang chờ (hạn {{date}})",
+    "reviewHowTo": "Xem ai có quyền bên dưới; gỡ quyền không cần ở tab Quyền rồi xác nhận.",
+    "confirmReview": "Xác nhận đã rà soát",
+    "reviewConfirmed": "Đã xác nhận rà soát",
+    "accessEntries": "Mục quyền",
+    "guests": "Khách",
+    "uniqueItems": "Mục có quyền riêng",
+    "anyoneLinks": "Liên kết \"Bất kỳ ai\"",
+    "who": "Ai",
+    "guest": "khách",
+    "principalKind": "Loại",
+    "level": "Mức quyền",
+    "changeInPermissions": "Quyền được thay đổi ở tab Quyền.",
+    "webparts": {
+      "upload": "Tải gói lên",
+      "submitted": "Đã gửi gói chờ duyệt",
+      "badPackage": "Tệp không phải gói khối (JSON có manifest và html).",
+      "hint": "Gói được duyệt hiện trong trình soạn trang; mỗi gói chạy cách ly và chỉ nhận phạm vi API đã khai báo.",
+      "name": "Gói",
+      "version": "Phiên bản",
+      "scopes": "Phạm vi API",
+      "size": "Dung lượng",
+      "submittedBy": "Người gửi",
+      "approve": "Duyệt",
+      "reject": "Từ chối",
+      "disable": "Tắt",
+      "approveConfirm": "Duyệt? Khối sẽ được dùng: {{scopes}}",
+      "statuses": {
+        "pending": "Chờ duyệt",
+        "approved": "Đã duyệt",
+        "rejected": "Từ chối",
+        "disabled": "Đã tắt"
+      }
+    },
+    "developer": {
+      "title": "Cho nhà phát triển",
+      "description": "Thẻ cá nhân dùng API công khai của BlueSite (docs/bluesite-api.md). Thẻ hành động bằng quyền của bạn, giới hạn theo phạm vi và site.",
+      "newToken": "Thẻ mới",
+      "name": "Tên",
+      "sites": "Site",
+      "sitesHint": "Để trống = mọi site bạn mở được.",
+      "days": "Hiệu lực (ngày)",
+      "create": "Tạo thẻ",
+      "tokens": "Thẻ của bạn",
+      "allSites": "tất cả",
+      "lastUsed": "Dùng gần nhất",
+      "revoke": "Thu hồi",
+      "revoked": "Đã thu hồi",
+      "revokeConfirm": "Thu hồi thẻ? Chương trình đang dùng sẽ ngừng hoạt động.",
+      "createdTitle": "Đã tạo thẻ",
+      "copyNow": "Sao chép ngay: thẻ sẽ không hiện lại.",
+      "scopes": {
+        "sites_read": "đọc site",
+        "pages_read": "đọc trang",
+        "lists_read": "đọc danh sách, mục",
+        "lists_write": "thêm, sửa, xoá mục",
+        "lists_manage": "quản lý webhook danh sách"
+      }
+    }
   }
 }

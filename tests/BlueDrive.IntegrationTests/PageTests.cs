@@ -179,7 +179,7 @@ public class PageTests(ApiFactory factory)
         var comment = await (await visitor.PostAsJsonAsync($"/api/v1/pages/{id}/comments", new { content = "Hay @member", mentions = new[] { memberId } })).ReadJsonAsync();
         comment.GetProperty("content").GetString().Should().Be("Hay @member");
         (await (await owner.GetAsync($"/api/v1/pages/{id}/comments")).ReadJsonAsync()).EnumerateArray().Should().ContainSingle();
-        (await visitor.PostAsJsonAsync($"/api/v1/pages/{id}/views", new { device = "mobile" })).StatusCode.Should().Be(HttpStatusCode.NoContent);
+        (await visitor.PostAsJsonAsync($"/api/v1/pages/{id}/views", new { device = "mobile" })).StatusCode.Should().Be(HttpStatusCode.OK, "the view id is returned for the reading time");
         (await (await owner.GetAsync($"/api/v1/pages/{id}")).ReadJsonAsync()).GetProperty("views").GetInt64().Should().Be(1);
         (await visitor.PostAsync($"/api/v1/pages/{id}/save-for-later", null)).StatusCode.Should().Be(HttpStatusCode.NoContent);
         (await (await visitor.GetAsync("/api/v1/pages/saved-for-later")).ReadJsonAsync()).EnumerateArray().Should().Contain(s => s.GetProperty("pageId").GetGuid() == id);

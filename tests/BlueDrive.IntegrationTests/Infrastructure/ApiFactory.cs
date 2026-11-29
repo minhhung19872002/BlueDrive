@@ -52,6 +52,12 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
             // Document Server downloads are routed back into the in-memory test server.
             services.AddHttpClient("onlyoffice").ConfigurePrimaryHttpMessageHandler(() => Server.CreateHandler());
             services.AddSingleton<FakeEmailSender>();
+            // BlueSite webhooks: an in-memory receiver, and notifications kept for the test to deliver.
+            services.AddSingleton<FakeWebhookReceiver>();
+            services.AddHttpClient(BlueDrive.Infrastructure.Content.WebhookTransport.ClientName)
+                .ConfigurePrimaryHttpMessageHandler(sp => sp.GetRequiredService<FakeWebhookReceiver>().CreateHandler());
+            services.AddSingleton<RecordingWebhookQueue>();
+            services.AddScoped<BlueDrive.Application.Features.Extensibility.IWebhookQueue>(sp => sp.GetRequiredService<RecordingWebhookQueue>());
             services.AddScoped<BlueDrive.Application.Abstractions.IEmailSender>(sp => sp.GetRequiredService<FakeEmailSender>());
         });
     }

@@ -108,3 +108,25 @@ Loại danh mục (loại sản phẩm truyền thông, chủ đề, chiến d�
 | Không gửi được email | Biến `SMTP_*` trong `.env`; log API có dòng "Chưa cấu hình SMTP" |
 | Hết dung lượng đĩa | *Trạng thái hệ thống*; giảm số bản sao lưu giữ lại, dọn thùng rác |
 | Người dùng bị khóa do sai mật khẩu | Tự mở sau 15 phút hoặc quản trị *Mở khóa* |
+
+## 14. BlueSite (giấy phép `site.*`)
+
+*Site → Trung tâm quản trị site* (quyền `site.admin`) và *Quản trị > Cấu hình hệ thống*, nhóm **BlueSite**.
+
+- **Chính sách** (Cấu hình hệ thống): bật BlueSite, nhóm có giấy phép, ai được tạo site (`everyone` / `approval` / `admins`), mẫu, dung lượng
+  và múi giờ mặc định, miền được nhúng, bình luận trang, ghi tên người xem (tắt = chỉ đếm lượt xem), số tháng không hoạt động
+  (`bluesite.inactive_months`, 0 = tắt) và cách xử lý (`notify` hoặc `read_only` sau 30 ngày không phản hồi). Chia sẻ ngoài của tổ chức ở nhóm **Chia sẻ**.
+- **Site đang hoạt động**: lọc (đang hoạt động, bị khoá, không có chủ, không hoạt động, đã xoá), tìm không dấu, sắp xếp theo dung lượng/hoạt động,
+  **Xuất** Excel. Bấm tên site: đổi chủ sở hữu (chủ cũ thành người sửa), hạn mức, chia sẻ ngoài (chỉ chặt hơn mức tổ chức), khoá chỉ đọc / không
+  truy cập, xoá / khôi phục (93 ngày), mở **nhật ký kiểm toán** của site. Site không có chủ hiện người được gợi ý thay.
+- **Vòng đời** (chạy 01:45 hằng ngày): site không còn chủ → báo quản trị viên; site không hoạt động → báo chủ, rồi chuyển chỉ đọc nếu chính sách là
+  `read_only`. Đợt rà soát quyền quá hạn → báo quản trị viên.
+- **Báo cáo quản trị dữ liệu**: site chia sẻ ra ngoài nhiều, liên kết "Bất kỳ ai" đang mở (không hết hạn xếp trước), site nhiều quyền riêng,
+  nội dung có nhãn nhạy cảm. Chọn site ở bảng *Site đang hoạt động* → **Gửi rà soát quyền** (chọn số ngày); theo dõi ở tab *Rà soát quyền truy cập*.
+- **Tài sản của tổ chức**: đăng ký tối đa 30 thư viện (ảnh, mẫu tài liệu, phông); người dùng thấy tệp theo quyền của thư viện.
+- **Khối tuỳ chỉnh**: tải gói (`.json` có `manifest` và `html`), xem phạm vi API khai báo rồi **Duyệt**; **Tắt** để dừng ngay mọi khối đang chạy.
+  Gói chạy cách ly trong khung không có quyền gì ngoài thẻ 10 phút mang đúng phạm vi đã duyệt (`docs/bluesite-api.md`).
+- **Hub, trang chủ tổ chức, điều hướng toàn cục, site tin tức chính thức, chủ đề, mẫu site, kiểu nội dung, kho thuật ngữ, cấu hình tìm kiếm**
+  (đánh dấu theo từ khoá, dọc, lập lại chỉ mục): các nút trên trang *Site* và trong *Cài đặt site* của từng site.
+- **Việc nền** (Worker): chỉ mục tìm kiếm dựng lại 02:30, số liệu phân tích tính lại 01:15 (3 ngày gần nhất, từ dữ liệu gốc; quản trị có thể tính lại
+  N ngày bằng `POST /api/v1/sites/analytics/recompute?days=N`), đồng bộ kiểu nội dung 5 phút, quy tắc ngày của danh sách mỗi giờ, webhook gửi lại 3 lần.

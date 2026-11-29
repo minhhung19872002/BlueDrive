@@ -163,6 +163,12 @@ public sealed class StorageRecurringJobs(IRecurringJobManager jobs) : IRecurring
         // Hourly: a site's "today" starts at its own midnight; rule_firings keeps one notification per item, rule and day.
         jobs.AddOrUpdate<ListDateRulesJob>("bluesite-list-date-rules", j => j.RunAsync(CancellationToken.None), "5 * * * *");
         jobs.AddOrUpdate<ContentTypeSyncJob>("bluesite-content-type-sync", j => j.RunAsync(CancellationToken.None), "*/5 * * * *");
+        // Nightly: the search index is rebuilt from the pages and items (repairs anything a failed write left behind).
+        // Nightly: daily analytics of the last 3 days rebuilt from the raw views; monthly partitions created ahead.
+        jobs.AddOrUpdate<SiteAnalyticsJob>("bluesite-analytics-daily", j => j.RunAsync(CancellationToken.None), "15 1 * * *", new RecurringJobOptions { TimeZone = Reporting.VietnamTime.Zone });
+        // Daily: last activity of every site, then the lifecycle policies (ownerless, inactive, overdue access reviews).
+        jobs.AddOrUpdate<SiteLifecycleJob>("bluesite-site-lifecycle", j => j.RunAsync(CancellationToken.None), "45 1 * * *", new RecurringJobOptions { TimeZone = Reporting.VietnamTime.Zone });
+        jobs.AddOrUpdate<SearchReindexJob>("bluesite-search-reindex", j => j.RunAsync(CancellationToken.None), "30 2 * * *", new RecurringJobOptions { TimeZone = Reporting.VietnamTime.Zone });
         return Task.CompletedTask;
     }
 }
@@ -220,3 +226,74 @@ public sealed class ContentTypeSyncJob(Application.Features.Lists.ContentTypeSyn
         return n;
     }
 }
+
+/// <summary>BlueSite: nightly rebuild of search.documents (spec 6.8).</summary>
+public sealed class SearchReindexJob(Application.Features.Search.ISearchIndexer indexer, ILogger<SearchReindexJob> logger)
+{
+    [AutomaticRetry(Attempts = 1)]
+    [DisableConcurrentExecution(3600)]
+    [Queue(HangfireSetup.QueueMaintenance)]
+    public async Task<int> RunAsync(CancellationToken ct)
+    {
+        var n = await indexer.ReindexAllAsync(ct);
+        logger.LogInformation("Đã lập lại chỉ mục tìm kiếm BlueSite: {Count} mục", n);
+        return n;
+    }
+}
+
+/// <summary>BlueSite: nightly recomputation of the daily analytics (spec 6.9 — from the raw views, never added up).</summary>
+public sealed class SiteAnalyticsJob(Application.Features.Analytics.AnalyticsRecompute recompute, ILogger<SiteAnalyticsJob> logger)
+{
+    [AutomaticRetry(Attempts = 1)]
+    [DisableConcurrentExecution(3600)]
+    [Queue(HangfireSetup.QueueMaintenance)]
+    public async Task<int> RunAsync(CancellationToken ct)
+    {
+        var n = await recompute.RunAsync(3, true, ct);
+        logger.LogInformation("Đã tính lại số liệu phân tích BlueSite: {Count} dòng", n);
+        return n;
+    }
+}
+
+/// <summary>BlueSite: refreshes sites.last_activity_at (content and administration in the audit log, page views) and runs the lifecycle policies.</summary>
+public sealed class SiteLifecycleJob(Persistence.AppDbContext db, Application.Features.Sites.SiteLifecycle lifecycle, ILogger<SiteLifecycleJob> logger)
+{
+    [AutomaticRetry(Attempts = 1)]
+    [DisableConcurrentExecution(3600)]
+    [Queue(HangfireSetup.QueueMaintenance)]
+    public async Task<Application.Features.Sites.SiteLifecycle.Result> RunAsync(CancellationToken ct)
+    {
+        // Only the last two days are read: the date only moves forward.
+        await db.Database.ExecuteSqlRawAsync(
+            """
+            UPDATE site.sites s SET last_activity_at = x.at
+            FROM (
+              SELECT st.id, GREATEST(
+                (SELECT max(a.occurred_at) FROM audit_logs a WHERE a.workspace_id = st.space_id AND a.occurred_at > now() - interval '2 days'),
+                (SELECT max(v.viewed_at) FROM analytics.page_views v WHERE v.site_id = st.id AND v.viewed_at > now() - interval '2 days')) AS at
+              FROM site.sites st WHERE st.deleted_at IS NULL) x
+            WHERE s.id = x.id AND x.at IS NOT NULL AND (s.last_activity_at IS NULL OR x.at > s.last_activity_at)
+            """, ct);
+        var result = await lifecycle.RunAsync(ct);
+        logger.LogInformation("Vòng đời site: {Ownerless} site không chủ, {Notified} site được nhắc, {ReadOnly} site chuyển chỉ đọc, {Expired} đợt rà soát quá hạn",
+            result.Ownerless, result.InactiveNotified, result.MadeReadOnly, result.ReviewsExpired);
+        return result;
+    }
+}
+
+/// <summary>BlueSite list webhooks: each notification is a Hangfire job (retried 3 times with back-off).</summary>
+public sealed class HangfireWebhookQueue(IBackgroundJobClient client) : Application.Features.Extensibility.IWebhookQueue
+{
+    public void Enqueue(Guid subscriptionId, string payload) => client.Enqueue<WebhookDeliveryJob>(j => j.RunAsync(subscriptionId, payload, CancellationToken.None));
+}
+
+public sealed class WebhookDeliveryJob(Application.Features.Extensibility.ListWebhookDelivery delivery)
+{
+    [AutomaticRetry(Attempts = 3, DelaysInSeconds = [30, 300, 1800])]
+    [Queue(HangfireSetup.QueueMaintenance)]
+    public async Task RunAsync(Guid subscriptionId, string payload, CancellationToken ct)
+    {
+        if (!await delivery.DeliverAsync(subscriptionId, payload, ct)) throw new HttpRequestException("Webhook không nhận thông báo; sẽ gửi lại.");
+    }
+}
+

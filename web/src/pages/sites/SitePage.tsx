@@ -6,6 +6,8 @@ import { setOrgNewsSite } from '@/api/news'
 import { useApiMutation } from '@/hooks/useApiMutation'
 import { isAxiosError } from 'axios'
 import { useTranslation } from 'react-i18next'
+import SiteAnalyticsScreen from '@/features/analytics/SiteAnalyticsScreen'
+import SiteAccessReviewTab from '@/features/siteAdmin/SiteAccessReviewTab'
 import { Link, Navigate, Route, Routes, useNavigate, useParams } from 'react-router-dom'
 import { getWorkspace } from '@/api/workspaces'
 import { qk } from '@/api/queryKeys'
@@ -131,7 +133,7 @@ function SiteHome({ site }: { site: Site }) {
 
 function SiteSettings({ site }: { site: Site }) {
   const { t } = useTranslation()
-  const [tab, setTab] = useState('info')
+  const [tab, setTab] = useState(() => new URLSearchParams(window.location.search).get('tab') ?? 'info')
   const [membersOpen, setMembersOpen] = useState(false)
   const ws = useQuery({ queryKey: qk.workspace(site.spaceId), queryFn: () => getWorkspace(site.spaceId), enabled: site.rights.manage })
   const items = useMemo(
@@ -163,6 +165,7 @@ function SiteSettings({ site }: { site: Site }) {
             { key: 'permissions', label: t('sites.settings.permissions'), children: <WorkspacePermissionsTab workspaceId={site.spaceId} /> },
           ]
         : []),
+      ...(site.rights.managePermissions || site.rights.administer ? [{ key: 'access-review', label: t('siteAdmin.accessTab'), children: <SiteAccessReviewTab site={site} /> }] : []),
       { key: 'danger', label: t('sites.settings.danger'), children: <SiteDangerTab site={site} /> },
     ],
     [site, t, ws.data],
@@ -241,6 +244,7 @@ export default function SitePage() {
         <Route path="news/new" element={<NewsScreen site={site} create />} />
         <Route path="lists/:listId" element={<ListRoute site={site} />} />
         <Route path="lists/:listId/settings" element={<ListRoute site={site} settings />} />
+        <Route path="analytics" element={site.rights.viewAnalytics ? <SiteAnalyticsScreen site={site} /> : <Navigate to=".." replace />} />
         <Route path="settings" element={site.rights.manage || site.rights.design || site.rights.administer ? <SiteSettings site={site} /> : <Navigate to=".." replace />} />
         <Route path="*" element={<Row><Col span={24}><Result status="404" title={t('sites.notFound.title')} /></Col></Row>} />
       </Routes>

@@ -95,4 +95,31 @@ public class HubTests(ApiFactory factory)
         nav.GetProperty("homeSiteId").GetGuid().Should().Be(portalId);
         (await admin.PutAsJsonAsync($"/api/v1/sites/{portalId}/home-site", new { on = false })).IsSuccessStatusCode.Should().BeTrue();
     }
+
+    [Fact]
+    public async Task A_template_creates_lists_and_joins_a_hub()
+    {
+        await SiteTests.EnableSitesAsync(factory);
+        var admin = await factory.AdminClientAsync();
+        var (owner, _, _) = await factory.CreateUserClientAsync("bien_tap");
+        var hub = await SiteTests.CreateSiteAsync(owner, "Hub mẫu", type: "communication", privacy: "public");
+        (await admin.PutAsJsonAsync($"/api/v1/sites/{hub.GetProperty("id").GetGuid()}/hub-registration", new { on = true })).StatusCode.Should().Be(HttpStatusCode.NoContent);
+        var actions = JsonSerializer.SerializeToElement(new object[]
+        {
+            new { verb = "createList", titles = new { en = "Issues", vi = "Sự cố" }, template = "issues", inNavigation = true },
+            new { verb = "joinHubSite", hubAlias = hub.GetProperty("alias").GetString() },
+        });
+        var code = $"t{Guid.NewGuid():N}"[..12];
+        var templateResponse = await admin.PostAsJsonAsync("/api/v1/sites/templates", new { code, name = "Phòng có sự cố", type = "team", actions });
+        templateResponse.IsSuccessStatusCode.Should().BeTrue(await templateResponse.Content.ReadAsStringAsync());
+        var templateId = await templateResponse.Content.ReadFromJsonAsync<Guid>();
+        var site = await SiteTests.CreateSiteAsync(owner, "Phòng mẫu", language: "vi");
+        var siteId = site.GetProperty("id").GetGuid();
+        var run = await (await owner.PostAsJsonAsync($"/api/v1/sites/{siteId}/template", new { templateId })).ReadJsonAsync();
+        run.GetProperty("status").GetString().Should().Be("succeeded", run.ToString());
+        var lists = await (await owner.GetAsync($"/api/v1/sites/{siteId}/lists")).ReadJsonAsync();
+        lists.EnumerateArray().Should().Contain(l => l.GetProperty("title").GetString() == "Sự cố");
+        var after = await (await owner.GetAsync($"/api/v1/sites/{siteId}")).ReadJsonAsync();
+        after.GetProperty("hub").GetProperty("id").GetGuid().Should().Be(hub.GetProperty("id").GetGuid());
+    }
 }

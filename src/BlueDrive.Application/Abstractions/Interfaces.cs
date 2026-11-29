@@ -17,12 +17,20 @@ public interface IAppDbContext
     DbSet<SiteTemplateApplication> SiteTemplateApplications { get; }
     DbSet<SiteFollow> SiteFollows { get; }
     DbSet<HubPermission> HubPermissions { get; }
+    DbSet<SearchBookmark> SearchBookmarks { get; }
+    DbSet<SiteAccessReview> SiteAccessReviews { get; }
+    DbSet<OrgAssetLibrary> OrgAssetLibraries { get; }
+    DbSet<CustomWebPart> CustomWebParts { get; }
+    DbSet<AppToken> AppTokens { get; }
+    DbSet<ListWebhook> ListWebhooks { get; }
+    DbSet<SearchVertical> SearchVerticals { get; }
     DbSet<Page> Pages { get; }
     DbSet<PageVersion> PageVersions { get; }
     DbSet<PageLike> PageLikes { get; }
     DbSet<SavedForLater> SavedForLater { get; }
     DbSet<PageApproval> PageApprovals { get; }
     DbSet<PageView> PageViews { get; }
+    DbSet<FileView> FileViews { get; }
     DbSet<NewsDigest> NewsDigests { get; }
     DbSet<EventRegistration> EventRegistrations { get; }
     DbSet<SiteList> Lists { get; }

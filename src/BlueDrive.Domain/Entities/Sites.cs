@@ -51,6 +51,11 @@ public class Site : TenantEntity
     public string PageApprovalFlow { get; set; } = "{}";
     /// <summary>Folder (a library of the Space) holding the images and videos of the pages ("Tài sản site").</summary>
     public Guid? AssetsLibraryId { get; set; }
+    /// <summary>Latest content change, page view or administration in the site (refreshed daily; null = since creation).</summary>
+    public DateTime? LastActivityAt { get; set; }
+    /// <summary>Lifecycle policies (spec 7.2): when the owners were told the site is inactive / the administrators that it has no owner.</summary>
+    public DateTime? InactiveNotifiedAt { get; set; }
+    public DateTime? OwnerlessNotifiedAt { get; set; }
 }
 
 /// <summary>Request to create a site when the tenant's policy wants an approval (spec 6.1.2, 7.2).</summary>
@@ -148,3 +153,98 @@ public class HubPermission
     public Guid HubSiteId { get; set; }
     public Guid PrincipalId { get; set; }
 }
+
+/// <summary>A search bookmark (spec 6.8): shown above the results for its keywords, within its dates and audiences.</summary>
+public class SearchBookmark : TenantEntity
+{
+    public string Title { get; set; } = "";
+    public string Url { get; set; } = "";
+    public string? Description { get; set; }
+    public List<string> Keywords { get; set; } = [];
+    public List<Guid> Audiences { get; set; } = [];
+    public DateTime? ValidFrom { get; set; }
+    public DateTime? ValidTo { get; set; }
+}
+
+/// <summary>A custom search vertical (spec 6.8): kinds of results and extra query words, for the organisation or one site.</summary>
+public class SearchVertical : TenantEntity
+{
+    public Guid? SiteId { get; set; }
+    public string Name { get; set; } = "";
+    public List<string> Kinds { get; set; } = [];
+    public string? QueryTemplate { get; set; }
+    public int SortOrder { get; set; }
+}
+
+/// <summary>A site access review (spec 7.5): the owners receive the list of who has access and confirm it.</summary>
+public class SiteAccessReview : TenantEntity
+{
+    public Guid SiteId { get; set; }
+    public Guid? RequestedBy { get; set; }
+    public DateTime DueAt { get; set; }
+    public AccessReviewStatus Status { get; set; }
+    public Guid? DecidedBy { get; set; }
+    public DateTime? DecidedAt { get; set; }
+    public string? Note { get; set; }
+    /// <summary>jsonb: the access list when the review started.</summary>
+    public string Snapshot { get; set; } = "[]";
+    public int Entries { get; set; }
+}
+
+/// <summary>A library registered as an organisation asset library (spec 7.3): its files are offered to every site in the pickers.</summary>
+public class OrgAssetLibrary : TenantEntity
+{
+    public Guid SiteId { get; set; }
+    public Guid LibraryId { get; set; }
+    public OrgAssetKind Kind { get; set; }
+    public string Name { get; set; } = "";
+}
+
+/// <summary>A third-party web part (Phase 10): a manifest and one self-contained HTML document run in a sandboxed iframe of opaque origin.</summary>
+public class CustomWebPart : TenantEntity
+{
+    /// <summary>The manifest's id (reverse-DNS style, unique), e.g. <c>com.contoso.weather</c>.</summary>
+    public string Key { get; set; } = "";
+    public string Name { get; set; } = "";
+    public string? Description { get; set; }
+    public string Version { get; set; } = "1.0.0";
+    /// <summary>jsonb: the manifest as submitted (properties, default height…).</summary>
+    public string Manifest { get; set; } = "{}";
+    public string Html { get; set; } = "";
+    /// <summary>API scopes the web part declares; its short-lived token carries only these.</summary>
+    public List<string> Scopes { get; set; } = [];
+    public CustomWebPartStatus Status { get; set; }
+    public Guid? DecidedBy { get; set; }
+    public DateTime? DecidedAt { get; set; }
+    public string? DecisionNote { get; set; }
+}
+
+/// <summary>A personal API token (Phase 10 public API): shown once, stored hashed, limited to scopes and optionally to sites.</summary>
+public class AppToken : TenantEntity
+{
+    public Guid UserId { get; set; }
+    public string Name { get; set; } = "";
+    public string TokenHash { get; set; } = "";
+    /// <summary>The first characters of the token, to recognise it in the list.</summary>
+    public string Prefix { get; set; } = "";
+    public List<string> Scopes { get; set; } = [];
+    public List<Guid> SiteIds { get; set; } = [];
+    public DateTime ExpiresAt { get; set; }
+    public DateTime? LastUsedAt { get; set; }
+    public DateTime? RevokedAt { get; set; }
+}
+
+/// <summary>A webhook subscription on a list (Phase 10): notified of item changes, signed with a secret shown once; expires (at most 180 days).</summary>
+public class ListWebhook : TenantEntity
+{
+    public Guid ListId { get; set; }
+    public string Url { get; set; } = "";
+    public string? ClientState { get; set; }
+    /// <summary>The HMAC key is derived from the server secret and the subscription id; only this flag says it was shown.</summary>
+    public DateTime ExpiresAt { get; set; }
+    public int ConsecutiveFailures { get; set; }
+    public DateTime? LastDeliveryAt { get; set; }
+    public string? LastError { get; set; }
+    public DateTime? DisabledAt { get; set; }
+}
+

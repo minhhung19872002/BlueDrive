@@ -45,3 +45,6 @@ tests/load/results/
 # BenchmarkDotNet output (tests/BlueDrive.Benchmarks)
 BenchmarkDotNet.Artifacts/
 artifacts/perf-permissions-results.md
+
+# Python caches (web/scripts locale generator)
+__pycache__/

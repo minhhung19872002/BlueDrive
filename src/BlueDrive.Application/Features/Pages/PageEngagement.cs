@@ -23,7 +23,7 @@ public sealed record ListPageCommentsQuery(Guid Id) : IRequest<IReadOnlyList<Com
 
 public sealed record AddPageCommentCommand(Guid Id, Guid? ParentId, string Content, IReadOnlyList<Guid>? Mentions) : IRequest<CommentDto>;
 
-public sealed record RecordPageViewCommand(Guid Id, ViewDevice Device, int? DurationBucket) : IRequest<Unit>;
+public sealed record RecordPageViewCommand(Guid Id, ViewDevice Device, int? DurationBucket) : IRequest<Guid>;
 
 public sealed record SavePageForLaterCommand(Guid Id, bool Save) : IRequest<Unit>;
 
@@ -38,7 +38,7 @@ public sealed record RecentDocumentsQuery(Guid SiteId, int Count) : IRequest<IRe
 public sealed class PageEngagementHandlers(IAppDbContext db, PageAccess access, SiteAccess siteAccess, AccessFilter filter, IItemPermissionService engine,
     ISettingsService settings, IUserNotifier notify, IContentTicketService tickets, IAuditLogger audit, TimeProvider clock)
     : IRequestHandler<LikePageCommand, int>, IRequestHandler<ListPageLikesQuery, IReadOnlyList<string>>, IRequestHandler<ListPageCommentsQuery, IReadOnlyList<CommentDto>>,
-      IRequestHandler<AddPageCommentCommand, CommentDto>, IRequestHandler<RecordPageViewCommand, Unit>, IRequestHandler<SavePageForLaterCommand, Unit>,
+      IRequestHandler<AddPageCommentCommand, CommentDto>, IRequestHandler<RecordPageViewCommand, Guid>, IRequestHandler<SavePageForLaterCommand, Unit>,
       IRequestHandler<ListSavedForLaterQuery, IReadOnlyList<SavedPageDto>>, IRequestHandler<RecentDocumentsQuery, IReadOnlyList<RecentDocumentDto>>
 {
     private async Task<(Page Page, Site Site)> ReadableAsync(Guid id, CancellationToken ct)
@@ -125,17 +125,18 @@ public sealed class PageEngagementHandlers(IAppDbContext db, PageAccess access, 
         return dto;
     }
 
-    public async Task<Unit> Handle(RecordPageViewCommand cmd, CancellationToken ct)
+    public async Task<Guid> Handle(RecordPageViewCommand cmd, CancellationToken ct)
     {
         var (page, site) = await ReadableAsync(cmd.Id, ct);
         var keepUser = await settings.GetAsync(SettingKeys.SitesTrackViewers, true, ct);
-        db.PageViews.Add(new PageView
+        var view = new PageView
         {
             PageId = page.Id, SiteId = site.Id, UserId = keepUser ? access.UserId : null, ViewedAt = clock.GetUtcNow().UtcDateTime, Device = cmd.Device,
             DurationBucket = cmd.DurationBucket is { } d ? Math.Clamp(d, 0, 100) : null,
-        });
+        };
+        db.PageViews.Add(view);
         await db.SaveChangesAsync(ct);
-        return Unit.Value;
+        return view.Id;
     }
 
     public async Task<Unit> Handle(SavePageForLaterCommand cmd, CancellationToken ct)

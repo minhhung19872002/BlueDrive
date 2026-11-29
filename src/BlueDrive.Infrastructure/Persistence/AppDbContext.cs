@@ -18,6 +18,13 @@ public partial class AppDbContext(DbContextOptions<AppDbContext> options) : DbCo
     public DbSet<SiteTemplateApplication> SiteTemplateApplications => Set<SiteTemplateApplication>();
     public DbSet<SiteFollow> SiteFollows => Set<SiteFollow>();
     public DbSet<HubPermission> HubPermissions => Set<HubPermission>();
+    public DbSet<SearchBookmark> SearchBookmarks => Set<SearchBookmark>();
+    public DbSet<SiteAccessReview> SiteAccessReviews => Set<SiteAccessReview>();
+    public DbSet<OrgAssetLibrary> OrgAssetLibraries => Set<OrgAssetLibrary>();
+    public DbSet<CustomWebPart> CustomWebParts => Set<CustomWebPart>();
+    public DbSet<AppToken> AppTokens => Set<AppToken>();
+    public DbSet<ListWebhook> ListWebhooks => Set<ListWebhook>();
+    public DbSet<SearchVertical> SearchVerticals => Set<SearchVertical>();
     public DbSet<User> Users => Set<User>();
     public DbSet<PasswordHistory> PasswordHistories => Set<PasswordHistory>();
     public DbSet<UserGroup> UserGroups => Set<UserGroup>();

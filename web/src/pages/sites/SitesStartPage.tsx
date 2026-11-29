@@ -10,6 +10,7 @@ import { listRecent } from '@/api/drive'
 import { GlobalNavigationEditor } from '@/features/sites/GlobalNavigation'
 import dayjs from 'dayjs'
 import PageHeader from '@/components/PageHeader'
+import SiteSearchBox from '@/features/search/SiteSearchBox'
 import CreateSiteModal from '@/features/sites/CreateSiteModal'
 import { useEntitlements } from '@/features/sites/hooks'
 import { themeVariables } from '@/features/sites/siteLinks'
@@ -74,11 +75,15 @@ export default function SitesStartPage() {
         description={t('sites.start.description')}
         extra={
           <Space wrap>
+            <SiteSearchBox className="bs-search-wide" />
             <Link to="/sites/requests">
               <Button>{t('sites.requests.mine')}</Button>
             </Link>
             {entitlements.data?.canAdministerSites && <Button onClick={() => setGlobalNav(true)}>{t('hubs.global')}</Button>}
+            <Link to="/sites/developer"><Button>{t('siteAdmin.developer.title')}</Button></Link>
             <Link to="/sites/admin/term-store"><Button>{t('taxonomy.title')}</Button></Link>
+            {entitlements.data?.canAdministerSites && <Link to="/sites/admin/sites"><Button>{t('siteAdmin.title')}</Button></Link>}
+            {entitlements.data?.canAdministerSites && <Link to="/sites/admin/search"><Button>{t('siteSearch.admin.open')}</Button></Link>}
             {entitlements.data?.canAdministerSites && <Link to="/sites/admin/content-types"><Button>{t('taxonomy.contentTypes')}</Button></Link>}
             {entitlements.data?.canAdministerSites && (
               <Link to="/sites/admin/requests">

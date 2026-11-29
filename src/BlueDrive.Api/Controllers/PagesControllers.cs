@@ -182,11 +182,7 @@ public class PagesController : ApiControllerBase
     public Task<CommentDto> AddComment(Guid id, PageCommentBody body) => Mediator.Send(new AddPageCommentCommand(id, body.ParentId, body.Content, body.Mentions));
 
     [HttpPost("{id:guid}/views")]
-    public async Task<IActionResult> View(Guid id, ViewBody body)
-    {
-        await Mediator.Send(new RecordPageViewCommand(id, body.Device, body.DurationBucket));
-        return NoContent();
-    }
+    public async Task<IActionResult> View(Guid id, ViewBody body) => Ok(new { id = await Mediator.Send(new RecordPageViewCommand(id, body.Device, body.DurationBucket)) });
 
     [HttpPost("{id:guid}/save-for-later")]
     public async Task<IActionResult> SaveForLater(Guid id)

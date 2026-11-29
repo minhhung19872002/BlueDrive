@@ -69,4 +69,5 @@ cd mobile; npx tsc --noEmit; npx expo lint              # app Expo SDK 58 (đọ
 - BlueSite danh sách: `SqlQueryRaw<T>` theo quy ước snake_case của context — bí danh cột kết quả phải là snake_case (`approval_status`), riêng kiểu vô hướng dùng `AS "Value"`.
 - BlueSite danh sách: điều kiện quyền trong SQL dùng `(…) IS NOT TRUE`, không dùng `NOT (…)` — `owner_user_id = u` cho NULL làm `NOT` ra NULL và lộ mục bị ẩn (phép thử `ListTests.Item_permissions…`).
 - BlueSite danh sách: chỉ mục cột `(expr NULLS FIRST, id)` + sắp `id` cùng chiều + con trỏ so sánh theo hàng (không `OR`) — đổi một trong ba là 1 triệu mục chậm hàng giây (`tests/load/bluesite/lists-1m-*`).
-
+- Chỉ mục có `HasFilter`: viết theo `npgsql ? "deleted_at IS NULL" : "DeletedAt IS NULL"` — phép thử thuộc tính quyền dựng SQLite không snake_case (`PermissionEngineProperties` lỗi "no such column").
+- Máy dev chạy nhiều stack Docker: `scripts/ci.ps1` đầy đủ có thể bị dừng vì thiếu RAM → chạy `-SkipIntegration` rồi phép thử tích hợp theo nhóm lớp (`--filter FullyQualifiedName~…`).

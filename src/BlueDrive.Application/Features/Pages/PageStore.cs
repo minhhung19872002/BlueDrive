@@ -71,7 +71,7 @@ public interface IPageStore
 }
 
 public sealed class PageStore(IAppDbContext db, AclEditor acl, IContentSanitizer sanitizer, ISettingsService settings, IUserNotifier notifier, IAuditLogger audit,
-    TimeProvider clock) : IPageStore
+    TimeProvider clock, Search.ISearchIndexer search) : IPageStore
 {
     private DateTime Now => clock.GetUtcNow().UtcDateTime;
 
@@ -264,6 +264,7 @@ public sealed class PageStore(IAppDbContext db, AclEditor acl, IContentSanitizer
         await TouchNodeAsync(page, ct);
         await audit.LogAsync(new AuditEntry(AuditAction.Approve, ResourceType.Page, page.Id, page.Title, null, new { published = $"{page.Major}.0", comment }), ct);
         if (page.TranslationOfId is null) await PageTranslations.SourceChangedAsync(db, notifier, page, ct);
+        await search.IndexPageAsync(page.Id, ct);
         return v;
     }
 
@@ -348,6 +349,7 @@ public sealed class PageStore(IAppDbContext db, AclEditor acl, IContentSanitizer
         page.Status = PageStatus.Draft;
         page.ScheduledAt = null;
         await db.SaveChangesAsync(ct);
+        await search.RemoveAsync(page.Id, ct);
     }
 
     public async Task DiscardAsync(Page page, CancellationToken ct)
@@ -382,6 +384,7 @@ public sealed class PageStore(IAppDbContext db, AclEditor acl, IContentSanitizer
         page.CheckedOutBy = null;
         await db.Securables.Where(s => s.Id == page.Id).ExecuteUpdateAsync(u => u.SetProperty(s => s.IsDeleted, true), ct);
         await db.SaveChangesAsync(ct);
+        await search.RemoveAsync(page.Id, ct);
     }
 
     public async Task RestoreAsync(Page page, CancellationToken ct)
@@ -391,6 +394,7 @@ public sealed class PageStore(IAppDbContext db, AclEditor acl, IContentSanitizer
         page.DeletedAt = null;
         await db.Securables.Where(s => s.Id == page.Id).ExecuteUpdateAsync(u => u.SetProperty(s => s.IsDeleted, false), ct);
         await db.SaveChangesAsync(ct);
+        await search.IndexPageAsync(page.Id, ct);
     }
 
     public async Task<Page> CopyAsync(Page page, Site target, string title, Guid userId, CancellationToken ct)
@@ -433,6 +437,7 @@ public sealed class PageStore(IAppDbContext db, AclEditor acl, IContentSanitizer
         try { await db.SaveChangesAsync(ct); }
         catch (DbUpdateException) { throw new ConflictException($"Đã có trang \"{slug}\" trong site."); }
         await TouchNodeAsync(page, ct);
+        await search.IndexPageAsync(page.Id, ct);
     }
 
     public async Task<int> PublishDueAsync(CancellationToken ct)

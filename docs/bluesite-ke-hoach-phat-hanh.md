@@ -1,0 +1,44 @@
+# BlueSite — kế hoạch phát hành
+
+Trạng thái: **chờ chủ sản phẩm duyệt** (đặc tả Phase 12). Phase 11 (soạn đồng thời thời gian thực) không làm theo lựa chọn Z7 (khoá khi sửa).
+
+## 1. Phạm vi bản phát hành
+
+| Phase | Nội dung | Đối chiếu SharePoint |
+|---|---|---|
+| 0–2 | Site, trang, khối nội dung, duyệt trang, phiên bản | `docs/doi-chieu-sharepoint.md` 6.1–6.3 |
+| 3 | Danh sách trên bộ máy cột dùng chung, công thức, quy tắc, biểu mẫu | 6.4 |
+| 4 | Tin tức, nội dung nổi bật, sự kiện, con người | 6.5 |
+| 5 | Hub, trang chủ tổ chức, điều hướng toàn cục | 6.7 |
+| 6 | Kho thuật ngữ, kiểu nội dung, bản dịch, đối tượng | 6.6 |
+| 7 | Tìm kiếm thống nhất | 6.8 |
+| 8 | Phân tích | 6.9 |
+| 9 | Trung tâm quản trị site | 7 |
+| 10 | Khối của bên thứ ba, API công khai, webhook | 8 |
+
+Bảng đối chiếu không còn dòng "Chưa làm" / "Đang làm" (trừ mục ngoài phạm vi S-X01…S-X10).
+
+## 2. Điều kiện trước khi phát hành
+
+1. `scripts/ci.ps1` xanh trên máy 16 GB (build, unit, integration Testcontainers, web lint/build, mobile, `docker compose config`).
+2. Đo lại tải 1.000.000 mục danh sách (`tests/load/bluesite/lists-1m-seed.sql`, `lists-1m-bench.py`) sau sửa `IS NOT TRUE` của Phase 3,
+   ghi kết quả vào `docs/bao-cao-kiem-thu-tai.md` (mục tiêu p95 < 400 ms cho 100 dòng có lọc/sắp trên cột có chỉ mục).
+3. Đo tìm kiếm thống nhất (mục tiêu p95 < 1 s) và mở trang chủ site đã đệm (p95 < 200 ms) bằng k6 trên máy thử nghiệm.
+4. E2E Playwright trên stack đầy đủ; kiểm tra truy cập (WCAG 2.1 AA) trang người dùng soạn, trình soạn bằng bàn phím, khổ 375×812.
+5. Sao lưu → phục hồi thử trên máy thử nghiệm: các schema `site`, `pages`, `lists`, `taxonomy`, `schema`, `search`, `analytics` nằm trong bản sao lưu
+   PostgreSQL toàn cơ sở dữ liệu; sau phục hồi chạy `POST /api/v1/search/reindex` và `POST /api/v1/sites/analytics/recompute?days=90`.
+6. Rà bảo mật lần cuối: khối tuỳ chỉnh (CSP `sandbox`, không `allow-same-origin`), thẻ `bsa_`/`bsw_` không mở API nội bộ, webhook chặn địa chỉ nội bộ,
+   liên kết xem trước chặn SSRF, HTML trang qua bộ lọc, 404 cho đối tượng không có quyền.
+
+## 3. Các bước triển khai
+
+1. Push `main` → GitHub Actions chạy CI, đẩy image lên GHCR, tự triển khai lên máy thử nghiệm (migration chạy khi API khởi động; mọi migration
+   BlueSite chỉ thêm, không mất dữ liệu).
+2. Trên máy thử nghiệm: bật `bluesite.enabled`, đặt `bluesite.licensed_groups`, chạy lập lại chỉ mục tìm kiếm một lần.
+3. Thử theo `docs/huong-dan-su-dung.md` mục 13 và `docs/huong-dan-quan-tri.md` mục 14 với tài khoản demo.
+4. Chủ sản phẩm duyệt → gắn thẻ phiên bản, ghi nhật ký thay đổi.
+
+## 4. Quay lui
+
+- Image trước đó vẫn trên GHCR: triển khai lại thẻ cũ. Migration BlueSite chỉ thêm bảng/cột nên bản cũ chạy được trên cơ sở dữ liệu mới.
+- Tắt nhanh tính năng: `bluesite.enabled = false` (API trả 404, menu ẩn); dữ liệu giữ nguyên.

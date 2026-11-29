@@ -71,6 +71,8 @@ public static class SecuritySetup
                 },
             };
         });
+        // BlueSite public API tokens (Phase 10): accepted only where a controller names this scheme (PublicApiControllerBase).
+        services.AddAuthentication().AddScheme<Microsoft.AspNetCore.Authentication.AuthenticationSchemeOptions, AppTokenAuthenticationHandler>(AppTokenAuthenticationHandler.SchemeName, null);
         services.AddSingleton<IAuthorizationPolicyProvider, PermissionPolicyProvider>();
         services.AddScoped<IAuthorizationHandler, PermissionHandler>();
         services.AddAuthorization();

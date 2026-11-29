@@ -278,3 +278,64 @@ Không dùng gói trả phí/"Pro" nào của TipTap.
   xuất bản lại trang gốc → bản dịch "Đã dịch" thành "Cần cập nhật" và người dịch được báo. Tra theo slug: bản ngôn ngữ của người đọc nếu họ mở được, không
   thì bản gốc.
 - **Đối tượng của trang** `pages.audiences` (uuid[]) lọc trong truy vấn Tin và Nội dung nổi bật (tác giả luôn thấy); như SharePoint, đây không phải quyền.
+
+## 18. Quyết định Phase 7 (tìm kiếm thống nhất)
+
+- **Chỉ mục riêng** `search.documents` (SQL thô, không qua EF): một dòng cho mỗi trang/tin đã xuất bản và mỗi mục danh sách, `tokens` tsvector
+  (`simple`, tiêu đề trọng số A, nội dung D). Chỉ đánh chỉ mục điều người đọc thấy: bản xuất bản của trang (không bản nháp), giá trị đã duyệt của mục
+  (mục chờ duyệt lần đầu chưa tìm được). `PageStore`/`ListItemStore` ghi chỉ mục ngay sau khi lưu; việc đêm `bluesite-search-reindex` (02:30 giờ VN) và
+  nút "Lập lại chỉ mục" dựng lại toàn bộ để sửa lệch.
+- **Tách từ** `SearchText.Tokens` dùng chung cho chỉ mục và câu tìm: bỏ dấu, chữ thường, bigram cho chữ viết liền (Hán, Kana, Hangul, Thái, Lào,
+  Khmer, Myanmar). Không dùng từ điển hình thái của PostgreSQL vì nội dung trộn nhiều ngôn ngữ. Từ cuối của câu tìm là tiền tố (tìm khi đang gõ).
+- **Cắt quyền trong cùng câu SQL** với tìm và đếm: nút `securables` của tài liệu có `acl_scope_id` thuộc các grant `ViewItems` của người tìm, hoặc ACL
+  riêng không kế thừa, hoặc là chủ sở hữu (cùng luật với `AccessFilter`); thêm đối tượng của trang (không phải quyền, nhưng tin chỉ hiện cho đối tượng)
+  và cài đặt "chỉ xem mục của mình" của danh sách. Đếm sau khi cắt, trần 10.000.
+- **Tệp** dùng lại `IFileSearchService` sẵn có (đã cắt quyền trong SQL); site và người tìm bằng `f_unaccent` trên bảng gốc. Kết quả nhiều nguồn ghép theo
+  điểm xếp hạng của từng nguồn hoặc theo ngày sửa; bộ lọc tinh (loại/site/tác giả) tính trên chỉ mục tài liệu.
+- **Đánh dấu** `search.bookmarks` (từ khoá so khớp không dấu, khoảng hiển thị, đối tượng); **dọc tùy chỉnh** `search.verticals` (loại kết quả + từ khoá
+  bổ sung, phạm vi tổ chức hoặc site) thay cho KQL của SharePoint — đủ cho các dọc thường gặp mà không mở một ngôn ngữ truy vấn mới.
+
+## 19. Quyết định Phase 8 (phân tích)
+
+- **Dữ liệu gốc**: `analytics.page_views` (có sẵn) và `analytics.file_views` (mới, tệp của thư viện site mở trong trình xem), phân vùng theo tháng;
+  việc đêm tạo trước phân vùng của 2 tháng tới (tháng hiện tại có thể đã có dòng trong phân vùng mặc định nên không tạo).
+- **Số liệu ngày** `daily_site_stats`, `daily_site_hours`, `daily_page_stats`, `daily_file_stats`: việc `bluesite-analytics-daily` (01:15) **xoá và dựng lại**
+  3 ngày gần nhất của các site có lượt xem, từ dữ liệu gốc, theo **múi giờ của site** (cài đặt vùng; id Windows đổi sang tên IANA cho PostgreSQL).
+  Quản trị viên tính lại N ngày bằng `POST /sites/analytics/recompute`. Báo cáo lấy các ngày trước từ bảng ngày, hôm nay từ dữ liệu gốc (không đếm hai lần).
+- **Người xem duy nhất** của cả khoảng (và của từng mục phổ biến) đếm trên dữ liệu gốc — số người xem của các ngày không cộng được.
+- **Thời gian đọc**: lượt xem trả về id; trang gửi thời gian tab thực sự hiển thị khi rời trang (`fetch keepalive`), lưu bậc 10 giây; chỉ ghi một lần,
+  trong 2 giờ, và lượt xem có tên chỉ do chính người xem ghi.
+- **Riêng tư**: `bluesite.track_viewers` = tắt → không ghi `user_id`; "người xem" trả `null` (không biết) thay vì 0.
+- **Nội dung phổ biến** được cắt quyền: chỉ nêu tên trang/tệp mà người xem báo cáo mở được (tối đa 10, chọn từ 30 mục đầu).
+
+## 20. Quyết định Phase 9 (trung tâm quản trị site)
+
+- **Chủ sở hữu site** = thành viên Space vai trò `Owner` (chủ chính, `workspaces.owner_id`) hoặc `Manager`, người dùng đang hoạt động. Quản trị viên đổi chủ
+  sở hữu: chủ cũ không còn trong danh sách chuyển thành `Editor` (không âm thầm mất quyền).
+- **Hoạt động gần nhất** `site.sites.last_activity_at`: việc `bluesite-site-lifecycle` (01:45) lấy max của nhật ký kiểm toán theo Space và lượt xem trang trong 2 ngày
+  gần nhất (ngày chỉ tiến lên); null = ngày tạo. Danh sách quản trị đọc cột này nên không phải gộp nhật ký mỗi lần mở.
+- **Vòng đời**: site không có chủ → báo những ai có `site.admin` (30 ngày một lần); site không hoạt động `bluesite.inactive_months` tháng → báo chủ;
+  `bluesite.inactive_action=read_only` và 30 ngày sau lần báo vẫn không có hoạt động → khoá chỉ đọc (ghi kiểm toán). Trang chủ tổ chức không bị khoá tự động.
+- **Chia sẻ ngoài của site** ghi `workspaces.external_sharing`; không cho đặt rộng hơn `share.external` của tổ chức; mức hiệu lực của từng mục vẫn do `SharingPolicy` tính.
+- **Báo cáo quản trị dữ liệu** tính trực tiếp trên `share_links`, `acl_entries`, `securables` (không bảng chụp); liên kết "Bất kỳ ai" không hết hạn xếp trước.
+- **Rà soát quyền** `site.access_reviews`: ảnh chụp danh sách quyền ở gốc site (jsonb), thông báo cho chủ; chủ (quyền `ManagePermissions`) hoặc quản trị viên xác nhận một lần
+  (409 nếu đã kết thúc); quá hạn → `expired` và báo quản trị viên. Mỗi site chỉ một đợt đang chờ.
+- **Thư viện tài sản của tổ chức** `site.org_asset_libraries` (tối đa 30, một thư viện một lần): thư viện là nút `securables` kiểu `Library` của site; người dùng chỉ thấy tệp
+  mà quyền thư viện cho xem (`AccessFilter.Files`).
+
+## 21. Quyết định Phase 10 (khả năng mở rộng)
+
+- **Gói khối** = manifest (id dạng tên miền ngược, phiên bản a.b.c, phạm vi, thuộc tính phẳng text/number/boolean, chiều cao) + **một** tài liệu HTML tự chứa
+  (≤ 2 MB) lưu trong `site.custom_web_parts`, mỗi (id, phiên bản) một dòng; trình soạn dùng phiên bản được duyệt mới nhất. Không chạy mã của gói trên máy chủ.
+- **Cách ly**: iframe `sandbox="allow-scripts allow-forms allow-popups"` (không `allow-same-origin`) và CSP `sandbox …` trên chính phản hồi → nguồn gốc mờ ("null"):
+  không đọc cookie, localStorage hay DOM của BlueSite dù cùng tên miền. Địa chỉ khung ký HMAC, hết hạn 1 giờ (HTML của gói không công khai).
+- **Thẻ khối** `bsw_` tự chứa (HMAC, khoá suy ra từ khoá máy chủ): người dùng, gói, site, phạm vi, hạn 10 phút; mỗi lần dùng kiểm gói còn được duyệt.
+  Trang chỉ trả lời tin nhắn đến từ đúng `contentWindow` của khung với nguồn gốc `"null"` (khung chuyển đi nơi khác thì không nhận thẻ).
+- **Thẻ cá nhân** `bsa_` (băm SHA-256 lưu `site.app_tokens`, hiện một lần, phạm vi + giới hạn site, ≤ 365 ngày, ≤ 20 thẻ hiệu lực). Scheme `BlueSiteApp` chỉ được
+  khai báo trên `PublicApiControllerBase`; chính sách mặc định của mọi API khác vẫn chỉ nhận JWT phiên → thẻ không vượt sang API nội bộ.
+- **API công khai** `/api/v1/public` gọi lại đúng các truy vấn MediatR của giao diện (cùng kiểm quyền, cùng cắt quyền); giới hạn site của thẻ trả 404.
+  Kiểm giấy phép BlueSite ở bộ lọc phạm vi (bộ lọc `RequiresProduct` chạy trước khi scheme thẻ xác thực).
+- **Webhook** `lists.webhooks`: tạo cần quyền quản lý danh sách và bắt tay `validationToken`; sự kiện từ `ListItemStore` (thêm/sửa/duyệt/xoá/khôi phục) → mỗi
+  đăng ký một việc Hangfire; khoá HMAC suy ra từ id đăng ký (không lưu). HTTP đi qua client `bluesite-webhooks`: chặn địa chỉ nội bộ lúc kết nối, không theo
+  chuyển hướng, đọc tối đa 64 KB.
+
