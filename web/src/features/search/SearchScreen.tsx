@@ -144,7 +144,9 @@ export default function SearchScreen() {
                       )}
                     </Card>
                   ))}
-                  <Typography.Text type="secondary">{t('siteSearch.count', { count: data?.total ?? 0 })}</Typography.Text>
+                  <Typography.Text type="secondary">
+                    {(data?.total ?? 0) > 1000 ? t('siteSearch.countMore') : t('siteSearch.count', { count: data?.total ?? 0 })}
+                  </Typography.Text>
                   <List
                     dataSource={data?.results ?? []}
                     locale={{ emptyText: t('siteSearch.noResults') }}

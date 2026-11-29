@@ -6,6 +6,7 @@ using BlueDrive.Application.Security;
 using BlueDrive.Domain.Entities;
 using BlueDrive.Domain.Enums;
 using MediatR;
+using Microsoft.Extensions.Caching.Memory;
 using Microsoft.EntityFrameworkCore;
 
 namespace BlueDrive.Application.Features.Search;
@@ -35,7 +36,7 @@ public interface IDocumentSearch
 {
     Task<(IReadOnlyList<SearchDocRow> Rows, long Total)> SearchAsync(Guid userId, IReadOnlyList<Guid> principals, SearchDocFilter f, CancellationToken ct);
     Task<IReadOnlyDictionary<string, IReadOnlyList<(string Value, long Count)>>> RefinersAsync(Guid userId, IReadOnlyList<Guid> principals, SearchDocFilter f, CancellationToken ct);
-    Task<IReadOnlyList<(Guid Id, string Title, string Url)>> SuggestAsync(Guid userId, IReadOnlyList<Guid> principals, string prefix, CancellationToken ct);
+    Task<IReadOnlyList<(Guid Id, string Title, string Url)>> SuggestAsync(Guid userId, IReadOnlyList<Guid> principals, string prefix, IReadOnlyList<Guid>? siteIds, CancellationToken ct);
 }
 
 public sealed record SearchResultDto(string Kind, Guid Id, string Title, string? TitleHtml, string? Snippet, string Url, Guid? SiteId, string? SiteTitle, string? AuthorName,
@@ -75,7 +76,7 @@ public sealed record ListVerticalsQuery(Guid? SiteId) : IRequest<IReadOnlyList<S
 public sealed record ReindexSearchCommand : IRequest<int>;
 
 public sealed class UnifiedSearchHandlers(IAppDbContext db, ICurrentUser me, AccessFilter filter, SiteAccess sites, IDocumentSearch documents, IFileSearchService files,
-    IResourceAuthorizationService authz, ISearchIndexer indexer, TimeProvider clock)
+    IResourceAuthorizationService authz, ISearchIndexer indexer, Microsoft.Extensions.Caching.Memory.IMemoryCache cache, TimeProvider clock)
     : IRequestHandler<UnifiedSearchQuery, UnifiedSearchResult>, IRequestHandler<SuggestQuery, IReadOnlyList<SearchSuggestion>>,
       IRequestHandler<ListBookmarksQuery, IReadOnlyList<SearchBookmarkDto>>, IRequestHandler<SaveBookmarkCommand, Guid>, IRequestHandler<DeleteBookmarkCommand, Unit>,
       IRequestHandler<SaveVerticalCommand, Guid>, IRequestHandler<DeleteVerticalCommand, Unit>, IRequestHandler<ListVerticalsQuery, IReadOnlyList<SearchVerticalDto>>,
@@ -132,7 +133,10 @@ public sealed class UnifiedSearchHandlers(IAppDbContext db, ICurrentUser me, Acc
         var refiners = new Dictionary<string, IReadOnlyList<SearchRefiner>>();
 
         var docKinds = DocKinds.Where(kinds.Contains).ToList();
-        var docFilter = new SearchDocFilter(tokens, docKinds, siteIds, q.AuthorId, q.ModifiedFrom, q.ModifiedTo, q.TermIds, q.Sort, 0, take);
+        // Organisation scope of the document index: only the sites the viewer can reach (k6: a common word over a million hidden items otherwise
+        // reads them all). Files, sites and people keep their own trimming.
+        var docSites = siteIds ?? (docKinds.Count > 0 ? await ReachableSitesAsync(viewer, ct) : null);
+        var docFilter = new SearchDocFilter(tokens, docKinds, docSites, q.AuthorId, q.ModifiedFrom, q.ModifiedTo, q.TermIds, q.Sort, 0, take);
         if (docKinds.Count > 0 && viewer.CanViewDocs)
         {
             var (rows, n) = await documents.SearchAsync(uid, viewer.Principals, docFilter, ct);
@@ -202,6 +206,29 @@ public sealed class UnifiedSearchHandlers(IAppDbContext db, ICurrentUser me, Acc
         return new UnifiedSearchResult(pageRows, total, bookmarks, refiners, verticals, page, size);
     }
 
+    /// <summary>
+    /// Sites holding something the viewer may see: the Spaces they can open, plus Spaces where an item has its own permissions granting them
+    /// access (partial index on unique-ACL nodes, so this stays cheap on big lists). The SQL trimming still decides per item.
+    /// </summary>
+    private async Task<List<Guid>> ReachableSitesAsync(AccessFilter.Viewer viewer, CancellationToken ct)
+    {
+        // A minute per person and membership set: a newly opened site joins the organisation search within a minute (items are trimmed exactly anyway).
+        var key = $"search-sites:{viewer.UserId}:{string.Join(',', viewer.Principals.Order())}";
+        if (cache.TryGetValue(key, out List<Guid>? known) && known is not null) return known;
+        var found = await LoadReachableSitesAsync(viewer, ct);
+        cache.Set(key, found, TimeSpan.FromMinutes(1));
+        return found;
+    }
+
+    private async Task<List<Guid>> LoadReachableSitesAsync(AccessFilter.Viewer viewer, CancellationToken ct)
+    {
+        var roots = filter.Roots(viewer);
+        var visible = filter.Visible(viewer);
+        var shared = db.Securables.Where(s => s.SpaceId != null && !s.IsDeleted && s.HasUniqueAcl && visible.Contains(s.Id))
+            .Select(s => s.SpaceId!.Value);
+        return await db.Sites.AsNoTracking().Where(s => s.DeletedAt == null && (roots.Contains(s.SpaceId) || shared.Contains(s.SpaceId))).Select(s => s.Id).ToListAsync(ct);
+    }
+
     private async Task<Dictionary<Guid, string>> SiteTitlesAsync(IEnumerable<Guid> ids, CancellationToken ct)
     {
         var list = ids.Distinct().ToList();
@@ -245,7 +272,7 @@ public sealed class UnifiedSearchHandlers(IAppDbContext db, ICurrentUser me, Acc
         var viewer = await filter.ForAsync(uid, ct);
         var prefix = SearchText.Tokens(q.Q, 5);
         if (prefix.Count == 0) return [];
-        var docs = viewer.CanViewDocs ? await documents.SuggestAsync(uid, viewer.Principals, string.Join(' ', prefix), ct) : [];
+        var docs = viewer.CanViewDocs ? await documents.SuggestAsync(uid, viewer.Principals, string.Join(' ', prefix), await ReachableSitesAsync(viewer, ct), ct) : [];
         var result = docs.Select(d => new SearchSuggestion("page", d.Id, d.Title, d.Url)).ToList();
         var roots = filter.Roots(viewer);
         var first = prefix[0];

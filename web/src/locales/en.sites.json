@@ -1236,6 +1236,7 @@
     "noResults": "Nothing found.",
     "failed": "The search could not be run.",
     "count": "{{count}} results",
+    "countMore": "More than 1,000 results",
     "bookmark": "Bookmark",
     "modifiedFrom": "Modified from",
     "modifiedTo": "to",

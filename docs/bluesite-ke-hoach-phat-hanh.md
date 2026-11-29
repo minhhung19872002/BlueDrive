@@ -22,7 +22,18 @@ Bảng đối chiếu không còn dòng "Chưa làm" / "Đang làm" (trừ mục
 
 1. ✅ `scripts/ci.ps1` xanh (30/11/2026: các bước không tích hợp chạy liền, phép thử tích hợp chạy theo 4 nhóm lớp vì máy dev thiếu RAM; GitHub Actions chạy đủ) (build, unit, integration Testcontainers, web lint/build, mobile, `docker compose config`).
 2. ✅ Đo lại tải 1.000.000 mục danh sách (30/11/2026): mọi kịch bản p95 ≤ 188 ms, 0 mục bị lộ — `docs/00-quyet-dinh-ky-thuat-bluesite.md` mục 14.
-3. Đo tìm kiếm thống nhất (mục tiêu p95 < 1 s) và mở trang chủ site đã đệm (p95 < 200 ms) bằng k6 trên máy thử nghiệm (máy dev chưa cài k6; cần dữ liệu 5 triệu đối tượng đã lập chỉ mục).
+3. k6 (`tests/load/bluesite/k6-search-home.js`, chạy bằng image `grafana/k6`), 30/11/2026 trên **máy dev dùng chung** (16 luồng, ~3 GB RAM trống,
+   43 container khác đang chạy), chỉ mục 1.000.026 tài liệu, 50 người dùng ảo (25 tìm kiếm + 25 mở trang chủ, nghỉ 1 s), 60 s:
+
+   | | trung vị | p90 | p95 | mục tiêu p95 |
+   |---|---|---|---|---|
+   | tìm kiếm (trước tối ưu) | 3,39 s | 31 s | 35 s | < 1 s |
+   | tìm kiếm (sau tối ưu) | 214 ms | 1,04 s | 2,43 s | < 1 s |
+   | trang chủ site (site + trang) | 38 ms | 337 ms | 2,09 s | < 200 ms |
+
+   Một yêu cầu riêng lẻ: trang chủ site 25 ms + trang 2 ms (đã đệm), tìm kiếm 0,05–0,5 s. Phần đuôi p95 do máy bão hoà (trang chủ chạy một mình:
+   trung vị 27 ms, p95 324 ms). **Chưa đạt mục tiêu dưới tải trên máy dev**; phải đo lại trên máy 8 nhân/16 GB riêng với 5 triệu đối tượng và 500 người
+   dùng như đặc tả 8 trước khi phát hành.
 4. ✅ E2E `web/e2e/bluesite.spec.ts` (site, trang xuất bản, tìm kiếm không dấu có tô sáng, phân tích, trung tâm quản trị, khổ 375×812 không cuộn ngang,
    tên truy cập của mọi điều khiển) xanh ngày 30/11/2026. Lighthouse (axe) mục Accessibility = 100 trên trang site, kết quả tìm kiếm, trung tâm quản trị
    (desktop) và phân tích (điện thoại) sau khi sửa: độ tương phản chữ phụ/placeholder (token AntD), nhãn ô chọn và ô đánh dấu, tiêu đề bình luận h2,

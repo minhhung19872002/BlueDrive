@@ -308,6 +308,10 @@ Không dùng gói trả phí/"Pro" nào của TipTap.
   và cài đặt "chỉ xem mục của mình" của danh sách. Đếm sau khi cắt, trần 10.000.
 - **Tệp** dùng lại `IFileSearchService` sẵn có (đã cắt quyền trong SQL); site và người tìm bằng `f_unaccent` trên bảng gốc. Kết quả nhiều nguồn ghép theo
   điểm xếp hạng của từng nguồn hoặc theo ngày sửa; bộ lọc tinh (loại/site/tác giả) tính trên chỉ mục tài liệu.
+- **Giới hạn chi phí (Phase 12, đo bằng k6)**: điểm liên quan chỉ chấm trên tập ứng viên đã cắt quyền — tối đa 1.000 tài liệu khớp ở tiêu đề + 2.000 tài liệu
+  khớp bất kỳ — tính một lần mỗi yêu cầu rồi dùng lại cho xếp hạng, tổng (chưa chạm trần = đúng số; chạm trần = "hơn 1.000") và bộ lọc tinh (cận dưới).
+  Phạm vi tổ chức của chỉ mục tài liệu chỉ gồm các site người xem tới được (Space mở được hoặc có mục ACL riêng cấp cho họ; đệm 1 phút theo người và tập
+  principal). Trên 1.000.000 mục: từ phổ biến 8 s → 0,2–0,5 s, từ hiếm ~0,05 s (một yêu cầu, máy dev).
 - **Đánh dấu** `search.bookmarks` (từ khoá so khớp không dấu, khoảng hiển thị, đối tượng); **dọc tùy chỉnh** `search.verticals` (loại kết quả + từ khoá
   bổ sung, phạm vi tổ chức hoặc site) thay cho KQL của SharePoint — đủ cho các dọc thường gặp mà không mở một ngôn ngữ truy vấn mới.
 

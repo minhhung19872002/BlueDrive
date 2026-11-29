@@ -205,36 +205,81 @@ public sealed class DocumentSearchIndex(AppDbContext db, BlueDrive.Application.A
         public long Count { get; set; }
     }
 
+    /// <summary>
+    /// Relevance is ranked among a bounded set of trimmed candidates: up to 1,000 documents matching in their title (weight A) and up to 2,000
+    /// matching anywhere. A common word ("báo cáo" in a million items) then costs two index range reads, not a rank of every match
+    /// (k6: 8 s → see docs/00 section 18). Refiners count the same candidates (lower bounds, like the capped total).
+    /// </summary>
+    private const int TitleCandidates = 1000, Candidates = 2000;
+
+    private static string TitleQuery(IReadOnlyList<string> tokens) => string.Join(" & ", tokens.Select((t, i) => i == tokens.Count - 1 ? t + ":*A" : t + ":A"));
+
+    /// <summary>Counts stop here: the page says "1,000+" (a count is trimmed row by row, so it must stay bounded).</summary>
+    public const int CountCap = 1000;
+
+    // The trimmed candidates of this request: computed once, then ranked and counted for the refiners without trimming again.
+    private (string Key, Guid[] Ids)? _candidates;
+
+    private async Task<Guid[]> CandidatesAsync(Guid userId, IReadOnlyList<Guid> principals, SearchDocFilter f, CancellationToken ct)
+    {
+        var key = JsonSerializer.Serialize(f with { Skip = 0, Take = 0, Sort = "" }) + userId;
+        if (_candidates is { } c && c.Key == key) return c.Ids;
+        var b = Build(userId, principals, f);
+        var title = b.P(TitleQuery(f.Tokens));
+        var ids = await db.Database.SqlQueryRaw<Guid>(
+            $"(SELECT d.id AS \"Value\" FROM {From} WHERE {b.Where} AND d.tokens @@ to_tsquery('simple', {title}) LIMIT {TitleCandidates})"
+            + $" UNION (SELECT d.id FROM {From} WHERE {b.Where} LIMIT {Candidates})", [.. b.Params]).ToListAsync(ct);
+        _candidates = (key, ids.ToArray());
+        return _candidates.Value.Ids;
+    }
+
     public async Task<(IReadOnlyList<SearchDocRow> Rows, long Total)> SearchAsync(Guid userId, IReadOnlyList<Guid> principals, SearchDocFilter f, CancellationToken ct)
     {
         var b = Build(userId, principals, f);
-        var order = f.Sort == "modified" ? "d.modified_at DESC" : "rank DESC, d.modified_at DESC";
-        var sql = $"SELECT d.id, d.kind, d.site_id, d.title, left(d.body, 4000) AS body, d.url, d.author_id, d.modified_at,"
-                  + $" ts_rank(d.tokens, to_tsquery('simple', {{3}}))::float8 AS rank FROM {From} WHERE {b.Where} ORDER BY {order} LIMIT {Math.Clamp(f.Take, 1, 1000)} OFFSET {Math.Max(0, f.Skip)}";
+        var take = Math.Clamp(f.Take, 1, 1000);
+        var skip = Math.Max(0, f.Skip);
+        string sql;
+        if (f.Sort == "modified")
+            sql = $"SELECT d.id, d.kind, d.site_id, d.title, left(d.body, 4000) AS body, d.url, d.author_id, d.modified_at, 0::float8 AS rank"
+                  + $" FROM {From} WHERE {b.Where} ORDER BY d.modified_at DESC LIMIT {take} OFFSET {skip}";
+        else
+        {
+            var ids = await CandidatesAsync(userId, principals, f, ct);
+            sql = $"SELECT d.id, d.kind, d.site_id, d.title, left(d.body, 4000) AS body, d.url, d.author_id, d.modified_at,"
+                  + $" ts_rank(d.tokens, to_tsquery('simple', {{3}}))::float8 AS rank"
+                  + $" FROM search.documents d WHERE d.id = ANY({b.P(ids)}) ORDER BY rank DESC, d.modified_at DESC LIMIT {take} OFFSET {skip}";
+        }
         var rows = await db.Database.SqlQueryRaw<Row>(sql, [.. b.Params]).ToListAsync(ct);
-        // Counting after trimming (spec 6.8), capped like the file search.
-        var total = (await db.Database.SqlQueryRaw<long>($"SELECT count(*) AS \"Value\" FROM (SELECT 1 FROM {From} WHERE {b.Where} LIMIT 10001) x", [.. b.Params]).ToListAsync(ct))[0];
+        // Counting after trimming (spec 6.8): the trimmed candidates are every match unless their cap was reached (then "more than 1,000").
+        var candidates = await CandidatesAsync(userId, principals, f, ct);
+        long total = candidates.Length >= Candidates ? CountCap + 1 : candidates.Length;
         return (rows.Select(r => new SearchDocRow(r.Id, r.Kind, r.SiteId, r.Title, r.Body, r.Url, r.AuthorId, r.ModifiedAt, r.Rank)).ToList(), total);
     }
 
     public async Task<IReadOnlyDictionary<string, IReadOnlyList<(string Value, long Count)>>> RefinersAsync(Guid userId, IReadOnlyList<Guid> principals, SearchDocFilter f, CancellationToken ct)
     {
-        var b = Build(userId, principals, f);
-        var result = new Dictionary<string, IReadOnlyList<(string, long)>>();
-        foreach (var (name, expr) in new[] { ("kind", "d.kind"), ("site", "d.site_id::text"), ("author", "d.author_id::text") })
-        {
-            var rows = await db.Database.SqlQueryRaw<Bucket>(
-                $"SELECT {expr} AS value, count(*) AS count FROM {From} WHERE {b.Where} AND {expr} IS NOT NULL GROUP BY 1 ORDER BY 2 DESC LIMIT 10", [.. b.Params]).ToListAsync(ct);
-            result[name] = rows.Where(r => r.Value is not null).Select(r => (r.Value!, r.Count)).ToList();
-        }
-        return result;
+        var ids = await CandidatesAsync(userId, principals, f, ct);
+        var rows = await db.Database.SqlQueryRaw<Facet>(
+            "WITH c AS MATERIALIZED (SELECT d.kind, d.site_id, d.author_id FROM search.documents d WHERE d.id = ANY({0}))"
+            + " SELECT 'kind' AS name, kind AS value, count(*) AS count FROM c GROUP BY kind"
+            + " UNION ALL SELECT 'site', site_id::text, count(*) FROM c GROUP BY site_id"
+            + " UNION ALL SELECT 'author', author_id::text, count(*) FROM c WHERE author_id IS NOT NULL GROUP BY author_id", ids).ToListAsync(ct);
+        return rows.Where(r => r.Value is not null).GroupBy(r => r.Name)
+            .ToDictionary(g => g.Key, g => (IReadOnlyList<(string, long)>)g.OrderByDescending(r => r.Count).Take(10).Select(r => (r.Value!, r.Count)).ToList());
     }
 
-    public async Task<IReadOnlyList<(Guid Id, string Title, string Url)>> SuggestAsync(Guid userId, IReadOnlyList<Guid> principals, string prefix, CancellationToken ct)
+    public sealed class Facet
+    {
+        public string Name { get; set; } = "";
+        public string? Value { get; set; }
+        public long Count { get; set; }
+    }
+
+    public async Task<IReadOnlyList<(Guid Id, string Title, string Url)>> SuggestAsync(Guid userId, IReadOnlyList<Guid> principals, string prefix, IReadOnlyList<Guid>? siteIds, CancellationToken ct)
     {
         var tokens = SearchText.Tokens(prefix, 5);
         if (tokens.Count == 0) return [];
-        var b = Build(userId, principals, new SearchDocFilter(tokens, ["page", "news", "list_item"], null, null, null, null, null, "relevance", 0, 5));
+        var b = Build(userId, principals, new SearchDocFilter(tokens, ["page", "news", "list_item"], siteIds, null, null, null, null, "relevance", 0, 5));
         var rows = await db.Database.SqlQueryRaw<Row>(
             $"SELECT d.id, d.kind, d.site_id, d.title, NULL::text AS body, d.url, d.author_id, d.modified_at, ts_rank(d.tokens, to_tsquery('simple', {{3}}))::float8 AS rank"
             + $" FROM {From} WHERE {b.Where} ORDER BY rank DESC LIMIT 5", [.. b.Params]).ToListAsync(ct);

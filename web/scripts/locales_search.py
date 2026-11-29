@@ -3,7 +3,7 @@ SEARCH = {
     "title": ("Search", "Tìm kiếm"), "placeholder": ("Search sites, pages, news, files and people", "Tìm site, trang, tin, tệp và người"),
     "placeholderSite": ("Search this site", "Tìm trong site này"), "empty": ("Type what you are looking for.", "Nhập nội dung cần tìm."),
     "noResults": ("Nothing found.", "Không tìm thấy kết quả."), "failed": ("The search could not be run.", "Không tìm được, vui lòng thử lại."),
-    "count": ("{{count}} results", "{{count}} kết quả"), "bookmark": ("Bookmark", "Gợi ý"),
+    "count": ("{{count}} results", "{{count}} kết quả"), "countMore": ("More than 1,000 results", "Hơn 1.000 kết quả"), "bookmark": ("Bookmark", "Gợi ý"),
     "modifiedFrom": ("Modified from", "Sửa từ ngày"), "modifiedTo": ("to", "đến ngày"),
     "scopes": {"site": ("This site", "Site này"), "hub": ("This hub", "Hub này"), "all": ("Organisation", "Toàn tổ chức")},
     "sort": {"label": ("Sort", "Sắp xếp"), "relevance": ("Most relevant", "Phù hợp nhất"), "modified": ("Most recent", "Mới nhất")},

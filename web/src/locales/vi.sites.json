@@ -1236,6 +1236,7 @@
     "noResults": "Không tìm thấy kết quả.",
     "failed": "Không tìm được, vui lòng thử lại.",
     "count": "{{count}} kết quả",
+    "countMore": "Hơn 1.000 kết quả",
     "bookmark": "Gợi ý",
     "modifiedFrom": "Sửa từ ngày",
     "modifiedTo": "đến ngày",
