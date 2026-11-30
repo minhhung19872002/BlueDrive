@@ -124,6 +124,12 @@ public interface IAppDbContext
     DatabaseFacade Database { get; }
     Microsoft.EntityFrameworkCore.ChangeTracking.ChangeTracker ChangeTracker { get; }
     Task<int> SaveChangesAsync(CancellationToken ct = default);
+
+    /// <summary>
+    /// The tenant of this context (step B7). EF adds it to every query by itself; hand-written SQL must say <c>tenant_id = {TenantId}</c>
+    /// (checked by <c>RawSqlTenantScanTests</c>).
+    /// </summary>
+    Guid TenantId { get; }
 }
 
 /// <summary>The authenticated caller of the current request (or a system principal in jobs).</summary>

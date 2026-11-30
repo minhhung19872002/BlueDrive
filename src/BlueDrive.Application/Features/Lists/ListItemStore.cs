@@ -59,7 +59,7 @@ public sealed class ListItemStore(IAppDbContext db, AclEditor acl, ListRuleEngin
             if (ListValues.DefaultOf(col, c.Clock, c.UserId) is { } d)
                 Set(col, values, d);
         await ApplyInputAsync(c, values, input, null, ct);
-        var number = await db.Database.SqlQueryRaw<int>("UPDATE lists.lists SET last_item_number = last_item_number + 1 WHERE id = {0} RETURNING last_item_number AS \"Value\"", c.List.Id)
+        var number = await db.Database.SqlQueryRaw<int>("UPDATE lists.lists SET last_item_number = last_item_number + 1 WHERE tenant_id = {1} AND id = {0} RETURNING last_item_number AS \"Value\"", c.List.Id, db.TenantId)
             .ToListAsync(ct);
         var item = new ListItem { ListId = c.List.Id, Number = number[0], VersionMajor = 1, TenantId = c.List.TenantId };
         item.CreatedAt = c.Clock.UtcNow;
@@ -207,7 +207,7 @@ public sealed class ListItemStore(IAppDbContext db, AclEditor acl, ListRuleEngin
 
     /// <summary>Item count is recomputed, never incremented (spec 11).</summary>
     public Task RecountAsync(Guid listId, CancellationToken ct) => db.Database.ExecuteSqlRawAsync(
-        "UPDATE lists.lists SET item_count = (SELECT count(*) FROM lists.list_items WHERE list_id = {0} AND deleted_at IS NULL) WHERE id = {0}", [listId], ct);
+        "UPDATE lists.lists SET item_count = (SELECT count(*) FROM lists.list_items WHERE tenant_id = {1} AND list_id = {0} AND deleted_at IS NULL) WHERE tenant_id = {1} AND id = {0}", [listId, db.TenantId], ct);
 
     /// <summary>Recomputes the calculated columns of every item (a formula changed). Runs in pages so a large list does not load at once.</summary>
     public async Task<int> RecalculateAllAsync(SiteList list, IReadOnlyList<LibraryColumn> columns, ListValues.Clock clock, CancellationToken ct)
@@ -299,8 +299,8 @@ public sealed class ListItemStore(IAppDbContext db, AclEditor acl, ListRuleEngin
             await db.Database.ExecuteSqlRawAsync("SELECT pg_advisory_xact_lock(hashtext({0}))", [$"{c.List.Id}:{col.Key}"], ct);
             var text = values[col.Key]!.ToString();
             var taken = await db.Database.SqlQueryRaw<bool>(
-                $"SELECT EXISTS (SELECT 1 FROM lists.list_items WHERE list_id = {{0}} AND deleted_at IS NULL AND id <> {{1}} AND lower(values->>'{col.Key}') = lower({{2}})) AS \"Value\"",
-                c.List.Id, item.Id, text).FirstAsync(ct);
+                $"SELECT EXISTS (SELECT 1 FROM lists.list_items WHERE tenant_id = {{3}} AND list_id = {{0}} AND deleted_at IS NULL AND id <> {{1}} AND lower(values->>'{col.Key}') = lower({{2}})) AS \"Value\"",
+                c.List.Id, item.Id, text, db.TenantId).FirstAsync(ct);
             if (taken) throw new ConflictException($"Giá trị \"{text}\" đã có ở mục khác trong cột \"{col.Name}\" (cột không cho trùng).");
         }
     }

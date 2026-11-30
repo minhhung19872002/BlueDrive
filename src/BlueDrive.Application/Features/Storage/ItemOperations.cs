@@ -247,7 +247,7 @@ public sealed class MoveItemsHandler(IAppDbContext db, ICurrentUser me, IResourc
                 folder.Path = StorageNames.FolderPath(target, folder.Id);
                 await db.SaveChangesAsync(ct);
                 await db.Database.ExecuteSqlInterpolatedAsync(
-                    $"UPDATE folders SET path = {folder.Path} || substr(path, {oldPath.Length + 1}), workspace_id = {cmd.TargetWorkspaceId} WHERE path LIKE {oldPath + "%"} AND id <> {folder.Id}", ct);
+                    $"UPDATE folders SET path = {folder.Path} || substr(path, {oldPath.Length + 1}), workspace_id = {cmd.TargetWorkspaceId} WHERE tenant_id = {db.TenantId} AND path LIKE {oldPath + "%"} AND id <> {folder.Id}", ct);
                 if (fromWs != cmd.TargetWorkspaceId)
                 {
                     await db.Files.Where(x => x.FolderId != null && subtreeFolderIds.Contains(x.FolderId.Value)).ExecuteUpdateAsync(s => s.SetProperty(x => x.WorkspaceId, cmd.TargetWorkspaceId), ct);

@@ -21,38 +21,38 @@ public sealed class SiteAnalyticsStore(AppDbContext db, ILogger<SiteAnalyticsSto
     public async Task<int> RecomputeAsync(Guid siteId, string zone, DateOnly from, DateOnly to, CancellationToken ct)
     {
         await using var tx = await db.Database.BeginTransactionAsync(ct);
-        object[] p = [zone, from, to, siteId];
+        object[] p = [zone, from, to, siteId, db.CurrentTenantId];
         var written = 0;
         await db.Database.ExecuteSqlRawAsync(
             """
-            DELETE FROM analytics.daily_site_stats WHERE site_id = {3} AND day BETWEEN {1} AND {2};
-            DELETE FROM analytics.daily_site_hours WHERE site_id = {3} AND day BETWEEN {1} AND {2};
-            DELETE FROM analytics.daily_page_stats WHERE site_id = {3} AND day BETWEEN {1} AND {2};
-            DELETE FROM analytics.daily_file_stats WHERE site_id = {3} AND day BETWEEN {1} AND {2};
+            DELETE FROM analytics.daily_site_stats WHERE tenant_id = {4} AND site_id = {3} AND day BETWEEN {1} AND {2};
+            DELETE FROM analytics.daily_site_hours WHERE tenant_id = {4} AND site_id = {3} AND day BETWEEN {1} AND {2};
+            DELETE FROM analytics.daily_page_stats WHERE tenant_id = {4} AND site_id = {3} AND day BETWEEN {1} AND {2};
+            DELETE FROM analytics.daily_file_stats WHERE tenant_id = {4} AND site_id = {3} AND day BETWEEN {1} AND {2};
             """, p, ct);
         written += await db.Database.ExecuteSqlRawAsync(
             $"""
-             INSERT INTO analytics.daily_site_stats (site_id, day, views, viewers, mobile_views, read_sum, read_count)
-             SELECT {"{3}"}, {Day}, count(*), count(DISTINCT user_id), count(*) FILTER (WHERE device = 'mobile'), coalesce(sum(duration_bucket), 0), count(duration_bucket)
-             FROM analytics.page_views WHERE site_id = {"{3}"} AND {Bounds} GROUP BY 2
+             INSERT INTO analytics.daily_site_stats (tenant_id, site_id, day, views, viewers, mobile_views, read_sum, read_count)
+             SELECT {"{4}"}, {"{3}"}, {Day}, count(*), count(DISTINCT user_id), count(*) FILTER (WHERE device = 'mobile'), coalesce(sum(duration_bucket), 0), count(duration_bucket)
+             FROM analytics.page_views WHERE tenant_id = {"{4}"} AND site_id = {"{3}"} AND {Bounds} GROUP BY 3
              """, p, ct);
         written += await db.Database.ExecuteSqlRawAsync(
             $"""
-             INSERT INTO analytics.daily_site_hours (site_id, day, hour, views)
-             SELECT {"{3}"}, {Day}, extract(hour FROM viewed_at AT TIME ZONE {"{0}"})::int, count(*)
-             FROM analytics.page_views WHERE site_id = {"{3}"} AND {Bounds} GROUP BY 2, 3
+             INSERT INTO analytics.daily_site_hours (tenant_id, site_id, day, hour, views)
+             SELECT {"{4}"}, {"{3}"}, {Day}, extract(hour FROM viewed_at AT TIME ZONE {"{0}"})::int, count(*)
+             FROM analytics.page_views WHERE tenant_id = {"{4}"} AND site_id = {"{3}"} AND {Bounds} GROUP BY 3, 4
              """, p, ct);
         written += await db.Database.ExecuteSqlRawAsync(
             $"""
-             INSERT INTO analytics.daily_page_stats (page_id, day, site_id, views, viewers, mobile_views, read_sum, read_count)
-             SELECT page_id, {Day}, {"{3}"}, count(*), count(DISTINCT user_id), count(*) FILTER (WHERE device = 'mobile'), coalesce(sum(duration_bucket), 0), count(duration_bucket)
-             FROM analytics.page_views WHERE site_id = {"{3}"} AND {Bounds} GROUP BY 1, 2
+             INSERT INTO analytics.daily_page_stats (tenant_id, page_id, day, site_id, views, viewers, mobile_views, read_sum, read_count)
+             SELECT {"{4}"}, page_id, {Day}, {"{3}"}, count(*), count(DISTINCT user_id), count(*) FILTER (WHERE device = 'mobile'), coalesce(sum(duration_bucket), 0), count(duration_bucket)
+             FROM analytics.page_views WHERE tenant_id = {"{4}"} AND site_id = {"{3}"} AND {Bounds} GROUP BY 2, 3
              """, p, ct);
         written += await db.Database.ExecuteSqlRawAsync(
             $"""
-             INSERT INTO analytics.daily_file_stats (file_id, day, site_id, views, viewers)
-             SELECT file_id, {Day}, {"{3}"}, count(*), count(DISTINCT user_id)
-             FROM analytics.file_views WHERE site_id = {"{3}"} AND {Bounds} GROUP BY 1, 2
+             INSERT INTO analytics.daily_file_stats (tenant_id, file_id, day, site_id, views, viewers)
+             SELECT {"{4}"}, file_id, {Day}, {"{3}"}, count(*), count(DISTINCT user_id)
+             FROM analytics.file_views WHERE tenant_id = {"{4}"} AND site_id = {"{3}"} AND {Bounds} GROUP BY 2, 3
              """, p, ct);
         await tx.CommitAsync(ct);
         return written;
@@ -63,9 +63,9 @@ public sealed class SiteAnalyticsStore(AppDbContext db, ILogger<SiteAnalyticsSto
         var since = DateTime.SpecifyKind(sinceUtc, DateTimeKind.Utc);
         return await db.Database.SqlQueryRaw<Guid>(
             """
-            SELECT DISTINCT site_id AS "Value" FROM analytics.page_views WHERE viewed_at >= {0}
-            UNION SELECT DISTINCT site_id FROM analytics.file_views WHERE viewed_at >= {0}
-            """, since).ToListAsync(ct);
+            SELECT DISTINCT site_id AS "Value" FROM analytics.page_views WHERE tenant_id = {1} AND viewed_at >= {0}
+            UNION SELECT DISTINCT site_id FROM analytics.file_views WHERE tenant_id = {1} AND viewed_at >= {0}
+            """, since, db.CurrentTenantId).ToListAsync(ct);
     }
 
     public async Task EnsurePartitionsAsync(DateOnly month, int monthsAhead, CancellationToken ct)
@@ -130,15 +130,15 @@ public sealed class SiteAnalyticsStore(AppDbContext db, ILogger<SiteAnalyticsSto
     public async Task<(UsageTotals Totals, IReadOnlyList<UsageDay> Trend)> UsageAsync(Guid siteId, Guid? pageId, string zone, DateOnly from, DateOnly today, CancellationToken ct)
     {
         // Past days from the daily rows, today from the raw views (the nightly job has not run yet).
-        var daily = pageId is null ? "analytics.daily_site_stats WHERE site_id = {3}" : "analytics.daily_page_stats WHERE page_id = {4}";
+        var daily = pageId is null ? "analytics.daily_site_stats WHERE tenant_id = {5} AND site_id = {3}" : "analytics.daily_page_stats WHERE tenant_id = {5} AND page_id = {4}";
         var raw = pageId is null ? "site_id = {3}" : "page_id = {4}";
-        object[] p = [zone, from, today, siteId, pageId ?? Guid.Empty];
+        object[] p = [zone, from, today, siteId, pageId ?? Guid.Empty, db.CurrentTenantId];
         var days = await db.Database.SqlQueryRaw<DayRow>(
             $"""
              SELECT day, views, viewers FROM {daily} AND day >= {"{1}"} AND day < {"{2}"}
              UNION ALL
              SELECT {"{2}"}::date AS day, count(*) AS views, count(DISTINCT user_id) AS viewers
-             FROM analytics.page_views WHERE {raw} AND viewed_at >= ({"{2}"}::date::timestamp AT TIME ZONE {"{0}"}) HAVING count(*) > 0
+             FROM analytics.page_views WHERE tenant_id = {"{5}"} AND {raw} AND viewed_at >= ({"{2}"}::date::timestamp AT TIME ZONE {"{0}"}) HAVING count(*) > 0
              """, p).ToListAsync(ct);
         var totals = (await db.Database.SqlQueryRaw<TotalsRow>(
             $"""
@@ -147,10 +147,10 @@ public sealed class SiteAnalyticsStore(AppDbContext db, ILogger<SiteAnalyticsSto
                SELECT views, mobile_views AS mobile, read_sum, read_count FROM {daily} AND day >= {"{1}"} AND day < {"{2}"}
                UNION ALL
                SELECT count(*), count(*) FILTER (WHERE device = 'mobile'), coalesce(sum(duration_bucket), 0), count(duration_bucket)
-               FROM analytics.page_views WHERE {raw} AND viewed_at >= ({"{2}"}::date::timestamp AT TIME ZONE {"{0}"})) x
+               FROM analytics.page_views WHERE tenant_id = {"{5}"} AND {raw} AND viewed_at >= ({"{2}"}::date::timestamp AT TIME ZONE {"{0}"})) x
              """, p).ToListAsync(ct))[0];
         var viewers = (await db.Database.SqlQueryRaw<long>(
-            $"""SELECT count(DISTINCT user_id) AS "Value" FROM analytics.page_views WHERE {raw} AND {Bounds}""", p).ToListAsync(ct))[0];
+            $"""SELECT count(DISTINCT user_id) AS "Value" FROM analytics.page_views WHERE tenant_id = {"{5}"} AND {raw} AND {Bounds}""", p).ToListAsync(ct))[0];
         // Counts only (privacy setting): no viewer is known, so unique viewers are unknown rather than zero.
         long? Unique(long views, long v) => views > 0 && v == 0 ? null : v;
         var byDay = days.ToDictionary(d => d.Day);
@@ -165,25 +165,25 @@ public sealed class SiteAnalyticsStore(AppDbContext db, ILogger<SiteAnalyticsSto
         var rows = await db.Database.SqlQueryRaw<HourRow>(
             """
             SELECT weekday, hour, sum(views)::bigint AS views FROM (
-              SELECT extract(dow FROM day)::int AS weekday, hour, views FROM analytics.daily_site_hours WHERE site_id = {3} AND day >= {1} AND day < {2}
+              SELECT extract(dow FROM day)::int AS weekday, hour, views FROM analytics.daily_site_hours WHERE tenant_id = {4} AND site_id = {3} AND day >= {1} AND day < {2}
               UNION ALL
               SELECT extract(dow FROM viewed_at AT TIME ZONE {0})::int, extract(hour FROM viewed_at AT TIME ZONE {0})::int, 1
-              FROM analytics.page_views WHERE site_id = {3} AND viewed_at >= ({2}::date::timestamp AT TIME ZONE {0})) x
+              FROM analytics.page_views WHERE tenant_id = {4} AND site_id = {3} AND viewed_at >= ({2}::date::timestamp AT TIME ZONE {0})) x
             GROUP BY 1, 2 ORDER BY 1, 2
-            """, zone, from, today, siteId).ToListAsync(ct);
+            """, zone, from, today, siteId, db.CurrentTenantId).ToListAsync(ct);
         return rows.Select(r => new UsageHour(r.Weekday, r.Hour, r.Views)).ToList();
     }
 
     public async Task<IReadOnlyList<RawPopular>> TopPagesAsync(Guid siteId, string zone, DateOnly from, DateOnly today, bool news, int take, CancellationToken ct)
     {
-        object[] p = [zone, from, today, siteId, news];
+        object[] p = [zone, from, today, siteId, news, db.CurrentTenantId];
         var rows = await db.Database.SqlQueryRaw<PopularRow>(
             $"""
              SELECT x.id, sum(x.views)::bigint AS views FROM (
-               SELECT page_id AS id, views FROM analytics.daily_page_stats WHERE site_id = {"{3}"} AND day >= {"{1}"} AND day < {"{2}"}
+               SELECT page_id AS id, views FROM analytics.daily_page_stats WHERE tenant_id = {"{5}"} AND site_id = {"{3}"} AND day >= {"{1}"} AND day < {"{2}"}
                UNION ALL
-               SELECT page_id, 1 FROM analytics.page_views WHERE site_id = {"{3}"} AND viewed_at >= ({"{2}"}::date::timestamp AT TIME ZONE {"{0}"})) x
-             JOIN pages.pages pg ON pg.id = x.id AND pg.deleted_at IS NULL AND pg.is_news = {"{4}"}
+               SELECT page_id, 1 FROM analytics.page_views WHERE tenant_id = {"{5}"} AND site_id = {"{3}"} AND viewed_at >= ({"{2}"}::date::timestamp AT TIME ZONE {"{0}"})) x
+             JOIN pages.pages pg ON pg.tenant_id = {"{5}"} AND pg.id = x.id AND pg.deleted_at IS NULL AND pg.is_news = {"{4}"}
              GROUP BY x.id ORDER BY 2 DESC, x.id LIMIT {Math.Clamp(take, 1, 100)}
              """, p).ToListAsync(ct);
         var viewers = await ViewersAsync("page_views", "page_id", rows.Select(r => r.Id).ToArray(), zone, from, today, ct);
@@ -192,13 +192,13 @@ public sealed class SiteAnalyticsStore(AppDbContext db, ILogger<SiteAnalyticsSto
 
     public async Task<IReadOnlyList<RawPopular>> TopFilesAsync(Guid siteId, string zone, DateOnly from, DateOnly today, int take, CancellationToken ct)
     {
-        object[] p = [zone, from, today, siteId];
+        object[] p = [zone, from, today, siteId, db.CurrentTenantId];
         var rows = await db.Database.SqlQueryRaw<PopularRow>(
             $"""
              SELECT id, sum(views)::bigint AS views FROM (
-               SELECT file_id AS id, views FROM analytics.daily_file_stats WHERE site_id = {"{3}"} AND day >= {"{1}"} AND day < {"{2}"}
+               SELECT file_id AS id, views FROM analytics.daily_file_stats WHERE tenant_id = {"{4}"} AND site_id = {"{3}"} AND day >= {"{1}"} AND day < {"{2}"}
                UNION ALL
-               SELECT file_id, 1 FROM analytics.file_views WHERE site_id = {"{3}"} AND viewed_at >= ({"{2}"}::date::timestamp AT TIME ZONE {"{0}"})) x
+               SELECT file_id, 1 FROM analytics.file_views WHERE tenant_id = {"{4}"} AND site_id = {"{3}"} AND viewed_at >= ({"{2}"}::date::timestamp AT TIME ZONE {"{0}"})) x
              GROUP BY id ORDER BY 2 DESC, id LIMIT {Math.Clamp(take, 1, 100)}
              """, p).ToListAsync(ct);
         var viewers = await ViewersAsync("file_views", "file_id", rows.Select(r => r.Id).ToArray(), zone, from, today, ct);
@@ -209,8 +209,8 @@ public sealed class SiteAnalyticsStore(AppDbContext db, ILogger<SiteAnalyticsSto
     {
         if (ids.Length == 0) return [];
         var rows = await db.Database.SqlQueryRaw<ViewersRow>(
-            $"SELECT {column} AS id, count(DISTINCT user_id) AS viewers FROM analytics.{table} WHERE {column} = ANY({{3}}) AND {Bounds} GROUP BY 1",
-            zone, from, today, ids).ToListAsync(ct);
+            $"SELECT {column} AS id, count(DISTINCT user_id) AS viewers FROM analytics.{table} WHERE tenant_id = {{4}} AND {column} = ANY({{3}}) AND {Bounds} GROUP BY 1",
+            zone, from, today, ids, db.CurrentTenantId).ToListAsync(ct);
         return rows.ToDictionary(r => r.Id, r => r.Viewers);
     }
 
@@ -218,6 +218,6 @@ public sealed class SiteAnalyticsStore(AppDbContext db, ILogger<SiteAnalyticsSto
         await db.Database.ExecuteSqlRawAsync(
             """
             UPDATE analytics.page_views SET duration_bucket = {1}
-            WHERE id = {0} AND viewed_at > now() - interval '2 hours' AND duration_bucket IS NULL AND (user_id IS NULL OR user_id = {2})
-            """, [viewId, bucket, userId], ct) > 0;
+            WHERE tenant_id = {3} AND id = {0} AND viewed_at > now() - interval '2 hours' AND duration_bucket IS NULL AND (user_id IS NULL OR user_id = {2})
+            """, [viewId, bucket, userId, db.CurrentTenantId], ct) > 0;
 }

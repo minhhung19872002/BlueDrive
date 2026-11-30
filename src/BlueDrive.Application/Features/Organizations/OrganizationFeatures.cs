@@ -173,7 +173,7 @@ public static class OrganizationTree
 {
     public static Task RebasePathsAsync(IAppDbContext db, string oldPath, string newPath, CancellationToken ct)
         => db.Database.ExecuteSqlInterpolatedAsync(
-            $"UPDATE organizations SET path = {newPath} || substr(path, {oldPath.Length + 1}) WHERE path LIKE {oldPath + "%"} AND path <> {newPath}", ct);
+            $"UPDATE organizations SET path = {newPath} || substr(path, {oldPath.Length + 1}) WHERE tenant_id = {db.TenantId} AND path LIKE {oldPath + "%"} AND path <> {newPath}", ct);
 }
 
 /// <summary>Drag-and-drop in the tree: change parent and/or order.</summary>

@@ -204,7 +204,7 @@ public sealed class RestoreItemsHandler(IAppDbContext db, ICurrentUser me, IReso
                 folder.IsDeleted = false; folder.IsTrashRoot = false; folder.DeletedAt = null; folder.DeletedBy = null; folder.SecondStageAt = null; folder.OriginalPath = null;
                 await db.SaveChangesAsync(ct);
                 if (oldPath != folder.Path)
-                    await db.Database.ExecuteSqlInterpolatedAsync($"UPDATE folders SET path = {folder.Path} || substr(path, {oldPath.Length + 1}) WHERE path LIKE {oldPath + "%"} AND id <> {folder.Id}", ct);
+                    await db.Database.ExecuteSqlInterpolatedAsync($"UPDATE folders SET path = {folder.Path} || substr(path, {oldPath.Length + 1}) WHERE tenant_id = {db.TenantId} AND path LIKE {oldPath + "%"} AND id <> {folder.Id}", ct);
                 // Bring back only what was deleted together with the folder (items trashed separately stay in the trash).
                 await db.Folders.Where(x => x.Path.StartsWith(folder.Path) && x.IsDeleted && !x.IsTrashRoot && x.DeletedAt == deletedAt)
                     .ExecuteUpdateAsync(s => s.SetProperty(x => x.IsDeleted, false).SetProperty(x => x.DeletedAt, (DateTime?)null).SetProperty(x => x.DeletedBy, (Guid?)null), ct);

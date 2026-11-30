@@ -59,6 +59,8 @@ public partial class AppDbContext
     /// <summary>The tenant the tenant filter reads (throws without one: no tenant never means every tenant).</summary>
     public Guid CurrentTenantId => _tenant.TenantId;
 
+    Guid IAppDbContext.TenantId => CurrentTenantId;
+
     public static bool IsTenantOwned(IReadOnlyEntityType type) =>
         type.BaseType is null && !type.IsOwned() && type.FindPrimaryKey() is not null && !PlatformTypes.Contains(type.ClrType);
 

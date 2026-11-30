@@ -56,7 +56,8 @@ public sealed class AuditLogger(NpgsqlDataSource dataSource, ICurrentUser curren
         }
         if (log.UserId.HasValue)
         {
-            await using var orgCmd = new NpgsqlCommand("SELECT organization_id FROM users WHERE id = @u", conn, tx);
+            await using var orgCmd = new NpgsqlCommand("SELECT organization_id FROM users WHERE tenant_id = @t AND id = @u", conn, tx);
+            orgCmd.Parameters.AddWithValue("t", tenantId);
             orgCmd.Parameters.AddWithValue("u", log.UserId.Value);
             log.OrganizationId = await orgCmd.ExecuteScalarAsync(ct) as Guid?;
         }

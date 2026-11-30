@@ -163,7 +163,7 @@ public sealed class AclEditor(IAppDbContext db, TimeProvider clock)
     /// <summary>The node and the nodes below it that have their own ACL (ltree on PostgreSQL).</summary>
     public async Task<List<Guid>> UniqueScopesUnderAsync(Securable node, CancellationToken ct) =>
         db.Database.ProviderName == "Npgsql.EntityFrameworkCore.PostgreSQL"
-            ? await db.Database.SqlQuery<Guid>($"SELECT id AS \"Value\" FROM securables WHERE path <@ {node.Path}::ltree AND has_unique_acl").ToListAsync(ct)
+            ? await db.Database.SqlQuery<Guid>($"SELECT id AS \"Value\" FROM securables WHERE tenant_id = {db.TenantId} AND path <@ {node.Path}::ltree AND has_unique_acl").ToListAsync(ct)
             : await Subtree(node).Where(s => s.HasUniqueAcl).Select(s => s.Id).ToListAsync(ct);
 
     private IQueryable<Securable> Subtree(Securable node) =>
@@ -173,7 +173,7 @@ public sealed class AclEditor(IAppDbContext db, TimeProvider clock)
     {
         if (db.Database.ProviderName == "Npgsql.EntityFrameworkCore.PostgreSQL")
             await db.Database.ExecuteSqlInterpolatedAsync(
-                $"UPDATE securables SET acl_scope_id = {to} WHERE path <@ {node.Path}::ltree AND acl_scope_id = {from}", ct);
+                $"UPDATE securables SET acl_scope_id = {to} WHERE tenant_id = {db.TenantId} AND path <@ {node.Path}::ltree AND acl_scope_id = {from}", ct);
         else
             await Subtree(node).Where(s => s.AclScopeId == from).ExecuteUpdateAsync(u => u.SetProperty(s => s.AclScopeId, to), ct);
     }

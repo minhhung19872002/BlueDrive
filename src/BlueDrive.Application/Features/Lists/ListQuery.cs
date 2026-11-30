@@ -36,7 +36,9 @@ public sealed class ListQuery
         _columns = columns.ToDictionary(c => c.Key, StringComparer.Ordinal);
         _reader = reader;
         _clock = clock;
-        _where.Append($"i.list_id = {P(list.Id)} AND i.deleted_at IS NULL");
+        // The tenant first (step B7): every query of this class reads its WHERE from here.
+        var tenant = P(list.TenantId);
+        _where.Append($"i.tenant_id = {tenant} AND i.list_id = {P(list.Id)} AND i.deleted_at IS NULL");
         if (reader.OwnOnly) _where.Append($" AND i.created_by = {P(reader.UserId)}");
         if (!reader.SeesDrafts)
             _where.Append($" AND (i.approval_status = 'approved' OR i.created_by = {P(reader.UserId)} OR i.published_values IS NOT NULL)");
@@ -45,15 +47,15 @@ public sealed class ListQuery
             var principals = P(reader.Principals.ToArray());
             var view = P((long)AccessRight.ViewItems);
             var visible = $"(s.owner_user_id = {P(reader.UserId)}"
-                          + $" OR s.acl_scope_id IN (SELECT g.scope_id FROM scope_grants g WHERE g.principal_id = ANY({principals}) AND (g.permissions & {view}) <> 0)"
-                          + $" OR s.id IN (SELECT e.scope_id FROM acl_entries e JOIN permission_levels l ON l.id = e.permission_level_id WHERE NOT e.applies_to_children"
+                          + $" OR s.acl_scope_id IN (SELECT g.scope_id FROM scope_grants g WHERE g.tenant_id = {tenant} AND g.principal_id = ANY({principals}) AND (g.permissions & {view}) <> 0)"
+                          + $" OR s.id IN (SELECT e.scope_id FROM acl_entries e JOIN permission_levels l ON l.tenant_id = e.tenant_id AND l.id = e.permission_level_id WHERE e.tenant_id = {tenant} AND NOT e.applies_to_children"
                           + $" AND e.principal_id = ANY({principals}) AND (e.expires_at IS NULL OR e.expires_at > now()) AND (l.permissions & {view}) <> 0))";
             // Items without their own ACL use the list's scope, visible here: hide the unique-ACL items the reader cannot see
             // (a partial index on securables.parent_id WHERE has_unique_acl holds just those nodes). Otherwise every item is checked.
             _where.Append(reader.InheritedVisible
                 // "IS NOT TRUE", not "NOT": owner_user_id is NULL on site nodes and NOT (NULL OR false) is NULL, which would show the item.
-                ? $" AND NOT EXISTS (SELECT 1 FROM securables s WHERE s.parent_id = {P(list.Id)} AND s.has_unique_acl AND s.id = i.id AND {visible} IS NOT TRUE)"
-                : $" AND EXISTS (SELECT 1 FROM securables s WHERE s.id = i.id AND NOT s.is_deleted AND {visible})");
+                ? $" AND NOT EXISTS (SELECT 1 FROM securables s WHERE s.tenant_id = {tenant} AND s.parent_id = {P(list.Id)} AND s.has_unique_acl AND s.id = i.id AND {visible} IS NOT TRUE)"
+                : $" AND EXISTS (SELECT 1 FROM securables s WHERE s.tenant_id = {tenant} AND s.id = i.id AND NOT s.is_deleted AND {visible})");
         }
     }
 

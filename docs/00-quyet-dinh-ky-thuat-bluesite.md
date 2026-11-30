@@ -578,3 +578,25 @@ Không dùng gói trả phí/"Pro" nào của TipTap.
   tìm kiếm; cột `tenant_id` mới bắt buộc nên ba câu đó thêm `tenant_id` của tenant mặc định — điều phép thử kiểm không đổi.
 - Lỗi khi làm: lời gọi `ConfigureTenancy` đặt nhầm ở cuối `ConfigureAccessModel` (không phải cuối `OnModelCreating`) nên các thực thể cấu
   hình sau (danh sách, trang, `FileText`…) thiếu cột và bộ lọc — phép thử bắt được (`The property 'FileText.TenantId' could not be found`).
+
+## 33. B7c — SQL viết tay theo tenant, phép thử quét (2026-12-01)
+
+- **Mọi câu SQL viết tay trên bảng nghiệp vụ lọc `tenant_id`**, kể cả khi đã lọc theo một id lấy qua EF (đã lọc tenant): phòng thủ hai lớp,
+  và để phép thử quét có một luật đơn giản. Giá trị lấy từ `IAppDbContext.TenantId` (mã nghiệp vụ) hoặc `AppDbContext.CurrentTenantId` /
+  `ITenantContext` (hạ tầng). Truy vấn con về quyền (`securables`, `scope_grants`, `acl_entries`, `permission_levels`) cũng lọc tenant;
+  phép nối giữa hai bảng nghiệp vụ nối thêm `tenant_id` hai bên.
+- **Danh sách 1 triệu mục**: `ListQuery.Where` bắt đầu bằng `i.tenant_id = …`; mọi câu của lớp này dùng lại `Where`. Chỉ mục riêng của từng
+  cột (`(expr NULLS FIRST, id) WHERE list_id = …`) vẫn dùng được (tenant là điều kiện lọc thêm); đo lại `lists-1m` ở B7e.
+- **Bảng chỉ ghi bằng SQL** — `search.documents`, `analytics.daily_site_stats/hours`, `daily_page_stats`, `daily_file_stats` — có
+  `tenant_id` (migration `TenantRawTables`, dòng cũ thuộc tenant mặc định, cột không giữ mặc định). Ghi đè chỉ mục tìm kiếm
+  (`ON CONFLICT (id) DO UPDATE … WHERE search.documents.tenant_id = EXCLUDED.tenant_id`) không bao giờ ghi sang dòng của tenant khác.
+- **Phép thử quét `RawSqlTenantScanTests`** (đơn vị, không cần Docker): bảng nghiệp vụ lấy từ mô hình EF (`AppDbContext.IsTenantOwned`,
+  không cần CSDL) cộng các bảng chỉ ghi bằng SQL; với mỗi câu lệnh C# (giữa hai dấu `;`) có `FROM|JOIN|UPDATE|INTO <bảng>`, câu đó phải
+  nhắc `tenant_id` hoặc là `FromSql…` (EF bọc bộ lọc tenant quanh nó), nếu không phải có trong `Allowed` kèm lý do. Ngoại lệ không còn khớp
+  thì phép thử đỏ (không để ngoại lệ chết). Chú thích cả dòng bị bỏ trước khi quét. Đã thử đột biến: bỏ `tenant_id` khỏi
+  `OrganizationTree.RebasePathsAsync` → phép thử đỏ, chỉ đúng chỗ đó.
+- Ngoại lệ hiện có: các câu của `ListQuery` / thống kê danh sách dùng `{Where}` của `ListQuery` (bắt đầu bằng `i.tenant_id`).
+- Ngoài phạm vi quét (không đọc bảng nghiệp vụ): khoá tư vấn, `LISTEN`/`pg_notify` (kênh thông báo theo tenant: B7e), tạo/xoá chỉ mục
+  của cột danh sách, bảng nền tảng (`blueid_*`, `tenants`).
+- Lỗi khi làm: thêm `tenant_id` làm cột đầu của `INSERT … SELECT` trong `SiteAnalyticsStore` làm lệch `GROUP BY` theo vị trí (`GROUP BY 2`
+  trỏ sang cột khác) — `AnalyticsTests.Site_and_page_usage_is_recomputed…` bắt được; vị trí đã dời theo.

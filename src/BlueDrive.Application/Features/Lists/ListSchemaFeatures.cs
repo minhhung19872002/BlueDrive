@@ -135,7 +135,7 @@ public sealed class ListSchemaHandlers(IAppDbContext db, ListAccess access, List
         {
             if (column.Key == ListTemplates.TitleKey) throw new AppException("Không đổi kiểu được cột Tiêu đề.");
             var hasData = await db.Database.SqlQueryRaw<bool>(
-                $"SELECT EXISTS (SELECT 1 FROM lists.list_items WHERE list_id = {{0}} AND values->'{column.Key}' IS NOT NULL) AS \"Value\"", list.Id).FirstAsync(ct);
+                $"SELECT EXISTS (SELECT 1 FROM lists.list_items WHERE tenant_id = {{1}} AND list_id = {{0}} AND values->'{column.Key}' IS NOT NULL) AS \"Value\"", list.Id, db.TenantId).FirstAsync(ct);
             if (hasData && column.Type != ColumnType.Calculated) throw new AppException("Cột đã có dữ liệu, không đổi kiểu được.");
         }
         var wasIndexed = column.IsIndexed && !isNew;
@@ -193,8 +193,8 @@ public sealed class ListSchemaHandlers(IAppDbContext db, ListAccess access, List
         if (column.Unique)
         {
             var duplicates = await db.Database.SqlQueryRaw<bool>(
-                $"SELECT EXISTS (SELECT 1 FROM lists.list_items WHERE list_id = {{0}} AND deleted_at IS NULL AND values->>'{column.Key}' IS NOT NULL GROUP BY lower(values->>'{column.Key}') HAVING count(*) > 1) AS \"Value\"",
-                list.Id).FirstAsync(ct);
+                $"SELECT EXISTS (SELECT 1 FROM lists.list_items WHERE tenant_id = {{1}} AND list_id = {{0}} AND deleted_at IS NULL AND values->>'{column.Key}' IS NOT NULL GROUP BY lower(values->>'{column.Key}') HAVING count(*) > 1) AS \"Value\"",
+                list.Id, db.TenantId).FirstAsync(ct);
             if (duplicates) throw new AppException("Cột đang có giá trị trùng nhau, không bật \"không cho trùng\" được.");
         }
         await db.SaveChangesAsync(ct);
@@ -221,7 +221,7 @@ public sealed class ListSchemaHandlers(IAppDbContext db, ListAccess access, List
         db.LibraryColumns.Remove(column);
         await db.SaveChangesAsync(ct);
         if (ListValues.SafeKey().IsMatch(column.Key))
-            await db.Database.ExecuteSqlRawAsync($"UPDATE lists.list_items SET values = values - '{column.Key}' WHERE list_id = {{0}} AND values ? '{column.Key}'", [list.Id], ct);
+            await db.Database.ExecuteSqlRawAsync($"UPDATE lists.list_items SET values = values - '{column.Key}' WHERE tenant_id = {{1}} AND list_id = {{0}} AND values ? '{column.Key}'", [list.Id, db.TenantId], ct);
         await audit.LogAsync(new AuditEntry(AuditAction.ConfigChange, ResourceType.List, list.Id, list.Title, site.SpaceId, new { deletedColumn = column.Key }), ct);
         return Unit.Value;
     }

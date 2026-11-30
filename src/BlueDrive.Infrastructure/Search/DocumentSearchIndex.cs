@@ -33,16 +33,17 @@ public sealed class DocumentSearchIndex(AppDbContext db, BlueDrive.Application.A
         if (body.Length > MaxBody) body = body[..MaxBody];
         await db.Database.ExecuteSqlRawAsync(
             """
-            INSERT INTO search.documents (id, kind, site_id, list_id, title, body, url, author_id, created_by, modified_at, language, audiences, owner_only, term_ids, tokens)
-            VALUES ({0}, {1}, {2}, {3}, {4}, {5}, {6}, {7}, {8}, {9}, {10}, {11}, {12}, {13},
+            INSERT INTO search.documents (id, tenant_id, kind, site_id, list_id, title, body, url, author_id, created_by, modified_at, language, audiences, owner_only, term_ids, tokens)
+            VALUES ({0}, {16}, {1}, {2}, {3}, {4}, {5}, {6}, {7}, {8}, {9}, {10}, {11}, {12}, {13},
                     setweight(to_tsvector('simple', {14}), 'A') || setweight(to_tsvector('simple', {15}), 'D'))
             ON CONFLICT (id) DO UPDATE SET kind = EXCLUDED.kind, site_id = EXCLUDED.site_id, list_id = EXCLUDED.list_id, title = EXCLUDED.title, body = EXCLUDED.body,
                 url = EXCLUDED.url, author_id = EXCLUDED.author_id, created_by = EXCLUDED.created_by, modified_at = EXCLUDED.modified_at, language = EXCLUDED.language,
                 audiences = EXCLUDED.audiences, owner_only = EXCLUDED.owner_only, term_ids = EXCLUDED.term_ids, tokens = EXCLUDED.tokens
+            WHERE search.documents.tenant_id = EXCLUDED.tenant_id
             """,
             [id, kind, siteId, Nullable(listId, NpgsqlDbType.Uuid), title, body, url, Nullable(author, NpgsqlDbType.Uuid), Nullable(createdBy, NpgsqlDbType.Uuid),
                 DateTime.SpecifyKind(modified, DateTimeKind.Utc), Nullable(language, NpgsqlDbType.Varchar), audiences.ToArray(), ownerOnly, terms.ToArray(),
-                Join(SearchText.Tokens(title)), Join(SearchText.Tokens(body, 5000))], ct);
+                Join(SearchText.Tokens(title)), Join(SearchText.Tokens(body, 5000)), db.CurrentTenantId], ct);
     }
 
     /// <summary>A typed NULL-able parameter (EF cannot map a bare DBNull in raw SQL).</summary>
@@ -118,12 +119,12 @@ public sealed class DocumentSearchIndex(AppDbContext db, BlueDrive.Application.A
             item.CreatedBy, item.UpdatedAt ?? item.CreatedAt, null, [], readOwn, terms, ct);
     }
 
-    public Task RemoveAsync(Guid id, CancellationToken ct) => db.Database.ExecuteSqlRawAsync("DELETE FROM search.documents WHERE id = {0}", [id], ct);
+    public Task RemoveAsync(Guid id, CancellationToken ct) => db.Database.ExecuteSqlRawAsync("DELETE FROM search.documents WHERE tenant_id = {1} AND id = {0}", [id, db.CurrentTenantId], ct);
 
     public async Task<int> ReindexAllAsync(CancellationToken ct)
     {
         await db.Database.ExecuteSqlRawAsync(
-            "DELETE FROM search.documents d WHERE NOT EXISTS (SELECT 1 FROM pages.pages p WHERE p.id = d.id AND p.deleted_at IS NULL) AND NOT EXISTS (SELECT 1 FROM lists.list_items i WHERE i.id = d.id AND i.deleted_at IS NULL)", ct);
+            "DELETE FROM search.documents d WHERE d.tenant_id = {0} AND NOT EXISTS (SELECT 1 FROM pages.pages p WHERE p.tenant_id = {0} AND p.id = d.id AND p.deleted_at IS NULL) AND NOT EXISTS (SELECT 1 FROM lists.list_items i WHERE i.tenant_id = {0} AND i.id = d.id AND i.deleted_at IS NULL)", [db.CurrentTenantId], ct);
         var count = 0;
         foreach (var id in await db.Pages.AsNoTracking().Where(p => p.DeletedAt == null && p.PublishedVersionId != null && !p.IsTemplate).Select(p => p.Id).ToListAsync(ct))
         {
@@ -160,18 +161,20 @@ public sealed class DocumentSearchIndex(AppDbContext db, BlueDrive.Application.A
     /// <summary>The query: every token, the last one as a prefix (search as you type).</summary>
     private static string TsQuery(IReadOnlyList<string> tokens) => string.Join(" & ", tokens.Select((t, i) => i == tokens.Count - 1 ? t + ":*" : t));
 
-    private static Builder Build(Guid userId, IReadOnlyList<Guid> principals, SearchDocFilter f)
+    private Builder Build(Guid userId, IReadOnlyList<Guid> principals, SearchDocFilter f)
     {
         var b = new Builder();
         var principalsP = b.P(principals.ToArray());
         var view = b.P((long)AccessRight.ViewItems);
         var user = b.P(userId);
-        b.Where.Append($"d.tokens @@ to_tsquery('simple', {b.P(TsQuery(f.Tokens))})");
+        var ts = b.P(TsQuery(f.Tokens)); // {3}: the rank expressions below name it
+        var tenant = b.P(db.CurrentTenantId);
+        b.Where.Append($"d.tenant_id = {tenant} AND d.tokens @@ to_tsquery('simple', {ts})");
         b.Where.Append(" AND st.deleted_at IS NULL AND st.lock_state <> 'no_access' AND (d.list_id IS NULL OR l.deleted_at IS NULL)");
         // Security trimming (spec 6.8): the item's scope among the viewer's grants, a self-only grant, or ownership — as AccessFilter.Visible.
-        b.Where.Append($" AND EXISTS (SELECT 1 FROM securables s WHERE s.id = d.id AND NOT s.is_deleted AND (s.owner_user_id = {user}"
-                       + $" OR s.acl_scope_id IN (SELECT g.scope_id FROM scope_grants g WHERE g.principal_id = ANY({principalsP}) AND (g.permissions & {view}) <> 0)"
-                       + $" OR s.id IN (SELECT e.scope_id FROM acl_entries e JOIN permission_levels pl ON pl.id = e.permission_level_id WHERE NOT e.applies_to_children"
+        b.Where.Append($" AND EXISTS (SELECT 1 FROM securables s WHERE s.tenant_id = {tenant} AND s.id = d.id AND NOT s.is_deleted AND (s.owner_user_id = {user}"
+                       + $" OR s.acl_scope_id IN (SELECT g.scope_id FROM scope_grants g WHERE g.tenant_id = {tenant} AND g.principal_id = ANY({principalsP}) AND (g.permissions & {view}) <> 0)"
+                       + $" OR s.id IN (SELECT e.scope_id FROM acl_entries e JOIN permission_levels pl ON pl.tenant_id = e.tenant_id AND pl.id = e.permission_level_id WHERE e.tenant_id = {tenant} AND NOT e.applies_to_children"
                        + $" AND e.principal_id = ANY({principalsP}) AND (e.expires_at IS NULL OR e.expires_at > now()) AND (pl.permissions & {view}) <> 0)))");
         b.Where.Append($" AND (cardinality(d.audiences) = 0 OR d.created_by = {user} OR d.audiences && {principalsP})");
         b.Where.Append($" AND (NOT d.owner_only OR d.created_by = {user})");
@@ -184,7 +187,7 @@ public sealed class DocumentSearchIndex(AppDbContext db, BlueDrive.Application.A
         return b;
     }
 
-    private const string From = "search.documents d JOIN site.sites st ON st.id = d.site_id LEFT JOIN lists.lists l ON l.id = d.list_id";
+    private const string From = "search.documents d JOIN site.sites st ON st.tenant_id = d.tenant_id AND st.id = d.site_id LEFT JOIN lists.lists l ON l.tenant_id = d.tenant_id AND l.id = d.list_id";
 
     public sealed class Row
     {
@@ -247,7 +250,7 @@ public sealed class DocumentSearchIndex(AppDbContext db, BlueDrive.Application.A
             var ids = await CandidatesAsync(userId, principals, f, ct);
             sql = $"SELECT d.id, d.kind, d.site_id, d.title, left(d.body, 4000) AS body, d.url, d.author_id, d.modified_at,"
                   + $" ts_rank(d.tokens, to_tsquery('simple', {{3}}))::float8 AS rank"
-                  + $" FROM search.documents d WHERE d.id = ANY({b.P(ids)}) ORDER BY rank DESC, d.modified_at DESC LIMIT {take} OFFSET {skip}";
+                  + $" FROM search.documents d WHERE d.tenant_id = {{4}} AND d.id = ANY({b.P(ids)}) ORDER BY rank DESC, d.modified_at DESC LIMIT {take} OFFSET {skip}";
         }
         var rows = await db.Database.SqlQueryRaw<Row>(sql, [.. b.Params]).ToListAsync(ct);
         // Counting after trimming (spec 6.8): the trimmed candidates are every match unless their cap was reached (then "more than 1,000").
@@ -260,10 +263,10 @@ public sealed class DocumentSearchIndex(AppDbContext db, BlueDrive.Application.A
     {
         var ids = await CandidatesAsync(userId, principals, f, ct);
         var rows = await db.Database.SqlQueryRaw<Facet>(
-            "WITH c AS MATERIALIZED (SELECT d.kind, d.site_id, d.author_id FROM search.documents d WHERE d.id = ANY({0}))"
+            "WITH c AS MATERIALIZED (SELECT d.kind, d.site_id, d.author_id FROM search.documents d WHERE d.tenant_id = {1} AND d.id = ANY({0}))"
             + " SELECT 'kind' AS name, kind AS value, count(*) AS count FROM c GROUP BY kind"
             + " UNION ALL SELECT 'site', site_id::text, count(*) FROM c GROUP BY site_id"
-            + " UNION ALL SELECT 'author', author_id::text, count(*) FROM c WHERE author_id IS NOT NULL GROUP BY author_id", ids).ToListAsync(ct);
+            + " UNION ALL SELECT 'author', author_id::text, count(*) FROM c WHERE author_id IS NOT NULL GROUP BY author_id", ids, db.CurrentTenantId).ToListAsync(ct);
         return rows.Where(r => r.Value is not null).GroupBy(r => r.Name)
             .ToDictionary(g => g.Key, g => (IReadOnlyList<(string, long)>)g.OrderByDescending(r => r.Count).Take(10).Select(r => (r.Value!, r.Count)).ToList());
     }

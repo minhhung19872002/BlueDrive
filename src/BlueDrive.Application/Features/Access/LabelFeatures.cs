@@ -171,7 +171,7 @@ public sealed class LabelHandlers(IAppDbContext db, ICurrentUser me, IItemPermis
         var scopes = root
             ? await db.Securables.Where(s => s.SpaceId == node.Id || s.PersonalDriveId == node.Id).Select(s => s.AclScopeId).Distinct().ToListAsync(ct)
             : db.Database.ProviderName == "Npgsql.EntityFrameworkCore.PostgreSQL"
-                ? await db.Database.SqlQuery<Guid>($"SELECT DISTINCT acl_scope_id AS \"Value\" FROM securables WHERE path <@ {node.Path}::ltree").ToListAsync(ct)
+                ? await db.Database.SqlQuery<Guid>($"SELECT DISTINCT acl_scope_id AS \"Value\" FROM securables WHERE tenant_id = {db.TenantId} AND path <@ {node.Path}::ltree").ToListAsync(ct)
                 : await db.Securables.Where(s => s.Id == node.Id || s.Path.StartsWith(node.Path + ".")).Select(s => s.AclScopeId).Distinct().ToListAsync(ct);
         foreach (var s in scopes) await db.AclScopes.Where(a => a.ScopeId == s).ExecuteUpdateAsync(u => u.SetProperty(a => a.AclVersion, a => a.AclVersion + 1), ct);
         await audit.LogAsync(new AuditEntry(AuditAction.LabelChanged, GrantItemPermissionHandler.Kind(node.Kind), node.Id, node.Name, node.SpaceId ?? node.PersonalDriveId,

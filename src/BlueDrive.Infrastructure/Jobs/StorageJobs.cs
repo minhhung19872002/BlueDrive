@@ -269,11 +269,11 @@ public sealed class SiteLifecycleJob(Persistence.AppDbContext db, Application.Fe
             UPDATE site.sites s SET last_activity_at = x.at
             FROM (
               SELECT st.id, GREATEST(
-                (SELECT max(a.occurred_at) FROM audit_logs a WHERE a.workspace_id = st.space_id AND a.occurred_at > now() - interval '2 days'),
-                (SELECT max(v.viewed_at) FROM analytics.page_views v WHERE v.site_id = st.id AND v.viewed_at > now() - interval '2 days')) AS at
-              FROM site.sites st WHERE st.deleted_at IS NULL) x
-            WHERE s.id = x.id AND x.at IS NOT NULL AND (s.last_activity_at IS NULL OR x.at > s.last_activity_at)
-            """, ct);
+                (SELECT max(a.occurred_at) FROM audit_logs a WHERE a.tenant_id = {0} AND a.workspace_id = st.space_id AND a.occurred_at > now() - interval '2 days'),
+                (SELECT max(v.viewed_at) FROM analytics.page_views v WHERE v.tenant_id = {0} AND v.site_id = st.id AND v.viewed_at > now() - interval '2 days')) AS at
+              FROM site.sites st WHERE st.tenant_id = {0} AND st.deleted_at IS NULL) x
+            WHERE s.tenant_id = {0} AND s.id = x.id AND x.at IS NOT NULL AND (s.last_activity_at IS NULL OR x.at > s.last_activity_at)
+            """, [db.CurrentTenantId], ct);
         var result = await lifecycle.RunAsync(ct);
         logger.LogInformation("Vòng đời site: {Ownerless} site không chủ, {Notified} site được nhắc, {ReadOnly} site chuyển chỉ đọc, {Expired} đợt rà soát quá hạn",
             result.Ownerless, result.InactiveNotified, result.MadeReadOnly, result.ReviewsExpired);
