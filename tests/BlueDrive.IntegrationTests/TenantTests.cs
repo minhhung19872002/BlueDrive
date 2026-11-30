@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Http.Headers;
+using System.Net.Http.Json;
 using System.Text;
 using BlueDrive.Application.Abstractions;
 using BlueDrive.Domain.Enums;
@@ -286,6 +287,52 @@ public class TenantTests(ApiFactory factory)
         (await db.Users.AnyAsync()).Should().BeFalse("no local admin");
     }
 
+    /// <summary>Step B8c-2: a recurring job is enqueued once per active tenant, in that tenant; a suspended tenant's jobs stop.</summary>
+    [Fact]
+    public async Task Recurring_jobs_are_enqueued_once_for_every_active_tenant()
+    {
+        await using var scope = factory.Services.CreateAsyncScope();
+        var store = scope.ServiceProvider.GetRequiredService<ITenantStore>();
+        var (active, suspended) = (Guid.NewGuid(), Guid.NewGuid());
+        foreach (var t in new[] { active, suspended })
+        {
+            await store.EnsureAsync(t, null, default);
+            await store.MarkProvisionedAsync(t, default);
+        }
+        await store.SetStatusAsync(suspended, TenantStatus.Suspended, default);
+        var job = new BlueDrive.Infrastructure.Jobs.EveryTenantJob(store, factory.Services.GetRequiredService<IServiceScopeFactory>(),
+            Microsoft.Extensions.Logging.Abstractions.NullLogger<BlueDrive.Infrastructure.Jobs.EveryTenantJob>.Instance);
+        var since = DateTime.UtcNow.AddSeconds(-1);
+        var count = await job.RunAsync(typeof(BlueDrive.Infrastructure.Jobs.TrashRetentionJob).FullName!, default);
+
+        await using var conn = new Npgsql.NpgsqlConnection(factory.ConnectionString);
+        await conn.OpenAsync();
+        async Task<long> JobsOfAsync(Guid tenant)
+        {
+            await using var cmd = new Npgsql.NpgsqlCommand("""
+                SELECT count(*) FROM hangfire.job j JOIN hangfire.jobparameter p ON p.jobid = j.id
+                WHERE j.createdat >= @since AND j.statename = 'Enqueued' AND j.invocationdata::text LIKE '%TrashRetentionJob%' AND p.name = 'tenant' AND p.value::text LIKE @tenant
+                """, conn);
+            cmd.Parameters.AddWithValue("since", since);
+            cmd.Parameters.AddWithValue("tenant", $"%{tenant}%");
+            return (long)(await cmd.ExecuteScalarAsync())!;
+        }
+        try
+        {
+            (await JobsOfAsync(active)).Should().Be(1);
+            (await JobsOfAsync(suspended)).Should().Be(0, "a suspended tenant's background work stops");
+            (await JobsOfAsync(Tenancy.DefaultTenantId)).Should().Be(1);
+            var provisioned = await store.ProvisionedAsync(default);
+            count.Should().Be(provisioned.Count - 1, "every provisioned tenant but the suspended one");
+        }
+        finally
+        {
+            await using var cleanup = new Npgsql.NpgsqlCommand("DELETE FROM hangfire.job WHERE createdat >= @since AND invocationdata::text LIKE '%TrashRetentionJob%'", conn);
+            cleanup.Parameters.AddWithValue("since", since);
+            await cleanup.ExecuteNonQueryAsync();
+        }
+    }
+
     private sealed class NoTenant : ITenantContext
     {
         public bool HasTenant => false;
@@ -351,6 +398,26 @@ public class BlueIdTenantTests(BlueIdApiFactory factory)
         (await us.GetAsync($"/api/v1/sites/{theirSite}")).StatusCode.Should().Be(HttpStatusCode.NotFound);
         (await them.GetAsync($"/api/v1/sites/{ourSite}")).StatusCode.Should().Be(HttpStatusCode.NotFound);
         (await (await them.GetAsync($"/api/v1/sites/by-alias/{alias}")).ReadJsonAsync()).GetProperty("site").GetProperty("id").GetGuid().Should().Be(theirSite);
+    }
+
+    /// <summary>Step B8c-2: a request without a person runs in the tenant of the object it names (here a public link).</summary>
+    [Fact]
+    public async Task A_public_link_of_any_tenant_opens_in_that_tenant()
+    {
+        var owner = factory.BearerClient(FakeBlueId.Person.Member(tenant: Guid.NewGuid().ToString()));
+        var ws = await StorageTests.PersonalWorkspaceAsync(owner);
+        var fileId = (await StorageTests.UploadAsync(owner, ws, null, "anh.png", StorageTests.Png)).GetProperty("fileId").GetGuid();
+        var link = await (await owner.PostAsJsonAsync("/api/v1/share-links", new { resourceType = "file", resourceId = fileId, allowDownload = true })).ReadJsonAsync();
+        var token = link.GetProperty("token").GetString()!;
+
+        using var anon = factory.CreateClient();
+        (await anon.GetAsync($"/api/v1/public/s/{token}")).StatusCode.Should().Be(HttpStatusCode.OK, "the link's tenant, not the configured one");
+        var grant = await (await anon.PostAsJsonAsync($"/api/v1/public/s/{token}/open", new { })).ReadJsonAsync();
+        var access = Uri.EscapeDataString(grant.GetProperty("accessToken").GetString()!);
+        var view = await anon.GetAsync($"/api/v1/public/s/{token}/content?access={access}");
+        view.StatusCode.Should().Be(HttpStatusCode.OK);
+        (await view.Content.ReadAsByteArrayAsync()).Should().Equal(StorageTests.Png, "the file decrypts with its tenant's key");
+        (await anon.GetAsync($"/api/v1/public/s/{token}x")).StatusCode.Should().Be(HttpStatusCode.NotFound);
     }
 
     private async Task<HttpResponseMessage> PostEventAsync(string set)

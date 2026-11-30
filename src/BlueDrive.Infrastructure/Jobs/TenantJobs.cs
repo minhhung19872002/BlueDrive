@@ -1,9 +1,11 @@
 using BlueDrive.Application.Abstractions;
+using BlueDrive.Domain.Enums;
 using BlueDrive.Infrastructure.Security;
 using Hangfire;
 using Hangfire.Common;
 using Hangfire.States;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 
 namespace BlueDrive.Infrastructure.Jobs;
 
@@ -52,5 +54,33 @@ public sealed class TenantJobActivator(IServiceScopeFactory scopes) : JobActivat
         public override object Resolve(Type type) => ActivatorUtilities.GetServiceOrCreateInstance(scope.ServiceProvider, type);
 
         public override void DisposeScope() => scope.Dispose();
+    }
+}
+
+/// <summary>
+/// A recurring job of every tenant (step B8c-2): on its schedule, the job named by <c>jobType</c> (a class with <c>RunAsync(CancellationToken)</c>)
+/// is enqueued once per provisioned, active tenant, in that tenant (the job parameter of <see cref="TenantJobClient"/>). A suspended tenant's
+/// jobs stop (docs/chuyen-sang-blueid.md 3.7). Platform jobs (backups) are registered directly.
+/// </summary>
+public sealed class EveryTenantJob(ITenantStore tenants, IServiceScopeFactory scopes, ILogger<EveryTenantJob> log)
+{
+    [AutomaticRetry(Attempts = 0)]
+    [Queue(HangfireSetup.QueueMaintenance)]
+    public async Task<int> RunAsync(string jobType, CancellationToken ct)
+    {
+        var type = typeof(EveryTenantJob).Assembly.GetType(jobType, throwOnError: true)!;
+        var method = type.GetMethod("RunAsync", [typeof(CancellationToken)]) ?? throw new InvalidOperationException($"{jobType} has no RunAsync(CancellationToken).");
+        var enqueued = 0;
+        foreach (var id in await tenants.ProvisionedAsync(ct))
+        {
+            if (await tenants.FindAsync(id, ct) is not { Status: TenantStatus.Active }) continue;
+            await using var scope = scopes.CreateAsyncScope();
+            scope.ServiceProvider.GetRequiredService<ITenantSwitch>().Use(id);
+            // The job's [Queue] picks its queue when the enqueued state is elected.
+            scope.ServiceProvider.GetRequiredService<IBackgroundJobClient>().Create(new Job(type, method, CancellationToken.None), new EnqueuedState());
+            enqueued++;
+        }
+        log.LogInformation("Việc định kỳ {Job}: đã xếp cho {Count} tổ chức", type.Name, enqueued);
+        return enqueued;
     }
 }

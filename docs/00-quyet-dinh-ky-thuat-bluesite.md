@@ -734,3 +734,18 @@ Không dùng gói trả phí/"Pro" nào của TipTap.
   bỏ khẳng định "tenant khác → 401" (đổi tên `Tokens_of_another_audience_or_without_a_licence_are_refused`); `BlueIdApplicationTests` đổi
   "ứng dụng tenant khác → 401" thành "ứng dụng tenant khác chỉ thấy site của tenant đó". Hành vi mới có phép thử riêng
   `BlueIdTenantTests.Every_licensed_tenant_is_served_and_sees_only_its_own_data` (người, site, địa chỉ site trùng giữa hai tenant).
+
+## 41. B8c-2 — yêu cầu ẩn danh và việc định kỳ theo tenant (2026-12-01)
+
+- **Yêu cầu không có người** chạy trong tenant của **đối tượng nó nêu** (middleware `UseAnonymousTenantResolution`, sau cổng BlueID, chỉ ở
+  chế độ BlueID): liên kết công khai và cấu hình ONLYOFFICE công khai (mã liên kết → mã băm → `share_links`), gọi lại ONLYOFFICE (id tệp),
+  khung phần web (id gói), nội dung qua vé ký (vé → id tệp, hoặc mục đầu của gói zip). Đối tượng được tra **trên mọi tenant** (bỏ bộ lọc
+  tenant có chủ đích — mã/id duy nhất toàn hệ thống) rồi `ITenantSwitch.Use(tenant của nó)`; mọi lần đọc sau đó lại là của tenant đó như
+  thường (kiểm tra liên kết, quyền, khoá giải mã tệp). Không tìm thấy → giữ tenant cấu hình, nơi đối tượng cũng không có → "không tìm thấy".
+  Phép thử `BlueIdTenantTests.A_public_link_of_any_tenant_opens_in_that_tenant` (đã thử đột biến: gỡ middleware → 404).
+- **Chưa thuộc phạm vi**: vé mở ONLYOFFICE Desktop (`tickets/redeem`) và các đường đăng nhập cục bộ (đăng nhập, khách bằng mã, quên mật
+  khẩu) — tạo phiên cục bộ, thuộc đăng nhập cũ, gỡ ở B9.
+- **Việc định kỳ**: mỗi lịch chạy `EveryTenantJob`, xếp việc thật **một lần cho mỗi tenant đã khởi tạo và đang hoạt động**, trong tenant đó
+  (tham số `tenant` của `TenantJobClient`, `TenantJobActivator` chạy đúng tenant). Tenant bị tạm ngừng: việc nền dừng (kế hoạch 3.7). Id của
+  các việc định kỳ giữ nguyên (bản cài đặt hiện có chỉ thay mục). Sao lưu là việc của nền tảng, đăng ký thẳng. Phép thử
+  `TenantTests.Recurring_jobs_are_enqueued_once_for_every_active_tenant`.

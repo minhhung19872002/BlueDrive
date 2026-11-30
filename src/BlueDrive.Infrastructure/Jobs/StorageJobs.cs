@@ -147,28 +147,31 @@ public sealed class SyncJournalRetentionJob(ISender mediator, ILogger<SyncJourna
     }
 }
 
+/// <summary>Recurring jobs of every tenant: each schedule runs <see cref="EveryTenantJob"/>, which enqueues the job once per active tenant (step B8c-2).</summary>
 public sealed class StorageRecurringJobs(IRecurringJobManager jobs) : IRecurringJobRegistration
 {
+    private static readonly RecurringJobOptions Vietnam = new() { TimeZone = Reporting.VietnamTime.Zone };
+
+    private void Each<TJob>(string id, string cron, RecurringJobOptions? options = null) =>
+        jobs.AddOrUpdate<EveryTenantJob>(id, j => j.RunAsync(typeof(TJob).FullName!, CancellationToken.None), cron, options ?? new RecurringJobOptions());
+
     public Task RegisterAsync(CancellationToken ct)
     {
-        jobs.AddOrUpdate<TrashRetentionJob>("trash-retention", j => j.RunAsync(CancellationToken.None), "15 1 * * *",
-            new RecurringJobOptions { TimeZone = Reporting.VietnamTime.Zone });
-        jobs.AddOrUpdate<SyncJournalRetentionJob>("sync-journal-retention", j => j.RunAsync(CancellationToken.None), "45 1 * * *",
-            new RecurringJobOptions { TimeZone = Reporting.VietnamTime.Zone });
-        jobs.AddOrUpdate<TextIndexBackfillJob>("text-index-backfill", j => j.RunAsync(CancellationToken.None), "*/10 * * * *");
-        jobs.AddOrUpdate<PermissionProjectionJob>("permission-projection", j => j.RunAsync(CancellationToken.None), "30 2 * * *",
-            new RecurringJobOptions { TimeZone = Reporting.VietnamTime.Zone }); // safety net: the model follows every change (AccessModelInterceptor)
-        jobs.AddOrUpdate<AclExpiryJob>("acl-expiry", j => j.RunAsync(CancellationToken.None), "*/5 * * * *");
-        jobs.AddOrUpdate<PublishScheduledPagesJob>("bluesite-scheduled-pages", j => j.RunAsync(CancellationToken.None), "* * * * *");
+        Each<TrashRetentionJob>("trash-retention", "15 1 * * *", Vietnam);
+        Each<SyncJournalRetentionJob>("sync-journal-retention", "45 1 * * *", Vietnam);
+        Each<TextIndexBackfillJob>("text-index-backfill", "*/10 * * * *");
+        Each<PermissionProjectionJob>("permission-projection", "30 2 * * *", Vietnam); // safety net: the model follows every change (AccessModelInterceptor)
+        Each<AclExpiryJob>("acl-expiry", "*/5 * * * *");
+        Each<PublishScheduledPagesJob>("bluesite-scheduled-pages", "* * * * *");
         // Hourly: a site's "today" starts at its own midnight; rule_firings keeps one notification per item, rule and day.
-        jobs.AddOrUpdate<ListDateRulesJob>("bluesite-list-date-rules", j => j.RunAsync(CancellationToken.None), "5 * * * *");
-        jobs.AddOrUpdate<ContentTypeSyncJob>("bluesite-content-type-sync", j => j.RunAsync(CancellationToken.None), "*/5 * * * *");
-        // Nightly: the search index is rebuilt from the pages and items (repairs anything a failed write left behind).
+        Each<ListDateRulesJob>("bluesite-list-date-rules", "5 * * * *");
+        Each<ContentTypeSyncJob>("bluesite-content-type-sync", "*/5 * * * *");
         // Nightly: daily analytics of the last 3 days rebuilt from the raw views; monthly partitions created ahead.
-        jobs.AddOrUpdate<SiteAnalyticsJob>("bluesite-analytics-daily", j => j.RunAsync(CancellationToken.None), "15 1 * * *", new RecurringJobOptions { TimeZone = Reporting.VietnamTime.Zone });
+        Each<SiteAnalyticsJob>("bluesite-analytics-daily", "15 1 * * *", Vietnam);
         // Daily: last activity of every site, then the lifecycle policies (ownerless, inactive, overdue access reviews).
-        jobs.AddOrUpdate<SiteLifecycleJob>("bluesite-site-lifecycle", j => j.RunAsync(CancellationToken.None), "45 1 * * *", new RecurringJobOptions { TimeZone = Reporting.VietnamTime.Zone });
-        jobs.AddOrUpdate<SearchReindexJob>("bluesite-search-reindex", j => j.RunAsync(CancellationToken.None), "30 2 * * *", new RecurringJobOptions { TimeZone = Reporting.VietnamTime.Zone });
+        Each<SiteLifecycleJob>("bluesite-site-lifecycle", "45 1 * * *", Vietnam);
+        // Nightly: the search index is rebuilt from the pages and items (repairs anything a failed write left behind).
+        Each<SearchReindexJob>("bluesite-search-reindex", "30 2 * * *", Vietnam);
         return Task.CompletedTask;
     }
 }

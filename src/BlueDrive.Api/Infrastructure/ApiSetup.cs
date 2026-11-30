@@ -129,7 +129,12 @@ public static class ApiSetup
         var blueId = BlueIdSetup.Enabled(app.Configuration);
         if (blueId) app.UseHubQueryToken();
         app.UseAuthentication();
-        if (blueId) app.UseBlueIdGate();
+        if (blueId)
+        {
+            app.UseBlueIdGate();
+            // Requests without a person run in the tenant of the object they name (step B8c-2).
+            app.UseAnonymousTenantResolution();
+        }
         app.UseAuthorization();
         app.UseRateLimiter();
         app.MapControllers();
