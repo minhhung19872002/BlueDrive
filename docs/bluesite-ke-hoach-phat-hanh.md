@@ -31,6 +31,8 @@ Bảng đối chiếu không còn dòng "Chưa làm" / "Đang làm" (trừ mục
    | tìm kiếm (sau tối ưu) | 214 ms | 1,04 s | 2,43 s | < 1 s |
    | trang chủ site (site + trang) | 38 ms | 337 ms | 2,09 s | < 200 ms |
 
+   Chạy lại API ở chế độ **Production** (log mức Warning): trang chủ chạy một mình 50 người dùng ảo — trung vị 28 ms, **p95 108 ms (đạt)**; trộn
+   với tìm kiếm — tìm kiếm p95 1,1–2,7 s, trang chủ p95 0,31–2,2 s, dao động gấp đôi giữa hai lượt liền nhau (máy dùng chung không ổn định).
    Một yêu cầu riêng lẻ: trang chủ site 25 ms + trang 2 ms (đã đệm), tìm kiếm 0,05–0,5 s. Phần đuôi p95 do máy bão hoà (trang chủ chạy một mình:
    trung vị 27 ms, p95 324 ms). **Chưa đạt mục tiêu dưới tải trên máy dev**; phải đo lại trên máy 8 nhân/16 GB riêng với 5 triệu đối tượng và 500 người
    dùng như đặc tả 8 trước khi phát hành.
