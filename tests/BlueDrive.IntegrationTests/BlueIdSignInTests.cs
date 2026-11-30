@@ -113,7 +113,9 @@ public class BlueIdSignInTests(BlueIdApiFactory factory)
         callback.Headers.Location!.OriginalString.Should().Be("/drive");
         var cookies = callback.Headers.GetValues("Set-Cookie").ToList();
         cookies.Should().Contain(c => c.StartsWith("__Host-bd_session", StringComparison.Ordinal) && c.Contains("httponly", StringComparison.OrdinalIgnoreCase) && c.Contains("secure", StringComparison.OrdinalIgnoreCase));
-        string.Join(';', cookies).Should().NotContain("eyJ", "no token reaches the browser");
+        // No token reaches the browser: nothing shaped like a JWT (header.payload.signature) in any cookie; the session cookie is an
+        // encrypted ticket (which can contain "eyJ" by chance, so the whole shape is checked).
+        cookies.Should().NotContain(c => System.Text.RegularExpressions.Regex.IsMatch(c, @"eyJ[\w-]+\.eyJ[\w-]+\.[\w-]+"), "no token reaches the browser");
 
         // 3. The cookie is the session: reads work, writes need the CSRF header.
         var me = await browser.GetAsync("/api/v1/auth/me");
