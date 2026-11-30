@@ -230,6 +230,8 @@ public static class BlueIdSetup
             }
             // A tenant is created the first time it is met (docs/chuyen-sang-blueid.md 3.7, lazy provisioning).
             await ctx.RequestServices.GetRequiredService<ITenantStore>().EnsureAsync(Tenancy.FromBlueId(who.TenantId)!.Value, null, ctx.RequestAborted);
+            // Its reference data (system roles…) before anything maps BlueID's roles onto them (step B8b).
+            await ctx.RequestServices.GetRequiredService<BlueDrive.Infrastructure.MultiTenancy.TenantProvisioner>().EnsureAsync(ctx.RequestAborted);
             var viaCookie = !ctx.Request.Headers.Authorization.ToString().StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase);
             if (viaCookie && !HttpMethods.IsGet(ctx.Request.Method) && !HttpMethods.IsHead(ctx.Request.Method) && !HttpMethods.IsOptions(ctx.Request.Method)
                 && !ctx.Request.Headers.ContainsKey(CsrfHeader))
@@ -272,6 +274,7 @@ public static class BlueIdSetup
             return;
         }
         await ctx.RequestServices.GetRequiredService<ITenantStore>().EnsureAsync(Tenancy.FromBlueId(settings.TenantId)!.Value, null, ctx.RequestAborted);
+        await ctx.RequestServices.GetRequiredService<BlueDrive.Infrastructure.MultiTenancy.TenantProvisioner>().EnsureAsync(ctx.RequestAborted);
         var apps = ctx.RequestServices.GetRequiredService<BlueIdApps>();
         await apps.SyncAsync(app, ctx.RequestAborted);
         await apps.EnsureSiteAccessAsync(ctx.RequestAborted);

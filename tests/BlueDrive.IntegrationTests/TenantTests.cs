@@ -261,6 +261,31 @@ public class TenantTests(ApiFactory factory)
         Of(a).Verify("bsw_" + forged + token[token.IndexOf('.')..]).Should().BeNull();
     }
 
+    /// <summary>Step B8b: a tenant met for the first time gets its reference data once — and none of the old tender's.</summary>
+    [Fact]
+    public async Task A_new_tenant_is_provisioned_once_with_system_roles_and_labels_only()
+    {
+        await using var scope = factory.Services.CreateAsyncScope();
+        var sp = scope.ServiceProvider;
+        var options = sp.GetRequiredService<Microsoft.EntityFrameworkCore.DbContextOptions<AppDbContext>>();
+        var store = sp.GetRequiredService<ITenantStore>();
+        var id = Guid.NewGuid();
+        await using var db = new AppDbContext(options, new FixedTenant(id));
+        var provisioner = new BlueDrive.Infrastructure.MultiTenancy.TenantProvisioner(db, store, sp.GetRequiredService<IPermissionService>());
+        await Task.WhenAll(provisioner.EnsureAsync(default), new BlueDrive.Infrastructure.MultiTenancy.TenantProvisioner(
+            new AppDbContext(options, new FixedTenant(id)), store, sp.GetRequiredService<IPermissionService>()).EnsureAsync(default));
+
+        (await store.FindAsync(id, default))!.ProvisionedAt.Should().NotBeNull();
+        var roles = await db.Roles.AsNoTracking().Include(r => r.Permissions).ToListAsync();
+        roles.Select(r => r.Code).Should().OnlyHaveUniqueItems("two nodes provisioning at once make one set")
+            .And.Contain([Application.Security.Perm.Roles.Admin, Application.Security.Perm.Roles.Viewer, Application.Security.Perm.Roles.AppReader]);
+        roles.Single(r => r.Code == Application.Security.Perm.Roles.Admin).Permissions.Should().HaveCount(Application.Security.Perm.All.Count);
+        (await db.SensitivityLabels.CountAsync()).Should().Be(3);
+        (await db.Catalogs.AnyAsync()).Should().BeFalse("the old tender's catalogues stay with the default tenant");
+        (await db.Organizations.AnyAsync()).Should().BeFalse("units come from BlueID's directory");
+        (await db.Users.AnyAsync()).Should().BeFalse("no local admin");
+    }
+
     private sealed class NoTenant : ITenantContext
     {
         public bool HasTenant => false;

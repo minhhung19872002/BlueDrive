@@ -17,11 +17,12 @@ public sealed class TenantStore(NpgsqlDataSource data, IMemoryCache cache, TimeP
     public async ValueTask<TenantInfo?> FindAsync(Guid tenantId, CancellationToken ct)
     {
         if (cache.TryGetValue(Key(tenantId), out TenantInfo? hit)) return hit;
-        await using var cmd = data.CreateCommand("SELECT id, name, status, created_at FROM tenants WHERE id = @id");
+        await using var cmd = data.CreateCommand("SELECT id, name, status, created_at, provisioned_at FROM tenants WHERE id = @id");
         cmd.Parameters.AddWithValue("id", tenantId);
         await using var r = await cmd.ExecuteReaderAsync(ct);
         TenantInfo? info = await r.ReadAsync(ct)
-            ? new TenantInfo(r.GetGuid(0), r.GetString(1), ParseStatus(r.GetString(2)), DateTime.SpecifyKind(r.GetDateTime(3), DateTimeKind.Utc))
+            ? new TenantInfo(r.GetGuid(0), r.GetString(1), ParseStatus(r.GetString(2)), DateTime.SpecifyKind(r.GetDateTime(3), DateTimeKind.Utc),
+                r.IsDBNull(4) ? null : DateTime.SpecifyKind(r.GetDateTime(4), DateTimeKind.Utc))
             : null;
         if (info is not null) cache.Set(Key(tenantId), info, Keep);
         return info;
@@ -55,6 +56,15 @@ public sealed class TenantStore(NpgsqlDataSource data, IMemoryCache cache, TimeP
         var placement = new TenantPlacement(r.IsDBNull(0) ? null : r.GetString(0), r.GetString(1), r.IsDBNull(2) ? null : (byte[])r[2]);
         cache.Set(key, placement, TimeSpan.FromMinutes(5));
         return placement;
+    }
+
+    public async Task MarkProvisionedAsync(Guid tenantId, CancellationToken ct)
+    {
+        await using var cmd = data.CreateCommand("UPDATE tenants SET provisioned_at = @now WHERE id = @id AND provisioned_at IS NULL");
+        cmd.Parameters.AddWithValue("id", tenantId);
+        cmd.Parameters.AddWithValue("now", clock.GetUtcNow().UtcDateTime);
+        await cmd.ExecuteNonQueryAsync(ct);
+        cache.Remove(Key(tenantId));
     }
 
     public async Task SetStatusAsync(Guid tenantId, TenantStatus status, CancellationToken ct)

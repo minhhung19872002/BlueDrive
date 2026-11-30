@@ -699,3 +699,17 @@ Không dùng gói trả phí/"Pro" nào của TipTap.
 - **Thẻ `bsa_` (cá nhân)**: tra theo mã băm — mã duy nhất toàn hệ thống — trên mọi tenant (bỏ bộ lọc tenant có chủ đích,
   `Tenancy.QueryFilter`), rồi kiểm người dùng trong **đúng tenant của thẻ**. Bộ xác thực `BlueSiteApp` gắn claim `tid` = tenant của thẻ, nên
   phần còn lại của yêu cầu (`HttpTenantContext`) chạy trong tenant đó dù thẻ không đến từ BlueID.
+
+## 39. B8b — khởi tạo tenant (2026-12-01)
+
+- **Tenant mới nhận gì**: vai trò hệ thống kèm chức năng (`Perm.DefaultRolePermissions`) và ba nhãn bảo mật mặc định — dữ liệu tham
+  chiếu chung (`TenantReferenceData`). Mức quyền hệ thống và "Mọi người" do phép chiếu quyền tạo ở lần chiếu đầu (như trước); cài đặt lấy
+  giá trị nền tảng (B7e); đơn vị và người từ danh bạ BlueID (B3).
+- **Không cho tenant mới**: danh mục "Loại sản phẩm truyền thông / Chủ đề dân số…", đơn vị gốc "TTTT" và các phòng, tài khoản `admin` cục
+  bộ — dữ liệu của gói thầu cũ, chỉ còn ở tenant mặc định (đăng nhập sẵn có) như trước. Mã không phụ thuộc vào mã danh mục/đơn vị nào (đã rà).
+- **Khi nào**: lần đầu cổng BlueID gặp tenant (người hoặc ứng dụng), sau khi tạo dòng `tenants` và **trước** khi ánh xạ vai trò BlueID vào
+  vai trò BlueDrive. Trong transaction có khoá tư vấn theo tenant (`bluedrive:tenant-provision:<tid>`), các bước đều idempotent → hai nút
+  gặp cùng lúc ra một bộ (phép thử). Xong ghi `tenants.provisioned_at`; tenant có từ trước B8b được coi là đã khởi tạo (migration).
+- **Khi khởi động**: seeder chạy phần nền tảng (danh mục chức năng, lịch sử phát hành), dữ liệu của tenant khởi động (mặc định / tenant
+  BlueID đang phục vụ, như cũ), rồi `TenantReferenceData` cho **mọi tenant đã khởi tạo khác** — chức năng mới của bản phát hành đến vai trò
+  hệ thống của mọi tenant.

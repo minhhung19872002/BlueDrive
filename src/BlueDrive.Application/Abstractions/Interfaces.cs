@@ -178,7 +178,7 @@ public static class Tenancy
 
 public sealed class MissingTenantException() : InvalidOperationException("Yêu cầu không gắn với tổ chức nào (thiếu tenant).");
 
-public sealed record TenantInfo(Guid Id, string Name, TenantStatus Status, DateTime CreatedAt);
+public sealed record TenantInfo(Guid Id, string Name, TenantStatus Status, DateTime CreatedAt, DateTime? ProvisionedAt = null);
 
 /// <summary>Where a tenant's data lives (docs/chuyen-sang-blueid.md 3.8). Today every tenant shares the database and the file store.</summary>
 /// <param name="ConnectionString">Null: the shared database.</param>
@@ -198,6 +198,9 @@ public interface ITenantStore
     ValueTask<TenantInfo> EnsureAsync(Guid tenantId, string? name, CancellationToken ct);
 
     ValueTask<TenantPlacement> PlacementAsync(Guid tenantId, CancellationToken ct);
+
+    /// <summary>Records that the tenant's reference data is made (step B8b).</summary>
+    Task MarkProvisionedAsync(Guid tenantId, CancellationToken ct);
 
     /// <summary>tenant.suspended / tenant.resumed / tenant.deleted (contract 7.2): the tenant's state here follows BlueID's.</summary>
     Task SetStatusAsync(Guid tenantId, TenantStatus status, CancellationToken ct);

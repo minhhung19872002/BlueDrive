@@ -18,6 +18,8 @@ public class Tenant
     /// <summary>The tenant's data key wrapped by the master key (step B7d).</summary>
     public byte[]? WrappedDataKey { get; set; }
     public DateTime CreatedAt { get; set; }
+    /// <summary>When its reference data (system roles, labels) was made (step B8b); null: not yet.</summary>
+    public DateTime? ProvisionedAt { get; set; }
 }
 
 /// <summary>A revocation from a BlueID event (contract 7.5): a person's tokens up to <see cref="Toe"/>, a session, or a whole tenant.</summary>
