@@ -33,7 +33,7 @@ jobs:
     steps:
       # The integration tests run several PostgreSQL containers; twice (2026-11-30) one stopped mid-run with "unexpected
       # postmaster exit". Not the disk (87 GB free on the runner, measured 2026-11-30): a failure prints memory, OOM kills and containers.
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: 10.0.x
@@ -59,7 +59,7 @@ jobs:
       run:
         working-directory: web
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -79,7 +79,7 @@ jobs:
       run:
         working-directory: mobile
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -96,7 +96,7 @@ jobs:
     runs-on: macos-latest
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: 10.0.x
@@ -123,7 +123,7 @@ jobs:
       # Trivy 0.67.2 pinned by digest (the official image, not a mutable action tag).
       TRIVY_IMAGE: aquasec/trivy:0.67.2@sha256:e2b22eac59c02003d8749f5b8d9bd073b62e30fefaef5b7c8371204e0a4b0c08
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       # GIT_SHA as deploy/docker-compose.yml passes it (shown in "Thông tin hệ thống"); web has no such ARG.
       # The GitHub Packages token reaches the restore as a BuildKit secret: it is in no image layer.
       - name: Build bluedrive/${{ matrix.image.name }}
@@ -153,7 +153,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Validate deploy/docker-compose.yml
         env:
           POSTGRES_PASSWORD: ci
