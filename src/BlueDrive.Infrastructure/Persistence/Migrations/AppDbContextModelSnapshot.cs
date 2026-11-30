@@ -4376,6 +4376,14 @@ namespace BlueDrive.Infrastructure.Persistence.Migrations
                     b.HasIndex("SpaceId")
                         .HasDatabaseName("ix_securables_space_id");
 
+                    b.HasIndex(new[] { "OwnerUserId" }, "ix_securables_unique_by_owner")
+                        .HasDatabaseName("ix_securables_owner_user_id")
+                        .HasFilter("has_unique_acl");
+
+                    b.HasIndex(new[] { "SpaceId" }, "ix_securables_unique_by_space")
+                        .HasDatabaseName("ix_securables_space_id1")
+                        .HasFilter("has_unique_acl");
+
                     b.HasIndex(new[] { "ParentId" }, "ix_securables_unique_children")
                         .HasDatabaseName("ix_securables_parent_id1")
                         .HasFilter("has_unique_acl");
@@ -6309,6 +6317,12 @@ namespace BlueDrive.Infrastructure.Persistence.Migrations
                     b.Property<long>("QuotaBytes")
                         .HasColumnType("bigint")
                         .HasColumnName("quota_bytes");
+
+                    b.Property<string>("SearchText")
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("text")
+                        .HasColumnName("search_text")
+                        .HasComputedColumnSql("f_unaccent(full_name) || ' ' || coalesce(f_unaccent(position), '') || ' ' || lower(username)", true);
 
                     b.Property<int>("SecurityStamp")
                         .HasColumnType("integer")

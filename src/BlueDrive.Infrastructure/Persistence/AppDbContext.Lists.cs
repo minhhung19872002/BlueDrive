@@ -83,6 +83,10 @@ public partial class AppDbContext
         });
         // The few list items (and pages) with their own ACL, for the anti-join that trims a list view (ListQuery).
         b.Entity<Securable>().HasIndex([nameof(Securable.ParentId)], "ix_securables_unique_children").HasFilter(npgsql ? "has_unique_acl" : "HasUniqueAcl");
+        // The same nodes by Space: which sites hold something shared with a user who cannot open their root (organisation search).
+        b.Entity<Securable>().HasIndex([nameof(Securable.SpaceId)], "ix_securables_unique_by_space").HasFilter(npgsql ? "has_unique_acl" : "HasUniqueAcl");
+        // …and by owner (the owner sees their own node even without a grant).
+        b.Entity<Securable>().HasIndex([nameof(Securable.OwnerUserId)], "ix_securables_unique_by_owner").HasFilter(npgsql ? "has_unique_acl" : "HasUniqueAcl");
         b.Entity<CustomWebPart>(e =>
         {
             e.ToTable("custom_web_parts", Schema("site"));

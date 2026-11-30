@@ -193,7 +193,7 @@ public sealed class UnifiedSearchHandlers(IAppDbContext db, ICurrentUser me, Acc
         if (kinds.Contains("person") && siteIds is null)
         {
             var people = db.Users.AsNoTracking().Where(u => u.IsActive && !u.IsGuest);
-            foreach (var t in tokens) { var term = t; people = people.Where(u => DbFn.Unaccent(u.FullName.ToLower()).Contains(term) || (u.Position != null && DbFn.Unaccent(u.Position.ToLower()).Contains(term)) || u.Username.Contains(term)); }
+            foreach (var t in tokens) { var term = t; people = people.Where(u => u.SearchText!.Contains(term)); }
             var rows = await people.OrderBy(u => u.FullName).Take(take).Select(u => new { u.Id, u.FullName, u.Position, Unit = u.Organization != null ? u.Organization.Name : null }).ToListAsync(ct);
             total += rows.Count;
             results.AddRange(rows.Select(u => (1.0, new SearchResultDto("person", u.Id, u.FullName, SearchText.Highlight(u.FullName, tokens), string.Join(" · ", new[] { u.Position, u.Unit }.Where(x => x is not null)),
@@ -214,19 +214,37 @@ public sealed class UnifiedSearchHandlers(IAppDbContext db, ICurrentUser me, Acc
     {
         // A minute per person and membership set: a newly opened site joins the organisation search within a minute (items are trimmed exactly anyway).
         var key = $"search-sites:{viewer.UserId}:{string.Join(',', viewer.Principals.Order())}";
-        if (cache.TryGetValue(key, out List<Guid>? known) && known is not null) return known;
-        var found = await LoadReachableSitesAsync(viewer, ct);
-        cache.Set(key, found, TimeSpan.FromMinutes(1));
-        return found;
+        // The requests that miss together share one load (a cold cache under 500 users ran it 75 times at once, 17 s each). The load
+        // runs on the first request's context, which awaits it before doing anything else.
+        var load = cache.GetOrCreate(key, e =>
+        {
+            e.AbsoluteExpirationRelativeToNow = TimeSpan.FromMinutes(1);
+            return LoadReachableSitesAsync(viewer, CancellationToken.None);
+        })!;
+        try
+        {
+            return await load;
+        }
+        catch
+        {
+            cache.Remove(key);
+            throw;
+        }
     }
 
+    /// <summary>
+    /// Sites whose Space root the user may see, or that hold a node with its own ACL the user may see (something shared from inside).
+    /// Visibility is checked on those nodes only — the Space roots by id, then what is shared with the user inside the other Spaces
+    /// (AccessFilter.SpacesSharedWith) — never on the set of every visible node (5 million list items: 17 s → milliseconds).
+    /// </summary>
     private async Task<List<Guid>> LoadReachableSitesAsync(AccessFilter.Viewer viewer, CancellationToken ct)
     {
-        var roots = filter.Roots(viewer);
-        var visible = filter.Visible(viewer);
-        var shared = db.Securables.Where(s => s.SpaceId != null && !s.IsDeleted && s.HasUniqueAcl && visible.Contains(s.Id))
-            .Select(s => s.SpaceId!.Value);
-        return await db.Sites.AsNoTracking().Where(s => s.DeletedAt == null && (roots.Contains(s.SpaceId) || shared.Contains(s.SpaceId))).Select(s => s.Id).ToListAsync(ct);
+        var sitesBySpace = await db.Sites.AsNoTracking().Where(s => s.DeletedAt == null).Select(s => new { s.Id, s.SpaceId }).ToListAsync(ct);
+        var spaceIds = sitesBySpace.Select(s => s.SpaceId).Distinct().ToList();
+        var reachable = (await filter.WhereVisible(db.Securables.Where(s => spaceIds.Contains(s.Id)), viewer).Select(s => s.Id).ToListAsync(ct)).ToHashSet();
+        var closed = spaceIds.Where(id => !reachable.Contains(id)).ToList();
+        if (closed.Count > 0) reachable.UnionWith(await filter.SpacesSharedWith(viewer, closed).ToListAsync(ct));
+        return sitesBySpace.Where(s => reachable.Contains(s.SpaceId)).Select(s => s.Id).ToList();
     }
 
     private async Task<Dictionary<Guid, string>> SiteTitlesAsync(IEnumerable<Guid> ids, CancellationToken ct)
@@ -279,7 +297,7 @@ public sealed class UnifiedSearchHandlers(IAppDbContext db, ICurrentUser me, Acc
         var siteRows = await db.Sites.AsNoTracking().Where(s => s.DeletedAt == null && roots.Contains(s.SpaceId)).Join(db.Workspaces, s => s.SpaceId, w => w.Id, (s, w) => new { s.Id, s.UrlAlias, w.Name })
             .Where(x => DbFn.Unaccent(x.Name.ToLower()).StartsWith(first)).Take(3).ToListAsync(ct);
         result.AddRange(siteRows.Select(s => new SearchSuggestion("site", s.Id, s.Name, $"/sites/{s.UrlAlias}")));
-        var people = await db.Users.AsNoTracking().Where(u => u.IsActive && !u.IsGuest && DbFn.Unaccent(u.FullName.ToLower()).Contains(first)).Take(3).Select(u => new { u.Id, u.FullName }).ToListAsync(ct);
+        var people = await db.Users.AsNoTracking().Where(u => u.IsActive && !u.IsGuest && u.SearchText!.Contains(first)).Take(3).Select(u => new { u.Id, u.FullName }).ToListAsync(ct);
         result.AddRange(people.Select(p => new SearchSuggestion("person", p.Id, p.FullName, $"/people/{p.Id}")));
         return result.Take(10).ToList();
     }

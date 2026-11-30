@@ -35,6 +35,11 @@ public class User : AuditableEntity
     public Guid? OrganizationId { get; set; }
     public Organization? Organization { get; set; }
     public string? Position { get; set; }
+    /// <summary>
+    /// Name, position and username unaccented and lower case, computed and stored by the database (people search reads it with one LIKE
+    /// per term instead of unaccenting every row of every search). Never written by the application.
+    /// </summary>
+    public string? SearchText { get; private set; }
     /// <summary>BlueSite: the person's manager in the directory (org chart web part).</summary>
     public Guid? ManagerId { get; set; }
     public Guid? AvatarFileId { get; set; }

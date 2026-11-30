@@ -75,6 +75,12 @@ public sealed class PermissionProjection(IAppDbContext db, TimeProvider clock, A
     {
         var full = workspaceIds is null && userIds is null;
         var wsIds = workspaceIds ?? [];
+        // One projection at a time: each one deletes and rewrites the shared principal rows, so two at once (users created in parallel)
+        // collided on pk_principals and the later one could drop the rows of the other. The lock is taken before anything is read: the
+        // second projection then sees what the first one committed.
+        var own = db.Database.CurrentTransaction is null ? await db.Database.BeginTransactionAsync(ct) : null;
+        if (db.Database.ProviderName?.Contains("Npgsql", StringComparison.Ordinal) == true)
+            await db.Database.ExecuteSqlRawAsync("SELECT pg_advisory_xact_lock(hashtext('bluedrive:permission-projection'))", ct);
         // ACLs belong to the new model (AclEditor) once it exists; the current model's grants are imported only the first time
         // (an empty acl_scopes table: a server upgraded straight from the old model).
         var import = !await db.AclScopes.AnyAsync(ct);
@@ -318,7 +324,6 @@ public sealed class PermissionProjection(IAppDbContext db, TimeProvider clock, A
         var scopes = securables.Where(s => s.HasUniqueAcl).Select(s => new AclScope { ScopeId = s.Id, AclVersion = AclVersions.Next(clock) }).ToList();
 
         Detach();
-        var own = db.Database.CurrentTransaction is null ? await db.Database.BeginTransactionAsync(ct) : null;
         var rootIds = workspaces.Select(w => w.Id).ToList();
         // BlueSite nodes (pages, lists, list items, the "Trang của site" library) belong to the site layer, not to this projection: they
         // are kept as they are (their ltree path starts with the workspace id, which never changes) unless their workspace is gone.

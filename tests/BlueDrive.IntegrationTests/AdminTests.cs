@@ -49,6 +49,28 @@ public class AdminTests(ApiFactory factory)
     }
 
     [Fact]
+    public async Task Users_created_in_parallel_all_get_their_permission_rows()
+    {
+        // Each user creation re-projects the permission model (principals rewritten): parallel creations once collided on
+        // pk_principals (HTTP 500, rows of one creation dropped by the other). Found by the 500-user load test.
+        var admin = await factory.AdminClientAsync();
+        var roles = await (await admin.GetAsync("/api/v1/roles")).ReadJsonAsync();
+        var editorRole = roles.EnumerateArray().First(r => r.GetProperty("code").GetString() == "bien_tap").GetProperty("id").GetGuid();
+        var prefix = "par" + Guid.NewGuid().ToString("N")[..6];
+        var responses = await Task.WhenAll(Enumerable.Range(0, 8).Select(i =>
+            admin.PostAsJsonAsync("/api/v1/users", new { username = $"{prefix}{i}", fullName = $"Song song {i}", isActive = true, roleIds = new[] { editorRole } })));
+        responses.Select(r => r.StatusCode).Should().AllSatisfy(s => s.Should().Be(HttpStatusCode.OK));
+        var ids = new List<Guid>();
+        foreach (var r in responses) ids.Add((await r.ReadJsonAsync()).GetProperty("id").GetGuid());
+
+        using var scope = factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        (await db.Principals.CountAsync(p => ids.Contains(p.Id))).Should().Be(ids.Count, "every user is a principal");
+        (await db.PrincipalMemberships.Where(m => ids.Contains(m.UserId) && m.PrincipalId == editorRole).Select(m => m.UserId).Distinct().CountAsync())
+            .Should().Be(ids.Count, "every user is a member of their role");
+    }
+
+    [Fact]
     public async Task User_crud_lock_reset_bulk_assign_and_export()
     {
         var admin = await factory.AdminClientAsync();

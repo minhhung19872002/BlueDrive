@@ -65,6 +65,29 @@ public class UnifiedSearchTests(ApiFactory factory)
     }
 
     [Fact]
+    public async Task An_item_shared_from_a_site_the_reader_cannot_open_is_found_alone()
+    {
+        // The organisation search first narrows to reachable sites: a site is reachable through its root, or through one node with its
+        // own ACL shared with the user (checked on those nodes only — the 5-million-item load test).
+        await SiteTests.EnableSitesAsync(factory);
+        var (owner, _, _) = await factory.CreateUserClientAsync("bien_tap");
+        var (reader, readerId, _) = await factory.CreateUserClientAsync("chi_xem");
+        var site = await SiteTests.CreateSiteAsync(owner, "Site đóng");
+        var siteId = site.GetProperty("id").GetGuid();
+        var marker = $"zs{Guid.NewGuid():N}"[..10];
+        await NewsTests.PublishNewsAsync(owner, siteId, $"Tin nội bộ {marker}");
+        var list = (await (await owner.PostAsJsonAsync($"/api/v1/sites/{siteId}/lists", new { title = "Hồ sơ" })).ReadJsonAsync()).GetProperty("id").GetGuid();
+        var shared = (await (await owner.PostAsJsonAsync($"/api/v1/lists/{list}/items", new { values = new { title = $"Hồ sơ chia sẻ {marker}" } })).ReadJsonAsync()).GetProperty("id").GetGuid();
+        await owner.PostAsJsonAsync($"/api/v1/lists/{list}/items", new { values = new { title = $"Hồ sơ riêng {marker}" } });
+        (await owner.PostAsync($"/api/v1/items/{shared}/inheritance?copy=false", null)).IsSuccessStatusCode.Should().BeTrue();
+        (await owner.PostAsJsonAsync($"/api/v1/items/{shared}/permissions",
+            new { targets = new[] { new { kind = "user", id = readerId } }, levelId = ReaderLevel, notify = false })).IsSuccessStatusCode.Should().BeTrue();
+
+        Titles(await SearchAsync(reader, new { q = marker, vertical = "all" })).Should().Equal($"Hồ sơ chia sẻ {marker}");
+        Titles(await SearchAsync(owner, new { q = marker, vertical = "all" })).Should().HaveCount(3);
+    }
+
+    [Fact]
     public async Task People_sites_and_bookmarks_with_audiences()
     {
         await SiteTests.EnableSitesAsync(factory);

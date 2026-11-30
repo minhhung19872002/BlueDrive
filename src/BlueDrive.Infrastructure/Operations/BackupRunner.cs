@@ -201,7 +201,7 @@ public sealed class BackupRunner(
 /// (into the local volume or back into the S3 bucket). Folders missing on this server are fetched from the S3 copy.
 /// </summary>
 public sealed class RestoreRunner(IOptions<BackupOptions> backupOptions, IOptions<StorageOptions> storageOptions, IFileStorage storage, IPgTools pgTools,
-    Npgsql.NpgsqlDataSource dataSource, ILogger<RestoreRunner> logger)
+    Npgsql.NpgsqlDataSource dataSource, Persistence.EfDataSource efDataSource, ILogger<RestoreRunner> logger)
 {
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
@@ -232,7 +232,9 @@ public sealed class RestoreRunner(IOptions<BackupOptions> backupOptions, IOption
         await pgTools.RestoreAsync(Path.Combine(target, "db.dump"), ct);
         // pg_restore recreates the extensions (ltree, unaccent…) with new type ids: connections and Npgsql's type cache must forget the old ones.
         Npgsql.NpgsqlConnection.ClearAllPools();
+        // Each data source has its own type cache (the EF context has its own pool, EfDataSource).
         await using (var connection = await dataSource.OpenConnectionAsync(ct)) await connection.ReloadTypesAsync(ct);
+        await using (var connection = await efDataSource.Value.OpenConnectionAsync(ct)) await connection.ReloadTypesAsync(ct);
         // The whole database changed outside EF: no cached permission decision may survive it.
         Application.Features.Access.PermissionGeneration.Bump();
 

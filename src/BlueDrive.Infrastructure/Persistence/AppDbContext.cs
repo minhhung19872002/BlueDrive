@@ -143,6 +143,9 @@ public partial class AppDbContext(DbContextOptions<AppDbContext> options) : DbCo
             e.HasIndex(x => x.EmailHash);
             e.Property(x => x.Username).HasMaxLength(100);
             e.Property(x => x.FullName).HasMaxLength(255);
+            e.Property(x => x.SearchText).HasComputedColumnSql(Database.IsNpgsql()
+                ? "f_unaccent(full_name) || ' ' || coalesce(f_unaccent(position), '') || ' ' || lower(username)"
+                : "lower(FullName || ' ' || coalesce(Position, '') || ' ' || Username)", stored: true);
             e.HasOne(x => x.Organization).WithMany().HasForeignKey(x => x.OrganizationId).OnDelete(DeleteBehavior.SetNull);
         });
         b.Entity<PasswordHistory>().HasIndex(x => new { x.UserId, x.CreatedAt });

@@ -32,14 +32,36 @@ public sealed class AccessFilter(IAppDbContext db, IPermissionService rbac)
         db.ScopeGrants.Where(g => v.Principals.Contains(g.PrincipalId) && (g.Permissions & rights) != 0).Select(g => g.ScopeId);
 
     /// <summary>Ids of every item (Space, drive, folder, file) the user may see in a list.</summary>
-    public IQueryable<Guid> Visible(Viewer v)
+    public IQueryable<Guid> Visible(Viewer v) => WhereVisible(db.Securables, v).Select(s => s.Id);
+
+    /// <summary>
+    /// The nodes of <paramref name="q"/> the user may see: the rule of <see cref="Visible"/> applied to the rows themselves, without a
+    /// self-join, so the index behind <paramref name="q"/>'s own filter keeps the read small (a few Space roots, not every visible node).
+    /// </summary>
+    public IQueryable<Securable> WhereVisible(IQueryable<Securable> q, Viewer v)
     {
-        if (!v.CanViewDocs) return db.Securables.Where(_ => false).Select(s => s.Id);
+        if (!v.CanViewDocs) return q.Where(_ => false);
         var scopes = Scopes(v, AccessRight.ViewItems);
         var selfOnly = SelfOnly(v, AccessRight.ViewItems);
         var deleted = db.Workspaces.Where(w => w.Status == SpaceStatus.Deleted).Select(w => w.Id);
-        return db.Securables.Where(s => !s.IsDeleted && !deleted.Contains(s.SpaceId ?? s.PersonalDriveId ?? Guid.Empty)
-                                        && (s.OwnerUserId == v.UserId || scopes.Contains(s.AclScopeId) || selfOnly.Contains(s.Id))).Select(s => s.Id);
+        return q.Where(s => !s.IsDeleted && !deleted.Contains(s.SpaceId ?? s.PersonalDriveId ?? Guid.Empty)
+                            && (s.OwnerUserId == v.UserId || scopes.Contains(s.AclScopeId) || selfOnly.Contains(s.Id)));
+    }
+
+    /// <summary>
+    /// The Spaces among <paramref name="spaceIds"/> holding a node with its own ACL that the user may see (something shared from inside).
+    /// Same rule as <see cref="WhereVisible"/>, read from the user's side: their grants, their "this item only" entries and the nodes they
+    /// own — a few index reads — instead of checking every uniquely-permissioned node (50,000 of them in 5 million list items: 130 ms → ms).
+    /// </summary>
+    public IQueryable<Guid> SpacesSharedWith(Viewer v, IReadOnlyCollection<Guid> spaceIds)
+    {
+        if (!v.CanViewDocs) return db.Securables.Where(_ => false).Select(s => s.Id);
+        var deleted = db.Workspaces.Where(w => w.Status == SpaceStatus.Deleted).Select(w => w.Id);
+        var nodes = db.Securables.Where(s => s.HasUniqueAcl && !s.IsDeleted && s.SpaceId != null && spaceIds.Contains(s.SpaceId.Value) && !deleted.Contains(s.SpaceId.Value));
+        var granted = Scopes(v, AccessRight.ViewItems).Join(nodes, id => id, s => s.AclScopeId, (_, s) => s.SpaceId!.Value);
+        var self = SelfOnly(v, AccessRight.ViewItems).Join(nodes, id => id, s => s.Id, (_, s) => s.SpaceId!.Value);
+        var owned = nodes.Where(s => s.OwnerUserId == v.UserId).Select(s => s.SpaceId!.Value);
+        return granted.Union(self).Union(owned);
     }
 
     /// <summary>Nodes granted "chỉ mục này" (not in scope_grants, which hold what the nodes below inherit).</summary>
