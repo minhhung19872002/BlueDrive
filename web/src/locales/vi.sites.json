@@ -1524,5 +1524,24 @@
     "roles": "Vai trò BlueDrive",
     "rolesOf": "Vai trò BlueDrive — {{name}}",
     "rolesHint": "Vai trò quản trị đi theo vai trò Drive.Admin và Site.Admin được gán ở BlueID."
+  },
+  "platform": {
+    "menu": "Tổ chức",
+    "title": "Các tổ chức trên nền tảng",
+    "hint": "Mọi tổ chức (tenant BlueID) mà BlueDrive phục vụ. Chỉ người vận hành nền tảng thấy danh sách này; quản trị viên của một tổ chức chỉ thấy tổ chức của mình.",
+    "id": "Mã tổ chức",
+    "name": "Tên",
+    "status": "Trạng thái",
+    "statusActive": "Đang hoạt động",
+    "statusSuspended": "Tạm ngừng",
+    "statusDeleted": "Đã xoá",
+    "created": "Gặp lần đầu",
+    "provisioned": "Đã khởi tạo",
+    "notProvisioned": "Chưa",
+    "users": "Người đang hoạt động",
+    "storage": "Dung lượng",
+    "platformTenant": "Nền tảng",
+    "settingTag": "Nền tảng",
+    "settingHint": "Giống nhau cho mọi tổ chức; chỉ người vận hành nền tảng sửa được."
   }
 }

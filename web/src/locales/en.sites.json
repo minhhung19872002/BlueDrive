@@ -1524,5 +1524,24 @@
     "roles": "BlueDrive roles",
     "rolesOf": "BlueDrive roles — {{name}}",
     "rolesHint": "Administrator roles follow the Drive.Admin and Site.Admin roles given in BlueID."
+  },
+  "platform": {
+    "menu": "Organisations",
+    "title": "Organisations on this platform",
+    "hint": "Every organisation (BlueID tenant) BlueDrive serves. Only the platform's operators see this list; an organisation's administrators see their own organisation only.",
+    "id": "Organisation id",
+    "name": "Name",
+    "status": "Status",
+    "statusActive": "Active",
+    "statusSuspended": "Suspended",
+    "statusDeleted": "Deleted",
+    "created": "First met",
+    "provisioned": "Provisioned",
+    "notProvisioned": "Not yet",
+    "users": "Active people",
+    "storage": "Storage",
+    "platformTenant": "Platform",
+    "settingTag": "Platform",
+    "settingHint": "The same for every organisation; only the platform's operators change it."
   }
 }

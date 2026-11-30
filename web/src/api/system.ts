@@ -1,12 +1,24 @@
 import { api } from './client'
 import { cleanParams } from './http'
-import type { NotificationDto, SessionFilter, SettingDto, SettingValue } from '@/types/admin'
+import type { NotificationDto, PlatformInfo, SessionFilter, SettingDto, SettingValue, TenantRow } from '@/types/admin'
 import type { SessionDto } from '@/types/auth'
 import type { Paged, PageParams } from '@/types/common'
 
 // ---------- Settings ----------
 export async function listSettings(): Promise<SettingDto[]> {
   const { data } = await api.get<SettingDto[]>('/settings')
+  return data
+}
+
+/** Whether the signed-in administrator operates the platform (step B8e). */
+export async function getPlatformInfo(): Promise<PlatformInfo> {
+  const { data } = await api.get<PlatformInfo>('/platform')
+  return data
+}
+
+/** The organisations (tenants) of the platform: platform operators only. */
+export async function listTenants(): Promise<TenantRow[]> {
+  const { data } = await api.get<TenantRow[]>('/platform/tenants')
   return data
 }
 

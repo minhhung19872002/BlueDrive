@@ -185,6 +185,16 @@ public static class Tenancy
     public static Guid? FromBlueId(string? tid) => Guid.TryParse(tid, out var id) && id != Guid.Empty ? id : null;
 }
 
+/// <summary>
+/// The platform's own tenant (step B8e): its administrators operate the platform — platform settings, the list of tenants. With BlueID, the
+/// configured <c>BlueId:TenantId</c>; with the built-in sign-in, the default tenant.
+/// </summary>
+public sealed record PlatformTenant(Guid Id)
+{
+    /// <summary>Whether the current request is in the platform tenant (an administrator there is a platform operator).</summary>
+    public bool IsCurrent(ITenantContext tenant) => tenant.HasTenant && tenant.TenantId == Id;
+}
+
 public sealed class MissingTenantException() : InvalidOperationException("Yêu cầu không gắn với tổ chức nào (thiếu tenant).");
 
 public sealed record TenantInfo(Guid Id, string Name, TenantStatus Status, DateTime CreatedAt, DateTime? ProvisionedAt = null);
@@ -207,6 +217,9 @@ public interface ITenantStore
     ValueTask<TenantInfo> EnsureAsync(Guid tenantId, string? name, CancellationToken ct);
 
     ValueTask<TenantPlacement> PlacementAsync(Guid tenantId, CancellationToken ct);
+
+    /// <summary>Every tenant, the deleted ones included (the platform operators' list).</summary>
+    Task<IReadOnlyList<TenantInfo>> ListAsync(CancellationToken ct);
 
     /// <summary>Provisioned tenants that are not deleted (suspended included: BlueID may resume them), for platform rounds.</summary>
     Task<IReadOnlyList<Guid>> ProvisionedAsync(CancellationToken ct);

@@ -100,6 +100,8 @@ export const adminNav: NavItem[] = [
   { path: '/admin/announcements', labelKey: 'menu.announcements', icon: NotificationOutlined, perm: 'announcement.view' },
   { path: '/admin/system-status', labelKey: 'ops.menu.systemStatus', icon: MonitorOutlined, perm: 'settings.view' },
   { path: '/admin/settings', labelKey: 'menu.settings', icon: SettingOutlined, perm: 'settings.view' },
+  /** Platform operators only (MainLayout filters it with GET /platform, step B8e). */
+  { path: '/admin/tenants', labelKey: 'platform.menu', icon: ClusterOutlined, perm: 'settings.view' },
 ]
 
 export const AdminGroupIcon = ControlOutlined

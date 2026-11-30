@@ -58,6 +58,17 @@ public sealed class TenantStore(NpgsqlDataSource data, IMemoryCache cache, TimeP
         return placement;
     }
 
+    public async Task<IReadOnlyList<TenantInfo>> ListAsync(CancellationToken ct)
+    {
+        await using var cmd = data.CreateCommand("SELECT id, name, status, created_at, provisioned_at FROM tenants ORDER BY created_at");
+        await using var r = await cmd.ExecuteReaderAsync(ct);
+        var list = new List<TenantInfo>();
+        while (await r.ReadAsync(ct))
+            list.Add(new TenantInfo(r.GetGuid(0), r.GetString(1), ParseStatus(r.GetString(2)), DateTime.SpecifyKind(r.GetDateTime(3), DateTimeKind.Utc),
+                r.IsDBNull(4) ? null : DateTime.SpecifyKind(r.GetDateTime(4), DateTimeKind.Utc)));
+        return list;
+    }
+
     public async Task<IReadOnlyList<Guid>> ProvisionedAsync(CancellationToken ct)
     {
         await using var cmd = data.CreateCommand("SELECT id FROM tenants WHERE provisioned_at IS NOT NULL AND status <> 'deleted' ORDER BY created_at");

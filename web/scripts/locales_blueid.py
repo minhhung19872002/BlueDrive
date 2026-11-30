@@ -1,3 +1,26 @@
+# Step B8e: the platform's operators (administrators of the platform tenant) and the tenants they serve.
+PLATFORM = {
+    "menu": ("Organisations", "Tổ chức"),
+    "title": ("Organisations on this platform", "Các tổ chức trên nền tảng"),
+    "hint": ("Every organisation (BlueID tenant) BlueDrive serves. Only the platform's operators see this list; an organisation's administrators see their own organisation only.",
+             "Mọi tổ chức (tenant BlueID) mà BlueDrive phục vụ. Chỉ người vận hành nền tảng thấy danh sách này; quản trị viên của một tổ chức chỉ thấy tổ chức của mình."),
+    "id": ("Organisation id", "Mã tổ chức"),
+    "name": ("Name", "Tên"),
+    "status": ("Status", "Trạng thái"),
+    "statusActive": ("Active", "Đang hoạt động"),
+    "statusSuspended": ("Suspended", "Tạm ngừng"),
+    "statusDeleted": ("Deleted", "Đã xoá"),
+    "created": ("First met", "Gặp lần đầu"),
+    "provisioned": ("Provisioned", "Đã khởi tạo"),
+    "notProvisioned": ("Not yet", "Chưa"),
+    "users": ("Active people", "Người đang hoạt động"),
+    "storage": ("Storage", "Dung lượng"),
+    "platformTenant": ("Platform", "Nền tảng"),
+    "settingTag": ("Platform", "Nền tảng"),
+    "settingHint": ("The same for every organisation; only the platform's operators change it.",
+                    "Giống nhau cho mọi tổ chức; chỉ người vận hành nền tảng sửa được."),
+}
+
 # Strings of the sign-in through BlueID (docs/chuyen-sang-blueid.md, step B1) — (English, Vietnamese). Used by sites-locales.py.
 BLUEID = {
     "signIn": ("Sign in with BlueID", "Đăng nhập bằng BlueID"),

@@ -109,6 +109,7 @@ const layoutRoutes: AppRoute[] = [
   { path: 'admin/announcements', perm: 'announcement.view', Component: lazy(() => import('@/pages/admin/AnnouncementsPage')) },
   { path: 'admin/system-status', perm: 'settings.view', Component: lazy(() => import('@/pages/admin/SystemStatusPage')) },
   { path: 'admin/settings', perm: 'settings.view', Component: lazy(() => import('@/pages/admin/SettingsPage')) },
+  { path: 'admin/tenants', perm: 'settings.view', Component: lazy(() => import('@/pages/admin/TenantsPage')) },
 ]
 
 const HomePage = lazy(() => import('@/pages/HomePage'))

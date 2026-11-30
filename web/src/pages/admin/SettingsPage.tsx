@@ -1,5 +1,5 @@
 import { useMemo } from 'react'
-import { Alert, Button, Card, Col, Empty, Form, Input, InputNumber, Row, Select, Skeleton, Space, Switch, Typography } from 'antd'
+import { Alert, Button, Card, Col, Empty, Form, Input, InputNumber, Row, Select, Skeleton, Space, Switch, Tag, Tooltip, Typography } from 'antd'
 import { SaveOutlined, UndoOutlined } from '@ant-design/icons'
 import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
@@ -118,7 +118,18 @@ function SettingsForm({ settings }: { settings: SettingDto[] }) {
                 <Form.Item
                   key={s.key}
                   name={s.key}
-                  label={s.label}
+                  label={
+                    s.platform ? (
+                      <Space size={6}>
+                        {s.label}
+                        <Tooltip title={t('platform.settingHint')}>
+                          <Tag>{t('platform.settingTag')}</Tag>
+                        </Tooltip>
+                      </Space>
+                    ) : (
+                      s.label
+                    )
+                  }
                   valuePropName={s.type === 'boolean' ? 'checked' : 'value'}
                   extra={
                     <Typography.Text type="secondary" style={{ fontSize: 12 }}>
@@ -137,7 +148,7 @@ function SettingsForm({ settings }: { settings: SettingDto[] }) {
                         : undefined
                   }
                 >
-                  <SettingInput setting={s} disabled={readOnly} />
+                  <SettingInput setting={s} disabled={readOnly || s.editable === false} />
                 </Form.Item>
               ))}
             </Card>

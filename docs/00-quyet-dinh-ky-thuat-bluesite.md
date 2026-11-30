@@ -765,3 +765,20 @@ Không dùng gói trả phí/"Pro" nào của TipTap.
   → chạy bộ dọn → 0 dòng ở `users/workspaces/files/file_versions/securables/audit_logs/site.sites/roles/principals`, tiền tố kho trống,
   khoá đã quên, người của tenant khác còn nguyên.
 - **Thời gian giữ trước khi xoá** là việc của BlueID (tenant.deleted đến khi BlueID thật sự xoá); BlueDrive xoá ngay khi nhận.
+
+## 43. B8e — quản trị nền tảng và quản trị tổ chức (2026-12-01)
+
+- **Tổ chức nền tảng** (`PlatformTenant`): chế độ BlueID là tenant cấu hình `BlueId:TenantId` (tenant của người vận hành), đăng nhập sẵn có là
+  tenant mặc định. **Người vận hành nền tảng** = người có chức năng `settings.view`/`settings.edit` **trong** tổ chức nền tảng — không thêm
+  vai trò mới; quản trị viên của tổ chức khác dùng đúng vai trò đó nhưng chỉ trên tổ chức của mình.
+- **Cài đặt**: khoá nền tảng (`SettingKeys.PlatformOnly`) chỉ người vận hành sửa được — ở tổ chức khác, `PUT /settings` trả lỗi theo khoá
+  (400) và `GET /settings` trả `platform = true, editable = false`; trang Cài đặt gắn nhãn "Nền tảng" và khoá ô đó. Chính sách của tổ chức
+  (các khoá khác) mỗi quản trị viên tổ chức tự sửa (B7e).
+- **Danh sách tổ chức**: `GET /api/v1/platform/tenants` (người vận hành): mã, tên, trạng thái, ngày gặp lần đầu/khởi tạo, số người đang hoạt
+  động và dung lượng — đếm trong scope của từng tổ chức. Ngoài tổ chức nền tảng trả **404** (không lộ rằng có tổ chức khác).
+  `GET /api/v1/platform` trả `{ operator }` để web hiện mục "Tổ chức" (trang `admin/tenants`) chỉ cho người vận hành. Chuỗi en/vi sinh từ
+  `web/scripts/locales_blueid.py` (`PLATFORM`).
+- **Để lại**: hạn mức tổ chức theo gói/giấy phép BlueID (R7) — khi hợp đồng có; tên tổ chức (BlueID `GET /directory/v1/tenant`, kế hoạch
+  3.7) — lấy khi đồng bộ danh bạ khi BlueID công bố.
+- Phép thử: `TenantTests.With_the_built_in_sign_in_the_administrator_operates_the_platform`,
+  `BlueIdTenantTests.Only_the_platform_tenants_administrators_operate_the_platform`.

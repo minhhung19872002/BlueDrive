@@ -284,6 +284,28 @@ export interface SettingDto {
   type: SettingType
   value: SettingValue
   default: SettingValue
+  /** A platform setting, the same for every organisation (step B8e). */
+  platform?: boolean
+  /** Whether this administrator may change it (a platform setting: only the platform's operators). */
+  editable?: boolean
+}
+
+// ---------- Platform (step B8e) ----------
+export interface PlatformInfo {
+  operator: boolean
+}
+
+export type TenantStatus = 'active' | 'suspended' | 'deleted'
+
+export interface TenantRow {
+  id: string
+  name: string
+  status: TenantStatus
+  createdAt: string
+  provisionedAt?: string | null
+  isPlatform: boolean
+  activeUsers: number
+  storageBytes: number
 }
 
 // ---------- Notifications ----------

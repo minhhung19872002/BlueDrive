@@ -286,6 +286,19 @@ public class SettingsController : ApiControllerBase
     public async Task<IActionResult> Update([FromBody] Dictionary<string, JsonElement> values) => Ok(new { changed = await Mediator.Send(new UpdateSettingsCommand(values)) });
 }
 
+/// <summary>Quản trị nền tảng (B8e): người vận hành là quản trị viên của tổ chức nền tảng.</summary>
+[Route("api/v1/platform")]
+public class PlatformController : ApiControllerBase
+{
+    /// <summary>Người gọi có phải người vận hành nền tảng không (để hiện mục quản trị tổ chức).</summary>
+    [HttpGet]
+    public Task<Application.Features.Platform.PlatformInfoDto> Info() => Mediator.Send(new Application.Features.Platform.GetPlatformInfoQuery());
+
+    /// <summary>Các tổ chức (tenant) của nền tảng: trạng thái, số người dùng, dung lượng. Chỉ người vận hành nền tảng.</summary>
+    [HttpGet("tenants"), HasPermission(Perm.SettingsView)]
+    public Task<IReadOnlyList<Application.Features.Platform.TenantRowDto>> Tenants() => Mediator.Send(new Application.Features.Platform.ListTenantsQuery());
+}
+
 /// <summary>Mô hình phân quyền mới (Perm-Phase 1): dựng lại từ mô hình hiện tại và đối chiếu quyền cũ ⊆ quyền mới.</summary>
 [Route("api/v1/admin/permission-model")]
 public class PermissionModelController : ApiControllerBase

@@ -9,20 +9,24 @@ using Microsoft.EntityFrameworkCore;
 
 namespace BlueDrive.Application.Features.Settings;
 
-public sealed record SettingDto(string Key, string Group, string Label, string Type, JsonElement Value, JsonElement Default);
+/// <param name="Platform">A platform setting (SettingKeys.PlatformOnly), the same for every tenant.</param>
+/// <param name="Editable">Whether this request may change it: a platform setting only in the platform tenant (step B8e).</param>
+public sealed record SettingDto(string Key, string Group, string Label, string Type, JsonElement Value, JsonElement Default, bool Platform = false, bool Editable = true);
 
 public sealed record ListSettingsQuery : IRequest<IReadOnlyList<SettingDto>>;
 
-public sealed class ListSettingsHandler(ISettingsService settings) : IRequestHandler<ListSettingsQuery, IReadOnlyList<SettingDto>>
+public sealed class ListSettingsHandler(ISettingsService settings, ITenantContext tenant, PlatformTenant platform) : IRequestHandler<ListSettingsQuery, IReadOnlyList<SettingDto>>
 {
     public async Task<IReadOnlyList<SettingDto>> Handle(ListSettingsQuery q, CancellationToken ct)
     {
         var stored = await settings.GetAllAsync(ct);
+        var operatorHere = platform.IsCurrent(tenant);
         return SettingKeys.All.Select(d =>
         {
             var def = JsonSerializer.SerializeToElement(d.Default);
             var val = stored.TryGetValue(d.Key, out var json) ? JsonDocument.Parse(json).RootElement.Clone() : def;
-            return new SettingDto(d.Key, d.Group, d.Label, d.Type, val, def);
+            var isPlatform = SettingKeys.PlatformOnly.Contains(d.Key);
+            return new SettingDto(d.Key, d.Group, d.Label, d.Type, val, def, isPlatform, !isPlatform || operatorHere);
         }).ToList();
     }
 }
@@ -47,7 +51,8 @@ public sealed record SettingChange(string Key, string Label, string From, string
 
 public sealed record UpdateSettingsCommand(Dictionary<string, JsonElement> Values) : IRequest<int>;
 
-public sealed class UpdateSettingsHandler(IAppDbContext db, ISettingsService settings, ICurrentUser me, IAuditLogger audit, TimeProvider clock)
+public sealed class UpdateSettingsHandler(IAppDbContext db, ISettingsService settings, ICurrentUser me, IAuditLogger audit, TimeProvider clock,
+    ITenantContext tenant, PlatformTenant platform)
     : IRequestHandler<UpdateSettingsCommand, int>
 {
     public async Task<int> Handle(UpdateSettingsCommand cmd, CancellationToken ct)
@@ -59,6 +64,8 @@ public sealed class UpdateSettingsHandler(IAppDbContext db, ISettingsService set
         {
             var def = SettingKeys.Find(key);
             if (def is null) { errors[key] = ["Khóa cấu hình không tồn tại."]; continue; }
+            // A platform setting is the same for every tenant: only the platform's operators change it (step B8e).
+            if (SettingKeys.PlatformOnly.Contains(key) && !platform.IsCurrent(tenant)) { errors[key] = ["Cấu hình của nền tảng: chỉ người vận hành nền tảng sửa được."]; continue; }
             var error = Validate(def, value);
             if (error is not null) { errors[key] = [error]; continue; }
             var json = value.GetRawText();

@@ -35,6 +35,7 @@ import {
   UploadOutlined,
   UserOutlined,
 } from '@ant-design/icons'
+import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import IdleLogout from '@/components/IdleLogout'
@@ -50,6 +51,7 @@ import { rememberLanguage, type AppLanguage } from '@/i18n'
 import DriveGlobalHost from '@/features/drive/upload/DriveGlobalHost'
 import { useOfficeHeaderMenu } from '@/features/office/useOfficeNewMenu'
 import { useUploadLauncher } from '@/features/drive/upload/useUploadLauncher'
+import { getPlatformInfo } from '@/api/system'
 import { useBranding } from '@/hooks/useLookups'
 import { useLogout } from '@/hooks/useLogout'
 import { useAuthStore } from '@/stores/auth'
@@ -114,6 +116,13 @@ export default function MainLayout() {
 
   const workspaces = useMyWorkspaces()
   const entitlements = useEntitlements()
+  // Platform operators see the organisations page (step B8e); asked only of those who may see settings.
+  const platform = useQuery({
+    queryKey: ['platform', 'info'],
+    queryFn: getPlatformInfo,
+    enabled: (user?.permissions ?? []).includes('settings.view'),
+    staleTime: 10 * 60_000,
+  })
   const { pickAndUpload, createFolder } = useUploadLauncher()
   const officeMenu = useOfficeHeaderMenu()
 
@@ -146,13 +155,16 @@ export default function MainLayout() {
             }
           : toItem(n),
       )
-    const adminItems = adminNav.filter((n) => !n.perm || permissions.includes(n.perm)).map(toItem)
+    const adminItems = adminNav
+      .filter((n) => !n.perm || permissions.includes(n.perm))
+      .filter((n) => n.path !== '/admin/tenants' || platform.data?.operator === true)
+      .map(toItem)
     if (adminItems.length > 0) {
       items.push({ type: 'divider' })
       items.push({ key: ADMIN_MENU_KEY, icon: <AdminGroupIcon />, label: t('menu.admin'), children: adminItems })
     }
     return items
-  }, [t, user, workspaces.data, entitlements.data])
+  }, [t, user, workspaces.data, entitlements.data, platform.data])
 
   const workspaceMatch = /^\/workspaces\/[^/]+/.exec(pathname)?.[0]
   const selectedKey = workspaceMatch ?? matchNavPath(pathname)

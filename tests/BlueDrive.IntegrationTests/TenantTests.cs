@@ -333,6 +333,20 @@ public class TenantTests(ApiFactory factory)
         }
     }
 
+    /// <summary>Step B8e, built-in sign-in: the administrator of the one (default) tenant operates the platform.</summary>
+    [Fact]
+    public async Task With_the_built_in_sign_in_the_administrator_operates_the_platform()
+    {
+        var admin = await factory.AdminClientAsync();
+        (await (await admin.GetAsync("/api/v1/platform")).ReadJsonAsync()).GetProperty("operator").GetBoolean().Should().BeTrue();
+        var rows = (await (await admin.GetAsync("/api/v1/platform/tenants")).ReadJsonAsync()).EnumerateArray().ToList();
+        rows.Should().Contain(r => r.GetProperty("id").GetGuid() == Tenancy.DefaultTenantId && r.GetProperty("isPlatform").GetBoolean());
+        var settings = (await (await admin.GetAsync("/api/v1/settings")).ReadJsonAsync()).EnumerateArray().ToList();
+        var backup = settings.Single(x => x.GetProperty("key").GetString() == Application.Settings.SettingKeys.BackupRetentionCount);
+        backup.GetProperty("platform").GetBoolean().Should().BeTrue();
+        backup.GetProperty("editable").GetBoolean().Should().BeTrue();
+    }
+
     private sealed class NoTenant : ITenantContext
     {
         public bool HasTenant => false;
@@ -457,6 +471,30 @@ public class BlueIdTenantTests(BlueIdApiFactory factory)
         (await CountAsync("SELECT count(*) FROM tenants WHERE id = @t AND wrapped_data_key IS NOT NULL")).Should().Be(0, "its data key is forgotten");
         (await storage.ListAsync(prefix).ToListAsync()).Should().BeEmpty();
         (await CountAsync($"SELECT count(*) FROM users WHERE id = '{neighbour.Sub}' AND @t IS NOT NULL")).Should().Be(1, "another tenant keeps its people");
+    }
+
+    /// <summary>Step B8e: only the platform tenant's administrators operate the platform; another tenant's administrators run their own tenant.</summary>
+    [Fact]
+    public async Task Only_the_platform_tenants_administrators_operate_the_platform()
+    {
+        var other = Guid.NewGuid();
+        var theirAdmin = factory.BearerClient(FakeBlueId.Person.Member(roles: ["Drive.Admin"], tenant: other.ToString()));
+        var operatorAdmin = factory.BearerClient(FakeBlueId.Person.Member(roles: ["Drive.Admin"]));
+
+        (await (await theirAdmin.GetAsync("/api/v1/platform")).ReadJsonAsync()).GetProperty("operator").GetBoolean().Should().BeFalse();
+        (await theirAdmin.GetAsync("/api/v1/platform/tenants")).StatusCode.Should().Be(HttpStatusCode.NotFound, "no hint that other tenants exist");
+        var key = Application.Settings.SettingKeys.BackupRetentionCount;
+        var theirs = (await (await theirAdmin.GetAsync("/api/v1/settings")).ReadJsonAsync()).EnumerateArray().Single(x => x.GetProperty("key").GetString() == key);
+        theirs.GetProperty("editable").GetBoolean().Should().BeFalse();
+        (await theirAdmin.PutAsJsonAsync("/api/v1/settings", new Dictionary<string, object> { [key] = 3 })).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        // Their own policies are theirs to change.
+        (await theirAdmin.PutAsJsonAsync("/api/v1/settings", new Dictionary<string, object> { [Application.Settings.SettingKeys.GuestInactiveDays] = 45 }))
+            .StatusCode.Should().Be(HttpStatusCode.OK);
+
+        (await (await operatorAdmin.GetAsync("/api/v1/platform")).ReadJsonAsync()).GetProperty("operator").GetBoolean().Should().BeTrue();
+        var rows = (await (await operatorAdmin.GetAsync("/api/v1/platform/tenants")).ReadJsonAsync()).EnumerateArray().ToList();
+        rows.Should().Contain(r => r.GetProperty("id").GetGuid() == other && r.GetProperty("status").GetString() == "active");
+        rows.Should().Contain(r => r.GetProperty("id").GetGuid() == Guid.Parse(FakeBlueId.TenantA) && r.GetProperty("isPlatform").GetBoolean());
     }
 
     private async Task<HttpResponseMessage> PostEventAsync(string set)

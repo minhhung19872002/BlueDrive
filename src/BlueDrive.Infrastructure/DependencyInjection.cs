@@ -28,6 +28,9 @@ public static class DependencyInjection
         services.AddSingleton(_ => new EfDataSource(new NpgsqlDataSourceBuilder(EfDataSource.Tune(cs)).Build()));
         // The one place that knows where a tenant is kept (docs/chuyen-sang-blueid.md 3.8).
         services.AddSingleton<ITenantStore, MultiTenancy.TenantStore>();
+        services.AddSingleton(new PlatformTenant(string.Equals(config["Identity:Mode"], "blueid", StringComparison.OrdinalIgnoreCase)
+            ? Tenancy.FromBlueId(config["BlueId:TenantId"]) ?? Tenancy.DefaultTenantId
+            : Tenancy.DefaultTenantId));
         services.AddScoped<MultiTenancy.TenantProvisioner>();
         services.AddScoped<MultiTenancy.TenantPurger>();
         services.AddScoped<AuditableInterceptor>();
