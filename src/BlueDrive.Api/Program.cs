@@ -10,7 +10,9 @@ try
 {
     var builder = WebApplication.CreateBuilder(args);
 
-    builder.Host.UseSerilog((ctx, sp, cfg) => cfg.ConfigureBlueDrive(ctx.Configuration, "api"));
+    // The host gets its own logger and leaves the static bootstrap one alone: two hosts in one process (integration tests run the
+    // API with built-in sign-in and with BlueID side by side) cannot freeze the same reloadable logger.
+    builder.Host.UseSerilog((ctx, sp, cfg) => cfg.ConfigureBlueDrive(ctx.Configuration, "api"), preserveStaticLogger: true);
 
     builder.Services.AddApplication();
     builder.Services.AddInfrastructure(builder.Configuration);
