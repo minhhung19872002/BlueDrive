@@ -17,7 +17,7 @@ Nguồn duy nhất về BlueID là tài liệu của kho `minhhung19872002/BlueI
 - Hai tài nguyên BlueID đã đăng ký sẵn: BlueDrive `https://api.drive.blue.test` (`drive.read`, `drive.write`, `drive.standard`,
   `Drive.Admin`) và BlueSite `https://api.site.blue.test` (`site.read`, `site.write`, `site.manage`, `site.standard`, `Site.Admin`).
   Issuer dev `https://id.blue.test:54443/`.
-- Gói `BlueID.AspNetCore` **1.18.1** từ GitHub Packages (`nuget.config` có `packageSourceMapping` chỉ `BlueID.*`, mật khẩu
+- Gói `BlueID.AspNetCore` **1.18.1** (B0–B1; **1.20.0** từ khi đối chiếu B2 với tài liệu tham chiếu gói) từ GitHub Packages (`nuget.config` có `packageSourceMapping` chỉ `BlueID.*`, mật khẩu
   `%GITHUB_PACKAGES_TOKEN%`; CI: secret `BLUEID_PACKAGES_TOKEN`). Không ghi token vào kho, không tham chiếu dự án BlueID theo đường dẫn.
 
 ## 2. Quyết định của chủ sản phẩm (2026-11-30)
@@ -224,6 +224,12 @@ E2E: `E2E_BLUEID=1 E2E_BASE_URL=http://localhost:5200 E2E_BLUEID_USER=admin@acme
 - **R9. Gán giấy phép/vai trò bằng API** cho seeder và e2e (như R2 của BlueMail), hoặc dữ liệu mẫu BlueID dev gán sẵn `drive.standard`,
   `site.standard` cho một nhóm người mẫu.
 
+**Trạng thái R1–R9 (đọc hợp đồng 1.20, 2026-11-30)**: R1 máy khách công khai (1.19, `"type": "public"`), R2 một tài nguyên cho BlueDrive +
+BlueSite (1.19, `BID_RESOURCE_SITE` bỏ), R3 `tenantStatusBaseUrl` (1.19), R4 `GET /directory/v1/orgUnits` + `orgUnits/delta` + `org_unit.*`
+(1.19–1.20), R5 client credentials `tenant=<tid>` + `IBlueIdTenants` (1.19–1.20), R6 `Site.Read.All`/`Site.ReadWrite.All`/`Lists.ReadWrite.All`
+(1.19), R7 `skuLimits`/`limits` (1.20), R8 `tenant.subscription_changed` (1.19), R9 `POST|DELETE /directory/v1/users/{id}/licenses` (1.19) — đều
+đã có trong hợp đồng; mỗi bước dùng tới thì đối chiếu lại mục tương ứng.
+
 **Yêu cầu về tài liệu của gói `BlueID.AspNetCore`** (2026-11-30, chỉ đạo của chủ sản phẩm: BlueDrive chỉ dựa vào `docs/05` và `docs/11`;
 điều nào cần mà tài liệu chưa ghi thì xin BlueID cam kết, không làm giả định trong mã. Chủ sản phẩm đã nhờ BlueID viết tài liệu tham chiếu
 cho gói; có tài liệu thì đối chiếu lại B2 và các phép thử `BlueIdPackageContractTests`):
@@ -241,6 +247,13 @@ cho gói; có tài liệu thì đối chiếu lại B2 và các phép thử `Blu
 - **R13. Xử lý sự kiện khi sản phẩm chạy nhiều nút**: `docs/11` nói "xử lý tuần tự" nhưng không nói phạm vi (một tiến trình hay mọi nút
   dùng chung kho), có khoá phân tán không, một sự kiện giao trùng tới hai nút cùng lúc có thể tới handler hai lần không. BlueDrive giả định
   **có thể** (handler idempotent); xin BlueID ghi rõ, hoặc thêm vào `IBlueIdEventStore` một thao tác nhận-giữ nguyên tử.
+
+**R10–R13 đã được BlueID trả lời (hợp đồng 1.20, 2026-11-30)**: `docs/11` mục 7 "Tham chiếu gói `BlueID.AspNetCore`" (đảm bảo có phép thử,
+điều không được dựa vào, nhiều máy chủ, mẫu bộ lưu PostgreSQL/Valkey) và chú thích XML trong gói 1.20.0. B2 đã đối chiếu lại: `tenant.deleted`
+do gói ghi thu hồi (R11) nên handler thôi tự ghi; thẻ ứng dụng dùng `BlueIdTokenClient` + `BlueIdDefaults.HttpClient` đã công bố (R12) thay
+cho mã tự viết; thu hồi phiên/tenant cũng "không yếu đi"; gói không có khoá phân tán, một sự kiện có thể tới handler hai lần (R13) — handler
+vốn idempotent; luật bộ lưu (R10) khớp `PgBlueIdEventStore`/`PgBlueIdRevocations`. `BlueIdPackageContractTests` bám các đảm bảo đó (thêm:
+`tenant.deleted`, các sự kiện **không** ghi thu hồi, handler lỗi → đúng 500).
 
 Trong lúc chờ: R1 chặn B4–B5 (làm phần mã với bộ phát thẻ giả), R2 chặn BlueSite trong BFF (tạm: thẻ BlueDrive + kiểm `lic` khi R2 có),
 R5 chặn đồng bộ delta (tạm: thẻ + sự kiện), R4 chặn quyền theo đơn vị con (tạm: một cấp), R7/R8 có cách tạm như mục 3.7.

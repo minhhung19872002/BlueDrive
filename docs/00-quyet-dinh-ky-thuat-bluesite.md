@@ -438,3 +438,7 @@ Không dùng gói trả phí/"Pro" nào của TipTap.
   dùng chung được dùng, các phần của sự kiện, chống trùng / `bid_seq` cũ, handler lỗi → không đánh dấu + 5xx, các sự kiện thu hồi được ghi
   trước handler với lý do của hợp đồng 7.6, `tenant.resumed`, thách thức `insufficient_claims` đúng 7.6). Nâng gói mà hành vi đổi → đỏ.
 - **Proxy**: nginx thêm `/signin-oidc`, `/signout-callback-oidc`, `/blueid/` về API (vite dev đã có từ B1).
+- **Đối chiếu với tài liệu tham chiếu gói** (BlueID 1.20, `docs/11` mục 7 — trả lời R10–R13; gói nâng lên 1.20.0): nguồn đúng về gói từ nay là
+  mục đó cùng chú thích XML. Theo đó: `tenant.deleted` do gói ghi thu hồi (handler thôi tự ghi); thẻ ứng dụng lấy bằng `BlueIdTokenClient`
+  và `BlueIdDefaults.HttpClient` đã công bố (bỏ `BlueIdAppTokens` tự viết ở trên); thu hồi phiên và tenant cũng không yếu đi khi sự kiện cũ tới
+  muộn. Các ghi chú phía trên giữ nguyên để thấy vì sao từng có mã tự viết.

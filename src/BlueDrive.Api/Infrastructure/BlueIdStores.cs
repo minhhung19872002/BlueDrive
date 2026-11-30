@@ -9,8 +9,8 @@ namespace BlueDrive.Api.Infrastructure;
 /// <c>blueid_revocations</c>. Every request checks its token, so each node keeps the (small) table in memory and reloads it at most once a
 /// second — a revocation recorded on another node takes effect here within about a second, well inside BlueID's 5 s target.
 /// Person and session revocations are kept <see cref="Retention"/> (contract 7.5: at least the longest access token lifetime, 60 minutes);
-/// a suspended or deleted tenant stays until <c>tenant.resumed</c>. What a revocation means is the contract's (7.5), not the package's:
-/// a person's tokens issued at or before <c>toe</c>, a session id, a tenant.
+/// a suspended or deleted tenant stays until <c>tenant.resumed</c>. The rules of BlueID docs/11 7 "IBlueIdRevocations" (1.20): a person's
+/// tokens issued at or before <c>toe</c>, every token of a session, every token of a tenant; never weakened by an older event.
 /// </summary>
 public sealed class PgBlueIdRevocations(NpgsqlDataSource dataSource, TimeProvider clock) : IBlueIdRevocations
 {
@@ -37,14 +37,14 @@ public sealed class PgBlueIdRevocations(NpgsqlDataSource dataSource, TimeProvide
         foreach (var sid in sids.Where(s => !string.IsNullOrEmpty(s)).Distinct(StringComparer.Ordinal))
             await ExecAsync("""
                 INSERT INTO blueid_revocations (kind, key, reason, toe) VALUES ('session', @key, @reason, @toe)
-                ON CONFLICT (kind, key) DO UPDATE SET reason = EXCLUDED.reason, toe = EXCLUDED.toe
+                ON CONFLICT (kind, key) DO UPDATE SET reason = EXCLUDED.reason, toe = EXCLUDED.toe WHERE blueid_revocations.toe <= EXCLUDED.toe
                 """, ct, ("key", sid), ("reason", reason), ("toe", toe.UtcDateTime));
         await TrimAsync(ct);
     }
 
     public Task SuspendTenantAsync(string tid, DateTimeOffset toe, CancellationToken ct) => ExecAsync("""
         INSERT INTO blueid_revocations (kind, key, reason, toe) VALUES ('tenant', @key, 'tenant_suspended', @toe)
-        ON CONFLICT (kind, key) DO UPDATE SET toe = EXCLUDED.toe
+        ON CONFLICT (kind, key) DO UPDATE SET toe = EXCLUDED.toe WHERE blueid_revocations.toe <= EXCLUDED.toe
         """, ct, ("key", tid), ("toe", toe.UtcDateTime));
 
     public Task ResumeTenantAsync(string tid, CancellationToken ct) =>
@@ -120,8 +120,8 @@ public sealed class PgBlueIdRevocations(NpgsqlDataSource dataSource, TimeProvide
 
 /// <summary>
 /// Events already handled, shared by every API node: <c>jti</c> kept 7 days (contract 7.1) and the highest <c>bid_seq</c> of each subject
-/// (never lowered). docs/11 says nothing about how the package serialises events across nodes (R13): one event delivered twice at the
-/// same moment to two nodes may be handled twice, so BlueDrive's handler is idempotent.
+/// (never lowered, one step with GREATEST) — the rules of BlueID docs/11 7 "IBlueIdEventStore". The package has no distributed lock
+/// (docs/11 7, R13): one event may reach the handlers on two nodes, so BlueDrive's handler is idempotent.
 /// </summary>
 public sealed class PgBlueIdEventStore(NpgsqlDataSource dataSource, TimeProvider clock) : IBlueIdEventStore
 {

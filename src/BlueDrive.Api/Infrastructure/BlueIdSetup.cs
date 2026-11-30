@@ -66,7 +66,6 @@ public static class BlueIdSetup
         services.AddSingleton<IBlueIdEventStore, PgBlueIdEventStore>();
         services.AddScoped<IBlueIdEventHandler, BlueDriveEventHandler>();
         services.AddScoped<BlueIdLegalHolds>();
-        services.AddSingleton<BlueIdAppTokens>();
         services.AddScoped<IBlueIdTenantStatusProvider, BlueDriveTenantStatus>();
         services.AddSingleton<HubConnections>();
         services.AddOptions<Microsoft.AspNetCore.SignalR.HubOptions>().Configure<HubConnections>((o, hubs) => Microsoft.AspNetCore.SignalR.HubOptionsExtensions.AddFilter(o, hubs));

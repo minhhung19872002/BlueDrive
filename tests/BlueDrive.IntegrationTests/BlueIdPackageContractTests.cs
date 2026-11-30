@@ -13,9 +13,9 @@ using Npgsql;
 namespace BlueDrive.IntegrationTests;
 
 /// <summary>
-/// What BlueDrive relies on in BlueID.AspNetCore, each pinned to the line of BlueID's docs/11 (or contract docs/05) that promises it.
-/// BlueDrive does not rely on anything else the package may happen to do (docs/00-quyet-dinh-ky-thuat-bluesite.md, B2). When an upgrade of
-/// the package changes one of these, a test here turns red before BlueDrive misbehaves.
+/// What BlueDrive relies on in BlueID.AspNetCore, each pinned to a guarantee of BlueID docs/11 section 7 "Tham chiếu gói" (1.20) or of
+/// the contract docs/05. BlueDrive does not rely on anything listed there as "không được dựa vào", nor on anything not written
+/// (docs/00-quyet-dinh-ky-thuat-bluesite.md 25). When an upgrade of the package changes one of these, a test here turns red first.
 /// </summary>
 [Collection(BlueIdApiCollection.Name)]
 public class BlueIdPackageContractTests(BlueIdApiFactory factory)
@@ -80,7 +80,7 @@ public class BlueIdPackageContractTests(BlueIdApiFactory factory)
         var set = BlueId.SecurityEvent("user.updated", "user", sub, 1, jti: jti);
 
         var failed = await PostEventAsync(set);
-        ((int)failed.StatusCode).Should().BeGreaterThanOrEqualTo(500, "BlueID retries 5xx only (contract 7.3)");
+        failed.StatusCode.Should().Be(HttpStatusCode.InternalServerError, "docs/11 7: 500 when a handler throws, BlueID sends again");
         (await factory.Services.GetRequiredService<IBlueIdEventStore>().SeenAsync(jti, default)).Should().BeFalse();
 
         (await PostEventAsync(set)).StatusCode.Should().Be(HttpStatusCode.Accepted);
@@ -97,7 +97,30 @@ public class BlueIdPackageContractTests(BlueIdApiFactory factory)
         { "user.sessions_revoked", "user", """{"reason":"admin_action","sessionIds":["sid-under-test"]}""", "sessions_revoked" },
         { "user.credentials_changed", "user", """{"kind":"password"}""", "password_changed" },
         { "tenant.suspended", "tenant", """{"reason":"billing"}""", "tenant_suspended" },
+        { "tenant.deleted", "tenant", """{"deletedAt":"2026-11-30T00:00:00Z"}""", "tenant_suspended" },
     };
+
+    public static TheoryData<string, string> NonRevokingEvents => new()
+    {
+        { "user.credentials_changed", """{"kind":"mfa_added"}""" },
+        { "user.credentials_changed", """{"kind":"app_password_revoked","appPasswordId":"x"}""" },
+        { "user.license_changed", """{"added":[],"removed":["drive.standard"]}""" },
+        { "app.consent_revoked", """{"clientId":"bluedrive","scopes":["drive.read"]}""" },
+        { "user.updated", """{"changed":["displayName"]}""" },
+    };
+
+    /// <summary>docs/11 7 "IBlueIdRevocations": exactly the listed events record a revocation; these do not (BlueDrive revokes itself when it must).</summary>
+    [Theory]
+    [MemberData(nameof(NonRevokingEvents))]
+    public async Task Other_events_record_no_revocation(string type, string payloadJson)
+    {
+        var sub = Guid.NewGuid().ToString();
+        var payload = JsonDocument.Parse(payloadJson).RootElement.EnumerateObject().ToDictionary(p => p.Name, p => Plain(p.Value));
+        var jti = Guid.NewGuid().ToString();
+        (await PostEventAsync(BlueId.SecurityEvent(type, "user", sub, 1, payload, tenant: "0b9f3c1e-0000-4000-8000-0000000000cc", jti: jti)))
+            .StatusCode.Should().Be(HttpStatusCode.Accepted);
+        factory.Recorded.All.Single(x => x.Event.Jti == jti).RevokedBefore.Should().BeNull();
+    }
 
     /// <summary>docs/11 "Thu hồi": these events are recorded in <c>IBlueIdRevocations</c> before the product's handler runs.</summary>
     [Theory]
@@ -106,6 +129,7 @@ public class BlueIdPackageContractTests(BlueIdApiFactory factory)
     {
         // A tenant of its own (no other test is shut out); the API serves TenantA only, so its handler ignores it.
         var subject = Guid.NewGuid().ToString();
+        // A tenant of its own (deleted or suspended), so no other test is shut out.
         var tenant = subjectType == "tenant" ? subject : "0b9f3c1e-0000-4000-8000-0000000000cc";
         var payload = JsonDocument.Parse(payloadJson).RootElement.EnumerateObject().ToDictionary(p => p.Name, p => Plain(p.Value));
         var jti = Guid.NewGuid().ToString();
@@ -114,7 +138,7 @@ public class BlueIdPackageContractTests(BlueIdApiFactory factory)
         var (_, revokedBefore) = factory.Recorded.All.Single(x => x.Event.Jti == jti);
         revokedBefore.Should().NotBeNull($"{type} is recorded before the handler");
         revokedBefore!.Reason.Should().Be(reason);
-        if (subjectType == "tenant")
+        if (type == "tenant.suspended")
             (await PostEventAsync(BlueId.SecurityEvent("tenant.resumed", "tenant", subject, 2, tenant: tenant))).StatusCode.Should().Be(HttpStatusCode.Accepted);
     }
 

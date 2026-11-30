@@ -16,11 +16,11 @@ using Microsoft.IdentityModel.Tokens;
 namespace BlueDrive.Api.Infrastructure;
 
 /// <summary>
-/// What BlueDrive does with BlueID security events (docs/chuyen-sang-blueid.md 3.4, contract 7). Relies only on what docs/11 of BlueID says
-/// the package does (revocations of user.disabled / user.deleted / user.sessions_revoked / user.credentials_changed (password) /
-/// tenant.suspended / tenant.resumed recorded before the handler; duplicates and old <c>bid_seq</c> dropped; an exception here → not
-/// marked, BlueID sends again) — each checked by <c>BlueIdPackageContractTests</c>. Everything else is done here. Idempotent and
-/// independent of order beyond the contract's per-subject order (7.3): the same event twice, or on two API nodes at once, ends the same.
+/// What BlueDrive does with BlueID security events (docs/chuyen-sang-blueid.md 3.4, contract 7). Relies only on the guarantees of BlueID
+/// docs/11 section 7 (package reference, 1.20): the listed events' revocations are recorded before the handler (tenant.deleted included);
+/// duplicates and older <c>Seq</c> of a subject are dropped; an exception here → 500, not marked, every handler runs again — each pinned
+/// by <c>BlueIdPackageContractTests</c>. Idempotent and independent of order beyond one subject's order: the same event twice, or on two
+/// API nodes at once, ends the same ("at least once", no distributed lock in the package).
 /// </summary>
 public sealed class BlueDriveEventHandler(BlueIdSettings settings, BlueIdUsers users, IBlueIdRevocations revocations, BlueIdLegalHolds holds,
     HubConnections hubs, ILogger<BlueDriveEventHandler> log) : IBlueIdEventHandler
@@ -60,9 +60,7 @@ public sealed class BlueDriveEventHandler(BlueIdSettings settings, BlueIdUsers u
                 await users.ApplyRolesAsync(p, Strings(e.Payload, "added"), Strings(e.Payload, "removed"), e.Toe, ct);
                 break;
             case "tenant.deleted":
-                // Contract 7.5: every token of the tenant is refused for good. docs/11 does not list tenant.deleted among the events the
-                // package records (R11): recorded here. Deleting the tenant's data comes with step B8.
-                await revocations.SuspendTenantAsync(e.TenantId, e.Toe, ct);
+                // Every token of the tenant is refused for good (recorded by the package, docs/11 7). Deleting its data comes with step B8.
                 log.LogCritical("BlueID báo tenant {Tid} đã bị xoá: mọi đăng nhập của tenant bị từ chối", e.TenantId);
                 break;
         }
@@ -80,7 +78,7 @@ public sealed class BlueDriveEventHandler(BlueIdSettings settings, BlueIdUsers u
 }
 
 /// <summary>Tells BlueID to keep the minimal record of a person under a BlueDrive legal hold (<c>PUT /internal/v1/users/{sub}/legal-hold</c>).</summary>
-public sealed class BlueIdLegalHolds(IAppDbContext db, BlueIdAppTokens tokens, BlueIdBackchannel backchannel, BlueIdSettings settings, TimeProvider clock)
+public sealed class BlueIdLegalHolds(IAppDbContext db, BlueIdTokenClient tokens, IHttpClientFactory http, BlueIdSettings settings, TimeProvider clock)
 {
     /// <summary>A BlueDrive hold has no end date; BlueID wants one: a year, renewed whenever the person's deletion comes up again.</summary>
     public static readonly TimeSpan HoldFor = TimeSpan.FromDays(365);
@@ -89,8 +87,9 @@ public sealed class BlueIdLegalHolds(IAppDbContext db, BlueIdAppTokens tokens, B
     {
         if (!await db.LegalHolds.AsNoTracking().AnyAsync(h => h.ScopeKind == HoldScope.User && h.ScopeId == sub && h.ReleasedAt == null, ct)) return;
         var issuer = settings.Issuer.EndsWith('/') ? settings.Issuer : settings.Issuer + "/";
-        var token = await tokens.GetAsync("internal.users.legal_hold", ct);
-        using var client = new HttpClient(backchannel.Handler, disposeHandler: false);
+        // The package's app token client and HttpClient (docs/11 7 "BlueIdTokenClient và metadata").
+        var token = await tokens.GetAsync(issuer + "directory", "internal.users.legal_hold", ct);
+        using var client = http.CreateClient(BlueIdDefaults.HttpClient);
         using var req = new HttpRequestMessage(HttpMethod.Put, $"{issuer}internal/v1/users/{sub}/legal-hold")
         {
             Content = JsonContent.Create(new { until = clock.GetUtcNow().Add(HoldFor).UtcDateTime.ToString("yyyy-MM-dd'T'HH:mm:ss'Z'") }),
@@ -156,49 +155,6 @@ public sealed class HubRevocationSweeper(HubConnections hubs, IBlueIdRevocations
             {
                 log.LogWarning(e, "Không kiểm được thu hồi của các kết nối realtime");
             }
-        }
-    }
-}
-
-/// <summary>
-/// Client credentials tokens of BlueDrive's confidential app for BlueID's own APIs (contract 10: <c>private_key_jwt</c>,
-/// <c>resource = {issuer}/directory</c>). Written here from the contract: docs/11 does not describe a token client in the package (R12).
-/// </summary>
-public sealed class BlueIdAppTokens(BlueIdSettings settings, BlueIdClientKey key, BlueIdBackchannel backchannel, IOptionsMonitor<OpenIdConnectOptions> oidc,
-    TimeProvider clock)
-{
-    private readonly SemaphoreSlim _lock = new(1, 1);
-    private readonly Dictionary<string, (string Token, DateTimeOffset Until)> _cache = new(StringComparer.Ordinal);
-
-    public async Task<string> GetAsync(string scope, CancellationToken ct)
-    {
-        await _lock.WaitAsync(ct);
-        try
-        {
-            if (_cache.TryGetValue(scope, out var hit) && hit.Until > clock.GetUtcNow()) return hit.Token;
-            var metadata = await oidc.Get(BlueIdSetup.OidcScheme).ConfigurationManager!.GetConfigurationAsync(ct);
-            var issuer = metadata.Issuer.EndsWith('/') ? metadata.Issuer : metadata.Issuer + "/";
-            using var client = new HttpClient(backchannel.Handler, disposeHandler: false);
-            using var res = await client.PostAsync(metadata.TokenEndpoint, new FormUrlEncodedContent(new Dictionary<string, string>
-            {
-                ["grant_type"] = "client_credentials",
-                ["client_id"] = settings.ClientId,
-                ["client_assertion_type"] = "urn:ietf:params:oauth:client-assertion-type:jwt-bearer",
-                ["client_assertion"] = key.Assertion(settings.ClientId, metadata.Issuer),
-                ["resource"] = issuer + "directory",
-                ["scope"] = scope,
-            }), ct);
-            var body = await res.Content.ReadAsStringAsync(ct);
-            if (!res.IsSuccessStatusCode) throw new InvalidOperationException($"BlueID từ chối cấp thẻ ứng dụng ({scope}): {(int)res.StatusCode} {body}");
-            using var doc = JsonDocument.Parse(body);
-            var token = doc.RootElement.GetProperty("access_token").GetString()!;
-            var lifetime = doc.RootElement.TryGetProperty("expires_in", out var e) && e.TryGetInt32(out var s) ? s : 300;
-            _cache[scope] = (token, clock.GetUtcNow().AddSeconds(Math.Max(0, lifetime - 60)));
-            return token;
-        }
-        finally
-        {
-            _lock.Release();
         }
     }
 }
