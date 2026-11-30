@@ -231,7 +231,11 @@ public sealed class RestoreRunner(IOptions<BackupOptions> backupOptions, IOption
         logger.LogInformation("Checksum hợp lệ. Phục hồi CSDL từ {Dir}", Path.GetFileName(target));
         await pgTools.RestoreAsync(Path.Combine(target, "db.dump"), ct);
         // pg_restore recreates the extensions (ltree, unaccent…) with new type ids: connections and Npgsql's type cache must forget the old ones.
+        // ClearAllPools only reaches pools of connection strings; the data sources (the shared one and EF's) are cleared by name: no
+        // connection opened against the old schema is handed out again.
         Npgsql.NpgsqlConnection.ClearAllPools();
+        dataSource.Clear();
+        efDataSource.Value.Clear();
         // Each data source has its own type cache (the EF context has its own pool, EfDataSource).
         await using (var connection = await dataSource.OpenConnectionAsync(ct)) await connection.ReloadTypesAsync(ct);
         await using (var connection = await efDataSource.Value.OpenConnectionAsync(ct)) await connection.ReloadTypesAsync(ct);
