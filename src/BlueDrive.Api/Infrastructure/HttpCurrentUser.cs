@@ -17,3 +17,19 @@ public sealed class HttpCurrentUser(IHttpContextAccessor accessor) : ICurrentUse
     public bool IsAuthenticated => Principal?.Identity?.IsAuthenticated == true && UserId.HasValue;
     public Guid RequireUserId() => UserId ?? throw new UnauthorizedException();
 }
+
+/// <summary>
+/// The tenant of an API request (docs/chuyen-sang-blueid.md 3.7): with BlueID, the <c>tid</c> of the signed-in token or BFF session (the
+/// BlueID gate has already refused tenants this installation does not serve); with the built-in sign-in, the one default tenant.
+/// </summary>
+public sealed class HttpTenantContext(IHttpContextAccessor accessor, IConfiguration config) : ITenantContext
+{
+    private readonly bool _blueId = BlueIdSetup.Enabled(config);
+
+    private Guid? Current => !_blueId ? Tenancy.DefaultTenantId
+        : accessor.HttpContext?.User is { Identity.IsAuthenticated: true } user ? Tenancy.FromBlueId(user.FindFirstValue("tid")) : null;
+
+    public bool HasTenant => Current.HasValue;
+
+    public Guid TenantId => Current ?? throw new MissingTenantException();
+}

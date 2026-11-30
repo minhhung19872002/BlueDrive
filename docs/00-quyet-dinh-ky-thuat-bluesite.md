@@ -527,3 +527,20 @@ Không dùng gói trả phí/"Pro" nào của TipTap.
 - **Lỗi từ B1 sửa cùng bước này**: lớp cơ sở API công khai khai `AuthenticationSchemes = "Bearer,BlueSiteApp"`, nhưng ở chế độ BlueID không có
   scheme `Bearer` → thêm scheme chính sách `Bearer` chuyển sang scheme BlueID (cùng bộ xử lý, cùng kết quả đệm trong yêu cầu nên claim cổng thêm
   vẫn còn). Thẻ `bsa_`/`bsw_` vẫn chạy (phép thử `BlueSite_personal_tokens_keep_working_when_people_sign_in_through_BlueID`).
+
+## 31. B7a — nền tenant (2026-12-01)
+
+- **Chia B7 thành phần nhỏ** (a nền tenant, b cột + bộ lọc, c SQL viết tay + quét, d kho tệp + khoá, e SignalR/Hangfire/cài đặt/hạn mức + đo):
+  mỗi phần có phép thử riêng và để toàn bộ phép thử hiện có xanh, thay vì một thay đổi đụng 111 bảng một lần.
+- **Bảng nền tảng `tenants`**: id chính là `tid` của BlueID (không đặt id riêng rồi ánh xạ). Đăng nhập sẵn có dùng một tenant cố định
+  `00000000-0000-7000-8000-0000000000d1`, seed lúc khởi động, sở hữu mọi dòng có từ trước khi có tenant (B7b gán mặc định cột cho chúng).
+- **`ITenantStore` là nơi duy nhất biết tenant ở đâu** (mục 3.8 kế hoạch): chuỗi kết nối (null = CSDL dùng chung), tiền tố kho tệp, khoá dữ
+  liệu bọc. Tenant mặc định có tiền tố rỗng để tệp đã lưu không phải chuyển; tenant khác `t/<tid không gạch>/`. Đọc qua `NpgsqlDataSource`
+  có đệm 30 giây (vị trí: 5 phút); tạo bằng `INSERT … ON CONFLICT DO NOTHING` nên hai nút gặp tenant mới cùng lúc vẫn ra một dòng.
+- **`ITenantContext`**: BlueID — chỉ lấy từ `tid` của thẻ/phiên đã xác thực (cổng đã từ chối tenant không phục vụ); không bao giờ từ cấu hình
+  hay tham số yêu cầu. Yêu cầu chưa đăng nhập không có tenant: hỏi thì ném `MissingTenantException`, không bao giờ hiểu là "mọi tenant".
+  Worker: `SystemTenantContext` — chế độ BlueID thì việc nền phải đặt tenant trước khi chạy.
+- **Trạng thái tenant theo sự kiện**: `tenant.suspended`/`tenant.resumed` đổi trạng thái (gói vẫn tự từ chối thẻ, docs/11 7), `tenant.deleted`
+  đặt "đã xoá" và không quay lại. Tình trạng tenant trả cho BlueID (hợp đồng 7.7): "đã cấp" = có dòng và chưa xoá.
+- Phép thử dùng chung một bộ đếm `bid_seq` cho chủ thể tenant (`BlueIdEventTests.NextTenantSeq`): một seq lớn hơn ở lớp khác làm sự kiện
+  tenant của lớp này bị coi là cũ (hợp đồng 7.1) — lỗi gặp khi viết `BlueIdTenantTests`.

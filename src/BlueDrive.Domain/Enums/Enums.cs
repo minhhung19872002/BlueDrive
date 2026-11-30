@@ -76,3 +76,6 @@ public enum RetentionExpiry { None, Review, Delete }
 
 /// <summary>Spec 7.3: what a legal hold covers.</summary>
 public enum HoldScope { Workspace, Folder, User }
+
+/// <summary>A tenant (BlueID tid): suspended by tenant.suspended, deleted by tenant.deleted (docs/chuyen-sang-blueid.md 3.7).</summary>
+public enum TenantStatus { Active, Suspended, Deleted }

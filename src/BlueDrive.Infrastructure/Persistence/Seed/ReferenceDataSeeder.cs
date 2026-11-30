@@ -19,6 +19,7 @@ public sealed class ReferenceDataSeeder(
 
     public async Task SeedAsync(CancellationToken ct = default)
     {
+        await SeedDefaultTenantAsync(ct);
         await SeedPermissionsAsync(ct);
         await SeedRolesAsync(ct);
         await SeedPermissionLevelNamesAsync(ct);
@@ -28,6 +29,14 @@ public sealed class ReferenceDataSeeder(
         await SeedAdminAsync(root, ct);
         await SeedChangeLogAsync(ct);
         permissionService.Invalidate();
+    }
+
+    /// <summary>The tenant of the built-in sign-in, which also owns every row stored before tenants existed (docs/chuyen-sang-blueid.md 3.7).</summary>
+    private async Task SeedDefaultTenantAsync(CancellationToken ct)
+    {
+        if (await db.Tenants.AnyAsync(t => t.Id == Tenancy.DefaultTenantId, ct)) return;
+        db.Tenants.Add(new Tenant { Id = Tenancy.DefaultTenantId, Name = "", Status = TenantStatus.Active, StoragePrefix = "", CreatedAt = DateTime.UtcNow });
+        await db.SaveChangesAsync(ct);
     }
 
     /// <summary>Permission codes created by this start (a new release): system roles get them when their defaults have them.</summary>

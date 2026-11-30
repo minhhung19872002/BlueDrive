@@ -16,6 +16,7 @@ public static class ApiSetup
     {
         services.AddHttpContextAccessor();
         services.AddScoped<ICurrentUser, HttpCurrentUser>();
+        services.AddScoped<ITenantContext, HttpTenantContext>();
         services.AddControllers(o => o.ModelBinderProviders.Insert(0, new SnakeCaseEnumBinderProvider()))
             .AddJsonOptions(o =>
             {

@@ -247,7 +247,8 @@ public class BlueIdEventTests(BlueIdApiFactory factory)
     private static long _tenantSeq = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
 
     /// <summary>The tenant is one subject for bid_seq across tests: always a higher number.</summary>
-    private static long NextTenantSeq() => Interlocked.Increment(ref _tenantSeq);
+    /// <summary>The one bid_seq counter of the tenant subject for every test class (a larger seq elsewhere would make these events "old").</summary>
+    internal static long NextTenantSeq() => Interlocked.Increment(ref _tenantSeq);
 
     private async Task<HttpResponseMessage> PostEventAsync(string set)
     {

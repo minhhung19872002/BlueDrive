@@ -54,6 +54,7 @@ public interface IAppDbContext
     DbSet<GroupNesting> GroupNestings { get; }
     DbSet<GroupRole> GroupRoles { get; }
     DbSet<BlueIdDeltaToken> BlueIdDeltaTokens { get; }
+    DbSet<Tenant> Tenants { get; }
     DbSet<SpaceGroup> SpaceGroups { get; }
     DbSet<SpaceGroupMember> SpaceGroupMembers { get; }
     DbSet<PermissionLevel> PermissionLevels { get; }
@@ -137,6 +138,55 @@ public interface ICurrentUser
     string? UserAgent { get; }
     bool IsAuthenticated { get; }
     Guid RequireUserId();
+}
+
+/// <summary>
+/// The tenant of the current request or job (docs/chuyen-sang-blueid.md 3.7, step B7). With BlueID it comes only from the <c>tid</c> of the
+/// token or BFF session — never from configuration or a request parameter; with the built-in sign-in there is one tenant,
+/// <see cref="Tenancy.DefaultTenantId"/>. A request without a tenant (anonymous) has none: asking for it throws, it never means "every tenant".
+/// </summary>
+public interface ITenantContext
+{
+    bool HasTenant { get; }
+
+    /// <summary>The tenant; throws when there is none.</summary>
+    Guid TenantId { get; }
+}
+
+public static class Tenancy
+{
+    /// <summary>The only tenant of an installation with the built-in sign-in (and of the data that existed before BlueID).</summary>
+    public static readonly Guid DefaultTenantId = new("00000000-0000-7000-8000-0000000000d1");
+
+    /// <summary>A BlueID tenant id (<c>tid</c>, a GUID string) as the tenant id of BlueDrive.</summary>
+    public static Guid? FromBlueId(string? tid) => Guid.TryParse(tid, out var id) && id != Guid.Empty ? id : null;
+}
+
+public sealed class MissingTenantException() : InvalidOperationException("Yêu cầu không gắn với tổ chức nào (thiếu tenant).");
+
+public sealed record TenantInfo(Guid Id, string Name, TenantStatus Status, DateTime CreatedAt);
+
+/// <summary>Where a tenant's data lives (docs/chuyen-sang-blueid.md 3.8). Today every tenant shares the database and the file store.</summary>
+/// <param name="ConnectionString">Null: the shared database.</param>
+/// <param name="StoragePrefix">Prefix of the tenant's objects in the file store ("" for the default tenant: files stored before tenants).</param>
+/// <param name="WrappedDataKey">The tenant's data key wrapped by the master key (step B7d); null until then.</param>
+public sealed record TenantPlacement(string? ConnectionString, string StoragePrefix, byte[]? WrappedDataKey);
+
+/// <summary>
+/// The one place that knows where a tenant is kept (docs/chuyen-sang-blueid.md 3.8): business code never reads connection strings or store
+/// paths itself, so a large tenant can later move to its own database or bucket without changing it.
+/// </summary>
+public interface ITenantStore
+{
+    ValueTask<TenantInfo?> FindAsync(Guid tenantId, CancellationToken ct);
+
+    /// <summary>The tenant row, created the first time the tenant is met (lazy provisioning, idempotent across API nodes).</summary>
+    ValueTask<TenantInfo> EnsureAsync(Guid tenantId, string? name, CancellationToken ct);
+
+    ValueTask<TenantPlacement> PlacementAsync(Guid tenantId, CancellationToken ct);
+
+    /// <summary>tenant.suspended / tenant.resumed / tenant.deleted (contract 7.2): the tenant's state here follows BlueID's.</summary>
+    Task SetStatusAsync(Guid tenantId, TenantStatus status, CancellationToken ct);
 }
 
 public interface IAuditLogger
