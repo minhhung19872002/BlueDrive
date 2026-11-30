@@ -166,6 +166,12 @@ public static class Tenancy
     /// <remarks>The id the permission model already gave its single tenant (<see cref="Domain.Common.StableGuid.Tenant"/>).</remarks>
     public static readonly Guid DefaultTenantId = Domain.Common.StableGuid.Tenant;
 
+    /// <summary>
+    /// Name of EF's tenant query filter. Lifted only where a lookup must cross tenants on purpose — a global code (token hash) that tells
+    /// which tenant the request is for, or a platform task — and the tenant of what is found is then checked or carried.
+    /// </summary>
+    public const string QueryFilter = "tenant";
+
     /// <summary>A BlueID tenant id (<c>tid</c>, a GUID string) as the tenant id of BlueDrive.</summary>
     public static Guid? FromBlueId(string? tid) => Guid.TryParse(tid, out var id) && id != Guid.Empty ? id : null;
 }

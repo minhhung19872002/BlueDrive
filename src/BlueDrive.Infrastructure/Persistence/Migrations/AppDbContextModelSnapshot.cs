@@ -3864,8 +3864,11 @@ namespace BlueDrive.Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("BlueDrive.Domain.Entities.PermissionLevel", b =>
                 {
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
                     b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
@@ -3902,11 +3905,7 @@ namespace BlueDrive.Infrastructure.Persistence.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("sort_order");
 
-                    b.Property<Guid>("TenantId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("tenant_id");
-
-                    b.HasKey("Id")
+                    b.HasKey("TenantId", "Id")
                         .HasName("pk_permission_levels");
 
                     b.HasIndex("TenantId", "Code")
@@ -3951,8 +3950,11 @@ namespace BlueDrive.Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("BlueDrive.Domain.Entities.Principal", b =>
                 {
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
                     b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
@@ -3972,12 +3974,11 @@ namespace BlueDrive.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("ref_id");
 
-                    b.Property<Guid>("TenantId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("tenant_id");
-
-                    b.HasKey("Id")
+                    b.HasKey("TenantId", "Id")
                         .HasName("pk_principals");
+
+                    b.HasIndex("Id")
+                        .HasDatabaseName("ix_principals_id");
 
                     b.HasIndex("Kind", "RefId")
                         .HasDatabaseName("ix_principals_kind_ref_id");

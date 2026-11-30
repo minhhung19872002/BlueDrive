@@ -27,7 +27,8 @@ public sealed class AppTokenAuthenticationHandler(IOptionsMonitor<Authentication
         var token = header["Bearer ".Length..].Trim();
         var app = await validator.ValidateAsync(token, Context.RequestAborted);
         if (app is null) return AuthenticateResult.Fail("Thẻ không hợp lệ, đã thu hồi hoặc hết hạn.");
-        var claims = new List<Claim> { new("sub", app.UserId.ToString()), new(KindClaim, app.Kind), new(TokenClaim, app.TokenId.ToString()) };
+        // tid: the token's tenant, which the rest of the request runs in (HttpTenantContext reads it, step B8a).
+        var claims = new List<Claim> { new("sub", app.UserId.ToString()), new("tid", app.TenantId.ToString()), new(KindClaim, app.Kind), new(TokenClaim, app.TokenId.ToString()) };
         claims.AddRange(app.Scopes.Select(s => new Claim(ScopeClaim, s)));
         claims.AddRange(app.SiteIds.Select(s => new Claim(SiteClaim, s.ToString())));
         return AuthenticateResult.Success(new AuthenticationTicket(new ClaimsPrincipal(new ClaimsIdentity(claims, SchemeName)), SchemeName));

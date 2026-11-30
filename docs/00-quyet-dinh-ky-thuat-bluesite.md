@@ -680,3 +680,22 @@ Không dùng gói trả phí/"Pro" nào của TipTap.
 - **Chưa làm**: lượt 5.000.000 đối tượng / 500 tài khoản riêng của `docs/bluesite-ke-hoach-phat-hanh.md` — cần dừng các stack khác và
   dành ~10 GB cho PostgreSQL như lượt 30/11; máy dev lúc này không đủ điều kiện (ổ C gần đầy, nhiều stack chạy). Chạy lại khi có máy riêng
   8 nhân/16 GB như kế hoạch phát hành đã ghi.
+
+## 38. B8a — id cố định theo tenant, thẻ ứng dụng mang tenant (2026-12-01)
+
+- **B8 cũng chia nhỏ**: a id cố định + thẻ mang tenant; b khởi tạo tenant (dữ liệu tham chiếu, cây quyền); c cổng nhận mọi tenant có giấy
+  phép, yêu cầu chưa đăng nhập lấy tenant từ đối tượng, sự kiện/danh bạ/việc định kỳ theo từng tenant; d vòng đời (tạm ngừng, xoá dữ
+  liệu + tiền tố + khoá); e quản trị nền tảng/tenant; f phép thử truy cập chéo đầy đủ.
+- **Id cố định dùng chung**: mức quyền hệ thống (`SystemLevels`, mã tham chiếu như hằng số ở 19 chỗ) và nút "Mọi người"
+  (`StableGuid.Everyone`). Hai cách: (1) id riêng mỗi tenant (`StableGuid.From(tenant, …)`), phải sửa mọi chỗ dùng và mọi dữ liệu;
+  (2) **khoá chính `(tenant_id, id)`** — cùng id hằng tồn tại một lần trong mỗi tenant. Chọn (2): không bảng nào có khoá ngoại trỏ vào
+  `permission_levels`/`principals` (đã rà), mọi truy vấn EF đã lọc tenant, SQL viết tay đã nối `l.tenant_id = e.tenant_id` (B7c); mã và dữ
+  liệu hiện có giữ nguyên. Thêm chỉ mục `principals(id)` cho tra theo id.
+- Mẫu/chủ đề site: dòng có sẵn (id cố định) có `tenant_id` NULL và dùng chung; dòng do tenant tạo mang id v7 ngẫu nhiên — không đụng nhau,
+  không cần đổi.
+- **Thẻ `bsw_` (phần web)**: nội dung có thêm tenant `T`; khoá ký dẫn từ tenant (`DeriveToken("bluesite-…", tenant)`, tenant mặc định
+  ra đúng khoá cũ vì trước đây dẫn từ `StableGuid.Tenant`). Kiểm: đọc `T` trước, rồi xác minh chữ ký bằng khoá của `T` — sửa `T` trong thẻ
+  làm hỏng chữ ký (phép thử). Địa chỉ khung phần web ký bằng khoá của tenant yêu cầu.
+- **Thẻ `bsa_` (cá nhân)**: tra theo mã băm — mã duy nhất toàn hệ thống — trên mọi tenant (bỏ bộ lọc tenant có chủ đích,
+  `Tenancy.QueryFilter`), rồi kiểm người dùng trong **đúng tenant của thẻ**. Bộ xác thực `BlueSiteApp` gắn claim `tid` = tenant của thẻ, nên
+  phần còn lại của yêu cầu (`HttpTenantContext`) chạy trong tenant đó dù thẻ không đến từ BlueID.

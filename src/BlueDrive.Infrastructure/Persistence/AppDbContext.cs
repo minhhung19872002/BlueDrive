@@ -479,7 +479,15 @@ public partial class AppDbContext : DbContext, IAppDbContext, IDataProtectionKey
             e.HasIndex(x => x.SpaceId);
             e.HasIndex(x => x.PersonalDriveId);
         });
-        b.Entity<Principal>(e => { e.HasIndex(x => new { x.Kind, x.RefId }); e.Property(x => x.DisplayName).HasMaxLength(255); });
+        b.Entity<Principal>(e =>
+        {
+            // Step B8a: "Everyone" (StableGuid.Everyone) is the same id in every tenant, so the key is (tenant, id).
+            e.Property<Guid>("TenantId");
+            e.HasKey("TenantId", nameof(Principal.Id));
+            e.HasIndex(x => x.Id);
+            e.HasIndex(x => new { x.Kind, x.RefId });
+            e.Property(x => x.DisplayName).HasMaxLength(255);
+        });
         b.Entity<PrincipalMembership>(e => { e.HasKey(x => new { x.UserId, x.PrincipalId }); e.HasIndex(x => x.PrincipalId); });
         b.Entity<MembershipVersion>().HasKey(x => x.UserId);
         b.Entity<GroupNesting>(e => { e.HasKey(x => new { x.ParentGroupId, x.ChildGroupId }); e.HasIndex(x => x.ChildGroupId); });
@@ -487,6 +495,9 @@ public partial class AppDbContext : DbContext, IAppDbContext, IDataProtectionKey
         b.Entity<SpaceGroupMember>(e => { e.HasKey(x => new { x.SpaceGroupId, x.PrincipalId }); e.HasIndex(x => x.PrincipalId); });
         b.Entity<PermissionLevel>(e =>
         {
+            // Step B8a: the built-in levels (SystemLevels) keep their ids in every tenant, so the key is (tenant, id).
+            e.Property<Guid>("TenantId");
+            e.HasKey("TenantId", nameof(PermissionLevel.Id));
             e.HasIndex(x => x.Code).IsUnique();
             e.Property(x => x.Code).HasMaxLength(64);
             e.Property(x => x.Name).HasMaxLength(255);

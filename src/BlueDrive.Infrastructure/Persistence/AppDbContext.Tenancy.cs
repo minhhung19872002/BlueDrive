@@ -12,7 +12,7 @@ namespace BlueDrive.Infrastructure.Persistence;
 public partial class AppDbContext
 {
     /// <summary>Name of the tenant query filter (EF Core named filters: other filters stay independent of it).</summary>
-    public const string TenantFilter = "tenant";
+    public const string TenantFilter = Tenancy.QueryFilter;
 
     /// <summary>
     /// Platform tables (docs/00 section 32): the tenants themselves, what BlueID sends (revocations, events seen, delta tokens), the data

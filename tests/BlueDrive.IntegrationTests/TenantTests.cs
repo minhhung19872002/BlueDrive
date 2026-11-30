@@ -228,6 +228,39 @@ public class TenantTests(ApiFactory factory)
         }
     }
 
+    /// <summary>Step B8a: the built-in permission levels and "Everyone" keep their fixed ids in every tenant.</summary>
+    [Fact]
+    public async Task Fixed_ids_of_the_permission_model_exist_once_per_tenant()
+    {
+        await using var scope = factory.Services.CreateAsyncScope();
+        var options = scope.ServiceProvider.GetRequiredService<Microsoft.EntityFrameworkCore.DbContextOptions<AppDbContext>>();
+        await using var other = new AppDbContext(options, new FixedTenant(Guid.NewGuid()));
+        var viewer = Domain.Permissions.SystemLevels.All.Single(l => l.Id == Domain.Permissions.SystemLevels.Viewer);
+        other.PermissionLevels.Add(new Domain.Entities.PermissionLevel { Id = viewer.Id, Code = viewer.Code, Name = viewer.Name, Permissions = viewer.Permissions, IsSystem = true });
+        other.Principals.Add(new Domain.Entities.Principal { Id = Domain.Common.StableGuid.Everyone, Kind = PrincipalKind.Everyone, DisplayName = "Mọi người" });
+        await other.SaveChangesAsync();
+        (await other.PermissionLevels.CountAsync(l => l.Id == viewer.Id)).Should().Be(1);
+        // The default tenant still has its own row under the same id.
+        (await scope.ServiceProvider.GetRequiredService<AppDbContext>().PermissionLevels.CountAsync(l => l.Id == viewer.Id)).Should().Be(1);
+    }
+
+    /// <summary>Step B8a: a web part token (bsw_) names its tenant and is signed with that tenant's key.</summary>
+    [Fact]
+    public void Web_part_tokens_carry_their_tenant_and_another_tenant_cannot_be_written_in()
+    {
+        using var scope = factory.Services.CreateScope();
+        var sp = scope.ServiceProvider;
+        var (a, b) = (Guid.NewGuid(), Guid.NewGuid());
+        Application.Features.Extensibility.WebPartTokens Of(Guid t) => new(sp.GetRequiredService<Application.Security.ITokenService>(), TimeProvider.System, new FixedTenant(t));
+        var (token, _) = Of(a).Issue(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), null, ["sites.read"]);
+        Of(b).Verify(token)!.Value.TenantId.Should().Be(a, "the tenant comes from the token, whoever checks it");
+        // Rewriting the tenant inside the token breaks its signature.
+        var body = token[4..token.IndexOf('.')];
+        var json = System.Text.Encoding.UTF8.GetString(Convert.FromBase64String(body.Replace('-', '+').Replace('_', '/').PadRight(body.Length + (4 - body.Length % 4) % 4, '=')));
+        var forged = Convert.ToBase64String(System.Text.Encoding.UTF8.GetBytes(json.Replace(a.ToString(), b.ToString()))).TrimEnd('=').Replace('+', '-').Replace('/', '_');
+        Of(a).Verify("bsw_" + forged + token[token.IndexOf('.')..]).Should().BeNull();
+    }
+
     private sealed class NoTenant : ITenantContext
     {
         public bool HasTenant => false;

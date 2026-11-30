@@ -27,7 +27,8 @@ public static class AppScopes
 }
 
 /// <summary>Who an API call acts for: a person's personal token, or a web part token bound to one site.</summary>
-public sealed record AppPrincipal(Guid UserId, string Kind, Guid TokenId, IReadOnlyList<string> Scopes, IReadOnlyList<Guid> SiteIds);
+/// <param name="TenantId">The tenant the token belongs to (step B8a): the request runs in it.</param>
+public sealed record AppPrincipal(Guid UserId, string Kind, Guid TokenId, IReadOnlyList<string> Scopes, IReadOnlyList<Guid> SiteIds, Guid TenantId);
 
 public interface IAppTokenValidator
 {
@@ -46,11 +47,12 @@ public interface IWebhookQueue
 }
 
 /// <summary>Signed self-contained tokens: web part API tokens (<c>bsw_</c>) and web part frame addresses.</summary>
-public sealed class WebPartTokens(ITokenService tokens, TimeProvider clock)
+public sealed class WebPartTokens(ITokenService tokens, TimeProvider clock, ITenantContext tenant)
 {
     public static readonly TimeSpan Lifetime = TimeSpan.FromMinutes(10);
 
-    private byte[] Key(string purpose) => Encoding.UTF8.GetBytes(tokens.DeriveToken("bluesite-" + purpose, StableGuid.Tenant));
+    /// <summary>Keys are the tenant's own (step B8a): a token signed for one tenant is worthless in another.</summary>
+    private byte[] Key(string purpose, Guid tenantId) => Encoding.UTF8.GetBytes(tokens.DeriveToken("bluesite-" + purpose, tenantId));
 
     private static string B64(byte[] b) => Convert.ToBase64String(b).TrimEnd('=').Replace('+', '-').Replace('/', '_');
 
@@ -60,28 +62,31 @@ public sealed class WebPartTokens(ITokenService tokens, TimeProvider clock)
         return Convert.FromBase64String(p.PadRight(p.Length + (4 - p.Length % 4) % 4, '='));
     }
 
-    private sealed record Payload(Guid U, Guid W, Guid S, Guid? P, string[] Sc, long E);
+    /// <summary>T: the tenant (step B8a) — read before the signature is checked, then the signature is checked with that tenant's key.</summary>
+    private sealed record Payload(Guid U, Guid W, Guid S, Guid? P, string[] Sc, long E, Guid T);
 
     public (string Token, DateTime ExpiresAt) Issue(Guid userId, Guid webPartId, Guid siteId, Guid? pageId, IReadOnlyList<string> scopes)
     {
         var exp = clock.GetUtcNow().Add(Lifetime);
-        var body = B64(JsonSerializer.SerializeToUtf8Bytes(new Payload(userId, webPartId, siteId, pageId, [.. scopes], exp.ToUnixTimeSeconds())));
-        var sig = B64(HMACSHA256.HashData(Key("webpart-token"), Encoding.ASCII.GetBytes(body)));
+        var tenantId = tenant.TenantId;
+        var body = B64(JsonSerializer.SerializeToUtf8Bytes(new Payload(userId, webPartId, siteId, pageId, [.. scopes], exp.ToUnixTimeSeconds(), tenantId)));
+        var sig = B64(HMACSHA256.HashData(Key("webpart-token", tenantId), Encoding.ASCII.GetBytes(body)));
         return ($"bsw_{body}.{sig}", exp.UtcDateTime);
     }
 
-    public (Guid UserId, Guid WebPartId, Guid SiteId, string[] Scopes)? Verify(string token)
+    public (Guid UserId, Guid WebPartId, Guid SiteId, string[] Scopes, Guid TenantId)? Verify(string token)
     {
         if (!token.StartsWith("bsw_", StringComparison.Ordinal)) return null;
         var parts = token[4..].Split('.');
         if (parts.Length != 2) return null;
         try
         {
-            var expected = HMACSHA256.HashData(Key("webpart-token"), Encoding.ASCII.GetBytes(parts[0]));
-            if (!CryptographicOperations.FixedTimeEquals(expected, Unb64(parts[1]))) return null;
             var p = JsonSerializer.Deserialize<Payload>(Unb64(parts[0]));
-            if (p is null || DateTimeOffset.FromUnixTimeSeconds(p.E) < clock.GetUtcNow()) return null;
-            return (p.U, p.W, p.S, p.Sc);
+            if (p is null || p.T == Guid.Empty) return null;
+            var expected = HMACSHA256.HashData(Key("webpart-token", p.T), Encoding.ASCII.GetBytes(parts[0]));
+            if (!CryptographicOperations.FixedTimeEquals(expected, Unb64(parts[1]))) return null;
+            if (DateTimeOffset.FromUnixTimeSeconds(p.E) < clock.GetUtcNow()) return null;
+            return (p.U, p.W, p.S, p.Sc, p.T);
         }
         catch (Exception e) when (e is FormatException or JsonException)
         {
@@ -96,7 +101,7 @@ public sealed class WebPartTokens(ITokenService tokens, TimeProvider clock)
         return $"/api/v1/webparts/{webPartId}/frame?exp={exp}&sig={FrameSig(webPartId, exp)}";
     }
 
-    private string FrameSig(Guid id, long exp) => B64(HMACSHA256.HashData(Key("webpart-frame"), Encoding.ASCII.GetBytes($"{id:N}:{exp}")));
+    private string FrameSig(Guid id, long exp) => B64(HMACSHA256.HashData(Key("webpart-frame", tenant.TenantId), Encoding.ASCII.GetBytes($"{id:N}:{exp}")));
 
     public bool VerifyFrame(Guid id, long exp, string sig) =>
         DateTimeOffset.FromUnixTimeSeconds(exp) > clock.GetUtcNow() && CryptographicOperations.FixedTimeEquals(Encoding.ASCII.GetBytes(FrameSig(id, exp)), Encoding.ASCII.GetBytes(sig ?? ""));
@@ -113,22 +118,29 @@ public sealed class AppTokenValidator(IAppDbContext db, ITokenService tokens, We
         if (token.StartsWith("bsw_", StringComparison.Ordinal))
         {
             if (webParts.Verify(token) is not { } w) return null;
+            // Runs before the request knows its tenant (the token tells it): every lookup names the token's tenant itself.
             // A disabled package stops working at once, whatever tokens are still out.
-            if (!await db.CustomWebParts.AnyAsync(p => p.Id == w.WebPartId && p.Status == CustomWebPartStatus.Approved && p.DeletedAt == null, ct)) return null;
-            if (!await db.Users.AnyAsync(u => u.Id == w.UserId && u.IsActive, ct)) return null;
-            return new AppPrincipal(w.UserId, "webpart", w.WebPartId, w.Scopes, [w.SiteId]);
+            if (!await db.CustomWebParts.IgnoreQueryFilters([Tenancy.QueryFilter])
+                    .AnyAsync(p => p.Id == w.WebPartId && p.TenantId == w.TenantId && p.Status == CustomWebPartStatus.Approved && p.DeletedAt == null, ct)) return null;
+            if (!await ActiveUserAsync(w.UserId, w.TenantId, ct)) return null;
+            return new AppPrincipal(w.UserId, "webpart", w.WebPartId, w.Scopes, [w.SiteId], w.TenantId);
         }
         if (!token.StartsWith("bsa_", StringComparison.Ordinal)) return null;
         var hash = tokens.HashToken(token);
-        var row = await db.AppTokens.FirstOrDefaultAsync(t => t.TokenHash == hash && t.RevokedAt == null && t.DeletedAt == null && t.ExpiresAt > now, ct);
-        if (row is null || !await db.Users.AnyAsync(u => u.Id == row.UserId && u.IsActive, ct)) return null;
+        // A token hash is unique across tenants (docs/00 section 32): found in any tenant, the request then runs in that one.
+        var row = await db.AppTokens.IgnoreQueryFilters([Tenancy.QueryFilter])
+            .FirstOrDefaultAsync(t => t.TokenHash == hash && t.RevokedAt == null && t.DeletedAt == null && t.ExpiresAt > now, ct);
+        if (row is null || !await ActiveUserAsync(row.UserId, row.TenantId, ct)) return null;
         if (row.LastUsedAt is null || row.LastUsedAt < now.AddMinutes(-5))
         {
             row.LastUsedAt = now;
             await db.SaveChangesAsync(ct);
         }
-        return new AppPrincipal(row.UserId, "personal", row.Id, row.Scopes, row.SiteIds);
+        return new AppPrincipal(row.UserId, "personal", row.Id, row.Scopes, row.SiteIds, row.TenantId);
     }
+
+    private Task<bool> ActiveUserAsync(Guid userId, Guid tenantId, CancellationToken ct) =>
+        db.Users.IgnoreQueryFilters([Tenancy.QueryFilter]).AnyAsync(u => u.Id == userId && EF.Property<Guid>(u, "TenantId") == tenantId && u.IsActive, ct);
 }
 
 // ------------------------------------------------------------------ personal tokens
