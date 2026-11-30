@@ -40,7 +40,10 @@ Bảng đối chiếu không còn dòng "Chưa làm" / "Đang làm" (trừ mục
    tên truy cập của mọi điều khiển) xanh ngày 30/11/2026. Lighthouse (axe) mục Accessibility = 100 trên trang site, kết quả tìm kiếm, trung tâm quản trị
    (desktop) và phân tích (điện thoại) sau khi sửa: độ tương phản chữ phụ/placeholder (token AntD), nhãn ô chọn và ô đánh dấu, tiêu đề bình luận h2,
    tên logo site, tiêu đề bảng là nút thay cho `<a>` không `href`. Còn lại: kiểm tra bằng trình đọc màn hình thật và bàn phím trong trình soạn trang.
-5. Sao lưu → phục hồi: `BackupRestoreTests` (toàn cơ sở dữ liệu + tệp) xanh trong CI; còn thử trên máy thử nghiệm: các schema `site`, `pages`, `lists`, `taxonomy`, `schema`, `search`, `analytics` nằm trong bản sao lưu
+5. Sao lưu → phục hồi: `BackupRestoreTests` (toàn cơ sở dữ liệu + tệp) xanh trong CI. ✅ Diễn tập cục bộ 30/11/2026 trên CSDL BlueSite 1 triệu mục
+   (`pg_dump -Fc` → `pg_restore` vào CSDL mới, đúng định dạng của `BackupRunner`): bản sao 114 MB; số dòng `site.sites`, `pages.pages`, `lists.lists`,
+   `lists.list_items` (1.000.008), `search.documents` (1.000.026), `analytics.page_views` (bảng phân vùng), `securables` khớp hết; 98/98 chỉ mục của các
+   schema BlueSite, gồm chỉ mục biểu thức tạo động của danh sách, được phục hồi. Còn thử trên máy thử nghiệm (ghi đè dữ liệu — cần chủ hệ thống cho phép): các schema `site`, `pages`, `lists`, `taxonomy`, `schema`, `search`, `analytics` nằm trong bản sao lưu
    PostgreSQL toàn cơ sở dữ liệu; sau phục hồi chạy `POST /api/v1/search/reindex` và `POST /api/v1/sites/analytics/recompute?days=90`.
 6. Rà bảo mật lần cuối: khối tuỳ chỉnh (CSP `sandbox`, không `allow-same-origin`), thẻ `bsa_`/`bsw_` không mở API nội bộ, webhook chặn địa chỉ nội bộ,
    liên kết xem trước chặn SSRF, HTML trang qua bộ lọc, 404 cho đối tượng không có quyền.
