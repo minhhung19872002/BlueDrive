@@ -51,6 +51,19 @@ public class BlueIdDesktopTests(BlueIdApiFactory factory)
             $"&code_challenge={challenge}&code_challenge_method=plain")).StatusCode.Should().Be(HttpStatusCode.BadRequest);
     }
 
+    /// <summary>Step B5: the mobile app signs in at BlueID as its own public client, with the redirect registered for it (docs/12 4).</summary>
+    [Fact]
+    public async Task The_mobile_app_learns_its_BlueID_public_client()
+    {
+        using var anonymous = factory.CreateClient();
+        var cfg = await (await anonymous.GetAsync("/api/v1/auth/mobile")).ReadJsonAsync();
+        cfg.GetProperty("issuer").GetString().Should().Be(FakeBlueId.Issuer);
+        cfg.GetProperty("clientId").GetString().Should().Be("bluedrive-mobile");
+        cfg.GetProperty("resource").GetString().Should().Be(FakeBlueId.Resource);
+        cfg.GetProperty("redirectUri").GetString().Should().Be("vn.bluestar.bluedrive:/oauth");
+        cfg.GetProperty("scopes").GetString().Should().Contain("offline_access").And.Contain("drive.read");
+    }
+
     [Fact]
     public async Task An_enrolled_device_is_named_on_every_call_and_a_revoked_one_is_refused()
     {

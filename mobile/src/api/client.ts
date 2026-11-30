@@ -1,6 +1,7 @@
 import Constants from 'expo-constants';
 import { Platform } from 'react-native';
 
+import { claimsFromChallenge, refreshWithBlueId } from '@/features/blueid';
 import { t } from '@/i18n';
 import { useAuth } from '@/store/auth';
 import type { AuthResult } from './types';
@@ -95,8 +96,21 @@ let refreshing: Promise<string> | null = null;
 class SessionExpiredError extends ApiError {}
 
 async function doRefresh(): Promise<string> {
-  const { refreshToken } = useAuth.getState();
+  const { refreshToken, blueId } = useAuth.getState();
   if (!refreshToken) throw new SessionExpiredError(t('common.sessionExpired'), 401);
+  if (blueId) {
+    // BlueID (step B5): rotate at BlueID's token endpoint. A refused refresh (used twice, revoked, expired) means sign in again.
+    let tokens;
+    try {
+      tokens = await refreshWithBlueId(blueId, refreshToken);
+    } catch (e) {
+      if (e instanceof ApiError) throw e;
+      await useAuth.getState().clearSession();
+      throw new SessionExpiredError(t('common.sessionExpired'), 401);
+    }
+    await useAuth.getState().setTokens(tokens);
+    return tokens.accessToken;
+  }
   const res = await fetchWithTimeout(`${serverUrl()}/api/v1/auth/refresh`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'User-Agent': USER_AGENT },
@@ -175,6 +189,9 @@ export async function api<T = unknown>(path: string, opts: RequestOptions = {}):
       token = await refreshTokens();
       res = await send(token);
       if (res.status === 401) {
+        // BlueID revoked the sign-in (contract 7.6): the next sign-in carries the claims the API asked for.
+        const claims = claimsFromChallenge(res.headers.get('www-authenticate'));
+        if (claims) await useAuth.getState().setPendingClaims(claims);
         await useAuth.getState().clearSession();
         throw new ApiError(t('common.sessionExpired'), 401);
       }

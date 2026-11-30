@@ -495,3 +495,18 @@ Không dùng gói trả phí/"Pro" nào của TipTap.
   và dừng đồng bộ.
 - Thu hồi của BlueID: desktop làm mới thẻ một lần; vẫn `401 insufficient_claims` → `SignInRequiredException` mang `claims`, lần đăng nhập sau
   gửi kèm để BlueID buộc đăng nhập lại (hợp đồng 7.6).
+
+## 29. B5 — app di động đăng nhập qua BlueID (2026-11-30)
+
+- **Máy khách công khai** `bluedrive-mobile` của BlueID (hợp đồng 1.19 mục 3.1; `docs/12` mục 4: redirect `vn.bluestar.bluedrive:/oauth`). Khác desktop
+  (B4), app tự mở trang BlueID: `expo-auth-session` (Expo SDK 58) đã lo PKCE, trình duyệt hệ thống và quay về qua scheme của app; cấu hình lấy ở
+  `GET /api/v1/auth/mobile`, máy chủ chưa dùng BlueID trả 404 → giữ đăng nhập mật khẩu (một bản app dùng được cả hai trong lúc chuyển).
+- **Không có thiết bị** như desktop: app di động không có đồng bộ/xoá từ xa nên không đăng ký bản cài (`X-BlueDrive-Device` chỉ cho desktop).
+- **Làm mới xoay vòng** ở token endpoint của BlueID (`refreshAsync` với `resource`); giữ cơ chế một lời gọi làm mới đang chạy cho mọi yêu cầu
+  song song (BlueID coi dùng lại refresh token là bị đánh cắp và thu hồi cả chuỗi). Làm mới bị từ chối → đăng xuất cục bộ.
+- **Thu hồi**: sau một lần làm mới vẫn `401 insufficient_claims` → lưu `claims` của thách thức vào SecureStore, lần đăng nhập sau gửi kèm
+  (`claims` luôn có `xms_cc: cp1`).
+- **Mã ứng dụng** đổi từ `vn.gov.danso.bluedrive` sang `vn.bluestar.bluedrive` (quyết định của chủ sản phẩm, kế hoạch mục 8.4): ứng dụng mới trên
+  cửa hàng, người dùng cài lại. Scheme cũ `bluedrive` giữ thêm cho liên kết sẵn có.
+- `expo-auth-session` kéo `expo-constants`/`expo-linking` bản vá mới hơn → nâng hai gói này ở gốc (`npx expo install`) để bản dựng native không
+  có hai phiên bản. `expo-doctor` còn báo các gói có sẵn từ trước có bản vá nhỏ mới hơn — không thuộc B5.

@@ -40,6 +40,9 @@ public sealed class BlueIdSettings
     public int DirectorySyncMinutes { get; set; } = 15;
     /// <summary>Step B4: the public client of BlueDrive Desktop at BlueID (product clients file, <c>"type": "public"</c>).</summary>
     public string DesktopClientId { get; set; } = "bluedrive-desktop";
+    /// <summary>Step B5: the public client of the BlueDrive mobile app at BlueID and its registered redirect (custom scheme, docs/12 4).</summary>
+    public string MobileClientId { get; set; } = "bluedrive-mobile";
+    public string MobileRedirectUri { get; set; } = "vn.bluestar.bluedrive:/oauth";
 
     public static readonly string[] Scopes = ["openid", "profile", "email", "offline_access", "drive.read", "drive.write"];
 }
@@ -295,6 +298,13 @@ public static class BlueIdSetup
         {
             issuer = s.Issuer, clientId = s.DesktopClientId, resource = s.Resource, scopes = string.Join(' ', BlueIdSettings.Scopes),
             redirectPath = "/oauth/callback",
+        })).AllowAnonymous();
+
+        // The mobile app signs in at BlueID itself (expo-auth-session, code + PKCE) as its public client (contract 1.19 3.1, step B5).
+        app.MapGet("/api/v1/auth/mobile", (BlueIdSettings s) => Results.Ok(new
+        {
+            issuer = s.Issuer, clientId = s.MobileClientId, resource = s.Resource, scopes = string.Join(' ', BlueIdSettings.Scopes),
+            redirectUri = s.MobileRedirectUri,
         })).AllowAnonymous();
 
         // The desktop always opens the server's sign-in page; with BlueID it lands here and goes on to BlueID's authorization endpoint as

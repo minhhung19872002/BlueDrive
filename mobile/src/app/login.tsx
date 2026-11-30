@@ -5,7 +5,8 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { APP_VERSION, errorMessage } from '@/api/client';
 import { authApi } from '@/api/endpoints';
 import { Button, Icon, TextField } from '@/components/ui';
-import { completeSignIn } from '@/features/bootstrap';
+import { fetchBlueIdConfig, signInWithBlueId } from '@/features/blueid';
+import { completeBlueIdSignIn, completeSignIn } from '@/features/bootstrap';
 import { t } from '@/i18n';
 import { normalizeServerUrl, useAuth } from '@/store/auth';
 import { useColors } from '@/theme';
@@ -23,14 +24,30 @@ export default function LoginScreen() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [fieldErr, setFieldErr] = useState<{ server?: string; username?: string; password?: string }>({});
+  // How this server signs people in: through BlueID (step B5) or with its own username/password; known after asking the server.
+  const [mode, setMode] = useState<'unknown' | 'blueid' | 'local'>(useAuth.getState().blueId ? 'blueid' : 'unknown');
+
+  const validServer = (url: string) => /^https?:\/\/[^\s/]+(\/[^\s]*)?$/i.test(url);
+
+  /** Asks the server whether it uses BlueID (GET /api/v1/auth/mobile). */
+  const probe = async (url: string): Promise<'blueid' | 'local'> => {
+    const cfg = await fetchBlueIdConfig(url);
+    await useAuth.getState().setBlueId(cfg);
+    const m = cfg ? 'blueid' : 'local';
+    setMode(m);
+    return m;
+  };
+
+  const onServerDone = () => {
+    const url = normalizeServerUrl(server);
+    if (url && validServer(url)) probe(url).catch(() => setMode('unknown'));
+  };
 
   const submit = async () => {
     const url = normalizeServerUrl(server);
     const errs: typeof fieldErr = {};
     if (!url) errs.server = t('login.serverRequired');
-    else if (!/^https?:\/\/[^\s/]+(\/[^\s]*)?$/i.test(url)) errs.server = t('login.serverInvalid');
-    if (!username.trim()) errs.username = t('login.usernameRequired');
-    if (!password) errs.password = t('login.passwordRequired');
+    else if (!validServer(url)) errs.server = t('login.serverInvalid');
     setFieldErr(errs);
     setError(null);
     if (Object.keys(errs).length) return;
@@ -39,6 +56,18 @@ export default function LoginScreen() {
     try {
       await useAuth.getState().setServerUrl(url);
       setServer(url);
+      const m = await probe(url);
+      if (m === 'blueid') {
+        const cfg = useAuth.getState().blueId!;
+        const tokens = await signInWithBlueId(cfg, useAuth.getState().pendingClaims);
+        await completeBlueIdSignIn(tokens);
+        return;
+      }
+      const localErrs: typeof fieldErr = {};
+      if (!username.trim()) localErrs.username = t('login.usernameRequired');
+      if (!password) localErrs.password = t('login.passwordRequired');
+      setFieldErr(localErrs);
+      if (Object.keys(localErrs).length) return;
       const result = await authApi.login(username.trim(), password);
       await useAuth.getState().setLastUsername(username.trim());
       setPassword('');
@@ -73,8 +102,13 @@ export default function LoginScreen() {
               autoCorrect={false}
               keyboardType="url"
               textContentType="URL"
+              onEndEditing={onServerDone}
               error={fieldErr.server}
             />
+            {mode === 'blueid' ? (
+              <Text style={{ color: c.textMuted, marginBottom: 12 }}>{t('login.blueIdHint')}</Text>
+            ) : (
+              <>
             <TextField
               label={t('login.username')}
               value={username}
@@ -107,8 +141,15 @@ export default function LoginScreen() {
                 <Icon name={showPwd ? 'eye-off-outline' : 'eye-outline'} color={c.textMuted} />
               </Pressable>
             </View>
+              </>
+            )}
             {error ? <Text style={[styles.error, { color: c.danger }]}>{error}</Text> : null}
-            <Button title={busy ? t('login.submitting') : t('login.submit')} onPress={submit} loading={busy} icon="login" />
+            <Button
+              title={busy ? t('login.submitting') : mode === 'blueid' ? t('login.blueIdSubmit') : t('login.submit')}
+              onPress={submit}
+              loading={busy}
+              icon="login"
+            />
             <Text style={{ color: c.textMuted, fontSize: 12, marginTop: 12 }}>{t('login.serverHint')}</Text>
           </View>
           <Text style={{ color: c.textMuted, textAlign: 'center', marginTop: 20, fontSize: 12 }}>

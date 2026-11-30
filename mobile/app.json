@@ -2,14 +2,14 @@
   "expo": {
     "name": "BlueDrive",
     "slug": "bluedrive",
-    "scheme": "bluedrive",
+    "scheme": ["vn.bluestar.bluedrive", "bluedrive"],
     "version": "1.0.0",
     "orientation": "default",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
     "backgroundColor": "#0b5394",
     "ios": {
-      "bundleIdentifier": "vn.gov.danso.bluedrive",
+      "bundleIdentifier": "vn.bluestar.bluedrive",
       "buildNumber": "1",
       "supportsTablet": true,
       "infoPlist": {
@@ -25,7 +25,7 @@
       }
     },
     "android": {
-      "package": "vn.gov.danso.bluedrive",
+      "package": "vn.bluestar.bluedrive",
       "versionCode": 1,
       "adaptiveIcon": {
         "backgroundColor": "#0b5394",
@@ -95,7 +95,8 @@
         }
       ],
       "expo-font",
-      "expo-asset"
+      "expo-asset",
+      "expo-web-browser"
     ],
     "experiments": {
       "typedRoutes": false
