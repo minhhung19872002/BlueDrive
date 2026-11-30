@@ -218,7 +218,8 @@ public sealed class UnifiedSearchHandlers(IAppDbContext db, ICurrentUser me, Acc
         // runs on the first request's context, which awaits it before doing anything else.
         var load = cache.GetOrCreate(key, e =>
         {
-            e.AbsoluteExpirationRelativeToNow = TimeSpan.FromMinutes(1);
+            // 50–70 s: people who signed in together do not all reload at the same second.
+            e.AbsoluteExpirationRelativeToNow = TimeSpan.FromSeconds(50 + Random.Shared.Next(21));
             return LoadReachableSitesAsync(viewer, CancellationToken.None);
         })!;
         try
@@ -235,7 +236,7 @@ public sealed class UnifiedSearchHandlers(IAppDbContext db, ICurrentUser me, Acc
     /// <summary>
     /// Sites whose Space root the user may see, or that hold a node with its own ACL the user may see (something shared from inside).
     /// Visibility is checked on those nodes only — the Space roots by id, then what is shared with the user inside the other Spaces
-    /// (AccessFilter.SpacesSharedWith) — never on the set of every visible node (5 million list items: 17 s → milliseconds).
+    /// (AccessFilter.SpacesSharedWithAsync) — never on the set of every visible node (5 million list items: 17 s → milliseconds).
     /// </summary>
     private async Task<List<Guid>> LoadReachableSitesAsync(AccessFilter.Viewer viewer, CancellationToken ct)
     {
@@ -243,7 +244,7 @@ public sealed class UnifiedSearchHandlers(IAppDbContext db, ICurrentUser me, Acc
         var spaceIds = sitesBySpace.Select(s => s.SpaceId).Distinct().ToList();
         var reachable = (await filter.WhereVisible(db.Securables.Where(s => spaceIds.Contains(s.Id)), viewer).Select(s => s.Id).ToListAsync(ct)).ToHashSet();
         var closed = spaceIds.Where(id => !reachable.Contains(id)).ToList();
-        if (closed.Count > 0) reachable.UnionWith(await filter.SpacesSharedWith(viewer, closed).ToListAsync(ct));
+        reachable.UnionWith(await filter.SpacesSharedWithAsync(viewer, closed, ct));
         return sitesBySpace.Where(s => reachable.Contains(s.SpaceId)).Select(s => s.Id).ToList();
     }
 

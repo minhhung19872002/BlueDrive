@@ -37,6 +37,11 @@ public sealed class ItemPermissionService(IAppDbContext db, IPermissionService r
 {
     private static readonly TimeSpan CacheFor = TimeSpan.FromMinutes(5);
     /// <summary>
+    /// 4–5 minutes: entries filled together (people signing in at the start of the day) must not all expire in the same second — 500
+    /// users reloading at once made the pool open 158 connections in 3 seconds (k6, docs/bluesite-ke-hoach-phat-hanh.md).
+    /// </summary>
+    private static TimeSpan Spread() => CacheFor - TimeSpan.FromSeconds(Random.Shared.Next(60));
+    /// <summary>
     /// How long a whole decision stays in memory (L0, keyed by user and item, stamped with <see cref="PermissionGeneration"/>): writes of
     /// this process end it at once; this bounds how long a change made by another process (the Worker) can take to be seen.
     /// </summary>
@@ -163,7 +168,7 @@ public sealed class ItemPermissionService(IAppDbContext db, IPermissionService r
         var codes = await rbac.GetPermissionsAsync(userId, ct); // cached by the RBAC service
         var principals = await cache.GetOrCreateAsync(("perm-user", userId, version), async e =>
         {
-            e.AbsoluteExpirationRelativeToNow = CacheFor;
+            e.AbsoluteExpirationRelativeToNow = Spread();
             return await db.PrincipalMemberships.Where(m => m.UserId == userId).Select(m => m.PrincipalId).ToListAsync(ct);
         }) ?? [];
         return Restrictions.User.From(userId, codes, principals);
@@ -186,7 +191,7 @@ public sealed class ItemPermissionService(IAppDbContext db, IPermissionService r
             live.Where(e => e.Source == AclSource.SpaceDefault).Aggregate(AccessRight.None, (m, e) => m | e.Permissions));
         // An entry running out ends the cached answer with it.
         var until = live.Where(e => e.ExpiresAt is not null).Select(e => e.ExpiresAt!.Value).DefaultIfEmpty(now + CacheFor).Min();
-        cache.Set(key, (result.Item1, result.Item2, until), new MemoryCacheEntryOptions { AbsoluteExpirationRelativeToNow = CacheFor });
+        cache.Set(key, (result.Item1, result.Item2, until), new MemoryCacheEntryOptions { AbsoluteExpirationRelativeToNow = Spread() });
         return (result.Item1, result.Item2, until);
     }
 

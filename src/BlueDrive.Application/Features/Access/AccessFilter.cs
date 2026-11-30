@@ -50,18 +50,23 @@ public sealed class AccessFilter(IAppDbContext db, IPermissionService rbac)
 
     /// <summary>
     /// The Spaces among <paramref name="spaceIds"/> holding a node with its own ACL that the user may see (something shared from inside).
-    /// Same rule as <see cref="WhereVisible"/>, read from the user's side: their grants, their "this item only" entries and the nodes they
-    /// own — a few index reads — instead of checking every uniquely-permissioned node (50,000 of them in 5 million list items: 130 ms → ms).
+    /// Same rule as <see cref="WhereVisible"/>, read from the user's side in two steps: first the scopes granted to their principals and
+    /// their "this item only" entries (a few rows, through <c>ix_scope_grants_principal_id_scope_id</c>), then the uniquely-permissioned
+    /// nodes with those ids. One statement let the planner start from the 50,000 uniquely-permissioned nodes of 5 million list items
+    /// (an array parameter has no row estimate): 430 ms, and 500 users at once saturated the database.
     /// </summary>
-    public IQueryable<Guid> SpacesSharedWith(Viewer v, IReadOnlyCollection<Guid> spaceIds)
+    public async Task<List<Guid>> SpacesSharedWithAsync(Viewer v, IReadOnlyCollection<Guid> spaceIds, CancellationToken ct)
     {
-        if (!v.CanViewDocs) return db.Securables.Where(_ => false).Select(s => s.Id);
+        if (!v.CanViewDocs || spaceIds.Count == 0) return [];
+        var granted = await Scopes(v, AccessRight.ViewItems).Distinct().ToListAsync(ct);
+        var self = await SelfOnly(v, AccessRight.ViewItems).Distinct().ToListAsync(ct);
         var deleted = db.Workspaces.Where(w => w.Status == SpaceStatus.Deleted).Select(w => w.Id);
         var nodes = db.Securables.Where(s => s.HasUniqueAcl && !s.IsDeleted && s.SpaceId != null && spaceIds.Contains(s.SpaceId.Value) && !deleted.Contains(s.SpaceId.Value));
-        var granted = Scopes(v, AccessRight.ViewItems).Join(nodes, id => id, s => s.AclScopeId, (_, s) => s.SpaceId!.Value);
-        var self = SelfOnly(v, AccessRight.ViewItems).Join(nodes, id => id, s => s.Id, (_, s) => s.SpaceId!.Value);
-        var owned = nodes.Where(s => s.OwnerUserId == v.UserId).Select(s => s.SpaceId!.Value);
-        return granted.Union(self).Union(owned);
+        var found = new HashSet<Guid>();
+        if (granted.Count > 0) found.UnionWith(await nodes.Where(s => granted.Contains(s.AclScopeId)).Select(s => s.SpaceId!.Value).Distinct().ToListAsync(ct));
+        if (self.Count > 0) found.UnionWith(await nodes.Where(s => self.Contains(s.Id)).Select(s => s.SpaceId!.Value).Distinct().ToListAsync(ct));
+        found.UnionWith(await nodes.Where(s => s.OwnerUserId == v.UserId).Select(s => s.SpaceId!.Value).Distinct().ToListAsync(ct));
+        return [.. found];
     }
 
     /// <summary>Nodes granted "chỉ mục này" (not in scope_grants, which hold what the nodes below inherit).</summary>

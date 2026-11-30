@@ -20,7 +20,8 @@ public sealed class PermissionService(IAppDbContext db, IMemoryCache cache) : IP
                            where ur.UserId == userId
                            select rp.PermissionCode).Distinct().ToListAsync(ct);
         IReadOnlySet<string> set = codes.ToHashSet(StringComparer.Ordinal);
-        cache.Set(key, set, TimeSpan.FromMinutes(5));
+        // 4–5 minutes, spread: sets cached at the same sign-in wave do not all reload in the same second.
+        cache.Set(key, set, TimeSpan.FromMinutes(5) - TimeSpan.FromSeconds(Random.Shared.Next(60)));
         return set;
     }
 

@@ -34,8 +34,31 @@ Bảng đối chiếu không còn dòng "Chưa làm" / "Đang làm" (trừ mục
    Chạy lại API ở chế độ **Production** (log mức Warning): trang chủ chạy một mình 50 người dùng ảo — trung vị 28 ms, **p95 108 ms (đạt)**; trộn
    với tìm kiếm — tìm kiếm p95 1,1–2,7 s, trang chủ p95 0,31–2,2 s, dao động gấp đôi giữa hai lượt liền nhau (máy dùng chung không ổn định).
    Một yêu cầu riêng lẻ: trang chủ site 25 ms + trang 2 ms (đã đệm), tìm kiếm 0,05–0,5 s. Phần đuôi p95 do máy bão hoà (trang chủ chạy một mình:
-   trung vị 27 ms, p95 324 ms). **Chưa đạt mục tiêu dưới tải trên máy dev**; phải đo lại trên máy 8 nhân/16 GB riêng với 5 triệu đối tượng và 500 người
-   dùng như đặc tả 8 trước khi phát hành.
+   trung vị 27 ms, p95 324 ms).
+
+   **5.000.000 đối tượng, 500 người dùng (30/11/2026)** — 5.000.008 mục danh sách trong 5 danh sách, 5.000.033 tài liệu chỉ mục tìm kiếm, CSDL
+   7,5 GB; **500 tài khoản thường riêng biệt** (`USERS_PREFIX`), không phải một tài khoản quản trị dùng chung; trên máy dev đã dừng các stack khác
+   (PostgreSQL giới hạn 4–6 nhân/10 GB, `shared_buffers` 3 GB; API 3 nhân khi chạy trong container). Các lỗi tìm ra và đã sửa (commit `7575e10` và sau):
+
+   | Lỗi | Trước | Sau |
+   |---|---|---|
+   | "Site truy cập được" của tìm kiếm tính tập mọi nút nhìn thấy (5 triệu) | 17 s/lần, 75 lần cùng lúc | kiểm gốc Space theo mã + đọc từ quyền của người dùng (`SpacesSharedWithAsync`), vài ms |
+   | Pool Npgsql chạy `DISCARD ALL` ở mỗi truy vấn của EF | 115 yêu cầu/s khi CSDL bão hoà | 153 yêu cầu/s (`EfDataSource`, không reset) |
+   | Tìm người bỏ dấu từng dòng mỗi lần tìm | 22 ms × 16.700 lần | cột lưu sẵn `users.search_text` |
+   | Tạo người dùng song song | HTTP 500, mất membership của nhau | khoá tư vấn trong bộ chiếu quyền + phép thử |
+   | Bộ đệm quyền 500 người hết hạn cùng một giây | pool mở 158 kết nối trong 3 s, p99 5–9 s | thời hạn rải 4–5 phút (quyền) và 50–70 s (site truy cập được) |
+
+   Kết quả (nghỉ 5 s giữa hai thao tác, 30% tìm kiếm, 0 lỗi trên 48.000–59.000 yêu cầu mỗi lượt):
+
+   | Lượt | trang chủ p95 | tìm kiếm p95 | ghi chú |
+   |---|---|---|---|
+   | 120 s, API trên máy | 61 ms | 105 ms | đạt |
+   | 150 s, API trong container, máy yên | **29 ms** | **54 ms** | đạt; p99 5–7 s do bộ đệm hết hạn cùng lúc (đã sửa sau lượt này) |
+   | 300–360 s, API trong container | 263–512 ms | 396–780 ms | tìm kiếm đạt; trang chủ chưa đạt: trung vị 20 ms nhưng có đợt chậm vài giây khi máy dùng chung bận (phiên khác chạy phép thử, CSDL mất bộ đệm sau khi Docker sập) |
+   | Quá tải: nghỉ 1 s, 50% tìm kiếm (~400 yêu cầu/s đổ vào) | 1,0 s | 1,5 s | 264 yêu cầu/s với `Max Auto Prepare=50` (tuỳ chọn), 153 yêu cầu/s mặc định |
+
+   **Trang chủ p95 < 200 ms chỉ đạt ở các lượt ngắn trên máy yên**; số liệu cuối cùng cần máy 8 nhân/16 GB riêng (kịch bản đã sẵn:
+   `k6-search-home.js` với `USERS_PREFIX`, `THINK`, `SEARCH_SHARE`).
 4. ✅ E2E `web/e2e/bluesite.spec.ts` (site, trang xuất bản, tìm kiếm không dấu có tô sáng, phân tích, trung tâm quản trị, khổ 375×812 không cuộn ngang,
    tên truy cập của mọi điều khiển) xanh ngày 30/11/2026. Lighthouse (axe) mục Accessibility = 100 trên trang site, kết quả tìm kiếm, trung tâm quản trị
    (desktop) và phân tích (điện thoại) sau khi sửa: độ tương phản chữ phụ/placeholder (token AntD), nhãn ô chọn và ô đánh dấu, tiêu đề bình luận h2,
