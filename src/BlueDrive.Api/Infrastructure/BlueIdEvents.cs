@@ -22,17 +22,45 @@ namespace BlueDrive.Api.Infrastructure;
 /// by <c>BlueIdPackageContractTests</c>. Idempotent and independent of order beyond one subject's order: the same event twice, or on two
 /// API nodes at once, ends the same ("at least once", no distributed lock in the package).
 /// </summary>
-public sealed class BlueDriveEventHandler(BlueIdSettings settings, BlueIdUsers users, IBlueIdRevocations revocations, BlueIdLegalHolds holds,
-    BlueIdDirectoryEvents directory, HubConnections hubs, ITenantStore tenants, ILogger<BlueDriveEventHandler> log) : IBlueIdEventHandler
+public sealed class BlueDriveEventHandler(IServiceScopeFactory scopes, IBlueIdRevocations revocations, HubConnections hubs, ITenantStore tenants,
+    ILogger<BlueDriveEventHandler> log) : IBlueIdEventHandler
 {
     public async Task HandleAsync(BlueIdEvent e, CancellationToken ct)
     {
-        // Contract 7.1: events of a tenant this installation does not serve are ignored (B1–B6: one configured tenant).
-        if (!string.Equals(e.TenantId, settings.TenantId, StringComparison.Ordinal))
+        var tenantId = Tenancy.FromBlueId(e.TenantId);
+        switch (e.Type)
         {
-            log.LogDebug("Bỏ qua sự kiện BlueID {Type} của tenant {Tid} (không phục vụ)", e.Type, e.TenantId);
+            case "tenant.suspended" or "tenant.resumed" when tenantId is { } suspendedOrResumed:
+                // The package refuses or accepts the tenant's tokens again (docs/11 7); the tenant row follows for jobs and reports.
+                await tenants.SetStatusAsync(suspendedOrResumed, e.Type == "tenant.suspended" ? TenantStatus.Suspended : TenantStatus.Active, ct);
+                await hubs.CloseRevokedAsync(revocations, ct);
+                return;
+            case "tenant.deleted":
+                // Every token of the tenant is refused for good (recorded by the package, docs/11 7). Deleting its data: step B8d.
+                if (tenantId is { } deleted) await tenants.SetStatusAsync(deleted, TenantStatus.Deleted, ct);
+                log.LogCritical("BlueID báo tenant {Tid} đã bị xoá: mọi đăng nhập của tenant bị từ chối", e.TenantId);
+                await hubs.CloseRevokedAsync(revocations, ct);
+                return;
+        }
+        // Contract 7.1: events of a tenant BlueDrive does not serve are ignored — here, a tenant never met (not provisioned, step B8c).
+        if (tenantId is not { } tenant || await tenants.FindAsync(tenant, ct) is not { ProvisionedAt: not null, Status: not TenantStatus.Deleted })
+        {
+            log.LogDebug("Bỏ qua sự kiện BlueID {Type} của tenant {Tid} (chưa phục vụ)", e.Type, e.TenantId);
             return;
         }
+        // The event runs in its tenant (step B8c): a scope of its own, whatever scope the package called this handler in.
+        await using (var scope = scopes.CreateAsyncScope())
+        {
+            scope.ServiceProvider.GetRequiredService<ITenantSwitch>().Use(tenant);
+            await HandleInTenantAsync(e, scope.ServiceProvider, ct);
+        }
+        // Revocations close open connections on this node at once (the sweeper does it on the other nodes within a second).
+        await hubs.CloseRevokedAsync(revocations, ct);
+    }
+
+    private async Task HandleInTenantAsync(BlueIdEvent e, IServiceProvider sp, CancellationToken ct)
+    {
+        var users = sp.GetRequiredService<BlueIdUsers>();
         var person = e.SubjectType == "user" && Guid.TryParse(e.SubjectId, out var sub) ? sub : (Guid?)null;
         switch (e.Type)
         {
@@ -48,7 +76,7 @@ public sealed class BlueDriveEventHandler(BlueIdSettings settings, BlueIdUsers u
                 {
                     await users.SetActiveAsync(p, false, e.Toe, ct);
                     // Still restorable at BlueID: a person under legal hold here must not disappear there for good (contract 10).
-                    await holds.ReportAsync(p, ct);
+                    await sp.GetRequiredService<BlueIdLegalHolds>().ReportAsync(p, ct);
                 }
                 break;
             case "user.license_changed" when person is { } p:
@@ -59,22 +87,11 @@ public sealed class BlueDriveEventHandler(BlueIdSettings settings, BlueIdUsers u
             case "role.assignment_changed" when person is { } p:
                 await users.ApplyRolesAsync(p, Strings(e.Payload, "added"), Strings(e.Payload, "removed"), e.Toe, ct);
                 break;
-            case "tenant.suspended" or "tenant.resumed" when Tenancy.FromBlueId(e.TenantId) is { } suspendedOrResumed:
-                // The package refuses or accepts the tenant's tokens again (docs/11 7); the tenant row follows for jobs and reports.
-                await tenants.SetStatusAsync(suspendedOrResumed, e.Type == "tenant.suspended" ? TenantStatus.Suspended : TenantStatus.Active, ct);
-                break;
-            case "tenant.deleted":
-                // Every token of the tenant is refused for good (recorded by the package, docs/11 7). Deleting its data comes with step B8.
-                if (Tenancy.FromBlueId(e.TenantId) is { } deleted) await tenants.SetStatusAsync(deleted, TenantStatus.Deleted, ct);
-                log.LogCritical("BlueID báo tenant {Tid} đã bị xoá: mọi đăng nhập của tenant bị từ chối", e.TenantId);
-                break;
             default:
                 // Units, groups, people's directory fields (step B3).
-                await directory.HandleAsync(e, ct);
+                await sp.GetRequiredService<BlueIdDirectoryEvents>().HandleAsync(e, ct);
                 break;
         }
-        // Revocations close open connections on this node at once (the sweeper does it on the other nodes within a second).
-        await hubs.CloseRevokedAsync(revocations, ct);
     }
 
     private static bool Bool(JsonElement payload, string name) =>
@@ -169,15 +186,17 @@ public sealed class HubRevocationSweeper(HubConnections hubs, IBlueIdRevocations
 }
 
 /// <summary>Tenant status for BlueID's platform operators (contract 7.7).</summary>
-public sealed class BlueDriveTenantStatus(BlueIdSettings settings, IAppDbContext db, ITenantStore tenants) : IBlueIdTenantStatusProvider
+public sealed class BlueDriveTenantStatus(IServiceScopeFactory scopes, ITenantStore tenants) : IBlueIdTenantStatusProvider
 {
     public async Task<BlueIdTenantStatus> GetAsync(string tenantId, CancellationToken ct)
     {
         // Provisioned = BlueDrive has met the tenant (its row exists and it is not deleted).
         if (Tenancy.FromBlueId(tenantId) is not { } id || await tenants.FindAsync(id, ct) is not { Status: not TenantStatus.Deleted })
             return new BlueIdTenantStatus(false);
-        // B1–B7: one served tenant holds every row; B7b scopes the counts to the tenant asked about.
-        if (!string.Equals(tenantId, settings.TenantId, StringComparison.Ordinal)) return new BlueIdTenantStatus(true);
+        // The counts of the tenant asked about (step B8c): a scope in that tenant.
+        await using var scope = scopes.CreateAsyncScope();
+        scope.ServiceProvider.GetRequiredService<ITenantSwitch>().Use(id);
+        var db = scope.ServiceProvider.GetRequiredService<IAppDbContext>();
         var activeUsers = await db.Users.AsNoTracking().LongCountAsync(u => u.IsActive && u.Licenses.Count > 0, ct);
         var storage = await db.Workspaces.AsNoTracking().SumAsync(w => (long?)w.UsedBytes, ct) ?? 0;
         return new BlueIdTenantStatus(true, activeUsers, storage);

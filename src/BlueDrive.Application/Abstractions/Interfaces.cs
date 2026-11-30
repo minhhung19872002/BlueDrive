@@ -160,6 +160,15 @@ public interface ITenantContext
     Guid TenantId { get; }
 }
 
+/// <summary>
+/// Sets the tenant of the current DI scope (step B8c), for platform code that works for one tenant at a time: a BlueID event or directory
+/// round of a tenant, a sign-in before its token becomes the request's user. Set once, before the scope reads or writes anything.
+/// </summary>
+public interface ITenantSwitch
+{
+    void Use(Guid tenantId);
+}
+
 public static class Tenancy
 {
     /// <summary>The only tenant of an installation with the built-in sign-in (and of the data that existed before BlueID).</summary>
@@ -198,6 +207,9 @@ public interface ITenantStore
     ValueTask<TenantInfo> EnsureAsync(Guid tenantId, string? name, CancellationToken ct);
 
     ValueTask<TenantPlacement> PlacementAsync(Guid tenantId, CancellationToken ct);
+
+    /// <summary>Provisioned tenants that are not deleted (suspended included: BlueID may resume them), for platform rounds.</summary>
+    Task<IReadOnlyList<Guid>> ProvisionedAsync(CancellationToken ct);
 
     /// <summary>Records that the tenant's reference data is made (step B8b).</summary>
     Task MarkProvisionedAsync(Guid tenantId, CancellationToken ct);

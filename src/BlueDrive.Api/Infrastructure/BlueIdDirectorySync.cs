@@ -8,14 +8,14 @@ using Microsoft.EntityFrameworkCore;
 namespace BlueDrive.Api.Infrastructure;
 
 /// <summary>
-/// The BlueID directory delta (contract 8.5) of the served tenant, through the package's <see cref="IBlueIdTenants.Directory"/> (contract
+/// The BlueID directory delta (contract 8.5) of every provisioned BlueID tenant, one after the other, each in its own tenant (step B8c), through the package's <see cref="IBlueIdTenants.Directory"/> (contract
 /// 3.4): units, then people, then groups — each round in one transaction with its delta token, under an advisory lock so that only one
 /// API node runs it at a time (BlueID docs/11 7 "IBlueIdDirectoryClient", "Nhiều máy chủ"). Runs at start, every
 /// <see cref="BlueIdSettings.DirectorySyncMinutes"/> minutes, and soon after an event that needs it. Events apply the changes they carry
 /// at once (<see cref="BlueIdDirectoryEvents"/>); the delta is what makes the copy right in the end (docs/11 7: "Trạng thái đúng luôn đọc
 /// lại được ở /directory/v1").
 /// </summary>
-public sealed class BlueIdDirectorySync(IServiceScopeFactory scopes, BlueIdSettings settings, IBlueIdTenants tenants, TimeProvider clock,
+public sealed class BlueIdDirectorySync(IServiceScopeFactory scopes, BlueIdSettings settings, IBlueIdTenants tenants, ITenantStore served, TimeProvider clock,
     ILogger<BlueIdDirectorySync> log) : BackgroundService
 {
     public static readonly string[] Kinds = ["orgUnits", "users", "groups"];
@@ -29,7 +29,19 @@ public sealed class BlueIdDirectorySync(IServiceScopeFactory scopes, BlueIdSetti
 
     public async Task RunOnceAsync(CancellationToken ct)
     {
-        foreach (var kind in Kinds) await RoundAsync(kind, ct);
+        // The default tenant is the built-in sign-in's, not a BlueID tenant.
+        foreach (var tenant in (await served.ProvisionedAsync(ct)).Where(t => t != Tenancy.DefaultTenantId))
+        {
+            try
+            {
+                foreach (var kind in Kinds) await RoundAsync(tenant, kind, ct);
+            }
+            catch (Exception e) when (e is not OperationCanceledException)
+            {
+                // One tenant's failure does not stop the others; its next round starts from its last saved token.
+                log.LogWarning(e, "Đồng bộ danh bạ BlueID của tenant {Tid} lỗi, thử lại ở lần sau", tenant);
+            }
+        }
     }
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
@@ -57,11 +69,12 @@ public sealed class BlueIdDirectorySync(IServiceScopeFactory scopes, BlueIdSetti
         }
     }
 
-    private async Task RoundAsync(string kind, CancellationToken ct)
+    private async Task RoundAsync(Guid tenant, string kind, CancellationToken ct)
     {
         await using var scope = scopes.CreateAsyncScope();
+        scope.ServiceProvider.GetRequiredService<ITenantSwitch>().Use(tenant);
         var db = scope.ServiceProvider.GetRequiredService<IAppDbContext>();
-        var tid = settings.TenantId;
+        var tid = tenant.ToString();
         await using var tx = await db.Database.BeginTransactionAsync(ct);
         await LockAsync(db, tid, ct);
         var saved = await db.BlueIdDeltaTokens.FirstOrDefaultAsync(t => t.TenantId == tid && t.Kind == kind, ct);

@@ -713,3 +713,24 @@ Không dùng gói trả phí/"Pro" nào của TipTap.
 - **Khi khởi động**: seeder chạy phần nền tảng (danh mục chức năng, lịch sử phát hành), dữ liệu của tenant khởi động (mặc định / tenant
   BlueID đang phục vụ, như cũ), rồi `TenantReferenceData` cho **mọi tenant đã khởi tạo khác** — chức năng mới của bản phát hành đến vai trò
   hệ thống của mọi tenant.
+
+## 40. B8c-1 — phục vụ mọi tenant có giấy phép (2026-12-01)
+
+- **Cổng**: bỏ luật "chỉ tenant cấu hình sẵn" (B1–B7, kế hoạch mục 3.7 đã ghi là tạm). Người (thẻ Bearer và phiên BFF) và ứng dụng của
+  **mọi** tenant có giấy phép BlueDrive/BlueSite vào được; tenant được tạo và khởi tạo lần đầu gặp (B8b); dữ liệu tách theo B7. Thẻ không
+  có `tid` hợp lệ → 401. Tenant bị tạm ngừng/xoá: gói tự từ chối thẻ (docs/11 7).
+- **`ITenantSwitch`** (scoped, `HttpTenantContext`/`SystemTenantContext`): mã nền tảng đặt tenant cho scope của nó trước khi đọc/ghi.
+  Thứ tự của ngữ cảnh tenant: tenant đã đặt → `tid` của người đã đăng nhập → (yêu cầu ẩn danh, đến B8c-2) tenant cấu hình `BlueId:TenantId`.
+  Đăng nhập BFF (`OnTokenValidated`) đặt tenant của thẻ trước khi khởi tạo tenant và chép người — lúc đó thẻ chưa là người dùng của yêu cầu.
+- **Sự kiện BlueID**: mỗi sự kiện xử lý trong **scope riêng** đặt tenant của sự kiện (không dựa vào việc gói gọi handler trong scope nào).
+  Sự kiện `tenant.*` luôn cập nhật trạng thái tenant; sự kiện khác của tenant chưa khởi tạo (chưa từng gặp) bị bỏ qua — hợp đồng 7.1
+  "tenant không phục vụ". Tenant khởi động được ghi đã khởi tạo lúc seed, nên sự kiện tới trước yêu cầu đầu tiên vẫn được xử lý.
+- **Tình trạng tenant** (hợp đồng 7.7): đếm người/dung lượng trong scope của tenant được hỏi.
+- **Đồng bộ danh bạ**: mỗi vòng chạy lần lượt từng tenant BlueID đã khởi tạo (bỏ tenant mặc định — của đăng nhập sẵn có), mỗi tenant một
+  scope; lỗi của một tenant không chặn tenant khác. `tid` gọi danh bạ dựng lại từ GUID (R14 xin BlueID xác nhận dạng chữ).
+- **Yêu cầu ẩn danh** (liên kết công khai, vé nội dung, gọi lại ONLYOFFICE): tạm vẫn thuộc tenant cấu hình — đối tượng của tenant khác
+  chỉ ra "không tìm thấy" (an toàn, không lộ). B8c-2 lấy tenant từ chính đối tượng.
+- **Phép thử sửa** (luật cũ của B1, kế hoạch đã ghi là tạm, không phải yêu cầu của gói thầu): `BlueIdSignInTests.Tokens_of_another_tenant…`
+  bỏ khẳng định "tenant khác → 401" (đổi tên `Tokens_of_another_audience_or_without_a_licence_are_refused`); `BlueIdApplicationTests` đổi
+  "ứng dụng tenant khác → 401" thành "ứng dụng tenant khác chỉ thấy site của tenant đó". Hành vi mới có phép thử riêng
+  `BlueIdTenantTests.Every_licensed_tenant_is_served_and_sees_only_its_own_data` (người, site, địa chỉ site trùng giữa hai tenant).

@@ -62,8 +62,10 @@ public class BlueIdApplicationTests(BlueIdApiFactory factory)
         // Only the public API; no app role; another tenant.
         (await reader.GetAsync("/api/v1/sites")).StatusCode.Should().Be(HttpStatusCode.Forbidden, "an application token opens the public API only");
         (await App(BlueId.AppToken(Guid.NewGuid(), "khong-vai-tro", [])).GetAsync("/api/v1/public/sites")).StatusCode.Should().Be(HttpStatusCode.Forbidden);
-        (await App(BlueId.AppToken(Guid.NewGuid(), "tenant-khac", ["Site.Read.All"], FakeBlueId.TenantB)).GetAsync("/api/v1/public/sites"))
-            .StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+        // An application of another tenant (served since step B8c) reaches that tenant's sites only.
+        var foreign = await App(BlueId.AppToken(Guid.NewGuid(), "tenant-khac", ["Site.Read.All"], Guid.NewGuid().ToString())).GetAsync("/api/v1/public/sites");
+        foreign.StatusCode.Should().Be(HttpStatusCode.OK);
+        (await foreign.ReadJsonAsync()).EnumerateArray().Select(s => s.GetProperty("id").GetGuid()).Should().NotContain([site, later]);
 
         // The application is not a person: not listed, not looked up.
         await using var scope = factory.Services.CreateAsyncScope();

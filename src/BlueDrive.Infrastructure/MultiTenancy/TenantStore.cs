@@ -58,6 +58,15 @@ public sealed class TenantStore(NpgsqlDataSource data, IMemoryCache cache, TimeP
         return placement;
     }
 
+    public async Task<IReadOnlyList<Guid>> ProvisionedAsync(CancellationToken ct)
+    {
+        await using var cmd = data.CreateCommand("SELECT id FROM tenants WHERE provisioned_at IS NOT NULL AND status <> 'deleted' ORDER BY created_at");
+        await using var r = await cmd.ExecuteReaderAsync(ct);
+        var ids = new List<Guid>();
+        while (await r.ReadAsync(ct)) ids.Add(r.GetGuid(0));
+        return ids;
+    }
+
     public async Task MarkProvisionedAsync(Guid tenantId, CancellationToken ct)
     {
         await using var cmd = data.CreateCommand("UPDATE tenants SET provisioned_at = @now WHERE id = @id AND provisioned_at IS NULL");

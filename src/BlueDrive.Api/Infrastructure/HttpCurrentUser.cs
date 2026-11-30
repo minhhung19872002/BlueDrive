@@ -24,14 +24,19 @@ public sealed class HttpCurrentUser(IHttpContextAccessor accessor) : ICurrentUse
 /// Until step B8 BlueDrive serves one BlueID tenant (<c>BlueId:TenantId</c>): requests without a person (public links, content tickets,
 /// ONLYOFFICE callbacks, BlueID's own calls) and start-up work belong to it. B8 resolves those from the object they name instead.
 /// </summary>
-public sealed class HttpTenantContext(IHttpContextAccessor accessor, IConfiguration config) : ITenantContext
+public sealed class HttpTenantContext(IHttpContextAccessor accessor, IConfiguration config) : ITenantContext, ITenantSwitch
 {
     private readonly bool _blueId = BlueIdSetup.Enabled(config);
     private readonly Guid? _served = Tenancy.FromBlueId(config["BlueId:TenantId"]);
+    private Guid? _chosen;
 
-    private Guid? Current => !_blueId ? Tenancy.DefaultTenantId
+    // A tenant chosen by platform code (ITenantSwitch), else the signed-in tid, else (until B8c-2 resolves them from the object they name)
+    // the configured tenant for requests without a person.
+    private Guid? Current => _chosen ?? (!_blueId ? Tenancy.DefaultTenantId
         : accessor.HttpContext?.User is { Identity.IsAuthenticated: true } user && user.FindFirstValue("tid") is { } tid ? Tenancy.FromBlueId(tid)
-        : _served;
+        : _served);
+
+    public void Use(Guid tenantId) => _chosen = tenantId;
 
     public bool HasTenant => Current.HasValue;
 

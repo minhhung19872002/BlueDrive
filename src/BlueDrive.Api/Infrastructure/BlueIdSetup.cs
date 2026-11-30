@@ -121,7 +121,7 @@ public static class BlueIdSetup
                 {
                     // Revoked by a BlueID event (user disabled, sessions revoked, tenant suspended…): the local session ends with it.
                     var revocations = ctx.HttpContext.RequestServices.GetRequiredService<IBlueIdRevocations>();
-                    if (ctx.Principal is not { } p || p.FindFirstValue("tid") != settings.TenantId || await revocations.CheckAsync(p, ctx.HttpContext.RequestAborted) is not null)
+                    if (ctx.Principal is not { } p || Tenancy.FromBlueId(p.FindFirstValue("tid")) is null || await revocations.CheckAsync(p, ctx.HttpContext.RequestAborted) is not null)
                     {
                         ctx.RejectPrincipal();
                         await ctx.HttpContext.SignOutAsync(CookieScheme);
@@ -180,15 +180,19 @@ public static class BlueIdSetup
                                 if (!identity.HasClaim(name, v)) identity.AddClaim(new Claim(name, v));
                     }
                     var who = Identity(ctx.Principal);
-                    if (who is null || who.TenantId != settings.TenantId)
+                    if (who is null || Tenancy.FromBlueId(who.TenantId) is not { } tenant)
                     {
-                        ctx.HttpContext.RequestServices.GetRequiredService<ILoggerFactory>().CreateLogger("BlueId")
-                            .LogWarning("Từ chối đăng nhập: tenant {Tid} không phải tenant {Served} của bản cài đặt này", who?.TenantId, settings.TenantId);
-                        ctx.Fail("Tài khoản không thuộc tổ chức của hệ thống này.");
+                        ctx.Fail("Tài khoản không thuộc tổ chức nào.");
                         return;
                     }
                     if (!who.MayUseProduct) { ctx.Fail("Tài khoản chưa được cấp giấy phép BlueDrive / BlueSite."); return; }
-                    await ctx.HttpContext.RequestServices.GetRequiredService<BlueIdUsers>().SyncAsync(who, ctx.HttpContext.RequestAborted);
+                    // Every tenant with a BlueDrive licence is served (step B8c). The sign-in is not the request's user yet: its tenant is set
+                    // for this scope before the tenant is provisioned and the person copied.
+                    var services = ctx.HttpContext.RequestServices;
+                    services.GetRequiredService<ITenantSwitch>().Use(tenant);
+                    await services.GetRequiredService<ITenantStore>().EnsureAsync(tenant, null, ctx.HttpContext.RequestAborted);
+                    await services.GetRequiredService<BlueDrive.Infrastructure.MultiTenancy.TenantProvisioner>().EnsureAsync(ctx.HttpContext.RequestAborted);
+                    await services.GetRequiredService<BlueIdUsers>().SyncAsync(who, ctx.HttpContext.RequestAborted);
                 };
                 o.Events.OnRemoteFailure = ctx =>
                 {
@@ -218,9 +222,10 @@ public static class BlueIdSetup
                 return;
             }
             var who = Identity(user);
-            if (who is null || who.TenantId != settings.TenantId)
+            // Every tenant with a BlueDrive licence is served (step B8c); its data is its own (step B7).
+            if (who is null || Tenancy.FromBlueId(who.TenantId) is null)
             {
-                await Problem(ctx, 401, "Tài khoản không thuộc tổ chức của hệ thống này.");
+                await Problem(ctx, 401, "Tài khoản không thuộc tổ chức nào.");
                 return;
             }
             if (!who.MayUseProduct)
@@ -257,9 +262,9 @@ public static class BlueIdSetup
     /// </summary>
     private static async Task ApplicationAsync(HttpContext ctx, ClaimsPrincipal user, BlueIdSettings settings, Func<Task> next)
     {
-        if (!Guid.TryParse(user.FindFirstValue("sub"), out var sub) || user.FindFirstValue("tid") != settings.TenantId)
+        if (!Guid.TryParse(user.FindFirstValue("sub"), out var sub) || Tenancy.FromBlueId(user.FindFirstValue("tid")) is not { } tenant)
         {
-            await Problem(ctx, 401, "Ứng dụng không thuộc tổ chức của hệ thống này.");
+            await Problem(ctx, 401, "Ứng dụng không thuộc tổ chức nào.");
             return;
         }
         if (!ctx.Request.Path.StartsWithSegments("/api/v1/public"))
@@ -267,13 +272,13 @@ public static class BlueIdSetup
             await Problem(ctx, 403, "Thẻ ứng dụng chỉ dùng cho API công khai BlueSite.");
             return;
         }
-        var app = new BlueIdApp(sub, settings.TenantId, user.FindFirstValue("client_id") ?? user.FindFirstValue("azp") ?? sub.ToString(), Values(user, "roles"));
+        var app = new BlueIdApp(sub, user.FindFirstValue("tid")!, user.FindFirstValue("client_id") ?? user.FindFirstValue("azp") ?? sub.ToString(), Values(user, "roles"));
         if (!app.Reads)
         {
             await Problem(ctx, 403, "Ứng dụng chưa được gán vai trò Site.Read.All, Site.ReadWrite.All hoặc Lists.ReadWrite.All ở BlueID.");
             return;
         }
-        await ctx.RequestServices.GetRequiredService<ITenantStore>().EnsureAsync(Tenancy.FromBlueId(settings.TenantId)!.Value, null, ctx.RequestAborted);
+        await ctx.RequestServices.GetRequiredService<ITenantStore>().EnsureAsync(tenant, null, ctx.RequestAborted);
         await ctx.RequestServices.GetRequiredService<BlueDrive.Infrastructure.MultiTenancy.TenantProvisioner>().EnsureAsync(ctx.RequestAborted);
         var apps = ctx.RequestServices.GetRequiredService<BlueIdApps>();
         await apps.SyncAsync(app, ctx.RequestAborted);

@@ -322,6 +322,37 @@ public class BlueIdTenantTests(BlueIdApiFactory factory)
         (await StatusAsync()).Should().Be(TenantStatus.Active);
     }
 
+    /// <summary>Step B8c: every tenant with a BlueDrive licence is served; each sees only its own people, sites and names.</summary>
+    [Fact]
+    public async Task Every_licensed_tenant_is_served_and_sees_only_its_own_data()
+    {
+        var other = Guid.NewGuid().ToString();
+        var theirAdmin = FakeBlueId.Person.Member(roles: ["Drive.Admin"], licenses: ["drive.standard", "site.standard"], tenant: other);
+        var ourAdmin = FakeBlueId.Person.Member(roles: ["Drive.Admin"], licenses: ["drive.standard", "site.standard"]);
+        var them = factory.BearerClient(theirAdmin);
+        var us = factory.BearerClient(ourAdmin);
+        (await them.GetAsync("/api/v1/auth/me")).StatusCode.Should().Be(HttpStatusCode.OK, "a licensed tenant is provisioned when first met");
+        (await us.GetAsync("/api/v1/auth/me")).StatusCode.Should().Be(HttpStatusCode.OK);
+        await using (var scope = factory.Services.CreateAsyncScope())
+            (await scope.ServiceProvider.GetRequiredService<ITenantStore>().FindAsync(Guid.Parse(other), default))!.ProvisionedAt.Should().NotBeNull();
+
+        // People: each tenant's own.
+        static async Task<List<Guid>> PeopleAsync(HttpClient c) =>
+            (await (await c.GetAsync("/api/v1/users?pageSize=500")).ReadJsonAsync()).GetProperty("items").EnumerateArray().Select(u => u.GetProperty("id").GetGuid()).ToList();
+        var theirs = await PeopleAsync(them);
+        theirs.Should().Contain(theirAdmin.Sub).And.NotContain(ourAdmin.Sub);
+        (await PeopleAsync(us)).Should().Contain(ourAdmin.Sub).And.NotContain(theirAdmin.Sub);
+
+        // Sites: the same address in both tenants (unique within a tenant only), each invisible to the other.
+        var alias = "chung" + Guid.NewGuid().ToString("N")[..8];
+        var theirSite = (await SiteTests.CreateSiteAsync(them, "Site của họ", alias)).GetProperty("id").GetGuid();
+        var ourSite = (await SiteTests.CreateSiteAsync(us, "Site của mình", alias)).GetProperty("id").GetGuid();
+        theirSite.Should().NotBe(ourSite);
+        (await us.GetAsync($"/api/v1/sites/{theirSite}")).StatusCode.Should().Be(HttpStatusCode.NotFound);
+        (await them.GetAsync($"/api/v1/sites/{ourSite}")).StatusCode.Should().Be(HttpStatusCode.NotFound);
+        (await (await them.GetAsync($"/api/v1/sites/by-alias/{alias}")).ReadJsonAsync()).GetProperty("site").GetProperty("id").GetGuid().Should().Be(theirSite);
+    }
+
     private async Task<HttpResponseMessage> PostEventAsync(string set)
     {
         using var c = factory.CreateClient();

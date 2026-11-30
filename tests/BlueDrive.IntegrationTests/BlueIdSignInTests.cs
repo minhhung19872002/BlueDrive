@@ -49,11 +49,10 @@ public class BlueIdSignInTests(BlueIdApiFactory factory)
     }
 
     [Fact]
-    public async Task Tokens_of_another_tenant_another_audience_or_without_a_licence_are_refused()
+    public async Task Tokens_of_another_audience_or_without_a_licence_are_refused()
     {
-        var other = FakeBlueId.Person.Member(tenant: FakeBlueId.TenantB);
-        (await factory.BearerClient(other).GetAsync("/api/v1/auth/me")).StatusCode.Should().Be(HttpStatusCode.Unauthorized);
-
+        // Until step B8c a token of another tenant was refused here too (one served tenant); every licensed tenant is served since
+        // (BlueIdTenantTests.Every_licensed_tenant_is_served_and_sees_only_its_own_data).
         var who = FakeBlueId.Person.Member();
         (await factory.BearerClient(who, BlueId.AccessToken(who, audience: "https://api.mail.blue.test")).GetAsync("/api/v1/auth/me"))
             .StatusCode.Should().Be(HttpStatusCode.Unauthorized, "aud must be BlueDrive (contract 5.2)");

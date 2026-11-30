@@ -28,6 +28,7 @@ public sealed class ReferenceDataSeeder(
         await SeedCatalogsAsync(ct);
         var root = await SeedRootOrganizationAsync(ct);
         await SeedAdminAsync(root, ct);
+        await MarkStartTenantProvisionedAsync(ct);
         // …and every other provisioned tenant: a release's new functions reach their system roles too (step B8b).
         var others = await db.Tenants.AsNoTracking()
             .Where(t => t.ProvisionedAt != null && t.Status != TenantStatus.Deleted && t.Id != db.CurrentTenantId).Select(t => t.Id).ToListAsync(ct);
@@ -44,6 +45,16 @@ public sealed class ReferenceDataSeeder(
     {
         if (await db.Tenants.AnyAsync(t => t.Id == Tenancy.DefaultTenantId, ct)) return;
         db.Tenants.Add(new Tenant { Id = Tenancy.DefaultTenantId, Name = "", Status = TenantStatus.Active, StoragePrefix = "", CreatedAt = DateTime.UtcNow, ProvisionedAt = DateTime.UtcNow });
+        await db.SaveChangesAsync(ct);
+    }
+
+    /// <summary>The start-up tenant has its data now (step B8c: events of a tenant are handled once it is provisioned).</summary>
+    private async Task MarkStartTenantProvisionedAsync(CancellationToken ct)
+    {
+        var id = db.CurrentTenantId;
+        var row = await db.Tenants.FirstOrDefaultAsync(t => t.Id == id, ct);
+        if (row is null) db.Tenants.Add(row = new Tenant { Id = id, Name = "", Status = TenantStatus.Active, StoragePrefix = MultiTenancy.TenantStore.PrefixOf(id), CreatedAt = DateTime.UtcNow });
+        row.ProvisionedAt ??= DateTime.UtcNow;
         await db.SaveChangesAsync(ct);
     }
 
