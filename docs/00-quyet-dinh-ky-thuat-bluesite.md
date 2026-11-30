@@ -653,3 +653,30 @@ Không dùng gói trả phí/"Pro" nào của TipTap.
   trong mã; ghi vào dòng của tenant. Phép thử `TenantTests.Settings_are_the_tenants_own_over_the_platforms`.
 - **Để lại**: ai được sửa khoá nền tảng (quản trị nền tảng tách khỏi quản trị tenant) và hạn mức tenant theo giấy phép/gói (R7) làm ở B8
   cùng màn quản trị nền tảng; hạn mức tổng của tenant (`quota.tenant_gb`) đã đọc theo tenant (bộ lọc tenant khi cộng dung lượng).
+
+## 37. B7 — đo lại hiệu năng sau khi thêm tenant (2026-12-01)
+
+- **Môi trường**: PostgreSQL 16 trong container riêng tạo cho lần đo (`shared_buffers` 512 MB, xoá sau khi đo), API chạy từ mã nguồn bản
+  Release trên máy dev (các stack khác vẫn chạy); 1.000.000 mục trong một danh sách, 1 % có ACL riêng bị ẩn
+  (`tests/load/bluesite/lists-1m-seed.sql`, sửa cho B7: mọi dòng ghi `tenant_id` của danh sách — cột bắt buộc, không còn mặc định).
+- **`lists-1m-bench.py`, 30 lần/kịch bản** (ngưỡng p95 < 400 ms):
+
+  | Kịch bản (100 dòng) | p50 ms | p95 ms |
+  |---|---|---|
+  | dạng xem mặc định | 37 | 53 |
+  | `status = Active`, sắp `due` giảm | 66 | 82 |
+  | `priority > 90`, sắp `priority` | 39 | 62 |
+  | `due` trong tháng 11/2026, sắp `due` | 58 | 76 |
+  | trang 50 theo con trỏ (sắp `due` giảm) | 40 | 56 |
+  | đếm `status = Active` | 64 | 76 |
+  | nhóm theo `status` (đếm nhóm + 100 dòng đầu) | 106 | 129 |
+  | đã lọc quyền: `priority = 0` (1 % có ACL riêng, phải ra 0 dòng) | 67 | 78 |
+
+  Đều đạt, không thấy chậm đi so với bảng 30/11 (môi trường khác — CSDL riêng ít tranh chấp hơn — nên không so trực tiếp từng số).
+  Điều kiện `tenant_id = …` thêm vào là lọc phụ trên chỉ mục cột hiện có; chưa cần đổi chỉ mục thành `(tenant_id, …)`.
+- **k6 `k6-search-home.js`** trên 1.000.000 tài liệu chỉ mục tìm kiếm (nạp từ chính 1 triệu mục), 50 người dùng ảo, 60 s, nghỉ 1 s, 50 %
+  tìm kiếm, một tài khoản quản trị dùng chung (nặng hơn thực tế): tìm kiếm **p95 376 ms** (< 1 s), trang chủ site **p95 26 ms** (< 200 ms),
+  0 lỗi / 4.208 yêu cầu.
+- **Chưa làm**: lượt 5.000.000 đối tượng / 500 tài khoản riêng của `docs/bluesite-ke-hoach-phat-hanh.md` — cần dừng các stack khác và
+  dành ~10 GB cho PostgreSQL như lượt 30/11; máy dev lúc này không đủ điều kiện (ổ C gần đầy, nhiều stack chạy). Chạy lại khi có máy riêng
+  8 nhân/16 GB như kế hoạch phát hành đã ghi.
