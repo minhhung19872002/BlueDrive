@@ -6,6 +6,7 @@ import { getErrorMessage } from '@/api/errors'
 import { qk } from '@/api/queryKeys'
 import i18n from '@/i18n'
 import { queryClient } from '@/queryClient'
+import { bffSignIn, CSRF_HEADER, isBff } from '@/api/identity'
 import { useAuthStore } from '@/stores/auth'
 import type { PickedFile } from '@/features/drive/upload/filePicker'
 import type { DriveTarget, UploadResult } from '@/types/drive'
@@ -168,12 +169,20 @@ function createUpload(task: UploadTask, file: File): Upload {
         f.lastModified,
       ].join(':'),
     onBeforeRequest: async (req) => {
+      if (isBff()) {
+        req.setHeader(CSRF_HEADER, '1')
+        return
+      }
       if (pendingRefresh) await pendingRefresh
       const token = useAuthStore.getState().accessToken
       if (token) req.setHeader('Authorization', `Bearer ${token}`)
     },
     onShouldRetry: (err) => {
       const status = err.originalResponse?.getStatus() ?? 0
+      if (status === 401 && isBff()) {
+        bffSignIn()
+        return false
+      }
       if (status === 401) {
         pendingRefresh ??= refreshSession().finally(() => {
           pendingRefresh = null

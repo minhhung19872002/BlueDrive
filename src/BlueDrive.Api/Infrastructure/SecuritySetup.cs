@@ -21,6 +21,21 @@ public static class SecuritySetup
 
     public static IServiceCollection AddBlueDriveSecurity(this IServiceCollection services, IConfiguration config)
     {
+        if (BlueIdSetup.Enabled(config)) services.AddBlueDriveBlueId(config);
+        else AddLocalJwt(services, config);
+        // BlueSite public API tokens (Phase 10): accepted only where a controller names this scheme (PublicApiControllerBase).
+        services.AddAuthentication().AddScheme<Microsoft.AspNetCore.Authentication.AuthenticationSchemeOptions, AppTokenAuthenticationHandler>(AppTokenAuthenticationHandler.SchemeName, null);
+        services.AddSingleton<IAuthorizationPolicyProvider, PermissionPolicyProvider>();
+        services.AddScoped<IAuthorizationHandler, PermissionHandler>();
+        services.AddAuthorization();
+        AddRateLimits(services, config);
+        services.Configure<MvcOptions>(o => o.Filters.Add<PasswordChangeRequiredFilter>());
+        return services;
+    }
+
+    /// <summary>The built-in sign-in (JWT issued by BlueDrive), until BlueID replaces it (docs/chuyen-sang-blueid.md, step B9 removes it).</summary>
+    private static void AddLocalJwt(IServiceCollection services, IConfiguration config)
+    {
         var jwt = config.GetSection("Jwt").Get<JwtOptions>() ?? new JwtOptions();
         services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer(o =>
         {
@@ -71,12 +86,10 @@ public static class SecuritySetup
                 },
             };
         });
-        // BlueSite public API tokens (Phase 10): accepted only where a controller names this scheme (PublicApiControllerBase).
-        services.AddAuthentication().AddScheme<Microsoft.AspNetCore.Authentication.AuthenticationSchemeOptions, AppTokenAuthenticationHandler>(AppTokenAuthenticationHandler.SchemeName, null);
-        services.AddSingleton<IAuthorizationPolicyProvider, PermissionPolicyProvider>();
-        services.AddScoped<IAuthorizationHandler, PermissionHandler>();
-        services.AddAuthorization();
+    }
 
+    private static void AddRateLimits(IServiceCollection services, IConfiguration config)
+    {
         services.AddRateLimiter(o =>
         {
             o.RejectionStatusCode = 429;
@@ -102,9 +115,6 @@ public static class SecuritySetup
                 : RateLimitPartition.GetFixedWindowLimiter(ctx.Connection.RemoteIpAddress?.ToString() ?? "unknown",
                     _ => new FixedWindowRateLimiterOptions { PermitLimit = config.GetValue("RateLimit:PublicPerMinute", 600), Window = TimeSpan.FromMinutes(1) }));
         });
-
-        services.Configure<MvcOptions>(o => o.Filters.Add<PasswordChangeRequiredFilter>());
-        return services;
     }
 }
 
@@ -124,7 +134,8 @@ public sealed class PermissionPolicyProvider(IOptions<AuthorizationOptions> opti
     {
         if (!policyName.StartsWith(Prefix, StringComparison.Ordinal)) return await base.GetPolicyAsync(policyName);
         var perms = policyName[Prefix.Length..].Split('|');
-        return new AuthorizationPolicyBuilder(JwtBearerDefaults.AuthenticationScheme).RequireAuthenticatedUser()
+        // The default scheme: the local JWT, or with BlueID the policy scheme (BFF cookie or BlueID access token).
+        return new AuthorizationPolicyBuilder().RequireAuthenticatedUser()
             .AddRequirements(perms.Select(p => new PermissionRequirement(p)).ToArray()).Build();
     }
 }

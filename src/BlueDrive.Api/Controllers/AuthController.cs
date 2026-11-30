@@ -13,15 +13,15 @@ namespace BlueDrive.Api.Controllers;
 public class AuthController : ApiControllerBase
 {
     /// <summary>Đăng nhập bằng tên đăng nhập/mật khẩu.</summary>
-    [HttpPost("login"), AllowAnonymous, EnableRateLimiting(SecuritySetup.LoginRateLimit)]
+    [LocalIdentityOnly, HttpPost("login"), AllowAnonymous, EnableRateLimiting(SecuritySetup.LoginRateLimit)]
     public Task<AuthResult> Login(LoginCommand cmd) => Mediator.Send(cmd);
 
     /// <summary>Làm mới access token (refresh token xoay vòng, dùng một lần).</summary>
-    [HttpPost("refresh"), AllowAnonymous, EnableRateLimiting(SecuritySetup.RefreshRateLimit)]
+    [LocalIdentityOnly, HttpPost("refresh"), AllowAnonymous, EnableRateLimiting(SecuritySetup.RefreshRateLimit)]
     public Task<AuthResult> Refresh(RefreshCommand cmd) => Mediator.Send(cmd);
 
     /// <summary>Đăng xuất phiên hiện tại.</summary>
-    [HttpPost("logout"), AllowWhenPasswordChangeRequired]
+    [LocalIdentityOnly, HttpPost("logout"), AllowWhenPasswordChangeRequired]
     public async Task<IActionResult> Logout()
     {
         await Mediator.Send(new LogoutCommand());
@@ -41,12 +41,12 @@ public class AuthController : ApiControllerBase
     }
 
     /// <summary>Đổi mật khẩu (bắt buộc ở lần đăng nhập đầu hoặc khi mật khẩu hết hạn).</summary>
-    [HttpPost("change-password"), AllowWhenPasswordChangeRequired]
+    [LocalIdentityOnly, HttpPost("change-password"), AllowWhenPasswordChangeRequired]
     public Task<AuthResult> ChangePassword(ChangePasswordCommand cmd) => Mediator.Send(cmd);
 
     /// <summary>Quên mật khẩu: gửi email chứa liên kết khôi phục (hết hạn sau 30 phút).</summary>
     /// <summary>Khách bên ngoài: gửi mã đăng nhập 6 chữ số tới email (luôn trả 204, không lộ email có tồn tại hay không).</summary>
-    [HttpPost("guest/code"), AllowAnonymous, EnableRateLimiting(SecuritySetup.AuthRateLimit)]
+    [LocalIdentityOnly, HttpPost("guest/code"), AllowAnonymous, EnableRateLimiting(SecuritySetup.AuthRateLimit)]
     public async Task<IActionResult> GuestCode(Application.Features.Access.RequestGuestCodeCommand cmd)
     {
         await Mediator.Send(cmd);
@@ -54,10 +54,10 @@ public class AuthController : ApiControllerBase
     }
 
     /// <summary>Khách bên ngoài: đăng nhập bằng mã (tối đa 5 lần thử mỗi mã, hết hạn sau 10 phút).</summary>
-    [HttpPost("guest/verify"), AllowAnonymous, EnableRateLimiting(SecuritySetup.LoginRateLimit)]
+    [LocalIdentityOnly, HttpPost("guest/verify"), AllowAnonymous, EnableRateLimiting(SecuritySetup.LoginRateLimit)]
     public Task<AuthResult> GuestVerify(Application.Features.Access.VerifyGuestCodeCommand cmd) => Mediator.Send(cmd);
 
-    [HttpPost("forgot-password"), AllowAnonymous, EnableRateLimiting(SecuritySetup.AuthRateLimit)]
+    [LocalIdentityOnly, HttpPost("forgot-password"), AllowAnonymous, EnableRateLimiting(SecuritySetup.AuthRateLimit)]
     public async Task<IActionResult> ForgotPassword(ForgotPasswordCommand cmd)
     {
         await Mediator.Send(cmd);
@@ -65,7 +65,7 @@ public class AuthController : ApiControllerBase
     }
 
     /// <summary>Đặt lại mật khẩu bằng token trong email.</summary>
-    [HttpPost("reset-password"), AllowAnonymous, EnableRateLimiting(SecuritySetup.AuthRateLimit)]
+    [LocalIdentityOnly, HttpPost("reset-password"), AllowAnonymous, EnableRateLimiting(SecuritySetup.AuthRateLimit)]
     public async Task<IActionResult> ResetPassword(ResetPasswordCommand cmd)
     {
         await Mediator.Send(cmd);
@@ -73,16 +73,20 @@ public class AuthController : ApiControllerBase
     }
 
     /// <summary>Chính sách mật khẩu hiện hành.</summary>
-    [HttpGet("password-policy"), AllowAnonymous]
+    [LocalIdentityOnly, HttpGet("password-policy"), AllowAnonymous]
     public Task<PasswordPolicyDto> PasswordPolicy() => Mediator.Send(new GetPasswordPolicyQuery());
 
     /// <summary>Thông tin hiển thị (tên phần mềm, đơn vị, logo).</summary>
+    /// <summary>How the web signs in: "local" (built-in) or "bff" (BlueID, server-held tokens, session cookie).</summary>
+    [HttpGet("mode"), AllowAnonymous]
+    public IActionResult Mode([FromServices] IConfiguration config) => Ok(new { mode = Infrastructure.BlueIdSetup.Enabled(config) ? "bff" : "local" });
+
     [HttpGet("branding"), AllowAnonymous]
     public Task<Dictionary<string, string>> Branding() => Mediator.Send(new GetBrandingQuery());
 }
 
 /// <summary>Phiên đăng nhập (HSMT #17).</summary>
-[Route("api/v1/sessions")]
+[Route("api/v1/sessions"), LocalIdentityOnly]
 public class SessionsController : ApiControllerBase
 {
     /// <summary>Danh sách phiên của tôi.</summary>

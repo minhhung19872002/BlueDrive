@@ -1,4 +1,5 @@
 import { api } from './client'
+import { bffSignOut, isBff } from './identity'
 import type {
   AuthResponse,
   AuthUser,
@@ -18,6 +19,10 @@ export async function login(body: LoginRequest): Promise<LoginResponse> {
 
 /** Revoke the current session on the server (identified by the access token). */
 export async function logout(): Promise<void> {
+  if (isBff()) {
+    bffSignOut()
+    return
+  }
   await api.post('/auth/logout')
 }
 

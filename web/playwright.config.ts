@@ -6,6 +6,9 @@ import { defineConfig, devices } from '@playwright/test'
  *   E2E_USERNAME / E2E_PASSWORD   an administrator whose password is already changed
  *   E2E_DOC_SCREENSHOTS=1   refresh the user guide screenshots in docs/images (off by default: test data must not end up in the docs)
  *   E2E_EDGE=1   also run the cross-browser suite in Microsoft Edge (must be installed on the machine)
+ *   E2E_BLUEID=1   sign-in through a real BlueID dev (docs/chuyen-sang-blueid.md, BlueID docs/12): the stack runs with Identity:Mode=blueid;
+ *                  E2E_BLUEID_USER / E2E_BLUEID_PASSWORD a BlueID person licensed for drive.standard (id.blue.test is mapped to 127.0.0.1
+ *                  inside the test browser, BlueID dev's certificate is from its own CA)
  *
  * Quality 4.1 (browsers): the full suite runs in Chromium; the screens and core flows also run in Firefox and WebKit (Safari):
  *   npx playwright test --project=firefox --project=webkit
@@ -35,7 +38,7 @@ export default defineConfig({
       name: 'desktop',
       use: { ...devices['Desktop Chrome'], ...desktop },
       dependencies: ['setup'],
-      testIgnore: /mobile\.spec\.ts/,
+      testIgnore: /(mobile|blueid)\.spec\.ts/,
     },
     {
       name: 'mobile',
@@ -45,6 +48,20 @@ export default defineConfig({
     },
     { name: 'firefox', use: { ...devices['Desktop Firefox'], ...desktop }, dependencies: ['setup'], testMatch: crossBrowser },
     { name: 'webkit', use: { ...devices['Desktop Safari'], ...desktop }, dependencies: ['setup'], testMatch: crossBrowser },
+    ...(process.env.E2E_BLUEID
+      ? [
+          {
+            name: 'blueid',
+            testMatch: /blueid\.spec\.ts/,
+            use: {
+              ...devices['Desktop Chrome'],
+              viewport: { width: 1440, height: 900 },
+              ignoreHTTPSErrors: true,
+              launchOptions: { args: ['--host-resolver-rules=MAP id.blue.test 127.0.0.1'] },
+            },
+          },
+        ]
+      : []),
     ...(process.env.E2E_EDGE
       ? [{ name: 'edge', use: { ...devices['Desktop Edge'], channel: 'msedge', ...desktop }, dependencies: ['setup'], testMatch: crossBrowser }]
       : []),

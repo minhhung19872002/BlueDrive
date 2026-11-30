@@ -6,7 +6,7 @@ using Testcontainers.PostgreSql;
 namespace BlueDrive.IntegrationTests.Infrastructure;
 
 /// <summary>Boots the real API against a throw-away PostgreSQL 16 container.</summary>
-public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
+public class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
 {
     private readonly PostgreSqlContainer _pg = new PostgreSqlBuilder("postgres:16-alpine")
         .WithDatabase("bluedrive_test")
@@ -60,6 +60,12 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
             services.AddScoped<BlueDrive.Application.Features.Extensibility.IWebhookQueue>(sp => sp.GetRequiredService<RecordingWebhookQueue>());
             services.AddScoped<BlueDrive.Application.Abstractions.IEmailSender>(sp => sp.GetRequiredService<FakeEmailSender>());
         });
+        ConfigureMore(builder);
+    }
+
+    /// <summary>Settings of a variant of the API (BlueIdApiFactory: sign-in through the fake BlueID).</summary>
+    protected virtual void ConfigureMore(IWebHostBuilder builder)
+    {
     }
 
     /// <summary>

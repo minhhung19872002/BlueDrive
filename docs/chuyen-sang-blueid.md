@@ -161,8 +161,8 @@ public interface ITenantStore
 
 | Bước | Nội dung | Phép thử chính |
 |---|---|---|
-| **B0** Môi trường | BlueID dev (4 container + web/api trên máy, `docs/12`), dòng hosts, CA Caddy, khoá `bluedrive` (`dev-product-key.py`), `product-clients.json` (redirect/logout/back-channel/events về BlueDrive trên máy), `nuget.config` + `BlueID.AspNetCore` 1.18.1, secret CI `BLUEID_PACKAGES_TOKEN` | `dev-product-check.py bluedrive https://api.drive.blue.test "drive.read drive.write"` → PASS |
-| **B1** Đăng nhập web (một tenant) | `AddBlueId`, cờ `BD_IDENTITY`, BFF (mục 3.3), `ICurrentUser` từ `sub/tid/sid/roles/lic`, bản đệm người từ thẻ, `IProductEntitlements` đọc `lic`, ánh xạ `Drive.Admin`/`Site.Admin`; tenant cấu hình sẵn, `tid` khác → 401; **bộ phát thẻ giả đúng hợp đồng chỉ trong tests** (JWKS RSA+EC, `at+jwt`, SET, logout token) | Toàn bộ phép thử tích hợp chạy với bộ phát thẻ giả; e2e đăng nhập web qua BlueID dev |
+| **B0** Môi trường ✅ 2026-11-30 (product check 7/7 PASS, gói 1.18.1, CI dùng secret) | BlueID dev (4 container + web/api trên máy, `docs/12`), dòng hosts, CA Caddy, khoá `bluedrive` (`dev-product-key.py`), `product-clients.json` (redirect/logout/back-channel/events về BlueDrive trên máy), `nuget.config` + `BlueID.AspNetCore` 1.18.1, secret CI `BLUEID_PACKAGES_TOKEN` | `dev-product-check.py bluedrive https://api.drive.blue.test "drive.read drive.write"` → PASS |
+| **B1** Đăng nhập web (một tenant) ✅ 2026-11-30: `Identity:Mode = blueid` (mặc định `local`); `BlueIdSetup` (scheme chính sách: thẻ BlueID cho `Bearer`, còn lại cookie `__Host-bd_session` của BFF; OIDC code + PKCE + `resource` + `private_key_jwt`, PAR khi discovery có; `/api/v1/auth/signin|signout`, `/signin-oidc`; một tenant `BlueId:TenantId`; giấy phép; CSRF `X-BlueDrive-Csrf`); bản đệm `BlueIdUsers` (`users.licenses`, vai trò `quan_tri`/`quan_tri_site` theo `Drive.Admin`/`Site.Admin`, Drive cá nhân khi có `drive.standard`); `LicenseEntitlements`; đăng nhập cũ trả 404 ở chế độ blueid; web BFF (`api/identity.ts`). Phép thử: 6 tích hợp với bộ phát thẻ giả (`BlueIdSignInTests`), e2e `web/e2e/blueid.spec.ts` với BlueID dev thật (`admin@acme.test`) đạt. Cả bộ phép thử hiện có vẫn chạy ở chế độ `local`; chuyển sang bộ phát thẻ giả ở B9 khi gỡ đăng nhập cũ | `AddBlueId`, cờ `BD_IDENTITY`, BFF (mục 3.3), `ICurrentUser` từ `sub/tid/sid/roles/lic`, bản đệm người từ thẻ, `IProductEntitlements` đọc `lic`, ánh xạ `Drive.Admin`/`Site.Admin`; tenant cấu hình sẵn, `tid` khác → 401; **bộ phát thẻ giả đúng hợp đồng chỉ trong tests** (JWKS RSA+EC, `at+jwt`, SET, logout token) | Toàn bộ phép thử tích hợp chạy với bộ phát thẻ giả; e2e đăng nhập web qua BlueID dev |
 | **B2** Sự kiện, thu hồi | `/blueid/events`, back-channel logout, thu hồi PostgreSQL, đóng SignalR, tình trạng tenant, giữ pháp lý, nghỉ việc theo `user.deleted` | Từng loại sự kiện, gửi lại không đổi kết quả; e2e: khoá người ở cổng → web + SignalR + desktop bị ngắt < 5 s |
 | **B3** Danh bạ, quyền | Bản đệm người/nhóm/đơn vị (thẻ, sự kiện, delta khi có R5), `membership_version`, vai trò BlueDrive gán cho người/nhóm BlueID, màn hình quản trị người chỉ đọc + liên kết cổng BlueID | Property test `ReferencePermissionEvaluator`; e2e: thêm người vào nhóm ở BlueID → quyền trên tệp đổi |
 | **B4** Desktop + ONLYOFFICE desktop | PKCE loopback (R1), lưu refresh token an toàn, dừng đồng bộ khi bị thu hồi | `BlueDrive.Sync.Tests`, e2e đăng nhập desktop qua BlueID dev |
@@ -172,6 +172,15 @@ public interface ITenantStore
 | **B8** Mở nhiều tenant | Tenant từ `tid`; vòng đời (khởi tạo lười, tạm ngừng/mở, xoá); khách mời | **Truy cập chéo**: người tenant A gọi mọi endpoint (cả BlueSite, tìm kiếm, nội dung, SignalR, liên kết công khai, đồng bộ) với mã của tenant B → 404, không lộ dữ liệu hay số đếm; trùng tên/alias/slug giữa hai tenant đều được, trong một tenant bị chặn; property test phân quyền với hai tenant; hai tenant trên hai CSDL qua `ITenantStore`; e2e: gỡ `site.standard` → mất BlueSite |
 | **B9** Gỡ đăng nhập cũ, dữ liệu mẫu | Migration gỡ bảng/cột đăng nhập cũ (mật khẩu, phiên, refresh token, `OAuthAuthorizationCode`, `Guest`/`GuestOtp`, `AppToken` `bsa_`…), gỡ cờ, `TokenService`, `PasswordService`, `ConnectAuthorizePage`; seeder dữ liệu mẫu cho `bluemail.test` và `acme.test` (Drive cá nhân, Space, site BlueSite, tệp, quyền theo `sub` có giấy phép); `CLAUDE.md`, PROMPT, hướng dẫn cài đặt/quản trị/sử dụng; compose production trỏ BlueID | Toàn bộ đơn vị, tích hợp, web, e2e, mobile, desktop |
 | **B10** Máy thử nghiệm (**hỏi trước**) | `scripts/backup-now` một lần, ghi tên bản sao lưu vào tài liệu này; máy đó cần một BlueID chạy được; xoá CSDL; đẩy bản mới; nạp dữ liệu mẫu | Sức khoẻ, e2e trên bluedrive.bluestar.com.vn |
+
+### Chạy dev với BlueID (B1)
+
+API: `Identity__Mode=blueid`, `BlueId__Issuer=https://id.blue.test:54443/`, `BlueId__Resource=https://api.drive.blue.test`,
+`BlueId__ClientId=bluedrive`, `BlueId__KeyFile=<BlueID>/deploy/dev/products/bluedrive.key.pem`, `BlueId__KeyId=bluedrive-1`,
+`BlueId__TenantId=01a210db-b3a9-7fcb-bc4d-3ae79c58ba32` (acme.test trên BlueID dev máy này — lấy từ log "Từ chối đăng nhập: tenant …" khi
+chưa biết), `BlueId__CaFile=<root.crt của Caddy BlueID dev>`, `BlueId__DevHosts=id.blue.test=127.0.0.1` (không cần sửa hosts),
+`ReverseProxy__TrustedProxies=127.0.0.1/32`. Web: `VITE_BACKEND=http://127.0.0.1:5132 npx vite --port 5200` (cổng đã đăng ký ở BlueID dev).
+E2E: `E2E_BLUEID=1 E2E_BASE_URL=http://localhost:5200 E2E_BLUEID_USER=admin@acme.test E2E_BLUEID_PASSWORD=… npx playwright test --project=blueid`.
 
 ## 5. Phép thử bắt buộc (tổng hợp)
 
@@ -232,7 +241,6 @@ R5 chặn đồng bộ delta (tạm: thẻ + sự kiện), R4 chặn quyền the
 2. R1–R9 chuyển cho phiên BlueID (đọc thẳng tệp này). R1 BlueID đang làm trong hợp đồng 1.19; R2 theo đề xuất gộp một tài nguyên.
    Trong lúc chờ R1, R2, R5: làm B0.
 3. Tenant quản trị nền tảng: **tenant nền tảng của BlueID** (người điều hành = thẻ có `tid` của tenant đó + `Drive.Admin`).
-4. Scheme di động: **`vn.bluestar.bluedrive`** (`vn.bluestar.bluedrive:/oauth`). **Cần xác nhận:** `mobile/app.json` hiện có
-   `package`/`bundleIdentifier` = `vn.gov.danso.bluedrive` và `scheme` = `bluedrive` (mã của gói thầu cũ), không phải
-   `vn.bluestar.bluedrive`. Đổi mã ứng dụng là phát hành ứng dụng mới trên cửa hàng (người dùng cài lại); chờ chủ sản phẩm chọn: đổi mã
-   ứng dụng sang `vn.bluestar.bluedrive`, hay giữ mã cũ và dùng scheme `vn.gov.danso.bluedrive`.
+4. Scheme di động: **`vn.bluestar.bluedrive`** (`vn.bluestar.bluedrive:/oauth`). `mobile/app.json` hiện có mã `vn.gov.danso.bluedrive`
+   (gói thầu cũ); chủ sản phẩm chọn (2026-11-30) **đổi mã ứng dụng Android/iOS sang `vn.bluestar.bluedrive`** — ứng dụng mới trên cửa
+   hàng, người dùng cài lại. Làm ở B5.

@@ -395,3 +395,18 @@ Không dùng gói trả phí/"Pro" nào của TipTap.
     (HSM/KMS), khách thu hồi được. Chỗ nối: KEK theo tenant trong `TenantPlacement` thay cho khoá chủ chung.
   - *Dữ liệu theo vùng địa lý* (kiểu Multi-Geo): tenant (hoặc người dùng) ở vùng lưu trữ riêng theo `dataRegion` của BlueID
     (`GET /directory/v1/tenant`). Chỗ nối: `ITenantStore` trả CSDL/kho của vùng; tìm kiếm và đồng bộ không gộp dữ liệu khác vùng.
+
+## 24. B1 — đăng nhập qua BlueID (2026-11-30)
+
+- **Hai chế độ trong lúc chuyển**: `Identity:Mode = local | blueid` (mặc định `local`; không phát hành bản `blueid` trước B9). Ở `blueid`
+  mọi endpoint của đăng nhập cũ (`login`, `refresh`, `logout`, đổi/quên/đặt lại mật khẩu, mã khách, phiên, `/connect` của desktop) trả 404
+  (`[LocalIdentityOnly]`), không xoá mã trước B9.
+- **Một scheme chính sách**: yêu cầu có `Authorization: Bearer` → scheme `BlueID` của `BlueID.AspNetCore` (kiểm thẻ theo hợp đồng 5.2,
+  thu hồi); không có → cookie BFF `__Host-bd_session`. Chính sách phân quyền dùng scheme mặc định (trước gắn cứng JwtBearer).
+- **BFF dưới `/api`**: `/api/v1/auth/signin|signout` để vite/nginx không phải đổi; chỉ hai đường gọi lại OIDC (`/signin-oidc`,
+  `/signout-callback-oidc`) và `/blueid/*` cần thêm vào proxy. Ứng dụng dev `bluedrive` của BlueID giữ nguyên địa chỉ đã khai (`localhost:5200`).
+- **Giấy phép và vai trò lấy từ access token** của BlueDrive (ID token không có `lic`), lưu vào bản đệm `users.licenses` để
+  `IProductEntitlements` kiểm được cho bất kỳ ai. `Drive.Admin` → vai trò hệ thống "Quản trị hệ thống"; `Site.Admin` → vai trò hệ thống mới
+  "Quản trị site" (`quan_tri_site`: quản trị BlueSite, tạo site, xem); vai trò cơ bản khi người mới xuất hiện: thành viên "Chỉnh sửa",
+  khách "Khách bên ngoài"; vai trò gán thêm trong BlueDrive được giữ. Người không có `drive.standard` lẫn `site.standard` → 403.
+- **CSRF**: mọi yêu cầu ghi qua cookie phải có header `X-BlueDrive-Csrf` (cùng `SameSite=Lax`); yêu cầu dùng thẻ Bearer không cần.

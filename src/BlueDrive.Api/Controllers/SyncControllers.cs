@@ -142,7 +142,7 @@ public class DevicesController : ApiControllerBase
 }
 
 /// <summary>Đăng nhập BlueDrive Desktop: OAuth 2.0 Authorization Code + PKCE với địa chỉ quay lại loopback.</summary>
-[Route("api/v1/connect")]
+[Route("api/v1/connect"), LocalIdentityOnly]
 public class ConnectController : ApiControllerBase
 {
     private static readonly JsonSerializerOptions SnakeCase = new() { PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower };

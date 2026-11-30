@@ -1,0 +1,364 @@
+using System.Net;
+using System.Security.Claims;
+using System.Security.Cryptography;
+using System.Text.Json;
+using BlueDrive.Application.Abstractions;
+using BlueDrive.Application.Features.Identity;
+using BlueID.AspNetCore;
+using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.AspNetCore.Authentication.OpenIdConnect;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.Filters;
+using Microsoft.IdentityModel.JsonWebTokens;
+using Microsoft.IdentityModel.Protocols.OpenIdConnect;
+using Microsoft.IdentityModel.Tokens;
+
+namespace BlueDrive.Api.Infrastructure;
+
+/// <summary>Sign-in through BlueID (docs/chuyen-sang-blueid.md, step B1). Configuration section "BlueId"; switched on by Identity:Mode = blueid.</summary>
+public sealed class BlueIdSettings
+{
+    /// <summary>Issuer exactly as discovery gives it (trailing "/"), e.g. https://id.blue.test:54443/.</summary>
+    public string Issuer { get; set; } = "";
+    /// <summary>The BlueDrive resource identifier (aud of its access tokens), e.g. https://api.drive.blue.test.</summary>
+    public string Resource { get; set; } = "";
+    public string ClientId { get; set; } = "bluedrive";
+    /// <summary>PEM file of the client's private key (private_key_jwt); the private key never leaves BlueDrive.</summary>
+    public string KeyFile { get; set; } = "";
+    public string KeyId { get; set; } = "bluedrive-1";
+    /// <summary>Step B1–B7: the only BlueID tenant (claim tid) this installation serves; tokens of another tenant are refused.</summary>
+    public string TenantId { get; set; } = "";
+    /// <summary>Dev only: a root CA trusted for BlueID's certificate (Caddy's internal CA, BlueID docs/12 section 3).</summary>
+    public string? CaFile { get; set; }
+    /// <summary>Dev only: "id.blue.test=127.0.0.1" — test domains without editing the hosts file.</summary>
+    public string? DevHosts { get; set; }
+    /// <summary>Bearer token BlueID sends with pushed events, when the resource is configured with one.</summary>
+    public string? EventBearerToken { get; set; }
+
+    public static readonly string[] Scopes = ["openid", "profile", "email", "offline_access", "drive.read", "drive.write"];
+}
+
+public static class BlueIdSetup
+{
+    public const string PolicyScheme = "BlueDrive", CookieScheme = "BlueDriveSession", OidcScheme = "BlueIdOidc";
+    /// <summary>Header every cookie-authenticated write must carry (a cross-site form or image cannot send it).</summary>
+    public const string CsrfHeader = "X-BlueDrive-Csrf";
+
+    public static bool Enabled(IConfiguration config) => string.Equals(config["Identity:Mode"], "blueid", StringComparison.OrdinalIgnoreCase);
+
+    public static void AddBlueDriveBlueId(this IServiceCollection services, IConfiguration config)
+    {
+        var settings = config.GetSection("BlueId").Get<BlueIdSettings>() ?? new BlueIdSettings();
+        if (string.IsNullOrEmpty(settings.Issuer) || string.IsNullOrEmpty(settings.Resource) || string.IsNullOrEmpty(settings.TenantId))
+            throw new InvalidOperationException("Identity:Mode = blueid cần BlueId:Issuer, BlueId:Resource và BlueId:TenantId.");
+        var pem = File.Exists(settings.KeyFile) ? File.ReadAllText(settings.KeyFile)
+            : throw new InvalidOperationException($"Không đọc được khoá của ứng dụng BlueID (BlueId:KeyFile = '{settings.KeyFile}').");
+        var key = RSA.Create();
+        key.ImportFromPem(pem);
+        services.AddSingleton(settings);
+        services.AddSingleton(new BlueIdClientKey(key, settings.KeyId));
+        services.AddSingleton(new BlueIdBackchannel(CreateHandler(settings)));
+
+        services.AddBlueId(o =>
+        {
+            o.Issuer = settings.Issuer;
+            o.Resource = settings.Resource;
+            o.ClientId = settings.ClientId;
+            o.PrivateKeyPem = pem;
+            o.KeyId = settings.KeyId;
+            o.EventBearerToken = settings.EventBearerToken;
+        });
+        services.AddOptions<BlueIdOptions>().Configure<BlueIdBackchannel>((o, h) => o.BackchannelHandler = h.Handler);
+        services.AddScoped<IProductEntitlements, LicenseEntitlements>();
+
+        services.AddAuthentication(o =>
+            {
+                o.DefaultScheme = PolicyScheme;
+                o.DefaultChallengeScheme = PolicyScheme;
+            })
+            // Desktop, mobile and SignalR from them send a BlueID access token; the web sends the BFF cookie.
+            .AddPolicyScheme(PolicyScheme, null, o => o.ForwardDefaultSelector = ctx =>
+                ctx.Request.Headers.Authorization.ToString().StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase) ? BlueIdDefaults.Scheme : CookieScheme)
+            .AddCookie(CookieScheme, o =>
+            {
+                o.Cookie.Name = "__Host-bd_session";
+                o.Cookie.HttpOnly = true;
+                o.Cookie.SecurePolicy = CookieSecurePolicy.Always;
+                o.Cookie.SameSite = SameSiteMode.Lax;
+                o.Cookie.Path = "/";
+                o.ExpireTimeSpan = TimeSpan.FromDays(14);
+                o.SlidingExpiration = true;
+                // The API answers 401/403 itself; the web goes to /api/v1/auth/signin.
+                o.Events.OnRedirectToLogin = ctx => Problem(ctx.HttpContext, 401, "Phiên đăng nhập không hợp lệ hoặc đã hết hạn. Vui lòng đăng nhập lại.");
+                o.Events.OnRedirectToAccessDenied = ctx => Problem(ctx.HttpContext, 403, "Bạn không có quyền thực hiện chức năng này.");
+                o.Events.OnValidatePrincipal = async ctx =>
+                {
+                    // Revoked by a BlueID event (user disabled, sessions revoked, tenant suspended…): the local session ends with it.
+                    var revocations = ctx.HttpContext.RequestServices.GetRequiredService<IBlueIdRevocations>();
+                    if (ctx.Principal is not { } p || p.FindFirstValue("tid") != settings.TenantId || await revocations.CheckAsync(p, ctx.HttpContext.RequestAborted) is not null)
+                    {
+                        ctx.RejectPrincipal();
+                        await ctx.HttpContext.SignOutAsync(CookieScheme);
+                    }
+                };
+            })
+            .AddOpenIdConnect(OidcScheme, o =>
+            {
+                o.Authority = settings.Issuer;
+                o.ClientId = settings.ClientId;
+                o.ResponseType = OpenIdConnectResponseType.Code;
+                o.UsePkce = true;
+                o.MapInboundClaims = false;
+                o.SaveTokens = true;
+                o.GetClaimsFromUserInfoEndpoint = false;
+                o.SignInScheme = CookieScheme;
+                o.CallbackPath = "/signin-oidc";
+                o.SignedOutCallbackPath = "/signout-callback-oidc";
+                o.Scope.Clear();
+                foreach (var s in BlueIdSettings.Scopes) o.Scope.Add(s);
+                o.TokenValidationParameters.NameClaimType = "name";
+                // A user-level revocation applies to sign-ins at or before the event (contract 7.5): keep iat.
+                o.ClaimActions.Remove("iat");
+                o.Events.OnRedirectToIdentityProvider = ctx =>
+                {
+                    ctx.ProtocolMessage.SetParameter("resource", settings.Resource);
+                    ctx.ProtocolMessage.SetParameter("claims", ClaimsRequest(ctx.Properties.Items.TryGetValue("claims", out var c) ? c : null));
+                    return Task.CompletedTask;
+                };
+                o.Events.OnPushAuthorization = async ctx =>
+                {
+                    var issuer = (await ctx.Options.ConfigurationManager!.GetConfigurationAsync(ctx.HttpContext.RequestAborted)).Issuer;
+                    ctx.ProtocolMessage.ClientSecret = null;
+                    ctx.ProtocolMessage.ClientAssertionType = "urn:ietf:params:oauth:client-assertion-type:jwt-bearer";
+                    ctx.ProtocolMessage.ClientAssertion = ctx.HttpContext.RequestServices.GetRequiredService<BlueIdClientKey>().Assertion(settings.ClientId, issuer);
+                    ctx.HandleClientAuthentication();
+                };
+                o.Events.OnAuthorizationCodeReceived = async ctx =>
+                {
+                    var issuer = (await ctx.Options.ConfigurationManager!.GetConfigurationAsync(ctx.HttpContext.RequestAborted)).Issuer;
+                    ctx.TokenEndpointRequest!.ClientSecret = null;
+                    ctx.TokenEndpointRequest.ClientAssertionType = "urn:ietf:params:oauth:client-assertion-type:jwt-bearer";
+                    ctx.TokenEndpointRequest.ClientAssertion = ctx.HttpContext.RequestServices.GetRequiredService<BlueIdClientKey>().Assertion(settings.ClientId, issuer);
+                    ctx.TokenEndpointRequest.SetParameter("resource", settings.Resource);
+                };
+                o.Events.OnTokenValidated = async ctx =>
+                {
+                    var identity = (ClaimsIdentity)ctx.Principal!.Identity!;
+                    // Licences and app roles are in the access token of the resource, not in the ID token (contract 5.3). The token came
+                    // straight from BlueID's token endpoint over TLS in this exchange.
+                    if (ctx.TokenEndpointResponse?.AccessToken is { Length: > 0 } at)
+                    {
+                        var jwt = new JsonWebToken(at);
+                        foreach (var name in new[] { "lic", "roles" })
+                            foreach (var v in StringList(jwt, name))
+                                if (!identity.HasClaim(name, v)) identity.AddClaim(new Claim(name, v));
+                    }
+                    var who = Identity(ctx.Principal);
+                    if (who is null || who.TenantId != settings.TenantId)
+                    {
+                        ctx.HttpContext.RequestServices.GetRequiredService<ILoggerFactory>().CreateLogger("BlueId")
+                            .LogWarning("Từ chối đăng nhập: tenant {Tid} không phải tenant {Served} của bản cài đặt này", who?.TenantId, settings.TenantId);
+                        ctx.Fail("Tài khoản không thuộc tổ chức của hệ thống này.");
+                        return;
+                    }
+                    if (!who.MayUseProduct) { ctx.Fail("Tài khoản chưa được cấp giấy phép BlueDrive / BlueSite."); return; }
+                    await ctx.HttpContext.RequestServices.GetRequiredService<BlueIdUsers>().SyncAsync(who, ctx.HttpContext.RequestAborted);
+                };
+                o.Events.OnRemoteFailure = ctx =>
+                {
+                    ctx.HandleResponse();
+                    ctx.Response.Redirect("/login?error=" + Uri.EscapeDataString(ctx.Failure?.Message ?? "signin_failed"));
+                    return Task.CompletedTask;
+                };
+            });
+        services.AddOptions<OpenIdConnectOptions>(OidcScheme).Configure<BlueIdBackchannel>((o, h) => o.BackchannelHttpHandler = h.Handler);
+    }
+
+    /// <summary>After UseAuthentication: one tenant, a licence, the local copy of the person, CSRF for cookie writes; SignalR bearer from the query.</summary>
+    public static void UseBlueIdGate(this IApplicationBuilder app)
+    {
+        app.Use(async (ctx, next) =>
+        {
+            var user = ctx.User;
+            if (user.Identity?.IsAuthenticated != true)
+            {
+                await next();
+                return;
+            }
+            var settings = ctx.RequestServices.GetRequiredService<BlueIdSettings>();
+            var who = Identity(user);
+            if (who is null || who.TenantId != settings.TenantId)
+            {
+                await Problem(ctx, 401, "Tài khoản không thuộc tổ chức của hệ thống này.");
+                return;
+            }
+            if (!who.MayUseProduct)
+            {
+                await Problem(ctx, 403, "Tài khoản chưa được cấp giấy phép BlueDrive / BlueSite.");
+                return;
+            }
+            var viaCookie = !ctx.Request.Headers.Authorization.ToString().StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase);
+            if (viaCookie && !HttpMethods.IsGet(ctx.Request.Method) && !HttpMethods.IsHead(ctx.Request.Method) && !HttpMethods.IsOptions(ctx.Request.Method)
+                && !ctx.Request.Headers.ContainsKey(CsrfHeader))
+            {
+                await Problem(ctx, 403, "Yêu cầu thiếu dấu chống giả mạo (CSRF).");
+                return;
+            }
+            if (!viaCookie) await ctx.RequestServices.GetRequiredService<BlueIdUsers>().SyncAsync(who, ctx.RequestAborted);
+            await next();
+        });
+    }
+
+    /// <summary>SignalR clients with a bearer token (desktop, mobile) put it in ?access_token= (WebSockets cannot send headers).</summary>
+    public static void UseHubQueryToken(this IApplicationBuilder app) => app.Use((ctx, next) =>
+    {
+        if (ctx.Request.Path.StartsWithSegments("/hubs") && ctx.Request.Query["access_token"].ToString() is { Length: > 0 } token
+            && string.IsNullOrEmpty(ctx.Request.Headers.Authorization))
+            ctx.Request.Headers.Authorization = "Bearer " + token;
+        return next(ctx);
+    });
+
+    /// <summary>The BFF entry points of the web: sign in (optionally with the claims an API asked for, contract 7.6) and sign out.</summary>
+    public static void MapBlueIdBff(this IEndpointRouteBuilder app)
+    {
+        app.MapGet("/api/v1/auth/signin", (string? returnUrl, string? claims) =>
+        {
+            var props = new AuthenticationProperties { RedirectUri = LocalUrl(returnUrl) };
+            if (claims is { Length: > 0 and < 2048 }) props.Items["claims"] = claims;
+            return Results.Challenge(props, [OidcScheme]);
+        }).AllowAnonymous();
+        app.MapGet("/api/v1/auth/signout", () => Results.SignOut(new AuthenticationProperties { RedirectUri = "/" }, [CookieScheme, OidcScheme]))
+            .AllowAnonymous();
+    }
+
+    /// <summary>The person a BlueID principal (access token or BFF cookie) names, or null when it is not one.</summary>
+    public static BlueIdIdentity? Identity(ClaimsPrincipal p)
+    {
+        if (!Guid.TryParse(p.FindFirstValue("sub"), out var sub) || p.FindFirstValue("tid") is not { Length: > 0 } tid) return null;
+        return new BlueIdIdentity(sub, tid, p.FindFirstValue("name"), p.FindFirstValue("preferred_username"), p.FindFirstValue("email"),
+            p.FindFirstValue("acct") == "guest", Values(p, "roles"), Values(p, "lic"));
+    }
+
+    /// <summary>A claim given as several claims, one JSON array, or (before contract 1.18) a single string: all accepted (contract 5.3).</summary>
+    private static List<string> Values(ClaimsPrincipal p, string name) =>
+        p.FindAll(name).SelectMany(c => c.Value.StartsWith('[') ? ParseArray(c.Value) : [c.Value]).Where(v => v.Length > 0).Distinct(StringComparer.Ordinal).ToList();
+
+    private static IEnumerable<string> StringList(JsonWebToken jwt, string name)
+    {
+        if (!jwt.TryGetClaim(name, out var claim)) return [];
+        return claim.Value.StartsWith('[') ? ParseArray(claim.Value) : jwt.Claims.Where(c => c.Type == name).Select(c => c.Value);
+    }
+
+    private static IEnumerable<string> ParseArray(string json)
+    {
+        try
+        {
+            using var doc = JsonDocument.Parse(json);
+            return doc.RootElement.ValueKind == JsonValueKind.Array ? doc.RootElement.EnumerateArray().Select(e => e.ToString()).ToList() : [json];
+        }
+        catch (JsonException)
+        {
+            return [json];
+        }
+    }
+
+    /// <summary>{"access_token":{"xms_cc":{"values":["cp1"]}, "nbf": …}}: always cp1 (contract 7.6); nbf only from a well-formed demand.</summary>
+    private static string ClaimsRequest(string? demandBase64Url)
+    {
+        var accessToken = new Dictionary<string, object> { ["xms_cc"] = new { values = new[] { "cp1" } } };
+        if (demandBase64Url is not null)
+        {
+            try
+            {
+                using var doc = JsonDocument.Parse(Base64UrlEncoder.Decode(demandBase64Url));
+                if (doc.RootElement.TryGetProperty("access_token", out var at) && at.TryGetProperty("nbf", out var nbf)) accessToken["nbf"] = nbf.Clone();
+            }
+            catch (Exception e) when (e is JsonException or FormatException or ArgumentException)
+            {
+                // Not a demand from our API: sign in without it.
+            }
+        }
+        return JsonSerializer.Serialize(new { access_token = accessToken });
+    }
+
+    private static string LocalUrl(string? url) =>
+        url is { Length: > 0 } && url.StartsWith('/') && !url.StartsWith("//", StringComparison.Ordinal) && !url.StartsWith("/\\", StringComparison.Ordinal) ? url : "/";
+
+    private static Task Problem(HttpContext ctx, int status, string detail)
+    {
+        ctx.Response.StatusCode = status;
+        return ctx.Response.WriteAsJsonAsync(ProblemFactory.Create(status, detail), (JsonSerializerOptions?)null, "application/problem+json");
+    }
+
+    private static HttpMessageHandler CreateHandler(BlueIdSettings s)
+    {
+        var handler = new SocketsHttpHandler();
+        var map = (s.DevHosts ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Select(p => p.Split('=', 2)).Where(p => p.Length == 2).ToDictionary(p => p[0], p => IPAddress.Parse(p[1]), StringComparer.OrdinalIgnoreCase);
+        if (map.Count > 0)
+            handler.ConnectCallback = async (ctx, ct) =>
+            {
+                var socket = new System.Net.Sockets.Socket(System.Net.Sockets.SocketType.Stream, System.Net.Sockets.ProtocolType.Tcp);
+                try
+                {
+                    await (map.TryGetValue(ctx.DnsEndPoint.Host, out var ip) ? socket.ConnectAsync(new IPEndPoint(ip, ctx.DnsEndPoint.Port), ct) : socket.ConnectAsync(ctx.DnsEndPoint, ct));
+                    return new System.Net.Sockets.NetworkStream(socket, ownsSocket: true);
+                }
+                catch
+                {
+                    socket.Dispose();
+                    throw;
+                }
+            };
+        if (s.CaFile is { Length: > 0 } file)
+        {
+            var ca = System.Security.Cryptography.X509Certificates.X509CertificateLoader.LoadCertificateFromFile(file);
+            handler.SslOptions.RemoteCertificateValidationCallback = (_, cert, chain, errors) =>
+            {
+                if (errors == System.Net.Security.SslPolicyErrors.None) return true;
+                if (cert is null || chain is null) return false;
+                using var custom = new System.Security.Cryptography.X509Certificates.X509Chain();
+                custom.ChainPolicy.TrustMode = System.Security.Cryptography.X509Certificates.X509ChainTrustMode.CustomRootTrust;
+                custom.ChainPolicy.CustomTrustStore.Add(ca);
+                custom.ChainPolicy.RevocationMode = System.Security.Cryptography.X509Certificates.X509RevocationMode.NoCheck;
+                foreach (var element in chain.ChainElements) custom.ChainPolicy.ExtraStore.Add(element.Certificate);
+                return custom.Build(new System.Security.Cryptography.X509Certificates.X509Certificate2(cert));
+            };
+        }
+        return handler;
+    }
+}
+
+/// <summary>The HTTP handler BlueDrive reaches BlueID with (tests replace it with the fake BlueID).</summary>
+public sealed record BlueIdBackchannel(HttpMessageHandler Handler);
+
+/// <summary>The client's private key: RFC 7523 client assertions (iss = sub = client_id, aud = issuer, one-time jti, 2 minutes).</summary>
+public sealed class BlueIdClientKey(RSA key, string keyId)
+{
+    public string Assertion(string clientId, string issuer) => new JsonWebTokenHandler().CreateToken(new SecurityTokenDescriptor
+    {
+        Issuer = clientId,
+        Audience = issuer,
+        Expires = DateTime.UtcNow.AddMinutes(2),
+        // draft-ietf-oauth-rfc7523bis explicit type, required by BlueID (contract 4).
+        TokenType = "client-authentication+jwt",
+        Claims = new Dictionary<string, object> { ["sub"] = clientId, ["jti"] = Guid.NewGuid().ToString("N") },
+        SigningCredentials = new SigningCredentials(new RsaSecurityKey(key) { KeyId = keyId }, SecurityAlgorithms.RsaSha256),
+    });
+}
+
+/// <summary>Endpoints of the built-in sign-in (passwords, sessions, guest codes, the desktop's OAuth server): gone when BlueID signs people in.</summary>
+[AttributeUsage(AttributeTargets.Class | AttributeTargets.Method)]
+public sealed class LocalIdentityOnlyAttribute : Attribute, IAsyncResourceFilter
+{
+    public Task OnResourceExecutionAsync(ResourceExecutingContext context, ResourceExecutionDelegate next)
+    {
+        if (BlueIdSetup.Enabled(context.HttpContext.RequestServices.GetRequiredService<IConfiguration>()))
+        {
+            context.Result = new NotFoundResult();
+            return Task.CompletedTask;
+        }
+        return next();
+    }
+}

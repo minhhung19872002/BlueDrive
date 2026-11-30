@@ -1,12 +1,18 @@
 import axios, { type AxiosError, type InternalAxiosRequestConfig } from 'axios'
 import { useAuthStore } from '@/stores/auth'
 import type { AuthResponse } from '@/types/auth'
+import { bffSignIn, claimsFromChallenge, CSRF_HEADER, isBff } from './identity'
 
 export const API_BASE_URL = '/api/v1'
 
 export const api = axios.create({ baseURL: API_BASE_URL })
 
 api.interceptors.request.use((config) => {
+  // BlueID (BFF): the session is the HttpOnly cookie; writes carry the CSRF header.
+  if (isBff()) {
+    config.headers.set(CSRF_HEADER, '1')
+    return config
+  }
   const token = useAuthStore.getState().accessToken
   if (token) config.headers.set('Authorization', `Bearer ${token}`)
   return config
@@ -56,6 +62,11 @@ api.interceptors.response.use(
   (response) => response,
   async (error: AxiosError) => {
     const original = error.config as RetriableConfig | undefined
+    if (isBff()) {
+      // No refresh in the browser: the server holds the tokens. A 401 means the session ended (or BlueID asks for a new sign-in).
+      if (error.response?.status === 401) bffSignIn(claimsFromChallenge(error.response.headers['www-authenticate'] as string | undefined))
+      return Promise.reject(error)
+    }
     const isAuthCall = NO_REFRESH_PATHS.some((p) => original?.url?.includes(p))
     if (error.response?.status !== 401 || !original || original._retry || isAuthCall) {
       return Promise.reject(error)

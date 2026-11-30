@@ -57,6 +57,11 @@ public class User : AuditableEntity
     public int SecurityStamp { get; set; }
     /// <summary>Guest from outside (spec 2): invited by email, signs in with a one-time code, sees only what is shared with them.</summary>
     public bool IsGuest { get; set; }
+    /// <summary>
+    /// BlueID: the licences of the person for this product (claim "lic": "drive.standard", "site.standard"), kept from their tokens and
+    /// licence events so a licence can be checked for anyone, not only the signed-in user (IProductEntitlements). Empty with local sign-in.
+    /// </summary>
+    public List<string> Licenses { get; set; } = [];
     public List<UserRole> UserRoles { get; set; } = [];
     public List<UserGroupMember> GroupMemberships { get; set; } = [];
 }

@@ -104,6 +104,7 @@ public sealed class ReferenceDataSeeder(
             (Perm.Roles.Approver, "Phê duyệt", "Phê duyệt tư liệu trước khi công bố"),
             (Perm.Roles.Viewer, "Chỉ xem", "Chỉ xem, tải xuống tư liệu dùng chung của nhóm/đơn vị (Tài liệu của tôi và tư liệu được chia sẻ trực tiếp theo mức đã cấp)"),
             (Perm.Roles.Guest, "Khách bên ngoài", "Khách được mời qua email; chỉ làm việc trên tư liệu được chia sẻ trực tiếp"),
+            (Perm.Roles.SiteAdmin, "Quản trị site", "Quản trị BlueSite (trung tâm quản trị site), không có quyền quản trị phần còn lại"),
         ];
         foreach (var (code, name, desc) in roles)
         {

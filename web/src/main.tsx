@@ -13,6 +13,7 @@ import './styles/lists.css'
 import 'highlight.js/styles/github.css'
 import './i18n'
 import { watchIconNames } from './a11y/iconNames'
+import { loadIdentityMode } from './api/identity'
 import AntdAppBridge from './components/AntdAppBridge'
 import LocaleRoot from './components/LocaleRoot'
 import { queryClient } from './queryClient'
@@ -23,7 +24,8 @@ if (isInDesktopEditors()) document.documentElement.classList.add('bd-oo-desktop'
 // Screen readers: no English icon names before the labels of buttons, links and menu items.
 watchIconNames()
 
-createRoot(document.getElementById('root')!).render(
+// BlueID (BFF) or built-in sign-in: known before the first screen renders.
+void loadIdentityMode().then(() => createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <LocaleRoot>
       <AntApp>
@@ -36,4 +38,4 @@ createRoot(document.getElementById('root')!).render(
       </AntApp>
     </LocaleRoot>
   </StrictMode>,
-)
+))

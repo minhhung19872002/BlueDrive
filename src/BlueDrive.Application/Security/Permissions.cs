@@ -98,6 +98,8 @@ public static class Perm
     public static class Roles
     {
         public const string Admin = "quan_tri", Editor = "bien_tap", Approver = "phe_duyet", Viewer = "chi_xem", Guest = "khach";
+        /// <summary>BlueSite administrators without the rest of the system (BlueID app role "Site.Admin").</summary>
+        public const string SiteAdmin = "quan_tri_site";
     }
 
     public static IReadOnlyDictionary<string, string[]> DefaultRolePermissions { get; } = new Dictionary<string, string[]>
@@ -109,5 +111,6 @@ public static class Perm
         [Roles.Viewer] = [DocView, WorkspaceView, SearchView, CatalogView, TicketCreate],
         // Guests work only on what is shared with them; what they may do there comes from the level they were given (never sharing).
         [Roles.Guest] = [DocView, DocUpload, DocEdit, SearchView],
+        [Roles.SiteAdmin] = [SiteAdmin, SiteCreate, DocView, WorkspaceView, SearchView, CatalogView, TicketCreate],
     };
 }

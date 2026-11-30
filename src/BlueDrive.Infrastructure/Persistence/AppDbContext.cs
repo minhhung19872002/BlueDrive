@@ -143,6 +143,7 @@ public partial class AppDbContext(DbContextOptions<AppDbContext> options) : DbCo
             e.HasIndex(x => x.EmailHash);
             e.Property(x => x.Username).HasMaxLength(100);
             e.Property(x => x.FullName).HasMaxLength(255);
+            e.Property(x => x.Licenses).HasDefaultValueSql(Database.IsNpgsql() ? "'{}'" : "'[]'");
             e.Property(x => x.SearchText).HasComputedColumnSql(Database.IsNpgsql()
                 ? "f_unaccent(full_name) || ' ' || coalesce(f_unaccent(position), '') || ' ' || lower(username)"
                 : "lower(FullName || ' ' || coalesce(Position, '') || ' ' || Username)", stored: true);

@@ -123,10 +123,14 @@ public static class ApiSetup
             return next(ctx);
         });
         app.UseCors();
+        var blueId = BlueIdSetup.Enabled(app.Configuration);
+        if (blueId) app.UseHubQueryToken();
         app.UseAuthentication();
+        if (blueId) app.UseBlueIdGate();
         app.UseAuthorization();
         app.UseRateLimiter();
         app.MapControllers();
+        if (blueId) app.MapBlueIdBff();
         app.MapHub<BlueDrive.Api.Realtime.NotificationHub>("/hubs/notifications");
         app.MapHub<BlueDrive.Api.Realtime.SyncHub>("/hubs/sync");
         app.MapBlueDriveTus();

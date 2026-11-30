@@ -1510,5 +1510,12 @@
         "lists_manage": "manage list webhooks"
       }
     }
+  },
+  "blueId": {
+    "signIn": "Sign in with BlueID",
+    "redirecting": "Taking you to BlueID to sign in…",
+    "failed": "Sign-in did not succeed: {{reason}}",
+    "retry": "Try again",
+    "managedAtBlueId": "Your account, password and sessions are managed in BlueID."
   }
 }

@@ -1510,5 +1510,12 @@
         "lists_manage": "quản lý webhook danh sách"
       }
     }
+  },
+  "blueId": {
+    "signIn": "Đăng nhập bằng BlueID",
+    "redirecting": "Đang chuyển tới BlueID để đăng nhập…",
+    "failed": "Đăng nhập không thành công: {{reason}}",
+    "retry": "Thử lại",
+    "managedAtBlueId": "Tài khoản, mật khẩu và phiên đăng nhập được quản lý ở BlueID."
   }
 }

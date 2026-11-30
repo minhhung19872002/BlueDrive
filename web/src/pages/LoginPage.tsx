@@ -3,13 +3,46 @@ import { LockOutlined, UserOutlined } from '@ant-design/icons'
 import { useMutation } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { Link, Navigate, useLocation, useNavigate, useSearchParams, type Location } from 'react-router-dom'
+import { useEffect } from 'react'
 import { login } from '@/api/auth'
+import { bffSignIn, isBff } from '@/api/identity'
 import { showApiError } from '@/api/errors'
 import AuthBrand from '@/components/AuthBrand'
 import { useAuthStore } from '@/stores/auth'
 import type { LoginRequest } from '@/types/auth'
 
+/** BlueID (BFF): no password form here — straight to BlueID, or the reason the last attempt failed. */
+function BlueIdLogin() {
+  const { t } = useTranslation()
+  const [params] = useSearchParams()
+  const error = params.get('error')
+  useEffect(() => {
+    if (!error) bffSignIn()
+  }, [error])
+  return (
+    <div className="bd-auth-page">
+      <Card className="bd-auth-card">
+        <AuthBrand />
+        {error ? (
+          <>
+            <Alert type="error" showIcon message={t('blueId.failed', { reason: error })} style={{ marginBottom: 16 }} />
+            <Button type="primary" block onClick={() => bffSignIn()}>
+              {t('blueId.signIn')}
+            </Button>
+          </>
+        ) : (
+          <Typography.Paragraph type="secondary">{t('blueId.redirecting')}</Typography.Paragraph>
+        )}
+      </Card>
+    </div>
+  )
+}
+
 export default function LoginPage() {
+  return isBff() ? <BlueIdLogin /> : <PasswordLogin />
+}
+
+function PasswordLogin() {
   const { t } = useTranslation()
   const navigate = useNavigate()
   const location = useLocation()
