@@ -75,6 +75,52 @@ public class TenantTests(ApiFactory factory)
             await FluentActions.Awaiting(() => db.Roles.AnyAsync()).Should().ThrowAsync<MissingTenantException>("no tenant never means every tenant");
     }
 
+    /// <summary>Step B7d: a tenant's blobs are under its prefix and encrypted with its own key; forgetting the key makes them unreadable.</summary>
+    [Fact]
+    public async Task Each_tenant_stores_files_under_its_prefix_with_its_own_key()
+    {
+        await using var scope = factory.Services.CreateAsyncScope();
+        var sp = scope.ServiceProvider;
+        var storage = sp.GetRequiredService<IFileStorage>();
+        var options = sp.GetRequiredService<Microsoft.Extensions.Options.IOptions<BlueDrive.Infrastructure.Storage.StorageOptions>>();
+        var store = sp.GetRequiredService<ITenantStore>();
+        var keyring = sp.GetRequiredService<BlueDrive.Infrastructure.Storage.TenantKeyring>();
+        static async Task<string> ReadAsync(IFileContentService c, StoredContent s)
+        {
+            await using var stream = await c.OpenReadAsync(s.StorageKey, s.IsEncrypted, s.WrappedKey, default);
+            return await new StreamReader(stream).ReadToEndAsync();
+        }
+        static MemoryStream Text(string s) => new(System.Text.Encoding.UTF8.GetBytes(s));
+
+        // The default tenant (built-in sign-in): no prefix, as before; the blob key is wrapped by the tenant's key.
+        var mine = sp.GetRequiredService<IFileContentService>();
+        var a = await mine.SaveAsync(Text("của tổ chức mặc định"), "files");
+        a.StorageKey.Should().StartWith("files/");
+        a.WrappedKey.Should().StartWith($"t1:{Tenancy.DefaultTenantId:N}:");
+
+        // Another tenant: its own prefix and key.
+        var other = Guid.NewGuid();
+        var theirs = new BlueDrive.Infrastructure.Storage.FileContentService(storage, options, new FixedTenant(other), store, keyring);
+        var b = await theirs.SaveAsync(Text("của tổ chức khác"), "files");
+        b.StorageKey.Should().StartWith($"t/{other:N}/files/");
+        b.WrappedKey.Should().StartWith($"t1:{other:N}:");
+        (await ReadAsync(theirs, b)).Should().Be("của tổ chức khác");
+        (await ReadAsync(mine, a)).Should().Be("của tổ chức mặc định");
+
+        // A blob stored before tenant keys (key wrapped by the master key) stays readable.
+        var legacy = await new BlueDrive.Infrastructure.Storage.FileContentService(storage, options).SaveAsync(Text("trước B7d"), "files");
+        legacy.WrappedKey.Should().NotStartWith("t1:");
+        (await ReadAsync(mine, legacy)).Should().Be("trước B7d");
+
+        // Forgetting the tenant's key (tenant.deleted, step B8) is a crypto-erase of its blobs.
+        await using (var db = new AppDbContext(sp.GetRequiredService<Microsoft.EntityFrameworkCore.DbContextOptions<AppDbContext>>()))
+            await db.Database.ExecuteSqlInterpolatedAsync($"UPDATE tenants SET wrapped_data_key = NULL WHERE id = {other}");
+        var fresh = new BlueDrive.Infrastructure.Storage.TenantKeyring(sp.GetRequiredService<Npgsql.NpgsqlDataSource>(), store,
+            new Microsoft.Extensions.Caching.Memory.MemoryCache(new Microsoft.Extensions.Caching.Memory.MemoryCacheOptions()), options);
+        var erased = new BlueDrive.Infrastructure.Storage.FileContentService(storage, options, new FixedTenant(other), store, fresh);
+        await FluentActions.Awaiting(() => ReadAsync(erased, b)).Should().ThrowAsync<System.Security.Cryptography.CryptographicException>();
+    }
+
     private sealed class NoTenant : ITenantContext
     {
         public bool HasTenant => false;

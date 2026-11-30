@@ -18,7 +18,7 @@ using Microsoft.Extensions.Options;
 namespace BlueDrive.Infrastructure.Operations;
 
 /// <summary>Internal status page: database, storage, ONLYOFFICE, ClamAV, disk, last backup, job queues.</summary>
-public sealed class SystemStatusService(AppDbContext db, IFileStorage storage, IDiskInfo disk, IHttpClientFactory http, IOptions<OnlyOfficeOptions> office,
+public sealed class SystemStatusService(AppDbContext db, JobStorage jobs, IFileStorage storage, IDiskInfo disk, IHttpClientFactory http, IOptions<OnlyOfficeOptions> office,
     IOptions<ClamAvOptions> clam, ISender mediator) : ISystemStatusService
 {
     public async Task<SystemStatusDto> GetAsync(CancellationToken ct)
@@ -46,7 +46,7 @@ public sealed class SystemStatusService(AppDbContext db, IFileStorage storage, I
         int queued = 0, failed = 0, servers = 0;
         try
         {
-            var mon = JobStorage.Current.GetMonitoringApi();
+            var mon = jobs.GetMonitoringApi(); // this host's storage, not the process-wide JobStorage.Current
             var stats = mon.GetStatistics();
             queued = (int)stats.Enqueued;
             failed = (int)stats.Failed;

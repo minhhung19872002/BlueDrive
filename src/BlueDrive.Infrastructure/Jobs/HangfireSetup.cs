@@ -13,16 +13,22 @@ public static class HangfireSetup
     public static IServiceCollection AddBlueDriveHangfire(this IServiceCollection services, IConfiguration config, bool runServer)
     {
         var cs = config.GetConnectionString("Default")!;
-        services.AddHangfire(c => c
+        var options = new PostgreSqlStorageOptions
+        {
+            SchemaName = "hangfire",
+            PrepareSchemaIfNecessary = true,
+            QueuePollInterval = TimeSpan.FromSeconds(2),
+        };
+        // The storage of this host, registered before AddHangfire (which only adds one when missing): Hangfire's global
+        // JobStorage.Current is shared by every host of a process, so with several hosts (the test factories) the last one built wins and
+        // the others enqueue into — and read statistics from — its database, failing once it stops ("connection refused",
+        // "unexpected postmaster exit", seen on CI 2026-11-30).
+        services.AddSingleton<JobStorage>(_ => new PostgreSqlStorage(new Hangfire.PostgreSql.Factories.NpgsqlConnectionFactory(cs, options), options));
+        services.AddHangfire((sp, c) => c
             .SetDataCompatibilityLevel(CompatibilityLevel.Version_180)
             .UseSimpleAssemblyNameTypeSerializer()
             .UseRecommendedSerializerSettings()
-            .UsePostgreSqlStorage(o => o.UseNpgsqlConnection(cs), new PostgreSqlStorageOptions
-            {
-                SchemaName = "hangfire",
-                PrepareSchemaIfNecessary = true,
-                QueuePollInterval = TimeSpan.FromSeconds(2),
-            }));
+            .UseStorage(sp.GetRequiredService<JobStorage>()));
         if (runServer)
         {
             services.AddHangfireServer(o =>

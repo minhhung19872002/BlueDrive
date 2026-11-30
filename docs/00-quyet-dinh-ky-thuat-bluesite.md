@@ -600,3 +600,36 @@ Không dùng gói trả phí/"Pro" nào của TipTap.
   của cột danh sách, bảng nền tảng (`blueid_*`, `tenants`).
 - Lỗi khi làm: thêm `tenant_id` làm cột đầu của `INSERT … SELECT` trong `SiteAnalyticsStore` làm lệch `GROUP BY` theo vị trí (`GROUP BY 2`
   trỏ sang cột khác) — `AnalyticsTests.Site_and_page_usage_is_recomputed…` bắt được; vị trí đã dời theo.
+
+## 34. B7d — kho tệp theo tenant, khoá dữ liệu của tenant (2026-12-01)
+
+- **Tiền tố**: `FileContentService.SaveAsync` đặt tệp mới dưới `ITenantStore.PlacementAsync(tenant).StoragePrefix` + tiền tố cũ
+  (`files/…`, `thumbs/…`, `lists/…`, `reports/…`). Tenant mặc định có tiền tố rỗng: tệp đã lưu không phải chuyển và khoá đối tượng của
+  cài đặt hiện có không đổi. Tenant khác: `t/<tid không gạch>/…` — xoá tenant là xoá một tiền tố (B8). Mọi ghi tệp của sản phẩm đi qua
+  `SaveAsync` (đã rà: tải lên, ONLYOFFICE, ảnh thu nhỏ, đính kèm danh sách, báo cáo, dữ liệu mẫu); sao lưu/phục hồi và kiểm tra tình trạng
+  ghi khoá của chính chúng (nền tảng).
+- **Khoá ba tầng**: khoá chủ (`STORAGE_MASTER_KEY`, KEK) bọc khoá của tenant (32 byte ngẫu nhiên, lưu đã bọc ở `tenants.wrapped_data_key`);
+  khoá tenant bọc khoá ngẫu nhiên của từng tệp. Khoá bọc của tệp mới có dạng `t1:<tid>:<base64>` — **mang id tenant**, nên giải mã chọn
+  đúng khoá tenant mà không phụ thuộc ngữ cảnh yêu cầu (sao lưu, việc nền, liên kết công khai). Khoá bọc không có `t1:` là tệp lưu trước
+  B7d (bọc bằng khoá chủ), vẫn đọc được — không phải mã lại kho.
+- **Tạo khoá tenant lười**, lần đầu tenant lưu một tệp mã hoá: `UPDATE tenants SET wrapped_data_key = … WHERE wrapped_data_key IS NULL`
+  rồi đọc lại — hai nút tạo cùng lúc vẫn chỉ còn khoá ghi trước. Khoá đã mở đệm 10 phút trong bộ nhớ.
+- **Xoá mật mã**: quên khoá tenant (đặt `wrapped_data_key` NULL, B8 khi `tenant.deleted`) thì mọi tệp của tenant — kể cả trong bản sao lưu
+  cũ — không giải mã được (phép thử). B8 phải xoá cả khoá đã đệm trên các nút.
+- `IFileContentService` chuyển **singleton → scoped** (cần tenant của yêu cầu); mọi lớp dùng nó đều scoped/transient (đã rà). Hàm dựng hai
+  tham số (không tenant: không tiền tố, bọc bằng khoá chủ) giữ cho công cụ và phép thử của chính kho.
+
+## 35. Nguyên nhân PostgreSQL "sập" trên CI: kho Hangfire toàn cục (2026-12-01)
+
+- **Triệu chứng**: ba lần (30/11) `OperationsTests.Change_log_and_system_status` lỗi `57P01 terminating connection due to unexpected postmaster
+  exit` khi đọc thống kê Hangfire; lượt CI của B7c thì hàng loạt phép thử lỗi `Background job creation failed … Failed to connect to
+  127.0.0.1:32772 … Connection refused`. Log PostgreSQL của các CSDL phép thử (giữ lại từ B7b) không có sự cố nào; bộ nhớ, đĩa đều dư.
+- **Nguyên nhân**: `AddHangfire(c => c.UsePostgreSqlStorage(…))` đặt kho vào `JobStorage.Current` — **biến tĩnh của cả tiến trình**. Bộ
+  phép thử tích hợp có nhiều host trong một tiến trình (`ApiFactory`, `BlueIdApiFactory`), mỗi host một PostgreSQL; host dựng sau ghi đè
+  kho của host trước, nên host kia xếp việc và đọc thống kê vào CSDL của host khác. Khi lớp phép thử của host đó xong và container dừng:
+  đang tắt → "postmaster exit", đã tắt → "connection refused". Phụ thuộc thứ tự chạy nên lúc có lúc không; chạy từng lớp ở máy dev (mỗi
+  tiến trình một host) không bao giờ thấy.
+- **Sửa**: mỗi host đăng ký kho Hangfire của chính nó (`services.AddSingleton<JobStorage>(…)` **trước** `AddHangfire`, vốn chỉ thêm khi
+  thiếu; cấu hình dùng `UseStorage(sp.GetRequiredService<JobStorage>())`); `SystemStatusService` đọc thống kê từ kho được tiêm, không từ
+  `JobStorage.Current`. Ở sản phẩm (một host mỗi tiến trình) hành vi không đổi.
+- Kiểm: chạy cả bộ tích hợp trong một tiến trình như CI (không chỉ từng lớp).

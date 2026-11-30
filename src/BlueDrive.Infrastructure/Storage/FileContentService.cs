@@ -5,13 +5,30 @@ using Microsoft.Extensions.Options;
 
 namespace BlueDrive.Infrastructure.Storage;
 
-/// <summary>Envelope encryption: a random data key per blob, wrapped with the master key (AES-256-GCM).</summary>
+/// <summary>
+/// Envelope encryption: a random data key per blob (AES-256-GCM), wrapped with the key of the tenant that stores it, itself wrapped by the
+/// master key (<see cref="TenantKeyring"/>, step B7d); blobs stored before have their key wrapped by the master key and stay readable. A
+/// tenant's blobs are stored under its prefix (<see cref="ITenantStore.PlacementAsync"/>; empty for the default tenant).
+/// </summary>
 public sealed class FileContentService : IFileContentService
 {
     private readonly IFileStorage _storage;
     private readonly StorageOptions _opt;
     private readonly byte[]? _masterKey;
+    private readonly ITenantContext? _tenant;
+    private readonly ITenantStore? _tenants;
+    private readonly TenantKeyring? _keyring;
 
+    /// <summary>Used by DI: blobs of the current tenant.</summary>
+    public FileContentService(IFileStorage storage, IOptions<StorageOptions> options, ITenantContext tenant, ITenantStore tenants, TenantKeyring keyring)
+        : this(storage, options)
+    {
+        _tenant = tenant;
+        _tenants = tenants;
+        _keyring = keyring;
+    }
+
+    /// <summary>Without tenants (tools and tests of the store itself): no prefix, blob keys wrapped by the master key.</summary>
     public FileContentService(IFileStorage storage, IOptions<StorageOptions> options)
     {
         _storage = storage;
@@ -36,7 +53,14 @@ public sealed class FileContentService : IFileContentService
 
     public async Task<StoredContent> SaveAsync(Stream plaintext, string keyPrefix, CancellationToken ct = default)
     {
-        var key = $"{keyPrefix.TrimEnd('/')}/{Guid.CreateVersion7():N}";
+        var tenantId = _tenant?.TenantId;
+        var placement = "";
+        if (tenantId is { } t && _tenants is not null)
+        {
+            await _tenants.EnsureAsync(t, null, ct); // a job may store before any request met the tenant
+            placement = (await _tenants.PlacementAsync(t, ct)).StoragePrefix;
+        }
+        var key = $"{placement}{keyPrefix.TrimEnd('/')}/{Guid.CreateVersion7():N}";
         Directory.CreateDirectory(_opt.TempDirectory);
         var tmp = Path.Combine(_opt.TempDirectory, Guid.NewGuid().ToString("N"));
         try
@@ -50,7 +74,9 @@ public sealed class FileContentService : IFileContentService
                 {
                     var dataKey = RandomNumberGenerator.GetBytes(32);
                     (length, sha) = await ChunkedAesGcm.EncryptAsync(plaintext, output, dataKey, ct);
-                    wrapped = ChunkedAesGcm.WrapKey(_masterKey!, dataKey);
+                    wrapped = tenantId is { } owner && _keyring is not null
+                        ? await _keyring.WrapAsync(owner, dataKey, ct)
+                        : ChunkedAesGcm.WrapKey(_masterKey!, dataKey);
                     CryptographicOperations.ZeroMemory(dataKey);
                 }
                 else
@@ -93,7 +119,11 @@ public sealed class FileContentService : IFileContentService
             return s.CanSeek ? s : new LengthKnownStream(s, await _storage.GetSizeAsync(storageKey, ct));
         }
         if (_masterKey is null) throw new InvalidOperationException("Thiếu khóa chủ để giải mã dữ liệu (STORAGE_MASTER_KEY).");
-        var dataKey = ChunkedAesGcm.UnwrapKey(_masterKey, wrappedKey ?? throw new CryptographicException("Thiếu khóa dữ liệu của tệp."));
+        if (wrappedKey is null) throw new CryptographicException("Thiếu khóa dữ liệu của tệp.");
+        var dataKey = _keyring is not null ? await _keyring.UnwrapAsync(wrappedKey, ct)
+            : wrappedKey.StartsWith(TenantKeyring.Marker, StringComparison.Ordinal)
+                ? throw new CryptographicException("Tệp mã bằng khóa của tổ chức: cần TenantKeyring.")
+                : ChunkedAesGcm.UnwrapKey(_masterKey, wrappedKey);
         return await DecryptingStream.OpenAsync((offset, c) => _storage.OpenReadAtAsync(storageKey, offset, c), dataKey, ct);
     }
 

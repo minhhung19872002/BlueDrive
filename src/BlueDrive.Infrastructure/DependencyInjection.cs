@@ -78,7 +78,9 @@ public static class DependencyInjection
             services.AddSingleton<IFileStorage, Storage.S3FileStorage>();
         else
             services.AddSingleton<IFileStorage, Storage.LocalFileStorage>();
-        services.AddSingleton<IFileContentService, Storage.FileContentService>();
+        // Scoped (step B7d): a blob is stored under the prefix and with the key of the request's tenant.
+        services.AddSingleton<Storage.TenantKeyring>();
+        services.AddScoped<IFileContentService, Storage.FileContentService>();
         services.AddSingleton<IFileTypeInspector, Storage.FileTypeInspector>();
         services.AddScoped<IBackgroundJobs, Jobs.HangfireBackgroundJobs>();
         services.AddScoped<Media.IFileProcessor, Media.FileProcessor>();
