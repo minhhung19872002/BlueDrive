@@ -31,6 +31,13 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
+      # The integration tests run several PostgreSQL containers; twice (2026-11-30) one stopped mid-run with "unexpected
+      # postmaster exit". Toolchains this job never uses are removed first, and the disk is shown before and after a failure.
+      - name: Free disk space
+        run: |
+          df -h /
+          sudo rm -rf /usr/local/lib/android /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL /usr/share/swift || true
+          df -h /
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v4
         with:
@@ -41,6 +48,13 @@ jobs:
         env:
           GITHUB_PACKAGES_TOKEN: ${{ secrets.BLUEID_PACKAGES_TOKEN }}
         run: ./scripts/ci.ps1 -SkipWeb -SkipMobile -SkipDocker
+      - name: Diagnostics after a failure
+        if: failure()
+        run: |
+          df -h
+          free -m
+          sudo dmesg | grep -iE 'killed process|out of memory|oom' | tail -20 || true
+          docker ps -a --format '{{.Names}} {{.Image}} {{.Status}}' || true
 
   web:
     name: Web (lint + build)
