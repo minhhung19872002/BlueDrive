@@ -29,6 +29,7 @@ public static class DependencyInjection
         // The one place that knows where a tenant is kept (docs/chuyen-sang-blueid.md 3.8).
         services.AddSingleton<ITenantStore, MultiTenancy.TenantStore>();
         services.AddScoped<MultiTenancy.TenantProvisioner>();
+        services.AddScoped<MultiTenancy.TenantPurger>();
         services.AddScoped<AuditableInterceptor>();
         services.AddScoped<ChangeJournalInterceptor>();
         services.AddScoped<AccessModelInterceptor>();

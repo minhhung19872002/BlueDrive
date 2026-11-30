@@ -36,8 +36,16 @@ public sealed class BlueDriveEventHandler(IServiceScopeFactory scopes, IBlueIdRe
                 await hubs.CloseRevokedAsync(revocations, ct);
                 return;
             case "tenant.deleted":
-                // Every token of the tenant is refused for good (recorded by the package, docs/11 7). Deleting its data: step B8d.
-                if (tenantId is { } deleted) await tenants.SetStatusAsync(deleted, TenantStatus.Deleted, ct);
+                // Every token of the tenant is refused for good (recorded by the package, docs/11 7); its data, files and key go in a
+                // background job (step B8d) — once: a duplicate event finds the tenant already deleted.
+                if (tenantId is { } deleted && await tenants.FindAsync(deleted, ct) is { Status: not TenantStatus.Deleted } && deleted != Tenancy.DefaultTenantId)
+                {
+                    await tenants.SetStatusAsync(deleted, TenantStatus.Deleted, ct);
+                    await using var scope = scopes.CreateAsyncScope();
+                    scope.ServiceProvider.GetRequiredService<ITenantSwitch>().Use(deleted);
+                    Hangfire.BackgroundJobClientExtensions.Enqueue<BlueDrive.Infrastructure.MultiTenancy.TenantPurger>(
+                        scope.ServiceProvider.GetRequiredService<Hangfire.IBackgroundJobClient>(), p => p.RunAsync(deleted, CancellationToken.None));
+                }
                 log.LogCritical("BlueID báo tenant {Tid} đã bị xoá: mọi đăng nhập của tenant bị từ chối", e.TenantId);
                 await hubs.CloseRevokedAsync(revocations, ct);
                 return;

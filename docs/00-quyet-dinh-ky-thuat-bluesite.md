@@ -749,3 +749,19 @@ Không dùng gói trả phí/"Pro" nào của TipTap.
   (tham số `tenant` của `TenantJobClient`, `TenantJobActivator` chạy đúng tenant). Tenant bị tạm ngừng: việc nền dừng (kế hoạch 3.7). Id của
   các việc định kỳ giữ nguyên (bản cài đặt hiện có chỉ thay mục). Sao lưu là việc của nền tảng, đăng ký thẳng. Phép thử
   `TenantTests.Recurring_jobs_are_enqueued_once_for_every_active_tenant`.
+
+## 42. B8d — xoá tenant khi BlueID xoá (2026-12-01)
+
+- **`tenant.deleted`** (hợp đồng 7.2): đánh dấu tenant "đã xoá" (không quay lại) và xếp **một** việc nền `TenantPurger` (sự kiện trùng thấy
+  tenant đã xoá, không xếp lần hai). Không bao giờ cho tenant mặc định. Gói đã tự từ chối mọi thẻ của tenant (docs/11 7).
+- **`TenantPurger`** (việc nền tảng, cố ý vượt bộ lọc tenant, chỉ chạy cho tenant đã đánh dấu xoá): trong một transaction xoá mọi dòng
+  `tenant_id = <tid>` của các bảng chỉ ghi bằng SQL rồi **mọi bảng nghiệp vụ theo thứ tự con trước cha** (sắp topo theo khoá ngoại lấy từ mô
+  hình EF, `TablesChildrenFirst` — không phải duy trì danh sách tay khi thêm bảng); rồi xoá mọi tệp dưới tiền tố kho của tenant; cuối cùng
+  quên khoá dữ liệu (`wrapped_data_key = NULL`) — phần còn lại ở đâu (bản sao lưu cũ) cũng không giải mã được. Chạy lại được (idempotent).
+- **Nhật ký kiểm toán** vẫn chỉ ghi thêm, với **một ngoại lệ hẹp** (migration `TenantPurge`): trigger cho `DELETE` dòng của đúng tenant
+  ghi trong `bluedrive.purge_tenant`, biến chỉ `TenantPurger` đặt cục bộ trong transaction (`set_config(…, true)`). `UPDATE` và `TRUNCATE`
+  vẫn bị chặn; xoá thường vẫn bị chặn (phép thử `FoundationTests` giữ nguyên, xanh).
+- Phép thử `BlueIdTenantTests.A_tenant_BlueID_deletes_is_purged_of_its_rows_files_and_key`: người, tệp, site của tenant mới → sự kiện xoá
+  → chạy bộ dọn → 0 dòng ở `users/workspaces/files/file_versions/securables/audit_logs/site.sites/roles/principals`, tiền tố kho trống,
+  khoá đã quên, người của tenant khác còn nguyên.
+- **Thời gian giữ trước khi xoá** là việc của BlueID (tenant.deleted đến khi BlueID thật sự xoá); BlueDrive xoá ngay khi nhận.

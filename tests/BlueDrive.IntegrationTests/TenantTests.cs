@@ -420,6 +420,45 @@ public class BlueIdTenantTests(BlueIdApiFactory factory)
         (await anon.GetAsync($"/api/v1/public/s/{token}x")).StatusCode.Should().Be(HttpStatusCode.NotFound);
     }
 
+    /// <summary>Step B8d: a tenant BlueID deletes loses its rows, files and data key; other tenants keep theirs.</summary>
+    [Fact]
+    public async Task A_tenant_BlueID_deletes_is_purged_of_its_rows_files_and_key()
+    {
+        var tid = Guid.NewGuid();
+        var person = FakeBlueId.Person.Member(licenses: ["drive.standard", "site.standard"], tenant: tid.ToString());
+        var c = factory.BearerClient(person);
+        var ws = await StorageTests.PersonalWorkspaceAsync(c);
+        (await StorageTests.UploadAsync(c, ws, null, "se-xoa.png", StorageTests.Png)).GetProperty("fileId").GetGuid();
+        await SiteTests.CreateSiteAsync(c, "Site sẽ xoá");
+        var neighbour = FakeBlueId.Person.Member();
+        (await factory.BearerClient(neighbour).GetAsync("/api/v1/auth/me")).StatusCode.Should().Be(HttpStatusCode.OK);
+
+        (await PostEventAsync(factory.BlueId.SecurityEvent("tenant.deleted", "tenant", tid.ToString(), 1, tenant: tid.ToString())))
+            .StatusCode.Should().Be(HttpStatusCode.Accepted);
+        await using var scope = factory.Services.CreateAsyncScope();
+        var store = scope.ServiceProvider.GetRequiredService<ITenantStore>();
+        (await store.FindAsync(tid, default))!.Status.Should().Be(TenantStatus.Deleted);
+        var prefix = (await store.PlacementAsync(tid, default)).StoragePrefix;
+        var storage = scope.ServiceProvider.GetRequiredService<IFileStorage>();
+        (await storage.ListAsync(prefix).ToListAsync()).Should().NotBeEmpty("the tenant's files are under its prefix");
+
+        await scope.ServiceProvider.GetRequiredService<BlueDrive.Infrastructure.MultiTenancy.TenantPurger>().RunAsync(tid, default);
+
+        await using var conn = new Npgsql.NpgsqlConnection(factory.ConnectionString);
+        await conn.OpenAsync();
+        async Task<long> CountAsync(string sql)
+        {
+            await using var cmd = new Npgsql.NpgsqlCommand(sql, conn);
+            cmd.Parameters.AddWithValue("t", tid);
+            return (long)(await cmd.ExecuteScalarAsync())!;
+        }
+        foreach (var table in new[] { "users", "workspaces", "files", "file_versions", "securables", "audit_logs", "site.sites", "roles", "principals" })
+            (await CountAsync($"SELECT count(*) FROM {table} WHERE tenant_id = @t")).Should().Be(0, $"{table} keeps nothing of the deleted tenant");
+        (await CountAsync("SELECT count(*) FROM tenants WHERE id = @t AND wrapped_data_key IS NOT NULL")).Should().Be(0, "its data key is forgotten");
+        (await storage.ListAsync(prefix).ToListAsync()).Should().BeEmpty();
+        (await CountAsync($"SELECT count(*) FROM users WHERE id = '{neighbour.Sub}' AND @t IS NOT NULL")).Should().Be(1, "another tenant keeps its people");
+    }
+
     private async Task<HttpResponseMessage> PostEventAsync(string set)
     {
         using var c = factory.CreateClient();
