@@ -391,8 +391,10 @@ export default function PageScreen({ site, pageId }: { site: Site; pageId: strin
         </Space>
         <Space wrap>
           <Tooltip title={t('pages.views', { count: page.views })}>
-            <span aria-label={t('pages.views', { count: page.views })}>
-              <EyeOutlined /> {page.views}
+            {/* aria-label is ignored on a plain span: screen readers get the hidden "n views" text instead of a bare number. */}
+            <span>
+              <EyeOutlined aria-hidden /> <span aria-hidden="true">{page.views}</span>
+              <span className="bs-sr-only">{t('pages.views', { count: page.views })}</span>
             </span>
           </Tooltip>
           <Button type="text" icon={<HistoryOutlined />} onClick={() => setVersions(true)} aria-label={t('pages.versions.title')} />

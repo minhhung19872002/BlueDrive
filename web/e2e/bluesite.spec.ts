@@ -93,3 +93,73 @@ test('BlueSite: site, published page, search, analytics, admin center', async ({
   await expect(page.getByText(`Kế hoạch dân số ${marker}`)).toBeVisible({ timeout: 20_000 })
   await noHorizontalScroll(page)
 })
+
+async function screenReaderTree(page: Page) {
+  // What a screen reader reads: one main landmark, one tab stop per control (no button inside a link), no English icon names
+  // ("edit Sửa") in front of the labels, the site's name read once in its header.
+  const issues = await page.evaluate(() => {
+    const bad: string[] = []
+    const mains = document.querySelectorAll('main, [role=main]').length
+    if (mains !== 1) bad.push(`${mains} main landmarks`)
+    document.querySelectorAll('a button, button a, a a, button button').forEach((el) => bad.push(`nested control: ${el.outerHTML.slice(0, 100)}`))
+    document.querySelectorAll('.anticon[role=img]:not([aria-hidden])').forEach((icon) => {
+      const label = icon.getAttribute('aria-label')
+      const control = icon.closest('button, a, [role=menuitem], [role=button]')
+      const named = control && ((control.getAttribute('aria-label') ?? '').trim() || (control.textContent ?? '').trim())
+      if (label && icon.classList.contains(`anticon-${label}`) && named) bad.push(`icon name "${label}" read before "${named}"`)
+    })
+    const header = document.querySelector('.bs-header')
+    if (header) {
+      const visibleLinks = [...header.querySelectorAll('a[href]')].filter((a) => a.getAttribute('aria-hidden') !== 'true' && a.getAttribute('tabindex') !== '-1')
+      const hrefs = visibleLinks.map((a) => a.getAttribute('href'))
+      if (new Set(hrefs).size !== hrefs.length) bad.push(`duplicate header links: ${hrefs.join(', ')}`)
+    }
+    return bad
+  })
+  expect(issues, 'screen reader tree').toEqual([])
+}
+
+test('BlueSite: page editor by keyboard only, screen reader tree', async ({ page }) => {
+  test.setTimeout(120_000)
+  const { request, headers } = await api(page)
+  expect((await request.put('/api/v1/settings', { headers, data: { 'bluesite.enabled': true } })).ok()).toBeTruthy()
+  const marker = `e2k${Date.now().toString(36)}`
+  const alias = `e2e-${marker}`
+  expect((await request.post('/api/v1/sites', {
+    headers, data: { type: 'team', title: `E2E keyboard ${marker}`, alias, privacy: 'private', language: 'vi', timeZone: 'Asia/Ho_Chi_Minh' },
+  })).ok()).toBeTruthy()
+  const site = (await (await request.get(`/api/v1/sites/by-alias/${alias}`, { headers })).json()).site as { id: string }
+  const pageId = ((await (await request.post(`/api/v1/sites/${site.id}/pages`, { headers, data: { title: `Bàn phím ${marker}`, layout: 'article' } })).json()) as { id: string }).id
+
+  await page.goto(`/sites/${alias}/pages/${pageId}?edit=1`)
+  const addBlock = page.getByRole('button', { name: /^(thêm khối|add a web part)$/i }).last()
+  await expect(addBlock).toBeVisible({ timeout: 20_000 })
+  await screenReaderTree(page)
+
+  // "+" → the picker's search field has the focus; the filter ignores accents; Tab, Enter adds the web part.
+  await addBlock.focus()
+  await page.keyboard.press('Enter')
+  const search = page.getByRole('dialog', { name: /thêm khối|add a web part/i }).getByRole('textbox')
+  await expect(search).toBeFocused()
+  const vi = (await page.evaluate(() => document.documentElement.lang)).startsWith('vi')
+  await page.keyboard.type(vi ? 'ngan cach' : 'divider')
+  await page.keyboard.press('Tab')
+  await page.keyboard.press('Enter')
+  // The new web part has the focus (the property pane opens beside it without taking it).
+  const part = page.getByRole('group', { name: /ngăn cách|divider/i })
+  await expect(part).toBeFocused()
+  // Tab → its toolbar; "Properties" → into the pane; Escape → back on the web part.
+  await page.keyboard.press('Tab')
+  await expect(page.getByRole('button', { name: /^(thuộc tính|properties)$/i })).toBeFocused()
+  await page.keyboard.press('Enter')
+  await expect.poll(() => page.evaluate(() => !!document.activeElement?.closest('.bs-pane'))).toBe(true)
+  await page.keyboard.press('Escape')
+  await expect(part).toBeFocused()
+  // Escape in the picker gives the focus back to its "+" button.
+  await addBlock.focus()
+  await page.keyboard.press('Enter')
+  await expect(search).toBeFocused()
+  await page.keyboard.press('Escape')
+  await expect(addBlock).toBeFocused()
+  await screenReaderTree(page)
+})

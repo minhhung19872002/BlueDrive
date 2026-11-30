@@ -69,7 +69,8 @@ export default function SiteChrome({ site, children, selected }: Props) {
       )}
       <header className={`bs-header bs-header-${header.layout} ${bgClass}`} style={bgStyle}>
         <div className="bs-header-row">
-          <Link to={`/sites/${site.alias}`} className="bs-logo">
+          {/* With the title shown the logo repeats its link: kept out of the tab order and the accessibility tree (read once). */}
+          <Link to={`/sites/${site.alias}`} className="bs-logo" {...(header.hideTitle ? {} : { tabIndex: -1, 'aria-hidden': true })}>
             {/* The initials are decoration: the link is named by the site's title (WCAG 2.5.3 label in name). */}
             <span aria-hidden="true">{logo}</span>
             <span className="bs-sr-only">{site.title}</span>
@@ -99,15 +100,15 @@ export default function SiteChrome({ site, children, selected }: Props) {
             </Tooltip>
             {site.rights.viewAnalytics && (
               <Tooltip title={t('analytics.siteTitle')}>
-                <Link to={`/sites/${site.alias}/analytics`} aria-label={t('analytics.siteTitle')}>
-                  <Button type="text" icon={<BarChartOutlined />} />
+                <Link to={`/sites/${site.alias}/analytics`} aria-label={t('analytics.siteTitle')} className="bs-icon-link">
+                  <BarChartOutlined aria-hidden />
                 </Link>
               </Tooltip>
             )}
             {(site.rights.manage || site.rights.design || site.rights.administer) && (
               <Tooltip title={t('sites.settings.title')}>
-                <Link to={`/sites/${site.alias}/settings`} aria-label={t('sites.settings.title')}>
-                  <Button type="text" icon={<SettingOutlined />} />
+                <Link to={`/sites/${site.alias}/settings`} aria-label={t('sites.settings.title')} className="bs-icon-link">
+                  <SettingOutlined aria-hidden />
                 </Link>
               </Tooltip>
             )}
@@ -127,7 +128,8 @@ export default function SiteChrome({ site, children, selected }: Props) {
             <SiteNavMenu site={site} nodes={site.navigation} orientation="vertical" menuStyle="cascading" selected={selected} />
           </aside>
         )}
-        <main className="bs-main">{children}</main>
+        {/* The app shell already has the page's <main> landmark: a second one would be nested. */}
+        <div className="bs-main">{children}</div>
       </div>
       {site.type === 'communication' && site.footer.enabled && (
         <footer className={`bs-footer bs-footer-${site.footer.layout}`}>

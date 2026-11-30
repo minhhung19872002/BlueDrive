@@ -1,5 +1,6 @@
 import { useState } from 'react'
-import { AutoComplete, Input } from 'antd'
+import { AutoComplete, Button, Input } from 'antd'
+import { SearchOutlined } from '@ant-design/icons'
 import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router-dom'
@@ -52,7 +53,8 @@ export default function SiteSearchBox({ siteId, className, initial }: Props) {
         open((option as { url: string }).url)
       }}
     >
-      <Input.Search placeholder={siteId ? t('siteSearch.placeholderSite') : t('siteSearch.placeholder')} aria-label={t('siteSearch.title')} allowClear onSearch={go} />
+      <Input.Search placeholder={siteId ? t('siteSearch.placeholderSite') : t('siteSearch.placeholder')} aria-label={t('siteSearch.title')} allowClear onSearch={go}
+        enterButton={<Button icon={<SearchOutlined aria-hidden />} aria-label={t('siteSearch.title')} />} />
     </AutoComplete>
   )
 }

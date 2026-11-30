@@ -114,6 +114,8 @@ export function BannerView({ props }: { props: Props }) {
 }
 
 export function ButtonView({ props }: { props: Props }) {
+  // No label = no link: an unnamed link is read as just "link" (the editor's accessibility check asks for the label).
+  if (!str(props.label).trim()) return null
   return (
     <div style={{ textAlign: (str(props.alignment) || 'left') as 'left' }}>
       <SmartLink href={str(props.url)} className={props.style === 'default' ? 'bs-button bs-button-default' : 'bs-button bs-button-primary'}>
@@ -128,9 +130,11 @@ export function CallToActionView({ props }: { props: Props }) {
   return (
     <div className={`bs-cta ${image ? 'bs-banner-image' : bgClass(props.background ?? 'soft')}`} style={{ textAlign: (str(props.alignment) || 'center') as 'center', backgroundImage: image ? `linear-gradient(rgba(0,0,0,.45),rgba(0,0,0,.45)), url("${image}")` : undefined }}>
       <p className="bs-cta-text">{str(props.text)}</p>
-      <SmartLink href={str(props.url)} className="bs-button bs-button-primary">
-        {str(props.buttonLabel)}
-      </SmartLink>
+      {str(props.buttonLabel).trim() && (
+        <SmartLink href={str(props.url)} className="bs-button bs-button-primary">
+          {str(props.buttonLabel)}
+        </SmartLink>
+      )}
     </div>
   )
 }

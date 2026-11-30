@@ -86,6 +86,8 @@ textarea.bs-title-input { font-size: 32px !important; font-weight: 700; padding:
 .bs-editable { position: relative; outline: 1px dashed transparent; border-radius: 6px; }
 .bs-editable:hover { outline-color: var(--site-neutral); }
 .bs-editable.bs-selected, .bs-editable:focus-visible { outline: 2px solid var(--site-primary); }
+/* A web part that renders nothing yet (e.g. a button without a label) stays visible and clickable in the editor. */
+.bs-webpart.bs-editable:empty { min-height: 32px; outline-color: var(--site-neutral); }
 .bs-section-toolbar, .bs-webpart-toolbar { display: flex; gap: 4px; flex-wrap: wrap; align-items: center; margin-bottom: 8px; }
 .bs-webpart-toolbar { position: absolute; top: -14px; inset-inline-end: 8px; z-index: 2; background: var(--site-bg); padding: 2px; border-radius: 6px;
   box-shadow: 0 1px 4px rgba(0, 0, 0, 0.2); }

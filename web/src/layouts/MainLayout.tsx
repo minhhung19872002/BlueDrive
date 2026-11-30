@@ -15,6 +15,7 @@ import {
 } from 'antd'
 import {
   AppstoreOutlined,
+  SearchOutlined,
   CustomerServiceOutlined,
   FileDoneOutlined,
   FolderAddOutlined,
@@ -260,7 +261,9 @@ export default function MainLayout() {
         <Input.Search
           className="bd-header-search"
           placeholder={t('header.searchPlaceholder')}
+          aria-label={t('header.searchPlaceholder')}
           allowClear
+          enterButton={<Button icon={<SearchOutlined aria-hidden />} aria-label={t('header.searchPlaceholder')} />}
           onSearch={(value) => {
             const q = value.trim()
             navigate(q ? `/search?q=${encodeURIComponent(q)}` : '/search')

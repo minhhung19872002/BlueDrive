@@ -39,7 +39,14 @@ Bảng đối chiếu không còn dòng "Chưa làm" / "Đang làm" (trừ mục
 4. ✅ E2E `web/e2e/bluesite.spec.ts` (site, trang xuất bản, tìm kiếm không dấu có tô sáng, phân tích, trung tâm quản trị, khổ 375×812 không cuộn ngang,
    tên truy cập của mọi điều khiển) xanh ngày 30/11/2026. Lighthouse (axe) mục Accessibility = 100 trên trang site, kết quả tìm kiếm, trung tâm quản trị
    (desktop) và phân tích (điện thoại) sau khi sửa: độ tương phản chữ phụ/placeholder (token AntD), nhãn ô chọn và ô đánh dấu, tiêu đề bình luận h2,
-   tên logo site, tiêu đề bảng là nút thay cho `<a>` không `href`. Còn lại: kiểm tra bằng trình đọc màn hình thật và bàn phím trong trình soạn trang.
+   tên logo site, tiêu đề bảng là nút thay cho `<a>` không `href`.
+   ✅ Rà cây truy cập (thứ trình đọc màn hình đọc) và thao tác chỉ bằng bàn phím trong trình soạn trang 30/11/2026, sửa các lỗi Lighthouse không bắt:
+   tên biểu tượng tiếng Anh đọc trước nhãn ("edit Sửa", "upload Tải lên" — `web/src/a11y/iconNames.ts` ẩn biểu tượng khi điều khiển đã có tên),
+   nút nằm trong link (hai điểm Tab cho một việc), hai vùng `main` lồng nhau, tên site đọc hai lần ở đầu site, nút tìm kiếm tên "search",
+   số lượt xem chỉ đọc "7"; trình soạn: mở bộ chọn khối không đưa con trỏ vào ô tìm, bộ lọc khối phân biệt dấu ("nut" không ra "Nút"), Tab tới
+   một khối thì ngăn thuộc tính giật mất con trỏ, Escape bỏ con trỏ trên phần tử đã ẩn, nút không nhãn thành link không tên. Phép thử
+   `bluesite.spec.ts` › "page editor by keyboard only, screen reader tree" giữ các điều trên. Còn lại: một người nghe thử bằng NVDA/JAWS
+   (đọc thông báo `aria-live`, thứ tự đọc khối) trước khi phát hành.
 5. Sao lưu → phục hồi: `BackupRestoreTests` (toàn cơ sở dữ liệu + tệp) xanh trong CI. ✅ Diễn tập cục bộ 30/11/2026 trên CSDL BlueSite 1 triệu mục
    (`pg_dump -Fc` → `pg_restore` vào CSDL mới, đúng định dạng của `BackupRunner`): bản sao 114 MB; số dòng `site.sites`, `pages.pages`, `lists.lists`,
    `lists.list_items` (1.000.008), `search.documents` (1.000.026), `analytics.page_views` (bảng phân vùng), `securables` khớp hết; 98/98 chỉ mục của các

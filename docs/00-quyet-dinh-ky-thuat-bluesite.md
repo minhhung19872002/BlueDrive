@@ -359,3 +359,16 @@ Không dùng gói trả phí/"Pro" nào của TipTap.
   đăng ký một việc Hangfire; khoá HMAC suy ra từ id đăng ký (không lưu). HTTP đi qua client `bluesite-webhooks`: chặn địa chỉ nội bộ lúc kết nối, không theo
   chuyển hướng, đọc tối đa 64 KB.
 
+
+## 22. Quyết định Phase 12 (truy cập bằng bàn phím và trình đọc màn hình)
+
+- **Tên biểu tượng AntD**: `@ant-design/icons` luôn gắn `role="img" aria-label="<tên biểu tượng>"`, nên nút "Tải lên" được đọc thành "upload Tải lên".
+  `web/src/a11y/iconNames.ts` (gọi một lần ở `main.tsx`, theo dõi DOM bằng `MutationObserver`) đặt `aria-hidden` cho biểu tượng còn mang tên mặc định
+  khi điều khiển chứa nó đã có tên khác, hoặc khi nó đứng riêng làm trang trí. Không đụng tới biểu tượng có `aria-label` riêng, cũng không đụng tới
+  biểu tượng là tên duy nhất của nút chỉ có biểu tượng (nút không tên còn tệ hơn tên tiếng Anh). Chọn cách này thay vì sửa hàng trăm chỗ dùng biểu tượng.
+- **Ngăn thuộc tính của trình soạn** là Drawer không che trang (`mask={false}`) nên đặt `autoFocus={false}`: Tab tới một khối sẽ chọn khối đó và mở ngăn,
+  nhưng con trỏ ở lại khối. Nút "Thuộc tính" đưa con trỏ vào ô đầu của ngăn; Escape trong ngăn trả con trỏ về khối mà không mở lại ngăn.
+- **Bộ chọn khối / phần** là Popover: tự đưa con trỏ vào ô tìm (hoặc bố cục đầu) sau khi hiện (`autoFocus` chạy trước khi Popover hiện nên không
+  dùng được), Escape đóng và trả con trỏ về nút "+". Bộ lọc không phân biệt dấu (`normalizeText`).
+- Đầu site: logo lặp link của tên site được bỏ khỏi thứ tự Tab và cây truy cập khi tên site hiện; nút biểu tượng "Lượt dùng site" / "Cài đặt site" là
+  link (một điểm Tab), không phải nút trong link; vùng nội dung site là `div` vì khung ứng dụng đã có `<main>`.

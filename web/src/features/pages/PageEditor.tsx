@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
-import { Alert, App, Button, Checkbox, DatePicker, Drawer, Empty, Input, List, Modal, Popover, Select, Space, Tag, Tooltip, Typography } from 'antd'
+import { Alert, App, Button, Checkbox, DatePicker, Drawer, Empty, Input, List, Modal, Popover, Select, Space, Tag, Tooltip, Typography, type InputRef } from 'antd'
 import {
   ArrowDownOutlined,
   ArrowLeftOutlined,
@@ -12,6 +12,7 @@ import {
   MobileOutlined,
   PlusOutlined,
   RedoOutlined,
+  SearchOutlined,
   SettingOutlined,
   UndoOutlined,
 } from '@ant-design/icons'
@@ -19,6 +20,7 @@ import type { Dayjs } from 'dayjs'
 import { useTranslation } from 'react-i18next'
 import { useQueryClient } from '@tanstack/react-query'
 import { getErrorMessage as getApiErrorMessage } from '@/api/errors'
+import { normalizeText } from '@/utils/tree'
 import {
   autosavePage,
   checkOutPage,
@@ -67,13 +69,19 @@ function locate(content: PageContent, id: string) {
   return null
 }
 
-function Toolbox({ onPick, fullWidth }: { onPick: (type: string) => void; fullWidth: boolean }) {
+function Toolbox({ onPick, fullWidth, label, onClose }: { onPick: (type: string) => void; fullWidth: boolean; label: string; onClose: () => void }) {
   const { t } = useTranslation()
   const [q, setQ] = useState('')
-  const entries = Object.entries(webParts).filter(([k, d]) => (!fullWidth || FULL_WIDTH_TYPES.includes(k)) && t(d.label).toLowerCase().includes(q.toLowerCase()))
+  const input = useRef<InputRef>(null)
+  // The popover mounts its content before showing it (autoFocus would fire too early): keyboard users land in the search field.
+  useEffect(() => {
+    const id = window.setTimeout(() => input.current?.focus(), 50)
+    return () => window.clearTimeout(id)
+  }, [])
+  const entries = Object.entries(webParts).filter(([k, d]) => (!fullWidth || FULL_WIDTH_TYPES.includes(k)) && normalizeText(t(d.label)).includes(normalizeText(q.trim())))
   return (
-    <div style={{ width: 300 }}>
-      <Input.Search autoFocus placeholder={t('pages.editor.searchWebParts')} onChange={(e) => setQ(e.target.value)} aria-label={t('pages.editor.searchWebParts')} />
+    <div style={{ width: 300 }} role="dialog" aria-label={label} onKeyDown={(e) => e.key === 'Escape' && (e.stopPropagation(), onClose())}>
+      <Input ref={input} prefix={<SearchOutlined aria-hidden />} allowClear placeholder={t('pages.editor.searchWebParts')} onChange={(e) => setQ(e.target.value)} aria-label={t('pages.editor.searchWebParts')} />
       {WEB_PART_GROUPS.map((g) => {
         const list = entries.filter(([, d]) => d.group === g)
         if (list.length === 0) return null
@@ -99,10 +107,22 @@ function Toolbox({ onPick, fullWidth }: { onPick: (type: string) => void; fullWi
 
 function InsertButton({ onPick, fullWidth, label }: { onPick: (type: string) => void; fullWidth: boolean; label: string }) {
   const [open, setOpen] = useState(false)
+  const trigger = useRef<HTMLButtonElement>(null)
+  // Focus goes back to the "+" button when the picker closes without a pick (Escape, click outside).
+  const close = () => {
+    setOpen(false)
+    trigger.current?.focus()
+  }
   return (
     <div className="bs-insert">
-      <Popover open={open} onOpenChange={setOpen} trigger="click" content={<Toolbox fullWidth={fullWidth} onPick={(k) => (setOpen(false), onPick(k))} />}>
-        <Button shape="circle" size="small" icon={<PlusOutlined />} aria-label={label} />
+      <Popover
+        open={open}
+        onOpenChange={(v) => (v ? setOpen(true) : close())}
+        trigger="click"
+        destroyOnHidden
+        content={<Toolbox fullWidth={fullWidth} label={label} onClose={close} onPick={(k) => (setOpen(false), onPick(k))} />}
+      >
+        <Button ref={trigger} shape="circle" size="small" icon={<PlusOutlined />} aria-label={label} aria-haspopup="dialog" aria-expanded={open} />
       </Popover>
     </div>
   )
@@ -110,21 +130,38 @@ function InsertButton({ onPick, fullWidth, label }: { onPick: (type: string) => 
 
 function SectionInsert({ onAdd }: { onAdd: (layout: SectionLayout) => void }) {
   const { t } = useTranslation()
+  const [open, setOpen] = useState(false)
+  const trigger = useRef<HTMLButtonElement>(null)
+  const list = useRef<HTMLDivElement>(null)
+  // Same keyboard contract as the web part picker: focus on the first layout, Escape / click outside back to the button.
+  useEffect(() => {
+    if (!open) return
+    const id = window.setTimeout(() => list.current?.querySelector('button')?.focus(), 50)
+    return () => window.clearTimeout(id)
+  }, [open])
+  const close = () => {
+    setOpen(false)
+    trigger.current?.focus()
+  }
   return (
     <div className="bs-insert bs-insert-section">
       <Popover
+        open={open}
+        onOpenChange={(v) => (v ? setOpen(true) : close())}
         trigger="click"
         content={
-          <Space direction="vertical">
-            {LAYOUTS.map((l) => (
-              <Button key={l} block onClick={() => onAdd(l)}>
-                {t(`pages.layouts.${l}`)}
-              </Button>
-            ))}
-          </Space>
+          <div ref={list} role="dialog" aria-label={t('pages.editor.addSection')} onKeyDown={(e) => e.key === 'Escape' && (e.stopPropagation(), close())}>
+            <Space direction="vertical">
+              {LAYOUTS.map((l) => (
+                <Button key={l} block onClick={() => (setOpen(false), onAdd(l))}>
+                  {t(`pages.layouts.${l}`)}
+                </Button>
+              ))}
+            </Space>
+          </div>
         }
       >
-        <Button size="small" icon={<PlusOutlined />}>
+        <Button ref={trigger} size="small" icon={<PlusOutlined />} aria-haspopup="dialog" aria-expanded={open}>
           {t('pages.editor.addSection')}
         </Button>
       </Popover>
@@ -142,6 +179,21 @@ export default function PageEditor({ site, page, onExit }: { site: Site; page: P
   const [past, setPast] = useState<PageContent[]>([])
   const [future, setFuture] = useState<PageContent[]>([])
   const [selection, setSelection] = useState<Selection>(null)
+  // Keyboard: focus moves to a web part (a new one, or back to it when its pane closes) without the focus reopening the pane.
+  const quietFocus = useRef(false)
+  const focusWebPart = (id: string, quiet: boolean) =>
+    window.requestAnimationFrame(() => {
+      const el = document.querySelector<HTMLElement>(`[data-wp-id="${id}"]`)
+      if (!el) return
+      quietFocus.current = quiet
+      el.focus()
+      quietFocus.current = false
+    })
+  // "Properties" (keyboard): into the pane's first field; Escape there comes back to the web part.
+  const focusPane = () =>
+    window.requestAnimationFrame(() =>
+      document.querySelector<HTMLElement>('.bs-pane .ant-drawer-body :is(input, textarea, button, [tabindex="0"]):not([disabled])')?.focus(),
+    )
   const [dirty, setDirty] = useState(false)
   const [status, setStatus] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle')
   const [lockError, setLockError] = useState<string | null>(null)
@@ -280,6 +332,7 @@ export default function PageEditor({ site, page, onExit }: { site: Site; page: P
     next.sections[s]!.columns[c]!.webParts.splice(at, 0, wp)
     change(next)
     setSelection({ kind: 'webPart', id: wp.id })
+    focusWebPart(wp.id, false)
   }
   const updateWebPart = (id: string, patch: Partial<WebPart>, record = true) => {
     const next = clone(content)
@@ -477,13 +530,22 @@ export default function PageEditor({ site, page, onExit }: { site: Site; page: P
                               className={`bs-webpart bs-editable ${selected ? 'bs-selected' : ''}`}
                               tabIndex={0}
                               role="group"
+                              data-wp-id={wp.id}
                               aria-label={def ? t(def.label) : wp.type}
-                              onFocus={() => setSelection({ kind: 'webPart', id: wp.id })}
+                              onFocus={() => !quietFocus.current && setSelection({ kind: 'webPart', id: wp.id })}
                               onClick={(e) => (e.stopPropagation(), setSelection({ kind: 'webPart', id: wp.id }))}
                             >
                               {selected && (
                                 <div className="bs-webpart-toolbar">
-                                  <Button size="small" icon={<SettingOutlined />} aria-label={t('pages.editor.properties')} onClick={() => setSelection({ kind: 'webPart', id: wp.id })} />
+                                  <Button
+                                    size="small"
+                                    icon={<SettingOutlined />}
+                                    aria-label={t('pages.editor.properties')}
+                                    onClick={() => {
+                                      setSelection({ kind: 'webPart', id: wp.id })
+                                      focusPane()
+                                    }}
+                                  />
                                   <Button size="small" icon={<ArrowUpOutlined />} aria-label={t('sites.nav.moveUp')} onClick={() => moveWebPart(wp.id, 'up')} />
                                   <Button size="small" icon={<ArrowDownOutlined />} aria-label={t('sites.nav.moveDown')} onClick={() => moveWebPart(wp.id, 'down')} />
                                   {section.columns.length > 1 && (
@@ -519,7 +581,13 @@ export default function PageEditor({ site, page, onExit }: { site: Site; page: P
           open={!!selection && selection.kind !== null}
           mask={false}
           width={360}
-          onClose={() => setSelection(null)}
+          // Non-modal pane: it must not pull focus away from the canvas (tabbing onto a web part opens it).
+          autoFocus={false}
+          onClose={() => {
+            const wpId = selection?.kind === 'webPart' ? selection.id : null
+            setSelection(null)
+            if (wpId) focusWebPart(wpId, true)
+          }}
           title={selectedWp ? t(webParts[selectedWp.type]?.label ?? '') : selectedSection ? t('pages.editor.sectionSettings') : t('pages.editor.titleArea')}
           rootClassName="bs-pane"
         >

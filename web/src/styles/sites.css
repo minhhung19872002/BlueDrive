@@ -55,6 +55,10 @@
 .bs-body-with-nav { display: grid; grid-template-columns: 240px minmax(0, 1fr); gap: 16px; }
 .bs-quicklaunch .ant-menu { background: transparent; border-inline-end: none !important; }
 .bs-main { min-width: 0; }
+/* Icon-only links of the site header, sized like AntD text icon buttons (one tab stop, link role). */
+.bs-icon-link { display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; border-radius: 6px; color: inherit; font-size: 16px; }
+.bs-icon-link:hover { background: rgba(0, 0, 0, 0.06); color: inherit; }
+.bs-icon-link:focus-visible { outline: 2px solid var(--site-primary, #1677ff); outline-offset: 1px; }
 
 .bs-footer { background: var(--site-neutral); color: var(--site-text); padding: 20px 24px; display: flex; gap: 32px; flex-wrap: wrap; align-items: flex-start; }
 .bs-footer-brand { display: flex; align-items: center; gap: 12px; }
