@@ -99,6 +99,21 @@ public sealed class FakeBlueId
         });
     }
 
+    /// <summary>
+    /// A client credentials token of an application of the tenant (contract 5.3: <c>idtyp = app</c>, <c>sub</c> = its service principal,
+    /// <c>roles</c> = app roles of the resource, no <c>acct</c>/<c>lic</c>/<c>sid</c>).
+    /// </summary>
+    public string AppToken(Guid servicePrincipal, string clientId, string[] roles, string? tenant = null)
+    {
+        var now = DateTime.UtcNow;
+        return Sign("at+jwt", new Dictionary<string, object>
+        {
+            ["iss"] = Issuer, ["aud"] = Resource, ["sub"] = servicePrincipal.ToString(), ["tid"] = tenant ?? TenantA, ["idtyp"] = "app",
+            ["client_id"] = clientId, ["azp"] = clientId, ["roles"] = roles, ["jti"] = Guid.NewGuid().ToString("N"), ["ver"] = "1.0",
+            ["iat"] = Epoch(now), ["nbf"] = Epoch(now), ["exp"] = Epoch(now.AddMinutes(15)),
+        });
+    }
+
     /// <summary>A person of a tenant: a fresh <c>sub</c> each time (BlueID codes are opaque, compared whole).</summary>
     public sealed record Person(Guid Sub, string Tenant, string Name, string Upn, string[] Licenses, string[] Roles, bool Guest = false)
     {

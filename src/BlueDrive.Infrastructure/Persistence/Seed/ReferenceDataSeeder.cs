@@ -105,6 +105,8 @@ public sealed class ReferenceDataSeeder(
             (Perm.Roles.Viewer, "Chỉ xem", "Chỉ xem, tải xuống tư liệu dùng chung của nhóm/đơn vị (Tài liệu của tôi và tư liệu được chia sẻ trực tiếp theo mức đã cấp)"),
             (Perm.Roles.Guest, "Khách bên ngoài", "Khách được mời qua email; chỉ làm việc trên tư liệu được chia sẻ trực tiếp"),
             (Perm.Roles.SiteAdmin, "Quản trị site", "Quản trị BlueSite (trung tâm quản trị site), không có quyền quản trị phần còn lại"),
+            (Perm.Roles.AppReader, "Ứng dụng — đọc mọi site", "Ứng dụng BlueID có vai trò Site.Read.All: đọc mọi site qua API công khai BlueSite"),
+            (Perm.Roles.AppWriter, "Ứng dụng — ghi mọi site", "Ứng dụng BlueID có vai trò Site.ReadWrite.All / Lists.ReadWrite.All: đọc và ghi mục danh sách của mọi site"),
         ];
         foreach (var (code, name, desc) in roles)
         {

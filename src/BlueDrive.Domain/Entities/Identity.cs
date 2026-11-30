@@ -73,6 +73,11 @@ public class User : AuditableEntity
     public DateTime? BlueIdDeletedAt { get; set; }
     /// <summary>BlueID: a person of the BlueID directory (id = sub), kept by sign-in, events and the directory sync.</summary>
     public bool FromBlueId { get; set; }
+    /// <summary>
+    /// BlueID: an application of the tenant (client credentials, <c>idtyp = app</c>; id = its service principal) calling the BlueSite public
+    /// API (step B6). Not a person: never listed among people, never signs in to the web.
+    /// </summary>
+    public bool IsApp { get; set; }
     public List<UserRole> UserRoles { get; set; } = [];
     public List<UserGroupMember> GroupMemberships { get; set; } = [];
 }

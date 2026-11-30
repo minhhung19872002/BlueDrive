@@ -102,6 +102,9 @@ public static class BlueIdSetup
             // Desktop, mobile and SignalR from them send a BlueID access token; the web sends the BFF cookie.
             .AddPolicyScheme(PolicyScheme, null, o => o.ForwardDefaultSelector = ctx =>
                 ctx.Request.Headers.Authorization.ToString().StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase) ? BlueIdDefaults.Scheme : CookieScheme)
+            // The BlueSite public API names the scheme "Bearer" (the built-in JWT): with BlueID it is BlueID's access tokens. Same handler,
+            // same cached result in the request, so claims the gate added stay.
+            .AddPolicyScheme("Bearer", null, o => o.ForwardDefault = BlueIdDefaults.Scheme)
             .AddCookie(CookieScheme, o =>
             {
                 o.Cookie.Name = "__Host-bd_session";
@@ -209,6 +212,11 @@ public static class BlueIdSetup
                 return;
             }
             var settings = ctx.RequestServices.GetRequiredService<BlueIdSettings>();
+            if (user.FindFirstValue("idtyp") == "app")
+            {
+                await ApplicationAsync(ctx, user, settings, next);
+                return;
+            }
             var who = Identity(user);
             if (who is null || who.TenantId != settings.TenantId)
             {
@@ -234,6 +242,40 @@ public static class BlueIdSetup
             }
             await next();
         });
+    }
+
+    /// <summary>The kind claim of a BlueID application on the public API (beside the "bsa"/"bsw" BlueSite tokens).</summary>
+    public const string ApplicationKind = "blueid_app";
+
+    /// <summary>
+    /// Step B6: an application of the tenant (client credentials, <c>idtyp = app</c>) reaches only the BlueSite public API, acting as its
+    /// application principal; its app roles become the public API scopes, and every site carries the roles' system ACL entries.
+    /// </summary>
+    private static async Task ApplicationAsync(HttpContext ctx, ClaimsPrincipal user, BlueIdSettings settings, Func<Task> next)
+    {
+        if (!Guid.TryParse(user.FindFirstValue("sub"), out var sub) || user.FindFirstValue("tid") != settings.TenantId)
+        {
+            await Problem(ctx, 401, "Ứng dụng không thuộc tổ chức của hệ thống này.");
+            return;
+        }
+        if (!ctx.Request.Path.StartsWithSegments("/api/v1/public"))
+        {
+            await Problem(ctx, 403, "Thẻ ứng dụng chỉ dùng cho API công khai BlueSite.");
+            return;
+        }
+        var app = new BlueIdApp(sub, settings.TenantId, user.FindFirstValue("client_id") ?? user.FindFirstValue("azp") ?? sub.ToString(), Values(user, "roles"));
+        if (!app.Reads)
+        {
+            await Problem(ctx, 403, "Ứng dụng chưa được gán vai trò Site.Read.All, Site.ReadWrite.All hoặc Lists.ReadWrite.All ở BlueID.");
+            return;
+        }
+        var apps = ctx.RequestServices.GetRequiredService<BlueIdApps>();
+        await apps.SyncAsync(app, ctx.RequestAborted);
+        await apps.EnsureSiteAccessAsync(ctx.RequestAborted);
+        var identity = (ClaimsIdentity)user.Identity!;
+        identity.AddClaim(new Claim(AppTokenAuthenticationHandler.KindClaim, ApplicationKind));
+        foreach (var scope in app.Scopes) identity.AddClaim(new Claim(AppTokenAuthenticationHandler.ScopeClaim, scope));
+        await next();
     }
 
     /// <summary>The device header of BlueDrive Desktop (B4): which enrolled installation of the person makes the call.</summary>

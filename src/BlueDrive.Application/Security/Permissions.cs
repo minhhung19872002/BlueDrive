@@ -100,6 +100,11 @@ public static class Perm
         public const string Admin = "quan_tri", Editor = "bien_tap", Approver = "phe_duyet", Viewer = "chi_xem", Guest = "khach";
         /// <summary>BlueSite administrators without the rest of the system (BlueID app role "Site.Admin").</summary>
         public const string SiteAdmin = "quan_tri_site";
+        /// <summary>
+        /// BlueID applications of the tenant (step B6, contract 1.19 R6): "Site.Read.All" reads every site, "Site.ReadWrite.All" /
+        /// "Lists.ReadWrite.All" also write. Given only to application principals; their reach comes from a system ACL entry on every site.
+        /// </summary>
+        public const string AppReader = "ung_dung_doc", AppWriter = "ung_dung_ghi";
     }
 
     public static IReadOnlyDictionary<string, string[]> DefaultRolePermissions { get; } = new Dictionary<string, string[]>
@@ -112,5 +117,8 @@ public static class Perm
         // Guests work only on what is shared with them; what they may do there comes from the level they were given (never sharing).
         [Roles.Guest] = [DocView, DocUpload, DocEdit, SearchView],
         [Roles.SiteAdmin] = [SiteAdmin, SiteCreate, DocView, WorkspaceView, SearchView, CatalogView, TicketCreate],
+        // Rights reached through a role are capped by its doc.* functions: reading needs doc.view, writing list items the rest.
+        [Roles.AppReader] = [DocView],
+        [Roles.AppWriter] = [DocView, DocUpload, DocEdit, DocDelete],
     };
 }

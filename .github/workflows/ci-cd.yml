@@ -32,12 +32,7 @@ jobs:
     timeout-minutes: 30
     steps:
       # The integration tests run several PostgreSQL containers; twice (2026-11-30) one stopped mid-run with "unexpected
-      # postmaster exit". Toolchains this job never uses are removed first, and the disk is shown before and after a failure.
-      - name: Free disk space
-        run: |
-          df -h /
-          sudo rm -rf /usr/local/lib/android /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL /usr/share/swift || true
-          df -h /
+      # postmaster exit". Not the disk (87 GB free on the runner, measured 2026-11-30): a failure prints memory, OOM kills and containers.
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v4
         with:

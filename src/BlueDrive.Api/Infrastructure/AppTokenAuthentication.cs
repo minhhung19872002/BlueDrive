@@ -68,7 +68,10 @@ public sealed class AppScopeAttribute(string scope) : Attribute, IAsyncActionFil
             throw new ForbiddenException($"Thẻ không có phạm vi \"{Scope}\".");
         var me = context.HttpContext.RequestServices.GetRequiredService<ICurrentUser>();
         var entitlements = context.HttpContext.RequestServices.GetRequiredService<IProductEntitlements>();
-        if (me.UserId is not { } uid || !await entitlements.HasAsync(Products.Sites, uid, context.HttpContext.RequestAborted)) throw new NotFoundException("Không tìm thấy trang.");
+        // A BlueID application of the tenant holds no personal licence: its app roles are what BlueID granted (step B6).
+        var application = user.HasClaim(AppTokenAuthenticationHandler.KindClaim, BlueIdSetup.ApplicationKind);
+        if (me.UserId is not { } uid || (!application && !await entitlements.HasAsync(Products.Sites, uid, context.HttpContext.RequestAborted)))
+            throw new NotFoundException("Không tìm thấy trang.");
         await next();
     }
 }

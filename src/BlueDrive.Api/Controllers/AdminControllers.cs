@@ -131,7 +131,9 @@ public class UsersController : ApiControllerBase
 
     /// <summary>BlueID mode: the administrator roles follow the BlueID app roles Drive.Admin / Site.Admin, never given by hand.</summary>
     internal static IReadOnlyList<string>? ReservedRoles(HttpContext ctx) =>
-        BlueDrive.Api.Infrastructure.BlueIdSetup.Enabled(ctx.RequestServices.GetRequiredService<IConfiguration>()) ? [Perm.Roles.Admin, Perm.Roles.SiteAdmin] : null;
+        BlueDrive.Api.Infrastructure.BlueIdSetup.Enabled(ctx.RequestServices.GetRequiredService<IConfiguration>())
+            ? [Perm.Roles.Admin, Perm.Roles.SiteAdmin, Perm.Roles.AppReader, Perm.Roles.AppWriter]
+            : null;
 }
 
 /// <summary>Nhóm người dùng (HSMT #4).</summary>

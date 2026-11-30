@@ -510,3 +510,20 @@ Không dùng gói trả phí/"Pro" nào của TipTap.
   cửa hàng, người dùng cài lại. Scheme cũ `bluedrive` giữ thêm cho liên kết sẵn có.
 - `expo-auth-session` kéo `expo-constants`/`expo-linking` bản vá mới hơn → nâng hai gói này ở gốc (`npx expo install`) để bản dựng native không
   có hai phiên bản. `expo-doctor` còn báo các gói có sẵn từ trước có bản vá nhỏ mới hơn — không thuộc B5.
+
+## 30. B6 — ứng dụng của tenant trên API công khai BlueSite (2026-12-01)
+
+- **Vấn đề**: thẻ client credentials của ứng dụng (`idtyp = app`) mang vai trò `Site.Read.All` / `Site.ReadWrite.All` / `Lists.ReadWrite.All` —
+  quyền trên **mọi** site của tenant — trong khi BlueSite không có lối "quyền toàn bộ" nào (kể cả quản trị site): mọi truy cập xét ACL từng nút.
+- **Chủ sản phẩm chọn (2026-12-01): cấp qua ACL hệ thống**, không sửa bộ máy quyền. Ứng dụng là một tài khoản ứng dụng trong bản đệm
+  (`User.IsApp`, id = service principal; không hiện trong danh sách/tra cứu người, không đăng nhập web). Hai vai trò hệ thống mới
+  `ung_dung_doc` (chức năng `doc.view`) và `ung_dung_ghi` (`doc.view/upload/edit/delete` — quyền đến qua vai trò bị giới hạn theo chức năng
+  `doc.*`) có mục ACL nguồn `Direct` ở **gốc mọi site** với mức "Chỉ xem" / "Chỉnh sửa"; quản trị viên thấy chúng trong quyền của site. Bảo đảm
+  mỗi lời gọi ứng dụng (hai truy vấn nhỏ), nên site tạo sau cũng có ngay. Dựng lại mô hình quyền có nhập ACL cũ (`import`) xoá các mục này;
+  lời gọi ứng dụng kế tiếp tạo lại.
+- **Cửa vào**: thẻ ứng dụng chỉ mở `/api/v1/public/*` (chỗ khác → 403); vai trò ứng dụng thành phạm vi API công khai (`Site.Read.All` → đọc
+  site/trang/danh sách; `Lists.ReadWrite.All` → đọc site/danh sách + ghi mục; `Site.ReadWrite.All` → tất cả, kể cả webhook); không xét giấy phép
+  cá nhân (`AppScope`). Không vai trò nào trong ba vai trò → 403; tenant khác → 401. Hai vai trò ứng dụng không gán tay được (như vai trò quản trị).
+- **Lỗi từ B1 sửa cùng bước này**: lớp cơ sở API công khai khai `AuthenticationSchemes = "Bearer,BlueSiteApp"`, nhưng ở chế độ BlueID không có
+  scheme `Bearer` → thêm scheme chính sách `Bearer` chuyển sang scheme BlueID (cùng bộ xử lý, cùng kết quả đệm trong yêu cầu nên claim cổng thêm
+  vẫn còn). Thẻ `bsa_`/`bsw_` vẫn chạy (phép thử `BlueSite_personal_tokens_keep_working_when_people_sign_in_through_BlueID`).

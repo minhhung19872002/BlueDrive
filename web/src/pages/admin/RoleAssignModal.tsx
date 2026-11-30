@@ -5,8 +5,11 @@ import { useTranslation } from 'react-i18next'
 import { showApiError } from '@/api/errors'
 import { listRoles } from '@/api/roles'
 
-/** The administrator roles follow the BlueID app roles Drive.Admin / Site.Admin: never given by hand in BlueID mode. */
-const RESERVED = ['quan_tri', 'quan_tri_site']
+/**
+ * Never given by hand in BlueID mode: the administrator roles follow the BlueID app roles Drive.Admin / Site.Admin, and the
+ * application roles belong to BlueID applications only (Site.Read.All / Site.ReadWrite.All / Lists.ReadWrite.All).
+ */
+const RESERVED = ['quan_tri', 'quan_tri_site', 'ung_dung_doc', 'ung_dung_ghi']
 
 interface RoleAssignModalProps {
   open: boolean

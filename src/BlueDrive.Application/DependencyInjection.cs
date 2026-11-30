@@ -39,6 +39,7 @@ public static class DependencyInjection
         services.AddScoped<Abstractions.IProductEntitlements, Features.Sites.SettingsProductEntitlements>();
         services.AddScoped<Features.Identity.BlueIdUsers>();
         services.AddScoped<Features.Identity.BlueIdDirectory>();
+        services.AddScoped<Features.Identity.BlueIdApps>();
         services.AddScoped<Features.Sites.SiteAccess>();
         services.AddScoped<Features.Sites.SiteProvisioner>();
         services.AddScoped<Features.Sites.SiteTemplateRunner>();

@@ -41,7 +41,7 @@ public static class UserQueries
 {
     public static async Task<IQueryable<User>> FilterAsync(IAppDbContext db, ListUsersQuery q, CancellationToken ct)
     {
-        var query = db.Users.AsNoTracking();
+        var query = db.Users.AsNoTracking().Where(u => !u.IsApp); // BlueID applications (B6) are not people
         if (q.OrganizationId.HasValue)
         {
             if (q.IncludeSubOrganizations)
@@ -112,7 +112,7 @@ public sealed class LookupUsersHandler(IAppDbContext db, ICurrentUser me) : IReq
     {
         if (me.UserId is { } caller && await db.Users.AnyAsync(u => u.Id == caller && u.IsGuest, ct))
             throw new ForbiddenException("Tài khoản khách không tra cứu được người dùng.");
-        var query = db.Users.AsNoTracking().Where(u => u.IsActive && !u.IsGuest);
+        var query = db.Users.AsNoTracking().Where(u => u.IsActive && !u.IsGuest && !u.IsApp);
         if (q.OrganizationId.HasValue) query = query.Where(u => u.OrganizationId == q.OrganizationId);
         if (!string.IsNullOrWhiteSpace(q.Q))
         {
