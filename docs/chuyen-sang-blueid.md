@@ -1,6 +1,6 @@
 # Chuyển BlueDrive (kể cả BlueSite, desktop, di động) sang BlueID — nhiều khách hàng
 
-Trạng thái: **đã duyệt** (2026-11-30, mục 8). Đang làm B0; R1–R9 đã chuyển cho phiên BlueID (đọc thẳng tệp này).
+Trạng thái: **đã duyệt** (2026-11-30, mục 8). B0–B2 xong (B2: e2e với BlueID dev còn chờ); R1–R9 đã chuyển cho phiên BlueID (đọc thẳng tệp này).
 
 Nguồn duy nhất về BlueID là tài liệu của kho `minhhung19872002/BlueID` (không đọc mã, không đọc CSDL, không sửa kho đó):
 `docs/05-hop-dong-tich-hop.md` (hợp đồng **1.18**), `docs/11-huong-dan-tich-hop.md`, `docs/12-moi-truong-phat-trien-cho-san-pham.md`,
@@ -163,7 +163,7 @@ public interface ITenantStore
 |---|---|---|
 | **B0** Môi trường ✅ 2026-11-30 (product check 7/7 PASS, gói 1.18.1, CI dùng secret) | BlueID dev (4 container + web/api trên máy, `docs/12`), dòng hosts, CA Caddy, khoá `bluedrive` (`dev-product-key.py`), `product-clients.json` (redirect/logout/back-channel/events về BlueDrive trên máy), `nuget.config` + `BlueID.AspNetCore` 1.18.1, secret CI `BLUEID_PACKAGES_TOKEN` | `dev-product-check.py bluedrive https://api.drive.blue.test "drive.read drive.write"` → PASS |
 | **B1** Đăng nhập web (một tenant) ✅ 2026-11-30: `Identity:Mode = blueid` (mặc định `local`); `BlueIdSetup` (scheme chính sách: thẻ BlueID cho `Bearer`, còn lại cookie `__Host-bd_session` của BFF; OIDC code + PKCE + `resource` + `private_key_jwt`, PAR khi discovery có; `/api/v1/auth/signin|signout`, `/signin-oidc`; một tenant `BlueId:TenantId`; giấy phép; CSRF `X-BlueDrive-Csrf`); bản đệm `BlueIdUsers` (`users.licenses`, vai trò `quan_tri`/`quan_tri_site` theo `Drive.Admin`/`Site.Admin`, Drive cá nhân khi có `drive.standard`); `LicenseEntitlements`; đăng nhập cũ trả 404 ở chế độ blueid; web BFF (`api/identity.ts`). Phép thử: 6 tích hợp với bộ phát thẻ giả (`BlueIdSignInTests`), e2e `web/e2e/blueid.spec.ts` với BlueID dev thật (`admin@acme.test`) đạt. Cả bộ phép thử hiện có vẫn chạy ở chế độ `local`; chuyển sang bộ phát thẻ giả ở B9 khi gỡ đăng nhập cũ | `AddBlueId`, cờ `BD_IDENTITY`, BFF (mục 3.3), `ICurrentUser` từ `sub/tid/sid/roles/lic`, bản đệm người từ thẻ, `IProductEntitlements` đọc `lic`, ánh xạ `Drive.Admin`/`Site.Admin`; tenant cấu hình sẵn, `tid` khác → 401; **bộ phát thẻ giả đúng hợp đồng chỉ trong tests** (JWKS RSA+EC, `at+jwt`, SET, logout token) | Toàn bộ phép thử tích hợp chạy với bộ phát thẻ giả; e2e đăng nhập web qua BlueID dev |
-| **B2** Sự kiện, thu hồi | `/blueid/events`, back-channel logout, thu hồi PostgreSQL, đóng SignalR, tình trạng tenant, giữ pháp lý, nghỉ việc theo `user.deleted` | Từng loại sự kiện, gửi lại không đổi kết quả; e2e: khoá người ở cổng → web + SignalR + desktop bị ngắt < 5 s |
+| **B2** Sự kiện, thu hồi ✅ 2026-11-30 (mã + phép thử với bộ phát thẻ giả; e2e với BlueID dev còn chờ, xem dưới bảng): `/blueid/events`, `/blueid/backchannel-logout`, `/blueid/tenants/{tid}/status`; `IBlueIdRevocations`/`IBlueIdEventStore` trên PostgreSQL (`PgBlueIdRevocations`, `PgBlueIdEventStore`); `BlueDriveEventHandler` (khoá/mở, xoá mềm/hẳn, giấy phép, vai trò, `tenant.deleted`); giữ pháp lý báo BlueID; đóng kết nối SignalR bị thu hồi (`HubConnections`); `users.blue_id_changed_at`. Phép thử: `BlueIdEventTests` (10), `BlueIdPackageContractTests` (12, hành vi của gói mà BlueDrive dựa vào, mỗi cái gắn dòng tài liệu) | `/blueid/events`, back-channel logout, thu hồi PostgreSQL, đóng SignalR, tình trạng tenant, giữ pháp lý, nghỉ việc theo `user.deleted` | Từng loại sự kiện, gửi lại không đổi kết quả; e2e: khoá người ở cổng → web + SignalR + desktop bị ngắt < 5 s |
 | **B3** Danh bạ, quyền | Bản đệm người/nhóm/đơn vị (thẻ, sự kiện, delta khi có R5), `membership_version`, vai trò BlueDrive gán cho người/nhóm BlueID, màn hình quản trị người chỉ đọc + liên kết cổng BlueID | Property test `ReferencePermissionEvaluator`; e2e: thêm người vào nhóm ở BlueID → quyền trên tệp đổi |
 | **B4** Desktop + ONLYOFFICE desktop | PKCE loopback (R1), lưu refresh token an toàn, dừng đồng bộ khi bị thu hồi | `BlueDrive.Sync.Tests`, e2e đăng nhập desktop qua BlueID dev |
 | **B5** Di động | `expo-auth-session`, scheme riêng (R1), refresh xoay vòng, `insufficient_claims` | typecheck/lint; e2e trên emulator |
@@ -172,6 +172,10 @@ public interface ITenantStore
 | **B8** Mở nhiều tenant | Tenant từ `tid`; vòng đời (khởi tạo lười, tạm ngừng/mở, xoá); khách mời | **Truy cập chéo**: người tenant A gọi mọi endpoint (cả BlueSite, tìm kiếm, nội dung, SignalR, liên kết công khai, đồng bộ) với mã của tenant B → 404, không lộ dữ liệu hay số đếm; trùng tên/alias/slug giữa hai tenant đều được, trong một tenant bị chặn; property test phân quyền với hai tenant; hai tenant trên hai CSDL qua `ITenantStore`; e2e: gỡ `site.standard` → mất BlueSite |
 | **B9** Gỡ đăng nhập cũ, dữ liệu mẫu | Migration gỡ bảng/cột đăng nhập cũ (mật khẩu, phiên, refresh token, `OAuthAuthorizationCode`, `Guest`/`GuestOtp`, `AppToken` `bsa_`…), gỡ cờ, `TokenService`, `PasswordService`, `ConnectAuthorizePage`; seeder dữ liệu mẫu cho `bluemail.test` và `acme.test` (Drive cá nhân, Space, site BlueSite, tệp, quyền theo `sub` có giấy phép); `CLAUDE.md`, PROMPT, hướng dẫn cài đặt/quản trị/sử dụng; compose production trỏ BlueID | Toàn bộ đơn vị, tích hợp, web, e2e, mobile, desktop |
 | **B10** Máy thử nghiệm (**hỏi trước**) | `scripts/backup-now` một lần, ghi tên bản sao lưu vào tài liệu này; máy đó cần một BlueID chạy được; xoá CSDL; đẩy bản mới; nạp dữ liệu mẫu | Sức khoẻ, e2e trên bluedrive.bluestar.com.vn |
+
+**B2 còn lại**: e2e "khoá người ở cổng → web + SignalR + desktop bị ngắt < 5 s" chạy với BlueID dev thật cần BlueID dev gọi được
+`/blueid/events` và `/blueid/backchannel-logout` của BlueDrive trên máy (khai trong `product-clients.json`) — làm cùng e2e của B4 (desktop).
+Ngắt desktop đang đồng bộ đã có phía máy chủ (đóng kết nối `/hubs/sync`); máy khách desktop hỏi đăng nhập lại ở B4.
 
 ### Chạy dev với BlueID (B1)
 
@@ -219,6 +223,24 @@ E2E: `E2E_BLUEID=1 E2E_BASE_URL=http://localhost:5200 E2E_BLUEID_USER=admin@acme
   không phải chờ người đầu tiên.
 - **R9. Gán giấy phép/vai trò bằng API** cho seeder và e2e (như R2 của BlueMail), hoặc dữ liệu mẫu BlueID dev gán sẵn `drive.standard`,
   `site.standard` cho một nhóm người mẫu.
+
+**Yêu cầu về tài liệu của gói `BlueID.AspNetCore`** (2026-11-30, chỉ đạo của chủ sản phẩm: BlueDrive chỉ dựa vào `docs/05` và `docs/11`;
+điều nào cần mà tài liệu chưa ghi thì xin BlueID cam kết, không làm giả định trong mã. Chủ sản phẩm đã nhờ BlueID viết tài liệu tham chiếu
+cho gói; có tài liệu thì đối chiếu lại B2 và các phép thử `BlueIdPackageContractTests`):
+
+- **R10. Hợp đồng của hai điểm mở rộng** `IBlueIdRevocations` và `IBlueIdEventStore`: ý nghĩa từng phương thức (`RevokeUserAsync(tid, sub,
+  toe, reason)`, `RevokeSessionsAsync`, `SuspendTenantAsync`, `ResumeTenantAsync`, `CheckAsync`; `SeenAsync`, `LastSeqAsync` khi chưa có thì
+  trả gì, `MarkAsync`), gói gọi chúng khi nào và theo thứ tự nào, giá trị `reason` nào được dùng (BlueDrive đang theo lý do của hợp đồng 7.6),
+  `MarkAsync` có cần nguyên tử với `SeenAsync` không; thu hồi người theo `sub` hay theo cặp (`tid`, `sub`); ý nghĩa các trường của
+  `BlueIdEvent` (`Type` không có tiền tố/phiên bản, `Version`, `Seq`, `Toe`, `Payload`).
+- **R11. Danh sách đầy đủ sự kiện gói tự ghi thu hồi** trước handler. `docs/11` liệt kê `user.disabled`, `user.deleted`, `user.sessions_revoked`,
+  `user.credentials_changed (password)`, `tenant.suspended/resumed`; chưa nói `tenant.deleted` (hợp đồng 7.5: từ chối mãi mãi),
+  `app.consent_revoked`, `user.sessions_revoked` có `sessionIds` ghi thu hồi theo phiên hay theo người. BlueDrive tạm tự ghi `tenant.deleted`.
+- **R12. Cách sản phẩm lấy thẻ ứng dụng và metadata của BlueID qua gói** (client credentials `private_key_jwt` cho `/directory`, `/internal`,
+  đệm thẻ, HttpClient dùng `BackchannelHandler`), nếu gói có thì công bố; chưa công bố thì BlueDrive tự làm theo hợp đồng mục 10 (đang làm vậy).
+- **R13. Xử lý sự kiện khi sản phẩm chạy nhiều nút**: `docs/11` nói "xử lý tuần tự" nhưng không nói phạm vi (một tiến trình hay mọi nút
+  dùng chung kho), có khoá phân tán không, một sự kiện giao trùng tới hai nút cùng lúc có thể tới handler hai lần không. BlueDrive giả định
+  **có thể** (handler idempotent); xin BlueID ghi rõ, hoặc thêm vào `IBlueIdEventStore` một thao tác nhận-giữ nguyên tử.
 
 Trong lúc chờ: R1 chặn B4–B5 (làm phần mã với bộ phát thẻ giả), R2 chặn BlueSite trong BFF (tạm: thẻ BlueDrive + kiểm `lic` khi R2 có),
 R5 chặn đồng bộ delta (tạm: thẻ + sự kiện), R4 chặn quyền theo đơn vị con (tạm: một cấp), R7/R8 có cách tạm như mục 3.7.

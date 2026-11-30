@@ -10,7 +10,8 @@ namespace BlueDrive.Application.Features.Identity;
 
 /// <summary>What a BlueID token says about its person (contract 1.18 section 5.3). Codes are opaque strings, compared whole.</summary>
 public sealed record BlueIdIdentity(
-    Guid Sub, string TenantId, string? Name, string? Upn, string? Email, bool Guest, IReadOnlyList<string> Roles, IReadOnlyList<string> Licenses)
+    Guid Sub, string TenantId, string? Name, string? Upn, string? Email, bool Guest, IReadOnlyList<string> Roles, IReadOnlyList<string> Licenses,
+    DateTimeOffset? IssuedAt = null)
 {
     /// <summary>BlueID app roles of the BlueDrive / BlueSite resource (contract 3.1).</summary>
     public const string DriveAdminRole = "Drive.Admin", SiteAdminRole = "Site.Admin";
@@ -29,7 +30,8 @@ public sealed record BlueIdIdentity(
 /// <item>A person licensed for BlueDrive (<c>drive.standard</c>) has a personal drive.</item>
 /// </list>
 /// </summary>
-public sealed class BlueIdUsers(IAppDbContext db, ISettingsService settings, ISensitiveDataProtector pii, IPermissionService perms, IMemoryCache cache)
+public sealed class BlueIdUsers(IAppDbContext db, ISettingsService settings, ISensitiveDataProtector pii, IPermissionService perms, IMemoryCache cache,
+    IUserNotifier notifier)
 {
     public async Task SyncAsync(BlueIdIdentity who, CancellationToken ct)
     {
@@ -56,6 +58,16 @@ public sealed class BlueIdUsers(IAppDbContext db, ISettingsService settings, ISe
             user.EmailHash = emailHash;
         }
         user.IsGuest = who.Guest;
+        // A BlueID event changed licences or roles after this token was issued: the token tells an older story for those.
+        if (!isNew && user.BlueIdChangedAt is { } changed && (who.IssuedAt is not { } iat || iat.UtcDateTime <= changed))
+        {
+            await db.SaveChangesAsync(ct);
+            cache.Set(key, true, TimeSpan.FromMinutes(1));
+            return;
+        }
+        // BlueID issued a token after the last event: the person may use BlueDrive (an enable event may still be on its way). Deleted for
+        // good stays deleted.
+        if (!isNew && user.BlueIdDeletedAt is null) user.IsActive = true;
         var licenses = who.Licenses.Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).ToList();
         if (!user.Licenses.SequenceEqual(licenses)) user.Licenses = licenses;
 
@@ -74,6 +86,78 @@ public sealed class BlueIdUsers(IAppDbContext db, ISettingsService settings, ISe
         await db.SaveChangesAsync(ct);
         if (changedRoles) perms.Invalidate(user.Id);
         cache.Set(key, true, TimeSpan.FromMinutes(1));
+    }
+
+    // ---- BlueID events (docs/chuyen-sang-blueid.md 3.4). Idempotent: BlueID delivers at least once. People never seen here are skipped:
+    // their first token creates them with the then current picture.
+
+    /// <summary>user.disabled / user.enabled / user.restored / user.deleted (soft): the person can or cannot use BlueDrive.</summary>
+    public async Task<bool> SetActiveAsync(Guid sub, bool active, DateTimeOffset toe, CancellationToken ct)
+    {
+        var user = await db.Users.FirstOrDefaultAsync(u => u.Id == sub, ct);
+        if (user is null) return false;
+        user.IsActive = active && user.BlueIdDeletedAt is null;
+        Touch(user, toe);
+        await db.SaveChangesAsync(ct);
+        perms.Invalidate(sub);
+        return true;
+    }
+
+    /// <summary>
+    /// user.deleted with permanent = true: the person is gone at BlueID. What they own stays until an administrator hands it over (the
+    /// offboarding screen, spec 8.3); the administrators are told.
+    /// </summary>
+    public async Task MarkDeletedAsync(Guid sub, DateTimeOffset toe, CancellationToken ct)
+    {
+        var user = await db.Users.FirstOrDefaultAsync(u => u.Id == sub, ct);
+        if (user is null || user.BlueIdDeletedAt is not null) return;
+        user.IsActive = false;
+        user.BlueIdDeletedAt = toe.UtcDateTime;
+        Touch(user, toe);
+        await db.SaveChangesAsync(ct);
+        perms.Invalidate(sub);
+        await notifier.NotifyPermissionAsync(Perm.UserAdmin, "offboarding", $"{user.FullName} đã bị xoá khỏi BlueID",
+            "Dữ liệu của người này đang chờ bàn giao (xử lý nghỉ việc).", "/admin/offboarding", ct);
+    }
+
+    /// <summary>user.license_changed: the SKUs of this resource added and removed. True when the person had BlueDrive or BlueSite and now has neither.</summary>
+    public async Task<bool> ApplyLicencesAsync(Guid sub, IReadOnlyCollection<string> added, IReadOnlyCollection<string> removed, DateTimeOffset toe, CancellationToken ct)
+    {
+        var user = await db.Users.FirstOrDefaultAsync(u => u.Id == sub, ct);
+        if (user is null) return false;
+        var before = user.Licenses.ToList();
+        var after = before.Except(removed, StringComparer.Ordinal).Union(added, StringComparer.Ordinal).Order(StringComparer.Ordinal).ToList();
+        if (!before.SequenceEqual(after)) user.Licenses = after;
+        if (after.Contains(BlueIdIdentity.DriveLicense, StringComparer.Ordinal) && user.IsActive)
+            await WorkspaceProvisioning.EnsurePersonalWorkspaceAsync(db, settings, user, ct);
+        Touch(user, toe);
+        await db.SaveChangesAsync(ct);
+        perms.Invalidate(sub);
+        static bool Licensed(IEnumerable<string> l) => l.Any(x => x is BlueIdIdentity.DriveLicense or BlueIdIdentity.SiteLicense);
+        return Licensed(before) && !Licensed(after);
+    }
+
+    /// <summary>role.assignment_changed for a person: <c>Drive.Admin</c> / <c>Site.Admin</c> given or taken away.</summary>
+    public async Task ApplyRolesAsync(Guid sub, IReadOnlyCollection<string> added, IReadOnlyCollection<string> removed, DateTimeOffset toe, CancellationToken ct)
+    {
+        var user = await db.Users.Include(u => u.UserRoles).FirstOrDefaultAsync(u => u.Id == sub, ct);
+        if (user is null) return;
+        var roles = await db.Roles.AsNoTracking().Where(r => r.IsSystem).ToDictionaryAsync(r => r.Code, r => r.Id, ct);
+        foreach (var (blueIdRole, code) in new[] { (BlueIdIdentity.DriveAdminRole, Perm.Roles.Admin), (BlueIdIdentity.SiteAdminRole, Perm.Roles.SiteAdmin) })
+        {
+            if (!roles.TryGetValue(code, out var roleId)) continue;
+            if (removed.Contains(blueIdRole, StringComparer.Ordinal)) Grant(user, roleId, false);
+            if (added.Contains(blueIdRole, StringComparer.Ordinal)) Grant(user, roleId, true);
+        }
+        Touch(user, toe);
+        await db.SaveChangesAsync(ct);
+        perms.Invalidate(sub);
+    }
+
+    private static void Touch(User user, DateTimeOffset toe)
+    {
+        var at = toe.UtcDateTime;
+        if (user.BlueIdChangedAt is not { } old || at > old) user.BlueIdChangedAt = at;
     }
 
     private static bool Grant(User user, Guid roleId, bool granted)

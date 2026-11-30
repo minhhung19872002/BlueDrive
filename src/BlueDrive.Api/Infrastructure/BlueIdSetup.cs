@@ -60,6 +60,18 @@ public static class BlueIdSetup
         services.AddSingleton(new BlueIdClientKey(key, settings.KeyId));
         services.AddSingleton(new BlueIdBackchannel(CreateHandler(settings)));
 
+        // Revocations and handled events shared by every API node, on PostgreSQL (registered before AddBlueId, which only adds its
+        // in-memory ones when none is there). Then what BlueDrive does with each event (docs/chuyen-sang-blueid.md 3.4).
+        services.AddSingleton<IBlueIdRevocations, PgBlueIdRevocations>();
+        services.AddSingleton<IBlueIdEventStore, PgBlueIdEventStore>();
+        services.AddScoped<IBlueIdEventHandler, BlueDriveEventHandler>();
+        services.AddScoped<BlueIdLegalHolds>();
+        services.AddSingleton<BlueIdAppTokens>();
+        services.AddScoped<IBlueIdTenantStatusProvider, BlueDriveTenantStatus>();
+        services.AddSingleton<HubConnections>();
+        services.AddOptions<Microsoft.AspNetCore.SignalR.HubOptions>().Configure<HubConnections>((o, hubs) => Microsoft.AspNetCore.SignalR.HubOptionsExtensions.AddFilter(o, hubs));
+        services.AddHostedService<HubRevocationSweeper>();
+
         services.AddBlueId(o =>
         {
             o.Issuer = settings.Issuer;
@@ -230,6 +242,11 @@ public static class BlueIdSetup
         }).AllowAnonymous();
         app.MapGet("/api/v1/auth/signout", () => Results.SignOut(new AuthenticationProperties { RedirectUri = "/" }, [CookieScheme, OidcScheme]))
             .AllowAnonymous();
+
+        // BlueID's calls (contract 6, 7.3, 7.7): back-channel logout, pushed security events, tenant status for the platform operators.
+        app.MapPost("/blueid/backchannel-logout", BlueIdBackchannelLogout.HandleAsync).AllowAnonymous().DisableAntiforgery();
+        app.MapBlueIdEvents("/blueid/events");
+        app.MapBlueIdTenantStatus("/blueid/tenants/{tid}/status").AllowAnonymous();
     }
 
     /// <summary>The person a BlueID principal (access token or BFF cookie) names, or null when it is not one.</summary>
@@ -237,7 +254,8 @@ public static class BlueIdSetup
     {
         if (!Guid.TryParse(p.FindFirstValue("sub"), out var sub) || p.FindFirstValue("tid") is not { Length: > 0 } tid) return null;
         return new BlueIdIdentity(sub, tid, p.FindFirstValue("name"), p.FindFirstValue("preferred_username"), p.FindFirstValue("email"),
-            p.FindFirstValue("acct") == "guest", Values(p, "roles"), Values(p, "lic"));
+            p.FindFirstValue("acct") == "guest", Values(p, "roles"), Values(p, "lic"),
+            long.TryParse(p.FindFirstValue("iat"), out var iat) ? DateTimeOffset.FromUnixTimeSeconds(iat) : null);
     }
 
     /// <summary>A claim given as several claims, one JSON array, or (before contract 1.18) a single string: all accepted (contract 5.3).</summary>

@@ -410,3 +410,31 @@ Không dùng gói trả phí/"Pro" nào của TipTap.
   "Quản trị site" (`quan_tri_site`: quản trị BlueSite, tạo site, xem); vai trò cơ bản khi người mới xuất hiện: thành viên "Chỉnh sửa",
   khách "Khách bên ngoài"; vai trò gán thêm trong BlueDrive được giữ. Người không có `drive.standard` lẫn `site.standard` → 403.
 - **CSRF**: mọi yêu cầu ghi qua cookie phải có header `X-BlueDrive-Csrf` (cùng `SameSite=Lax`); yêu cầu dùng thẻ Bearer không cần.
+
+## 25. B2 — sự kiện BlueID, thu hồi, tình trạng tenant (2026-11-30)
+
+- **Chỉ dựa vào điều đã công bố** (chỉ đạo của chủ sản phẩm 2026-11-30): hợp đồng `docs/05` và `docs/11` của BlueID, cùng
+  `samples/SampleProduct`. Không dùng điều đọc được từ mã đã dịch ngược của `BlueID.AspNetCore` làm giả định trong mã. Điều cần mà tài
+  liệu chưa ghi → yêu cầu R10–R13 (`docs/chuyen-sang-blueid.md` mục 6). Trong lúc làm B2 đã lỡ dịch ngược gói để xem chữ ký kiểu; mã
+  sau đó đã bỏ mọi chỗ dựa vào điều chỉ biết từ đó: thẻ ứng dụng (client credentials) và metadata của BlueID tự lấy theo hợp đồng mục 10
+  qua bộ xử lý OIDC của BlueDrive (như `SampleProduct`), không qua lớp/HttpClient/`ConfigurationManager` nội bộ của gói; thời gian giữ thu
+  hồi là hằng của BlueDrive (75 phút ≥ 60 phút của hợp đồng 7.5), không phải tuỳ chọn của gói; `tenant.deleted` do BlueDrive tự ghi thu hồi.
+- **Nhiều máy chủ**: `IBlueIdRevocations` và `IBlueIdEventStore` dùng chung trên PostgreSQL (`blueid_revocations`, `blueid_seen_events`,
+  `blueid_subject_seqs` — bảng nền tảng, không `tenant_id`), đăng ký trước `AddBlueId` như `docs/11` hướng dẫn. Mỗi nút đệm bảng thu hồi
+  trong bộ nhớ và đọc lại tối đa mỗi giây (nút khác thấy thu hồi trong ~1 s; mục tiêu hợp đồng 5 s).
+- **Handler idempotent, không phụ thuộc thứ tự ngoài hợp đồng**: chỉ dựa thứ tự theo từng đối tượng (hợp đồng 7.3); cùng một sự kiện tới
+  hai lần hay tới hai nút cùng lúc cho cùng kết quả (đặt trạng thái, thêm/bớt tập giấy phép/vai trò, PUT giữ pháp lý, báo quản trị một lần
+  nhờ `blue_id_deleted_at`). Sự kiện của tenant không phục vụ bị bỏ qua (hợp đồng 7.1).
+- **Thẻ cũ không ghi đè sự kiện mới**: `users.blue_id_changed_at` = `toe` của sự kiện gần nhất đổi giấy phép/vai trò/trạng thái; thẻ có
+  `iat` ≤ mốc đó không cập nhật giấy phép, vai trò, trạng thái của bản đệm. Mất giấy phép BlueDrive/BlueSite cuối cùng → thu hồi các thẻ đã
+  cấp (lý do `policy`, hợp đồng 7.6), vì cửa vào còn kiểm `lic` trong thẻ. Thẻ mới hơn mốc → người hoạt động lại (trừ người đã xoá hẳn).
+- **Đóng kết nối realtime**: bộ lọc hub ghi các kết nối của nút; khi nhận sự kiện / đăng xuất kênh sau và mỗi giây sau đó, kết nối có
+  thẻ/phiên bị thu hồi bị `Abort()` (desktop đồng bộ dùng cùng hub).
+- **Xoá người**: `user.deleted` xoá mềm → khoá; người đang bị giữ pháp lý → `PUT /internal/v1/users/{sub}/legal-hold` với `until` một năm
+  (giữ pháp lý của BlueDrive không có hạn; gửi lại mỗi lần sự kiện xoá tới). Xoá hẳn → khoá, ghi `blue_id_deleted_at`, báo người có
+  `user.admin`; dữ liệu chờ bàn giao ở màn hình nghỉ việc (không tự chọn người nhận). `tenant.deleted` → từ chối mọi thẻ của tenant; xoá
+  dữ liệu tenant làm ở B8.
+- **Phép thử hợp đồng gói** (`BlueIdPackageContractTests`): mỗi hành vi của gói mà BlueDrive dựa vào gắn với dòng tài liệu hứa nó (kho
+  dùng chung được dùng, các phần của sự kiện, chống trùng / `bid_seq` cũ, handler lỗi → không đánh dấu + 5xx, các sự kiện thu hồi được ghi
+  trước handler với lý do của hợp đồng 7.6, `tenant.resumed`, thách thức `insufficient_claims` đúng 7.6). Nâng gói mà hành vi đổi → đỏ.
+- **Proxy**: nginx thêm `/signin-oidc`, `/signout-callback-oidc`, `/blueid/` về API (vite dev đã có từ B1).

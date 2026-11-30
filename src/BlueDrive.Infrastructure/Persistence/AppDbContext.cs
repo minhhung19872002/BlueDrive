@@ -26,6 +26,9 @@ public partial class AppDbContext(DbContextOptions<AppDbContext> options) : DbCo
     public DbSet<ListWebhook> ListWebhooks => Set<ListWebhook>();
     public DbSet<SearchVertical> SearchVerticals => Set<SearchVertical>();
     public DbSet<User> Users => Set<User>();
+    public DbSet<BlueIdRevocation> BlueIdRevocations => Set<BlueIdRevocation>();
+    public DbSet<BlueIdSeenEvent> BlueIdSeenEvents => Set<BlueIdSeenEvent>();
+    public DbSet<BlueIdSubjectSeq> BlueIdSubjectSeqs => Set<BlueIdSubjectSeq>();
     public DbSet<PasswordHistory> PasswordHistories => Set<PasswordHistory>();
     public DbSet<UserGroup> UserGroups => Set<UserGroup>();
     public DbSet<UserGroupMember> UserGroupMembers => Set<UserGroupMember>();
@@ -160,6 +163,10 @@ public partial class AppDbContext(DbContextOptions<AppDbContext> options) : DbCo
         });
 
         b.Entity<Role>().HasIndex(x => x.Code).IsUnique();
+        // BlueID platform tables (read and written with SQL by BlueIdStores in the API).
+        b.Entity<BlueIdRevocation>(e => { e.ToTable("blueid_revocations"); e.HasKey(x => new { x.Kind, x.Key }); e.HasIndex(x => x.Toe); });
+        b.Entity<BlueIdSeenEvent>(e => { e.ToTable("blueid_seen_events"); e.HasKey(x => x.Jti); e.HasIndex(x => x.ReceivedAt); });
+        b.Entity<BlueIdSubjectSeq>(e => { e.ToTable("blueid_subject_seqs"); e.HasKey(x => new { x.SubjectType, x.SubjectId }); });
         b.Entity<UserRole>(e =>
         {
             e.HasKey(x => new { x.UserId, x.RoleId });

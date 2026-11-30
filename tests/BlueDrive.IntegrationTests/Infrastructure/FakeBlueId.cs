@@ -32,18 +32,67 @@ public sealed class FakeBlueId
 
     public HttpMessageHandler Handler => new FakeHandler(this);
 
+    /// <summary>What BlueDrive asked of BlueID's internal API: <c>PUT /internal/v1/users/{sub}/legal-hold</c> (sub, body).</summary>
+    public List<(Guid Sub, string Body)> LegalHoldRequests { get; } = [];
+    /// <summary>Client credentials tokens handed to BlueDrive (resource, scope, token).</summary>
+    public List<(string Resource, string Scope, string Token)> ClientTokens { get; } = [];
+
     public string ClientKeyPem() => ClientKey.ExportPkcs8PrivateKeyPem();
 
     /// <summary>An access token for BlueDrive as BlueID would issue it after sign-in (contract 5.3).</summary>
-    public string AccessToken(Person p, DateTime? issuedAt = null, string? audience = null, string? tenant = null)
+    public string AccessToken(Person p, DateTime? issuedAt = null, string? audience = null, string? tenant = null, string? sid = null)
     {
         var now = issuedAt ?? DateTime.UtcNow;
         return Sign("at+jwt", new Dictionary<string, object>
         {
             ["iss"] = Issuer, ["aud"] = audience ?? Resource, ["sub"] = p.Sub.ToString(), ["tid"] = tenant ?? p.Tenant, ["acct"] = p.Guest ? "guest" : "member",
-            ["idtyp"] = "user", ["sid"] = p.Sid, ["jti"] = Guid.NewGuid().ToString("N"), ["client_id"] = ClientId, ["scp"] = "drive.read drive.write",
+            ["idtyp"] = "user", ["sid"] = sid ?? p.Sid, ["jti"] = Guid.NewGuid().ToString("N"), ["client_id"] = ClientId, ["scp"] = "drive.read drive.write",
             ["roles"] = p.Roles, ["lic"] = p.Licenses, ["name"] = p.Name, ["preferred_username"] = p.Upn, ["email"] = p.Upn, ["ver"] = "1.0",
             ["iat"] = Epoch(now), ["nbf"] = Epoch(now), ["exp"] = Epoch(now.AddMinutes(15)), ["auth_time"] = Epoch(now),
+        });
+    }
+
+    /// <summary>
+    /// A Security Event Token as BlueID pushes it (contract 7.1): <c>typ secevent+jwt</c>, one event <c>urn:blueid:event:{type}:v1</c>, the subject
+    /// in <c>sub_id</c>, <c>bid_seq</c> per subject, <c>toe</c>. <paramref name="foreignKey"/>: signed by a key BlueID does not publish.
+    /// </summary>
+    public string SecurityEvent(string type, string subjectType, string subjectId, long seq, Dictionary<string, object>? payload = null, DateTimeOffset? toe = null,
+        string? tenant = null, string? audience = null, string? jti = null, bool foreignKey = false)
+    {
+        var now = DateTimeOffset.UtcNow;
+        var claims = new Dictionary<string, object>
+        {
+            ["iss"] = Issuer, ["aud"] = audience ?? Resource, ["iat"] = now.ToUnixTimeSeconds(), ["jti"] = jti ?? Guid.NewGuid().ToString(),
+            ["toe"] = (toe ?? now).ToUnixTimeSeconds(), ["txn"] = Guid.NewGuid().ToString("N"),
+            ["sub_id"] = new Dictionary<string, object> { ["format"] = "opaque", ["id"] = subjectId },
+            ["tid"] = tenant ?? TenantA, ["bid_subject_type"] = subjectType, ["bid_seq"] = seq,
+            ["events"] = new Dictionary<string, object> { [$"urn:blueid:event:{type}:v1"] = payload ?? new Dictionary<string, object>() },
+        };
+        return foreignKey ? SignWith(RSA.Create(2048), "someone-else", "secevent+jwt", claims) : Sign("secevent+jwt", claims);
+    }
+
+    /// <summary>A Back-Channel Logout token (contract 6): <c>aud</c> = client_id, <c>sid</c>, the logout event, no nonce.</summary>
+    public string LogoutToken(Person p, string? sid = null, bool withNonce = false, bool withEvent = true)
+    {
+        var now = DateTimeOffset.UtcNow;
+        var claims = new Dictionary<string, object>
+        {
+            ["iss"] = Issuer, ["aud"] = ClientId, ["iat"] = now.ToUnixTimeSeconds(), ["exp"] = now.AddMinutes(2).ToUnixTimeSeconds(), ["jti"] = Guid.NewGuid().ToString(),
+            ["sub"] = p.Sub.ToString(), ["sid"] = sid ?? p.Sid, ["tid"] = p.Tenant,
+        };
+        if (withEvent) claims["events"] = new Dictionary<string, object> { ["http://schemas.openid.net/event/backchannel-logout"] = new Dictionary<string, object>() };
+        if (withNonce) claims["nonce"] = "n";
+        return Sign("logout+jwt", claims);
+    }
+
+    /// <summary>BlueID's question about a tenant (contract 7.7): <c>typ blueid-status+jwt</c>, <c>aud</c> = the resource, <c>tid</c>, under two minutes.</summary>
+    public string StatusToken(string tid)
+    {
+        var now = DateTimeOffset.UtcNow;
+        return Sign("blueid-status+jwt", new Dictionary<string, object>
+        {
+            ["iss"] = Issuer, ["aud"] = Resource, ["tid"] = tid, ["iat"] = now.ToUnixTimeSeconds(), ["nbf"] = now.ToUnixTimeSeconds(),
+            ["exp"] = now.AddMinutes(1).ToUnixTimeSeconds(), ["jti"] = Guid.NewGuid().ToString(),
         });
     }
 
@@ -74,6 +123,7 @@ public sealed class FakeBlueId
 
     private string Token(Dictionary<string, string> form)
     {
+        if (form.GetValueOrDefault("grant_type") == "client_credentials") return ClientCredentials(form);
         if (form.GetValueOrDefault("grant_type") != "authorization_code") throw new BadRequest("unsupported_grant_type");
         CheckClientAssertion(form.GetValueOrDefault("client_assertion_type"), form.GetValueOrDefault("client_assertion"));
         if (form.GetValueOrDefault("resource") != Resource) throw new BadRequest("invalid_target");
@@ -101,6 +151,28 @@ public sealed class FakeBlueId
         });
     }
 
+    /// <summary>Client credentials of the product's confidential app (contract 10): BlueID's own APIs, <c>aud = {issuer}/directory</c>.</summary>
+    private string ClientCredentials(Dictionary<string, string> form)
+    {
+        CheckClientAssertion(form.GetValueOrDefault("client_assertion_type"), form.GetValueOrDefault("client_assertion"));
+        var resource = form.GetValueOrDefault("resource") ?? "";
+        if (resource != Issuer + "directory") throw new BadRequest("invalid_target");
+        var scope = form.GetValueOrDefault("scope") ?? "";
+        var now = DateTime.UtcNow;
+        var token = Sign("at+jwt", new Dictionary<string, object>
+        {
+            ["iss"] = Issuer, ["aud"] = resource, ["sub"] = ClientId, ["client_id"] = ClientId, ["idtyp"] = "app", ["scp"] = scope,
+            ["iat"] = Epoch(now), ["exp"] = Epoch(now.AddMinutes(5)), ["jti"] = Guid.NewGuid().ToString("N"),
+        });
+        lock (_gate) ClientTokens.Add((resource, scope, token));
+        return JsonSerializer.Serialize(new { access_token = token, token_type = "Bearer", expires_in = 300 });
+    }
+
+    private bool KnownClientToken(string? bearer, string scope)
+    {
+        lock (_gate) return ClientTokens.Any(t => t.Token == bearer && t.Scope.Split(' ').Contains(scope));
+    }
+
     private void CheckClientAssertion(string? type, string? assertion)
     {
         if (type != "urn:ietf:params:oauth:client-assertion-type:jwt-bearer" || assertion is null) throw new BadRequest("invalid_client");
@@ -112,11 +184,13 @@ public sealed class FakeBlueId
         if (!result.IsValid || !result.Claims.TryGetValue("sub", out var sub) || sub?.ToString() != ClientId) throw new BadRequest("invalid_client");
     }
 
-    private string Sign(string typ, Dictionary<string, object> claims) => new JsonWebTokenHandler().CreateToken(new SecurityTokenDescriptor
+    private string Sign(string typ, Dictionary<string, object> claims) => SignWith(_signing, Kid, typ, claims);
+
+    private static string SignWith(RSA key, string kid, string typ, Dictionary<string, object> claims) => new JsonWebTokenHandler().CreateToken(new SecurityTokenDescriptor
     {
         Claims = claims,
         TokenType = typ,
-        SigningCredentials = new SigningCredentials(new RsaSecurityKey(_signing) { KeyId = Kid }, SecurityAlgorithms.RsaSha256),
+        SigningCredentials = new SigningCredentials(new RsaSecurityKey(key) { KeyId = kid }, SecurityAlgorithms.RsaSha256),
     });
 
     private string Discovery() => JsonSerializer.Serialize(new Dictionary<string, object>
@@ -168,6 +242,8 @@ public sealed class FakeBlueId
                     "/connect/token" when request.Method == HttpMethod.Post =>
                         Json(id.Token((await request.Content!.ReadAsStringAsync(ct)).Split('&').Select(p => p.Split('=', 2))
                             .ToDictionary(p => WebUtility.UrlDecode(p[0]), p => WebUtility.UrlDecode(p.Length > 1 ? p[1] : "")))),
+                    _ when request.Method == HttpMethod.Put && path.StartsWith("/internal/v1/users/", StringComparison.Ordinal)
+                        && path.EndsWith("/legal-hold", StringComparison.Ordinal) => await LegalHold(request, path, ct),
                     _ => new HttpResponseMessage(HttpStatusCode.NotFound),
                 };
             }
@@ -175,6 +251,15 @@ public sealed class FakeBlueId
             {
                 return new HttpResponseMessage(HttpStatusCode.BadRequest) { Content = new StringContent(JsonSerializer.Serialize(new { error = e.Message }), Encoding.UTF8, "application/json") };
             }
+        }
+
+        private async Task<HttpResponseMessage> LegalHold(HttpRequestMessage request, string path, CancellationToken ct)
+        {
+            if (!id.KnownClientToken(request.Headers.Authorization?.Parameter, "internal.users.legal_hold")) return new HttpResponseMessage(HttpStatusCode.Unauthorized);
+            var sub = Guid.Parse(path["/internal/v1/users/".Length..^"/legal-hold".Length]);
+            var body = await request.Content!.ReadAsStringAsync(ct);
+            lock (id._gate) id.LegalHoldRequests.Add((sub, body));
+            return new HttpResponseMessage(HttpStatusCode.NoContent);
         }
 
         private static HttpResponseMessage Json(string body) => new(HttpStatusCode.OK) { Content = new StringContent(body, Encoding.UTF8, "application/json") };
@@ -185,6 +270,7 @@ public sealed class FakeBlueId
 public sealed class BlueIdApiFactory : ApiFactory
 {
     public FakeBlueId BlueId { get; } = new();
+    public RecordedEvents Recorded { get; } = new();
 
     protected override void ConfigureMore(Microsoft.AspNetCore.Hosting.IWebHostBuilder builder)
     {
@@ -199,7 +285,12 @@ public sealed class BlueIdApiFactory : ApiFactory
         builder.UseSetting("BlueId:KeyId", FakeBlueId.ClientKeyId);
         builder.UseSetting("BlueId:TenantId", FakeBlueId.TenantA);
         builder.ConfigureServices(services =>
-            Microsoft.Extensions.DependencyInjection.ServiceCollectionServiceExtensions.AddSingleton(services, new BlueDrive.Api.Infrastructure.BlueIdBackchannel(BlueId.Handler)));
+        {
+            Microsoft.Extensions.DependencyInjection.ServiceCollectionServiceExtensions.AddSingleton(services, new BlueDrive.Api.Infrastructure.BlueIdBackchannel(BlueId.Handler));
+            // A second event handler that records what the package hands to handlers (BlueIdPackageContractTests).
+            Microsoft.Extensions.DependencyInjection.ServiceCollectionServiceExtensions.AddSingleton(services, Recorded);
+            Microsoft.Extensions.DependencyInjection.ServiceCollectionServiceExtensions.AddScoped<BlueID.AspNetCore.IBlueIdEventHandler, RecordingEventHandler>(services);
+        });
     }
 
     /// <summary>A client calling the API with a BlueID access token (desktop, mobile).</summary>
@@ -215,4 +306,30 @@ public sealed class BlueIdApiFactory : ApiFactory
 public sealed class BlueIdApiCollection : Xunit.ICollectionFixture<BlueIdApiFactory>
 {
     public const string Name = "blueid-api";
+}
+
+/// <summary>What event handlers were given, and whether the revocation was already recorded at that moment.</summary>
+public sealed class RecordedEvents
+{
+    public System.Collections.Concurrent.ConcurrentQueue<(BlueID.AspNetCore.BlueIdEvent Event, BlueID.AspNetCore.Revocation? RevokedBefore)> All { get; } = new();
+    /// <summary>jti values whose first delivery makes the handler throw.</summary>
+    public System.Collections.Concurrent.ConcurrentDictionary<string, bool> FailOnce { get; } = new();
+
+    public IReadOnlyList<BlueID.AspNetCore.BlueIdEvent> Of(string jti) => All.Where(x => x.Event.Jti == jti).Select(x => x.Event).ToList();
+}
+
+public sealed class RecordingEventHandler(RecordedEvents recorded, BlueID.AspNetCore.IBlueIdRevocations revocations) : BlueID.AspNetCore.IBlueIdEventHandler
+{
+    public async Task HandleAsync(BlueID.AspNetCore.BlueIdEvent e, CancellationToken ct)
+    {
+        // The principal a token of this subject would give, issued a second before the event (sid = the subject id, for sessions).
+        var claims = new List<System.Security.Claims.Claim> { new("tid", e.TenantId), new("iat", e.Toe.AddSeconds(-1).ToUnixTimeSeconds().ToString()) };
+        if (e.SubjectType == "user") claims.Add(new("sub", e.SubjectId));
+        if (e.Payload.ValueKind == System.Text.Json.JsonValueKind.Object && e.Payload.TryGetProperty("sessionIds", out var sids)
+            && sids.ValueKind == System.Text.Json.JsonValueKind.Array && sids.GetArrayLength() > 0)
+            claims.Add(new("sid", sids[0].GetString()!));
+        var revoked = await revocations.CheckAsync(new System.Security.Claims.ClaimsPrincipal(new System.Security.Claims.ClaimsIdentity(claims)), ct);
+        recorded.All.Enqueue((e, revoked));
+        if (recorded.FailOnce.TryRemove(e.Jti, out _)) throw new InvalidOperationException("test: the handler fails once");
+    }
 }

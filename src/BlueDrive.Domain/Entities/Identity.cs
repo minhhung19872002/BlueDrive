@@ -62,6 +62,13 @@ public class User : AuditableEntity
     /// licence events so a licence can be checked for anyone, not only the signed-in user (IProductEntitlements). Empty with local sign-in.
     /// </summary>
     public List<string> Licenses { get; set; } = [];
+    /// <summary>
+    /// BlueID: when (the event's <c>toe</c>, UTC) a BlueID event last changed this person's licences, roles or state. A token issued at or
+    /// before it carries the older picture and no longer overwrites them (events arrive before the next token).
+    /// </summary>
+    public DateTime? BlueIdChangedAt { get; set; }
+    /// <summary>BlueID: deleted for good at BlueID (user.deleted, permanent): the person's data waits for the offboarding hand-over.</summary>
+    public DateTime? BlueIdDeletedAt { get; set; }
     public List<UserRole> UserRoles { get; set; } = [];
     public List<UserGroupMember> GroupMemberships { get; set; } = [];
 }

@@ -504,6 +504,73 @@ namespace BlueDrive.Infrastructure.Persistence.Migrations
                     b.ToTable("backup_jobs", (string)null);
                 });
 
+            modelBuilder.Entity("BlueDrive.Domain.Entities.BlueIdRevocation", b =>
+                {
+                    b.Property<string>("Kind")
+                        .HasColumnType("text")
+                        .HasColumnName("kind");
+
+                    b.Property<string>("Key")
+                        .HasColumnType("text")
+                        .HasColumnName("key");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("reason");
+
+                    b.Property<DateTime>("Toe")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("toe");
+
+                    b.HasKey("Kind", "Key")
+                        .HasName("pk_blueid_revocations");
+
+                    b.HasIndex("Toe")
+                        .HasDatabaseName("ix_blueid_revocations_toe");
+
+                    b.ToTable("blueid_revocations", (string)null);
+                });
+
+            modelBuilder.Entity("BlueDrive.Domain.Entities.BlueIdSeenEvent", b =>
+                {
+                    b.Property<string>("Jti")
+                        .HasColumnType("text")
+                        .HasColumnName("jti");
+
+                    b.Property<DateTime>("ReceivedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("received_at");
+
+                    b.HasKey("Jti")
+                        .HasName("pk_blueid_seen_events");
+
+                    b.HasIndex("ReceivedAt")
+                        .HasDatabaseName("ix_blueid_seen_events_received_at");
+
+                    b.ToTable("blueid_seen_events", (string)null);
+                });
+
+            modelBuilder.Entity("BlueDrive.Domain.Entities.BlueIdSubjectSeq", b =>
+                {
+                    b.Property<string>("SubjectType")
+                        .HasColumnType("text")
+                        .HasColumnName("subject_type");
+
+                    b.Property<string>("SubjectId")
+                        .HasColumnType("text")
+                        .HasColumnName("subject_id");
+
+                    b.Property<long>("Seq")
+                        .HasColumnType("bigint")
+                        .HasColumnName("seq");
+
+                    b.HasKey("SubjectType", "SubjectId")
+                        .HasName("pk_blueid_subject_seqs");
+
+                    b.ToTable("blueid_subject_seqs", (string)null);
+                });
+
             modelBuilder.Entity("BlueDrive.Domain.Entities.Catalog", b =>
                 {
                     b.Property<Guid>("Id")
@@ -6238,6 +6305,14 @@ namespace BlueDrive.Infrastructure.Persistence.Migrations
                     b.Property<Guid?>("AvatarFileId")
                         .HasColumnType("uuid")
                         .HasColumnName("avatar_file_id");
+
+                    b.Property<DateTime?>("BlueIdChangedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("blue_id_changed_at");
+
+                    b.Property<DateTime?>("BlueIdDeletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("blue_id_deleted_at");
 
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp with time zone")
