@@ -109,6 +109,7 @@ public interface IAppDbContext
     DbSet<AuditLog> AuditLogs { get; }
     DbSet<Alert> Alerts { get; }
     DbSet<SystemSetting> SystemSettings { get; }
+    DbSet<TenantSetting> TenantSettings { get; }
     DbSet<BackupJob> BackupJobs { get; }
     DbSet<SupportTicket> SupportTickets { get; }
     DbSet<TicketEvent> TicketEvents { get; }

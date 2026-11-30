@@ -36,7 +36,17 @@ public class Alert : Entity
     public DateTime CreatedAt { get; set; }
 }
 
+/// <summary>A setting of the platform (step B7e): the only value of a platform key, and the default of every tenant for the other keys.</summary>
 public class SystemSetting
+{
+    public string Key { get; set; } = "";
+    public string ValueJson { get; set; } = "null";
+    public DateTime UpdatedAt { get; set; }
+    public Guid? UpdatedBy { get; set; }
+}
+
+/// <summary>A tenant's own value of a setting (step B7e): its policies (sharing, guests, branding, BlueSite…) override the platform's.</summary>
+public class TenantSetting
 {
     public string Key { get; set; } = "";
     public string ValueJson { get; set; } = "null";

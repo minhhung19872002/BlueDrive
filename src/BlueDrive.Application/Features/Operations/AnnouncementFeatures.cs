@@ -11,8 +11,14 @@ namespace BlueDrive.Application.Features.Operations;
 /// <summary>SignalR groups shared by the API hub and application handlers.</summary>
 public static class RealtimeGroups
 {
-    /// <summary>Every signed-in web/mobile connection.</summary>
+    /// <summary>Every signed-in web/mobile connection of the tenant.</summary>
     public const string AllUsers = "all";
+
+    /// <summary>
+    /// A SignalR group of one tenant (step B7e): "user:{id}", "file:{id}", "all"… exist once per tenant, so nothing sent to a tenant's group
+    /// reaches a connection of another tenant (the "all" announcement group above all).
+    /// </summary>
+    public static string Of(Guid tenantId, string group) => $"t:{tenantId:N}:{group}";
 }
 
 // ---------- Item 5.2: system announcements (banner shown to every signed-in user) ----------

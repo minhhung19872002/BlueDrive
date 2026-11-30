@@ -24,11 +24,17 @@ public static class HangfireSetup
         // the others enqueue into — and read statistics from — its database, failing once it stops ("connection refused",
         // "unexpected postmaster exit", seen on CI 2026-11-30).
         services.AddSingleton<JobStorage>(_ => new PostgreSqlStorage(new Hangfire.PostgreSql.Factories.NpgsqlConnectionFactory(cs, options), options));
+        // Jobs run in the tenant they were enqueued for (step B7e); also registered before AddHangfire.
+        services.AddSingleton<JobActivator>(sp => new TenantJobActivator(sp.GetRequiredService<IServiceScopeFactory>()));
         services.AddHangfire((sp, c) => c
             .SetDataCompatibilityLevel(CompatibilityLevel.Version_180)
             .UseSimpleAssemblyNameTypeSerializer()
             .UseRecommendedSerializerSettings()
-            .UseStorage(sp.GetRequiredService<JobStorage>()));
+            .UseStorage(sp.GetRequiredService<JobStorage>())
+            .UseActivator(sp.GetRequiredService<JobActivator>()));
+        // Every job enqueued by the application records the tenant of the request or job that enqueued it.
+        services.AddScoped<IBackgroundJobClient>(sp => new TenantJobClient(sp.GetRequiredService<JobStorage>(),
+            sp.GetRequiredService<Hangfire.Common.IJobFilterProvider>(), sp.GetRequiredService<BlueDrive.Application.Abstractions.ITenantContext>()));
         if (runServer)
         {
             services.AddHangfireServer(o =>

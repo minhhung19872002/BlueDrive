@@ -633,3 +633,23 @@ Không dùng gói trả phí/"Pro" nào của TipTap.
   thiếu; cấu hình dùng `UseStorage(sp.GetRequiredService<JobStorage>())`); `SystemStatusService` đọc thống kê từ kho được tiêm, không từ
   `JobStorage.Current`. Ở sản phẩm (một host mỗi tiến trình) hành vi không đổi.
 - Kiểm: chạy cả bộ tích hợp trong một tiến trình như CI (không chỉ từng lớp).
+
+## 36. B7e — SignalR, việc nền và cài đặt theo tenant (2026-12-01)
+
+- **SignalR**: mọi nhóm mang tenant — `t:<tid>:user:<id>`, `t:<tid>:file:<id>`, `t:<tid>:all`, `t:<tid>:ws:<id>`, `t:<tid>:device:<id>`
+  (`RealtimeGroups.Of`). Id đều là GUID duy nhất toàn hệ thống, nên chỗ lộ thật là nhóm `all` (thông báo hệ thống): trước B7e, thông báo
+  của một tenant đến mọi kết nối. Hub lấy tenant từ `tid` của kết nối (không có: tenant của yêu cầu); bên gửi (`DbNotificationPublisher`)
+  gắn tenant của context; `SyncChangeBroadcaster` là việc **của nền tảng**: đọc nhật ký thay đổi của mọi tenant (bỏ bộ lọc tenant có chủ
+  đích, `IgnoreQueryFilters(["tenant"])`) và gửi mỗi thay đổi vào nhóm của đúng tenant của dòng đó. Phép thử
+  `TenantTests.Realtime_messages_stay_within_their_tenant`.
+- **Việc nền (Hangfire)**: `IBackgroundJobClient` của ứng dụng (`TenantJobClient`, scoped) ghi tenant của yêu cầu/việc đang chạy vào tham
+  số `tenant` của việc; `TenantJobActivator` mở scope của việc với `SystemTenantContext` = tenant đó. Yêu cầu không có tenant thì không
+  xếp được việc. Việc định kỳ (không có tham số) chạy cho tenant của Worker — tenant mặc định, hoặc tenant BlueID đang phục vụ đến B8; B8
+  chạy chúng lần lượt từng tenant đang hoạt động. Phép thử `TenantTests.Background_jobs_run_in_the_tenant_that_enqueued_them`.
+- **Cài đặt**: `system_settings` (nền tảng) giữ nguyên, thêm `tenant_settings` (khoá chính `(tenant_id, key)`). Khoá nền tảng
+  (`SettingKeys.PlatformOnly`: sao lưu, cảnh báo cho người vận hành, kích thước tải lên tối đa, phiên bản desktop tối thiểu) chỉ ở
+  `system_settings`, tenant không ghi đè. Mọi khoá khác là chính sách của tenant: đọc giá trị của tenant, không có thì giá trị nền tảng
+  (chính là giá trị đã lưu trước khi có tenant — tenant mặc định thấy y như cũ, không phải chuyển dữ liệu), không có nữa thì mặc định
+  trong mã; ghi vào dòng của tenant. Phép thử `TenantTests.Settings_are_the_tenants_own_over_the_platforms`.
+- **Để lại**: ai được sửa khoá nền tảng (quản trị nền tảng tách khỏi quản trị tenant) và hạn mức tenant theo giấy phép/gói (R7) làm ở B8
+  cùng màn quản trị nền tảng; hạn mức tổng của tenant (`quota.tenant_gb`) đã đọc theo tenant (bộ lọc tenant khi cộng dung lượng).

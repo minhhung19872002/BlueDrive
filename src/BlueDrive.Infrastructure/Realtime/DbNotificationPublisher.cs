@@ -11,7 +11,7 @@ public sealed record RealtimeEnvelope(string Group, string Method, JsonElement P
 
 /// <summary>
 /// Persists notifications and publishes them on the "bluedrive_realtime" channel; the API's RealtimeRelay
-/// LISTENs and forwards to SignalR groups ("user:{id}", "file:{id}"...). Works without Redis.
+/// LISTENs and forwards to SignalR groups ("t:{tenant}:user:{id}", "t:{tenant}:file:{id}"...). Works without Redis.
 /// </summary>
 public sealed class DbNotificationPublisher(IAppDbContext db, NpgsqlDataSource dataSource, TimeProvider clock) : IUserNotifier
 {
@@ -48,6 +48,8 @@ public sealed class DbNotificationPublisher(IAppDbContext db, NpgsqlDataSource d
 
     private async Task SendAsync(RealtimeEnvelope env, CancellationToken ct)
     {
+        // The group of the tenant this message belongs to (step B7e); the relay forwards it as it is.
+        env = env with { Group = Application.Features.Operations.RealtimeGroups.Of(db.TenantId, env.Group) };
         var payload = JsonSerializer.Serialize(env, Json);
         if (payload.Length > 7900) payload = JsonSerializer.Serialize(env with { Payload = JsonSerializer.SerializeToElement(new { truncated = true }, Json) }, Json);
         await using var cmd = dataSource.CreateCommand("SELECT pg_notify(@c, @p)");

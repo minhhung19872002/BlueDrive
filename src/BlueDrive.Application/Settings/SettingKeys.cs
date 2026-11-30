@@ -90,6 +90,15 @@ public static class SettingKeys
         "epub", "psd", "ai", "indd", "zip", "rar", "7z",
     ];
 
+    /// <summary>
+    /// Settings of the platform (step B7e), the same for every tenant: backups, the operator's alerts, the largest upload the servers take,
+    /// the oldest desktop client they serve. Every other key is a tenant policy: a tenant's own value, else the platform's, else the default.
+    /// </summary>
+    public static readonly IReadOnlySet<string> PlatformOnly = new HashSet<string>(StringComparer.Ordinal)
+    {
+        BackupCron, BackupRetentionCount, BackupFullDayOfWeek, BackupToS3, AlertEmailAdmins, UploadMaxSizeMb, SyncMinClientVersion,
+    };
+
     public sealed record Definition(string Key, object Default, string Group, string Label, string Type);
 
     public static readonly IReadOnlyList<Definition> All =

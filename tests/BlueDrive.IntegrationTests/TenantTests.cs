@@ -6,6 +6,7 @@ using BlueDrive.Domain.Enums;
 using BlueDrive.Infrastructure.Persistence;
 using BlueDrive.IntegrationTests.Infrastructure;
 using FluentAssertions;
+using Microsoft.AspNetCore.SignalR.Client;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -119,6 +120,112 @@ public class TenantTests(ApiFactory factory)
             new Microsoft.Extensions.Caching.Memory.MemoryCache(new Microsoft.Extensions.Caching.Memory.MemoryCacheOptions()), options);
         var erased = new BlueDrive.Infrastructure.Storage.FileContentService(storage, options, new FixedTenant(other), store, fresh);
         await FluentActions.Awaiting(() => ReadAsync(erased, b)).Should().ThrowAsync<System.Security.Cryptography.CryptographicException>();
+    }
+
+    /// <summary>Step B7e: SignalR groups are per tenant — an announcement to "all" of another tenant never reaches this tenant's connections.</summary>
+    [Fact]
+    public async Task Realtime_messages_stay_within_their_tenant()
+    {
+        var admin = await factory.AdminClientAsync();
+        var token = admin.DefaultRequestHeaders.Authorization!.Parameter!;
+        await using var hub = new HubConnectionBuilder()
+            .WithUrl(new Uri(factory.Server.BaseAddress, "/hubs/notifications"), o =>
+            {
+                o.HttpMessageHandlerFactory = _ => factory.Server.CreateHandler();
+                o.AccessTokenProvider = () => Task.FromResult<string?>(token);
+                o.Transports = Microsoft.AspNetCore.Http.Connections.HttpTransportType.LongPolling;
+            }).Build();
+        var got = new System.Collections.Concurrent.ConcurrentQueue<string>();
+        hub.On<System.Text.Json.JsonElement>("announcement",
+            p => got.Enqueue(p.GetProperty("from").GetString()!));
+        await hub.StartAsync();
+
+        await using var scope = factory.Services.CreateAsyncScope();
+        var options = scope.ServiceProvider.GetRequiredService<Microsoft.EntityFrameworkCore.DbContextOptions<AppDbContext>>();
+        var data = scope.ServiceProvider.GetRequiredService<Npgsql.NpgsqlDataSource>();
+        var all = Application.Features.Operations.RealtimeGroups.AllUsers;
+        // Sent first: if it leaked, it would arrive before the second one (one channel, in order).
+        await using (var other = new AppDbContext(options, new FixedTenant(Guid.NewGuid())))
+            await new BlueDrive.Infrastructure.Realtime.DbNotificationPublisher(other, data, TimeProvider.System).BroadcastToGroupAsync(all, "announcement", new { from = "other" });
+        await using (var mine = new AppDbContext(options))
+            await new BlueDrive.Infrastructure.Realtime.DbNotificationPublisher(mine, data, TimeProvider.System).BroadcastToGroupAsync(all, "announcement", new { from = "mine" });
+
+        for (var i = 0; i < 100 && !got.Contains("mine"); i++) await Task.Delay(100);
+        got.Should().Equal(["mine"], "the other tenant's announcement is not delivered here");
+    }
+
+    /// <summary>Step B7e: a job records the tenant that enqueued it and runs in that tenant.</summary>
+    [Fact]
+    public async Task Background_jobs_run_in_the_tenant_that_enqueued_them()
+    {
+        await using var scope = factory.Services.CreateAsyncScope();
+        var sp = scope.ServiceProvider;
+        var storage = sp.GetRequiredService<Hangfire.JobStorage>();
+        var other = Guid.NewGuid();
+        var client = new BlueDrive.Infrastructure.Jobs.TenantJobClient(storage, sp.GetRequiredService<Hangfire.Common.IJobFilterProvider>(), new FixedTenant(other));
+        var job = Hangfire.Common.Job.FromExpression<BlueDrive.Infrastructure.Jobs.TrashRetentionJob>(j => j.RunAsync(CancellationToken.None));
+        // Scheduled far ahead: no Worker in these tests, and it must never run.
+        var id = client.Create(job, new Hangfire.States.ScheduledState(TimeSpan.FromDays(365)));
+        try
+        {
+            using var connection = storage.GetConnection();
+            connection.GetJobParameter(id, BlueDrive.Infrastructure.Jobs.TenantJobClient.Parameter).Should().Contain(other.ToString());
+            // The DI client of a request carries the request's tenant (the default one here).
+            var mine = sp.GetRequiredService<Hangfire.IBackgroundJobClient>().Create(job, new Hangfire.States.ScheduledState(TimeSpan.FromDays(365)));
+            connection.GetJobParameter(mine, BlueDrive.Infrastructure.Jobs.TenantJobClient.Parameter).Should().Contain(Tenancy.DefaultTenantId.ToString());
+            Hangfire.BackgroundJobClientExtensions.Delete(new Hangfire.BackgroundJobClient(storage), mine);
+
+            // The Worker side: the job's scope has the job's tenant.
+            var services = new ServiceCollection()
+                .AddSingleton<Microsoft.Extensions.Configuration.IConfiguration>(new Microsoft.Extensions.Configuration.ConfigurationBuilder().Build())
+                .AddScoped<BlueDrive.Infrastructure.Security.SystemTenantContext>().BuildServiceProvider();
+            var activator = new BlueDrive.Infrastructure.Jobs.TenantJobActivator(services.GetRequiredService<IServiceScopeFactory>());
+            var jobScope = activator.BeginScope(new Hangfire.JobActivatorContext(connection, new Hangfire.BackgroundJob(id, job, DateTime.UtcNow), new Hangfire.JobCancellationToken(false)));
+            ((BlueDrive.Infrastructure.Security.SystemTenantContext)jobScope.Resolve(typeof(BlueDrive.Infrastructure.Security.SystemTenantContext))).TenantId.Should().Be(other);
+            jobScope.DisposeScope();
+        }
+        finally
+        {
+            Hangfire.BackgroundJobClientExtensions.Delete(new Hangfire.BackgroundJobClient(storage), id);
+        }
+    }
+
+    /// <summary>Step B7e: a tenant's policies are its own; platform settings are the same for every tenant.</summary>
+    [Fact]
+    public async Task Settings_are_the_tenants_own_over_the_platforms()
+    {
+        await using var scope = factory.Services.CreateAsyncScope();
+        var sp = scope.ServiceProvider;
+        var options = sp.GetRequiredService<Microsoft.EntityFrameworkCore.DbContextOptions<AppDbContext>>();
+        var cache = new Microsoft.Extensions.Caching.Memory.MemoryCache(new Microsoft.Extensions.Caching.Memory.MemoryCacheOptions());
+        var user = sp.GetRequiredService<ICurrentUser>();
+        ISettingsService Of(AppDbContext db) => new BlueDrive.Infrastructure.Settings.SettingsService(db, cache, user, TimeProvider.System);
+        await using var a = new AppDbContext(options, new FixedTenant(Guid.NewGuid()));
+        await using var b = new AppDbContext(options, new FixedTenant(Guid.NewGuid()));
+        const string policy = Application.Settings.SettingKeys.GuestInactiveDays, platform = Application.Settings.SettingKeys.BackupRetentionCount;
+
+        var before = await Of(b).GetAsync(policy, -1);
+        await Of(a).SetAsync(policy, 12345);
+        (await Of(a).GetAsync(policy, -1)).Should().Be(12345);
+        (await Of(b).GetAsync(policy, -1)).Should().Be(before, "another tenant keeps the platform's value (or the default)");
+
+        var kept = await a.SystemSettings.AsNoTracking().FirstOrDefaultAsync(x => x.Key == platform);
+        try
+        {
+            await Of(a).SetAsync(platform, 31);
+            (await Of(b).GetAsync(platform, 7)).Should().Be(31, "a platform setting is the same for every tenant");
+            b.TenantSettings.Add(new Domain.Entities.TenantSetting { Key = platform, ValueJson = "2", UpdatedAt = DateTime.UtcNow });
+            await b.SaveChangesAsync();
+            cache.Clear();
+            (await Of(b).GetAsync(platform, 7)).Should().Be(31, "a tenant row never overrides a platform setting");
+        }
+        finally
+        {
+            // The platform row as it was (none, or its value).
+            if (kept is null) await a.SystemSettings.Where(x => x.Key == platform).ExecuteDeleteAsync();
+            else await a.SystemSettings.Where(x => x.Key == platform).ExecuteUpdateAsync(u => u.SetProperty(x => x.ValueJson, kept.ValueJson));
+            cache.Clear();
+        }
     }
 
     private sealed class NoTenant : ITenantContext

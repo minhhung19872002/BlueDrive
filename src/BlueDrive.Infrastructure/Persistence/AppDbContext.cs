@@ -94,6 +94,7 @@ public partial class AppDbContext : DbContext, IAppDbContext, IDataProtectionKey
     public DbSet<AuditLog> AuditLogs => Set<AuditLog>();
     public DbSet<Alert> Alerts => Set<Alert>();
     public DbSet<SystemSetting> SystemSettings => Set<SystemSetting>();
+    public DbSet<TenantSetting> TenantSettings => Set<TenantSetting>();
     public DbSet<BackupJob> BackupJobs => Set<BackupJob>();
     public DbSet<SupportTicket> SupportTickets => Set<SupportTicket>();
     public DbSet<TicketEvent> TicketEvents => Set<TicketEvent>();
@@ -420,6 +421,13 @@ public partial class AppDbContext : DbContext, IAppDbContext, IDataProtectionKey
 
         b.Entity<Alert>().HasIndex(x => new { x.IsAcknowledged, x.CreatedAt });
         b.Entity<SystemSetting>(e => { e.HasKey(x => x.Key); e.Property(x => x.ValueJson).HasColumnType("jsonb"); });
+        b.Entity<TenantSetting>(e =>
+        {
+            e.ToTable("tenant_settings");
+            e.Property<Guid>("TenantId");
+            e.HasKey("TenantId", nameof(TenantSetting.Key));
+            e.Property(x => x.ValueJson).HasColumnType("jsonb");
+        });
         b.Entity<BackupJob>().HasIndex(x => x.CreatedAt);
         b.Entity<SupportTicket>(e =>
         {

@@ -7,10 +7,15 @@ using Npgsql;
 
 namespace BlueDrive.Api.Realtime;
 
-/// <summary>SignalR hub at /hubs/notifications. Each connection joins "user:{id}" and "all"; file pages join "file:{id}".</summary>
+/// <summary>
+/// SignalR hub at /hubs/notifications. Each connection joins "user:{id}" and "all"; file pages join "file:{id}" — every group of its tenant
+/// (<see cref="Application.Features.Operations.RealtimeGroups.Of"/>, step B7e).
+/// </summary>
 [Authorize]
-public sealed class NotificationHub(Application.Abstractions.IResourceAccessChecker? access = null) : Hub
+public sealed class NotificationHub(Application.Abstractions.ITenantContext tenant, Application.Abstractions.IResourceAccessChecker? access = null) : Hub
 {
+    private string Group(string name) => Application.Features.Operations.RealtimeGroups.Of(RealtimeTenant.Of(Context.User, tenant), name);
+
     /// <summary>Every signed-in connection (system announcements).</summary>
     public const string AllUsersGroup = Application.Features.Operations.RealtimeGroups.AllUsers;
 
@@ -20,8 +25,8 @@ public sealed class NotificationHub(Application.Abstractions.IResourceAccessChec
     {
         if (UserId is { } uid)
         {
-            await Groups.AddToGroupAsync(Context.ConnectionId, $"user:{uid}");
-            await Groups.AddToGroupAsync(Context.ConnectionId, AllUsersGroup);
+            await Groups.AddToGroupAsync(Context.ConnectionId, Group($"user:{uid}"));
+            await Groups.AddToGroupAsync(Context.ConnectionId, Group(AllUsersGroup));
         }
         await base.OnConnectedAsync();
     }
@@ -32,10 +37,17 @@ public sealed class NotificationHub(Application.Abstractions.IResourceAccessChec
         if (UserId is not { } uid) throw new HubException("Chưa xác thực.");
         if (access is not null && !await access.CanViewFileAsync(uid, fileId, Context.ConnectionAborted))
             throw new HubException("Bạn không có quyền xem tài liệu này.");
-        await Groups.AddToGroupAsync(Context.ConnectionId, $"file:{fileId}");
+        await Groups.AddToGroupAsync(Context.ConnectionId, Group($"file:{fileId}"));
     }
 
-    public Task LeaveFile(Guid fileId) => Groups.RemoveFromGroupAsync(Context.ConnectionId, $"file:{fileId}");
+    public Task LeaveFile(Guid fileId) => Groups.RemoveFromGroupAsync(Context.ConnectionId, Group($"file:{fileId}"));
+}
+
+/// <summary>The tenant of a hub connection: the tid of its BlueID token, else the request's tenant (built-in sign-in: the default one).</summary>
+public static class RealtimeTenant
+{
+    public static Guid Of(ClaimsPrincipal? user, Application.Abstractions.ITenantContext tenant) =>
+        Application.Abstractions.Tenancy.FromBlueId(user?.FindFirstValue("tid")) ?? tenant.TenantId;
 }
 
 /// <summary>LISTENs on PostgreSQL and forwards envelopes to SignalR groups (works for messages raised by the Worker too).</summary>
