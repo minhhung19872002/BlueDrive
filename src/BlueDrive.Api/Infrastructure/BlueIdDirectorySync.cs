@@ -1,0 +1,199 @@
+using System.Text.Json;
+using BlueDrive.Application.Abstractions;
+using BlueDrive.Application.Features.Identity;
+using BlueDrive.Domain.Entities;
+using BlueID.AspNetCore;
+using Microsoft.EntityFrameworkCore;
+
+namespace BlueDrive.Api.Infrastructure;
+
+/// <summary>
+/// The BlueID directory delta (contract 8.5) of the served tenant, through the package's <see cref="IBlueIdTenants.Directory"/> (contract
+/// 3.4): units, then people, then groups — each round in one transaction with its delta token, under an advisory lock so that only one
+/// API node runs it at a time (BlueID docs/11 7 "IBlueIdDirectoryClient", "Nhiều máy chủ"). Runs at start, every
+/// <see cref="BlueIdSettings.DirectorySyncMinutes"/> minutes, and soon after an event that needs it. Events apply the changes they carry
+/// at once (<see cref="BlueIdDirectoryEvents"/>); the delta is what makes the copy right in the end (docs/11 7: "Trạng thái đúng luôn đọc
+/// lại được ở /directory/v1").
+/// </summary>
+public sealed class BlueIdDirectorySync(IServiceScopeFactory scopes, BlueIdSettings settings, IBlueIdTenants tenants, TimeProvider clock,
+    ILogger<BlueIdDirectorySync> log) : BackgroundService
+{
+    public static readonly string[] Kinds = ["orgUnits", "users", "groups"];
+    private readonly SemaphoreSlim _wake = new(0, 1);
+
+    /// <summary>Asks for a round soon (an event said something the delta will bring in full).</summary>
+    public void RequestRun()
+    {
+        if (_wake.CurrentCount == 0) _wake.Release();
+    }
+
+    public async Task RunOnceAsync(CancellationToken ct)
+    {
+        foreach (var kind in Kinds) await RoundAsync(kind, ct);
+    }
+
+    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
+    {
+        var every = settings.DirectorySyncMinutes > 0 ? TimeSpan.FromMinutes(settings.DirectorySyncMinutes) : Timeout.InfiniteTimeSpan;
+        if (settings.DirectorySyncMinutes <= 0) await _wake.WaitAsync(stoppingToken);
+        while (!stoppingToken.IsCancellationRequested)
+        {
+            try
+            {
+                await RunOnceAsync(stoppingToken);
+            }
+            catch (Exception e) when (e is not OperationCanceledException)
+            {
+                log.LogWarning(e, "Đồng bộ danh bạ BlueID lỗi, thử lại ở lần sau");
+            }
+            try
+            {
+                await _wake.WaitAsync(every, stoppingToken);
+            }
+            catch (OperationCanceledException)
+            {
+                return;
+            }
+        }
+    }
+
+    private async Task RoundAsync(string kind, CancellationToken ct)
+    {
+        await using var scope = scopes.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<IAppDbContext>();
+        var tid = settings.TenantId;
+        await using var tx = await db.Database.BeginTransactionAsync(ct);
+        await LockAsync(db, tid, ct);
+        var saved = await db.BlueIdDeltaTokens.FirstOrDefaultAsync(t => t.TenantId == tid && t.Kind == kind, ct);
+        var round = await tenants.Directory(tid).DeltaAsync(kind, saved?.Token, ct);
+        var apply = scope.ServiceProvider;
+        switch (kind)
+        {
+            case "orgUnits":
+                await apply.GetRequiredService<BlueIdDirectory>().ApplyUnitsAsync(
+                    Live(round).Select(Unit).ToList(), Removed(round).Select(r => r.Id).ToList(), round.IsFullSync, ct);
+                break;
+            case "users":
+                await apply.GetRequiredService<BlueIdUsers>().ApplyDirectoryAsync(
+                    Live(round).Select(Person).OfType<DirectoryPerson>().ToList(), Removed(round).Select(r => (r.Id, r.Hard)).ToList(), round.IsFullSync,
+                    clock.GetUtcNow(), ct);
+                break;
+            case "groups":
+                var live = Live(round).ToList();
+                await apply.GetRequiredService<BlueIdDirectory>().ApplyGroupsAsync(live.Select(Group).ToList(), Removed(round).Select(r => r.Id).ToList(),
+                    live.Where(g => g.TryGetProperty("membersDelta", out _)).ToDictionary(g => g.GetProperty("id").GetGuid(), g => Members(g.GetProperty("membersDelta"))),
+                    round.IsFullSync, ct);
+                break;
+        }
+        if (saved is null) db.BlueIdDeltaTokens.Add(saved = new BlueIdDeltaToken { TenantId = tid, Kind = kind });
+        saved.Token = round.DeltaToken;
+        saved.UpdatedAt = clock.GetUtcNow().UtcDateTime;
+        await db.SaveChangesAsync(ct);
+        await tx.CommitAsync(ct);
+        log.LogInformation("Danh bạ BlueID {Kind}: {Count} thay đổi{Full}", kind, round.Items.Count, round.IsFullSync ? " (đồng bộ đầy đủ)" : "");
+    }
+
+    /// <summary>One writer of a tenant's directory copy at a time, across API nodes: delta rounds and directory events alike.</summary>
+    public static Task LockAsync(IAppDbContext db, string tid, CancellationToken ct) =>
+        db.Database.ExecuteSqlInterpolatedAsync($"SELECT pg_advisory_xact_lock(hashtext({"bluedrive:blueid-directory:" + tid}))", ct);
+
+    // ---- The objects of the directory API (contract 8.3), read leniently: a MINOR version may add fields.
+
+    private static IEnumerable<JsonElement> Live(DeltaRound round) =>
+        round.Items.Where(i => i.ValueKind == JsonValueKind.Object && !i.TryGetProperty("@removed", out _) && Guid.TryParse(Str(i, "id"), out _));
+
+    private static IEnumerable<(Guid Id, bool Hard)> Removed(DeltaRound round) =>
+        round.Items.Where(i => i.ValueKind == JsonValueKind.Object && i.TryGetProperty("@removed", out _) && Guid.TryParse(Str(i, "id"), out _))
+            .Select(i => (Guid.Parse(Str(i, "id")!), Str(i.GetProperty("@removed"), "reason") == "hardDeleted"));
+
+    public static DirectoryUnit Unit(JsonElement u) =>
+        new(Guid.Parse(Str(u, "id")!), Guid.TryParse(Str(u, "parentId"), out var p) ? p : null, Str(u, "name") ?? "");
+
+    /// <summary>A person, or null for a resource account (rooms, shared mailboxes: contract 8.6 — not people of BlueDrive).</summary>
+    public static DirectoryPerson? Person(JsonElement u)
+    {
+        var type = Str(u, "accountType");
+        if (string.Equals(type, "RESOURCE", StringComparison.OrdinalIgnoreCase)) return null;
+        var status = Str(u, "status");
+        var enabled = !u.TryGetProperty("accountEnabled", out var e) || e.ValueKind != JsonValueKind.False;
+        var active = enabled && (status is null || string.Equals(status, "ACTIVE", StringComparison.OrdinalIgnoreCase));
+        List<string>? licences = u.TryGetProperty("licenses", out var l) && l.ValueKind == JsonValueKind.Array
+            ? l.EnumerateArray().Select(x => x.ValueKind == JsonValueKind.String ? x.GetString() : Str(x, "sku")).OfType<string>().ToList()
+            : null;
+        return new DirectoryPerson(Guid.Parse(Str(u, "id")!), Str(u, "userPrincipalName"), Str(u, "displayName"), Str(u, "mail"),
+            string.Equals(type, "GUEST", StringComparison.OrdinalIgnoreCase), active, Guid.TryParse(Str(u, "orgUnitId"), out var unit) ? unit : null, licences);
+    }
+
+    public static DirectoryGroup Group(JsonElement g) =>
+        new(Guid.Parse(Str(g, "id")!), Str(g, "displayName") ?? Str(g, "name") ?? "", Str(g, "description"), IsSecurity(Str(g, "type")));
+
+    /// <summary>Security groups (and mail-enabled security groups) carry permissions; distribution lists do not (groupClaims = SECURITY).</summary>
+    public static bool IsSecurity(string? type) =>
+        type is null || string.Equals(type, "SECURITY", StringComparison.OrdinalIgnoreCase) || string.Equals(type, "MAIL_SECURITY", StringComparison.OrdinalIgnoreCase);
+
+    public static DirectoryMembers Members(JsonElement delta) => new(Refs(delta, "added"), Refs(delta, "removed"));
+
+    private static List<DirectoryMember> Refs(JsonElement delta, string name) =>
+        delta.ValueKind == JsonValueKind.Object && delta.TryGetProperty(name, out var list) && list.ValueKind == JsonValueKind.Array
+            ? list.EnumerateArray().Where(m => Guid.TryParse(Str(m, "id"), out _))
+                .Select(m => new DirectoryMember(string.Equals(Str(m, "type"), "group", StringComparison.OrdinalIgnoreCase), Guid.Parse(Str(m, "id")!))).ToList()
+            : [];
+
+    private static string? Str(JsonElement e, string name) =>
+        e.ValueKind == JsonValueKind.Object && e.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() : null;
+}
+
+/// <summary>Directory events (contract 7.2): applied at once from their payload; what a payload does not carry comes with the next delta round.</summary>
+public sealed class BlueIdDirectoryEvents(IAppDbContext db, BlueIdDirectory directory, BlueIdUsers users, IBlueIdTenants tenants, BlueIdDirectorySync sync,
+    TimeProvider clock)
+{
+    private static readonly HashSet<string> Types =
+        ["org_unit.created", "org_unit.updated", "org_unit.deleted", "group.created", "group.deleted", "group.membership_changed", "group.updated", "user.created", "user.updated"];
+
+    public async Task HandleAsync(BlueIdEvent e, CancellationToken ct)
+    {
+        if (!Guid.TryParse(e.SubjectId, out var id) || !Types.Contains(e.Type)) return;
+        // Under the lock of the delta rounds: an event and a round never edit the same rows at once.
+        await using var tx = await db.Database.BeginTransactionAsync(ct);
+        await BlueIdDirectorySync.LockAsync(db, e.TenantId, ct);
+        await ApplyAsync(e, id, ct);
+        await tx.CommitAsync(ct);
+    }
+
+    private async Task ApplyAsync(BlueIdEvent e, Guid id, CancellationToken ct)
+    {
+        switch (e.Type)
+        {
+            case "org_unit.created" or "org_unit.updated":
+                await directory.ApplyUnitsAsync([BlueIdDirectorySync.Unit(e.Payload)], [], false, ct);
+                break;
+            case "org_unit.deleted":
+                await directory.ApplyUnitsAsync([], [id], false, ct);
+                break;
+            case "group.created":
+                await directory.ApplyGroupsAsync([new DirectoryGroup(id, Text(e.Payload, "name") ?? "", null, BlueIdDirectorySync.IsSecurity(Text(e.Payload, "type")))],
+                    [], new Dictionary<Guid, DirectoryMembers>(), false, ct);
+                break;
+            case "group.deleted":
+                await directory.ApplyGroupsAsync([], [id], new Dictionary<Guid, DirectoryMembers>(), false, ct);
+                break;
+            case "group.membership_changed":
+                await directory.ApplyGroupsAsync([], [], new Dictionary<Guid, DirectoryMembers> { [id] = BlueIdDirectorySync.Members(e.Payload) }, false, ct);
+                // A member BlueDrive has not heard of yet (person, nested group) comes with the delta.
+                sync.RequestRun();
+                break;
+            case "group.updated":
+                // The payload names the changed fields only (contract 7.2): the delta brings the group.
+                sync.RequestRun();
+                break;
+            case "user.created" or "user.updated" when e.SubjectType == "user":
+                // Name, unit, guest… are read from the directory (the payload lists changed field names only).
+                if (await tenants.Directory(e.TenantId).GetUserAsync(e.SubjectId, ct) is { } u && BlueIdDirectorySync.Person(u) is { } person)
+                    await users.ApplyDirectoryAsync([person], [], false, clock.GetUtcNow(), ct);
+                break;
+        }
+    }
+
+    private static string? Text(JsonElement e, string name) =>
+        e.ValueKind == JsonValueKind.Object && e.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() : null;
+}

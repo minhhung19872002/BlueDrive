@@ -150,6 +150,10 @@ public sealed class AccessModelInterceptor(IServiceProvider services) : SaveChan
 
         foreach (var e in ctx.ChangeTracker.Entries<UserGroupMember>().Where(x => x.State is EntityState.Added or EntityState.Deleted).ToList()) _users.Add(e.Entity.UserId);
         foreach (var e in ctx.ChangeTracker.Entries<UserRole>().Where(x => x.State is EntityState.Added or EntityState.Deleted).ToList()) _users.Add(e.Entity.UserId);
+        // A role given to or taken from a group: everyone counted in the group (nested groups included) is projected again.
+        foreach (var e in ctx.ChangeTracker.Entries<GroupRole>().Where(x => x.State is EntityState.Added or EntityState.Deleted).ToList())
+            foreach (var u in await ctx.Set<PrincipalMembership>().AsNoTracking().Where(m => m.PrincipalId == e.Entity.GroupId).Select(m => m.UserId).ToListAsync(ct))
+                _users.Add(u);
         foreach (var e in ctx.ChangeTracker.Entries<User>().ToList())
             if (e.State == EntityState.Added || (e.State == EntityState.Modified && (Changed(e, nameof(User.OrganizationId)) || Changed(e, nameof(User.FullName)))))
                 _users.Add(e.Entity.Id);

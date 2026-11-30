@@ -442,3 +442,56 @@ Không dùng gói trả phí/"Pro" nào của TipTap.
   mục đó cùng chú thích XML. Theo đó: `tenant.deleted` do gói ghi thu hồi (handler thôi tự ghi); thẻ ứng dụng lấy bằng `BlueIdTokenClient`
   và `BlueIdDefaults.HttpClient` đã công bố (bỏ `BlueIdAppTokens` tự viết ở trên); thu hồi phiên và tenant cũng không yếu đi khi sự kiện cũ tới
   muộn. Các ghi chú phía trên giữ nguyên để thấy vì sao từng có mã tự viết.
+
+## 26. B3a — danh bạ BlueID trong BlueDrive (2026-11-30)
+
+- **Nguồn**: delta `/directory/v1/{orgUnits,users,groups}/delta` của tenant phục vụ qua `IBlueIdTenants.Directory(tid)` (hợp đồng 3.4, 8.5;
+  `docs/11` mục 7) và sự kiện `org_unit.*`, `group.*`, `user.created/updated` (7.2). Nhóm trong thẻ (`groups`) **không** dùng: delta + sự kiện
+  là một nguồn duy nhất cho thành viên **trực tiếp** (thẻ cho nhóm bắc cầu, trộn hai thứ làm lệch bảng `user_group_members`).
+- **Khoá**: id BlueID là khoá chính của `organizations` và `user_groups` (như `sub` của người); cột `from_blue_id` phân biệt dữ liệu của BlueID
+  với dữ liệu cũ (vòng đầy đủ chỉ gỡ hàng `from_blue_id`). Đơn vị cần mã duy nhất: `BID-<id>`. Tên nhóm duy nhất ở BlueDrive nhưng không ở
+  BlueID: trùng thì thêm 8 ký tự đầu của id.
+- **Chỉ nhóm bảo mật** (`SECURITY`, `MAIL_SECURITY`) mang quyền; nhóm phân phối bị bỏ (đổi sang phân phối = gỡ). Thành viên nhóm lồng →
+  `group_nestings`, chặn vòng lặp.
+- **Một người ghi một lúc**: vòng delta và sự kiện danh bạ cùng lấy `pg_advisory_xact_lock('bluedrive:blueid-directory:<tid>')` trong một
+  transaction (đã gặp: sự kiện thêm thành viên chạy song song vòng nền → `DbUpdateConcurrencyException`). Token delta ghi cùng transaction với
+  dữ liệu của vòng (`docs/11` 7).
+- **Bộ chiếu quyền**: thay đổi người/nhóm/đơn vị đi qua EF có theo dõi để `AccessModelInterceptor` chiếu lại và tăng `membership_versions`;
+  hai chỗ bộ chặn không thấy được chiếu tường minh: nhóm lồng đổi (thành viên của nhóm con và các nhóm bên trong), đơn vị chuyển chỗ
+  (người trong đơn vị đó và đơn vị con — đường dẫn tính lại trong bộ nhớ trước khi lưu, không dùng `RebasePathsAsync`).
+- **Người từ danh bạ** có mặt trước lần đăng nhập đầu (để chia sẻ, nhóm, đơn vị gọi được); vai trò vẫn chỉ theo thẻ/sự kiện; giấy phép lấy
+  `drive.*`/`site.*` trong `licenses` của danh bạ; danh bạ không ghi `blue_id_changed_at` (để vai trò trong thẻ mới không bị chặn). Tài khoản
+  tài nguyên (phòng, hộp thư dùng chung) không phải người của BlueDrive.
+- **Vòng đầy đủ** (lần đầu, hoặc token hết hạn 410 → `DeltaRound.IsFullSync`): người không còn → khoá; nhóm không còn → xoá cùng quyền/chia sẻ
+  của nhóm (như quản trị viên xoá nhóm); đơn vị không còn → ngừng hoạt động (giữ hàng vì Space/hồ sơ có thể trỏ tới).
+
+## 27. B3b — vai trò cho nhóm BlueID, quản trị chỉ đọc (2026-11-30)
+
+- **Vai trò cho nhóm** (`group_roles`): BlueDrive vẫn quyết định vai trò/chức năng; với BlueID, quản trị viên gán vai trò cho **nhóm** thay vì
+  từng người. Mọi người tính trong nhóm (cả qua nhóm lồng — đọc từ `principal_memberships` đã làm phẳng) có chức năng của vai trò, và vai trò
+  vào tập thành viên của họ trong cây quyền (quyền cấp cho vai trò trên tệp cũng tới họ). Bộ đệm chức năng (`PermissionService`, 5 phút) được
+  xoá khi danh bạ đổi thành viên nhóm và khi gán vai trò; ở nút API khác, chức năng theo nhóm có thể trễ tới 5 phút (quyền trên tệp thì không:
+  đi theo `membership_versions`).
+- **Vai trò quản trị** (`quan_tri`, `quan_tri_site`) chỉ đi theo vai trò ứng dụng `Drive.Admin`/`Site.Admin` ở BlueID (B1); gán tay cho người
+  hay nhóm bị từ chối ở chế độ BlueID (nếu không, lần đăng nhập sau gỡ mất hoặc hai nơi cùng quyết định).
+- **Quản trị chỉ đọc**: tạo/sửa/xoá/chuyển người, nhóm, đơn vị; khoá/mở khoá, đặt lại mật khẩu, nhập Excel, gán hàng loạt → 404
+  (`[LocalIdentityOnly]`, như đăng nhập cũ ở B1). Web ẩn các nút đó (`useCan` từ chối `org.upload/edit/delete`, `user.upload/delete`,
+  `usergroup.upload/delete`, `session.admin` ở chế độ BFF) và hiện liên kết cổng BlueID (`/api/v1/auth/mode` → `directoryUrl` =
+  `BlueId:PortalUrl`, mặc định issuer; web chỉ dùng địa chỉ `https://`). Xử lý nghỉ việc (`user.admin`) giữ nguyên.
+
+## 28. B4 — BlueDrive Desktop đăng nhập qua BlueID (2026-11-30)
+
+- **Máy khách công khai của BlueID** `bluedrive-desktop` (hợp đồng 1.19 mục 3.1; `docs/12` mục 4: redirect `http://127.0.0.1/oauth/callback`, cổng
+  bất kỳ): desktop không có bí mật; thẻ và refresh token xoay vòng do BlueID cấp; BlueDrive không còn phát thẻ cho desktop ở chế độ BlueID.
+- **Trình duyệt mở ngay trang của máy chủ** (`/connect/authorize`, như trước): ở chế độ BlueID trang đó chuyển tiếp tới
+  `/api/v1/auth/desktop/authorize`, API dựng yêu cầu authorize của BlueID (máy khách desktop, `resource`, phạm vi, PKCE, `claims` có `cp1` và
+  `nbf` của thách thức lại) và trả 302. Lý do: dò chế độ trước khi mở trình duyệt làm lần bấm lại (thẻ trình duyệt đã đóng) không mở được
+  trình duyệt kịp (phép thử `Wizard_sign_in_can_be_started_again_after_the_browser_tab_was_closed`); desktop chỉ hỏi chế độ
+  (`GET /api/v1/auth/desktop`) sau khi có code để biết đổi code ở đâu.
+- **Thiết bị tách khỏi thẻ**: thẻ BlueID không mang `did`; desktop đăng ký bản cài ở `POST /api/v1/sync/devices/enroll` (cùng luật một thiết bị
+  mỗi bản cài, bí mật thiết bị cho lệnh xoá từ xa có chữ ký) và gửi `X-BlueDrive-Device` ở mọi lời gọi và kết nối SignalR. Cổng BlueID của API
+  chỉ nhận thiết bị **đang hoạt động của đúng `sub`**, rồi đặt claim `did` để mọi mã dùng `ICurrentUser.DeviceId` (SyncHub, LAN sync, ONLYOFFICE
+  desktop) không đổi. Trạng thái thiết bị đệm 10 giây; thiết bị bị thu hồi/xoá → 403 kèm `X-BlueDrive-Device-Status: revoked`, desktop xoá thẻ
+  và dừng đồng bộ.
+- Thu hồi của BlueID: desktop làm mới thẻ một lần; vẫn `401 insufficient_claims` → `SignInRequiredException` mang `claims`, lần đăng nhập sau
+  gửi kèm để BlueID buộc đăng nhập lại (hợp đồng 7.6).

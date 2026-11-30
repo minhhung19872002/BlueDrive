@@ -192,7 +192,7 @@ public sealed class SyncAgent : IAsyncDisposable
             if (_platform.RegistrationLost) _engine.RestoreLocalDeletions();
         }
         if (Directory.Exists(_fs.Root)) _watcher = NewWatcher();
-        _notes = new SyncNotifications(BlueDriveHttp.Normalize(_o.Server), () => Task.FromResult(_o.Tokens.Load()?.AccessToken), _o.HandlerFactory)
+        _notes = new SyncNotifications(BlueDriveHttp.Normalize(_o.Server), () => Task.FromResult(_o.Tokens.Load()?.AccessToken), _o.HandlerFactory, _o.Tokens.Load()?.DeviceId)
         {
             PollInterval = _o.PeriodicPass,
         };

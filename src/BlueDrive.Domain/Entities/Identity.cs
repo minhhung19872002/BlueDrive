@@ -18,6 +18,8 @@ public class Organization : AuditableEntity
     public bool IsActive { get; set; } = true;
     /// <summary>Materialized path of ids, e.g. "/{root}/{child}/".</summary>
     public string Path { get; set; } = "/";
+    /// <summary>BlueID: an organisational unit of the BlueID directory (id = the BlueID unit id), kept by the directory sync.</summary>
+    public bool FromBlueId { get; set; }
     /// <summary>Spec 8.2: Drive quota of new users of the unit (and its sub-units without one), GB.</summary>
     public double? DefaultQuotaGb { get; set; }
 }
@@ -69,6 +71,8 @@ public class User : AuditableEntity
     public DateTime? BlueIdChangedAt { get; set; }
     /// <summary>BlueID: deleted for good at BlueID (user.deleted, permanent): the person's data waits for the offboarding hand-over.</summary>
     public DateTime? BlueIdDeletedAt { get; set; }
+    /// <summary>BlueID: a person of the BlueID directory (id = sub), kept by sign-in, events and the directory sync.</summary>
+    public bool FromBlueId { get; set; }
     public List<UserRole> UserRoles { get; set; } = [];
     public List<UserGroupMember> GroupMemberships { get; set; } = [];
 }
@@ -104,6 +108,8 @@ public class UserGroup : AuditableEntity
 {
     public string Name { get; set; } = "";
     public string? Description { get; set; }
+    /// <summary>BlueID: a security group of the BlueID directory (id = the BlueID group id), kept by the directory sync.</summary>
+    public bool FromBlueId { get; set; }
     public List<UserGroupMember> Members { get; set; } = [];
 }
 
@@ -125,6 +131,17 @@ public class Role : AuditableEntity
     /// <summary>Spec 8.2: Drive quota of new users holding the role (the largest of their roles wins over the unit's), GB.</summary>
     public double? DefaultQuotaGb { get; set; }
     public List<RolePermission> Permissions { get; set; } = [];
+}
+
+/// <summary>
+/// A BlueDrive role given to a group (step B3, BlueID groups): every member — directly or through nested groups — has the role's functions.
+/// </summary>
+public class GroupRole
+{
+    public Guid GroupId { get; set; }
+    public UserGroup? Group { get; set; }
+    public Guid RoleId { get; set; }
+    public Role? Role { get; set; }
 }
 
 public class UserRole

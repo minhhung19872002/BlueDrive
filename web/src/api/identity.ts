@@ -5,8 +5,15 @@
 export type IdentityMode = 'local' | 'bff'
 
 let mode: IdentityMode = 'local'
+let directoryUrl: string | undefined
 
 export const isBff = (): boolean => mode === 'bff'
+
+/**
+ * BlueID mode (step B3): people, groups and units are managed at BlueID — the admin screens of BlueDrive only show them, and link here.
+ * Only an https address is ever used as a link.
+ */
+export const blueIdDirectoryUrl = (): string | undefined => (directoryUrl?.startsWith('https://') ? directoryUrl : undefined)
 
 /** Every cookie-authenticated write carries it: a cross-site form or image cannot add a custom header. */
 export const CSRF_HEADER = 'X-BlueDrive-Csrf'
@@ -15,7 +22,11 @@ export const CSRF_HEADER = 'X-BlueDrive-Csrf'
 export async function loadIdentityMode(): Promise<void> {
   try {
     const res = await fetch('/api/v1/auth/mode')
-    if (res.ok) mode = ((await res.json()) as { mode?: string }).mode === 'bff' ? 'bff' : 'local'
+    if (res.ok) {
+      const body = (await res.json()) as { mode?: string; directoryUrl?: string }
+      mode = body.mode === 'bff' ? 'bff' : 'local'
+      directoryUrl = body.directoryUrl
+    }
   } catch {
     // The API is unreachable: the login page shows the error of its first call.
   }

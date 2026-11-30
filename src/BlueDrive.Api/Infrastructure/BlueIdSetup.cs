@@ -10,6 +10,7 @@ using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authentication.OpenIdConnect;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Filters;
+using Microsoft.Extensions.Caching.Memory;
 using Microsoft.IdentityModel.JsonWebTokens;
 using Microsoft.IdentityModel.Protocols.OpenIdConnect;
 using Microsoft.IdentityModel.Tokens;
@@ -35,6 +36,10 @@ public sealed class BlueIdSettings
     public string? DevHosts { get; set; }
     /// <summary>Bearer token BlueID sends with pushed events, when the resource is configured with one.</summary>
     public string? EventBearerToken { get; set; }
+    /// <summary>Step B3: minutes between two directory delta rounds (0 = only at start-up and when an event asks for one).</summary>
+    public int DirectorySyncMinutes { get; set; } = 15;
+    /// <summary>Step B4: the public client of BlueDrive Desktop at BlueID (product clients file, <c>"type": "public"</c>).</summary>
+    public string DesktopClientId { get; set; } = "bluedrive-desktop";
 
     public static readonly string[] Scopes = ["openid", "profile", "email", "offline_access", "drive.read", "drive.write"];
 }
@@ -70,6 +75,9 @@ public static class BlueIdSetup
         services.AddSingleton<HubConnections>();
         services.AddOptions<Microsoft.AspNetCore.SignalR.HubOptions>().Configure<HubConnections>((o, hubs) => Microsoft.AspNetCore.SignalR.HubOptionsExtensions.AddFilter(o, hubs));
         services.AddHostedService<HubRevocationSweeper>();
+        services.AddSingleton<BlueIdDirectorySync>();
+        services.AddHostedService(sp => sp.GetRequiredService<BlueIdDirectorySync>());
+        services.AddScoped<BlueIdDirectoryEvents>();
 
         services.AddBlueId(o =>
         {
@@ -216,9 +224,49 @@ public static class BlueIdSetup
                 await Problem(ctx, 403, "Yêu cầu thiếu dấu chống giả mạo (CSRF).");
                 return;
             }
-            if (!viaCookie) await ctx.RequestServices.GetRequiredService<BlueIdUsers>().SyncAsync(who, ctx.RequestAborted);
+            if (!viaCookie)
+            {
+                await ctx.RequestServices.GetRequiredService<BlueIdUsers>().SyncAsync(who, ctx.RequestAborted);
+                if (!await DeviceAsync(ctx, user, who.Sub)) return;
+            }
             await next();
         });
+    }
+
+    /// <summary>The device header of BlueDrive Desktop (B4): which enrolled installation of the person makes the call.</summary>
+    public const string DeviceHeader = "X-BlueDrive-Device";
+
+    /// <summary>
+    /// A call naming a device (header, or <c>?device=</c> on the hubs) must name an active device of the token's person; it then carries the
+    /// claim <c>did</c> as the former device sessions did. A revoked or wiped device gets 403 with <c>X-BlueDrive-Device-Status: revoked</c>
+    /// (the desktop stops syncing). The device state is cached 10 seconds.
+    /// </summary>
+    private static async Task<bool> DeviceAsync(HttpContext ctx, ClaimsPrincipal user, Guid sub)
+    {
+        var raw = ctx.Request.Headers[DeviceHeader].ToString();
+        if (raw.Length == 0 && ctx.Request.Path.StartsWithSegments("/hubs")) raw = ctx.Request.Query["device"].ToString();
+        if (raw.Length == 0) return true;
+        if (!Guid.TryParse(raw, out var deviceId))
+        {
+            await Problem(ctx, 400, "Mã thiết bị không hợp lệ.");
+            return false;
+        }
+        var cache = ctx.RequestServices.GetRequiredService<Microsoft.Extensions.Caching.Memory.IMemoryCache>();
+        var owner = await cache.GetOrCreateAsync(("bd-device", deviceId), async e =>
+        {
+            e.AbsoluteExpirationRelativeToNow = TimeSpan.FromSeconds(10);
+            var db = ctx.RequestServices.GetRequiredService<IAppDbContext>();
+            return await Microsoft.EntityFrameworkCore.EntityFrameworkQueryableExtensions.FirstOrDefaultAsync(
+                db.Devices.Where(d => d.Id == deviceId && d.Status == Domain.Enums.DeviceStatus.Active).Select(d => (Guid?)d.UserId), ctx.RequestAborted);
+        });
+        if (owner != sub)
+        {
+            ctx.Response.Headers["X-BlueDrive-Device-Status"] = "revoked";
+            await Problem(ctx, 403, "Thiết bị này đã bị thu hồi quyền truy cập. Vui lòng đăng nhập lại.");
+            return false;
+        }
+        ((ClaimsIdentity)user.Identity!).AddClaim(new Claim("did", deviceId.ToString()));
+        return true;
     }
 
     /// <summary>SignalR clients with a bearer token (desktop, mobile) put it in ?access_token= (WebSockets cannot send headers).</summary>
@@ -242,11 +290,39 @@ public static class BlueIdSetup
         app.MapGet("/api/v1/auth/signout", () => Results.SignOut(new AuthenticationProperties { RedirectUri = "/" }, [CookieScheme, OidcScheme]))
             .AllowAnonymous();
 
+        // BlueDrive Desktop learns where to sign in from the server it is pointed at (public client, contract 1.19 section 3.1).
+        app.MapGet("/api/v1/auth/desktop", (BlueIdSettings s) => Results.Ok(new
+        {
+            issuer = s.Issuer, clientId = s.DesktopClientId, resource = s.Resource, scopes = string.Join(' ', BlueIdSettings.Scopes),
+            redirectPath = "/oauth/callback",
+        })).AllowAnonymous();
+
+        // The desktop always opens the server's sign-in page; with BlueID it lands here and goes on to BlueID's authorization endpoint as
+        // the public client of the desktop (contract 1.19 3.1): the code comes back to the desktop's loopback address, not to this server.
+        app.MapGet("/api/v1/auth/desktop/authorize", async (HttpContext http, BlueIdSettings s, Microsoft.Extensions.Options.IOptionsMonitor<OpenIdConnectOptions> oidc,
+            [FromQuery(Name = "redirect_uri")] string? redirectUri, [FromQuery(Name = "code_challenge")] string? challenge,
+            [FromQuery(Name = "code_challenge_method")] string? method, string? state, string? claims) =>
+        {
+            if (redirectUri is null || !DesktopRedirect(redirectUri) || method != "S256" || challenge is not { Length: >= 43 and <= 128 })
+                return Results.Problem(statusCode: 400, detail: "Yêu cầu đăng nhập của BlueDrive Desktop không hợp lệ.");
+            var meta = await oidc.Get(OidcScheme).ConfigurationManager!.GetConfigurationAsync(http.RequestAborted);
+            var url = $"{meta.AuthorizationEndpoint}?response_type=code&client_id={Uri.EscapeDataString(s.DesktopClientId)}&redirect_uri={Uri.EscapeDataString(redirectUri)}" +
+                $"&scope={Uri.EscapeDataString(string.Join(' ', BlueIdSettings.Scopes))}&resource={Uri.EscapeDataString(s.Resource)}" +
+                $"&code_challenge={Uri.EscapeDataString(challenge)}&code_challenge_method=S256&claims={Uri.EscapeDataString(ClaimsRequest(claims is { Length: < 2048 } ? claims : null))}" +
+                (state is { Length: > 0 and < 512 } ? $"&state={Uri.EscapeDataString(state)}" : "");
+            return Results.Redirect(url);
+        }).AllowAnonymous();
+
         // BlueID's calls (contract 6, 7.3, 7.7): back-channel logout, pushed security events, tenant status for the platform operators.
         app.MapPost("/blueid/backchannel-logout", BlueIdBackchannelLogout.HandleAsync).AllowAnonymous().DisableAntiforgery();
         app.MapBlueIdEvents("/blueid/events");
         app.MapBlueIdTenantStatus("/blueid/tenants/{tid}/status").AllowAnonymous();
     }
+
+    /// <summary>The desktop's loopback address as BlueID registered it (docs/12 4): http://127.0.0.1 or [::1], any port, path /oauth/callback.</summary>
+    public static bool DesktopRedirect(string redirectUri) =>
+        Uri.TryCreate(redirectUri, UriKind.Absolute, out var u) && u.Scheme == Uri.UriSchemeHttp && u.Port > 1023
+        && (u.Host == "127.0.0.1" || u.Host == "[::1]") && u.AbsolutePath == "/oauth/callback" && u.Query.Length == 0 && u.Fragment.Length == 0;
 
     /// <summary>The person a BlueID principal (access token or BFF cookie) names, or null when it is not one.</summary>
     public static BlueIdIdentity? Identity(ClaimsPrincipal p)

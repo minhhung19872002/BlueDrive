@@ -19,6 +19,19 @@ public class BlueIdSeenEvent
     public DateTime ReceivedAt { get; set; }
 }
 
+/// <summary>
+/// Where the directory delta of a tenant stands (contract 8.5): the token of the last round, written in the same transaction as the data
+/// that round brought (BlueID docs/11 7 "IBlueIdDirectoryClient").
+/// </summary>
+public class BlueIdDeltaToken
+{
+    public string TenantId { get; set; } = "";
+    /// <summary>"orgUnits", "users" or "groups".</summary>
+    public string Kind { get; set; } = "";
+    public string Token { get; set; } = "";
+    public DateTime UpdatedAt { get; set; }
+}
+
 /// <summary>The last <c>bid_seq</c> handled for one subject (older events of it are skipped, contract 7.1).</summary>
 public class BlueIdSubjectSeq
 {

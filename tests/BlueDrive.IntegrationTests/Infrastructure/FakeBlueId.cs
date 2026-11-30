@@ -32,6 +32,9 @@ public sealed class FakeBlueId
 
     public HttpMessageHandler Handler => new FakeHandler(this);
 
+    /// <summary>The directory of the served tenant (<see cref="TenantA"/>).</summary>
+    public FakeBlueIdDirectory Directory { get; } = new();
+
     /// <summary>What BlueDrive asked of BlueID's internal API: <c>PUT /internal/v1/users/{sub}/legal-hold</c> (sub, body).</summary>
     public List<(Guid Sub, string Body)> LegalHoldRequests { get; } = [];
     /// <summary>Client credentials tokens handed to BlueDrive (resource, scope, token).</summary>
@@ -242,6 +245,7 @@ public sealed class FakeBlueId
                     "/connect/token" when request.Method == HttpMethod.Post =>
                         Json(id.Token((await request.Content!.ReadAsStringAsync(ct)).Split('&').Select(p => p.Split('=', 2))
                             .ToDictionary(p => WebUtility.UrlDecode(p[0]), p => WebUtility.UrlDecode(p.Length > 1 ? p[1] : "")))),
+                    _ when request.Method == HttpMethod.Get && path.StartsWith("/directory/v1/", StringComparison.Ordinal) => Directory(request, path),
                     _ when request.Method == HttpMethod.Put && path.StartsWith("/internal/v1/users/", StringComparison.Ordinal)
                         && path.EndsWith("/legal-hold", StringComparison.Ordinal) => await LegalHold(request, path, ct),
                     _ => new HttpResponseMessage(HttpStatusCode.NotFound),
@@ -251,6 +255,19 @@ public sealed class FakeBlueId
             {
                 return new HttpResponseMessage(HttpStatusCode.BadRequest) { Content = new StringContent(JsonSerializer.Serialize(new { error = e.Message }), Encoding.UTF8, "application/json") };
             }
+        }
+
+        /// <summary>The directory API with an app token for the served tenant (client credentials with tenant=, contract 3.4).</summary>
+        private HttpResponseMessage Directory(HttpRequestMessage request, string path)
+        {
+            if (!id.KnownClientToken(request.Headers.Authorization?.Parameter, "directory.delta")
+                && !id.KnownClientToken(request.Headers.Authorization?.Parameter, "directory.read.all"))
+                return new HttpResponseMessage(HttpStatusCode.Unauthorized);
+            var parts = path["/directory/v1/".Length..].Split('/');
+            var query = System.Web.HttpUtility.ParseQueryString(request.RequestUri!.Query);
+            if (parts is [var kind, "delta"]) return id.Directory.Delta(kind, query["deltaToken"]);
+            if (parts is ["users", var user]) return id.Directory.User(Uri.UnescapeDataString(user));
+            return new HttpResponseMessage(HttpStatusCode.NotFound);
         }
 
         private async Task<HttpResponseMessage> LegalHold(HttpRequestMessage request, string path, CancellationToken ct)
@@ -284,6 +301,8 @@ public sealed class BlueIdApiFactory : ApiFactory
         builder.UseSetting("BlueId:KeyFile", keyFile);
         builder.UseSetting("BlueId:KeyId", FakeBlueId.ClientKeyId);
         builder.UseSetting("BlueId:TenantId", FakeBlueId.TenantA);
+        // The directory sync runs when a test (or an event) asks, not on a timer.
+        builder.UseSetting("BlueId:DirectorySyncMinutes", "0");
         builder.ConfigureServices(services =>
         {
             Microsoft.Extensions.DependencyInjection.ServiceCollectionServiceExtensions.AddSingleton(services, new BlueDrive.Api.Infrastructure.BlueIdBackchannel(BlueId.Handler));

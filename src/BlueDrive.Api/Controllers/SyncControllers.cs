@@ -19,6 +19,14 @@ public class SyncController : ApiControllerBase
     [HttpPost("devices")]
     public Task<DeviceDto> RegisterDevice(RegisterDeviceCommand cmd) => Mediator.Send(cmd);
 
+    /// <summary>
+    /// BlueID mode: BlueDrive Desktop, signed in at BlueID, enrols its installation (device id + secret). Every later call carries the device in
+    /// <c>X-BlueDrive-Device</c> (docs/chuyen-sang-blueid.md "Thiết kế B4").
+    /// </summary>
+    [HttpPost("devices/enroll")]
+    public async Task<IActionResult> Enroll(EnrollDeviceCommand cmd, [FromServices] IConfiguration config) =>
+        Infrastructure.BlueIdSetup.Enabled(config) ? Ok(await Mediator.Send(cmd)) : NotFound();
+
     /// <summary>Trạng thái thiết bị (thu hồi / lệnh xóa dữ liệu từ xa đã ký / yêu cầu cập nhật ứng dụng).</summary>
     [HttpGet("devices/current")]
     public Task<DeviceStatusDto> CurrentDevice([FromQuery] string? appVersion) => Mediator.Send(new GetDeviceStatusQuery(appVersion));

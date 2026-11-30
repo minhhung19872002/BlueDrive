@@ -1516,6 +1516,13 @@
     "redirecting": "Đang chuyển tới BlueID để đăng nhập…",
     "failed": "Đăng nhập không thành công: {{reason}}",
     "retry": "Thử lại",
-    "managedAtBlueId": "Tài khoản, mật khẩu và phiên đăng nhập được quản lý ở BlueID."
+    "managedAtBlueId": "Tài khoản, mật khẩu và phiên đăng nhập được quản lý ở BlueID.",
+    "managedUsers": "Người dùng được quản lý ở BlueID (tài khoản, đơn vị, nhóm, giấy phép). Ở đây chỉ chọn vai trò BlueDrive của họ.",
+    "managedGroups": "Nhóm và thành viên lấy từ BlueID. Ở đây chọn vai trò BlueDrive mà mọi thành viên của nhóm có.",
+    "managedUnits": "Đơn vị tổ chức lấy từ BlueID và được sửa ở BlueID.",
+    "openPortal": "Mở BlueID",
+    "roles": "Vai trò BlueDrive",
+    "rolesOf": "Vai trò BlueDrive — {{name}}",
+    "rolesHint": "Vai trò quản trị đi theo vai trò Drive.Admin và Site.Admin được gán ở BlueID."
   }
 }

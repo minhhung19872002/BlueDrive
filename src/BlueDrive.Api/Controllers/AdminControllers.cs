@@ -31,14 +31,14 @@ public class OrganizationsController : ApiControllerBase
     public async Task<IActionResult> Export([FromQuery] ListOrganizationsQuery query, [FromQuery] string format = "xlsx")
         => FileResult(await Mediator.Send(new ExportOrganizationsQuery(query, format, ExportedBy)));
 
-    [HttpPost, HasPermission(Perm.OrgCreate)]
+    [LocalIdentityOnly] [HttpPost, HasPermission(Perm.OrgCreate)]
     public async Task<IActionResult> Create(SaveOrganizationCommand cmd) => Ok(new { id = await Mediator.Send(cmd with { Id = null }) });
 
-    [HttpPut("{id:guid}"), HasPermission(Perm.OrgEdit)]
+    [LocalIdentityOnly] [HttpPut("{id:guid}"), HasPermission(Perm.OrgEdit)]
     public async Task<IActionResult> Update(Guid id, SaveOrganizationCommand cmd) => Ok(new { id = await Mediator.Send(cmd with { Id = id }) });
 
     /// <summary>Kéo thả: đổi đơn vị cha và thứ tự.</summary>
-    [HttpPost("{id:guid}/move"), HasPermission(Perm.OrgEdit)]
+    [LocalIdentityOnly] [HttpPost("{id:guid}/move"), HasPermission(Perm.OrgEdit)]
     public async Task<IActionResult> Move(Guid id, MoveOrganizationCommand cmd)
     {
         await Mediator.Send(cmd with { Id = id });
@@ -46,7 +46,7 @@ public class OrganizationsController : ApiControllerBase
     }
 
     /// <summary>Xóa; nếu còn người dùng/đơn vị con thì chỉ cho phép "ngừng hoạt động" (deactivateIfInUse=true).</summary>
-    [HttpDelete("{id:guid}"), HasPermission(Perm.OrgDelete)]
+    [LocalIdentityOnly] [HttpDelete("{id:guid}"), HasPermission(Perm.OrgDelete)]
     public async Task<IActionResult> Delete(Guid id, [FromQuery] bool deactivateIfInUse = false)
         => Ok(new { result = await Mediator.Send(new DeleteOrganizationCommand(id, deactivateIfInUse)) });
 }
@@ -70,27 +70,27 @@ public class UsersController : ApiControllerBase
     public async Task<IActionResult> Export([FromQuery] ListUsersQuery query, [FromQuery] string format = "xlsx")
         => FileResult(await Mediator.Send(new ExportUsersQuery(query, format, ExportedBy)));
 
-    [HttpPost, HasPermission(Perm.UserCreate)]
+    [LocalIdentityOnly] [HttpPost, HasPermission(Perm.UserCreate)]
     public Task<SaveUserResult> Create(SaveUserCommand cmd) => Mediator.Send(cmd with { Id = null });
 
-    [HttpPut("{id:guid}"), HasPermission(Perm.UserEdit)]
+    [LocalIdentityOnly] [HttpPut("{id:guid}"), HasPermission(Perm.UserEdit)]
     public Task<SaveUserResult> Update(Guid id, SaveUserCommand cmd) => Mediator.Send(cmd with { Id = id, Password = null });
 
-    [HttpDelete("{id:guid}"), HasPermission(Perm.UserDelete)]
+    [LocalIdentityOnly] [HttpDelete("{id:guid}"), HasPermission(Perm.UserDelete)]
     public async Task<IActionResult> Delete(Guid id)
     {
         await Mediator.Send(new DeleteUserCommand(id));
         return NoContent();
     }
 
-    [HttpPost("{id:guid}/lock"), HasPermission(Perm.UserAdmin)]
+    [LocalIdentityOnly] [HttpPost("{id:guid}/lock"), HasPermission(Perm.UserAdmin)]
     public async Task<IActionResult> Lock(Guid id)
     {
         await Mediator.Send(new SetUserLockCommand(id, true));
         return NoContent();
     }
 
-    [HttpPost("{id:guid}/unlock"), HasPermission(Perm.UserAdmin)]
+    [LocalIdentityOnly] [HttpPost("{id:guid}/unlock"), HasPermission(Perm.UserAdmin)]
     public async Task<IActionResult> Unlock(Guid id)
     {
         await Mediator.Send(new SetUserLockCommand(id, false));
@@ -98,26 +98,40 @@ public class UsersController : ApiControllerBase
     }
 
     /// <summary>Quản trị đặt lại mật khẩu (sinh mật khẩu tạm nếu không nhập).</summary>
-    [HttpPost("{id:guid}/reset-password"), HasPermission(Perm.UserAdmin)]
+    [LocalIdentityOnly] [HttpPost("{id:guid}/reset-password"), HasPermission(Perm.UserAdmin)]
     public Task<SaveUserResult> ResetPassword(Guid id, [FromBody] ResetPasswordBody? body) => Mediator.Send(new AdminResetPasswordCommand(id, body?.NewPassword));
 
     /// <summary>Gán đơn vị/vai trò hàng loạt.</summary>
-    [HttpPost("bulk-assign"), HasPermission(Perm.UserEdit)]
+    [LocalIdentityOnly] [HttpPost("bulk-assign"), HasPermission(Perm.UserEdit)]
     public async Task<IActionResult> BulkAssign(BulkAssignUsersCommand cmd) => Ok(new { updated = await Mediator.Send(cmd) });
 
     /// <summary>Tải tệp mẫu Excel nhập người dùng.</summary>
-    [HttpGet("import-template"), HasPermission(Perm.UserCreate)]
+    [LocalIdentityOnly] [HttpGet("import-template"), HasPermission(Perm.UserCreate)]
     public async Task<IActionResult> ImportTemplate() => FileResult(await Mediator.Send(new GetUserImportTemplateQuery()));
 
     /// <summary>Nhập người dùng hàng loạt từ Excel (dryRun=true chỉ kiểm tra).</summary>
-    [HttpPost("import"), HasPermission(Perm.UserCreate), RequestSizeLimit(20_000_000)]
+    [LocalIdentityOnly] [HttpPost("import"), HasPermission(Perm.UserCreate), RequestSizeLimit(20_000_000)]
     public async Task<ImportUsersResult> Import(IFormFile file, [FromQuery] bool dryRun = false)
     {
         await using var s = file.OpenReadStream();
         return await Mediator.Send(new ImportUsersCommand(s, dryRun));
     }
 
+    /// <summary>The BlueDrive roles of a person (BlueID mode: everything else about people is managed at BlueID).</summary>
+    [HttpPut("{id:guid}/roles"), HasPermission(Perm.UserEdit)]
+    public async Task<IActionResult> SetRoles(Guid id, RoleIdsBody body)
+    {
+        await Mediator.Send(new SetUserRolesCommand(id, body.RoleIds, ReservedRoles(HttpContext)));
+        return NoContent();
+    }
+
     public sealed record ResetPasswordBody(string? NewPassword);
+
+    public sealed record RoleIdsBody(IReadOnlyList<Guid> RoleIds);
+
+    /// <summary>BlueID mode: the administrator roles follow the BlueID app roles Drive.Admin / Site.Admin, never given by hand.</summary>
+    internal static IReadOnlyList<string>? ReservedRoles(HttpContext ctx) =>
+        BlueDrive.Api.Infrastructure.BlueIdSetup.Enabled(ctx.RequestServices.GetRequiredService<IConfiguration>()) ? [Perm.Roles.Admin, Perm.Roles.SiteAdmin] : null;
 }
 
 /// <summary>Nhóm người dùng (HSMT #4).</summary>
@@ -131,16 +145,27 @@ public class UserGroupsController : ApiControllerBase
     [HttpGet("{id:guid}"), HasPermission(Perm.GroupView)]
     public Task<UserGroupDetailDto> Get(Guid id) => Mediator.Send(new GetUserGroupQuery(id));
 
-    [HttpPost, HasPermission(Perm.GroupCreate)]
+    [LocalIdentityOnly] [HttpPost, HasPermission(Perm.GroupCreate)]
     public async Task<IActionResult> Create(SaveUserGroupCommand cmd) => Ok(new { id = await Mediator.Send(cmd with { Id = null }) });
 
-    [HttpPut("{id:guid}"), HasPermission(Perm.GroupEdit)]
+    [LocalIdentityOnly] [HttpPut("{id:guid}"), HasPermission(Perm.GroupEdit)]
     public async Task<IActionResult> Update(Guid id, SaveUserGroupCommand cmd) => Ok(new { id = await Mediator.Send(cmd with { Id = id }) });
 
-    [HttpDelete("{id:guid}"), HasPermission(Perm.GroupDelete)]
+    [LocalIdentityOnly] [HttpDelete("{id:guid}"), HasPermission(Perm.GroupDelete)]
     public async Task<IActionResult> Delete(Guid id)
     {
         await Mediator.Send(new DeleteUserGroupCommand(id));
+        return NoContent();
+    }
+
+    /// <summary>BlueDrive roles of a group: every member (nested groups included) has them.</summary>
+    [HttpGet("{id:guid}/roles"), HasPermission(Perm.GroupView)]
+    public Task<IReadOnlyList<Guid>> Roles(Guid id) => Mediator.Send(new GroupRolesQuery(id));
+
+    [HttpPut("{id:guid}/roles"), HasPermission(Perm.GroupEdit)]
+    public async Task<IActionResult> SetRoles(Guid id, UsersController.RoleIdsBody body)
+    {
+        await Mediator.Send(new SetGroupRolesCommand(id, body.RoleIds, UsersController.ReservedRoles(HttpContext)));
         return NoContent();
     }
 }

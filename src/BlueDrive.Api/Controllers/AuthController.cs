@@ -78,8 +78,11 @@ public class AuthController : ApiControllerBase
 
     /// <summary>Thông tin hiển thị (tên phần mềm, đơn vị, logo).</summary>
     /// <summary>How the web signs in: "local" (built-in) or "bff" (BlueID, server-held tokens, session cookie).</summary>
+    /// <remarks>BlueID mode also names the BlueID portal where people, groups and units are managed (step B3).</remarks>
     [HttpGet("mode"), AllowAnonymous]
-    public IActionResult Mode([FromServices] IConfiguration config) => Ok(new { mode = Infrastructure.BlueIdSetup.Enabled(config) ? "bff" : "local" });
+    public IActionResult Mode([FromServices] IConfiguration config) => Infrastructure.BlueIdSetup.Enabled(config)
+        ? Ok(new { mode = "bff", directoryUrl = config["BlueId:PortalUrl"] is { Length: > 0 } portal ? portal : config["BlueId:Issuer"] })
+        : Ok(new { mode = "local" });
 
     [HttpGet("branding"), AllowAnonymous]
     public Task<Dictionary<string, string>> Branding() => Mediator.Send(new GetBrandingQuery());

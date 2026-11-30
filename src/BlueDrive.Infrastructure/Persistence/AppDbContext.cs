@@ -29,11 +29,13 @@ public partial class AppDbContext(DbContextOptions<AppDbContext> options) : DbCo
     public DbSet<BlueIdRevocation> BlueIdRevocations => Set<BlueIdRevocation>();
     public DbSet<BlueIdSeenEvent> BlueIdSeenEvents => Set<BlueIdSeenEvent>();
     public DbSet<BlueIdSubjectSeq> BlueIdSubjectSeqs => Set<BlueIdSubjectSeq>();
+    public DbSet<BlueIdDeltaToken> BlueIdDeltaTokens => Set<BlueIdDeltaToken>();
     public DbSet<PasswordHistory> PasswordHistories => Set<PasswordHistory>();
     public DbSet<UserGroup> UserGroups => Set<UserGroup>();
     public DbSet<UserGroupMember> UserGroupMembers => Set<UserGroupMember>();
     public DbSet<Role> Roles => Set<Role>();
     public DbSet<UserRole> UserRoles => Set<UserRole>();
+    public DbSet<GroupRole> GroupRoles => Set<GroupRole>();
     public DbSet<Permission> Permissions => Set<Permission>();
     public DbSet<RolePermission> RolePermissions => Set<RolePermission>();
     public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
@@ -167,11 +169,18 @@ public partial class AppDbContext(DbContextOptions<AppDbContext> options) : DbCo
         b.Entity<BlueIdRevocation>(e => { e.ToTable("blueid_revocations"); e.HasKey(x => new { x.Kind, x.Key }); e.HasIndex(x => x.Toe); });
         b.Entity<BlueIdSeenEvent>(e => { e.ToTable("blueid_seen_events"); e.HasKey(x => x.Jti); e.HasIndex(x => x.ReceivedAt); });
         b.Entity<BlueIdSubjectSeq>(e => { e.ToTable("blueid_subject_seqs"); e.HasKey(x => new { x.SubjectType, x.SubjectId }); });
+        b.Entity<BlueIdDeltaToken>(e => { e.ToTable("blueid_delta_tokens"); e.HasKey(x => new { x.TenantId, x.Kind }); });
         b.Entity<UserRole>(e =>
         {
             e.HasKey(x => new { x.UserId, x.RoleId });
             e.HasOne(x => x.User).WithMany(x => x.UserRoles).HasForeignKey(x => x.UserId);
             e.HasOne(x => x.Role).WithMany().HasForeignKey(x => x.RoleId);
+        });
+        b.Entity<GroupRole>(e =>
+        {
+            e.HasKey(x => new { x.GroupId, x.RoleId });
+            e.HasOne(x => x.Group).WithMany().HasForeignKey(x => x.GroupId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne(x => x.Role).WithMany().HasForeignKey(x => x.RoleId).OnDelete(DeleteBehavior.Cascade);
         });
         b.Entity<Permission>(e => { e.HasKey(x => x.Code); e.Property(x => x.Code).HasMaxLength(100); });
         b.Entity<RolePermission>(e =>

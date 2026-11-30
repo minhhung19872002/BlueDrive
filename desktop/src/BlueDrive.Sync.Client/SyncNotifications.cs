@@ -24,12 +24,14 @@ public sealed class SyncNotifications : IAsyncDisposable
 
     public HubConnectionState State => _hub.State;
 
-    public SyncNotifications(Uri server, Func<Task<string?>> accessToken, Func<HttpMessageHandler>? handlerFactory = null)
+    /// <param name="deviceId">The enrolled device (BlueID sign-in): sent as <c>X-BlueDrive-Device</c> so the hub knows the installation.</param>
+    public SyncNotifications(Uri server, Func<Task<string?>> accessToken, Func<HttpMessageHandler>? handlerFactory = null, Guid? deviceId = null)
     {
         _hub = new HubConnectionBuilder()
             .WithUrl(new Uri(BlueDriveHttp.Normalize(server), "hubs/sync"), o =>
             {
                 o.AccessTokenProvider = accessToken;
+                if (deviceId is { } id && id != Guid.Empty) o.Headers[DeviceAuthHandler.DeviceHeader] = id.ToString();
                 // Same TLS rules as the API (optional certificate pinning) for WebSockets and the HTTP fallbacks.
                 o.WebSocketConfiguration = ws => ws.RemoteCertificateValidationCallback = CertificatePinning.Callback;
                 if (handlerFactory is null)

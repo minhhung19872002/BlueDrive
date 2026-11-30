@@ -4,7 +4,10 @@ using Microsoft.Extensions.Caching.Memory;
 
 namespace BlueDrive.Infrastructure.Security;
 
-/// <summary>Resolves functional (RBAC) permissions of a user from roles, cached for 5 minutes.</summary>
+/// <summary>
+/// Resolves functional (RBAC) permissions of a user from their roles and the roles of the groups they count in (principal_memberships:
+/// nested groups included), cached for 5 minutes.
+/// </summary>
 public sealed class PermissionService(IAppDbContext db, IMemoryCache cache) : IPermissionService
 {
     private const string VersionKey = "perm:version";
@@ -15,10 +18,12 @@ public sealed class PermissionService(IAppDbContext db, IMemoryCache cache) : IP
         var key = $"perm:{version}:{userId}";
         if (cache.TryGetValue(key, out IReadOnlySet<string>? cached) && cached is not null) return cached;
 
-        var codes = await (from ur in db.UserRoles
-                           join rp in db.RolePermissions on ur.RoleId equals rp.RoleId
-                           where ur.UserId == userId
-                           select rp.PermissionCode).Distinct().ToListAsync(ct);
+        var roleIds = db.UserRoles.Where(ur => ur.UserId == userId).Select(ur => ur.RoleId)
+            .Union(from m in db.PrincipalMemberships
+                   join gr in db.GroupRoles on m.PrincipalId equals gr.GroupId
+                   where m.UserId == userId
+                   select gr.RoleId);
+        var codes = await db.RolePermissions.Where(rp => roleIds.Contains(rp.RoleId)).Select(rp => rp.PermissionCode).Distinct().ToListAsync(ct);
         IReadOnlySet<string> set = codes.ToHashSet(StringComparer.Ordinal);
         // 4–5 minutes, spread: sets cached at the same sign-in wave do not all reload in the same second.
         cache.Set(key, set, TimeSpan.FromMinutes(5) - TimeSpan.FromSeconds(Random.Shared.Next(60)));

@@ -23,7 +23,7 @@ namespace BlueDrive.Api.Infrastructure;
 /// API nodes at once, ends the same ("at least once", no distributed lock in the package).
 /// </summary>
 public sealed class BlueDriveEventHandler(BlueIdSettings settings, BlueIdUsers users, IBlueIdRevocations revocations, BlueIdLegalHolds holds,
-    HubConnections hubs, ILogger<BlueDriveEventHandler> log) : IBlueIdEventHandler
+    BlueIdDirectoryEvents directory, HubConnections hubs, ILogger<BlueDriveEventHandler> log) : IBlueIdEventHandler
 {
     public async Task HandleAsync(BlueIdEvent e, CancellationToken ct)
     {
@@ -62,6 +62,10 @@ public sealed class BlueDriveEventHandler(BlueIdSettings settings, BlueIdUsers u
             case "tenant.deleted":
                 // Every token of the tenant is refused for good (recorded by the package, docs/11 7). Deleting its data comes with step B8.
                 log.LogCritical("BlueID báo tenant {Tid} đã bị xoá: mọi đăng nhập của tenant bị từ chối", e.TenantId);
+                break;
+            default:
+                // Units, groups, people's directory fields (step B3).
+                await directory.HandleAsync(e, ct);
                 break;
         }
         // Revocations close open connections on this node at once (the sweeper does it on the other nodes within a second).

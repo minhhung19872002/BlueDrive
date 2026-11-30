@@ -504,6 +504,31 @@ namespace BlueDrive.Infrastructure.Persistence.Migrations
                     b.ToTable("backup_jobs", (string)null);
                 });
 
+            modelBuilder.Entity("BlueDrive.Domain.Entities.BlueIdDeltaToken", b =>
+                {
+                    b.Property<string>("TenantId")
+                        .HasColumnType("text")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<string>("Kind")
+                        .HasColumnType("text")
+                        .HasColumnName("kind");
+
+                    b.Property<string>("Token")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("token");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("TenantId", "Kind")
+                        .HasName("pk_blueid_delta_tokens");
+
+                    b.ToTable("blueid_delta_tokens", (string)null);
+                });
+
             modelBuilder.Entity("BlueDrive.Domain.Entities.BlueIdRevocation", b =>
                 {
                     b.Property<string>("Kind")
@@ -1563,6 +1588,25 @@ namespace BlueDrive.Infrastructure.Persistence.Migrations
                         .HasDatabaseName("ix_group_nestings_child_group_id");
 
                     b.ToTable("group_nestings", (string)null);
+                });
+
+            modelBuilder.Entity("BlueDrive.Domain.Entities.GroupRole", b =>
+                {
+                    b.Property<Guid>("GroupId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("group_id");
+
+                    b.Property<Guid>("RoleId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("role_id");
+
+                    b.HasKey("GroupId", "RoleId")
+                        .HasName("pk_group_roles");
+
+                    b.HasIndex("RoleId")
+                        .HasDatabaseName("ix_group_roles_role_id");
+
+                    b.ToTable("group_roles", (string)null);
                 });
 
             modelBuilder.Entity("BlueDrive.Domain.Entities.Guest", b =>
@@ -3003,6 +3047,10 @@ namespace BlueDrive.Infrastructure.Persistence.Migrations
                     b.Property<string>("Email")
                         .HasColumnType("text")
                         .HasColumnName("email");
+
+                    b.Property<bool>("FromBlueId")
+                        .HasColumnType("boolean")
+                        .HasColumnName("from_blue_id");
 
                     b.Property<bool>("IsActive")
                         .HasColumnType("boolean")
@@ -6334,6 +6382,10 @@ namespace BlueDrive.Infrastructure.Persistence.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("failed_login_count");
 
+                    b.Property<bool>("FromBlueId")
+                        .HasColumnType("boolean")
+                        .HasColumnName("from_blue_id");
+
                     b.Property<string>("FullName")
                         .IsRequired()
                         .HasMaxLength(255)
@@ -6500,6 +6552,10 @@ namespace BlueDrive.Infrastructure.Persistence.Migrations
                     b.Property<string>("Description")
                         .HasColumnType("text")
                         .HasColumnName("description");
+
+                    b.Property<bool>("FromBlueId")
+                        .HasColumnType("boolean")
+                        .HasColumnName("from_blue_id");
 
                     b.Property<string>("Name")
                         .IsRequired()
@@ -6927,6 +6983,27 @@ namespace BlueDrive.Infrastructure.Persistence.Migrations
                     b.Navigation("Parent");
 
                     b.Navigation("Workspace");
+                });
+
+            modelBuilder.Entity("BlueDrive.Domain.Entities.GroupRole", b =>
+                {
+                    b.HasOne("BlueDrive.Domain.Entities.UserGroup", "Group")
+                        .WithMany()
+                        .HasForeignKey("GroupId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_group_roles_user_groups_group_id");
+
+                    b.HasOne("BlueDrive.Domain.Entities.Role", "Role")
+                        .WithMany()
+                        .HasForeignKey("RoleId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_group_roles_roles_role_id");
+
+                    b.Navigation("Group");
+
+                    b.Navigation("Role");
                 });
 
             modelBuilder.Entity("BlueDrive.Domain.Entities.HubPermission", b =>

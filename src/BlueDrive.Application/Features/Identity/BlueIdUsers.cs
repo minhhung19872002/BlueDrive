@@ -20,6 +20,9 @@ public sealed record BlueIdIdentity(
     public bool MayUseProduct => Licenses.Contains(DriveLicense, StringComparer.Ordinal) || Licenses.Contains(SiteLicense, StringComparer.Ordinal);
 }
 
+/// <summary>A person of the BlueID directory (contract 8.3), as the directory sync needs them.</summary>
+public sealed record DirectoryPerson(Guid Sub, string? Upn, string? Name, string? Mail, bool Guest, bool Active, Guid? OrgUnitId, IReadOnlyList<string>? Licenses);
+
 /// <summary>
 /// The local copy of BlueID people (docs/chuyen-sang-blueid.md 3.5): a <see cref="User"/> keyed by the BlueID <c>sub</c>, refreshed from
 /// the person's tokens (later also from events and the directory delta). BlueDrive's own model (roles and permissions, the permission
@@ -43,7 +46,7 @@ public sealed class BlueIdUsers(IAppDbContext db, ISettingsService settings, ISe
         var isNew = user is null;
         if (user is null)
         {
-            user = new User { Id = who.Sub, IsActive = true, IsGuest = who.Guest };
+            user = new User { Id = who.Sub, IsActive = true, IsGuest = who.Guest, FromBlueId = true };
             db.Users.Add(user);
         }
 
@@ -58,6 +61,7 @@ public sealed class BlueIdUsers(IAppDbContext db, ISettingsService settings, ISe
             user.EmailHash = emailHash;
         }
         user.IsGuest = who.Guest;
+        user.FromBlueId = true;
         // A BlueID event changed licences or roles after this token was issued: the token tells an older story for those.
         if (!isNew && user.BlueIdChangedAt is { } changed && (who.IssuedAt is not { } iat || iat.UtcDateTime <= changed))
         {
@@ -86,6 +90,65 @@ public sealed class BlueIdUsers(IAppDbContext db, ISettingsService settings, ISe
         await db.SaveChangesAsync(ct);
         if (changedRoles) perms.Invalidate(user.Id);
         cache.Set(key, true, TimeSpan.FromMinutes(1));
+    }
+
+    /// <summary>
+    /// People from the directory delta (step B3): created before they ever sign in (so groups, units and sharing can name them), name, mail,
+    /// unit, guest and active state, and this product's licences when the directory gives them. Roles stay with tokens and events.
+    /// A full round (<paramref name="fullSync"/>) lists everyone: a BlueID person not in it is no longer at BlueID.
+    /// </summary>
+    public async Task ApplyDirectoryAsync(IReadOnlyCollection<DirectoryPerson> people, IReadOnlyCollection<(Guid Sub, bool Hard)> removed, bool fullSync,
+        DateTimeOffset at, CancellationToken ct)
+    {
+        var ids = people.Select(p => p.Sub).ToList();
+        var existing = await db.Users.Include(u => u.UserRoles).Where(u => ids.Contains(u.Id)).ToDictionaryAsync(u => u.Id, ct);
+        var units = (await db.Organizations.Where(o => o.FromBlueId).Select(o => o.Id).ToListAsync(ct)).ToHashSet();
+        var roles = await db.Roles.AsNoTracking().Where(r => r.IsSystem).ToDictionaryAsync(r => r.Code, r => r.Id, ct);
+        var taken = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var p in people)
+        {
+            var isNew = !existing.TryGetValue(p.Sub, out var user);
+            if (user is null)
+            {
+                user = new User { Id = p.Sub, FromBlueId = true, IsGuest = p.Guest };
+                db.Users.Add(user);
+                if (roles.TryGetValue(p.Guest ? Perm.Roles.Guest : Perm.Roles.Editor, out var baseRole)) Grant(user, baseRole, true);
+            }
+            var upn = (p.Upn ?? p.Mail ?? p.Sub.ToString()).Trim().ToLowerInvariant();
+            if (user.Username != upn && !taken.Contains(upn) && !await db.Users.AnyAsync(u => u.Username == upn && u.Id != p.Sub, ct)) user.Username = upn;
+            if (string.IsNullOrEmpty(user.Username)) user.Username = p.Sub.ToString();
+            taken.Add(user.Username);
+            user.FullName = string.IsNullOrWhiteSpace(p.Name) ? user.Username : p.Name.Trim();
+            var emailHash = pii.Hash(p.Mail);
+            if (user.EmailHash != emailHash)
+            {
+                user.Email = pii.Protect(p.Mail);
+                user.EmailHash = emailHash;
+            }
+            user.IsGuest = p.Guest;
+            user.FromBlueId = true;
+            user.OrganizationId = p.OrgUnitId is { } unit && units.Contains(unit) ? unit : null;
+            if (user.BlueIdDeletedAt is null) user.IsActive = p.Active;
+            if (p.Licenses is { } all)
+            {
+                var mine = all.Where(l => l.StartsWith("drive.", StringComparison.Ordinal) || l.StartsWith("site.", StringComparison.Ordinal))
+                    .Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).ToList();
+                if (!user.Licenses.SequenceEqual(mine)) user.Licenses = mine;
+            }
+            if (user.IsActive && user.Licenses.Contains(BlueIdIdentity.DriveLicense, StringComparer.Ordinal))
+            {
+                var ws = await WorkspaceProvisioning.EnsurePersonalWorkspaceAsync(db, settings, user, ct);
+                ws.Name = $"Tài liệu của {user.FullName}";
+            }
+            if (isNew) existing[p.Sub] = user;
+        }
+        var gone = removed.ToDictionary(r => r.Sub, r => r.Hard);
+        var listed = ids.ToHashSet();
+        var leaving = await db.Users.Where(u => u.FromBlueId && u.IsActive && (gone.Keys.Contains(u.Id) || (fullSync && !listed.Contains(u.Id)))).ToListAsync(ct);
+        foreach (var u in leaving) u.IsActive = false;
+        await db.SaveChangesAsync(ct);
+        perms.Invalidate();
+        foreach (var (sub, hard) in gone.Where(g => g.Value)) await MarkDeletedAsync(sub, at, ct);
     }
 
     // ---- BlueID events (docs/chuyen-sang-blueid.md 3.4). Idempotent: BlueID delivers at least once. People never seen here are skipped:

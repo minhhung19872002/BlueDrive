@@ -52,6 +52,8 @@ public interface IAppDbContext
     DbSet<PrincipalMembership> PrincipalMemberships { get; }
     DbSet<MembershipVersion> MembershipVersions { get; }
     DbSet<GroupNesting> GroupNestings { get; }
+    DbSet<GroupRole> GroupRoles { get; }
+    DbSet<BlueIdDeltaToken> BlueIdDeltaTokens { get; }
     DbSet<SpaceGroup> SpaceGroups { get; }
     DbSet<SpaceGroupMember> SpaceGroupMembers { get; }
     DbSet<PermissionLevel> PermissionLevels { get; }

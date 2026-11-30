@@ -17,6 +17,8 @@ public class ClientTests
 
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
         {
+            // A server with the built-in sign-in: it does not know the BlueID desktop configuration.
+            if (request.Method == HttpMethod.Get && request.RequestUri!.AbsolutePath == "/api/v1/auth/desktop") return new HttpResponseMessage(HttpStatusCode.NotFound);
             Form = (await request.Content!.ReadAsStringAsync(ct)).Split('&').Select(p => p.Split('='))
                 .ToDictionary(p => WebUtility.UrlDecode(p[0]), p => WebUtility.UrlDecode(p[1]));
             if (Form["grant_type"] == "refresh_token" && Form["refresh_token"] == "dead")
@@ -57,6 +59,114 @@ public class ClientTests
         // The challenge sent to the browser is S256(verifier).
         DesktopAuthenticator.Base64Url(System.Security.Cryptography.SHA256.HashData(Encoding.ASCII.GetBytes(endpoint.Form["code_verifier"])))
             .Should().Be(q["code_challenge"]);
+    }
+
+    /// <summary>A BlueDrive server that signs people in through BlueID, and BlueID itself (discovery, token endpoint) — one handler.</summary>
+    private sealed class BlueIdWorld : HttpMessageHandler
+    {
+        public List<Dictionary<string, string>> TokenForms { get; } = [];
+        public string? EnrolledWith;
+        public string? EnrollBody;
+        public string? DeviceHeaderSeen;
+        public bool RevokeDevice;
+        public readonly Guid DeviceId = Guid.NewGuid();
+
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
+        {
+            var u = request.RequestUri!;
+            if (u.Host == "drive.example" && u.AbsolutePath == "/api/v1/auth/desktop")
+                return Json("""{"issuer":"https://id.example/","clientId":"bluedrive-desktop","resource":"https://api.drive.example","scopes":"openid profile email offline_access drive.read drive.write","redirectPath":"/oauth/callback"}""");
+            if (u.Host == "id.example" && u.AbsolutePath == "/.well-known/openid-configuration")
+                return Json("""{"issuer":"https://id.example/","authorization_endpoint":"https://id.example/connect/authorize","token_endpoint":"https://id.example/connect/token"}""");
+            if (u.Host == "id.example" && u.AbsolutePath == "/connect/token")
+            {
+                var form = (await request.Content!.ReadAsStringAsync(ct)).Split('&').Select(p => p.Split('='))
+                    .ToDictionary(p => WebUtility.UrlDecode(p[0]), p => WebUtility.UrlDecode(p[1]));
+                TokenForms.Add(form);
+                if (form.GetValueOrDefault("refresh_token") == "reused")
+                    return new HttpResponseMessage(HttpStatusCode.BadRequest) { Content = new StringContent("""{"error":"invalid_grant","error_description":"Refresh token đã dùng."}""") };
+                return Json($$"""{"access_token":"at-{{TokenForms.Count}}","refresh_token":"rt-{{TokenForms.Count}}","expires_in":900,"token_type":"Bearer"}""");
+            }
+            if (u.Host == "drive.example" && u.AbsolutePath == "/api/v1/sync/devices/enroll")
+            {
+                EnrolledWith = request.Headers.Authorization?.Parameter;
+                EnrollBody = await request.Content!.ReadAsStringAsync(ct);
+                return Json($$"""{"deviceId":"{{DeviceId}}","deviceSecret":"secret-1"}""");
+            }
+            if (u.Host == "drive.example" && u.AbsolutePath == "/api/v1/sync/roots")
+            {
+                DeviceHeaderSeen = request.Headers.TryGetValues(DeviceAuthHandler.DeviceHeader, out var v) ? v.Single() : null;
+                if (!RevokeDevice) return Json("[]");
+                var refused = new HttpResponseMessage(HttpStatusCode.Forbidden) { Content = new StringContent("""{"detail":"Thiết bị đã bị thu hồi."}""") };
+                refused.Headers.Add("X-BlueDrive-Device-Status", "revoked");
+                return refused;
+            }
+            return new HttpResponseMessage(HttpStatusCode.NotFound);
+        }
+
+        private static HttpResponseMessage Json(string body) => new(HttpStatusCode.OK) { Content = new StringContent(body, Encoding.UTF8, "application/json") };
+    }
+
+    [Fact]
+    public async Task With_BlueID_the_desktop_signs_in_at_BlueID_as_a_public_client_and_enrols_the_installation()
+    {
+        var world = new BlueIdWorld();
+        var auth = new DesktopAuthenticator(new Uri("https://drive.example/"), world);
+        Uri? opened = null;
+        var signIn = auth.SignInAsync(new DeviceInfo("PC-1", "Windows 11", "1.0.0", "m-1"), u => opened = u, TimeSpan.FromSeconds(20), claims:
+            DesktopAuthenticator.Base64Url(Encoding.UTF8.GetBytes("""{"access_token":{"nbf":{"essential":true,"value":"1795000000"}}}""")));
+        var started = DateTime.UtcNow;
+        while (opened is null && !signIn.IsCompleted && DateTime.UtcNow - started < TimeSpan.FromSeconds(10)) await Task.Delay(10);
+        opened.Should().NotBeNull(await Faulted(signIn));
+
+        // The browser opens the server's sign-in page at once (the server sends it on to BlueID): PKCE S256, the loopback /oauth/callback
+        // registered at BlueID, and the re-challenge to pass on.
+        opened!.GetLeftPart(UriPartial.Path).Should().Be("https://drive.example/connect/authorize");
+        var q = System.Web.HttpUtility.ParseQueryString(opened.Query);
+        q["code_challenge_method"].Should().Be("S256");
+        q["claims"].Should().NotBeNullOrEmpty();
+        var redirect = new Uri(q["redirect_uri"]!);
+        redirect.Host.Should().Be("127.0.0.1");
+        redirect.AbsolutePath.Should().Be("/oauth/callback");
+        using var browser = new HttpClient();
+        (await browser.GetStringAsync($"{redirect}?code=abc&state={Uri.EscapeDataString(q["state"]!)}")).Should().Contain("Đã đăng nhập BlueDrive Desktop");
+
+        var tokens = await signIn;
+        var exchange = world.TokenForms.Single();
+        exchange["grant_type"].Should().Be("authorization_code");
+        exchange["client_id"].Should().Be("bluedrive-desktop");
+        exchange.Should().NotContainKey("client_secret", "a public client has no secret");
+        exchange["resource"].Should().Be("https://api.drive.example");
+        DesktopAuthenticator.Base64Url(System.Security.Cryptography.SHA256.HashData(Encoding.ASCII.GetBytes(exchange["code_verifier"]))).Should().Be(q["code_challenge"]);
+        world.EnrolledWith.Should().Be("at-1", "the installation is enrolled with the BlueID token");
+        world.EnrollBody.Should().Contain("m-1");
+        tokens.DeviceId.Should().Be(world.DeviceId);
+        tokens.DeviceSecret.Should().Be("secret-1");
+        tokens.RefreshToken.Should().Be("rt-1");
+
+        // Calls carry the device; a refresh rotates the refresh token at BlueID and keeps the device.
+        var store = new MemoryTokenStore();
+        store.Save(tokens with { AccessExpiresAt = DateTime.UtcNow.AddMinutes(-1) });
+        using var api = BlueDriveHttp.Create(new Uri("https://drive.example/"), store, auth, world);
+        (await api.GetAsync("api/v1/sync/roots")).StatusCode.Should().Be(HttpStatusCode.OK);
+        world.DeviceHeaderSeen.Should().Be(world.DeviceId.ToString());
+        world.TokenForms.Last()["grant_type"].Should().Be("refresh_token");
+        world.TokenForms.Last()["refresh_token"].Should().Be("rt-1");
+        store.Load()!.RefreshToken.Should().Be("rt-2");
+        store.Load()!.DeviceId.Should().Be(world.DeviceId);
+        store.Load()!.DeviceSecret.Should().Be("secret-1");
+
+        // The device revoked at BlueDrive: sync stops and asks for a new sign-in.
+        world.RevokeDevice = true;
+        await FluentActions.Awaiting(() => api.GetAsync("api/v1/sync/roots")).Should().ThrowAsync<SignInRequiredException>();
+        store.Load().Should().BeNull();
+    }
+
+    private static async Task<string> Faulted(Task t)
+    {
+        if (!t.IsCompleted) return "";
+        try { await t; return ""; }
+        catch (Exception e) { return e.ToString(); }
     }
 
     [Fact]

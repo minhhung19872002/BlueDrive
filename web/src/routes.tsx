@@ -1,5 +1,7 @@
 import { lazy, Suspense, type ComponentType, type LazyExoticComponent } from 'react'
 import { Navigate, Route, Routes } from 'react-router-dom'
+import { isBff } from '@/api/identity'
+import DesktopToBlueId from '@/components/DesktopToBlueId'
 import PageLoading from '@/components/PageLoading'
 import RequireAuth from '@/components/RequireAuth'
 import AppShell from '@/layouts/AppShell'
@@ -136,9 +138,13 @@ export default function AppRoutes() {
         <Route
           path="/connect/authorize"
           element={
-            <RequireAuth>
-              <ConnectAuthorizePage />
-            </RequireAuth>
+            isBff() ? (
+              <DesktopToBlueId />
+            ) : (
+              <RequireAuth>
+                <ConnectAuthorizePage />
+              </RequireAuth>
+            )
           }
         />
         <Route

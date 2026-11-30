@@ -99,3 +99,18 @@ export async function updateUserGroup(id: string, body: SaveUserGroupRequest): P
 export async function deleteUserGroup(id: string): Promise<void> {
   await api.delete(`/user-groups/${id}`)
 }
+
+/** BlueDrive roles of a group: every member, nested groups included, has them (BlueID mode, step B3). */
+export async function getUserGroupRoles(id: string): Promise<string[]> {
+  const { data } = await api.get<string[]>(`/user-groups/${id}/roles`)
+  return data
+}
+
+export async function setUserGroupRoles(id: string, roleIds: string[]): Promise<void> {
+  await api.put(`/user-groups/${id}/roles`, { roleIds })
+}
+
+/** BlueDrive roles of a person; in BlueID mode the rest of the person is managed in BlueID. */
+export async function setUserRoles(id: string, roleIds: string[]): Promise<void> {
+  await api.put(`/users/${id}/roles`, { roleIds })
+}

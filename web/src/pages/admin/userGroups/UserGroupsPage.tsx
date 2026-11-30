@@ -1,17 +1,20 @@
 import { useState } from 'react'
 import { App, Button, Card, Empty, Input, Space, Table, Tooltip, Typography } from 'antd'
-import { DeleteOutlined, EditOutlined, PlusOutlined, TeamOutlined } from '@ant-design/icons'
+import { DeleteOutlined, EditOutlined, PlusOutlined, SafetyCertificateOutlined, TeamOutlined } from '@ant-design/icons'
 import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query'
 import type { ColumnsType } from 'antd/es/table'
 import { useTranslation } from 'react-i18next'
 import { showApiError } from '@/api/errors'
+import { isBff } from '@/api/identity'
 import { qk } from '@/api/queryKeys'
-import { deleteUserGroup, listUserGroups } from '@/api/users'
+import { deleteUserGroup, getUserGroupRoles, listUserGroups, setUserGroupRoles } from '@/api/users'
+import BlueIdManagedNotice from '@/components/BlueIdManagedNotice'
 import PageHeader from '@/components/PageHeader'
 import { useCan } from '@/hooks/usePermissions'
 import { useServerTable } from '@/hooks/useServerTable'
 import type { UserGroupDto } from '@/types/admin'
 import { formatDateTime } from '@/utils/format'
+import RoleAssignModal from '../RoleAssignModal'
 import UserGroupFormModal from './UserGroupFormModal'
 
 const INITIAL_FILTER: { q?: string } = {}
@@ -24,6 +27,9 @@ export default function UserGroupsPage() {
   const queryClient = useQueryClient()
   const table = useServerTable(INITIAL_FILTER)
   const [form, setForm] = useState<{ open: boolean; id: string | null }>({ open: false, id: null })
+  const [rolesOf, setRolesOf] = useState<UserGroupDto | null>(null)
+  // BlueID mode: groups and their members come from BlueID; BlueDrive decides only the roles of a group.
+  const managed = isBff()
 
   const query = useQuery({
     queryKey: [...qk.userGroups, 'list', table.params],
@@ -70,7 +76,12 @@ export default function UserGroupsPage() {
       width: 96,
       render: (_, g) => (
         <Space size={4}>
-          {can('usergroup.edit') && (
+          {can('usergroup.edit') && managed && (
+            <Tooltip title={t('blueid.roles')}>
+              <Button size="small" type="text" icon={<SafetyCertificateOutlined />} aria-label={t('blueid.roles')} onClick={() => setRolesOf(g)} />
+            </Tooltip>
+          )}
+          {can('usergroup.edit') && !managed && (
             <Tooltip title={t('common.edit')}>
               <Button
                 size="small"
@@ -105,6 +116,7 @@ export default function UserGroupsPage() {
         }
       />
       <Card size="small">
+        <BlueIdManagedNotice what="groups" />
         <Input.Search
           allowClear
           placeholder={t('group.searchPlaceholder')}
@@ -124,6 +136,13 @@ export default function UserGroupsPage() {
         />
       </Card>
       <UserGroupFormModal open={form.open} editingId={form.id} onClose={() => setForm({ open: false, id: null })} />
+      <RoleAssignModal
+        open={rolesOf !== null}
+        title={t('blueid.rolesOf', { name: rolesOf?.name ?? '' })}
+        load={() => (rolesOf ? getUserGroupRoles(rolesOf.id) : Promise.resolve([]))}
+        save={(ids) => (rolesOf ? setUserGroupRoles(rolesOf.id, ids) : Promise.resolve())}
+        onClose={() => setRolesOf(null)}
+      />
     </>
   )
 }

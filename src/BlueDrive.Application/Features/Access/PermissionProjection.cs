@@ -121,6 +121,7 @@ public sealed class PermissionProjection(IAppDbContext db, TimeProvider clock, A
         var nesting = await db.GroupNestings.AsNoTracking().ToListAsync(ct);
         var roles = await db.Roles.AsNoTracking().Select(r => new { r.Id, r.Name }).ToListAsync(ct);
         var userRoles = await db.UserRoles.AsNoTracking().Select(r => new { r.UserId, r.RoleId }).ToListAsync(ct);
+        var groupRoles = await db.GroupRoles.AsNoTracking().Select(r => new { r.GroupId, r.RoleId }).ToListAsync(ct);
         var orgPath = orgs.ToDictionary(o => o.Id, o => o.Path);
         // Sharing links are principals of their own (Sharing.LinkModel keeps them and their members); a rebuild leaves them as they are.
         var linkIds = db.Principals.Where(p => p.Kind == PrincipalKind.Link).Select(p => p.Id);
@@ -291,6 +292,7 @@ public sealed class PermissionProjection(IAppDbContext db, TimeProvider clock, A
         var parentsOfGroup = nesting.ToLookup(n => n.ChildGroupId, n => n.ParentGroupId);
         var spaceGroupsOf = spaceGroupMembers.Concat(otherSpaceGroupMembers).ToLookup(m => m.PrincipalId, m => m.SpaceGroupId);
         var rolesOf = userRoles.ToLookup(r => r.UserId, r => r.RoleId);
+        var rolesOfGroup = groupRoles.ToLookup(r => r.GroupId, r => r.RoleId);
         var memberships = new List<PrincipalMembership>();
         foreach (var u in users.Where(u => affected.Contains(u.Id)))
         {
@@ -301,7 +303,12 @@ public sealed class PermissionProjection(IAppDbContext db, TimeProvider clock, A
                 continue;
             }
             var set = new HashSet<Guid> { u.Id, StableGuid.Everyone };
-            foreach (var g in Closure(groupsOf[u.Id], parentsOfGroup)) set.Add(g);
+            foreach (var g in Closure(groupsOf[u.Id], parentsOfGroup))
+            {
+                set.Add(g);
+                // A role given to the group (or to a group it is nested in) counts as the person's own.
+                foreach (var r in rolesOfGroup[g]) set.Add(r);
+            }
             foreach (var r in rolesOf[u.Id]) set.Add(r);
             if (u.OrganizationId is { } org)
             {

@@ -3,6 +3,7 @@ import { Button, Space, Tabs } from 'antd'
 import { ApartmentOutlined, PlusOutlined, TableOutlined } from '@ant-design/icons'
 import { useTranslation } from 'react-i18next'
 import { exportOrganizations } from '@/api/organizations'
+import BlueIdManagedNotice from '@/components/BlueIdManagedNotice'
 import ExportButtons from '@/components/ExportButtons'
 import PageHeader from '@/components/PageHeader'
 import { useCan } from '@/hooks/usePermissions'
@@ -50,6 +51,7 @@ export default function OrganizationsPage() {
           </Space>
         }
       />
+      <BlueIdManagedNotice what="units" />
       <Tabs
         activeKey={tab}
         onChange={setTab}

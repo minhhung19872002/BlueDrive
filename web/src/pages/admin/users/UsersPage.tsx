@@ -8,6 +8,7 @@ import {
   LogoutOutlined,
   MoreOutlined,
   PlusOutlined,
+  SafetyCertificateOutlined,
   UnlockOutlined,
   UploadOutlined,
   UserSwitchOutlined,
@@ -15,8 +16,10 @@ import {
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import type { ColumnsType } from 'antd/es/table'
 import { useTranslation } from 'react-i18next'
+import { isBff } from '@/api/identity'
 import { qk } from '@/api/queryKeys'
-import { exportUsers, listUsers } from '@/api/users'
+import { exportUsers, listUsers, setUserRoles } from '@/api/users'
+import BlueIdManagedNotice from '@/components/BlueIdManagedNotice'
 import ExportButtons from '@/components/ExportButtons'
 import PageHeader from '@/components/PageHeader'
 import TempPasswordModal from '@/components/TempPasswordModal'
@@ -26,6 +29,7 @@ import { useAuthStore } from '@/stores/auth'
 import type { UserDto, UserFilter, UserStatus } from '@/types/admin'
 import { formatBytes, formatDateTime, percentOf } from '@/utils/format'
 import { openPrintView } from '@/utils/print'
+import RoleAssignModal from '../RoleAssignModal'
 import BulkAssignModal from './BulkAssignModal'
 import UserFilters from './UserFilters'
 import UserFormDrawer from './UserFormDrawer'
@@ -47,6 +51,9 @@ export default function UsersPage() {
   const [drawer, setDrawer] = useState<{ open: boolean; editing: UserDto | null }>({ open: false, editing: null })
   const [bulkOpen, setBulkOpen] = useState(false)
   const [importOpen, setImportOpen] = useState(false)
+  const [rolesOf, setRolesOf] = useState<UserDto | null>(null)
+  // BlueID mode: the person is managed in BlueID; BlueDrive decides only their roles.
+  const managed = isBff()
   const [tempPassword, setTempPassword] = useState<{ username: string; password: string | null } | null>(null)
 
   const showTemp = useCallback((username: string, password: string | null) => {
@@ -64,8 +71,13 @@ export default function UsersPage() {
 
   const rowMenu = (u: UserDto): MenuProps['items'] => {
     const items: NonNullable<MenuProps['items']> = []
-    if (can('user.edit')) items.push({ key: 'edit', icon: <EditOutlined />, label: t('common.edit') })
-    if (can('user.admin')) {
+    if (can('user.edit'))
+      items.push(
+        managed
+          ? { key: 'roles', icon: <SafetyCertificateOutlined />, label: t('blueid.roles') }
+          : { key: 'edit', icon: <EditOutlined />, label: t('common.edit') },
+      )
+    if (can('user.admin') && !managed) {
       items.push(
         u.isLocked
           ? { key: 'unlock', icon: <UnlockOutlined />, label: t('user.unlock') }
@@ -87,6 +99,9 @@ export default function UsersPage() {
     switch (key) {
       case 'edit':
         setDrawer({ open: true, editing: u })
+        break
+      case 'roles':
+        setRolesOf(u)
         break
       case 'lock':
         actions.lock(u)
@@ -227,6 +242,7 @@ export default function UsersPage() {
         }
       />
       <Card size="small">
+        <BlueIdManagedNotice what="users" />
         <UserFilters table={table} />
         {selected.length > 0 && (
           <Alert
@@ -258,7 +274,7 @@ export default function UsersPage() {
           onChange={onTableChange}
           scroll={{ x: 'max-content' }}
           rowSelection={
-            can('user.edit')
+            can('user.edit') && !managed
               ? { selectedRowKeys: selected, preserveSelectedRowKeys: true, onChange: (keys) => setSelected(keys.map(String)) }
               : undefined
           }
@@ -274,6 +290,16 @@ export default function UsersPage() {
       />
       <BulkAssignModal open={bulkOpen} userIds={selected} onClose={() => setBulkOpen(false)} onDone={() => setSelected([])} />
       <UserImportModal open={importOpen} onClose={() => setImportOpen(false)} />
+      <RoleAssignModal
+        open={rolesOf !== null}
+        title={t('blueid.rolesOf', { name: rolesOf?.fullName ?? '' })}
+        load={() => Promise.resolve(rolesOf?.roles.map((r) => r.id) ?? [])}
+        save={(ids) => (rolesOf ? setUserRoles(rolesOf.id, ids) : Promise.resolve())}
+        onClose={(saved) => {
+          setRolesOf(null)
+          if (saved) void query.refetch()
+        }}
+      />
       <TempPasswordModal
         open={tempPassword !== null}
         username={tempPassword?.username}

@@ -1516,6 +1516,13 @@
     "redirecting": "Taking you to BlueID to sign in…",
     "failed": "Sign-in did not succeed: {{reason}}",
     "retry": "Try again",
-    "managedAtBlueId": "Your account, password and sessions are managed in BlueID."
+    "managedAtBlueId": "Your account, password and sessions are managed in BlueID.",
+    "managedUsers": "People are managed in BlueID (accounts, units, groups, licences). Here you only choose their BlueDrive roles.",
+    "managedGroups": "Groups and their members come from BlueID. Here you choose the BlueDrive roles every member of a group has.",
+    "managedUnits": "Organisational units come from BlueID and are changed there.",
+    "openPortal": "Open BlueID",
+    "roles": "BlueDrive roles",
+    "rolesOf": "BlueDrive roles — {{name}}",
+    "rolesHint": "Administrator roles follow the Drive.Admin and Site.Admin roles given in BlueID."
   }
 }
