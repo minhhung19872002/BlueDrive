@@ -82,6 +82,10 @@ namespace BlueDrive.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(40)")
                         .HasColumnName("status");
 
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
                     b.HasKey("Id")
                         .HasName("pk_access_requests");
 
@@ -164,6 +168,10 @@ namespace BlueDrive.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(40)")
                         .HasColumnName("source");
 
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
                     b.HasKey("Id")
                         .HasName("pk_acl_entries");
 
@@ -189,6 +197,10 @@ namespace BlueDrive.Infrastructure.Persistence.Migrations
                     b.Property<long>("AclVersion")
                         .HasColumnType("bigint")
                         .HasColumnName("acl_version");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
 
                     b.HasKey("ScopeId")
                         .HasName("pk_acl_scopes");
@@ -237,6 +249,10 @@ namespace BlueDrive.Infrastructure.Persistence.Migrations
                         .HasMaxLength(40)
                         .HasColumnType("character varying(40)")
                         .HasColumnName("severity");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
 
                     b.Property<string>("Type")
                         .IsRequired()
@@ -393,6 +409,10 @@ namespace BlueDrive.Infrastructure.Persistence.Migrations
                         .HasMaxLength(40)
                         .HasColumnType("character varying(40)")
                         .HasColumnName("resource_type");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
 
                     b.Property<string>("UserAgent")
                         .HasColumnType("text")
@@ -641,6 +661,10 @@ namespace BlueDrive.Infrastructure.Persistence.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("sort_order");
 
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
                     b.Property<Guid?>("TermGroupId")
                         .HasColumnType("uuid")
                         .HasColumnName("term_group_id");
@@ -656,12 +680,12 @@ namespace BlueDrive.Infrastructure.Persistence.Migrations
                     b.HasKey("Id")
                         .HasName("pk_catalogs");
 
-                    b.HasIndex("Code")
-                        .IsUnique()
-                        .HasDatabaseName("ix_catalogs_code");
-
                     b.HasIndex("TermGroupId")
                         .HasDatabaseName("ix_catalogs_term_group_id");
+
+                    b.HasIndex("TenantId", "Code")
+                        .IsUnique()
+                        .HasDatabaseName("ix_catalogs_code");
 
                     b.ToTable("catalogs", (string)null);
                 });
@@ -724,6 +748,10 @@ namespace BlueDrive.Infrastructure.Persistence.Migrations
                         .HasColumnType("text[]")
                         .HasColumnName("synonyms");
 
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
                     b.Property<DateTime?>("UpdatedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("updated_at");
@@ -735,10 +763,13 @@ namespace BlueDrive.Infrastructure.Persistence.Migrations
                     b.HasKey("Id")
                         .HasName("pk_catalog_items");
 
+                    b.HasIndex("CatalogId")
+                        .HasDatabaseName("ix_catalog_items_catalog_id");
+
                     b.HasIndex("SourceTermId")
                         .HasDatabaseName("ix_catalog_items_source_term_id");
 
-                    b.HasIndex("CatalogId", "Code")
+                    b.HasIndex("TenantId", "CatalogId", "Code")
                         .IsUnique()
                         .HasDatabaseName("ix_catalog_items_catalog_id_code");
 
@@ -815,6 +846,10 @@ namespace BlueDrive.Infrastructure.Persistence.Migrations
                     b.Property<long?>("SizeBytes")
                         .HasColumnType("bigint")
                         .HasColumnName("size_bytes");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
 
                     b.Property<Guid?>("VersionId")
                         .HasColumnType("uuid")
@@ -923,6 +958,10 @@ namespace BlueDrive.Infrastructure.Persistence.Migrations
                     b.Property<Guid?>("ParentId")
                         .HasColumnType("uuid")
                         .HasColumnName("parent_id");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
 
                     b.Property<DateTime?>("UpdatedAt")
                         .HasColumnType("timestamp with time zone")
@@ -1050,6 +1089,10 @@ namespace BlueDrive.Infrastructure.Persistence.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("synced_version");
 
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
                     b.Property<Guid>("WorkspaceId")
                         .HasColumnType("uuid")
                         .HasColumnName("workspace_id");
@@ -1154,7 +1197,7 @@ namespace BlueDrive.Infrastructure.Persistence.Migrations
                     b.HasKey("Id")
                         .HasName("pk_custom_web_parts");
 
-                    b.HasIndex("Key", "Version")
+                    b.HasIndex("TenantId", "Key", "Version")
                         .IsUnique()
                         .HasDatabaseName("ix_custom_web_parts_key_version")
                         .HasFilter("deleted_at IS NULL");
@@ -1204,6 +1247,10 @@ namespace BlueDrive.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(1000)")
                         .HasColumnName("reason");
 
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
                     b.Property<Guid>("WorkspaceId")
                         .HasColumnType("uuid")
                         .HasColumnName("workspace_id");
@@ -1231,6 +1278,10 @@ namespace BlueDrive.Infrastructure.Persistence.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("registered_at");
 
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
                     b.HasKey("ItemId", "UserId")
                         .HasName("pk_event_registrations");
 
@@ -1249,6 +1300,10 @@ namespace BlueDrive.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("CatalogItemId")
                         .HasColumnType("uuid")
                         .HasColumnName("catalog_item_id");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
 
                     b.HasKey("FileId", "CatalogItemId")
                         .HasName("pk_file_catalog_items");
@@ -1276,6 +1331,10 @@ namespace BlueDrive.Infrastructure.Persistence.Migrations
                     b.Property<decimal?>("NumberValue")
                         .HasColumnType("numeric")
                         .HasColumnName("number_value");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
 
                     b.Property<string>("TextValue")
                         .HasMaxLength(2000)
@@ -1311,6 +1370,10 @@ namespace BlueDrive.Infrastructure.Persistence.Migrations
                     b.Property<DateTime>("ExtractedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("extracted_at");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
 
                     b.Property<string>("Text")
                         .IsRequired()
@@ -1384,6 +1447,10 @@ namespace BlueDrive.Infrastructure.Persistence.Migrations
                         .HasColumnType("text")
                         .HasColumnName("storage_key");
 
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
                     b.Property<int>("VersionNo")
                         .HasColumnType("integer")
                         .HasColumnName("version_no");
@@ -1395,7 +1462,10 @@ namespace BlueDrive.Infrastructure.Persistence.Migrations
                     b.HasKey("Id")
                         .HasName("pk_file_versions");
 
-                    b.HasIndex("FileId", "VersionNo")
+                    b.HasIndex("FileId")
+                        .HasDatabaseName("ix_file_versions_file_id");
+
+                    b.HasIndex("TenantId", "FileId", "VersionNo")
                         .IsUnique()
                         .HasDatabaseName("ix_file_versions_file_id_version_no");
 
@@ -1419,6 +1489,10 @@ namespace BlueDrive.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("SiteId")
                         .HasColumnType("uuid")
                         .HasColumnName("site_id");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
 
                     b.Property<Guid?>("UserId")
                         .HasColumnType("uuid")
@@ -1523,6 +1597,10 @@ namespace BlueDrive.Infrastructure.Persistence.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("second_stage_at");
 
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
                     b.Property<DateTime?>("UpdatedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("updated_at");
@@ -1560,6 +1638,10 @@ namespace BlueDrive.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("column_id");
 
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
                     b.Property<string>("Value")
                         .IsRequired()
                         .HasColumnType("jsonb")
@@ -1581,6 +1663,10 @@ namespace BlueDrive.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("child_group_id");
 
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
                     b.HasKey("ParentGroupId", "ChildGroupId")
                         .HasName("pk_group_nestings");
 
@@ -1599,6 +1685,10 @@ namespace BlueDrive.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("RoleId")
                         .HasColumnType("uuid")
                         .HasColumnName("role_id");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
 
                     b.HasKey("GroupId", "RoleId")
                         .HasName("pk_group_roles");
@@ -1627,6 +1717,10 @@ namespace BlueDrive.Infrastructure.Persistence.Migrations
                     b.Property<Guid?>("InvitedBy")
                         .HasColumnType("uuid")
                         .HasColumnName("invited_by");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
 
                     b.HasKey("UserId")
                         .HasName("pk_guests");
@@ -1662,6 +1756,10 @@ namespace BlueDrive.Infrastructure.Persistence.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("expires_at");
 
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
                     b.Property<DateTime?>("UsedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("used_at");
@@ -1688,6 +1786,10 @@ namespace BlueDrive.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("PrincipalId")
                         .HasColumnType("uuid")
                         .HasColumnName("principal_id");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
 
                     b.HasKey("HubSiteId", "PrincipalId")
                         .HasName("pk_hub_permissions");
@@ -1718,6 +1820,10 @@ namespace BlueDrive.Infrastructure.Persistence.Migrations
                     b.Property<DateTime>("OccurredAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("occurred_at");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
 
                     b.Property<Guid?>("UserId")
                         .HasColumnType("uuid")
@@ -1782,6 +1888,10 @@ namespace BlueDrive.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(40)")
                         .HasColumnName("scope_kind");
 
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
                     b.HasKey("Id")
                         .HasName("pk_legal_holds");
 
@@ -1819,6 +1929,10 @@ namespace BlueDrive.Infrastructure.Persistence.Migrations
                     b.Property<Guid?>("SpaceId")
                         .HasColumnType("uuid")
                         .HasColumnName("space_id");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
 
                     b.HasKey("Id")
                         .HasName("pk_libraries");
@@ -1937,6 +2051,10 @@ namespace BlueDrive.Infrastructure.Persistence.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("sort_order");
 
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
                     b.Property<Guid?>("TermSetId")
                         .HasColumnType("uuid")
                         .HasColumnName("term_set_id");
@@ -1972,7 +2090,7 @@ namespace BlueDrive.Infrastructure.Persistence.Migrations
                     b.HasKey("Id")
                         .HasName("pk_library_columns");
 
-                    b.HasIndex("LibraryId", "Key")
+                    b.HasIndex("TenantId", "LibraryId", "Key")
                         .IsUnique()
                         .HasDatabaseName("ix_library_columns_library_id_key");
 
@@ -2029,6 +2147,10 @@ namespace BlueDrive.Infrastructure.Persistence.Migrations
                         .HasColumnType("boolean")
                         .HasColumnName("require_checkout");
 
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
                     b.Property<string>("Versioning")
                         .IsRequired()
                         .HasMaxLength(40)
@@ -2072,6 +2194,10 @@ namespace BlueDrive.Infrastructure.Persistence.Migrations
                         .HasMaxLength(255)
                         .HasColumnType("character varying(255)")
                         .HasColumnName("name");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
 
                     b.Property<Guid>("WorkspaceId")
                         .HasColumnType("uuid")
@@ -2178,6 +2304,10 @@ namespace BlueDrive.Infrastructure.Persistence.Migrations
                     b.Property<int>("SortOrder")
                         .HasColumnType("integer")
                         .HasColumnName("sort_order");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
 
                     b.Property<string>("Totals")
                         .HasColumnType("jsonb")
@@ -2317,7 +2447,10 @@ namespace BlueDrive.Infrastructure.Persistence.Migrations
                     b.HasKey("Id")
                         .HasName("pk_forms");
 
-                    b.HasIndex("ListId", "ContentTypeId")
+                    b.HasIndex("ListId")
+                        .HasDatabaseName("ix_forms_list_id");
+
+                    b.HasIndex("TenantId", "ListId", "ContentTypeId")
                         .IsUnique()
                         .HasDatabaseName("ix_forms_list_id_content_type_id")
                         .HasFilter("deleted_at IS NULL");
@@ -2400,7 +2533,7 @@ namespace BlueDrive.Infrastructure.Persistence.Migrations
                     b.HasIndex("ListId", "Id")
                         .HasDatabaseName("ix_list_items_list_id_id");
 
-                    b.HasIndex("ListId", "Number")
+                    b.HasIndex("TenantId", "ListId", "Number")
                         .IsUnique()
                         .HasDatabaseName("ix_list_items_list_id_number");
 
@@ -2434,6 +2567,10 @@ namespace BlueDrive.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("modified_by");
 
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
                     b.Property<string>("Values")
                         .IsRequired()
                         .HasColumnType("jsonb")
@@ -2442,7 +2579,10 @@ namespace BlueDrive.Infrastructure.Persistence.Migrations
                     b.HasKey("Id")
                         .HasName("pk_list_item_versions");
 
-                    b.HasIndex("ItemId", "Major", "Minor")
+                    b.HasIndex("ItemId")
+                        .HasDatabaseName("ix_list_item_versions_item_id");
+
+                    b.HasIndex("TenantId", "ItemId", "Major", "Minor")
                         .IsUnique()
                         .HasDatabaseName("ix_list_item_versions_item_id_major_minor");
 
@@ -2542,6 +2682,10 @@ namespace BlueDrive.Infrastructure.Persistence.Migrations
                         .HasColumnType("date")
                         .HasColumnName("day");
 
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
                     b.HasKey("RuleId", "ItemId", "Day")
                         .HasName("pk_rule_firings");
 
@@ -2630,6 +2774,10 @@ namespace BlueDrive.Infrastructure.Persistence.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid")
                         .HasColumnName("user_id");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
 
                     b.Property<long>("Version")
                         .HasColumnType("bigint")
@@ -2830,6 +2978,10 @@ namespace BlueDrive.Infrastructure.Persistence.Migrations
                         .HasColumnType("text")
                         .HasColumnName("link");
 
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
                     b.Property<string>("Title")
                         .IsRequired()
                         .HasColumnType("text")
@@ -2894,6 +3046,10 @@ namespace BlueDrive.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(300)")
                         .HasColumnName("redirect_uri");
 
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
                     b.Property<DateTime?>("UsedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("used_at");
@@ -2939,6 +3095,10 @@ namespace BlueDrive.Infrastructure.Persistence.Migrations
                     b.Property<bool>("RevokedLinks")
                         .HasColumnType("boolean")
                         .HasColumnName("revoked_links");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
 
                     b.Property<Guid>("UserId")
                         .HasColumnType("uuid")
@@ -3007,7 +3167,7 @@ namespace BlueDrive.Infrastructure.Persistence.Migrations
                     b.HasKey("Id")
                         .HasName("pk_org_asset_libraries");
 
-                    b.HasIndex("LibraryId")
+                    b.HasIndex("TenantId", "LibraryId")
                         .IsUnique()
                         .HasDatabaseName("ix_org_asset_libraries_library_id")
                         .HasFilter("deleted_at IS NULL");
@@ -3079,6 +3239,10 @@ namespace BlueDrive.Infrastructure.Persistence.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("sort_order");
 
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
                     b.Property<string>("Type")
                         .IsRequired()
                         .HasMaxLength(40)
@@ -3096,15 +3260,15 @@ namespace BlueDrive.Infrastructure.Persistence.Migrations
                     b.HasKey("Id")
                         .HasName("pk_organizations");
 
-                    b.HasIndex("Code")
-                        .IsUnique()
-                        .HasDatabaseName("ix_organizations_code");
-
                     b.HasIndex("ParentId")
                         .HasDatabaseName("ix_organizations_parent_id");
 
                     b.HasIndex("Path")
                         .HasDatabaseName("ix_organizations_path");
+
+                    b.HasIndex("TenantId", "Code")
+                        .IsUnique()
+                        .HasDatabaseName("ix_organizations_code");
 
                     b.ToTable("organizations", (string)null);
                 });
@@ -3149,6 +3313,10 @@ namespace BlueDrive.Infrastructure.Persistence.Migrations
                         .HasMaxLength(40)
                         .HasColumnType("character varying(40)")
                         .HasColumnName("status");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
 
                     b.Property<Guid>("ToUserId")
                         .HasColumnType("uuid")
@@ -3356,7 +3524,7 @@ namespace BlueDrive.Infrastructure.Persistence.Migrations
                     b.HasIndex("SiteId", "IsNews", "PublishedAt")
                         .HasDatabaseName("ix_pages_site_id_is_news_published_at");
 
-                    b.HasIndex("SiteId", "Slug", "Language")
+                    b.HasIndex("TenantId", "SiteId", "Slug", "Language")
                         .IsUnique()
                         .HasDatabaseName("ix_pages_site_id_slug_language")
                         .HasFilter("deleted_at IS NULL");
@@ -3455,6 +3623,10 @@ namespace BlueDrive.Infrastructure.Persistence.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at");
 
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
                     b.HasKey("PageId", "UserId")
                         .HasName("pk_page_likes");
 
@@ -3502,6 +3674,10 @@ namespace BlueDrive.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("page_id");
 
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
                     b.Property<string>("Title")
                         .IsRequired()
                         .HasMaxLength(255)
@@ -3511,7 +3687,10 @@ namespace BlueDrive.Infrastructure.Persistence.Migrations
                     b.HasKey("Id")
                         .HasName("pk_page_versions");
 
-                    b.HasIndex("PageId", "Major", "Minor")
+                    b.HasIndex("PageId")
+                        .HasDatabaseName("ix_page_versions_page_id");
+
+                    b.HasIndex("TenantId", "PageId", "Major", "Minor")
                         .IsUnique()
                         .HasDatabaseName("ix_page_versions_page_id_major_minor");
 
@@ -3551,6 +3730,10 @@ namespace BlueDrive.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("site_id");
 
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
                     b.Property<Guid?>("UserId")
                         .HasColumnType("uuid")
                         .HasColumnName("user_id");
@@ -3583,6 +3766,10 @@ namespace BlueDrive.Infrastructure.Persistence.Migrations
                         .HasColumnType("text")
                         .HasColumnName("password_hash");
 
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
                     b.Property<Guid>("UserId")
                         .HasColumnType("uuid")
                         .HasColumnName("user_id");
@@ -3610,6 +3797,10 @@ namespace BlueDrive.Infrastructure.Persistence.Migrations
                     b.Property<DateTime>("ExpiresAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("expires_at");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
 
                     b.Property<string>("TokenHash")
                         .IsRequired()
@@ -3711,10 +3902,14 @@ namespace BlueDrive.Infrastructure.Persistence.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("sort_order");
 
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
                     b.HasKey("Id")
                         .HasName("pk_permission_levels");
 
-                    b.HasIndex("Code")
+                    b.HasIndex("TenantId", "Code")
                         .IsUnique()
                         .HasDatabaseName("ix_permission_levels_code");
 
@@ -3732,6 +3927,10 @@ namespace BlueDrive.Infrastructure.Persistence.Migrations
                         .HasColumnType("bigint")
                         .HasColumnName("quota_bytes");
 
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
                     b.Property<long>("UsedBytes")
                         .HasColumnType("bigint")
                         .HasColumnName("used_bytes");
@@ -3743,7 +3942,7 @@ namespace BlueDrive.Infrastructure.Persistence.Migrations
                     b.HasKey("Id")
                         .HasName("pk_personal_drives");
 
-                    b.HasIndex("UserId")
+                    b.HasIndex("TenantId", "UserId")
                         .IsUnique()
                         .HasDatabaseName("ix_personal_drives_user_id");
 
@@ -3773,6 +3972,10 @@ namespace BlueDrive.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("ref_id");
 
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
                     b.HasKey("Id")
                         .HasName("pk_principals");
 
@@ -3791,6 +3994,10 @@ namespace BlueDrive.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("PrincipalId")
                         .HasColumnType("uuid")
                         .HasColumnName("principal_id");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
 
                     b.HasKey("UserId", "PrincipalId")
                         .HasName("pk_principal_memberships");
@@ -3821,6 +4028,10 @@ namespace BlueDrive.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("item_id");
 
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
                     b.Property<Guid>("UserId")
                         .HasColumnType("uuid")
                         .HasColumnName("user_id");
@@ -3831,7 +4042,7 @@ namespace BlueDrive.Infrastructure.Persistence.Migrations
                     b.HasIndex("UserId", "AccessedAt")
                         .HasDatabaseName("ix_recent_items_user_id_accessed_at");
 
-                    b.HasIndex("UserId", "ItemId")
+                    b.HasIndex("TenantId", "UserId", "ItemId")
                         .IsUnique()
                         .HasDatabaseName("ix_recent_items_user_id_item_id");
 
@@ -3864,6 +4075,10 @@ namespace BlueDrive.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("SessionId")
                         .HasColumnType("uuid")
                         .HasColumnName("session_id");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
 
                     b.Property<string>("TokenHash")
                         .IsRequired()
@@ -3946,6 +4161,10 @@ namespace BlueDrive.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(40)")
                         .HasColumnName("status");
 
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
                     b.HasKey("Id")
                         .HasName("pk_report_jobs");
 
@@ -4001,6 +4220,10 @@ namespace BlueDrive.Infrastructure.Persistence.Migrations
                         .HasMaxLength(40)
                         .HasColumnType("character varying(40)")
                         .HasColumnName("resource_type");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
 
                     b.Property<DateTime?>("UpdatedAt")
                         .HasColumnType("timestamp with time zone")
@@ -4075,6 +4298,10 @@ namespace BlueDrive.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(40)")
                         .HasColumnName("scope_kind");
 
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
                     b.Property<Guid?>("WorkspaceId")
                         .HasColumnType("uuid")
                         .HasColumnName("workspace_id");
@@ -4129,6 +4356,10 @@ namespace BlueDrive.Infrastructure.Persistence.Migrations
                         .HasColumnType("text")
                         .HasColumnName("name");
 
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
                     b.Property<DateTime?>("UpdatedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("updated_at");
@@ -4140,7 +4371,7 @@ namespace BlueDrive.Infrastructure.Persistence.Migrations
                     b.HasKey("Id")
                         .HasName("pk_roles");
 
-                    b.HasIndex("Code")
+                    b.HasIndex("TenantId", "Code")
                         .IsUnique()
                         .HasDatabaseName("ix_roles_code");
 
@@ -4156,6 +4387,10 @@ namespace BlueDrive.Infrastructure.Persistence.Migrations
                     b.Property<string>("PermissionCode")
                         .HasColumnType("character varying(100)")
                         .HasColumnName("permission_code");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
 
                     b.HasKey("RoleId", "PermissionCode")
                         .HasName("pk_role_permissions");
@@ -4211,7 +4446,7 @@ namespace BlueDrive.Infrastructure.Persistence.Migrations
                     b.HasIndex("PageId")
                         .HasDatabaseName("ix_saved_for_later_page_id");
 
-                    b.HasIndex("UserId", "PageId")
+                    b.HasIndex("TenantId", "UserId", "PageId")
                         .IsUnique()
                         .HasDatabaseName("ix_saved_for_later_user_id_page_id");
 
@@ -4239,6 +4474,10 @@ namespace BlueDrive.Infrastructure.Persistence.Migrations
                         .HasColumnType("text")
                         .HasColumnName("query_json");
 
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
                     b.Property<Guid>("UserId")
                         .HasColumnType("uuid")
                         .HasColumnName("user_id");
@@ -4265,6 +4504,10 @@ namespace BlueDrive.Infrastructure.Persistence.Migrations
                     b.Property<long>("Permissions")
                         .HasColumnType("bigint")
                         .HasColumnName("permissions");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
 
                     b.HasKey("ScopeId", "PrincipalId")
                         .HasName("pk_scope_grants");
@@ -4471,6 +4714,10 @@ namespace BlueDrive.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("space_id");
 
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
                     b.HasKey("Id")
                         .HasName("pk_securables");
 
@@ -4589,6 +4836,10 @@ namespace BlueDrive.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(40)")
                         .HasColumnName("status");
 
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
                     b.Property<string>("Title")
                         .IsRequired()
                         .HasColumnType("text")
@@ -4600,12 +4851,12 @@ namespace BlueDrive.Infrastructure.Persistence.Migrations
                     b.HasIndex("AlertId")
                         .HasDatabaseName("ix_security_incidents_alert_id");
 
-                    b.HasIndex("Code")
-                        .IsUnique()
-                        .HasDatabaseName("ix_security_incidents_code");
-
                     b.HasIndex("Status", "ReportedAt")
                         .HasDatabaseName("ix_security_incidents_status_reported_at");
+
+                    b.HasIndex("TenantId", "Code")
+                        .IsUnique()
+                        .HasDatabaseName("ix_security_incidents_code");
 
                     b.ToTable("security_incidents", (string)null);
                 });
@@ -4655,6 +4906,10 @@ namespace BlueDrive.Infrastructure.Persistence.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("priority");
 
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
                     b.Property<bool>("ViewOnlyOutsideSpace")
                         .HasColumnType("boolean")
                         .HasColumnName("view_only_outside_space");
@@ -4666,7 +4921,7 @@ namespace BlueDrive.Infrastructure.Persistence.Migrations
                     b.HasKey("Id")
                         .HasName("pk_sensitivity_labels");
 
-                    b.HasIndex("Name")
+                    b.HasIndex("TenantId", "Name")
                         .IsUnique()
                         .HasDatabaseName("ix_sensitivity_labels_name");
 
@@ -4715,6 +4970,10 @@ namespace BlueDrive.Infrastructure.Persistence.Migrations
                         .HasMaxLength(40)
                         .HasColumnType("character varying(40)")
                         .HasColumnName("shared_with_type");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
 
                     b.HasKey("Id")
                         .HasName("pk_shares");
@@ -4799,6 +5058,10 @@ namespace BlueDrive.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(40)")
                         .HasColumnName("scope");
 
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
                     b.Property<string>("TokenHash")
                         .IsRequired()
                         .HasMaxLength(64)
@@ -4839,6 +5102,10 @@ namespace BlueDrive.Infrastructure.Persistence.Migrations
                     b.Property<DateTime>("AddedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("added_at");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
 
                     b.HasKey("LinkId", "UserId")
                         .HasName("pk_share_link_members");
@@ -4883,6 +5150,10 @@ namespace BlueDrive.Infrastructure.Persistence.Migrations
                         .HasMaxLength(16)
                         .HasColumnType("character varying(16)")
                         .HasColumnName("target_type");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
 
                     b.Property<Guid>("WorkspaceId")
                         .HasColumnType("uuid")
@@ -5210,7 +5481,7 @@ namespace BlueDrive.Infrastructure.Persistence.Migrations
                     b.HasIndex("TargetKind", "TargetId")
                         .HasDatabaseName("ix_follows_target_kind_target_id");
 
-                    b.HasIndex("UserId", "TargetKind", "TargetId")
+                    b.HasIndex("TenantId", "UserId", "TargetKind", "TargetId")
                         .IsUnique()
                         .HasDatabaseName("ix_follows_user_id_target_kind_target_id");
 
@@ -5713,6 +5984,10 @@ namespace BlueDrive.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("root_id");
 
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
                     b.HasKey("Id")
                         .HasName("pk_space_groups");
 
@@ -5731,6 +6006,10 @@ namespace BlueDrive.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("PrincipalId")
                         .HasColumnType("uuid")
                         .HasColumnName("principal_id");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
 
                     b.HasKey("SpaceGroupId", "PrincipalId")
                         .HasName("pk_space_group_members");
@@ -5906,6 +6185,10 @@ namespace BlueDrive.Infrastructure.Persistence.Migrations
                         .HasColumnType("text[]")
                         .HasColumnName("tags");
 
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
                     b.Property<string>("ThumbnailKey")
                         .HasColumnType("text")
                         .HasColumnName("thumbnail_key");
@@ -6024,6 +6307,10 @@ namespace BlueDrive.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(40)")
                         .HasColumnName("status");
 
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
                     b.Property<string>("Title")
                         .IsRequired()
                         .HasColumnType("text")
@@ -6032,12 +6319,12 @@ namespace BlueDrive.Infrastructure.Persistence.Migrations
                     b.HasKey("Id")
                         .HasName("pk_support_tickets");
 
-                    b.HasIndex("Code")
-                        .IsUnique()
-                        .HasDatabaseName("ix_support_tickets_code");
-
                     b.HasIndex("Status", "DueAt")
                         .HasDatabaseName("ix_support_tickets_status_due_at");
+
+                    b.HasIndex("TenantId", "Code")
+                        .IsUnique()
+                        .HasDatabaseName("ix_support_tickets_code");
 
                     b.ToTable("support_tickets", (string)null);
                 });
@@ -6103,6 +6390,10 @@ namespace BlueDrive.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(40)")
                         .HasColumnName("status");
 
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
                     b.Property<Guid>("UserId")
                         .HasColumnType("uuid")
                         .HasColumnName("user_id");
@@ -6165,6 +6456,10 @@ namespace BlueDrive.Infrastructure.Persistence.Migrations
                     b.Property<DateTime>("StartsAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("starts_at");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
 
                     b.Property<string>("Title")
                         .IsRequired()
@@ -6369,6 +6664,10 @@ namespace BlueDrive.Infrastructure.Persistence.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("occurred_at");
 
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
                     b.Property<Guid>("TicketId")
                         .HasColumnType("uuid")
                         .HasColumnName("ticket_id");
@@ -6509,6 +6808,10 @@ namespace BlueDrive.Infrastructure.Persistence.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("security_stamp");
 
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
                     b.Property<DateTime?>("UpdatedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("updated_at");
@@ -6539,7 +6842,7 @@ namespace BlueDrive.Infrastructure.Persistence.Migrations
                     b.HasIndex("OrganizationId")
                         .HasDatabaseName("ix_users_organization_id");
 
-                    b.HasIndex("Username")
+                    b.HasIndex("TenantId", "Username")
                         .IsUnique()
                         .HasDatabaseName("ix_users_username");
 
@@ -6567,6 +6870,10 @@ namespace BlueDrive.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(40)")
                         .HasColumnName("item_type");
 
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
                     b.Property<Guid>("UserId")
                         .HasColumnType("uuid")
                         .HasColumnName("user_id");
@@ -6574,7 +6881,7 @@ namespace BlueDrive.Infrastructure.Persistence.Migrations
                     b.HasKey("Id")
                         .HasName("pk_user_favorites");
 
-                    b.HasIndex("UserId", "ItemType", "ItemId")
+                    b.HasIndex("TenantId", "UserId", "ItemType", "ItemId")
                         .IsUnique()
                         .HasDatabaseName("ix_user_favorites_user_id_item_type_item_id");
 
@@ -6609,6 +6916,10 @@ namespace BlueDrive.Infrastructure.Persistence.Migrations
                         .HasColumnType("text")
                         .HasColumnName("name");
 
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
                     b.Property<DateTime?>("UpdatedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("updated_at");
@@ -6620,7 +6931,7 @@ namespace BlueDrive.Infrastructure.Persistence.Migrations
                     b.HasKey("Id")
                         .HasName("pk_user_groups");
 
-                    b.HasIndex("Name")
+                    b.HasIndex("TenantId", "Name")
                         .IsUnique()
                         .HasDatabaseName("ix_user_groups_name");
 
@@ -6641,6 +6952,10 @@ namespace BlueDrive.Infrastructure.Persistence.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("added_at");
 
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
                     b.HasKey("GroupId", "UserId")
                         .HasName("pk_user_group_members");
 
@@ -6659,6 +6974,10 @@ namespace BlueDrive.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("RoleId")
                         .HasColumnType("uuid")
                         .HasColumnName("role_id");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
 
                     b.HasKey("UserId", "RoleId")
                         .HasName("pk_user_roles");
@@ -6703,6 +7022,10 @@ namespace BlueDrive.Infrastructure.Persistence.Migrations
                     b.Property<Guid?>("RevokedBy")
                         .HasColumnType("uuid")
                         .HasColumnName("revoked_by");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
 
                     b.Property<string>("UserAgent")
                         .HasColumnType("text")
@@ -6818,6 +7141,10 @@ namespace BlueDrive.Infrastructure.Persistence.Migrations
                         .HasColumnType("text")
                         .HasColumnName("template");
 
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
                     b.Property<int?>("TrashRetentionDays")
                         .HasColumnType("integer")
                         .HasColumnName("trash_retention_days");
@@ -6878,6 +7205,10 @@ namespace BlueDrive.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(40)")
                         .HasColumnName("principal_kind");
 
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
                     b.HasKey("WorkspaceId", "PrincipalId")
                         .HasName("pk_workspace_group_members");
 
@@ -6906,6 +7237,10 @@ namespace BlueDrive.Infrastructure.Persistence.Migrations
                         .HasMaxLength(40)
                         .HasColumnType("character varying(40)")
                         .HasColumnName("member_role");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
 
                     b.HasKey("WorkspaceId", "UserId")
                         .HasName("pk_workspace_members");

@@ -42,6 +42,7 @@ jobs:
         # BlueID.AspNetCore comes from GitHub Packages (nuget.config reads GITHUB_PACKAGES_TOKEN; BlueID docs/11 section 6).
         env:
           GITHUB_PACKAGES_TOKEN: ${{ secrets.BLUEID_PACKAGES_TOKEN }}
+          BLUEDRIVE_PG_LOG_DIR: ${{ runner.temp }}/pg-logs
         run: ./scripts/ci.ps1 -SkipWeb -SkipMobile -SkipDocker
       - name: Diagnostics after a failure
         if: failure()
@@ -50,6 +51,8 @@ jobs:
           free -m
           sudo dmesg | grep -iE 'killed process|out of memory|oom' | tail -20 || true
           docker ps -a --format '{{.Names}} {{.Image}} {{.Status}}' || true
+          # PostgreSQL's own log of each test database (written by ApiFactory): crashes, signals, "server process … was terminated".
+          for f in "$RUNNER_TEMP"/pg-logs/*.log; do [ -f "$f" ] || continue; echo "== $f"; grep -iE 'terminated by signal|was terminated|PANIC|FATAL|could not|shutting down|database system is ready' "$f" | tail -40; done
 
   web:
     name: Web (lint + build)

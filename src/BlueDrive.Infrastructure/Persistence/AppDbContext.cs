@@ -7,7 +7,7 @@ using NpgsqlTypes;
 
 namespace BlueDrive.Infrastructure.Persistence;
 
-public partial class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(options), IAppDbContext, IDataProtectionKeyContext
+public partial class AppDbContext : DbContext, IAppDbContext, IDataProtectionKeyContext
 {
     public DbSet<Organization> Organizations => Set<Organization>();
     public DbSet<Site> Sites => Set<Site>();
@@ -112,7 +112,9 @@ public partial class AppDbContext(DbContextOptions<AppDbContext> options) : DbCo
 
     /// <summary>Always on (also for contexts made by hand, as in tests): writes that can change rights end cached permission decisions.</summary>
     protected override void OnConfiguring(DbContextOptionsBuilder optionsBuilder) =>
-        optionsBuilder.AddInterceptors(PermissionGenerationInterceptor.Instance, PermissionGenerationInterceptor.Transactions);
+        optionsBuilder.AddInterceptors(PermissionGenerationInterceptor.Instance, PermissionGenerationInterceptor.Transactions)
+            // Every business table has the same tenant filter, so a required navigation never points at a row the filter hides.
+            .ConfigureWarnings(w => w.Ignore(Microsoft.EntityFrameworkCore.Diagnostics.CoreEventId.PossibleIncorrectRequiredNavigationWithQueryFilterInteractionWarning));
 
     protected override void ConfigureConventions(ModelConfigurationBuilder builder)
     {
@@ -436,6 +438,8 @@ public partial class AppDbContext(DbContextOptions<AppDbContext> options) : DbCo
         b.Entity<SystemAnnouncement>().HasIndex(x => new { x.IsActive, x.StartsAt });
         b.Entity<ReportJob>().HasIndex(x => new { x.RequestedBy, x.CreatedAt });
         b.Entity<SystemLog>(e => { e.HasIndex(x => x.Timestamp); e.Property(x => x.Properties).HasColumnType("jsonb"); });
+        // Last: it reads every entity type and index configured above.
+        ConfigureTenancy(b);
     }
 
     /// <summary>Storage and permission model like Google Drive / SharePoint (docs/migration-permissions.md).</summary>

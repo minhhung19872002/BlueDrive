@@ -544,3 +544,37 @@ Không dùng gói trả phí/"Pro" nào của TipTap.
   đặt "đã xoá" và không quay lại. Tình trạng tenant trả cho BlueID (hợp đồng 7.7): "đã cấp" = có dòng và chưa xoá.
 - Phép thử dùng chung một bộ đếm `bid_seq` cho chủ thể tenant (`BlueIdEventTests.NextTenantSeq`): một seq lớn hơn ở lớp khác làm sự kiện
   tenant của lớp này bị coi là cũ (hợp đồng 7.1) — lỗi gặp khi viết `BlueIdTenantTests`.
+
+## 32. B7b — cột `tenant_id`, bộ lọc tenant, chỉ mục duy nhất (2026-12-01)
+
+- **Tenant mặc định là `StableGuid.Tenant`** (`0193f000-…-a1`), id mô hình quyền đã gán cho "tenant duy nhất" (`Space.TenantId`, bảng
+  BlueSite). B7a đã đặt một id khác (`…d1`) cho cùng khái niệm — B7b bỏ nó (migration xoá dòng `tenants` đó), chỉ còn một id.
+- **Bảng nền tảng** (không có `tenant_id`, `AppDbContext.PlatformTypes`): `tenants`, `blueid_revocations`, `blueid_seen_events`,
+  `blueid_subject_seqs`, `blueid_delta_tokens`, khoá Data Protection, danh mục mã chức năng (`permissions`), lịch sử phát hành
+  (`change_logs`), nhật ký hệ thống, sao lưu, cài đặt (`system_settings` — tách nền tảng/tenant ở B7e). Mọi bảng khác là nghiệp vụ.
+- **Cột**: 80 bảng thêm `tenant_id uuid NOT NULL` (thuộc tính bóng của EF; thực thể BlueSite đã có thuộc tính `TenantId`). Migration gán
+  dòng cũ cho tenant mặc định rồi **bỏ giá trị mặc định**: SQL viết tay nào quên `tenant_id` lỗi ngay thay vì lặng lẽ ghi vào tenant mặc định.
+- **Đọc**: bộ lọc truy vấn có tên `tenant` (EF Core 10, độc lập với bộ lọc khác) trên mọi thực thể nghiệp vụ, đọc `CurrentTenantId` của
+  context (từ `ITenantContext`); thiếu tenant → `MissingTenantException`, không bao giờ là "mọi tenant". Chủ đề và mẫu site có sẵn
+  (`tenant_id` null) dùng chung cho mọi tenant (`tenant_id IS NULL OR = tenant`). `FromSqlRaw` trên thực thể được EF bọc bộ lọc (các câu
+  `SELECT *` hiện có đủ cột); `SqlQuery`/`ExecuteSql` không được lọc — B7c.
+- **Ghi**: dòng mới nhận tenant **lúc bắt đầu được theo dõi** (`ChangeTracker.Tracked`/`StateChanged` sang `Added`), không phải trong
+  `SaveChanges` — các interceptor (nhật ký thay đổi, mô hình quyền) thêm dòng trong lúc lưu, sau khi một bản ghi đè `SaveChanges` đã chạy;
+  lần đầu làm trong `SaveChanges` thì các nút `securables` do interceptor thêm nhận tenant rỗng, bị bộ lọc giấu, và phép chiếu quyền ghi
+  trùng khoá chính. Sửa `TenantId` của dòng đã có → lỗi.
+- **Chỉ mục duy nhất**: `tenant_id` đứng đầu mọi chỉ mục duy nhất của bảng nghiệp vụ (tên nhóm, mã vai trò, mã đơn vị, tên đăng nhập…),
+  trừ mã băm của thẻ/liên kết (`TokenHash`, `CodeHash` — tra trước khi biết tenant; nơi tra phải kiểm tenant của dòng tìm được, B8) và
+  khoá ngoại một-một (id đã duy nhất toàn hệ thống).
+- **Nhật ký kiểm toán**: mỗi tenant một chuỗi băm (khoá tư vấn và dòng trước theo tenant); dòng cũ là chuỗi của tenant mặc định, nên kiểm
+  chuỗi cũ vẫn đúng. `tenant_id` không vào giá trị băm (dòng không bao giờ đổi tenant).
+- **Giai đoạn một tenant BlueID (đến B8)**: yêu cầu chưa đăng nhập (liên kết công khai, vé nội dung, gọi lại ONLYOFFICE, BlueID gọi vào),
+  việc lúc khởi động và việc nền thuộc tenant đang phục vụ (`BlueId:TenantId`). Dữ liệu một cài đặt chế độ BlueID tạo trước B7b nằm ở
+  tenant mặc định (migration không đọc được cấu hình) — chỉ có ở máy dev, B9 làm lại dữ liệu.
+- **Để lại cho B8** (nhiều tenant): các dòng có id cố định dùng chung một id cho mọi tenant — mức quyền hệ thống (`SystemLevels`), nút
+  "Mọi người" (`StableGuid.Everyone`), mẫu/chủ đề site (`StableGuid.From(StableGuid.Tenant, …)`), khoá ký webhook BlueSite (dẫn từ
+  `StableGuid.Tenant`); khoá tư vấn toàn cục của phép chiếu quyền; tra theo mã băm phải kiểm tenant; yêu cầu chưa đăng nhập lấy tenant
+  từ đối tượng.
+- **Phép thử sửa**: `FoundationTests.Search_vector_matches_unaccented_query` tự `INSERT` thô vào `users`/`workspaces`/`files` để thử trigger
+  tìm kiếm; cột `tenant_id` mới bắt buộc nên ba câu đó thêm `tenant_id` của tenant mặc định — điều phép thử kiểm không đổi.
+- Lỗi khi làm: lời gọi `ConfigureTenancy` đặt nhầm ở cuối `ConfigureAccessModel` (không phải cuối `OnModelCreating`) nên các thực thể cấu
+  hình sau (danh sách, trang, `FileText`…) thiếu cột và bộ lọc — phép thử bắt được (`The property 'FileText.TenantId' could not be found`).

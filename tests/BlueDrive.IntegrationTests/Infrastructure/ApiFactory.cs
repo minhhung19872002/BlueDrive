@@ -31,7 +31,7 @@ public class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseEnvironment("Testing");
-        builder.UseSetting("ConnectionStrings:Default", ConnectionString);
+        builder.UseSetting("ConnectionStrings:Default", ConnectionString + ";Include Error Detail=true");
         builder.UseSetting("Logging:Directory", Path.Combine(StorageRoot, "logs"));
         builder.UseSetting("Logging:Database", "false");
         builder.UseSetting("Jwt:Secret", "integration_test_secret_integration_test_secret");
@@ -81,6 +81,13 @@ public class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
     async Task IAsyncLifetime.DisposeAsync()
     {
         await base.DisposeAsync();
+        // CI: PostgreSQL's own log is kept for the failure diagnostics (a server that stopped mid-run, 2026-11-30).
+        if (Environment.GetEnvironmentVariable("BLUEDRIVE_PG_LOG_DIR") is { Length: > 0 } logDir)
+        {
+            var (stdout, stderr) = await _pg.GetLogsAsync();
+            Directory.CreateDirectory(logDir);
+            await File.WriteAllTextAsync(Path.Combine(logDir, $"postgres-{GetType().Name}-{Guid.NewGuid():N}.log"), stdout + stderr);
+        }
         await _pg.DisposeAsync();
         try { Directory.Delete(StorageRoot, true); } catch (IOException) { }
     }

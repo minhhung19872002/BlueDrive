@@ -10,11 +10,11 @@ namespace BlueDrive.Infrastructure.Auditing;
 
 /// <summary>
 /// Append-only audit writer. Each row stores hash = SHA256(prev_hash | canonical(row)); rows are
-/// serialized with a transaction-scoped advisory lock so the chain stays linear under concurrency.
+/// serialized with a transaction-scoped advisory lock so the chain stays linear under concurrency. Each tenant has its own chain (step B7b):
+/// its own lock and its own previous row.
 /// </summary>
-public sealed class AuditLogger(NpgsqlDataSource dataSource, ICurrentUser currentUser, TimeProvider clock, IAuditObserver? observer = null) : IAuditLogger
+public sealed class AuditLogger(NpgsqlDataSource dataSource, ICurrentUser currentUser, ITenantContext tenant, TimeProvider clock, IAuditObserver? observer = null) : IAuditLogger
 {
-    private const long ChainLockKey = 0x426C7565_41756469; // "BlueAudi"
     internal static readonly JsonSerializerOptions JsonOpts = new(JsonSerializerDefaults.Web);
 
     /// <summary>Operations from a BlueDrive Desktop session carry the device id and source = desktop_sync.</summary>
@@ -48,9 +48,10 @@ public sealed class AuditLogger(NpgsqlDataSource dataSource, ICurrentUser curren
 
         await using var conn = await dataSource.OpenConnectionAsync(ct);
         await using var tx = await conn.BeginTransactionAsync(ct);
-        await using (var lockCmd = new NpgsqlCommand("SELECT pg_advisory_xact_lock(@k)", conn, tx))
+        var tenantId = tenant.TenantId;
+        await using (var lockCmd = new NpgsqlCommand("SELECT pg_advisory_xact_lock(hashtext('bluedrive:audit:' || @t::text))", conn, tx))
         {
-            lockCmd.Parameters.AddWithValue("k", ChainLockKey);
+            lockCmd.Parameters.AddWithValue("t", tenantId);
             await lockCmd.ExecuteNonQueryAsync(ct);
         }
         if (log.UserId.HasValue)
@@ -59,16 +60,20 @@ public sealed class AuditLogger(NpgsqlDataSource dataSource, ICurrentUser curren
             orgCmd.Parameters.AddWithValue("u", log.UserId.Value);
             log.OrganizationId = await orgCmd.ExecuteScalarAsync(ct) as Guid?;
         }
-        await using (var prevCmd = new NpgsqlCommand("SELECT hash FROM audit_logs ORDER BY id DESC LIMIT 1", conn, tx))
+        await using (var prevCmd = new NpgsqlCommand("SELECT hash FROM audit_logs WHERE tenant_id = @t ORDER BY id DESC LIMIT 1", conn, tx))
+        {
+            prevCmd.Parameters.AddWithValue("t", tenantId);
             log.PrevHash = await prevCmd.ExecuteScalarAsync(ct) as string;
+        }
         log.Hash = ComputeHash(log);
 
         await using (var ins = new NpgsqlCommand("""
-            INSERT INTO audit_logs (user_id, username, organization_id, action, resource_type, resource_id, resource_name,
+            INSERT INTO audit_logs (tenant_id, user_id, username, organization_id, action, resource_type, resource_id, resource_name,
                 workspace_id, ip, user_agent, detail, occurred_at, prev_hash, hash)
-            VALUES (@user_id, @username, @org, @action, @rtype, @rid, @rname, @ws, @ip, @ua, @detail::jsonb, @at, @prev, @hash)
+            VALUES (@tenant, @user_id, @username, @org, @action, @rtype, @rid, @rname, @ws, @ip, @ua, @detail::jsonb, @at, @prev, @hash)
             """, conn, tx))
         {
+            ins.Parameters.AddWithValue("tenant", tenantId);
             ins.Parameters.AddWithValue("user_id", (object?)log.UserId ?? DBNull.Value);
             ins.Parameters.AddWithValue("username", (object?)log.Username ?? DBNull.Value);
             ins.Parameters.AddWithValue("org", (object?)log.OrganizationId ?? DBNull.Value);

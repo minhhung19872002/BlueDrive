@@ -156,7 +156,8 @@ public interface ITenantContext
 public static class Tenancy
 {
     /// <summary>The only tenant of an installation with the built-in sign-in (and of the data that existed before BlueID).</summary>
-    public static readonly Guid DefaultTenantId = new("00000000-0000-7000-8000-0000000000d1");
+    /// <remarks>The id the permission model already gave its single tenant (<see cref="Domain.Common.StableGuid.Tenant"/>).</remarks>
+    public static readonly Guid DefaultTenantId = Domain.Common.StableGuid.Tenant;
 
     /// <summary>A BlueID tenant id (<c>tid</c>, a GUID string) as the tenant id of BlueDrive.</summary>
     public static Guid? FromBlueId(string? tid) => Guid.TryParse(tid, out var id) && id != Guid.Empty ? id : null;

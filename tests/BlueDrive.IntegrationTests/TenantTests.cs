@@ -42,6 +42,44 @@ public class TenantTests(ApiFactory factory)
         (await store.FindAsync(id, default))!.Status.Should().Be(TenantStatus.Deleted, "a deleted tenant never comes back");
         await FluentActions.Awaiting(() => store.PlacementAsync(Guid.NewGuid(), default).AsTask()).Should().ThrowAsync<MissingTenantException>();
     }
+
+    /// <summary>Step B7b: what EF reads and writes is the tenant's own.</summary>
+    [Fact]
+    public async Task Each_tenant_reads_and_writes_only_its_own_rows_and_names_are_unique_within_a_tenant()
+    {
+        await using var scope = factory.Services.CreateAsyncScope();
+        var options = scope.ServiceProvider.GetRequiredService<Microsoft.EntityFrameworkCore.DbContextOptions<AppDbContext>>();
+        var (a, b) = (Guid.NewGuid(), Guid.NewGuid());
+        AppDbContext Of(Guid tenant) => new(options, new FixedTenant(tenant));
+        var code = "vai-tro-" + Guid.NewGuid().ToString("N")[..8];
+
+        await using (var db = Of(a)) { db.Roles.Add(new Domain.Entities.Role { Code = code, Name = "A" }); await db.SaveChangesAsync(); }
+        await using (var db = Of(b)) { db.Roles.Add(new Domain.Entities.Role { Code = code, Name = "B" }); await db.SaveChangesAsync(); }
+        await using (var db = Of(a))
+        {
+            var mine = await db.Roles.AsNoTracking().Where(r => r.Code == code).ToListAsync();
+            mine.Should().ContainSingle().Which.Name.Should().Be("A", "the other tenant's row with the same code is not visible");
+            db.Roles.Add(new Domain.Entities.Role { Code = code, Name = "A2" });
+            await FluentActions.Awaiting(() => db.SaveChangesAsync()).Should().ThrowAsync<DbUpdateException>("a code is unique within a tenant");
+        }
+        await using (var db = Of(b))
+        {
+            var row = await db.Roles.SingleAsync(r => r.Code == code);
+            db.Entry(row).Property("TenantId").CurrentValue.Should().Be(b, "a new row gets the tenant of the context");
+            db.Entry(row).Property("TenantId").CurrentValue = a;
+            await FluentActions.Awaiting(() => db.SaveChangesAsync()).Should().ThrowAsync<InvalidOperationException>("a row never moves to another tenant");
+        }
+        // The default tenant (the built-in sign-in) sees neither.
+        (await scope.ServiceProvider.GetRequiredService<AppDbContext>().Roles.AnyAsync(r => r.Code == code)).Should().BeFalse();
+        await using (var db = new AppDbContext(options, new NoTenant()))
+            await FluentActions.Awaiting(() => db.Roles.AnyAsync()).Should().ThrowAsync<MissingTenantException>("no tenant never means every tenant");
+    }
+
+    private sealed class NoTenant : ITenantContext
+    {
+        public bool HasTenant => false;
+        public Guid TenantId => throw new MissingTenantException();
+    }
 }
 
 /// <summary>Step B7a with BlueID: a tenant is provisioned the first time it is met, and follows BlueID's tenant events.</summary>
