@@ -37,6 +37,9 @@ jobs:
           dotnet-version: 10.0.x
       - name: Build + unit + integration tests
         shell: pwsh
+        # BlueID.AspNetCore comes from GitHub Packages (nuget.config reads GITHUB_PACKAGES_TOKEN; BlueID docs/11 section 6).
+        env:
+          GITHUB_PACKAGES_TOKEN: ${{ secrets.BLUEID_PACKAGES_TOKEN }}
         run: ./scripts/ci.ps1 -SkipWeb -SkipMobile -SkipDocker
 
   web:
@@ -113,9 +116,13 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       # GIT_SHA as deploy/docker-compose.yml passes it (shown in "Thông tin hệ thống"); web has no such ARG.
+      # The GitHub Packages token reaches the restore as a BuildKit secret: it is in no image layer.
       - name: Build bluedrive/${{ matrix.image.name }}
+        env:
+          GITHUB_PACKAGES_TOKEN: ${{ secrets.BLUEID_PACKAGES_TOKEN }}
         run: |
-          docker build -f ${{ matrix.image.dockerfile }} -t bluedrive/${{ matrix.image.name }}:ci \
+          DOCKER_BUILDKIT=1 docker build -f ${{ matrix.image.dockerfile }} -t bluedrive/${{ matrix.image.name }}:ci \
+            --secret id=nuget_token,env=GITHUB_PACKAGES_TOKEN \
             --build-arg GIT_SHA="$(git rev-parse --short HEAD)" \
             --label org.opencontainers.image.source="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" .
       - name: Trivy scan (HIGH/CRITICAL with a fix available fails the build)

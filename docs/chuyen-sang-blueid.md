@@ -1,6 +1,6 @@
 # Chuyển BlueDrive (kể cả BlueSite, desktop, di động) sang BlueID — nhiều khách hàng
 
-Trạng thái: **kế hoạch, chờ duyệt** (2026-11-30). Chưa sửa mã cho việc này.
+Trạng thái: **đã duyệt** (2026-11-30, mục 8). Đang làm B0; R1–R9 đã chuyển cho phiên BlueID (đọc thẳng tệp này).
 
 Nguồn duy nhất về BlueID là tài liệu của kho `minhhung19872002/BlueID` (không đọc mã, không đọc CSDL, không sửa kho đó):
 `docs/05-hop-dong-tich-hop.md` (hợp đồng **1.18**), `docs/11-huong-dan-tich-hop.md`, `docs/12-moi-truong-phat-trien-cho-san-pham.md`,
@@ -38,7 +38,7 @@ Nguồn duy nhất về BlueID là tài liệu của kho `minhhung19872002/BlueI
 | `PasswordService`, chính sách mật khẩu, lịch sử mật khẩu, quên/đặt lại mật khẩu, khoá sau 5 lần sai, `SessionsController` | Bỏ — ở cổng BlueID | Phép thử của các chức năng này bỏ cùng (ghi lý do trong commit và `docs/00`) |
 | `Guest`, `GuestOtp` (khách đăng nhập bằng mã email) | Khách mời BlueID (`acct = guest`, `home_tid`) | Liên kết chia sẻ "Bất kỳ ai" **vẫn của BlueDrive** |
 | Máy chủ OAuth riêng cho desktop: `/connect/authorize`, `ConnectController`, `ConnectAuthorizePage`, bảng `OAuthAuthorizationCode` | Desktop đăng nhập thẳng BlueID: code + PKCE, redirect loopback `http://127.0.0.1:{cổng bất kỳ}/…` (hợp đồng 4, RFC 8252) | Gồm phần ONLYOFFICE Desktop Editors |
-| Di động: `auth/login` + refresh của BlueDrive | Code + PKCE tới BlueID qua scheme riêng (vd. `vn.bluestar.bluedrive:/oauth`), refresh xoay vòng (một lần làm mới cho nhiều lời gọi song song), `insufficient_claims` → đăng nhập lại với `claims` | Máy khách công khai (R1) |
+| Di động: `auth/login` + refresh của BlueDrive | Code + PKCE tới BlueID qua scheme riêng `vn.bluestar.bluedrive:/oauth`, refresh xoay vòng (một lần làm mới cho nhiều lời gọi song song), `insufficient_claims` → đăng nhập lại với `claims` | Máy khách công khai (R1) |
 | `User`, `UserGroup`, `Organization` do quản trị viên BlueDrive tạo | **Bản đệm** đồng bộ từ BlueID: khoá = `sub` / mã nhóm / mã đơn vị BlueID; nguồn: thẻ, sự kiện SET, delta (R5) | Màn hình tạo/sửa người, nhóm, đơn vị bỏ; liên kết sang cổng BlueID |
 | Cây quyền: `principals`, `principal_memberships`, `membership_versions`, `scope_grants`, ltree | **Giữ nguyên cách tính**, chỉ đổi nguồn dữ liệu; đổi thành viên ở BlueID → tăng `membership_version` của người liên quan | Property test so `ReferencePermissionEvaluator` phải xanh, chạy với hai tenant |
 | Vai trò/`Perm` của BlueDrive gán cho người | Giữ bộ máy `Role`/`Perm`, gán cho **người/nhóm BlueID**; `Drive.Admin` / `Site.Admin` trong `roles` của thẻ ánh xạ vai trò quản trị của tenant | |
@@ -185,13 +185,17 @@ public interface ITenantStore
 
 ## 6. Yêu cầu gửi BlueID (hợp đồng 1.18 chưa có; BlueDrive không tự đoán)
 
-- **R1. Máy khách công khai của sản phẩm** (desktop BlueDrive + ONLYOFFICE desktop, di động BlueDrive): `token_endpoint_auth_method =
+- **R1. Máy khách công khai của sản phẩm** (BlueID đang làm trong hợp đồng 1.19) (desktop BlueDrive + ONLYOFFICE desktop, di động BlueDrive): `token_endpoint_auth_method =
   none`, PKCE bắt buộc, redirect loopback `http://127.0.0.1/callback` (cổng bất kỳ) và scheme `vn.bluestar.bluedrive:/oauth`, phạm vi
   `openid profile email offline_access drive.read drive.write` (+ BlueSite, R2), `resource` BlueDrive, refresh xoay vòng, first-party.
   `product-clients.json` (D36) chỉ mô tả ứng dụng `private_key_jwt`: cần trường khai máy khách công khai (hoặc tệp riêng). Cùng nhu cầu
   với R3 của BlueMail.
-- **R2. Một ứng dụng dùng hai tài nguyên** (BlueDrive + BlueSite là một ứng dụng web, một lần đăng nhập): ứng dụng `bluedrive` được xin
-  thẻ với `resource` BlueDrive **và** BlueSite (refresh token đổi `resource`, hợp đồng 3.2), hoặc chỉ cách khác đúng hợp đồng.
+- **R2. BlueDrive và BlueSite là một tài nguyên.** Đề xuất của chủ sản phẩm (2026-11-30): gộp hai tài nguyên `https://api.drive.<domain>`
+  và `https://api.site.<domain>` thành **một** tài nguyên BlueID (phạm vi `drive.read`, `drive.write`, `site.read`, `site.write`,
+  `site.manage`; giấy phép `drive.standard`, `site.standard`; vai trò `Drive.Admin`, `Site.Admin`), vì hai bên chạy chung một máy chủ,
+  một ứng dụng web, một lần đăng nhập — như OneDrive và SharePoint của Microsoft. Một thẻ mang đủ `lic`/`roles` của cả hai; không phải
+  đổi `resource` giữa chừng. Cách khác nếu BlueID không gộp: ứng dụng `bluedrive` được xin thẻ cho cả hai tài nguyên (refresh token
+  đổi `resource`, hợp đồng 3.2).
 - **R3. Địa chỉ thật của tình trạng tenant ở dev** (`{identifier}/blueid/tenants/{tid}/status` với `https://api.drive.blue.test` không
   trỏ về máy dev) — như R4 của BlueMail.
 - **R4. Cây đơn vị tổ chức**: đọc đơn vị (`id`, `parentId`, tên) và delta của chúng; sự kiện khi đơn vị/người đổi đơn vị (BlueDrive cấp
@@ -222,9 +226,13 @@ R5 chặn đồng bộ delta (tạm: thẻ + sự kiện), R4 chặn quyền the
 | Máy dev thiếu RAM khi chạy BlueID dev + BlueDrive + phép thử | Chạy theo nhóm (đã gặp: `docs/00`, CLAUDE.md); báo số đo cụ thể |
 | Mất dữ liệu trên máy thử nghiệm | Đã duyệt (quyết định a); `backup-now` trước, hỏi trước khi xoá |
 
-## 8. Cần chủ sản phẩm duyệt
+## 8. Đã duyệt (2026-11-30)
 
-1. Kế hoạch này (mục 3, thứ tự B0–B10).
-2. Gửi R1–R9 cho BlueID (hoặc bỏ yêu cầu nào không cần).
-3. Tên tenant nền tảng dùng cho quản trị nền tảng (đề xuất: tenant nền tảng của BlueID, `admin@blue.test` + `Drive.Admin`).
-4. Scheme của ứng dụng di động (đề xuất `vn.bluestar.bluedrive`).
+1. Kế hoạch mục 3 và thứ tự B0–B10.
+2. R1–R9 chuyển cho phiên BlueID (đọc thẳng tệp này). R1 BlueID đang làm trong hợp đồng 1.19; R2 theo đề xuất gộp một tài nguyên.
+   Trong lúc chờ R1, R2, R5: làm B0.
+3. Tenant quản trị nền tảng: **tenant nền tảng của BlueID** (người điều hành = thẻ có `tid` của tenant đó + `Drive.Admin`).
+4. Scheme di động: **`vn.bluestar.bluedrive`** (`vn.bluestar.bluedrive:/oauth`). **Cần xác nhận:** `mobile/app.json` hiện có
+   `package`/`bundleIdentifier` = `vn.gov.danso.bluedrive` và `scheme` = `bluedrive` (mã của gói thầu cũ), không phải
+   `vn.bluestar.bluedrive`. Đổi mã ứng dụng là phát hành ứng dụng mới trên cửa hàng (người dùng cài lại); chờ chủ sản phẩm chọn: đổi mã
+   ứng dụng sang `vn.bluestar.bluedrive`, hay giữ mã cũ và dùng scheme `vn.gov.danso.bluedrive`.

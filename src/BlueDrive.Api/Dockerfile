@@ -1,12 +1,15 @@
-# Build context: repository root. docker build -f src/BlueDrive.Api/Dockerfile .
+# syntax=docker/dockerfile:1.10
+# Build context: repository root.
+#   DOCKER_BUILDKIT=1 docker build --secret id=nuget_token,env=GITHUB_PACKAGES_TOKEN -f src/BlueDrive.Api/Dockerfile .
+# BlueID.AspNetCore comes from GitHub Packages: the token is a build secret, in no image layer.
 FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
 WORKDIR /src
-COPY Directory.Build.props BlueDrive.slnx ./
+COPY Directory.Build.props BlueDrive.slnx nuget.config ./
 COPY src/BlueDrive.Domain/BlueDrive.Domain.csproj src/BlueDrive.Domain/
 COPY src/BlueDrive.Application/BlueDrive.Application.csproj src/BlueDrive.Application/
 COPY src/BlueDrive.Infrastructure/BlueDrive.Infrastructure.csproj src/BlueDrive.Infrastructure/
 COPY src/BlueDrive.Api/BlueDrive.Api.csproj src/BlueDrive.Api/
-RUN dotnet restore src/BlueDrive.Api/BlueDrive.Api.csproj
+RUN --mount=type=secret,id=nuget_token,env=GITHUB_PACKAGES_TOKEN dotnet restore src/BlueDrive.Api/BlueDrive.Api.csproj
 COPY src/ src/
 ARG GIT_SHA=dev
 RUN dotnet publish src/BlueDrive.Api/BlueDrive.Api.csproj -c Release -o /app --no-restore /p:UseAppHost=false /p:GIT_SHA=${GIT_SHA}
