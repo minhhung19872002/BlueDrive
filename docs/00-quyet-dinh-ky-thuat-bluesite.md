@@ -782,3 +782,21 @@ Không dùng gói trả phí/"Pro" nào của TipTap.
   3.7) — lấy khi đồng bộ danh bạ khi BlueID công bố.
 - Phép thử: `TenantTests.With_the_built_in_sign_in_the_administrator_operates_the_platform`,
   `BlueIdTenantTests.Only_the_platform_tenants_administrators_operate_the_platform`.
+
+## 44. B8f — phép thử truy cập chéo (2026-12-01)
+
+- **`BlueIdTenantTests.Another_tenants_objects_are_never_reached_by_id_or_by_search`**: tenant A tạo tệp, liên kết chia sẻ, bình luận, site,
+  trang, danh sách, mục danh sách; **quản trị viên** tenant B (mọi chức năng của B) gọi 16 đường đọc với id của A → chỉ 404/403 và nội dung
+  trả về không chứa từ khoá của A; ba đường ghi với id của A không thành công, tệp của A còn nguyên; tìm kiếm của B không thấy từ khoá.
+  **Đối chứng**: chính A đọc được từng đường đó và tìm thấy từ khoá — 404 của B là do cách ly, không do đường dẫn sai (lần viết đầu đã bắt
+  được hai đường dẫn sai: `GET /share-links/{id}` không có — 405; cấu hình ONLYOFFICE không áp cho `.png`).
+- **`PermissionEngineProperties.Rows_of_another_tenant_never_change_a_decision`** (tính chất, unit, SQLite): dựng thế giới ngẫu nhiên ở một
+  tenant, ghi mọi quyết định (người, nút); thêm "nhiễu" ở tenant khác nhắm thẳng vào nó — nhóm của tenant kia chứa người của tenant này,
+  cấp quyền đầy đủ và mục "Chủ sở hữu" trên mọi phạm vi riêng, mục ACL nêu đích danh người — mọi quyết định giữ nguyên, bộ máy vẫn bằng bộ
+  đánh giá tham chiếu. Đột biến (nhiễu ghi vào **cùng** tenant) → đỏ.
+- Trùng tên/địa chỉ giữa hai tenant (được) và trong một tenant (bị chặn): `Every_licensed_tenant_is_served…` (địa chỉ site) và
+  `TenantTests.Each_tenant_reads_and_writes_only_its_own_rows…` (mã vai trò).
+- **Còn lại của B8 — hai tenant trên hai CSDL** (kế hoạch 3.8): `ITenantStore.PlacementAsync` đã có chỗ cho chuỗi kết nối riêng, nhưng
+  `AppDbContext` vẫn dựng trên kho kết nối dùng chung. Định tuyến theo tenant cần biết tenant **lúc dựng** context, trong khi B8c cho phép
+  đặt tenant sau đó (`ITenantSwitch`, đăng nhập BFF, sự kiện) — phải dựng lại cách các scope nền tảng lấy context. Chưa tenant nào cần CSDL
+  riêng; làm khi có nhu cầu (tenant lớn), kèm phép thử hai CSDL như kế hoạch ghi.

@@ -497,6 +497,59 @@ public class BlueIdTenantTests(BlueIdApiFactory factory)
         rows.Should().Contain(r => r.GetProperty("id").GetGuid() == Guid.Parse(FakeBlueId.TenantA) && r.GetProperty("isPlatform").GetBoolean());
     }
 
+    /// <summary>
+    /// Step B8f: another tenant's ids lead nowhere. An administrator of tenant B (every function of B) calls the read and write endpoints with
+    /// the ids of tenant A's objects: nothing answers with A's data — not found or forbidden — and B's search finds nothing of A's.
+    /// </summary>
+    [Fact]
+    public async Task Another_tenants_objects_are_never_reached_by_id_or_by_search()
+    {
+        var word = "khongtrung" + Guid.NewGuid().ToString("N")[..10];
+        var a = factory.BearerClient(FakeBlueId.Person.Member(roles: ["Drive.Admin", "Site.Admin"], licenses: ["drive.standard", "site.standard"], tenant: Guid.NewGuid().ToString()));
+        var b = factory.BearerClient(FakeBlueId.Person.Member(roles: ["Drive.Admin", "Site.Admin"], licenses: ["drive.standard", "site.standard"], tenant: Guid.NewGuid().ToString()));
+        (await b.GetAsync("/api/v1/auth/me")).StatusCode.Should().Be(HttpStatusCode.OK);
+
+        // Tenant A's objects.
+        var ws = await StorageTests.PersonalWorkspaceAsync(a);
+        var file = (await StorageTests.UploadAsync(a, ws, null, word + ".png", StorageTests.Png)).GetProperty("fileId").GetGuid();
+        var link = await (await a.PostAsJsonAsync("/api/v1/share-links", new { resourceType = "file", resourceId = file, allowDownload = true })).ReadJsonAsync();
+        var linkId = link.GetProperty("id").GetGuid();
+        (await a.PostAsJsonAsync($"/api/v1/files/{file}/comments", new { content = word })).IsSuccessStatusCode.Should().BeTrue();
+        var alias = "a" + Guid.NewGuid().ToString("N")[..10];
+        var site = (await SiteTests.CreateSiteAsync(a, "Site " + word, alias)).GetProperty("id").GetGuid();
+        var page = (await (await a.PostAsJsonAsync($"/api/v1/sites/{site}/pages", new { title = "Trang " + word, layout = "article" })).ReadJsonAsync()).GetProperty("id").GetGuid();
+        var list = (await (await a.PostAsJsonAsync($"/api/v1/sites/{site}/lists", new { title = "Danh sách " + word })).ReadJsonAsync()).GetProperty("id").GetGuid();
+        var item = (await (await a.PostAsJsonAsync($"/api/v1/lists/{list}/items", new { values = new { title = word } })).ReadJsonAsync()).GetProperty("id").GetGuid();
+
+        // Every read of tenant B with A's ids.
+        string[] reads =
+        [
+            $"/api/v1/files/{file}", $"/api/v1/files/{file}/versions", $"/api/v1/files/{file}/comments", $"/api/v1/files/{file}/download-url",
+            $"/api/v1/items/{file}/permissions", $"/api/v1/workspaces/{ws}",
+            $"/api/v1/share-links/{linkId}/qr", $"/api/v1/sites/{site}", $"/api/v1/sites/by-alias/{alias}", $"/api/v1/sites/{site}/lists",
+            $"/api/v1/pages/{page}", $"/api/v1/pages/{page}/versions", $"/api/v1/lists/{list}", $"/api/v1/lists/{list}/columns",
+            $"/api/v1/list-items/{item}", $"/api/v1/list-items/{item}/versions",
+        ];
+        foreach (var url in reads)
+        {
+            (await a.GetAsync(url)).IsSuccessStatusCode.Should().BeTrue($"{url} reads the object for its own tenant (control)");
+            var r = await b.GetAsync(url);
+            r.StatusCode.Should().BeOneOf([HttpStatusCode.NotFound, HttpStatusCode.Forbidden], $"{url} must not reach tenant A's object");
+            (await r.Content.ReadAsStringAsync()).Should().NotContain(word, $"{url} must not show tenant A's data");
+        }
+        // Writes with A's ids change nothing.
+        (await b.PutAsJsonAsync($"/api/v1/files/{file}/name", new { name = "doi-ten.png" })).IsSuccessStatusCode.Should().BeFalse();
+        (await b.PostAsJsonAsync($"/api/v1/lists/{list}/items", new { values = new { title = "chen" } })).IsSuccessStatusCode.Should().BeFalse();
+        (await b.DeleteAsync($"/api/v1/share-links/{linkId}")).IsSuccessStatusCode.Should().BeFalse();
+        (await a.GetAsync($"/api/v1/files/{file}")).StatusCode.Should().Be(HttpStatusCode.OK, "tenant A's file is untouched");
+
+        // Search: tenant A finds its word, tenant B finds nothing of it (no hit, no count).
+        static async Task<string> SearchAsync(HttpClient c, string q) =>
+            await (await c.PostAsJsonAsync("/api/v1/search/all", new { q, vertical = "all", pageSize = 20 })).Content.ReadAsStringAsync();
+        (await SearchAsync(a, word)).Should().Contain(word, "tenant A finds its own (control)");
+        (await SearchAsync(b, word)).Should().NotContain(word);
+    }
+
     private async Task<HttpResponseMessage> PostEventAsync(string set)
     {
         using var c = factory.CreateClient();

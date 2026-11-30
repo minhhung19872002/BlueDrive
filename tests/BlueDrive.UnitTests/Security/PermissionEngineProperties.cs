@@ -36,6 +36,21 @@ public class PermissionEngineProperties
         }).Check(Config.QuickThrowOnFailure.WithMaxTest(Runs));
     }
 
+    /// <summary>
+    /// Step B8f: rows of another tenant never change a decision. After a random world is built in one tenant, another tenant gets rows aimed
+    /// at it — its own groups holding the first tenant's people, full grants and owner entries on the first tenant's scopes, entries naming
+    /// its people — and every (user, node) decision of the first tenant stays as it was.
+    /// </summary>
+    [Fact]
+    public void Rows_of_another_tenant_never_change_a_decision()
+    {
+        Prop.ForAll(Gen.Choose(0, int.MaxValue).ToArbitrary(), seed =>
+        {
+            try { new World(seed).RunWithAnotherTenantAsync().GetAwaiter().GetResult(); }
+            catch (Exception ex) when (ex is not Xunit.Sdk.XunitException) { throw new InvalidOperationException($"Hạt giống (seed) {seed}: {ex}", ex); }
+        }).Check(Config.QuickThrowOnFailure.WithMaxTest(Math.Max(3, Runs / 3)));
+    }
+
     private sealed class Clock(DateTimeOffset now) : TimeProvider
     {
         public DateTimeOffset Now = now;
@@ -64,6 +79,52 @@ public class PermissionEngineProperties
             await BuildAsync();
             await CompareAsync("ban đầu");
             for (var step = 0; step < 12; step++) await CompareAsync(await ChangeAsync());
+        }
+
+        public async Task RunWithAnotherTenantAsync()
+        {
+            await using var connection = new SqliteConnection("DataSource=:memory:");
+            await connection.OpenAsync();
+            var options = new DbContextOptionsBuilder<AppDbContext>().UseSqlite(connection).Options;
+            _db = new AppDbContext(options);
+            await _db.Database.EnsureCreatedAsync();
+            await BuildAsync();
+            var before = await DecisionsAsync();
+
+            await using (var other = new AppDbContext(options, new FixedTenant(Guid.NewGuid())))
+            {
+                var groups = Enumerable.Range(0, 3).Select(_ => Guid.NewGuid()).ToList();
+                foreach (var u in _users)
+                    foreach (var g in groups) other.PrincipalMemberships.Add(new PrincipalMembership { UserId = u, PrincipalId = g });
+                foreach (var scope in _nodes.Where(n => n.HasUniqueAcl))
+                {
+                    foreach (var g in groups) other.ScopeGrants.Add(new ScopeGrant { ScopeId = scope.Id, PrincipalId = g, Permissions = AccessRights.All });
+                    foreach (var principal in groups.Concat(_users))
+                        other.AclEntries.Add(new AclEntry
+                        {
+                            ScopeId = scope.Id, PrincipalKind = PrincipalKind.Group, PrincipalId = principal, PermissionLevelId = SystemLevels.Owner,
+                            Source = AclSource.Direct, GrantedAt = _clock.Now.UtcDateTime, AppliesToChildren = true,
+                        });
+                }
+                await other.SaveChangesAsync();
+            }
+
+            (await DecisionsAsync()).Should().Equal(before, "another tenant's rows change nothing here");
+            await CompareAsync("thêm dòng của tổ chức khác");
+        }
+
+        /// <summary>Every (user, node) decision of the engine, with a cache of its own (nothing remembered from before).</summary>
+        private async Task<Dictionary<(Guid, Guid), AccessRight>> DecisionsAsync()
+        {
+            _db.ChangeTracker.Clear();
+            var rbac = Substitute.For<IPermissionService>();
+            rbac.GetPermissionsAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(c => _codes[c.Arg<Guid>()]);
+            var engine = new ItemPermissionService(_db, rbac, new MemoryCache(new MemoryCacheOptions()), _clock, new Labels(_db));
+            var result = new Dictionary<(Guid, Guid), AccessRight>();
+            foreach (var u in _users)
+                foreach (var n in await _db.Securables.AsNoTracking().Select(s => s.Id).ToListAsync())
+                    result[(u, n)] = await engine.GetEffectiveAsync(u, n);
+            return result;
         }
 
         private async Task BuildAsync()
