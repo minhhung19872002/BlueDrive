@@ -80,6 +80,8 @@ Loại danh mục (loại sản phẩm truyền thông, chủ đề, chiến d�
   ```
   Script kiểm tra checksum cả chuỗi (bản đầy đủ + tăng dần), dừng API/Worker, phục hồi CSDL và tệp (vào ổ đĩa hoặc ghi lại vào bucket S3) rồi khởi động lại. Bản nào trong chuỗi không còn trên máy chủ sẽ tự tải về từ bản sao trên S3 (máy chủ mới: cài đặt, khai báo cùng `S3_*` rồi chạy lệnh trên với mã bản sao lưu). Lưu ý: cần cùng `STORAGE_MASTER_KEY` với lúc sao lưu.
 - Sao lưu từ dòng lệnh: `pwsh -File scripts/backup-now.ps1 [-Full]`.
+- **Diễn tập phục hồi** (không ghi đè, chạy định kỳ được): `./scripts/restore-drill.sh [<thư mục bản sao lưu>]` (Linux) phục hồi bản mới nhất vào một container
+  PostgreSQL tạm rồi so với CSDL đang chạy: checksum, số dòng, chỉ mục, migration, chuỗi audit, các tệp mà CSDL trỏ tới. In `PASS`/`FAIL` từng mục, xoá container khi xong.
 
 ## 10. Hỗ trợ người dùng, sự cố (SLA)
 - Người dùng gửi yêu cầu qua nút *Hỗ trợ* (mức độ Khẩn cấp / Không khẩn cấp, mô tả, ảnh chụp).

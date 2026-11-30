@@ -43,8 +43,13 @@ Bảng đối chiếu không còn dòng "Chưa làm" / "Đang làm" (trừ mục
 5. Sao lưu → phục hồi: `BackupRestoreTests` (toàn cơ sở dữ liệu + tệp) xanh trong CI. ✅ Diễn tập cục bộ 30/11/2026 trên CSDL BlueSite 1 triệu mục
    (`pg_dump -Fc` → `pg_restore` vào CSDL mới, đúng định dạng của `BackupRunner`): bản sao 114 MB; số dòng `site.sites`, `pages.pages`, `lists.lists`,
    `lists.list_items` (1.000.008), `search.documents` (1.000.026), `analytics.page_views` (bảng phân vùng), `securables` khớp hết; 98/98 chỉ mục của các
-   schema BlueSite, gồm chỉ mục biểu thức tạo động của danh sách, được phục hồi. Còn thử trên máy thử nghiệm (ghi đè dữ liệu — cần chủ hệ thống cho phép): các schema `site`, `pages`, `lists`, `taxonomy`, `schema`, `search`, `analytics` nằm trong bản sao lưu
-   PostgreSQL toàn cơ sở dữ liệu; sau phục hồi chạy `POST /api/v1/search/reindex` và `POST /api/v1/sites/analytics/recompute?days=90`.
+   schema BlueSite, gồm chỉ mục biểu thức tạo động của danh sách, được phục hồi.
+   ✅ **Máy thử nghiệm 30/11/2026** (bluestar01, bản `6f31b69`), không ghi đè dữ liệu đang chạy: sao lưu đầy đủ bằng chính worker
+   (`docker compose run --rm --no-deps worker backup full`, 594 MB, 3.526 tệp) → `scripts/restore-drill.sh` phục hồi vào container PostgreSQL tạm
+   (không mở cổng, giới hạn 768 MB, xoá khi xong) và so với CSDL thật: checksum `db.dump`/`files.tar` khớp manifest; `pg_restore` 10 s; số dòng mọi bảng
+   nghiệp vụ khớp; 325/325 chỉ mục; migration cuối `BlueSiteExtensibility`; phần mở rộng `ltree, pg_trgm, unaccent`; chuỗi audit 5.741 bản ghi khớp
+   từng mã băm và nối liền (`prev_hash`); 1.177/1.177 khoá tệp mà CSDL trỏ tới có trong chuỗi lưu trữ (bản đầy đủ + gia tăng). Phục hồi ghi đè thật
+   (`scripts/restore.sh <id>`) chỉ chạy khi có sự cố; sau đó chạy `POST /api/v1/search/reindex` và `POST /api/v1/sites/analytics/recompute?days=90`.
 6. Rà bảo mật lần cuối: khối tuỳ chỉnh (CSP `sandbox`, không `allow-same-origin`), thẻ `bsa_`/`bsw_` không mở API nội bộ, webhook chặn địa chỉ nội bộ,
    liên kết xem trước chặn SSRF, HTML trang qua bộ lọc, 404 cho đối tượng không có quyền.
 
