@@ -1,0 +1,230 @@
+# Chuyển BlueDrive (kể cả BlueSite, desktop, di động) sang BlueID — nhiều khách hàng
+
+Trạng thái: **kế hoạch, chờ duyệt** (2026-11-30). Chưa sửa mã cho việc này.
+
+Nguồn duy nhất về BlueID là tài liệu của kho `minhhung19872002/BlueID` (không đọc mã, không đọc CSDL, không sửa kho đó):
+`docs/05-hop-dong-tich-hop.md` (hợp đồng **1.18**), `docs/11-huong-dan-tich-hop.md`, `docs/12-moi-truong-phat-trien-cho-san-pham.md`,
+`samples/SampleProduct`. Cách trình bày theo `docs/13-chuyen-sang-blueid.md` của BlueMail.
+
+## 1. Đích đến
+
+- BlueDrive không còn tự đăng nhập: mọi người dùng (web, SignalR, desktop đồng bộ, ONLYOFFICE desktop, di động, API công khai
+  BlueSite) đến từ **BlueID** (OIDC/OAuth 2.0, code + PKCE `S256`, `resource` RFC 8707).
+- **Nhiều khách hàng theo kiểu Microsoft 365**: hạ tầng dùng chung, **cách ly logic theo tenant** (`tid` của thẻ BlueID). Mỗi hàng
+  nghiệp vụ có `tenant_id`; mọi đọc/ghi đều lọc theo tenant của người đang đăng nhập.
+- **Không chỗ nào giả định mọi tenant chung một CSDL/kho tệp**: chuỗi kết nối, kho tệp, khoá mã hoá chọn theo tenant qua một chỗ
+  (`ITenantStore`, mục 3.8). Giai đoạn này mọi tenant dùng chung một CSDL và một kho.
+- Hai tài nguyên BlueID đã đăng ký sẵn: BlueDrive `https://api.drive.blue.test` (`drive.read`, `drive.write`, `drive.standard`,
+  `Drive.Admin`) và BlueSite `https://api.site.blue.test` (`site.read`, `site.write`, `site.manage`, `site.standard`, `Site.Admin`).
+  Issuer dev `https://id.blue.test:54443/`.
+- Gói `BlueID.AspNetCore` **1.18.1** từ GitHub Packages (`nuget.config` có `packageSourceMapping` chỉ `BlueID.*`, mật khẩu
+  `%GITHUB_PACKAGES_TOKEN%`; CI: secret `BLUEID_PACKAGES_TOKEN`). Không ghi token vào kho, không tham chiếu dự án BlueID theo đường dẫn.
+
+## 2. Quyết định của chủ sản phẩm (2026-11-30)
+
+| # | Câu hỏi | Quyết định |
+|---|---|---|
+| a | Giữ dữ liệu cũ (kể cả bluedrive.bluestar.com.vn)? | **Không.** Không viết bước chuyển người dùng, không cần công cụ nhập của BlueID. Migration gỡ hẳn bảng và dữ liệu đăng nhập cũ; dữ liệu gắn với người cũ (Drive cá nhân, quyền, chia sẻ, nhật ký) làm mới. Dữ liệu mẫu dựng lại trên `bluemail.test` và `acme.test` theo `sub` có `drive.standard`/`site.standard`, mốc thời gian tính từ ngày nạp. Trước khi đẩy lên máy thử nghiệm: `scripts/backup-now` một lần, ghi tên bản sao lưu vào tài liệu, rồi mới xoá CSDL — **hỏi chủ sản phẩm trước bước này** |
+| b | Nhiều khách hàng một hay hai đợt? | **Một đợt, ngay trong lần chuyển này**; `tenant_id` thêm thẳng vào bảng (không có dữ liệu cần chuyển). Thứ tự trong đợt, không phát hành giữa chừng: (1) đăng nhập BlueID, tạm một tenant cấu hình sẵn → (2) cách ly dữ liệu toàn phần lõi → (3) mở nhiều tenant, tenant lấy từ `tid` của thẻ |
+| c | Mô hình | Như Microsoft 365: dùng chung hạ tầng, cách ly logic; chọn CSDL/kho theo tenant qua `ITenantStore` để sau này tách tenant lớn mà không sửa mã nghiệp vụ. Để sau (ghi `docs/00` mục 23): khoá do khách giữ (kiểu Customer Key), dữ liệu theo vùng địa lý (kiểu Multi-Geo) |
+
+## 3. Thiết kế
+
+### 3.1. Bảng đối chiếu hiện tại → BlueID
+
+| Hiện tại ở BlueDrive | Sau khi chuyển | Ghi chú |
+|---|---|---|
+| `POST /api/v1/auth/login`, `refresh`, `logout`; JWT HS256 tự phát (`TokenService`); claim stamp + `ISessionValidator` (`SecuritySetup.cs`) | Web: **BFF** — `/signin`, `/signin-oidc`, `/signout`, cookie `__Host-bd_session` (`HttpOnly`, `Secure`, `SameSite=Lax`), thẻ chỉ ở máy chủ; API nhận thẻ BlueID (`RequireBlueId`) cho desktop/di động | Thu hồi qua sự kiện, không còn stamp |
+| `PasswordService`, chính sách mật khẩu, lịch sử mật khẩu, quên/đặt lại mật khẩu, khoá sau 5 lần sai, `SessionsController` | Bỏ — ở cổng BlueID | Phép thử của các chức năng này bỏ cùng (ghi lý do trong commit và `docs/00`) |
+| `Guest`, `GuestOtp` (khách đăng nhập bằng mã email) | Khách mời BlueID (`acct = guest`, `home_tid`) | Liên kết chia sẻ "Bất kỳ ai" **vẫn của BlueDrive** |
+| Máy chủ OAuth riêng cho desktop: `/connect/authorize`, `ConnectController`, `ConnectAuthorizePage`, bảng `OAuthAuthorizationCode` | Desktop đăng nhập thẳng BlueID: code + PKCE, redirect loopback `http://127.0.0.1:{cổng bất kỳ}/…` (hợp đồng 4, RFC 8252) | Gồm phần ONLYOFFICE Desktop Editors |
+| Di động: `auth/login` + refresh của BlueDrive | Code + PKCE tới BlueID qua scheme riêng (vd. `vn.bluestar.bluedrive:/oauth`), refresh xoay vòng (một lần làm mới cho nhiều lời gọi song song), `insufficient_claims` → đăng nhập lại với `claims` | Máy khách công khai (R1) |
+| `User`, `UserGroup`, `Organization` do quản trị viên BlueDrive tạo | **Bản đệm** đồng bộ từ BlueID: khoá = `sub` / mã nhóm / mã đơn vị BlueID; nguồn: thẻ, sự kiện SET, delta (R5) | Màn hình tạo/sửa người, nhóm, đơn vị bỏ; liên kết sang cổng BlueID |
+| Cây quyền: `principals`, `principal_memberships`, `membership_versions`, `scope_grants`, ltree | **Giữ nguyên cách tính**, chỉ đổi nguồn dữ liệu; đổi thành viên ở BlueID → tăng `membership_version` của người liên quan | Property test so `ReferencePermissionEvaluator` phải xanh, chạy với hai tenant |
+| Vai trò/`Perm` của BlueDrive gán cho người | Giữ bộ máy `Role`/`Perm`, gán cho **người/nhóm BlueID**; `Drive.Admin` / `Site.Admin` trong `roles` của thẻ ánh xạ vai trò quản trị của tenant | |
+| `SettingsProductEntitlements` (tham số `bluesite.enabled`, `bluesite.licensed_groups`) | `IProductEntitlements` đọc claim `lic` (`drive.standard`, `site.standard`) | Gỡ giấy phép `site.standard` → mất cửa vào BlueSite |
+| Thẻ `bsa_` / `bsw_` của API công khai BlueSite (`AppTokenAuthenticationHandler`) | Ứng dụng của tenant đăng ký ở BlueID, client credentials, `aud` BlueSite, `idtyp = app`, quyền theo `roles` | Thẻ khối web tùy chỉnh `bsw_` (HMAC, 10 phút, một site) là thẻ nội bộ của BlueSite, giữ lại nhưng mang `tenant_id` (R6) |
+| `/hubs/notifications`, `/hubs/sync` với JWT cũ | Web: cùng cookie BFF; desktop/di động: thẻ BlueID (`access_token` trong truy vấn của SignalR) | Thu hồi → đóng kết nối |
+| Một tổ chức (bản cài đặt cho Cục Dân số) | Nhiều tenant BlueID | Mục 3.7 |
+
+### 3.2. Chạy song song chỉ trong lúc chuyển
+
+Cờ `BD_IDENTITY = local | blueid` chỉ tồn tại trong các bước B1–B8; không phát hành bản còn cờ. B9 gỡ hẳn đăng nhập cũ, cờ,
+bảng không dùng (migration chỉ thêm ở các bước giữa; migration gỡ bảng ở B9 là ngoại lệ đã được duyệt theo quyết định (a)).
+
+### 3.3. Web: BFF trong BlueDrive.Api
+
+Theo `samples/SampleProduct` và BFF của BlueMail:
+- Cookie phiên + `AddOpenIdConnect`: code + PKCE, `resource` BlueDrive, `private_key_jwt` (khoá `bluedrive`, `typ`
+  `client-authentication+jwt`), `SaveTokens` (thẻ ở phiên máy chủ), giữ `iat`, `claims` có `xms_cc: cp1`, PAR khi discovery có.
+- Phiên máy chủ lưu trong PostgreSQL (nhiều nút API), khoá theo `sid`; `BffTokenRelay`: một lần làm mới mỗi phiên (BlueID coi hai lần
+  dùng một refresh token là đánh cắp).
+- BlueSite cần thẻ `aud` BlueSite (giấy phép `site.standard` chỉ có trong thẻ của tài nguyên đó): BFF xin thêm thẻ bằng refresh token
+  với `resource` BlueSite (hợp đồng 3.2) — cần ứng dụng `bluedrive` được dùng cả hai tài nguyên (R2).
+- CSRF cho mọi yêu cầu ghi (`X-BlueDrive-Csrf`), `__Host-` cookie, không bao giờ trả thẻ cho JavaScript; web bỏ `useAuthStore` giữ JWT.
+- `401 insufficient_claims` → web chuyển `/signin?claims=…`.
+- Hiện cảnh báo khi thẻ có `act.bid_support` (phiên hỗ trợ của người điều hành BlueID); có thể chặn thao tác nhạy cảm.
+
+### 3.4. Sự kiện và thu hồi (< 5 giây)
+
+- `app.MapBlueIdEvents("/blueid/events")` + `IBlueIdEventHandler` idempotent (chống trùng `jti` 7 ngày, bỏ `bid_seq` cũ — gói làm sẵn).
+- `IBlueIdRevocations` và `IBlueIdEventStore` dùng chung trên PostgreSQL (API nhiều nút + Worker; stack không có Valkey).
+- `user.disabled`, `user.deleted`, `user.sessions_revoked`, `user.credentials_changed (password)`, `tenant.suspended` → từ chối thẻ
+  có `iat ≤ toe`; kết thúc phiên BFF; **đóng kết nối SignalR** của người đó (nhóm theo `sub` trong tenant) để desktop ngừng đồng
+  bộ và hỏi đăng nhập lại; API trả `401 insufficient_claims` (7.6). Đăng xuất kênh sau `/blueid/backchannel-logout` theo `sid`.
+- `user.deleted` (`permanent = false`) → khoá người trong bản đệm; `permanent = true` → quy trình nghỉ việc đang có
+  (`OwnershipTransfer`/`OffboardingRecord`); người đang bị giữ pháp lý → báo BlueID `PUT /internal/v1/users/{sub}/legal-hold`.
+- `group.*`, `user.updated`, `user.license_changed`, `role.assignment_changed` → cập nhật bản đệm, tăng `membership_version`.
+- `tenant.suspended`/`resumed` → chặn/mở tenant; `tenant.deleted` → xoá toàn bộ dữ liệu và tệp của tenant (mục 3.7).
+- Tình trạng tenant: `app.MapBlueIdTenantStatus("/blueid/tenants/{tid}/status")` + `IBlueIdTenantStatusProvider`
+  (`provisioned`, `activeUsers`, `storageBytes`) — hợp đồng 7.7.
+
+### 3.5. Danh bạ (bản đệm)
+
+- Nguồn theo thứ tự: thẻ của người đăng nhập (tạo/cập nhật bản đệm), payload sự kiện, **delta** `/directory/v1/users|groups/delta`
+  (cần R5 — ứng dụng nền tảng đọc được danh bạ của từng tenant). Trong lúc chờ R5: chỉ thẻ + sự kiện (như BlueMail).
+- `groups` của thẻ (bắc cầu, `groupClaims = SECURITY`) là nguồn nhanh cho thành viên nhóm của người đăng nhập; `hasgroups` →
+  `GET /directory/v1/users/{sub}/transitiveMemberOf`.
+- Đơn vị tổ chức: người có `orgUnitId`, nhưng hợp đồng chưa có API đọc **cây đơn vị** (R4). Quyền "đơn vị và đơn vị con" giữ
+  nguyên cách tính khi có cây.
+- Người dùng BlueDrive mới thấy ở lần đầu: tạo Drive cá nhân khi có `drive.standard`.
+
+### 3.6. Desktop, ONLYOFFICE desktop, di động
+
+- Máy khách **công khai** (`token_endpoint_auth_method = none` có trong hợp đồng 4, nhưng `product-clients.json` của `docs/12` chỉ
+  mô tả ứng dụng `private_key_jwt`) → **R1**. Không tự đoán cách đăng ký.
+- Desktop: trình duyệt hệ thống, PKCE, loopback cổng ngẫu nhiên, refresh token trong kho khoá của hệ điều hành (DPAPI/Keychain),
+  `xms_cc cp1`, `insufficient_claims` → tạm dừng đồng bộ, mời đăng nhập lại. ONLYOFFICE Desktop Editors (`onlyoffice-provider`):
+  cùng máy khách desktop.
+- Di động (Expo): `expo-auth-session`, scheme riêng, refresh xoay vòng, xử lý `insufficient_claims`.
+
+### 3.7. Nhiều khách hàng: cách ly dữ liệu
+
+**Ngữ cảnh tenant.** `ITenantContext` (tenant của yêu cầu) lấy **chỉ** từ `tid` của thẻ/phiên BFF — không từ cấu hình hay tham
+số yêu cầu. Khách mời: `tid` = tenant mời. Bước 1 (B1–B6): chỉ nhận tenant cấu hình sẵn, thẻ `tid` khác → 401.
+
+**CSDL.**
+- `tenant_id uuid NOT NULL` trên **mọi** bảng nghiệp vụ của BlueDrive và BlueSite (111 `DbSet`); bảng nền tảng (ghi rõ danh sách):
+  `tenants`, cài đặt nền tảng, sự kiện BlueID đã nhận, khoá ký/JWKS đệm, Hangfire.
+- Bộ lọc toàn cục EF Core `HasQueryFilter(e => e.TenantId == tenant.Id)` cho mọi thực thể nghiệp vụ; ghi tự gán `TenantId`
+  (interceptor), sửa `TenantId` của hàng đã có → lỗi.
+- Mọi chỉ mục duy nhất có `tenant_id` đứng đầu (tên Space, alias site, slug trang, mã vai trò…). **Ngoại lệ duy nhất toàn hệ thống**
+  (ghi trong mã và `docs/00`): mã liên kết chia sẻ công khai, vé tải/xem nội dung, khoá tài liệu ONLYOFFICE, mã thiết bị đồng bộ,
+  `jti` sự kiện BlueID, `sid` phiên BFF. Tra cứu theo các mã này **luôn** kiểm tenant của đối tượng tìm được.
+- **SQL viết tay** (57 lời gọi trong 18 tệp: phân quyền `scope_grants`/`principal_memberships`/ltree, tìm kiếm thống nhất, danh sách
+  1 triệu mục, đồng bộ desktop, báo cáo, việc nền) lọc `tenant_id`. **Phép thử quét mã**: mọi chuỗi SQL viết tay phải nhắc
+  `tenant_id`, nếu không thì đỏ, trừ danh sách ngoại lệ có lý do.
+- Chỉ mục hiện có đổi thành `(tenant_id, …)`; đo lại `tests/load/bluesite/lists-1m-*` và k6 5 triệu sau khi đổi.
+
+**Cài đặt.** `SystemSetting` tách: **nền tảng** (người điều hành: hạn mức mặc định, giới hạn tải lên, ONLYOFFICE, SMTP…) và
+**tenant** (thương hiệu, chính sách chia sẻ, chính sách mật khẩu tệp, nhãn phân loại, lưu giữ, `bluesite.*`…). Chính sách mật khẩu
+**đăng nhập** chuyển hẳn sang BlueID.
+
+**Kho tệp.** Khoá đối tượng có tiền tố `t/{tenantId}/…` (đĩa và S3). **Khoá mã hoá theo tenant**: khoá dữ liệu của tenant (DEK) bọc
+bằng khoá chủ hiện có (`STORAGE_MASTER_KEY`, KEK); tệp mã bằng khoá tenant. Xoá tenant: xoá tiền tố và khoá tenant (xoá khoá là
+xoá mật mã cả bản sao lưu cũ). Sao lưu/phục hồi theo tenant được (một tenant, không ghi đè tenant khác).
+
+**Hạn mức.** Theo tenant: lấy từ gói/giấy phép BlueID khi hợp đồng có (R7), không thì cấu hình nền tảng (mặc định theo SKU).
+
+**SignalR.** Nhóm `t:{tid}:u:{sub}`, `t:{tid}:space:{id}`…; không sự kiện nào gửi qua ranh giới tenant (phép thử).
+
+**Việc nền (Hangfire).** Mỗi việc mang `tenantId` và chạy trong `ITenantContext` của tenant đó; việc định kỳ chạy lần lượt từng tenant
+đang hoạt động; việc toàn nền tảng (dọn sự kiện, đệm JWKS) ghi rõ `[PlatformJob]`.
+
+**Vòng đời tenant.**
+- Tenant mới: hợp đồng **không có** `tenant.created` → khởi tạo lười khi gặp lần đầu `tid` có `drive.standard` (thẻ hoặc
+  `user.license_changed`): tên/ngôn ngữ/múi giờ từ `GET /directory/v1/tenant`, thư viện mặc định, vai trò mặc định, cấp quyền mặc
+  định, chủ đề BlueSite, cây quyền. Idempotent (khoá tư vấn theo tenant). Yêu cầu sự kiện riêng: R8.
+- `tenant.suspended`/`resumed` → chặn/mở (thẻ của tenant bị từ chối, việc nền dừng); `tenant.deleted` → xoá dữ liệu + tệp + khoá.
+
+**Quản trị.** Quản trị **nền tảng** (người điều hành: thẻ có `tid` = tenant nền tảng cấu hình + vai trò `Drive.Admin`) tách khỏi
+quản trị **tenant** (`Drive.Admin`/`Site.Admin` của tenant): danh sách tenant, tình trạng, hạn mức, cài đặt nền tảng chỉ ở phần nền
+tảng; quản trị viên tenant không thấy gì của tenant khác.
+
+### 3.8. `ITenantStore` — một chỗ chọn nơi lưu của tenant
+
+```csharp
+public sealed record TenantPlacement(string ConnectionString, string StoragePrefix, string? S3Bucket, byte[] WrappedDataKey);
+public interface ITenantStore
+{
+    ValueTask<TenantInfo?> FindAsync(string tid, CancellationToken ct);      // trạng thái, tên, hạn mức
+    ValueTask<TenantPlacement> PlacementAsync(Guid tenantId, CancellationToken ct);
+}
+```
+
+- `AppDbContext` dựng theo `PlacementAsync(tenant).ConnectionString` (một `NpgsqlDataSource` đệm cho mỗi chuỗi kết nối); `IFileStorage`
+  và mã hoá lấy tiền tố/bucket/khoá từ đó. Mã nghiệp vụ không bao giờ đọc chuỗi kết nối hay đường dẫn kho trực tiếp.
+- Giai đoạn này: mọi tenant cùng chuỗi kết nối và kho; bảng `tenants` (nền tảng) có cột nơi lưu để sau này tách tenant lớn.
+- Phép thử: hai tenant trỏ hai CSDL khác nhau trong phép thử tích hợp (Testcontainers), nghiệp vụ chạy đúng mà không đổi mã.
+
+## 4. Các bước (mỗi bước: mã + phép thử + commit; không phát hành giữa chừng)
+
+| Bước | Nội dung | Phép thử chính |
+|---|---|---|
+| **B0** Môi trường | BlueID dev (4 container + web/api trên máy, `docs/12`), dòng hosts, CA Caddy, khoá `bluedrive` (`dev-product-key.py`), `product-clients.json` (redirect/logout/back-channel/events về BlueDrive trên máy), `nuget.config` + `BlueID.AspNetCore` 1.18.1, secret CI `BLUEID_PACKAGES_TOKEN` | `dev-product-check.py bluedrive https://api.drive.blue.test "drive.read drive.write"` → PASS |
+| **B1** Đăng nhập web (một tenant) | `AddBlueId`, cờ `BD_IDENTITY`, BFF (mục 3.3), `ICurrentUser` từ `sub/tid/sid/roles/lic`, bản đệm người từ thẻ, `IProductEntitlements` đọc `lic`, ánh xạ `Drive.Admin`/`Site.Admin`; tenant cấu hình sẵn, `tid` khác → 401; **bộ phát thẻ giả đúng hợp đồng chỉ trong tests** (JWKS RSA+EC, `at+jwt`, SET, logout token) | Toàn bộ phép thử tích hợp chạy với bộ phát thẻ giả; e2e đăng nhập web qua BlueID dev |
+| **B2** Sự kiện, thu hồi | `/blueid/events`, back-channel logout, thu hồi PostgreSQL, đóng SignalR, tình trạng tenant, giữ pháp lý, nghỉ việc theo `user.deleted` | Từng loại sự kiện, gửi lại không đổi kết quả; e2e: khoá người ở cổng → web + SignalR + desktop bị ngắt < 5 s |
+| **B3** Danh bạ, quyền | Bản đệm người/nhóm/đơn vị (thẻ, sự kiện, delta khi có R5), `membership_version`, vai trò BlueDrive gán cho người/nhóm BlueID, màn hình quản trị người chỉ đọc + liên kết cổng BlueID | Property test `ReferencePermissionEvaluator`; e2e: thêm người vào nhóm ở BlueID → quyền trên tệp đổi |
+| **B4** Desktop + ONLYOFFICE desktop | PKCE loopback (R1), lưu refresh token an toàn, dừng đồng bộ khi bị thu hồi | `BlueDrive.Sync.Tests`, e2e đăng nhập desktop qua BlueID dev |
+| **B5** Di động | `expo-auth-session`, scheme riêng (R1), refresh xoay vòng, `insufficient_claims` | typecheck/lint; e2e trên emulator |
+| **B6** API công khai BlueSite | Ứng dụng client credentials của tenant (R6), `bsw_` mang tenant | Phép thử API công khai |
+| **B7** Cách ly dữ liệu | `tenant_id` mọi bảng, bộ lọc toàn cục, chỉ mục duy nhất, SQL viết tay + **phép thử quét SQL**, cài đặt nền tảng/tenant, kho tệp tiền tố + khoá tenant, hạn mức, SignalR theo tenant, Hangfire theo tenant, `ITenantStore`, quản trị nền tảng/tenant; đo lại hiệu năng | Toàn bộ phép thử hiện có xanh (một tenant); quét SQL; đo `lists-1m`, k6 5 triệu |
+| **B8** Mở nhiều tenant | Tenant từ `tid`; vòng đời (khởi tạo lười, tạm ngừng/mở, xoá); khách mời | **Truy cập chéo**: người tenant A gọi mọi endpoint (cả BlueSite, tìm kiếm, nội dung, SignalR, liên kết công khai, đồng bộ) với mã của tenant B → 404, không lộ dữ liệu hay số đếm; trùng tên/alias/slug giữa hai tenant đều được, trong một tenant bị chặn; property test phân quyền với hai tenant; hai tenant trên hai CSDL qua `ITenantStore`; e2e: gỡ `site.standard` → mất BlueSite |
+| **B9** Gỡ đăng nhập cũ, dữ liệu mẫu | Migration gỡ bảng/cột đăng nhập cũ (mật khẩu, phiên, refresh token, `OAuthAuthorizationCode`, `Guest`/`GuestOtp`, `AppToken` `bsa_`…), gỡ cờ, `TokenService`, `PasswordService`, `ConnectAuthorizePage`; seeder dữ liệu mẫu cho `bluemail.test` và `acme.test` (Drive cá nhân, Space, site BlueSite, tệp, quyền theo `sub` có giấy phép); `CLAUDE.md`, PROMPT, hướng dẫn cài đặt/quản trị/sử dụng; compose production trỏ BlueID | Toàn bộ đơn vị, tích hợp, web, e2e, mobile, desktop |
+| **B10** Máy thử nghiệm (**hỏi trước**) | `scripts/backup-now` một lần, ghi tên bản sao lưu vào tài liệu này; máy đó cần một BlueID chạy được; xoá CSDL; đẩy bản mới; nạp dữ liệu mẫu | Sức khoẻ, e2e trên bluedrive.bluestar.com.vn |
+
+## 5. Phép thử bắt buộc (tổng hợp)
+
+- Tích hợp: bộ phát thẻ giả đúng hợp đồng (chỉ trong `tests/`), toàn bộ phép thử phân quyền hiện có xanh, kể cả property test so
+  `ReferencePermissionEvaluator`, chạy với dữ liệu **hai tenant**.
+- Truy cập chéo mọi endpoint (danh sách endpoint sinh từ bảng định tuyến, không viết tay, để endpoint mới tự vào phép thử).
+- Quét SQL viết tay thiếu `tenant_id`.
+- e2e với BlueID dev thật: đăng nhập web, desktop, di động; khoá người → mọi phiên (web, SignalR, desktop đang đồng bộ) bị ngắt < 5 s;
+  thêm người vào nhóm → quyền trên tệp đổi; gỡ `site.standard` → mất BlueSite.
+- Dữ liệu mẫu: cả `bluemail.test` và `acme.test` đều có Drive, Space, site, tệp riêng.
+
+## 6. Yêu cầu gửi BlueID (hợp đồng 1.18 chưa có; BlueDrive không tự đoán)
+
+- **R1. Máy khách công khai của sản phẩm** (desktop BlueDrive + ONLYOFFICE desktop, di động BlueDrive): `token_endpoint_auth_method =
+  none`, PKCE bắt buộc, redirect loopback `http://127.0.0.1/callback` (cổng bất kỳ) và scheme `vn.bluestar.bluedrive:/oauth`, phạm vi
+  `openid profile email offline_access drive.read drive.write` (+ BlueSite, R2), `resource` BlueDrive, refresh xoay vòng, first-party.
+  `product-clients.json` (D36) chỉ mô tả ứng dụng `private_key_jwt`: cần trường khai máy khách công khai (hoặc tệp riêng). Cùng nhu cầu
+  với R3 của BlueMail.
+- **R2. Một ứng dụng dùng hai tài nguyên** (BlueDrive + BlueSite là một ứng dụng web, một lần đăng nhập): ứng dụng `bluedrive` được xin
+  thẻ với `resource` BlueDrive **và** BlueSite (refresh token đổi `resource`, hợp đồng 3.2), hoặc chỉ cách khác đúng hợp đồng.
+- **R3. Địa chỉ thật của tình trạng tenant ở dev** (`{identifier}/blueid/tenants/{tid}/status` với `https://api.drive.blue.test` không
+  trỏ về máy dev) — như R4 của BlueMail.
+- **R4. Cây đơn vị tổ chức**: đọc đơn vị (`id`, `parentId`, tên) và delta của chúng; sự kiện khi đơn vị/người đổi đơn vị (BlueDrive cấp
+  quyền "đơn vị và đơn vị con").
+- **R5. Danh bạ/delta của từng tenant cho ứng dụng nền tảng** — giống R5 của BlueMail (thẻ client credentials hiện mang `tid` của tenant
+  nền tảng): tham số chọn tenant ở client credentials, hoặc delta toàn nền tảng có `tenantId` + cách liệt kê tenant.
+- **R6. Ứng dụng của tenant gọi API BlueSite**: vai trò ứng dụng cho thẻ `idtyp = app` (vd. `Site.Read.All`, `Site.ReadWrite.All`,
+  `Lists.ReadWrite.All`) trong khai báo tài nguyên BlueSite — hiện chỉ có `Site.Admin`.
+- **R7. Hạn mức theo gói**: dung lượng của tenant theo SKU/gói (vd. `GET /internal/v1/tenants/{tid}/subscriptions` có `storageQuotaBytes`),
+  hoặc xác nhận để sản phẩm tự cấu hình.
+- **R8. Sự kiện tenant mới / gói được bật** (`tenant.created` hoặc `subscription.changed` cho SKU của tài nguyên) để khởi tạo tenant
+  không phải chờ người đầu tiên.
+- **R9. Gán giấy phép/vai trò bằng API** cho seeder và e2e (như R2 của BlueMail), hoặc dữ liệu mẫu BlueID dev gán sẵn `drive.standard`,
+  `site.standard` cho một nhóm người mẫu.
+
+Trong lúc chờ: R1 chặn B4–B5 (làm phần mã với bộ phát thẻ giả), R2 chặn BlueSite trong BFF (tạm: thẻ BlueDrive + kiểm `lic` khi R2 có),
+R5 chặn đồng bộ delta (tạm: thẻ + sự kiện), R4 chặn quyền theo đơn vị con (tạm: một cấp), R7/R8 có cách tạm như mục 3.7.
+
+## 7. Rủi ro
+
+| Rủi ro | Cách giảm |
+|---|---|
+| Khối lượng lớn: 111 bảng, 57 lời gọi SQL viết tay, desktop + di động + web cùng đổi | Thứ tự B1→B9, mỗi bước xanh mới đi tiếp; phép thử quét SQL và truy cập chéo sinh từ mã chứ không viết tay |
+| Hiệu năng giảm khi thêm `tenant_id` vào chỉ mục và bộ lọc | `tenant_id` đứng đầu chỉ mục; đo lại `lists-1m` (p95 < 400 ms) và k6 5 triệu (tìm kiếm p95 < 1 s) ở B7 |
+| Bộ lọc toàn cục bị bỏ qua (`IgnoreQueryFilters`, SQL tay, việc nền không có ngữ cảnh) | Phép thử quét; `ITenantContext` thiếu → ném lỗi (không mặc định "tất cả"); việc nền bắt buộc tenant |
+| Phép thử SQLite (property test) và bộ lọc theo tenant | Chạy property test trên cả hai tenant trong cùng CSDL |
+| Yêu cầu BlueID (R1–R9) chưa có | Làm phần mã với bộ phát thẻ giả; báo chủ sản phẩm khi một yêu cầu chặn e2e |
+| Máy dev thiếu RAM khi chạy BlueID dev + BlueDrive + phép thử | Chạy theo nhóm (đã gặp: `docs/00`, CLAUDE.md); báo số đo cụ thể |
+| Mất dữ liệu trên máy thử nghiệm | Đã duyệt (quyết định a); `backup-now` trước, hỏi trước khi xoá |
+
+## 8. Cần chủ sản phẩm duyệt
+
+1. Kế hoạch này (mục 3, thứ tự B0–B10).
+2. Gửi R1–R9 cho BlueID (hoặc bỏ yêu cầu nào không cần).
+3. Tên tenant nền tảng dùng cho quản trị nền tảng (đề xuất: tenant nền tảng của BlueID, `admin@blue.test` + `Drive.Admin`).
+4. Scheme của ứng dụng di động (đề xuất `vn.bluestar.bluedrive`).

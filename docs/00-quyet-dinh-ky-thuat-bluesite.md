@@ -372,3 +372,26 @@ Không dùng gói trả phí/"Pro" nào của TipTap.
   dùng được), Escape đóng và trả con trỏ về nút "+". Bộ lọc không phân biệt dấu (`normalizeText`).
 - Đầu site: logo lặp link của tên site được bỏ khỏi thứ tự Tab và cây truy cập khi tên site hiện; nút biểu tượng "Lượt dùng site" / "Cài đặt site" là
   link (một điểm Tab), không phải nút trong link; vùng nội dung site là `div` vì khung ứng dụng đã có `<main>`.
+
+## 23. Chuyển sang BlueID và nhiều khách hàng (quyết định 2026-11-30, kế hoạch: `docs/chuyen-sang-blueid.md`)
+
+- **BlueID là nơi đăng nhập và danh bạ duy nhất** cho web, SignalR, desktop đồng bộ, ONLYOFFICE desktop, di động và API công khai
+  BlueSite (hợp đồng 1.18, gói `BlueID.AspNetCore` 1.18.1). Đăng nhập tự làm (JWT tự phát, mật khẩu, phiên, khách OTP, máy chủ OAuth
+  của desktop, thẻ `bsa_`) bị gỡ hẳn ở bước cuối; cờ chạy song song chỉ tồn tại trong lúc chuyển.
+- **(a) Không giữ dữ liệu cũ**, kể cả trên bluedrive.bluestar.com.vn: không có bước chuyển người dùng; migration gỡ bảng đăng nhập cũ;
+  dữ liệu gắn với người cũ làm mới; dữ liệu mẫu dựng lại trên `bluemail.test` và `acme.test`. Trước khi đẩy lên máy thử nghiệm:
+  `scripts/backup-now` một lần, ghi tên bản sao lưu, rồi mới xoá CSDL — hỏi chủ sản phẩm trước.
+- **(b) Nhiều khách hàng ngay trong đợt này**, thứ tự: đăng nhập BlueID với một tenant cấu hình → cách ly dữ liệu toàn phần lõi → mở
+  nhiều tenant (tenant chỉ lấy từ `tid` của thẻ). Không phát hành giữa chừng.
+- **Mô hình như Microsoft 365**: hạ tầng dùng chung, cách ly logic: `tenant_id NOT NULL` trên mọi bảng nghiệp vụ, bộ lọc toàn cục EF
+  Core, chỉ mục duy nhất có `tenant_id` (ngoại lệ toàn hệ thống ghi rõ: mã liên kết chia sẻ, vé nội dung, khoá tài liệu ONLYOFFICE, mã
+  thiết bị đồng bộ, `jti` sự kiện, `sid` phiên BFF — tra theo các mã này vẫn kiểm tenant), SQL viết tay lọc `tenant_id` (phép thử quét
+  mã), cài đặt tách nền tảng/tenant, kho tệp theo tiền tố tenant với khoá tenant bọc bằng khoá chủ, hạn mức theo tenant, SignalR theo
+  tenant, mỗi việc nền chạy trong ngữ cảnh một tenant, quản trị nền tảng tách khỏi quản trị tenant.
+- **Không giả định mọi tenant chung một CSDL/kho**: chuỗi kết nối, kho tệp, khoá chọn theo tenant qua `ITenantStore` (một chỗ duy nhất),
+  để sau này tách tenant lớn sang CSDL/kho riêng mà không sửa mã nghiệp vụ. Giai đoạn này mọi tenant dùng chung một CSDL và một kho.
+- **Để sau** (chưa làm, thiết kế không được chặn đường):
+  - *Khoá do khách giữ* (kiểu Microsoft 365 Customer Key): khoá dữ liệu của tenant được bọc bằng khoá nằm trong kho khoá của khách
+    (HSM/KMS), khách thu hồi được. Chỗ nối: KEK theo tenant trong `TenantPlacement` thay cho khoá chủ chung.
+  - *Dữ liệu theo vùng địa lý* (kiểu Multi-Geo): tenant (hoặc người dùng) ở vùng lưu trữ riêng theo `dataRegion` của BlueID
+    (`GET /directory/v1/tenant`). Chỗ nối: `ITenantStore` trả CSDL/kho của vùng; tìm kiếm và đồng bộ không gộp dữ liệu khác vùng.
