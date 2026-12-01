@@ -120,9 +120,7 @@ public class SecurityTests(ApiFactory factory)
         // Every anonymous entry point is behind a rate limiter (tokens are looked up by their SHA-256 hash: one indexed read, same time).
         var api = typeof(Program).Assembly;
         api.GetType("BlueDrive.Api.Controllers.PublicShareController")!.GetCustomAttribute<EnableRateLimitingAttribute>().Should().NotBeNull();
-        var auth = api.GetType("BlueDrive.Api.Controllers.AuthController")!;
-        foreach (var name in new[] { "Login", "GuestCode", "GuestVerify", "ForgotPassword", "ResetPassword" })
-            auth.GetMethod(name)!.GetCustomAttribute<EnableRateLimitingAttribute>().Should().NotBeNull($"{name} is rate limited");
+        // Sign-in, guest codes and password resets are BlueID's since step B9 (their rate limits too).
     }
 
     [Fact]

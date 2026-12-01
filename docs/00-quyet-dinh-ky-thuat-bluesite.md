@@ -827,3 +827,21 @@ Không dùng gói trả phí/"Pro" nào của TipTap.
   nhóm được cấp phép), thư bản tin gửi tới thư BlueID của người, thiết bị đã xoá/thu hồi nhận 403 "revoked" thay cho 401 của phiên cục bộ,
   chính sách tắt đồng bộ chặn **đăng ký thiết bị** thay cho cấp mã OAuth cục bộ, phép thử tìm kiếm/hạn mức theo đơn vị dùng đơn vị BlueID,
   dữ liệu mẫu bỏ bước đăng nhập mật khẩu (dữ liệu mẫu cho tenant BlueID: B9d); kỳ vọng tenant của `TenantTests` theo tenant được phục vụ.
+
+## 46. B9b-1 — gỡ đăng nhập cũ ở lớp API (2026-12-01)
+
+- **BlueID là cách đăng nhập duy nhất**: bỏ cờ `Identity:Mode` (`BlueIdSetup.Enabled`), bỏ JWT do BlueDrive tự phát (`AddLocalJwt`, kiểm phiên
+  `ISessionValidator` ở mỗi yêu cầu), bỏ bộ lọc "phải đổi mật khẩu". Thiếu cấu hình BlueID (`BlueId:Issuer`, `Resource`, `TenantId`) → API
+  dừng ngay khi khởi động (không chạy nửa vời).
+- **Endpoint gỡ**: `auth/login|refresh|logout|change-password|guest/code|guest/verify|forgot-password|reset-password|password-policy`,
+  `/sessions` (phiên là của BlueID), `/connect/authorize|token` (OAuth cục bộ của desktop — desktop đăng nhập BlueID từ B4), 16 endpoint
+  sửa người/nhóm/đơn vị, khoá/mở khoá, đặt lại mật khẩu, gán hàng loạt, nhập Excel (người, nhóm, đơn vị là của BlueID từ B3). `auth/mode`
+  luôn trả `bff` (web và di động cũ vẫn hỏi). Gọi tới đường đã gỡ: 404 hoặc 405.
+- **ONLYOFFICE Desktop Editors**: không còn vé đổi lấy phiên web cục bộ. `POST /onlyoffice-desktop/tickets` trả thẳng địa chỉ trang soạn thảo
+  web; ONLYOFFICE Desktop Editors mở trang đó và người dùng đăng nhập qua BlueID như trên web. `tickets/redeem` gỡ. Ứng dụng desktop không
+  phải đổi.
+- **Máy thử nghiệm**: chủ sản phẩm đồng ý đẩy B9 dù máy mất đăng nhập tới B10. Thực tế API ở đó sẽ **không khởi động** (thiếu cấu hình
+  BlueID) và bước deploy của CI đỏ ở `/health` cho tới B10 (dựng BlueID cho máy — hỏi trước).
+- B9b-2 gỡ phần còn lại: handler/dịch vụ không còn đường gọi, thực thể và bảng (mật khẩu, phiên, refresh token, mã OAuth, khách/OTP, thẻ
+  `bsa_`), khoá cài đặt đăng nhập, unit test của chúng.
+- Phép thử sửa: kiểm "sửa cục bộ bị chặn" nhận 404 hoặc 405; bỏ kiểm `/sessions` và giới hạn tần suất của các endpoint đăng nhập đã gỡ.

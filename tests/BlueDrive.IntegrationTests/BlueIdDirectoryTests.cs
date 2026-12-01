@@ -229,11 +229,12 @@ public class BlueIdDirectoryTests(BlueIdApiFactory factory)
         var someone = FakeBlueId.Person.Member();
         (await factory.BearerClient(someone).GetAsync("/api/v1/auth/me")).StatusCode.Should().Be(HttpStatusCode.OK);
 
-        (await admin.PostAsJsonAsync("/api/v1/user-groups", new { name = "Nhóm tự tạo" })).StatusCode.Should().Be(HttpStatusCode.NotFound);
-        (await admin.PostAsJsonAsync("/api/v1/organizations", new { code = "TU_TAO", name = "Đơn vị tự tạo", type = "phong_ban" })).StatusCode.Should().Be(HttpStatusCode.NotFound);
-        (await admin.PutAsJsonAsync($"/api/v1/users/{someone.Sub}", new { username = "khac", fullName = "Khác" })).StatusCode.Should().Be(HttpStatusCode.NotFound);
-        (await admin.DeleteAsync($"/api/v1/users/{someone.Sub}")).StatusCode.Should().Be(HttpStatusCode.NotFound);
-        (await admin.PostAsync($"/api/v1/users/{someone.Sub}/lock", null)).StatusCode.Should().Be(HttpStatusCode.NotFound);
+        // No local editing: the endpoints are gone since step B9 (404 or 405).
+        (await admin.PostAsJsonAsync("/api/v1/user-groups", new { name = "Nhóm tự tạo" })).StatusCode.Should().BeOneOf(HttpStatusCode.NotFound, HttpStatusCode.MethodNotAllowed);
+        (await admin.PostAsJsonAsync("/api/v1/organizations", new { code = "TU_TAO", name = "Đơn vị tự tạo", type = "phong_ban" })).StatusCode.Should().BeOneOf(HttpStatusCode.NotFound, HttpStatusCode.MethodNotAllowed);
+        (await admin.PutAsJsonAsync($"/api/v1/users/{someone.Sub}", new { username = "khac", fullName = "Khác" })).StatusCode.Should().BeOneOf(HttpStatusCode.NotFound, HttpStatusCode.MethodNotAllowed);
+        (await admin.DeleteAsync($"/api/v1/users/{someone.Sub}")).StatusCode.Should().BeOneOf(HttpStatusCode.NotFound, HttpStatusCode.MethodNotAllowed);
+        (await admin.PostAsync($"/api/v1/users/{someone.Sub}/lock", null)).StatusCode.Should().BeOneOf(HttpStatusCode.NotFound, HttpStatusCode.MethodNotAllowed);
         // Reading stays.
         (await admin.GetAsync("/api/v1/users")).StatusCode.Should().Be(HttpStatusCode.OK);
         (await admin.GetAsync("/api/v1/user-groups")).StatusCode.Should().Be(HttpStatusCode.OK);

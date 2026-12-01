@@ -20,12 +20,11 @@ public class SyncController : ApiControllerBase
     public Task<DeviceDto> RegisterDevice(RegisterDeviceCommand cmd) => Mediator.Send(cmd);
 
     /// <summary>
-    /// BlueID mode: BlueDrive Desktop, signed in at BlueID, enrols its installation (device id + secret). Every later call carries the device in
+    /// BlueDrive Desktop, signed in at BlueID, enrols its installation (device id + secret). Every later call carries the device in
     /// <c>X-BlueDrive-Device</c> (docs/chuyen-sang-blueid.md "Thiết kế B4").
     /// </summary>
     [HttpPost("devices/enroll")]
-    public async Task<IActionResult> Enroll(EnrollDeviceCommand cmd, [FromServices] IConfiguration config) =>
-        Infrastructure.BlueIdSetup.Enabled(config) ? Ok(await Mediator.Send(cmd)) : NotFound();
+    public async Task<IActionResult> Enroll(EnrollDeviceCommand cmd) => Ok(await Mediator.Send(cmd));
 
     /// <summary>Trạng thái thiết bị (thu hồi / lệnh xóa dữ liệu từ xa đã ký / yêu cầu cập nhật ứng dụng).</summary>
     [HttpGet("devices/current")]
@@ -149,49 +148,7 @@ public class DevicesController : ApiControllerBase
     public Task<DeviceDto> Wipe(Guid id) => Mediator.Send(new DeviceActionCommand(id, true));
 }
 
-/// <summary>Đăng nhập BlueDrive Desktop: OAuth 2.0 Authorization Code + PKCE với địa chỉ quay lại loopback.</summary>
-[Route("api/v1/connect"), LocalIdentityOnly]
-public class ConnectController : ApiControllerBase
-{
-    private static readonly JsonSerializerOptions SnakeCase = new() { PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower };
-
-    /// <summary>Gọi từ trang web /connect/authorize sau khi người dùng đã đăng nhập và đồng ý.</summary>
-    [HttpPost("authorize")]
-    public Task<AuthorizeDesktopResult> Authorize(AuthorizeDesktopCommand cmd) => Mediator.Send(cmd);
-
-    /// <summary>Đổi mã lấy token (grant_type=authorization_code) hoặc làm mới (grant_type=refresh_token). Nhận form hoặc JSON.</summary>
-    [HttpPost("token"), AllowAnonymous, EnableRateLimiting(SecuritySetup.RefreshRateLimit)]
-    [Consumes("application/x-www-form-urlencoded", "application/json")]
-    public async Task<IActionResult> Token()
-    {
-        Dictionary<string, string?> p;
-        if (Request.HasFormContentType)
-            p = (await Request.ReadFormAsync()).ToDictionary(kv => kv.Key, kv => (string?)kv.Value.ToString());
-        else
-        {
-            using var doc = await JsonDocument.ParseAsync(Request.Body);
-            p = doc.RootElement.EnumerateObject().ToDictionary(e => e.Name, e => e.Value.ValueKind == JsonValueKind.String ? e.Value.GetString() : e.Value.ToString());
-        }
-        string? V(string key) => p.TryGetValue(key, out var v) && !string.IsNullOrWhiteSpace(v) ? v : null;
-        try
-        {
-            var r = await Mediator.Send(new DesktopTokenCommand(V("grant_type") ?? "", V("code"), V("code_verifier"), V("redirect_uri"), V("client_id"),
-                V("refresh_token"), V("device_name"), V("device_os"), V("app_version"), V("machine_id")));
-            Response.Headers.CacheControl = "no-store";
-            return new JsonResult(r, SnakeCase);
-        }
-        catch (OAuthException ex)
-        {
-            return new JsonResult(new { error = ex.Error, error_description = ex.Message }, SnakeCase) { StatusCode = 400 };
-        }
-        catch (ForbiddenException ex)
-        {
-            return new JsonResult(new { error = "access_denied", error_description = ex.Message }, SnakeCase) { StatusCode = 400 };
-        }
-    }
-}
-
-/// <summary>Cùng soạn thảo bằng ONLYOFFICE Desktop Editors: kiểm tra provider, vé mở tài liệu dùng một lần từ BlueDrive Desktop.</summary>
+/// <summary>Cùng soạn thảo bằng ONLYOFFICE Desktop Editors: kiểm tra provider, địa chỉ mở tài liệu từ BlueDrive Desktop.</summary>
 [Route("api/v1/onlyoffice-desktop")]
 public class OnlyOfficeDesktopController : ApiControllerBase
 {
@@ -199,11 +156,7 @@ public class OnlyOfficeDesktopController : ApiControllerBase
     [HttpGet("status"), AllowAnonymous]
     public IActionResult Status() => Ok(new { provider = OnlyOfficeDesktop.ProviderId, name = "BlueDrive", ok = true });
 
-    /// <summary>BlueDrive Desktop xin vé mở một tài liệu trong ONLYOFFICE Desktop Editors (2 phút, dùng một lần).</summary>
+    /// <summary>BlueDrive Desktop xin địa chỉ mở một tài liệu trong ONLYOFFICE Desktop Editors (trang soạn thảo web; đăng nhập qua BlueID).</summary>
     [HttpPost("tickets")]
     public Task<OnlyOfficeEditorLinkDto> Ticket(CreateEditorTicketCommand cmd) => Mediator.Send(cmd);
-
-    /// <summary>Trang /oo-desktop/open đổi vé lấy phiên đăng nhập web (không phải nhập lại mật khẩu).</summary>
-    [HttpPost("tickets/redeem"), AllowAnonymous, EnableRateLimiting(SecuritySetup.AuthRateLimit)]
-    public Task<RedeemEditorTicketResult> Redeem(RedeemEditorTicketCommand cmd) => Mediator.Send(cmd);
 }

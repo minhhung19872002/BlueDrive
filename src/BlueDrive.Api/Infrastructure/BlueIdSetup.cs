@@ -53,13 +53,11 @@ public static class BlueIdSetup
     /// <summary>Header every cookie-authenticated write must carry (a cross-site form or image cannot send it).</summary>
     public const string CsrfHeader = "X-BlueDrive-Csrf";
 
-    public static bool Enabled(IConfiguration config) => string.Equals(config["Identity:Mode"], "blueid", StringComparison.OrdinalIgnoreCase);
-
     public static void AddBlueDriveBlueId(this IServiceCollection services, IConfiguration config)
     {
         var settings = config.GetSection("BlueId").Get<BlueIdSettings>() ?? new BlueIdSettings();
         if (string.IsNullOrEmpty(settings.Issuer) || string.IsNullOrEmpty(settings.Resource) || string.IsNullOrEmpty(settings.TenantId))
-            throw new InvalidOperationException("Identity:Mode = blueid cần BlueId:Issuer, BlueId:Resource và BlueId:TenantId.");
+            throw new InvalidOperationException("BlueDrive đăng nhập qua BlueID: cần BlueId:Issuer, BlueId:Resource và BlueId:TenantId.");
         var pem = File.Exists(settings.KeyFile) ? File.ReadAllText(settings.KeyFile)
             : throw new InvalidOperationException($"Không đọc được khoá của ứng dụng BlueID (BlueId:KeyFile = '{settings.KeyFile}').");
         var key = RSA.Create();
@@ -510,17 +508,3 @@ public sealed class BlueIdClientKey(RSA key, string keyId)
     });
 }
 
-/// <summary>Endpoints of the built-in sign-in (passwords, sessions, guest codes, the desktop's OAuth server): gone when BlueID signs people in.</summary>
-[AttributeUsage(AttributeTargets.Class | AttributeTargets.Method)]
-public sealed class LocalIdentityOnlyAttribute : Attribute, IAsyncResourceFilter
-{
-    public Task OnResourceExecutionAsync(ResourceExecutingContext context, ResourceExecutionDelegate next)
-    {
-        if (BlueIdSetup.Enabled(context.HttpContext.RequestServices.GetRequiredService<IConfiguration>()))
-        {
-            context.Result = new NotFoundResult();
-            return Task.CompletedTask;
-        }
-        return next();
-    }
-}

@@ -26,15 +26,13 @@ public sealed class HttpCurrentUser(IHttpContextAccessor accessor) : ICurrentUse
 /// </summary>
 public sealed class HttpTenantContext(IHttpContextAccessor accessor, IConfiguration config) : ITenantContext, ITenantSwitch
 {
-    private readonly bool _blueId = BlueIdSetup.Enabled(config);
     private readonly Guid? _served = Tenancy.FromBlueId(config["BlueId:TenantId"]);
     private Guid? _chosen;
 
     // A tenant chosen by platform code (ITenantSwitch), else the signed-in tid, else (until B8c-2 resolves them from the object they name)
     // the configured tenant for requests without a person.
-    private Guid? Current => _chosen ?? (!_blueId ? Tenancy.DefaultTenantId
-        : accessor.HttpContext?.User is { Identity.IsAuthenticated: true } user && user.FindFirstValue("tid") is { } tid ? Tenancy.FromBlueId(tid)
-        : _served);
+    private Guid? Current => _chosen
+        ?? (accessor.HttpContext?.User is { Identity.IsAuthenticated: true } user && user.FindFirstValue("tid") is { } tid ? Tenancy.FromBlueId(tid) : _served);
 
     public void Use(Guid tenantId) => _chosen = tenantId;
 

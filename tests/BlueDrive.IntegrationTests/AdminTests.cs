@@ -121,7 +121,6 @@ public class AdminTests(ApiFactory factory)
         var (viewer, _, _) = await factory.CreateUserClientAsync("chi_xem");
         (await viewer.GetAsync("/api/v1/users")).StatusCode.Should().Be(HttpStatusCode.Forbidden);
         (await viewer.PostAsJsonAsync("/api/v1/roles", new { code = "hack", name = "x" })).StatusCode.Should().Be(HttpStatusCode.Forbidden);
-        (await viewer.GetAsync("/api/v1/sessions")).StatusCode.Should().Be(HttpStatusCode.Forbidden);
         (await viewer.GetAsync("/api/v1/users/lookup?q=admin")).StatusCode.Should().Be(HttpStatusCode.OK);
     }
 }

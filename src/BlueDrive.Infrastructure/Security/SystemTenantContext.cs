@@ -10,9 +10,7 @@ namespace BlueDrive.Infrastructure.Security;
 /// </summary>
 public sealed class SystemTenantContext(IConfiguration config) : ITenantContext, ITenantSwitch
 {
-    private Guid? _tenant = string.Equals(config["Identity:Mode"], "blueid", StringComparison.OrdinalIgnoreCase)
-        ? Tenancy.FromBlueId(config["BlueId:TenantId"])
-        : Tenancy.DefaultTenantId;
+    private Guid? _tenant = Tenancy.FromBlueId(config["BlueId:TenantId"]);
 
     public bool HasTenant => _tenant.HasValue;
 

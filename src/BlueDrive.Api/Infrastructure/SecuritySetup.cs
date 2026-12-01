@@ -21,71 +21,15 @@ public static class SecuritySetup
 
     public static IServiceCollection AddBlueDriveSecurity(this IServiceCollection services, IConfiguration config)
     {
-        if (BlueIdSetup.Enabled(config)) services.AddBlueDriveBlueId(config);
-        else AddLocalJwt(services, config);
+        // BlueID signs people in (step B9 removed the built-in sign-in).
+        services.AddBlueDriveBlueId(config);
         // BlueSite public API tokens (Phase 10): accepted only where a controller names this scheme (PublicApiControllerBase).
         services.AddAuthentication().AddScheme<Microsoft.AspNetCore.Authentication.AuthenticationSchemeOptions, AppTokenAuthenticationHandler>(AppTokenAuthenticationHandler.SchemeName, null);
         services.AddSingleton<IAuthorizationPolicyProvider, PermissionPolicyProvider>();
         services.AddScoped<IAuthorizationHandler, PermissionHandler>();
         services.AddAuthorization();
         AddRateLimits(services, config);
-        services.Configure<MvcOptions>(o => o.Filters.Add<PasswordChangeRequiredFilter>());
         return services;
-    }
-
-    /// <summary>The built-in sign-in (JWT issued by BlueDrive), until BlueID replaces it (docs/chuyen-sang-blueid.md, step B9 removes it).</summary>
-    private static void AddLocalJwt(IServiceCollection services, IConfiguration config)
-    {
-        var jwt = config.GetSection("Jwt").Get<JwtOptions>() ?? new JwtOptions();
-        services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer(o =>
-        {
-            o.MapInboundClaims = false;
-            o.TokenValidationParameters = new TokenValidationParameters
-            {
-                ValidIssuer = jwt.Issuer,
-                ValidAudience = jwt.Audience,
-                IssuerSigningKey = jwt.SigningKey(),
-                ValidateIssuerSigningKey = true,
-                ClockSkew = TimeSpan.FromSeconds(30),
-                NameClaimType = "preferred_username",
-            };
-            o.Events = new JwtBearerEvents
-            {
-                // WebSockets cannot send headers: accept ?access_token= for SignalR only (media uses signed short-lived URLs).
-                OnMessageReceived = ctx =>
-                {
-                    var token = ctx.Request.Query["access_token"].ToString();
-                    if (!string.IsNullOrEmpty(token) && ctx.HttpContext.Request.Path.StartsWithSegments("/hubs"))
-                        ctx.Token = token;
-                    return Task.CompletedTask;
-                },
-                OnTokenValidated = async ctx =>
-                {
-                    var p = ctx.Principal!;
-                    if (!Guid.TryParse(p.FindFirstValue("sub"), out var uid) || !Guid.TryParse(p.FindFirstValue("sid"), out var sid)
-                        || !int.TryParse(p.FindFirstValue("stamp"), out var stamp))
-                    {
-                        ctx.Fail("Token không hợp lệ");
-                        return;
-                    }
-                    var validator = ctx.HttpContext.RequestServices.GetRequiredService<ISessionValidator>();
-                    if (!await validator.IsValidAsync(uid, sid, stamp, ctx.HttpContext.RequestAborted)) ctx.Fail("Phiên đăng nhập đã bị thu hồi hoặc hết hạn");
-                },
-                OnChallenge = async ctx =>
-                {
-                    ctx.HandleResponse();
-                    ctx.Response.StatusCode = 401;
-                    await ctx.Response.WriteAsJsonAsync(ProblemFactory.Create(401, "Phiên đăng nhập không hợp lệ hoặc đã hết hạn. Vui lòng đăng nhập lại."),
-                        (System.Text.Json.JsonSerializerOptions?)null, "application/problem+json");
-                },
-                OnForbidden = async ctx =>
-                {
-                    ctx.Response.StatusCode = 403;
-                    await ctx.Response.WriteAsJsonAsync(ProblemFactory.Create(403, "Bạn không có quyền thực hiện chức năng này."),
-                        (System.Text.Json.JsonSerializerOptions?)null, "application/problem+json");
-                },
-            };
-        });
     }
 
     private static void AddRateLimits(IServiceCollection services, IConfiguration config)
@@ -146,26 +90,5 @@ public sealed class PermissionHandler(IPermissionService perms) : AuthorizationH
     {
         if (Guid.TryParse(context.User.FindFirstValue("sub"), out var uid) && await perms.HasAsync(uid, requirement.Permission))
             context.Succeed(requirement);
-    }
-}
-
-/// <summary>Marks endpoints usable while a password change is pending (first login / expired password).</summary>
-[AttributeUsage(AttributeTargets.Class | AttributeTargets.Method)]
-public sealed class AllowWhenPasswordChangeRequiredAttribute : Attribute;
-
-/// <summary>Server-side enforcement of "bắt buộc đổi mật khẩu lần đầu".</summary>
-public sealed class PasswordChangeRequiredFilter : IAsyncActionFilter
-{
-    public Task OnActionExecutionAsync(ActionExecutingContext ctx, ActionExecutionDelegate next)
-    {
-        var mustChange = ctx.HttpContext.User.FindFirstValue("pwd_change") == "1";
-        var allowed = ctx.ActionDescriptor.EndpointMetadata.OfType<AllowWhenPasswordChangeRequiredAttribute>().Any()
-                      || ctx.ActionDescriptor.EndpointMetadata.OfType<IAllowAnonymous>().Any();
-        if (mustChange && !allowed)
-        {
-            ctx.Result = new ObjectResult(ProblemFactory.Create(403, "Bạn cần đổi mật khẩu trước khi tiếp tục sử dụng hệ thống.")) { StatusCode = 403 };
-            return Task.CompletedTask;
-        }
-        return next();
     }
 }

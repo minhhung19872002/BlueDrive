@@ -126,19 +126,15 @@ public static class ApiSetup
             return next(ctx);
         });
         app.UseCors();
-        var blueId = BlueIdSetup.Enabled(app.Configuration);
-        if (blueId) app.UseHubQueryToken();
+        app.UseHubQueryToken();
         app.UseAuthentication();
-        if (blueId)
-        {
-            app.UseBlueIdGate();
-            // Requests without a person run in the tenant of the object they name (step B8c-2).
-            app.UseAnonymousTenantResolution();
-        }
+        app.UseBlueIdGate();
+        // Requests without a person run in the tenant of the object they name (step B8c-2).
+        app.UseAnonymousTenantResolution();
         app.UseAuthorization();
         app.UseRateLimiter();
         app.MapControllers();
-        if (blueId) app.MapBlueIdBff();
+        app.MapBlueIdBff();
         app.MapHub<BlueDrive.Api.Realtime.NotificationHub>("/hubs/notifications");
         app.MapHub<BlueDrive.Api.Realtime.SyncHub>("/hubs/sync");
         app.MapBlueDriveTus();
