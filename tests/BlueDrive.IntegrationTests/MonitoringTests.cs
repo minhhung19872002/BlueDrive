@@ -39,10 +39,10 @@ public class MonitoringTests(ApiFactory factory)
         await (await c.PostAsJsonAsync("/api/v1/trash/restore", new { items = item })).ReadJsonAsync();
         await (await c.PostAsJsonAsync("/api/v1/items/delete", new { items = item })).ReadJsonAsync();
         await (await c.PostAsJsonAsync("/api/v1/trash/purge", item)).ReadJsonAsync();
-        await c.PostAsync("/api/v1/auth/logout", null);
 
         // Operating scenario #11 (docs/kich-ban-van-hanh-thu.md): every action is logged and can be filtered on its own.
-        string[] scenario = ["login", "upload", "download", "edit", "rename", "copy", "move", "share", "unshare", "permission_change", "delete", "restore", "purge", "logout"];
+        // Signing in and out happen at BlueID since step B9 and are in BlueID's own log, not here.
+        string[] scenario = ["upload", "download", "edit", "rename", "copy", "move", "share", "unshare", "permission_change", "delete", "restore", "purge"];
         foreach (var action in scenario)
         {
             var page = await (await admin.PostAsJsonAsync("/api/v1/audit-logs/search?pageSize=100", new { userId, actions = new[] { action } })).ReadJsonAsync();
@@ -50,8 +50,6 @@ public class MonitoringTests(ApiFactory factory)
             rows.Should().NotBeEmpty($"thao tác '{action}' phải có trong nhật ký");
             rows.Should().OnlyContain(i => i.GetProperty("action").GetString() == action && i.GetProperty("username").GetString() == username, $"bộ lọc '{action}'");
         }
-        var logs = await (await admin.PostAsJsonAsync("/api/v1/audit-logs/search?pageSize=100", new { userId })).ReadJsonAsync();
-        logs.GetProperty("items").EnumerateArray().Select(i => i.GetProperty("action").GetString()).Should().Contain("password_change");
 
         var filtered = await (await admin.PostAsJsonAsync("/api/v1/audit-logs/search", new { actions = new[] { "rename" }, q = "doi-ten", from = DateTime.UtcNow.AddDays(-1).ToString("yyyy-MM-dd") })).ReadJsonAsync();
         filtered.GetProperty("items").EnumerateArray().Should().OnlyContain(i => i.GetProperty("action").GetString() == "rename");
@@ -85,9 +83,12 @@ public class MonitoringTests(ApiFactory factory)
         (small.Total, small.TotalCapped).Should().Be((7, false));
 
         var admin = await factory.AdminClientAsync();
-        var page = await (await admin.PostAsJsonAsync("/api/v1/audit-logs/search?pageSize=1", new { q = "admin" })).ReadJsonAsync();
+        var (c, _, username) = await factory.CreateUserClientAsync("bien_tap");
+        var ws = await StorageTests.PersonalWorkspaceAsync(c);
+        foreach (var name in new[] { "Một", "Hai" }) await (await c.PostAsJsonAsync("/api/v1/folders", new { workspaceId = ws, name })).ReadJsonAsync();
+        var page = await (await admin.PostAsJsonAsync("/api/v1/audit-logs/search?pageSize=1", new { q = username })).ReadJsonAsync();
         page.GetProperty("items").GetArrayLength().Should().Be(1);
-        page.GetProperty("total").GetInt32().Should().BeGreaterThan(1, "đăng nhập + đổi mật khẩu của admin");
+        page.GetProperty("total").GetInt32().Should().BeGreaterThan(1, "two folders created by that person");
         page.TryGetProperty("totalCapped", out _).Should().BeTrue();
     }
 

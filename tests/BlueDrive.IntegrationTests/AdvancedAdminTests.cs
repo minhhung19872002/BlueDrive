@@ -199,17 +199,13 @@ public class AdvancedAdminTests(ApiFactory factory)
         var admin = await factory.AdminClientAsync();
         const double Gb = 1024d * 1024 * 1024;
         // A unit's default for its new users.
-        var org = (await (await admin.PostAsJsonAsync("/api/v1/organizations", new { code = "Q" + Guid.NewGuid().ToString("N")[..8], name = "Phòng thử dung lượng", type = "phong_ban", sortOrder = 0 }))
-            .ReadJsonAsync()).GetProperty("id").GetGuid();
+        // Units and people are BlueID's (step B3): a new person of the unit arrives through the directory.
+        var org = await factory.CreateUnitAsync("Phòng thử dung lượng " + Guid.NewGuid().ToString("N")[..6]);
         (await admin.PutAsJsonAsync("/api/v1/quotas/personal", new { organizationId = org, includeSubOrganizations = true, quotaGb = 3, setAsDefault = true })).EnsureSuccessStatusCode();
-        var username = "q" + Guid.NewGuid().ToString("N")[..10];
-        var roleIds = (await (await admin.GetAsync("/api/v1/roles")).ReadJsonAsync()).EnumerateArray().Where(r => r.GetProperty("code").GetString() == "bien_tap")
-            .Select(r => r.GetProperty("id").GetGuid()).ToArray();
-        var created = await (await admin.PostAsJsonAsync("/api/v1/users", new
-        {
-            username, fullName = "Người dùng " + username, email = $"{username}@example.gov.vn", isActive = true, organizationId = org, password = "Init@Pass123", roleIds,
-        })).ReadJsonAsync();
-        (await (await admin.GetAsync($"/api/v1/users/{created.GetProperty("id").GetGuid()}")).ReadJsonAsync()).GetProperty("quotaBytes").GetInt64().Should().Be((long)(3 * Gb));
+        var newcomer = FakeBlueId.Person.Member();
+        factory.BlueId.Directory.PutUser(newcomer, org);
+        await factory.SyncDirectoryAsync();
+        (await (await admin.GetAsync($"/api/v1/users/{newcomer.Sub}")).ReadJsonAsync()).GetProperty("quotaBytes").GetInt64().Should().Be((long)(3 * Gb));
 
         // A Drive the size of 4 versions: ~50 % and ~75 % tell nothing, 100 % tells the owner; uploads and new versions stop.
         var (c, userId, _) = await factory.CreateUserClientAsync("bien_tap");

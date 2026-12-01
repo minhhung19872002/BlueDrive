@@ -56,7 +56,7 @@ public class PermissionModelTests(ApiFactory factory)
         (await owner.PutAsJsonAsync($"/api/v1/files/{f1}/name", new { name = "một.png" })).IsSuccessStatusCode.Should().BeTrue();
         await (await owner.PostAsJsonAsync("/api/v1/items/move", new { items = new[] { new { type = "folder", id = b } }, targetFolderId = (Guid?)null, targetWorkspaceId = ws })).ReadJsonAsync();
         await (await owner.PostAsJsonAsync("/api/v1/items/delete", new { items = new[] { new { type = "folder", id = a } } })).ReadJsonAsync();
-        await (await admin.PostAsJsonAsync("/api/v1/user-groups", new { name = "Nhóm đồng bộ " + Guid.NewGuid().ToString("N")[..6], memberIds = new[] { friendId } })).ReadJsonAsync();
+        await factory.CreateGroupAsync("Nhóm đồng bộ " + Guid.NewGuid().ToString("N")[..6], friendId);
 
         var live = await SnapshotAsync([ws, personal], [ownerId, memberId, friendId]);
         live.Nodes.Should().Contain(n => n.StartsWith(f1 + "|")).And.HaveCountGreaterThan(6);
@@ -123,7 +123,7 @@ public class PermissionModelTests(ApiFactory factory)
         var inB = (await StorageTests.UploadAsync(owner, ws, b, "kin.png", StorageTests.Png)).GetProperty("fileId").GetGuid();
         var inC = (await StorageTests.UploadAsync(owner, ws, c, "chung.png", StorageTests.Png)).GetProperty("fileId").GetGuid();
 
-        var group = (await (await admin.PostAsJsonAsync("/api/v1/user-groups", new { name = "Nhóm đọc " + Guid.NewGuid().ToString("N")[..6], memberIds = new[] { inGroupId } })).ReadJsonAsync()).GetProperty("id").GetGuid();
+        var group = await factory.CreateGroupAsync("Nhóm đọc " + Guid.NewGuid().ToString("N")[..6], inGroupId);
         // A: the group may download (inherits); the outsider edits A only ("không kế thừa").
         (await owner.PutAsJsonAsync($"/api/v1/access/folder/{a}", new
         {

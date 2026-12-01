@@ -36,6 +36,29 @@ public sealed class FakeBlueIdDirectory
             ["licenses"] = new JsonArray(p.Licenses.Select(l => (JsonNode)l).ToArray()), ["source"] = "LOCAL",
         });
 
+    /// <summary>
+    /// A person who gets a token is in BlueID's directory (step B9a): listed once, unless a test already put (or removed) them — so a full
+    /// delta round never takes away people the tests signed in.
+    /// </summary>
+    public void EnsureUser(FakeBlueId.Person p)
+    {
+        lock (_gate)
+            if (_objects["users"].ContainsKey(p.Sub)) return;
+        PutUser(p, accountType: p.Guest ? "GUEST" : "MEMBER");
+    }
+
+    /// <summary>Moves a listed person to another unit (a new version of their directory entry).</summary>
+    public void MoveUser(Guid sub, Guid? orgUnitId)
+    {
+        lock (_gate)
+        {
+            var entry = _objects["users"][sub].Object ?? throw new InvalidOperationException("The person is not in the directory.");
+            var moved = (JsonObject)entry.DeepClone();
+            moved["orgUnitId"] = orgUnitId?.ToString();
+            _objects["users"][sub] = new Entry(moved, ++_seq, null);
+        }
+    }
+
     public void PutGroup(Guid id, string name, string type = "SECURITY") =>
         Put("groups", id, new JsonObject
         {

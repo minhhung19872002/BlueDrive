@@ -127,7 +127,7 @@ public class TaxonomyTests(ApiFactory factory)
         page.GetProperty("translations").EnumerateArray().Single().GetProperty("status").GetString().Should().Be("needs_update");
 
         // Audiences: a targeted news post is filtered out for people outside the audience (on the server).
-        var group = (await (await admin.PostAsJsonAsync("/api/v1/user-groups", new { name = $"Đội {Guid.NewGuid():N}"[..18], memberIds = Array.Empty<Guid>() })).ReadJsonAsync()).GetProperty("id").GetGuid();
+        var group = await factory.CreateGroupAsync($"Đội {Guid.NewGuid():N}"[..18]);
         (await owner.PutAsJsonAsync($"/api/v1/pages/{source}/audiences", new { audiences = new[] { group } })).StatusCode.Should().Be(HttpStatusCode.NoContent);
         var forReader = await (await reader.GetAsync($"/api/v1/news?source=site&siteIds={siteId}")).ReadJsonAsync();
         forReader.EnumerateArray().Should().NotContain(n => n.GetProperty("pageId").GetGuid() == source);

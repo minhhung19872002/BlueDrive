@@ -800,3 +800,30 @@ Không dùng gói trả phí/"Pro" nào của TipTap.
   `AppDbContext` vẫn dựng trên kho kết nối dùng chung. Định tuyến theo tenant cần biết tenant **lúc dựng** context, trong khi B8c cho phép
   đặt tenant sau đó (`ITenantSwitch`, đăng nhập BFF, sự kiện) — phải dựng lại cách các scope nền tảng lấy context. Chưa tenant nào cần CSDL
   riêng; làm khi có nhu cầu (tenant lớn), kèm phép thử hai CSDL như kế hoạch ghi.
+
+## 45. B9a — cả bộ phép thử tích hợp chạy với BlueID (2026-12-01)
+
+- **Hạ tầng**: `ApiFactory` luôn ở chế độ BlueID với bộ phát thẻ giả (phần cấu hình chuyển từ `BlueIdApiFactory`, nay là lớp con rỗng cho
+  bộ thứ hai trên CSDL riêng). `AdminClientAsync` = người BlueID có `Drive.Admin` + `Site.Admin`, thẻ mới mỗi lần (không còn thẻ quản trị
+  dùng chung hết hạn giữa lượt chạy dài). `CreateUserClientAsync(vai trò…)` = người BlueID có hai giấy phép, vai trò BlueDrive do quản trị
+  viên gán (`PUT /users/{id}/roles`, B3b); tên "Người dùng <tên đăng nhập>" như người tạo cục bộ trước đây. Nhóm và đơn vị tạo ở **danh bạ
+  BlueID giả** rồi chạy một vòng đồng bộ (`CreateGroupAsync`, `AddToGroupAsync`, `CreateUnitAsync`, `MoveToUnitAsync`) — API quản trị nhóm/
+  đơn vị cục bộ trả 404 ở chế độ BlueID (B3). Desktop/đồng bộ: `DesktopSessions.EnrollAsync` = thẻ BlueID + đăng ký thiết bị (B4).
+- **Danh bạ giả liệt kê mọi người lấy được thẻ** của tenant được phục vụ (`FakeBlueIdDirectory.EnsureUser`, khi phát thẻ, nếu chưa có): ở
+  BlueID thật ai có thẻ đều có trong danh bạ; không vậy thì một vòng đồng bộ đầy đủ vô hiệu hoá người do phép thử khác tạo.
+- **Lỗi sản phẩm tìm ra**: thiết bị BlueID có lệnh **xoá từ xa** đang chờ bị cổng từ chối mọi lời gọi, kể cả hai lời gọi của chính lệnh xoá
+  (đọc lệnh đã ký, báo đã xoá) → lệnh xoá không bao giờ tới máy. Sửa: thiết bị `wipe_pending` chỉ được gọi `/api/v1/sync/devices/current…`.
+- **Phép thử bỏ** (kiểm tính năng đăng nhập cục bộ, gỡ ở B9; BlueID đảm nhận): cả `AuthTests` (đăng nhập lần đầu đổi mật khẩu, khoá sau 5
+  lần sai, chặn IP, refresh xoay vòng, thu hồi phiên, quên mật khẩu, lỗi đăng nhập) — riêng phép thử IP sau chuỗi proxy (G3) **giữ ý** và
+  chuyển thành `ForwardedHeadersTests` (IP trong nhật ký kiểm toán thay cho IP phiên); `AdminTests.User_crud_lock_reset_bulk_assign_and_export`,
+  `Organization_crud_tree…`, `Import_users_from_excel…` (người và đơn vị là của BlueID, B3 đã trả 404 và có phép thử);
+  `SyncTests.Pkce_login_registers_a_device_session…` và `DesktopClientTests.Expired_access_token_is_refreshed…` (OAuth/refresh cục bộ của
+  desktop — đường BlueID có `BlueIdDesktopTests` và phép thử của dự án desktop); `DesktopClientTests.OnlyOffice_desktop_ticket…` (vé tạo
+  phiên cục bộ — quyết ở B9b); `TenantTests.With_the_built_in_sign_in…` (chế độ cục bộ; chế độ BlueID có `Only_the_platform_tenants…`).
+- **Phép thử đổi** (cùng điều kiểm, đường BlueID): `Users_created_in_parallel…` (8 người BlueID đăng nhập lần đầu và được gán vai trò cùng
+  lúc), `Role_permission_matrix…` (đổi vai trò qua API vai trò), `Guest_invited_by_email…` → `A_guest_sees_only_what_is_shared_with_them`
+  (khách BlueID, bỏ mời bằng email/mã), kịch bản #11 nhật ký bỏ `login`/`logout`/`password_change` (đăng nhập ở BlueID), `Long_lists…`
+  (tìm nhật ký của một người tạo hai thư mục thay cho admin cục bộ), `Without_a_licence…` (giấy phép là `lic` của BlueID thay cho cài đặt
+  nhóm được cấp phép), thư bản tin gửi tới thư BlueID của người, thiết bị đã xoá/thu hồi nhận 403 "revoked" thay cho 401 của phiên cục bộ,
+  chính sách tắt đồng bộ chặn **đăng ký thiết bị** thay cho cấp mã OAuth cục bộ, phép thử tìm kiếm/hạn mức theo đơn vị dùng đơn vị BlueID,
+  dữ liệu mẫu bỏ bước đăng nhập mật khẩu (dữ liệu mẫu cho tenant BlueID: B9d); kỳ vọng tenant của `TenantTests` theo tenant được phục vụ.

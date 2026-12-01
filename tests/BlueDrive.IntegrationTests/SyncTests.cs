@@ -46,19 +46,11 @@ public class SyncTests(ApiFactory factory)
     private async Task<HttpResponseMessage> TokenAsync(Dictionary<string, string> form) =>
         await factory.CreateClient().PostAsync("/api/v1/connect/token", new FormUrlEncodedContent(form));
 
+    /// <summary>The desktop app signed in through BlueID and enrolled (step B9: the only sign-in).</summary>
     private async Task<DeviceSession> DeviceAsync(HttpClient user, string machine = "")
     {
-        var (verifier, challenge) = Pkce();
-        var code = await AuthorizeAsync(user, challenge);
-        var json = await (await TokenAsync(new()
-        {
-            ["grant_type"] = "authorization_code", ["code"] = code, ["code_verifier"] = verifier, ["redirect_uri"] = Redirect,
-            ["client_id"] = SyncClients.DesktopClientId, ["device_name"] = "PC-KE-TOAN", ["device_os"] = "Windows 11 23H2", ["app_version"] = "1.0.0",
-            ["machine_id"] = machine.Length > 0 ? machine : Guid.NewGuid().ToString(),
-        })).ReadJsonAsync();
-        json.GetProperty("token_type").GetString().Should().Be("Bearer");
-        return new DeviceSession(factory.CreateClient().WithToken(json.GetProperty("access_token").GetString()!), json.GetProperty("device_id").GetGuid(),
-            json.GetProperty("refresh_token").GetString()!, json.GetProperty("device_secret").GetString()!, json.GetProperty("access_token").GetString()!);
+        var tokens = await DesktopSessions.EnrollAsync(factory, user, "PC-KE-TOAN", machine.Length > 0 ? machine : null);
+        return new DeviceSession(DesktopSessions.Client(factory, tokens), tokens.DeviceId, tokens.RefreshToken, tokens.DeviceSecret!, tokens.AccessToken);
     }
 
     private static async Task<List<JsonElement>> SnapshotAsync(HttpClient device, string rootId, Action<long>? cursor = null)
@@ -77,48 +69,6 @@ public class SyncTests(ApiFactory factory)
 
     private static async Task<List<JsonElement>> ChangesAsync(HttpClient device, long cursor) =>
         (await (await device.GetAsync($"/api/v1/sync/changes?cursor={cursor}")).ReadJsonAsync()).GetProperty("changes").EnumerateArray().ToList();
-
-    [Fact]
-    public async Task Pkce_login_registers_a_device_session_that_refreshes_and_is_revocable()
-    {
-        var (user, _, _) = await factory.CreateUserClientAsync("bien_tap");
-
-        // Non-loopback redirect and plain (non S256) PKCE are refused.
-        (await user.PostAsJsonAsync("/api/v1/connect/authorize", new
-        {
-            clientId = SyncClients.DesktopClientId, redirectUri = "https://evil.example/cb", codeChallenge = Pkce().Challenge, codeChallengeMethod = "S256",
-        })).StatusCode.Should().Be(HttpStatusCode.BadRequest);
-
-        // Wrong verifier: invalid_grant, and the code is burnt.
-        var (verifier, challenge) = Pkce();
-        var code = await AuthorizeAsync(user, challenge);
-        var bad = await TokenAsync(new() { ["grant_type"] = "authorization_code", ["code"] = code, ["code_verifier"] = Pkce().Verifier, ["redirect_uri"] = Redirect });
-        bad.StatusCode.Should().Be(HttpStatusCode.BadRequest);
-        (await bad.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("error").GetString().Should().Be("invalid_grant");
-        (await TokenAsync(new() { ["grant_type"] = "authorization_code", ["code"] = code, ["code_verifier"] = verifier, ["redirect_uri"] = Redirect }))
-            .StatusCode.Should().Be(HttpStatusCode.BadRequest, "a code is single use");
-
-        var device = await DeviceAsync(user, "machine-A");
-        var status = await (await device.Client.GetAsync("/api/v1/sync/devices/current?appVersion=1.0.0")).ReadJsonAsync();
-        status.GetProperty("status").GetString().Should().Be("active");
-        status.GetProperty("wipe").ValueKind.Should().Be(JsonValueKind.Null);
-        var mine = await (await user.GetAsync("/api/v1/devices/mine")).ReadJsonAsync();
-        mine.EnumerateArray().Should().ContainSingle(d => d.GetProperty("id").GetGuid() == device.DeviceId && d.GetProperty("name").GetString() == "PC-KE-TOAN");
-
-        // Same machine logs in again: same device registration.
-        (await DeviceAsync(user, "machine-A")).DeviceId.Should().Be(device.DeviceId);
-
-        // Refresh rotates the device refresh token (long-lived, no idle timeout).
-        var refreshed = await (await TokenAsync(new() { ["grant_type"] = "refresh_token", ["refresh_token"] = device.RefreshToken })).ReadJsonAsync();
-        refreshed.GetProperty("device_id").GetGuid().Should().Be(device.DeviceId);
-        refreshed.GetProperty("refresh_token_expires_at").GetDateTime().Should().BeAfter(DateTime.UtcNow.AddDays(80));
-
-        // Revoke from the web: the app is signed out and cannot refresh any more.
-        (await user.PostAsync($"/api/v1/devices/{device.DeviceId}/revoke", null)).StatusCode.Should().Be(HttpStatusCode.OK);
-        (await device.Client.GetAsync("/api/v1/sync/roots")).StatusCode.Should().Be(HttpStatusCode.Unauthorized);
-        var denied = await TokenAsync(new() { ["grant_type"] = "refresh_token", ["refresh_token"] = refreshed.GetProperty("refresh_token").GetString()! });
-        denied.StatusCode.Should().Be(HttpStatusCode.BadRequest);
-    }
 
     [Fact]
     public async Task Snapshot_and_change_feed_follow_drive_operations_with_etags()
@@ -366,7 +316,8 @@ public class SyncTests(ApiFactory factory)
         wipe.GetProperty("signature").GetString().Should().Be(expected, "the client verifies the command with its own secret");
 
         (await device.Client.PostAsync("/api/v1/sync/devices/current/wiped", null)).StatusCode.Should().Be(HttpStatusCode.NoContent);
-        (await device.Client.GetAsync("/api/v1/sync/roots")).StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+        // Wiped: the installation is refused (BlueID sign-in, step B4) — no other call goes through.
+        (await device.Client.GetAsync("/api/v1/sync/roots")).StatusCode.Should().Be(HttpStatusCode.Forbidden);
         var mine = await (await user.GetAsync("/api/v1/devices/mine")).ReadJsonAsync();
         mine.EnumerateArray().Single(d => d.GetProperty("id").GetGuid() == device.DeviceId).GetProperty("status").GetString().Should().Be("wiped");
     }
@@ -388,11 +339,9 @@ public class SyncTests(ApiFactory factory)
         try
         {
             (await device.Client.GetAsync("/api/v1/sync/roots")).StatusCode.Should().Be(HttpStatusCode.Forbidden);
-            var (_, challenge) = Pkce();
-            (await user.PostAsJsonAsync("/api/v1/connect/authorize", new
-            {
-                clientId = SyncClients.DesktopClientId, redirectUri = Redirect, codeChallenge = challenge, codeChallengeMethod = "S256",
-            })).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+            // No new installation either (the desktop's BlueID sign-in enrols it, step B4).
+            (await user.PostAsJsonAsync("/api/v1/sync/devices/enroll", new { name = "PC-MOI", os = "Windows 11", appVersion = "1.0.0", machineId = Guid.NewGuid().ToString() }))
+                .StatusCode.Should().Be(HttpStatusCode.Forbidden);
         }
         finally
         {

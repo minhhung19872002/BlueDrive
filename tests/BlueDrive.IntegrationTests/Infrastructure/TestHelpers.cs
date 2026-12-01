@@ -4,6 +4,7 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using BlueDrive.Application.Abstractions;
 using FluentAssertions;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace BlueDrive.IntegrationTests.Infrastructure;
 
@@ -18,15 +19,9 @@ public sealed class FakeEmailSender : IEmailSender
     }
 }
 
-public sealed record TokenPair(string AccessToken, string RefreshToken);
-
 public static class TestHelpers
 {
     public static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
-    public const string AdminNewPassword = "Admin@NewPass2026";
-    private static readonly SemaphoreSlim AdminLock = new(1, 1);
-    private static TokenPair? _adminTokens;
-    private static DateTime _adminTokensAt;
 
     public static async Task<JsonElement> ReadJsonAsync(this HttpResponseMessage res)
     {
@@ -35,64 +30,76 @@ public static class TestHelpers
         return JsonDocument.Parse(string.IsNullOrEmpty(text) ? "{}" : text).RootElement.Clone();
     }
 
-    public static async Task<TokenPair> LoginAsync(HttpClient client, string username, string password)
-    {
-        var res = await client.PostAsJsonAsync("/api/v1/auth/login", new { username, password });
-        var json = await res.ReadJsonAsync();
-        return new TokenPair(json.GetProperty("accessToken").GetString()!, json.GetProperty("refreshToken").GetString()!);
-    }
-
     public static HttpClient WithToken(this HttpClient client, string accessToken)
     {
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", accessToken);
         return client;
     }
 
-    /// <summary>Admin client; performs the mandatory first-login password change once per test run.</summary>
+    /// <summary>The administrator of the served tenant (BlueID Drive.Admin + Site.Admin), signed in with a fresh token.</summary>
     public static async Task<HttpClient> AdminClientAsync(this ApiFactory factory)
     {
-        await AdminLock.WaitAsync();
-        try
-        {
-            if (_adminTokens is null)
-            {
-                var anon = factory.CreateClient();
-                var first = await LoginAsync(anon, "admin", ApiFactory.AdminPassword);
-                var changed = await anon.WithToken(first.AccessToken).PostAsJsonAsync("/api/v1/auth/change-password",
-                    new { currentPassword = ApiFactory.AdminPassword, newPassword = AdminNewPassword, signOutOtherSessions = false });
-                var json = await changed.ReadJsonAsync();
-                _adminTokens = new TokenPair(json.GetProperty("accessToken").GetString()!, json.GetProperty("refreshToken").GetString()!);
-                _adminTokensAt = DateTime.UtcNow;
-            }
-            else if (DateTime.UtcNow - _adminTokensAt > TimeSpan.FromMinutes(10))
-            {
-                // Access tokens live 15 minutes and a full run takes longer: sign in again before the shared token runs out.
-                _adminTokens = await LoginAsync(factory.CreateClient(), "admin", AdminNewPassword);
-                _adminTokensAt = DateTime.UtcNow;
-            }
-            return factory.CreateClient().WithToken(_adminTokens.AccessToken);
-        }
-        finally { AdminLock.Release(); }
+        var admin = factory.BearerClient(factory.Admin);
+        // The first call copies the administrator into BlueDrive (the gate).
+        await (await admin.GetAsync("/api/v1/auth/me")).ReadJsonAsync();
+        return admin;
     }
 
-    /// <summary>Creates a user with the given role codes and returns a logged-in client (password already changed).</summary>
+    /// <summary>A security group at BlueID with these people, copied into BlueDrive by a directory round (groups are BlueID's since B3).</summary>
+    public static async Task<Guid> CreateGroupAsync(this ApiFactory factory, string name, params Guid[] members)
+    {
+        var id = Guid.NewGuid();
+        factory.BlueId.Directory.PutGroup(id, name);
+        foreach (var m in members) factory.BlueId.Directory.AddMember(id, "user", m);
+        await factory.SyncDirectoryAsync();
+        return id;
+    }
+
+    /// <summary>Adds people to a BlueID group (then a directory round).</summary>
+    public static async Task AddToGroupAsync(this ApiFactory factory, Guid group, params Guid[] members)
+    {
+        foreach (var m in members) factory.BlueId.Directory.AddMember(group, "user", m);
+        await factory.SyncDirectoryAsync();
+    }
+
+    /// <summary>An organisational unit at BlueID, under a parent unit or at the top (then a directory round).</summary>
+    public static async Task<Guid> CreateUnitAsync(this ApiFactory factory, string name, Guid? parent = null)
+    {
+        var id = Guid.NewGuid();
+        factory.BlueId.Directory.PutUnit(id, parent, name);
+        await factory.SyncDirectoryAsync();
+        return id;
+    }
+
+    /// <summary>Places a person in a BlueID unit (then a directory round).</summary>
+    public static async Task MoveToUnitAsync(this ApiFactory factory, Guid userId, Guid unit)
+    {
+        factory.BlueId.Directory.MoveUser(userId, unit);
+        await factory.SyncDirectoryAsync();
+    }
+
+    public static Task SyncDirectoryAsync(this ApiFactory factory) =>
+        factory.Services.GetRequiredService<BlueDrive.Api.Infrastructure.BlueIdDirectorySync>().RunOnceAsync(CancellationToken.None);
+
+    /// <summary>
+    /// A person of the served tenant with the given BlueDrive roles (step B9a): a BlueID member with both licences, copied into BlueDrive by
+    /// their first call; the administrator gives the roles (step B3b). Returns their client, id and user name.
+    /// </summary>
     public static async Task<(HttpClient Client, Guid UserId, string Username)> CreateUserClientAsync(this ApiFactory factory, params string[] roleCodes)
     {
-        var admin = await factory.AdminClientAsync();
-        var roles = await (await admin.GetAsync("/api/v1/roles")).ReadJsonAsync();
-        var roleIds = roles.EnumerateArray().Where(r => roleCodes.Contains(r.GetProperty("code").GetString())).Select(r => r.GetProperty("id").GetGuid()).ToList();
-        roleIds.Should().HaveCount(roleCodes.Length, "every role code passed must exist ({0})", string.Join(", ", roleCodes));
-        var username = "u" + Guid.NewGuid().ToString("N")[..10];
-        const string initial = "Init@Pass123";
-        var created = await (await admin.PostAsJsonAsync("/api/v1/users", new
+        var member = FakeBlueId.Person.Member(["drive.standard", "site.standard"]);
+        // Named as people created here used to be ("Người dùng <user name>"), which tests compare with.
+        var person = member with { Name = "Người dùng " + member.Upn };
+        var client = factory.BearerClient(person);
+        await (await client.GetAsync("/api/v1/auth/me")).ReadJsonAsync();
+        if (roleCodes.Length > 0)
         {
-            username, fullName = "Người dùng " + username, email = $"{username}@example.gov.vn", isActive = true, roleIds, password = initial,
-        })).ReadJsonAsync();
-        var userId = created.GetProperty("id").GetGuid();
-        var anon = factory.CreateClient();
-        var t = await LoginAsync(anon, username, initial);
-        var changed = await (await anon.WithToken(t.AccessToken).PostAsJsonAsync("/api/v1/auth/change-password",
-            new { currentPassword = initial, newPassword = "User@Pass2026", signOutOtherSessions = false })).ReadJsonAsync();
-        return (factory.CreateClient().WithToken(changed.GetProperty("accessToken").GetString()!), userId, username);
+            var admin = await factory.AdminClientAsync();
+            var roles = await (await admin.GetAsync("/api/v1/roles")).ReadJsonAsync();
+            var roleIds = roles.EnumerateArray().Where(r => roleCodes.Contains(r.GetProperty("code").GetString())).Select(r => r.GetProperty("id").GetGuid()).ToList();
+            roleIds.Should().HaveCount(roleCodes.Length, "every role code passed must exist ({0})", string.Join(", ", roleCodes));
+            await (await admin.PutAsJsonAsync($"/api/v1/users/{person.Sub}/roles", new { roleIds })).ReadJsonAsync();
+        }
+        return (client, person.Sub, person.Upn);
     }
 }

@@ -15,137 +15,25 @@ namespace BlueDrive.IntegrationTests;
 public class AdminTests(ApiFactory factory)
 {
     [Fact]
-    public async Task Organization_crud_tree_search_unaccented_and_delete_rules()
-    {
-        var admin = await factory.AdminClientAsync();
-        var code = "PB" + Random.Shared.Next(10000, 99999);
-        var root = (await (await admin.GetAsync("/api/v1/organizations/tree")).ReadJsonAsync())[0].GetProperty("id").GetGuid();
-        var created = await (await admin.PostAsJsonAsync("/api/v1/organizations", new { parentId = root, code, name = "Phòng Kiểm thử Dân số", type = "phong_ban", sortOrder = 9 })).ReadJsonAsync();
-        var id = created.GetProperty("id").GetGuid();
-
-        var dup = await admin.PostAsJsonAsync("/api/v1/organizations", new { parentId = root, code, name = "Trùng mã", type = "phong_ban" });
-        dup.StatusCode.Should().Be(HttpStatusCode.BadRequest);
-        (await dup.Content.ReadAsStringAsync()).Should().Contain("đã tồn tại");
-
-        var search = await (await admin.GetAsync("/api/v1/organizations?q=kiem%20thu%20dan%20so")).ReadJsonAsync();
-        search.GetProperty("items").EnumerateArray().Should().Contain(i => i.GetProperty("id").GetGuid() == id);
-
-        var child = await (await admin.PostAsJsonAsync("/api/v1/organizations", new { parentId = id, code = code + "-1", name = "Tổ con", type = "phong_ban" })).ReadJsonAsync();
-        var conflict = await admin.DeleteAsync($"/api/v1/organizations/{id}");
-        conflict.StatusCode.Should().Be(HttpStatusCode.Conflict);
-        var deactivated = await (await admin.DeleteAsync($"/api/v1/organizations/{id}?deactivateIfInUse=true")).ReadJsonAsync();
-        deactivated.GetProperty("result").GetString().Should().Be("deactivated");
-
-        // Drag & drop: move the child to root level.
-        (await admin.PostAsJsonAsync($"/api/v1/organizations/{child.GetProperty("id").GetGuid()}/move", new { newParentId = root, newIndex = 0 })).StatusCode.Should().Be(HttpStatusCode.NoContent);
-        (await admin.DeleteAsync($"/api/v1/organizations/{child.GetProperty("id").GetGuid()}")).StatusCode.Should().Be(HttpStatusCode.OK);
-
-        foreach (var fmt in new[] { "xlsx", "pdf" })
-        {
-            var file = await admin.GetAsync($"/api/v1/organizations/export?format={fmt}&q=phong");
-            file.StatusCode.Should().Be(HttpStatusCode.OK);
-            (await file.Content.ReadAsByteArrayAsync()).Length.Should().BeGreaterThan(1000);
-        }
-    }
-
-    [Fact]
     public async Task Users_created_in_parallel_all_get_their_permission_rows()
     {
-        // Each user creation re-projects the permission model (principals rewritten): parallel creations once collided on
-        // pk_principals (HTTP 500, rows of one creation dropped by the other). Found by the 500-user load test.
+        // Each person's first call and each role change re-project the permission model (principals rewritten): parallel ones once collided
+        // on pk_principals (HTTP 500, rows of one dropped by the other). Found by the 500-user load test. People come from BlueID since B9.
         var admin = await factory.AdminClientAsync();
         var roles = await (await admin.GetAsync("/api/v1/roles")).ReadJsonAsync();
         var editorRole = roles.EnumerateArray().First(r => r.GetProperty("code").GetString() == "bien_tap").GetProperty("id").GetGuid();
-        var prefix = "par" + Guid.NewGuid().ToString("N")[..6];
-        var responses = await Task.WhenAll(Enumerable.Range(0, 8).Select(i =>
-            admin.PostAsJsonAsync("/api/v1/users", new { username = $"{prefix}{i}", fullName = $"Song song {i}", isActive = true, roleIds = new[] { editorRole } })));
-        responses.Select(r => r.StatusCode).Should().AllSatisfy(s => s.Should().Be(HttpStatusCode.OK));
-        var ids = new List<Guid>();
-        foreach (var r in responses) ids.Add((await r.ReadJsonAsync()).GetProperty("id").GetGuid());
+        var people = Enumerable.Range(0, 8).Select(_ => FakeBlueId.Person.Member()).ToList();
+        (await Task.WhenAll(people.Select(p => factory.BearerClient(p).GetAsync("/api/v1/auth/me")))).Select(r => r.StatusCode)
+            .Should().AllSatisfy(s => s.Should().Be(HttpStatusCode.OK));
+        (await Task.WhenAll(people.Select(p => admin.PutAsJsonAsync($"/api/v1/users/{p.Sub}/roles", new { roleIds = new[] { editorRole } })))).Select(r => r.IsSuccessStatusCode)
+            .Should().AllSatisfy(ok => ok.Should().BeTrue());
+        var ids = people.Select(p => p.Sub).ToList();
 
         using var scope = factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
         (await db.Principals.CountAsync(p => ids.Contains(p.Id))).Should().Be(ids.Count, "every user is a principal");
         (await db.PrincipalMemberships.Where(m => ids.Contains(m.UserId) && m.PrincipalId == editorRole).Select(m => m.UserId).Distinct().CountAsync())
             .Should().Be(ids.Count, "every user is a member of their role");
-    }
-
-    [Fact]
-    public async Task User_crud_lock_reset_bulk_assign_and_export()
-    {
-        var admin = await factory.AdminClientAsync();
-        var roles = await (await admin.GetAsync("/api/v1/roles")).ReadJsonAsync();
-        var editorRole = roles.EnumerateArray().First(r => r.GetProperty("code").GetString() == "bien_tap").GetProperty("id").GetGuid();
-        var username = "crud" + Guid.NewGuid().ToString("N")[..8];
-        var created = await (await admin.PostAsJsonAsync("/api/v1/users", new { username, fullName = "Trần Thị Bình", phone = "0912345678", isActive = true, roleIds = new[] { editorRole } })).ReadJsonAsync();
-        var id = created.GetProperty("id").GetGuid();
-        created.GetProperty("temporaryPassword").GetString().Should().NotBeNullOrEmpty();
-
-        var got = await (await admin.GetAsync($"/api/v1/users/{id}")).ReadJsonAsync();
-        got.GetProperty("phone").GetString().Should().Be("0912345678");
-        using (var scope = factory.Services.CreateScope())
-        {
-            var raw = await scope.ServiceProvider.GetRequiredService<AppDbContext>().Users.Where(u => u.Id == id).Select(u => u.Phone).FirstAsync();
-            raw.Should().StartWith("dp:", "phone numbers are encrypted at rest");
-            (await scope.ServiceProvider.GetRequiredService<AppDbContext>().Workspaces.AnyAsync(w => w.OwnerId == id)).Should().BeTrue("a personal workspace is provisioned");
-        }
-
-        var list = await (await admin.GetAsync($"/api/v1/users?q=tran%20thi%20binh&roleId={editorRole}")).ReadJsonAsync();
-        list.GetProperty("items").EnumerateArray().Should().Contain(u => u.GetProperty("id").GetGuid() == id);
-
-        (await admin.PostAsync($"/api/v1/users/{id}/lock", null)).StatusCode.Should().Be(HttpStatusCode.NoContent);
-        (await (await admin.GetAsync($"/api/v1/users/{id}")).ReadJsonAsync()).GetProperty("isLocked").GetBoolean().Should().BeTrue();
-        (await admin.PostAsync($"/api/v1/users/{id}/unlock", null)).StatusCode.Should().Be(HttpStatusCode.NoContent);
-        var reset = await (await admin.PostAsJsonAsync($"/api/v1/users/{id}/reset-password", new { })).ReadJsonAsync();
-        await TestHelpers.LoginAsync(factory.CreateClient(), username, reset.GetProperty("temporaryPassword").GetString()!);
-
-        var org = (await (await admin.GetAsync("/api/v1/organizations/tree")).ReadJsonAsync())[0].GetProperty("children")[0].GetProperty("id").GetGuid();
-        var bulk = await (await admin.PostAsJsonAsync("/api/v1/users/bulk-assign", new { userIds = new[] { id }, organizationId = org, roleIds = new[] { editorRole }, replaceRoles = true })).ReadJsonAsync();
-        bulk.GetProperty("updated").GetInt32().Should().Be(1);
-
-        var xlsx = await admin.GetAsync($"/api/v1/users/export?format=xlsx&organizationId={org}");
-        using var wb = new XLWorkbook(await xlsx.Content.ReadAsStreamAsync());
-        wb.Worksheet(1).RangeUsed()!.RowsUsed().Should().Contain(r => r.Cells().Any(c => c.GetString() == username));
-
-        (await admin.DeleteAsync($"/api/v1/users/{id}")).StatusCode.Should().Be(HttpStatusCode.NoContent);
-    }
-
-    [Fact]
-    public async Task Import_users_from_excel_reports_errors_per_row()
-    {
-        var admin = await factory.AdminClientAsync();
-        var template = await admin.GetAsync("/api/v1/users/import-template");
-        template.StatusCode.Should().Be(HttpStatusCode.OK);
-
-        var u1 = "imp" + Guid.NewGuid().ToString("N")[..8];
-        using var wb = new XLWorkbook();
-        var ws = wb.AddWorksheet("Người dùng");
-        string[] headers = ["Tên đăng nhập", "Họ và tên", "Email", "Điện thoại", "Mã đơn vị", "Chức vụ", "Mã vai trò", "Nhóm người dùng", "Dung lượng (GB)", "Mật khẩu"];
-        for (var i = 0; i < headers.Length; i++) ws.Cell(1, i + 1).Value = headers[i];
-        ws.Cell(2, 1).Value = u1; ws.Cell(2, 2).Value = "Lê Văn Nhập"; ws.Cell(2, 5).Value = "TTTT"; ws.Cell(2, 7).Value = "chi_xem";
-        ws.Cell(3, 1).Value = "x"; ws.Cell(3, 2).Value = ""; ws.Cell(3, 5).Value = "KHONG_CO";
-        var ms = new MemoryStream();
-        wb.SaveAs(ms);
-
-        async Task<System.Text.Json.JsonElement> Upload(byte[] bytes)
-        {
-            var form = new MultipartFormDataContent();
-            var content = new ByteArrayContent(bytes);
-            content.Headers.ContentType = new MediaTypeHeaderValue("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
-            form.Add(content, "file", "users.xlsx");
-            return await (await admin.PostAsync("/api/v1/users/import", form)).ReadJsonAsync();
-        }
-
-        var bad = await Upload(ms.ToArray());
-        bad.GetProperty("imported").GetInt32().Should().Be(0);
-        bad.GetProperty("errors").EnumerateArray().Should().OnlyContain(e => e.GetProperty("row").GetInt32() == 3);
-
-        ws.Row(3).Delete();
-        ms = new MemoryStream();
-        wb.SaveAs(ms);
-        var ok = await Upload(ms.ToArray());
-        ok.GetProperty("imported").GetInt32().Should().Be(1);
-        ok.GetProperty("users")[0].GetProperty("temporaryPassword").GetString().Should().NotBeNullOrEmpty();
     }
 
     [Fact]
@@ -163,7 +51,7 @@ public class AdminTests(ApiFactory factory)
         (await admin.PostAsJsonAsync("/api/v1/roles", new { code = emptyCode, name = "Vai trò trống " + emptyCode })).EnsureSuccessStatusCode();
         var (client, userId, _) = await factory.CreateUserClientAsync(emptyCode);
         (await client.GetAsync("/api/v1/organizations")).StatusCode.Should().Be(HttpStatusCode.Forbidden);
-        await (await admin.PutAsJsonAsync($"/api/v1/users/{userId}", new { username = (await (await admin.GetAsync($"/api/v1/users/{userId}")).ReadJsonAsync()).GetProperty("username").GetString(), fullName = "Có vai trò", isActive = true, roleIds = new[] { roleId } })).ReadJsonAsync();
+        await (await admin.PutAsJsonAsync($"/api/v1/users/{userId}/roles", new { roleIds = new[] { roleId } })).ReadJsonAsync();
         var orgRes = await client.GetAsync("/api/v1/organizations");
         orgRes.StatusCode.Should().Be(HttpStatusCode.OK, await orgRes.Content.ReadAsStringAsync());
 

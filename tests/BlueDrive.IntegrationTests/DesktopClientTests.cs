@@ -83,18 +83,9 @@ public class DesktopClientTests(ApiFactory factory)
         return System.Text.Encoding.ASCII.GetBytes(sb.ToString(0, size));
     }
 
-    private async Task<(DesktopAuthenticator Auth, DeviceTokens Tokens)> SignInAsync(HttpClient user, string machine)
-    {
-        var auth = new DesktopAuthenticator(factory.Server.BaseAddress, factory.Server.CreateHandler());
-        var pkce = DesktopAuthenticator.PkcePair.Create();
-        var authorize = await (await user.PostAsJsonAsync("/api/v1/connect/authorize", new
-        {
-            clientId = DesktopAuthenticator.ClientId, redirectUri = Redirect, codeChallenge = pkce.Challenge, codeChallengeMethod = "S256", state = "s", deviceName = machine,
-        })).ReadJsonAsync();
-        var code = System.Web.HttpUtility.ParseQueryString(new Uri(authorize.GetProperty("redirectUrl").GetString()!).Query)["code"]!;
-        var tokens = await auth.ExchangeCodeAsync(code, pkce.Verifier, Redirect, new DeviceInfo(machine, "Windows 11", "1.0.0", Guid.NewGuid().ToString()));
-        return (auth, tokens);
-    }
+    /// <summary>The desktop app signed in through BlueID and enrolled (step B9: the only sign-in).</summary>
+    private async Task<(DesktopAuthenticator Auth, DeviceTokens Tokens)> SignInAsync(HttpClient user, string machine) =>
+        (new DesktopAuthenticator(factory.Server.BaseAddress, factory.Server.CreateHandler()), await DesktopSessions.EnrollAsync(factory, user, machine));
 
     private async Task<Pc> PcAsync(HttpClient user, string name, string? rootId = null)
     {
@@ -444,68 +435,5 @@ public class DesktopClientTests(ApiFactory factory)
         items.GetProperty("items").EnumerateArray().Should().Contain(i => i.GetProperty("name").GetString() == "báo cáo lớn.txt");
     }
 
-    [Fact]
-    public async Task OnlyOffice_desktop_ticket_opens_the_editor_without_signing_in_again_once()
-    {
-        var anon = factory.CreateClient();
-        var status = await (await anon.GetAsync("/api/v1/onlyoffice-desktop/status")).ReadJsonAsync();
-        status.GetProperty("provider").GetString().Should().Be("bluedrive");
 
-        var (user, _, _) = await factory.CreateUserClientAsync("bien_tap");
-        var (stranger, _, _) = await factory.CreateUserClientAsync("bien_tap");
-        var ws = await StorageTests.PersonalWorkspaceAsync(user);
-        var file = await StorageTests.UploadAsync(user, ws, null, "tờ trình.txt", "x"u8.ToArray());
-        var fileId = file.GetProperty("fileId").GetGuid();
-        using var a = await PcAsync(user, "PC-A");
-
-        var link = await (await a.Http.PostAsJsonAsync("api/v1/onlyoffice-desktop/tickets", new { fileId })).ReadJsonAsync();
-        var url = new Uri(factory.Server.BaseAddress, link.GetProperty("url").GetString()!); // absolute when App:PublicBaseUrl is set
-        url.AbsolutePath.Should().Be("/oo-desktop/open");
-        link.GetProperty("canEdit").GetBoolean().Should().BeTrue();
-        var ticket = System.Web.HttpUtility.ParseQueryString(url.Query)["ticket"]!;
-
-        var redeemed = await (await anon.PostAsJsonAsync("/api/v1/onlyoffice-desktop/tickets/redeem", new { ticket })).ReadJsonAsync();
-        redeemed.GetProperty("next").GetString().Should().Be($"/files/{fileId}/edit");
-        var web = factory.CreateClient().WithToken(redeemed.GetProperty("auth").GetProperty("accessToken").GetString()!);
-        (await web.GetAsync($"/api/v1/office/config/{fileId}")).StatusCode.Should().Be(HttpStatusCode.OK, "the redeemed session opens the editor");
-
-        (await anon.PostAsJsonAsync("/api/v1/onlyoffice-desktop/tickets/redeem", new { ticket })).StatusCode
-            .Should().Be(HttpStatusCode.Unauthorized, "a ticket works once");
-        (await stranger.PostAsJsonAsync("/api/v1/onlyoffice-desktop/tickets", new { fileId })).StatusCode
-            .Should().Be(HttpStatusCode.NotFound, "no ticket for a document the user cannot see");
-
-        // Spec 13A: someone who may only view opens the document read-only in ONLYOFFICE Desktop Editors.
-        var (viewer, viewerId, _) = await factory.CreateUserClientAsync("bien_tap");
-        await (await user.PostAsJsonAsync("/api/v1/shares", new { resourceType = "file", resourceId = fileId, targets = new[] { new { type = "user", id = viewerId } }, accessLevel = 2 })).ReadJsonAsync();
-        var viewLink = await (await viewer.PostAsJsonAsync("/api/v1/onlyoffice-desktop/tickets", new { fileId })).ReadJsonAsync();
-        viewLink.GetProperty("canEdit").GetBoolean().Should().BeFalse();
-        var viewTicket = System.Web.HttpUtility.ParseQueryString(new Uri(factory.Server.BaseAddress, viewLink.GetProperty("url").GetString()!).Query)["ticket"]!;
-        var viewSession = await (await anon.PostAsJsonAsync("/api/v1/onlyoffice-desktop/tickets/redeem", new { ticket = viewTicket })).ReadJsonAsync();
-        var viewWeb = factory.CreateClient().WithToken(viewSession.GetProperty("auth").GetProperty("accessToken").GetString()!);
-        (await (await viewWeb.GetAsync($"/api/v1/office/config/{fileId}")).ReadJsonAsync()).GetProperty("mode").GetString().Should().Be("view");
-    }
-
-    [Fact]
-    public async Task Expired_access_token_is_refreshed_and_rotated_transparently()
-    {
-        var (user, _, _) = await factory.CreateUserClientAsync("bien_tap");
-        using var a = await PcAsync(user, "PC-A");
-        var before = a.Tokens.Load()!;
-        a.Tokens.Save(before with { AccessExpiresAt = DateTime.UtcNow.AddMinutes(-1) });
-        (await a.Remote.RootsAsync(CancellationToken.None)).Should().NotBeEmpty();
-        var after = a.Tokens.Load()!;
-        after.RefreshToken.Should().NotBe(before.RefreshToken);
-        after.DeviceId.Should().Be(before.DeviceId);
-
-        // A garbage access token: 401 → refresh once → request succeeds.
-        a.Tokens.Save(after with { AccessToken = "x" });
-        (await a.Remote.RootsAsync(CancellationToken.None)).Should().NotBeEmpty();
-
-        // Revoked device: refresh fails → sign in again, tokens wiped.
-        var admin = await factory.AdminClientAsync();
-        (await admin.PostAsync($"/api/v1/devices/{after.DeviceId}/revoke", null)).StatusCode.Should().Be(HttpStatusCode.OK);
-        a.Tokens.Save(a.Tokens.Load()! with { AccessExpiresAt = DateTime.UtcNow.AddMinutes(-1) });
-        await a.Invoking(x => x.Remote.RootsAsync(CancellationToken.None)).Should().ThrowAsync<SignInRequiredException>();
-        a.Tokens.Load().Should().BeNull();
-    }
 }

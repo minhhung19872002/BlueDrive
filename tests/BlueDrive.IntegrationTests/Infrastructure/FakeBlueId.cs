@@ -45,6 +45,8 @@ public sealed class FakeBlueId
     /// <summary>An access token for BlueDrive as BlueID would issue it after sign-in (contract 5.3).</summary>
     public string AccessToken(Person p, DateTime? issuedAt = null, string? audience = null, string? tenant = null, string? sid = null)
     {
+        // The served tenant's directory lists everyone who can sign in (the fake directory is that tenant's).
+        if ((tenant ?? p.Tenant) == TenantA) Directory.EnsureUser(p);
         var now = issuedAt ?? DateTime.UtcNow;
         return Sign("at+jwt", new Dictionary<string, object>
         {
@@ -298,42 +300,9 @@ public sealed class FakeBlueId
     }
 }
 
-/// <summary>The API signing people in through the fake BlueID (Identity:Mode = blueid), on its own database.</summary>
+/// <summary>A second API on its own database (the BlueID tests that change tenant-wide state, kept apart from the main collection).</summary>
 public sealed class BlueIdApiFactory : ApiFactory
 {
-    public FakeBlueId BlueId { get; } = new();
-    public RecordedEvents Recorded { get; } = new();
-
-    protected override void ConfigureMore(Microsoft.AspNetCore.Hosting.IWebHostBuilder builder)
-    {
-        var keyFile = Path.Combine(StorageRoot, "bluedrive.key.pem");
-        Directory.CreateDirectory(StorageRoot);
-        File.WriteAllText(keyFile, BlueId.ClientKeyPem());
-        builder.UseSetting("Identity:Mode", "blueid");
-        builder.UseSetting("BlueId:Issuer", FakeBlueId.Issuer);
-        builder.UseSetting("BlueId:Resource", FakeBlueId.Resource);
-        builder.UseSetting("BlueId:ClientId", FakeBlueId.ClientId);
-        builder.UseSetting("BlueId:KeyFile", keyFile);
-        builder.UseSetting("BlueId:KeyId", FakeBlueId.ClientKeyId);
-        builder.UseSetting("BlueId:TenantId", FakeBlueId.TenantA);
-        // The directory sync runs when a test (or an event) asks, not on a timer.
-        builder.UseSetting("BlueId:DirectorySyncMinutes", "0");
-        builder.ConfigureServices(services =>
-        {
-            Microsoft.Extensions.DependencyInjection.ServiceCollectionServiceExtensions.AddSingleton(services, new BlueDrive.Api.Infrastructure.BlueIdBackchannel(BlueId.Handler));
-            // A second event handler that records what the package hands to handlers (BlueIdPackageContractTests).
-            Microsoft.Extensions.DependencyInjection.ServiceCollectionServiceExtensions.AddSingleton(services, Recorded);
-            Microsoft.Extensions.DependencyInjection.ServiceCollectionServiceExtensions.AddScoped<BlueID.AspNetCore.IBlueIdEventHandler, RecordingEventHandler>(services);
-        });
-    }
-
-    /// <summary>A client calling the API with a BlueID access token (desktop, mobile).</summary>
-    public HttpClient BearerClient(FakeBlueId.Person who, string? token = null)
-    {
-        var c = CreateClient();
-        c.DefaultRequestHeaders.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", token ?? BlueId.AccessToken(who));
-        return c;
-    }
 }
 
 [Xunit.CollectionDefinition(Name)]

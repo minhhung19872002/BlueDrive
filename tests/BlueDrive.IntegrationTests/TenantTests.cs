@@ -94,11 +94,14 @@ public class TenantTests(ApiFactory factory)
         }
         static MemoryStream Text(string s) => new(System.Text.Encoding.UTF8.GetBytes(s));
 
-        // The default tenant (built-in sign-in): no prefix, as before; the blob key is wrapped by the tenant's key.
+        // The served tenant: its own prefix; the blob key is wrapped by the tenant's key. (The default tenant of the built-in sign-in keeps
+        // the empty prefix: TenantStore.PrefixOf.)
+        var served = Guid.Parse(FakeBlueId.TenantA);
         var mine = sp.GetRequiredService<IFileContentService>();
         var a = await mine.SaveAsync(Text("của tổ chức mặc định"), "files");
-        a.StorageKey.Should().StartWith("files/");
-        a.WrappedKey.Should().StartWith($"t1:{Tenancy.DefaultTenantId:N}:");
+        a.StorageKey.Should().StartWith($"t/{served:N}/files/");
+        a.WrappedKey.Should().StartWith($"t1:{served:N}:");
+        BlueDrive.Infrastructure.MultiTenancy.TenantStore.PrefixOf(Tenancy.DefaultTenantId).Should().BeEmpty("files stored before tenants stay where they are");
 
         // Another tenant: its own prefix and key.
         var other = Guid.NewGuid();
@@ -148,7 +151,7 @@ public class TenantTests(ApiFactory factory)
         // Sent first: if it leaked, it would arrive before the second one (one channel, in order).
         await using (var other = new AppDbContext(options, new FixedTenant(Guid.NewGuid())))
             await new BlueDrive.Infrastructure.Realtime.DbNotificationPublisher(other, data, TimeProvider.System).BroadcastToGroupAsync(all, "announcement", new { from = "other" });
-        await using (var mine = new AppDbContext(options))
+        await using (var mine = new AppDbContext(options, new FixedTenant(Guid.Parse(FakeBlueId.TenantA))))
             await new BlueDrive.Infrastructure.Realtime.DbNotificationPublisher(mine, data, TimeProvider.System).BroadcastToGroupAsync(all, "announcement", new { from = "mine" });
 
         for (var i = 0; i < 100 && !got.Contains("mine"); i++) await Task.Delay(100);
@@ -171,9 +174,9 @@ public class TenantTests(ApiFactory factory)
         {
             using var connection = storage.GetConnection();
             connection.GetJobParameter(id, BlueDrive.Infrastructure.Jobs.TenantJobClient.Parameter).Should().Contain(other.ToString());
-            // The DI client of a request carries the request's tenant (the default one here).
+            // The DI client carries the scope's tenant (here the served BlueID tenant: no person, the configured one).
             var mine = sp.GetRequiredService<Hangfire.IBackgroundJobClient>().Create(job, new Hangfire.States.ScheduledState(TimeSpan.FromDays(365)));
-            connection.GetJobParameter(mine, BlueDrive.Infrastructure.Jobs.TenantJobClient.Parameter).Should().Contain(Tenancy.DefaultTenantId.ToString());
+            connection.GetJobParameter(mine, BlueDrive.Infrastructure.Jobs.TenantJobClient.Parameter).Should().Contain(FakeBlueId.TenantA);
             Hangfire.BackgroundJobClientExtensions.Delete(new Hangfire.BackgroundJobClient(storage), mine);
 
             // The Worker side: the job's scope has the job's tenant.
@@ -331,20 +334,6 @@ public class TenantTests(ApiFactory factory)
             cleanup.Parameters.AddWithValue("since", since);
             await cleanup.ExecuteNonQueryAsync();
         }
-    }
-
-    /// <summary>Step B8e, built-in sign-in: the administrator of the one (default) tenant operates the platform.</summary>
-    [Fact]
-    public async Task With_the_built_in_sign_in_the_administrator_operates_the_platform()
-    {
-        var admin = await factory.AdminClientAsync();
-        (await (await admin.GetAsync("/api/v1/platform")).ReadJsonAsync()).GetProperty("operator").GetBoolean().Should().BeTrue();
-        var rows = (await (await admin.GetAsync("/api/v1/platform/tenants")).ReadJsonAsync()).EnumerateArray().ToList();
-        rows.Should().Contain(r => r.GetProperty("id").GetGuid() == Tenancy.DefaultTenantId && r.GetProperty("isPlatform").GetBoolean());
-        var settings = (await (await admin.GetAsync("/api/v1/settings")).ReadJsonAsync()).EnumerateArray().ToList();
-        var backup = settings.Single(x => x.GetProperty("key").GetString() == Application.Settings.SettingKeys.BackupRetentionCount);
-        backup.GetProperty("platform").GetBoolean().Should().BeTrue();
-        backup.GetProperty("editable").GetBoolean().Should().BeTrue();
     }
 
     private sealed class NoTenant : ITenantContext

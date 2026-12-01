@@ -20,17 +20,11 @@ public sealed class SyncAgentTests(ApiFactory factory) : IDisposable
         catch (IOException) { }
     }
 
+    /// <summary>The desktop app signed in through BlueID and enrolled (step B9: the only sign-in).</summary>
     private async Task<MemoryTokenStore> SignInAsync(HttpClient user)
     {
-        var auth = new DesktopAuthenticator(factory.Server.BaseAddress, factory.Server.CreateHandler());
-        var pkce = DesktopAuthenticator.PkcePair.Create();
-        var authorize = await (await user.PostAsJsonAsync("/api/v1/connect/authorize", new
-        {
-            clientId = DesktopAuthenticator.ClientId, redirectUri = Redirect, codeChallenge = pkce.Challenge, codeChallengeMethod = "S256", state = "s", deviceName = "PC-AGENT",
-        })).ReadJsonAsync();
-        var code = System.Web.HttpUtility.ParseQueryString(new Uri(authorize.GetProperty("redirectUrl").GetString()!).Query)["code"]!;
         var store = new MemoryTokenStore();
-        store.Save(await auth.ExchangeCodeAsync(code, pkce.Verifier, Redirect, new DeviceInfo("PC-AGENT", "Windows 11", "1.0.0", Guid.NewGuid().ToString())));
+        store.Save(await DesktopSessions.EnrollAsync(factory, user, "PC-AGENT"));
         return store;
     }
 

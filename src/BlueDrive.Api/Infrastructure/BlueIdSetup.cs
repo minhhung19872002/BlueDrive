@@ -308,14 +308,18 @@ public static class BlueIdSetup
             return false;
         }
         var cache = ctx.RequestServices.GetRequiredService<Microsoft.Extensions.Caching.Memory.IMemoryCache>();
-        var owner = await cache.GetOrCreateAsync(("bd-device", deviceId), async e =>
+        var state = await cache.GetOrCreateAsync(("bd-device", deviceId), async e =>
         {
             e.AbsoluteExpirationRelativeToNow = TimeSpan.FromSeconds(10);
             var db = ctx.RequestServices.GetRequiredService<IAppDbContext>();
             return await Microsoft.EntityFrameworkCore.EntityFrameworkQueryableExtensions.FirstOrDefaultAsync(
-                db.Devices.Where(d => d.Id == deviceId && d.Status == Domain.Enums.DeviceStatus.Active).Select(d => (Guid?)d.UserId), ctx.RequestAborted);
+                db.Devices.Where(d => d.Id == deviceId).Select(d => new DeviceState(d.UserId, d.Status)), ctx.RequestAborted);
         });
-        if (owner != sub)
+        // A device with a remote wipe pending still reads its signed command and reports it done — nothing else (found in step B9a).
+        var wipeCall = ctx.Request.Path.StartsWithSegments("/api/v1/sync/devices/current");
+        var usable = state is { } d && d.UserId == sub
+            && (d.Status == Domain.Enums.DeviceStatus.Active || (d.Status == Domain.Enums.DeviceStatus.WipePending && wipeCall));
+        if (!usable)
         {
             ctx.Response.Headers["X-BlueDrive-Device-Status"] = "revoked";
             await Problem(ctx, 403, "Thiết bị này đã bị thu hồi quyền truy cập. Vui lòng đăng nhập lại.");
@@ -324,6 +328,8 @@ public static class BlueIdSetup
         ((ClaimsIdentity)user.Identity!).AddClaim(new Claim("did", deviceId.ToString()));
         return true;
     }
+
+    private sealed record DeviceState(Guid UserId, Domain.Enums.DeviceStatus Status);
 
     /// <summary>SignalR clients with a bearer token (desktop, mobile) put it in ?access_token= (WebSockets cannot send headers).</summary>
     public static void UseHubQueryToken(this IApplicationBuilder app) => app.Use((ctx, next) =>

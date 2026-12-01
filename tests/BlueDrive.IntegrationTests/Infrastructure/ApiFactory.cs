@@ -63,9 +63,44 @@ public class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         ConfigureMore(builder);
     }
 
-    /// <summary>Settings of a variant of the API (BlueIdApiFactory: sign-in through the fake BlueID).</summary>
+    /// <summary>The fake BlueID people sign in through (step B9a: BlueID is the only sign-in).</summary>
+    public FakeBlueId BlueId { get; } = new();
+
+    public RecordedEvents Recorded { get; } = new();
+
+    /// <summary>The administrator of the served tenant (Drive.Admin and Site.Admin at BlueID, both licences).</summary>
+    public FakeBlueId.Person Admin { get; } = FakeBlueId.Person.Member(["drive.standard", "site.standard"], ["Drive.Admin", "Site.Admin"]);
+
+    /// <summary>Sign-in through the fake BlueID (Identity:Mode = blueid), tenant A served and the platform's.</summary>
     protected virtual void ConfigureMore(IWebHostBuilder builder)
     {
+        var keyFile = Path.Combine(StorageRoot, "bluedrive.key.pem");
+        Directory.CreateDirectory(StorageRoot);
+        File.WriteAllText(keyFile, BlueId.ClientKeyPem());
+        builder.UseSetting("Identity:Mode", "blueid");
+        builder.UseSetting("BlueId:Issuer", FakeBlueId.Issuer);
+        builder.UseSetting("BlueId:Resource", FakeBlueId.Resource);
+        builder.UseSetting("BlueId:ClientId", FakeBlueId.ClientId);
+        builder.UseSetting("BlueId:KeyFile", keyFile);
+        builder.UseSetting("BlueId:KeyId", FakeBlueId.ClientKeyId);
+        builder.UseSetting("BlueId:TenantId", FakeBlueId.TenantA);
+        // The directory sync runs when a test (or an event) asks, not on a timer.
+        builder.UseSetting("BlueId:DirectorySyncMinutes", "0");
+        builder.ConfigureServices(services =>
+        {
+            services.AddSingleton(new BlueDrive.Api.Infrastructure.BlueIdBackchannel(BlueId.Handler));
+            // A second event handler that records what the package hands to handlers (BlueIdPackageContractTests).
+            services.AddSingleton(Recorded);
+            services.AddScoped<BlueID.AspNetCore.IBlueIdEventHandler, RecordingEventHandler>();
+        });
+    }
+
+    /// <summary>A client calling the API with a BlueID access token (a fresh one: no shared token runs out during a long run).</summary>
+    public HttpClient BearerClient(FakeBlueId.Person who, string? token = null)
+    {
+        var c = CreateClient();
+        c.DefaultRequestHeaders.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", token ?? BlueId.AccessToken(who));
+        return c;
     }
 
     /// <summary>

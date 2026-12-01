@@ -27,8 +27,7 @@ public class SpaceTests(ApiFactory factory)
         var file = (await StorageTests.UploadAsync(owner, ws, null, "anh-bia.png", StorageTests.Png)).GetProperty("fileId").GetGuid();
 
         // A user group as "Thành viên": its people work in the Space.
-        var group = (await (await admin.PostAsJsonAsync("/api/v1/user-groups", new { name = "Nhóm xem Space " + Guid.NewGuid().ToString("N")[..6], memberIds = new[] { inGroupId } })).ReadJsonAsync())
-            .GetProperty("id").GetGuid();
+        var group = await factory.CreateGroupAsync("Nhóm xem Space " + Guid.NewGuid().ToString("N")[..6], inGroupId);
         (await inGroup.GetAsync($"/api/v1/files/{file}")).StatusCode.Should().Be(HttpStatusCode.NotFound);
         (await inGroup.PostAsJsonAsync($"/api/v1/workspaces/{ws}/group-members", new { principals = new[] { new { kind = "group", id = group } }, role = "editor" }))
             .StatusCode.Should().Be(HttpStatusCode.Forbidden);

@@ -99,7 +99,7 @@ public class UnifiedSearchTests(ApiFactory factory)
         var keyword = $"phep{Guid.NewGuid():N}"[..12];
         (await user.PostAsJsonAsync("/api/v1/search/bookmarks", new { title = "X", url = "https://example.org", keywords = new[] { keyword } })).StatusCode.Should().Be(HttpStatusCode.Forbidden);
         (await admin.PostAsJsonAsync("/api/v1/search/bookmarks", new { title = "Quy định nghỉ phép", url = "https://example.org/leave", keywords = new[] { keyword } })).IsSuccessStatusCode.Should().BeTrue();
-        var group = (await (await admin.PostAsJsonAsync("/api/v1/user-groups", new { name = $"Nhóm {Guid.NewGuid():N}"[..14], memberIds = Array.Empty<Guid>() })).ReadJsonAsync()).GetProperty("id").GetGuid();
+        var group = await factory.CreateGroupAsync($"Nhóm {Guid.NewGuid():N}"[..14]);
         (await admin.PostAsJsonAsync("/api/v1/search/bookmarks", new { title = "Chỉ ban giám đốc", url = "https://example.org/board", keywords = new[] { keyword }, audiences = new[] { group } }))
             .IsSuccessStatusCode.Should().BeTrue();
         var found = await SearchAsync(user, new { q = keyword });

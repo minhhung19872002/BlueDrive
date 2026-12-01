@@ -28,17 +28,11 @@ public sealed class LanSyncTests(ApiFactory factory) : IDisposable
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
     }
 
+    /// <summary>The desktop app signed in through BlueID and enrolled (step B9: the only sign-in).</summary>
     private async Task<MemoryTokenStore> SignInAsync(HttpClient user, string device)
     {
-        var auth = new DesktopAuthenticator(factory.Server.BaseAddress, factory.Server.CreateHandler());
-        var pkce = DesktopAuthenticator.PkcePair.Create();
-        var authorize = await (await user.PostAsJsonAsync("/api/v1/connect/authorize", new
-        {
-            clientId = DesktopAuthenticator.ClientId, redirectUri = Redirect, codeChallenge = pkce.Challenge, codeChallengeMethod = "S256", state = "s", deviceName = device,
-        })).ReadJsonAsync();
-        var code = System.Web.HttpUtility.ParseQueryString(new Uri(authorize.GetProperty("redirectUrl").GetString()!).Query)["code"]!;
         var store = new MemoryTokenStore();
-        store.Save(await auth.ExchangeCodeAsync(code, pkce.Verifier, Redirect, new DeviceInfo(device, "Windows 11", "1.0.0", Guid.NewGuid().ToString())));
+        store.Save(await DesktopSessions.EnrollAsync(factory, user, device));
         return store;
     }
 

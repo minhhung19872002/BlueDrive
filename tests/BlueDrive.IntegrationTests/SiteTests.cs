@@ -31,9 +31,8 @@ public class SiteTests(ApiFactory factory)
     [Fact]
     public async Task Without_a_licence_BlueSite_is_invisible()
     {
-        var admin = await factory.AdminClientAsync();
-        (await admin.PutAsJsonAsync("/api/v1/settings", new Dictionary<string, object> { ["bluesite.enabled"] = false })).IsSuccessStatusCode.Should().BeTrue();
-        var (user, _, _) = await factory.CreateUserClientAsync("bien_tap");
+        // The BlueSite licence is BlueID's "site.standard" (step B1): a person with BlueDrive only.
+        var user = factory.BearerClient(FakeBlueId.Person.Member(["drive.standard"]));
         (await (await user.GetAsync("/api/v1/me/entitlements")).ReadJsonAsync()).GetProperty("sites").GetBoolean().Should().BeFalse();
         // Every BlueSite endpoint answers 404 (the product does not show it exists), even where a permission would answer 403.
         (await user.GetAsync("/api/v1/sites")).StatusCode.Should().Be(HttpStatusCode.NotFound);
@@ -43,15 +42,10 @@ public class SiteTests(ApiFactory factory)
         // BlueDrive itself is unchanged.
         (await user.GetAsync("/api/v1/workspaces")).StatusCode.Should().Be(HttpStatusCode.OK);
 
-        // Licensed groups: someone outside them still does not see it.
-        var groupName = "BlueSite " + Guid.NewGuid().ToString("N")[..6];
-        await (await admin.PostAsJsonAsync("/api/v1/user-groups", new { name = groupName, description = "" })).ReadJsonAsync();
-        await EnableSitesAsync(factory, licensedGroups: [groupName]);
-        (await user.GetAsync("/api/v1/sites")).StatusCode.Should().Be(HttpStatusCode.NotFound);
-        (await (await user.GetAsync("/api/v1/me/entitlements")).ReadJsonAsync()).GetProperty("sites").GetBoolean().Should().BeFalse();
-        await EnableSitesAsync(factory);
-        (await user.GetAsync("/api/v1/sites")).StatusCode.Should().Be(HttpStatusCode.OK);
-        (await (await user.GetAsync("/api/v1/me/entitlements")).ReadJsonAsync()).GetProperty("canCreateSites").GetBoolean().Should().BeTrue();
+        // With the licence (BlueID "site.standard"), BlueSite is there.
+        var licensed = factory.BearerClient(FakeBlueId.Person.Member(["drive.standard", "site.standard"]));
+        (await licensed.GetAsync("/api/v1/sites")).StatusCode.Should().Be(HttpStatusCode.OK);
+        (await (await licensed.GetAsync("/api/v1/me/entitlements")).ReadJsonAsync()).GetProperty("canCreateSites").GetBoolean().Should().BeTrue();
     }
 
     [Fact]
@@ -222,8 +216,7 @@ public class SiteTests(ApiFactory factory)
 
         // Navigation: 3 levels max, safe links only, audiences filtered on the server.
         var navGroup = "Nav " + Guid.NewGuid().ToString("N")[..6];
-        var group = await (await admin.PostAsJsonAsync("/api/v1/user-groups", new { name = navGroup, description = "" })).ReadJsonAsync();
-        var groupId = group.GetProperty("id").GetGuid();
+        var groupId = await factory.CreateGroupAsync(navGroup);
         object Link(string title, object[]? children = null, Guid[]? audiences = null) => new { title, url = "/sites/x", targetKind = "url", openInNewTab = false, audiences, children };
         (await owner.PutAsJsonAsync($"/api/v1/sites/{id}/navigation", new { area = "site", nodes = new[] { Link("A", [Link("B", [Link("C", [Link("D")])])]) } }))
             .StatusCode.Should().Be(HttpStatusCode.BadRequest, "4 levels");
@@ -236,7 +229,7 @@ public class SiteTests(ApiFactory factory)
         var seen = (await (await reader.GetAsync($"/api/v1/sites/{id}")).ReadJsonAsync()).GetProperty("navigation").EnumerateArray().Select(n => n.GetProperty("title").GetString());
         seen.Should().Equal("Mọi người");
         (await (await owner.GetAsync($"/api/v1/sites/{id}/navigation?area=site")).ReadJsonAsync()).EnumerateArray().Should().HaveCount(2, "the editor sees every link");
-        (await admin.PutAsJsonAsync($"/api/v1/user-groups/{groupId}", new { name = navGroup, description = "", memberIds = new[] { readerId } })).IsSuccessStatusCode.Should().BeTrue();
+        await factory.AddToGroupAsync(groupId, readerId);
         (await (await reader.GetAsync($"/api/v1/sites/{id}")).ReadJsonAsync()).GetProperty("navigation").EnumerateArray().Should().HaveCount(2);
 
         // Follow → in "followed"; a visit → in "frequent".

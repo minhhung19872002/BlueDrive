@@ -111,11 +111,11 @@ public class SearchTests(ApiFactory factory)
     [Fact]
     public async Task Filters_by_type_catalog_unit_date_and_saved_searches()
     {
-        var admin = await factory.AdminClientAsync();
-        var orgTree = await (await admin.GetAsync("/api/v1/organizations/tree")).ReadJsonAsync();
-        var dept = orgTree[0].GetProperty("children")[1].GetProperty("id").GetGuid();
+        // Units are BlueID's (step B3): the uploader's unit is set in the directory.
+        var dept = await factory.CreateUnitAsync("Phòng tìm kiếm " + Guid.NewGuid().ToString("N")[..6]);
+        var otherUnit = await factory.CreateUnitAsync("Phòng khác " + Guid.NewGuid().ToString("N")[..6]);
         var (c, userId, _) = await factory.CreateUserClientAsync("bien_tap");
-        await (await admin.PostAsJsonAsync("/api/v1/users/bulk-assign", new { userIds = new[] { userId }, organizationId = dept })).ReadJsonAsync();
+        await factory.MoveToUnitAsync(userId, dept);
         var ws = await StorageTests.PersonalWorkspaceAsync(c);
         var marker = "Fx" + Random.Shared.Next(100000, 999999);
         var img = (await StorageTests.UploadAsync(c, ws, null, $"anh {marker}.png", StorageTests.Png)).GetProperty("fileId").GetGuid();
@@ -129,7 +129,7 @@ public class SearchTests(ApiFactory factory)
         (await Search(c, new { q = marker, mediaTypes = new[] { "image" } })).GetProperty("items").EnumerateArray().Select(i => i.GetProperty("item").GetProperty("id").GetGuid()).Should().Equal(img);
         (await Search(c, new { q = marker, catalogItemIds = new[] { topic } })).GetProperty("total").GetInt32().Should().Be(1);
         (await Search(c, new { q = marker, organizationId = dept })).GetProperty("total").GetInt32().Should().Be(2, "#51 filter by uploading unit");
-        (await Search(c, new { q = marker, organizationId = orgTree[0].GetProperty("children")[0].GetProperty("id").GetGuid() })).GetProperty("total").GetInt32().Should().Be(0);
+        (await Search(c, new { q = marker, organizationId = otherUnit })).GetProperty("total").GetInt32().Should().Be(0);
         // Dates are Vietnam dates (UTC+7): "tomorrow" in UTC is still today in Vietnam from 17:00 UTC.
         var today = DateTime.UtcNow.AddHours(7).Date;
         (await Search(c, new { q = marker, from = today.AddDays(1).ToString("yyyy-MM-dd") })).GetProperty("total").GetInt32().Should().Be(0);

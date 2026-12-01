@@ -106,8 +106,8 @@ public class NewsTests(ApiFactory factory)
         var before = mail.Sent.Count;
         var sent = await (await owner.PostAsJsonAsync("/api/v1/news-digests", input)).ReadJsonAsync();
         sent.GetProperty("sent").GetInt32().Should().Be(1);
-        mail.Sent.Skip(before).Should().ContainSingle(m => m.To == $"{readerName}@example.gov.vn");
-        mail.Sent.Skip(before).Should().NotContain(m => m.To == $"{outsiderName}@example.gov.vn");
+        mail.Sent.Skip(before).Should().ContainSingle(m => m.To == readerName, "a BlueID person's mail is their user name");
+        mail.Sent.Skip(before).Should().NotContain(m => m.To == outsiderName);
     }
 
     [Fact]

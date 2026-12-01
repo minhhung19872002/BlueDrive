@@ -85,8 +85,7 @@ public class HubTests(ApiFactory factory)
         var portal = await SiteTests.CreateSiteAsync(admin, "Cổng nội bộ", type: "communication", privacy: "public");
         var portalId = portal.GetProperty("id").GetGuid();
         (await admin.PutAsJsonAsync($"/api/v1/sites/{portalId}/home-site", new { on = true })).StatusCode.Should().Be(HttpStatusCode.NoContent);
-        var group = (await (await admin.PostAsJsonAsync("/api/v1/user-groups", new { name = $"Ban giám đốc {Guid.NewGuid():N}", description = (string?)null, memberIds = Array.Empty<Guid>() }))
-            .ReadJsonAsync()).GetProperty("id").GetGuid();
+        var group = await factory.CreateGroupAsync($"Ban giám đốc {Guid.NewGuid():N}");
         (await admin.PutAsJsonAsync("/api/v1/global-navigation", new { nodes = new[] { Nav("Nhân sự", "https://example.org/hr"), Nav("Bảng lương", "https://example.org/pay", [group]) } }))
             .IsSuccessStatusCode.Should().BeTrue();
         (await user.PutAsJsonAsync("/api/v1/global-navigation", new { nodes = Array.Empty<object>() })).StatusCode.Should().Be(HttpStatusCode.Forbidden);

@@ -123,9 +123,6 @@ public class OperationsTests(ApiFactory factory)
             System.Linq.Queryable.Distinct(System.Linq.Queryable.Select(db.Files, f => f.MediaType)));
         kinds.Should().Contain([Domain.Enums.MediaType.Image, Domain.Enums.MediaType.Video, Domain.Enums.MediaType.Audio, Domain.Enums.MediaType.Document,
             Domain.Enums.MediaType.Spreadsheet, Domain.Enums.MediaType.Presentation, Domain.Enums.MediaType.Pdf]);
-
-        var anon = factory.CreateClient();
-        var login = await (await anon.PostAsJsonAsync("/api/v1/auth/login", new { username = "canbo1", password = "Demo@12345" })).ReadJsonAsync();
-        login.GetProperty("user").GetProperty("mustChangePassword").GetBoolean().Should().BeTrue();
+        // Signing in as a sample person is BlueID's since step B9 (sample people and tenants: step B9d).
     }
 }
