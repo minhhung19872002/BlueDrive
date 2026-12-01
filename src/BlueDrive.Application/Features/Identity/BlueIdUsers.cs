@@ -34,7 +34,7 @@ public sealed record DirectoryPerson(Guid Sub, string? Upn, string? Name, string
 /// </list>
 /// </summary>
 public sealed class BlueIdUsers(IAppDbContext db, ISettingsService settings, ISensitiveDataProtector pii, IPermissionService perms, IMemoryCache cache,
-    IUserNotifier notifier)
+    IUserNotifier notifier, TimeProvider clock)
 {
     public async Task SyncAsync(BlueIdIdentity who, CancellationToken ct)
     {
@@ -62,6 +62,9 @@ public sealed class BlueIdUsers(IAppDbContext db, ISettingsService settings, ISe
         }
         user.IsGuest = who.Guest;
         user.FromBlueId = true;
+        // Last seen with a BlueID token (the "active people" of the administrators' dashboard): written at most every 5 minutes.
+        var now = clock.GetUtcNow().UtcDateTime;
+        if (user.LastLoginAt is not { } seen || seen < now.AddMinutes(-5)) user.LastLoginAt = now;
         // A BlueID event changed licences or roles after this token was issued: the token tells an older story for those.
         if (!isNew && user.BlueIdChangedAt is { } changed && (who.IssuedAt is not { } iat || iat.UtcDateTime <= changed))
         {

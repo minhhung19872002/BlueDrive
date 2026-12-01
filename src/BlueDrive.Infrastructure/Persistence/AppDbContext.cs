@@ -31,7 +31,6 @@ public partial class AppDbContext : DbContext, IAppDbContext, IDataProtectionKey
     public DbSet<BlueIdSubjectSeq> BlueIdSubjectSeqs => Set<BlueIdSubjectSeq>();
     public DbSet<BlueIdDeltaToken> BlueIdDeltaTokens => Set<BlueIdDeltaToken>();
     public DbSet<Tenant> Tenants => Set<Tenant>();
-    public DbSet<PasswordHistory> PasswordHistories => Set<PasswordHistory>();
     public DbSet<UserGroup> UserGroups => Set<UserGroup>();
     public DbSet<UserGroupMember> UserGroupMembers => Set<UserGroupMember>();
     public DbSet<Role> Roles => Set<Role>();
@@ -39,9 +38,6 @@ public partial class AppDbContext : DbContext, IAppDbContext, IDataProtectionKey
     public DbSet<GroupRole> GroupRoles => Set<GroupRole>();
     public DbSet<Permission> Permissions => Set<Permission>();
     public DbSet<RolePermission> RolePermissions => Set<RolePermission>();
-    public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
-    public DbSet<UserSession> UserSessions => Set<UserSession>();
-    public DbSet<PasswordResetToken> PasswordResetTokens => Set<PasswordResetToken>();
     public DbSet<Catalog> Catalogs => Set<Catalog>();
     public DbSet<CatalogItem> CatalogItems => Set<CatalogItem>();
     public DbSet<Workspace> Workspaces => Set<Workspace>();
@@ -56,7 +52,6 @@ public partial class AppDbContext : DbContext, IAppDbContext, IDataProtectionKey
     public DbSet<Share> Shares => Set<Share>();
     public DbSet<ShareLink> ShareLinks => Set<ShareLink>();
     public DbSet<ShareLinkMember> ShareLinkMembers => Set<ShareLinkMember>();
-    public DbSet<Guest> Guests => Set<Guest>();
     public DbSet<Shortcut> Shortcuts => Set<Shortcut>();
     public DbSet<LibrarySettings> LibrarySettings => Set<LibrarySettings>();
     public DbSet<SensitivityLabel> SensitivityLabels => Set<SensitivityLabel>();
@@ -71,7 +66,6 @@ public partial class AppDbContext : DbContext, IAppDbContext, IDataProtectionKey
     public DbSet<LibraryTemplate> LibraryTemplates => Set<LibraryTemplate>();
     public DbSet<OwnershipTransfer> OwnershipTransfers => Set<OwnershipTransfer>();
     public DbSet<WorkspaceGroupMember> WorkspaceGroupMembers => Set<WorkspaceGroupMember>();
-    public DbSet<GuestOtp> GuestOtps => Set<GuestOtp>();
     public DbSet<FileText> FileTexts => Set<FileText>();
     public DbSet<Space> Spaces => Set<Space>();
     public DbSet<PersonalDrive> PersonalDrives => Set<PersonalDrive>();
@@ -106,7 +100,6 @@ public partial class AppDbContext : DbContext, IAppDbContext, IDataProtectionKey
     public DbSet<SystemLog> SystemLogs => Set<SystemLog>();
     public DbSet<ChangeJournalEntry> ChangeJournal => Set<ChangeJournalEntry>();
     public DbSet<SyncDevice> Devices => Set<SyncDevice>();
-    public DbSet<OAuthAuthorizationCode> OAuthAuthorizationCodes => Set<OAuthAuthorizationCode>();
     public DbSet<DataProtectionKey> DataProtectionKeys => Set<DataProtectionKey>();
 
     Task<int> IAppDbContext.SaveChangesAsync(CancellationToken ct) => SaveChangesAsync(ct);
@@ -158,7 +151,6 @@ public partial class AppDbContext : DbContext, IAppDbContext, IDataProtectionKey
                 : "lower(FullName || ' ' || coalesce(Position, '') || ' ' || Username)", stored: true);
             e.HasOne(x => x.Organization).WithMany().HasForeignKey(x => x.OrganizationId).OnDelete(DeleteBehavior.SetNull);
         });
-        b.Entity<PasswordHistory>().HasIndex(x => new { x.UserId, x.CreatedAt });
 
         b.Entity<UserGroup>().HasIndex(x => x.Name).IsUnique();
         b.Entity<UserGroupMember>(e =>
@@ -195,8 +187,6 @@ public partial class AppDbContext : DbContext, IAppDbContext, IDataProtectionKey
             e.HasOne<Permission>().WithMany().HasForeignKey(x => x.PermissionCode);
         });
 
-        b.Entity<RefreshToken>(e => { e.HasIndex(x => x.TokenHash).IsUnique(); e.HasIndex(x => x.SessionId); e.HasIndex(x => x.UserId); });
-        b.Entity<UserSession>(e => { e.HasIndex(x => new { x.UserId, x.RevokedAt }); e.HasOne(x => x.User).WithMany().HasForeignKey(x => x.UserId); });
         b.Entity<ChangeJournalEntry>(e =>
         {
             e.ToTable("change_journal");
@@ -219,14 +209,6 @@ public partial class AppDbContext : DbContext, IAppDbContext, IDataProtectionKey
             e.Property(x => x.MachineIdHash).HasMaxLength(64);
             e.Property(x => x.LastIp).HasMaxLength(64);
         });
-        b.Entity<OAuthAuthorizationCode>(e =>
-        {
-            e.ToTable("oauth_authorization_codes");
-            e.HasIndex(x => x.CodeHash).IsUnique();
-            e.Property(x => x.RedirectUri).HasMaxLength(300);
-            e.Property(x => x.CodeChallenge).HasMaxLength(128);
-        });
-        b.Entity<PasswordResetToken>().HasIndex(x => x.TokenHash).IsUnique();
 
         b.Entity<Catalog>().HasIndex(x => x.Code).IsUnique();
         b.Entity<CatalogItem>(e =>
@@ -305,7 +287,6 @@ public partial class AppDbContext : DbContext, IAppDbContext, IDataProtectionKey
         });
         b.Entity<ShareLink>(e => { e.HasIndex(x => x.TokenHash).IsUnique(); e.Property(x => x.TokenHash).HasMaxLength(64); e.HasIndex(x => new { x.ResourceType, x.ResourceId }); });
         b.Entity<ShareLinkMember>(e => { e.HasKey(x => new { x.LinkId, x.UserId }); e.HasIndex(x => x.UserId); });
-        b.Entity<Guest>(e => { e.HasKey(x => x.UserId); e.HasIndex(x => x.ExpiresAt); });
         b.Entity<LibrarySettings>(e =>
         {
             e.ToTable("library_settings");
@@ -388,7 +369,6 @@ public partial class AppDbContext : DbContext, IAppDbContext, IDataProtectionKey
             e.Property(x => x.TargetType).HasMaxLength(16);
         });
         b.Entity<WorkspaceGroupMember>(e => { e.HasKey(x => new { x.WorkspaceId, x.PrincipalId }); e.HasIndex(x => x.PrincipalId); });
-        b.Entity<GuestOtp>(e => { e.HasIndex(x => new { x.UserId, x.CreatedAt }); e.Property(x => x.CodeHash).HasMaxLength(64); });
         ConfigureAccessModel(b);
         ConfigureSites(b);
         ConfigurePages(b);

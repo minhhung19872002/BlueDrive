@@ -32,14 +32,10 @@ public sealed record BulkRevokeAnyoneLinksCommand(Guid? WorkspaceId) : IRequest<
 /// <summary>Take away every permission given to one user or guest (their own content stays theirs).</summary>
 public sealed record BulkRemovePrincipalCommand(Guid UserId) : IRequest<BulkResultDto>;
 
-/// <summary>Delete the guests that have not signed in for N days.</summary>
-public sealed record BulkDeleteInactiveGuestsCommand(int Days) : IRequest<BulkResultDto>;
-
 public sealed class AccessReportHandlers(IAppDbContext db, ICurrentUser me, IPermissionService perms, IItemPermissionService engine, TimeProvider clock,
     ITableExporter exporter, LinkModel links, AclEditor acl, ISender mediator, IAuditLogger audit)
     : IRequestHandler<RunAccessReportQuery, AccessReportDto>, IRequestHandler<ExportAccessReportQuery, ExportedFile>,
-      IRequestHandler<BulkRevokeAnyoneLinksCommand, BulkResultDto>, IRequestHandler<BulkRemovePrincipalCommand, BulkResultDto>,
-      IRequestHandler<BulkDeleteInactiveGuestsCommand, BulkResultDto>
+      IRequestHandler<BulkRevokeAnyoneLinksCommand, BulkResultDto>, IRequestHandler<BulkRemovePrincipalCommand, BulkResultDto>
 {
     private const int Max = 5000;
 
@@ -261,20 +257,6 @@ public sealed class AccessReportHandlers(IAppDbContext db, ICurrentUser me, IPer
         var memberships = await db.ShareLinkMembers.Where(m => m.UserId == user.Id).ExecuteDeleteAsync(ct);
         await audit.LogAsync(new AuditEntry(AuditAction.PermissionRevoked, ResourceName: $"Gỡ toàn bộ quyền của {user.Username}", Detail: new { bulk = true, user = user.Id, entries = count, memberships }), ct);
         return new BulkResultDto(count, $"Đã gỡ {count} quyền được cấp cho {user.FullName}.");
-    }
-
-    public async Task<BulkResultDto> Handle(BulkDeleteInactiveGuestsCommand cmd, CancellationToken ct)
-    {
-        await ScopeAsync(null, Perm.AccessReportAdmin, ct);
-        if (cmd.Days is < 1 or > 3650) throw new AppException("Số ngày không hoạt động từ 1 đến 3650.");
-        var cutoff = clock.GetUtcNow().UtcDateTime.AddDays(-cmd.Days);
-        var ids = await (from g in db.Guests
-                         join u in db.Users on g.UserId equals u.Id
-                         where (u.LastLoginAt ?? g.InvitedAt) < cutoff && u.IsActive
-                         select g.UserId).ToListAsync(ct);
-        foreach (var id in ids) await mediator.Send(new DeleteGuestCommand(id), ct);
-        await audit.LogAsync(new AuditEntry(AuditAction.Delete, ResourceName: "Xóa khách không hoạt động", Detail: new { bulk = true, days = cmd.Days, guests = ids.Count }), ct);
-        return new BulkResultDto(ids.Count, $"Đã xóa {ids.Count} khách không đăng nhập trong {cmd.Days} ngày.");
     }
 }
 

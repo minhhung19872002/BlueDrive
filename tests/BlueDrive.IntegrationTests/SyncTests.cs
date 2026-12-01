@@ -20,31 +20,7 @@ namespace BlueDrive.IntegrationTests;
 [Collection(ApiCollection.Name)]
 public class SyncTests(ApiFactory factory)
 {
-    private const string Redirect = "http://127.0.0.1:53682/callback";
-
     private sealed record DeviceSession(HttpClient Client, Guid DeviceId, string RefreshToken, string Secret, string AccessToken);
-
-    private static (string Verifier, string Challenge) Pkce()
-    {
-        var verifier = SyncClients.Base64Url(RandomNumberGenerator.GetBytes(48));
-        return (verifier, SyncClients.S256(verifier));
-    }
-
-    private static async Task<string> AuthorizeAsync(HttpClient user, string challenge, string redirect = Redirect)
-    {
-        var res = await (await user.PostAsJsonAsync("/api/v1/connect/authorize", new
-        {
-            clientId = SyncClients.DesktopClientId, redirectUri = redirect, codeChallenge = challenge, codeChallengeMethod = "S256", state = "st-1", deviceName = "Máy thử",
-        })).ReadJsonAsync();
-        var url = new Uri(res.GetProperty("redirectUrl").GetString()!);
-        url.GetLeftPart(UriPartial.Path).Should().Be(redirect);
-        var query = System.Web.HttpUtility.ParseQueryString(url.Query);
-        query["state"].Should().Be("st-1");
-        return query["code"]!;
-    }
-
-    private async Task<HttpResponseMessage> TokenAsync(Dictionary<string, string> form) =>
-        await factory.CreateClient().PostAsync("/api/v1/connect/token", new FormUrlEncodedContent(form));
 
     /// <summary>The desktop app signed in through BlueID and enrolled (step B9: the only sign-in).</summary>
     private async Task<DeviceSession> DeviceAsync(HttpClient user, string machine = "")

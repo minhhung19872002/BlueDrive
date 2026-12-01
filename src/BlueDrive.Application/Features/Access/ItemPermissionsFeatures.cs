@@ -221,11 +221,11 @@ public sealed class GrantItemPermissionHandler(IAppDbContext db, ICurrentUser me
         var uid = me.RequireUserId();
         var (_, level) = await GrantRules.CheckAsync(db, engine, rbac, uid, cmd.ItemId, cmd.LevelId, ct);
         var node = await db.Securables.AsNoTracking().FirstAsync(s => s.Id == cmd.ItemId, ct);
-        // People by email: internal users, or guests from outside (the policy of every tier decides; new guests are invited).
+        // People by email: people of the tenant, or its BlueID guests (the policy of every tier decides; guests are invited at BlueID).
         var byEmail = new List<(Guid Id, bool IsGuest)>();
         foreach (var address in (cmd.Emails ?? []).Select(GuestService.Normalize).Distinct())
         {
-            var (id, isGuest, _) = await guests.ResolveAsync(address, cmd.ItemId, uid, ct);
+            var (id, isGuest) = await guests.ResolveAsync(address, cmd.ItemId, ct);
             byEmail.Add((id, isGuest));
         }
         var emailTargets = byEmail.Select(x => new PrincipalTarget(x.IsGuest ? PrincipalKind.Guest : PrincipalKind.User, x.Id)).ToList();

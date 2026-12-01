@@ -845,3 +845,33 @@ Không dùng gói trả phí/"Pro" nào của TipTap.
 - B9b-2 gỡ phần còn lại: handler/dịch vụ không còn đường gọi, thực thể và bảng (mật khẩu, phiên, refresh token, mã OAuth, khách/OTP, thẻ
   `bsa_`), khoá cài đặt đăng nhập, unit test của chúng.
 - Phép thử sửa: kiểm "sửa cục bộ bị chặn" nhận 404 hoặc 405; bỏ kiểm `/sessions` và giới hạn tần suất của các endpoint đăng nhập đã gỡ.
+
+## 47. B9b-2 — gỡ mã, bảng và cài đặt của đăng nhập cũ (2026-12-01)
+
+- **Gỡ mã**: đăng nhập/làm mới/đăng xuất/đổi-quên-đặt lại mật khẩu, chính sách mật khẩu, khoá theo IP (`LoginIpGuard`), phiên
+  (`SessionFeatures`, `SessionRevoker`, `ISessionValidator`), máy chủ OAuth cục bộ của desktop (`SyncAuth`), `IPasswordService`,
+  phát JWT (`ITokenService.IssueAsync`; `TokenService` chỉ còn băm/sinh/dẫn xuất thẻ — khoá dẫn xuất vẫn là `Jwt:Secret`, đổi khoá là
+  mất mọi liên kết chia sẻ), sửa người/nhóm/đơn vị, khoá/mở khoá, đặt lại mật khẩu, gán hàng loạt, nhập Excel.
+- **Migration `RemoveLocalSignIn`**: xoá bảng `user_sessions`, `refresh_tokens`, `password_histories`, `password_reset_tokens`,
+  `oauth_authorization_codes`, `guests`, `guest_otps`; cột `users.password_hash|password_changed_at|lockout_end|failed_login_count|
+  must_change_password|security_stamp|is_locked` (khoá tài khoản = vô hiệu ở BlueID → `is_active = false`); giá trị của các khoá cài
+  đặt đã bỏ (`password.*`, `lockout.*`, `login.ip_*`, `sync.device_refresh_days`, `guest.inactive_days`). `session.idle_timeout_minutes`
+  giữ (web tự đăng xuất khi không dùng).
+- **Khách bên ngoài = khách mời BlueID** (`acct = guest`, hợp đồng 4.1): quản trị tenant mời ở BlueID; BlueDrive nhận qua đồng bộ danh bạ
+  (`users.is_guest`). Chia sẻ theo email chỉ tìm người hoặc khách **đã có** trong danh bạ; email lạ → 400 "chưa có trong danh bạ… mời làm
+  khách ở BlueID trước" (BlueDrive không tự tạo khách — API mời của BlueID là API quản trị, hợp đồng không cho sản phẩm gọi; nếu cần
+  "mời ngay khi chia sẻ" thì là yêu cầu mới cho BlueID). Chính sách "khách mới và khách đã có" giờ như "khách đã có". Danh sách khách
+  (`GET /admin/guests`) đọc từ người dùng `is_guest`; bỏ bật/tắt, xoá khách và "xoá khách không hoạt động" (BlueID rà soát/hết hạn).
+  Thư "đã chia sẻ với bạn" gửi khách liên kết thẳng tới mục, đăng nhập qua BlueID.
+- **Không còn tài khoản `admin` cục bộ** (`Seed:AdminPassword` bỏ): quản trị là người có vai trò ứng dụng `Drive.Admin`. Dữ liệu mẫu cũ
+  (`Seed:Demo`) tạm tạo người không có mật khẩu (không đăng nhập được) — B9d viết lại theo người BlueID.
+- **Thu hồi thiết bị / xoá từ xa**: không còn phiên để thu hồi; cổng thiết bị (`X-BlueDrive-Device`) từ chối thiết bị đã thu hồi/đã xoá.
+  **Nghỉ việc**: "vô hiệu hoá" chỉ trong BlueDrive, báo quản trị khoá ở BlueID để chặn đăng nhập (lần đăng nhập BlueID kế tiếp bật lại
+  người còn hiệu lực — tài khoản là của BlueID).
+- **"Người đang hoạt động"** của bảng điều khiển quản trị: người có thẻ BlueID được thấy trong 30 phút (`users.last_login_at`, ghi khi
+  đồng bộ người từ thẻ, tối đa 5 phút một lần) thay cho phiên cục bộ.
+- Còn lại: thẻ cá nhân `bsa_` (B9b-3, cùng trang quản lý trên web), mã quyền `session.*` trong danh mục chức năng, công cụ đo tải
+  (`tests/BlueDrive.Benchmarks`, `tests/load/seed`) đăng nhập bằng mật khẩu → chuyển sang BlueID ở B9d.
+- Phép thử sửa/bỏ: `LoginIpGuardTests` (tính năng gỡ); trợ giúp OAuth cục bộ chết trong `SyncTests`; `FoundationTests` chèn `users` bằng
+  SQL không còn cột mật khẩu; bỏ kiểm `delete-inactive-guests`; `TenantTests` đổi khoá cài đặt mẫu của tenant sang
+  `session.idle_timeout_minutes`; `ApiFactory` bỏ `Seed:AdminPassword`.

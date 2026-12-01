@@ -352,7 +352,6 @@ public class AdvancedAdminTests(ApiFactory factory)
         var removed = await (await admin.PostAsJsonAsync("/api/v1/admin/bulk/remove-user-permissions", new { userId = readerId })).ReadJsonAsync();
         removed.GetProperty("count").GetInt32().Should().BeGreaterThan(0);
         (await reader.GetAsync($"/api/v1/files/{file}")).IsSuccessStatusCode.Should().BeFalse();
-        (await admin.PostAsJsonAsync("/api/v1/admin/bulk/delete-inactive-guests", new { days = 0 })).StatusCode.Should().Be(HttpStatusCode.BadRequest);
     }
 
     [Fact]

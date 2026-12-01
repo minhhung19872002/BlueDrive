@@ -8,7 +8,6 @@ public sealed class SystemCurrentUser : ICurrentUser
 {
     public Guid? UserId { get; set; }
     public string? Username { get; set; } = "system";
-    public Guid? SessionId => null;
     public string? Ip => null;
     public string? UserAgent => "BlueDrive.Worker";
     public bool IsAuthenticated => UserId.HasValue;

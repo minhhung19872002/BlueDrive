@@ -19,7 +19,6 @@ public static class DependencyInjection
             cfg.AddOpenBehavior(typeof(AccessModelBehavior<,>));
         });
         services.AddValidatorsFromAssembly(asm, includeInternalTypes: true);
-        services.AddScoped<Features.Auth.SessionRevoker>();
         services.AddScoped<Features.Monitoring.IAlertService, Features.Monitoring.AlertService>();
         services.AddScoped<Security.LegacyResourceAuthorizationService>();
         services.AddScoped<Security.IResourceAuthorizationService, Security.ModelResourceAuthorizationService>();
@@ -53,7 +52,6 @@ public static class DependencyInjection
         services.AddScoped<Abstractions.IResourceAccessChecker, Security.ResourceAccessChecker>();
         services.AddScoped<Features.Storage.QuotaService>();
         services.AddSingleton<Features.Office.OfficeEditingTracker>();
-        services.AddSingleton<Features.Auth.LoginIpGuard>();
         services.AddScoped<Features.Storage.TrashPurger>();
         services.AddScoped<Features.Retention.RetentionService>();
         services.AddScoped<Features.Sync.SyncPolicyService>();

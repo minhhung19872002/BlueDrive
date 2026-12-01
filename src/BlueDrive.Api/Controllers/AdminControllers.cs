@@ -360,26 +360,12 @@ public class PermissionLevelAdminController : ApiControllerBase
     }
 }
 
-/// <summary>Quản trị khách bên ngoài.</summary>
+/// <summary>Khách bên ngoài của tenant (khách mời BlueID; mời, gia hạn, khoá, xoá ở BlueID).</summary>
 [Route("api/v1/admin/guests")]
 public class GuestsController : ApiControllerBase
 {
     [HttpGet, HasPermission(Perm.UserView)]
     public Task<IReadOnlyList<Application.Features.Access.GuestDto>> List([FromQuery] string? query) => Mediator.Send(new Application.Features.Access.ListGuestsQuery(query));
-
-    [HttpPost("{id:guid}/active"), HasPermission(Perm.UserEdit)]
-    public async Task<IActionResult> SetActive(Guid id, [FromQuery] bool value)
-    {
-        await Mediator.Send(new Application.Features.Access.SetGuestActiveCommand(id, value));
-        return NoContent();
-    }
-
-    [HttpDelete("{id:guid}"), HasPermission(Perm.UserDelete)]
-    public async Task<IActionResult> Delete(Guid id)
-    {
-        await Mediator.Send(new Application.Features.Access.DeleteGuestCommand(id));
-        return NoContent();
-    }
 }
 
 /// <summary>Gia hạn quyền / liên kết sắp hết hạn (kind = permission | link).</summary>
@@ -608,7 +594,4 @@ public class BulkPermissionsController : ApiControllerBase
 
     [HttpPost("remove-user-permissions")]
     public Task<Application.Features.Access.BulkResultDto> RemoveUser(Application.Features.Access.BulkRemovePrincipalCommand cmd) => Mediator.Send(cmd);
-
-    [HttpPost("delete-inactive-guests")]
-    public Task<Application.Features.Access.BulkResultDto> DeleteGuests(Application.Features.Access.BulkDeleteInactiveGuestsCommand cmd) => Mediator.Send(cmd);
 }

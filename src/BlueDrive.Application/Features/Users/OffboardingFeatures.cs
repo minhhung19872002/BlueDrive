@@ -44,7 +44,7 @@ public sealed record ChangeUserUnitCommand(Guid UserId, Guid? OrganizationId) : 
 public sealed record UnitChangeReportDto(string FromUnit, string ToUnit, IReadOnlyList<string> Lost, IReadOnlyList<string> Gained);
 
 public sealed class OffboardingHandlers(IAppDbContext db, ICurrentUser me, IPermissionService perms, IAuditLogger audit, TimeProvider clock, ISettingsService settings,
-    MoveItemsHandler mover, LinkModel links, SessionRevoker sessions, PermissionProjection projection, ITableExporter exporter, IItemPermissionService engine)
+    MoveItemsHandler mover, LinkModel links, PermissionProjection projection, ITableExporter exporter, IItemPermissionService engine)
     : IRequestHandler<GetOffboardingPreviewQuery, OffboardingPreviewDto>, IRequestHandler<OffboardUserCommand, OffboardingReportDto>,
       IRequestHandler<ListOffboardingsQuery, IReadOnlyList<OffboardingReportDto>>, IRequestHandler<ExportOffboardingQuery, ExportedFile>,
       IRequestHandler<ChangeUserUnitCommand, UnitChangeReportDto>
@@ -158,13 +158,12 @@ public sealed class OffboardingHandlers(IAppDbContext db, ICurrentUser me, IPerm
         lines.Add(new("Nhóm người dùng", groups.Count == 0 ? "Không thuộc nhóm nào." : $"Gỡ khỏi {groups.Count} nhóm: {string.Join(", ", groups)}."));
         lines.Add(new("Space", spaces.Count == 0 ? "Không là thành viên Space nào." : $"Gỡ khỏi {spaces.Count} Space: {string.Join(", ", spaces.Select(s => s.Name))}."));
 
-        // 4. Deactivated, signed out everywhere.
+        // 4. Deactivated in BlueDrive; the account itself (sign-in, sessions) is BlueID's — disabling it there signs the person out everywhere.
         if (cmd.Deactivate && user.IsActive)
         {
             user.IsActive = false;
             await db.SaveChangesAsync(ct);
-            await sessions.RevokeAllForUserAsync(user.Id, null, ct);
-            lines.Add(new("Tài khoản", "Đã vô hiệu hóa và đăng xuất khỏi mọi thiết bị."));
+            lines.Add(new("Tài khoản", "Đã vô hiệu hóa trong BlueDrive. Khoá tài khoản ở BlueID để chặn đăng nhập và đăng xuất khỏi mọi thiết bị."));
         }
         await projection.ProjectAsync(memberSpaces.Concat(spaces.Select(s => s.Id)).Append(target.Id).Concat(source is null ? [] : [source.Id]).Distinct().ToList(),
             [user.Id, recipient.Id], ct);

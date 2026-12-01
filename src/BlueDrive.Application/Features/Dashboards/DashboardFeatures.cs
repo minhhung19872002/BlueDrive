@@ -138,7 +138,7 @@ public sealed class GetAdminDashboardHandler(IAppDbContext db, ISender mediator,
                 uploads.Where(u => DateOnly.FromDateTime(u.CreatedAt.AddHours(7)) == d).Sum(u => u.SizeBytes))).ToList();
             var orgs = (await StorageStats.RowsAsync(db, "organization", null, null, ct)).Where(o => o.UsedBytes > 0).OrderByDescending(o => o.UsedBytes).Take(10).ToList();
             return new AdminDashboardDto(totals, DashboardBuckets.Slices(byType.Select(b => (b.Key, b.Bytes, b.Count))), daily, orgs,
-                await db.Alerts.CountAsync(a => !a.IsAcknowledged, ct), await db.UserSessions.CountAsync(s => s.RevokedAt == null && s.LastSeenAt > now.AddMinutes(-30), ct),
+                await db.Alerts.CountAsync(a => !a.IsAcknowledged, ct), await db.Users.CountAsync(u => u.IsActive && u.LastLoginAt > now.AddMinutes(-30), ct),
                 await db.Files.CountAsync(f => !f.IsDeleted && f.ApprovalStatus == ApprovalStatus.Pending, ct), now);
         }))!;
 }

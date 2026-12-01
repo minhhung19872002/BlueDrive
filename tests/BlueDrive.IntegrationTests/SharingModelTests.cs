@@ -447,6 +447,35 @@ public class SharingModelTests(ApiFactory factory)
         entries.Should().Contain(e => e.GetProperty("principalKind").GetString() == "guest");
         colleague.Dispose();
     }
+
+    /// <summary>
+    /// Sharing by email (step B9): the address finds a person or a BlueID guest of the tenant; BlueDrive invites nobody itself — an address
+    /// unknown to the directory is refused with the way forward (invite them as a guest at BlueID first).
+    /// </summary>
+    [Fact]
+    public async Task Sharing_by_email_finds_BlueID_guests_and_invites_nobody()
+    {
+        var (owner, _, _) = await factory.CreateUserClientAsync("bien_tap");
+        var guestPerson = FakeBlueId.Person.Member(["drive.standard"]) with { Guest = true };
+        (await factory.BearerClient(guestPerson).GetAsync("/api/v1/auth/me")).StatusCode.Should().Be(HttpStatusCode.OK);
+        var ws = await StorageTests.PersonalWorkspaceAsync(owner);
+        var file = (await StorageTests.UploadAsync(owner, ws, null, "theo-email.png", StorageTests.Png)).GetProperty("fileId").GetGuid();
+        var levels = (await (await owner.GetAsync("/api/v1/permission-levels")).ReadJsonAsync()).EnumerateArray().ToDictionary(l => l.GetProperty("code").GetString()!, l => l.GetProperty("id").GetGuid());
+
+        (await owner.PostAsJsonAsync($"/api/v1/items/{file}/permissions", new { targets = Array.Empty<object>(), emails = new[] { guestPerson.Upn.ToUpperInvariant() }, levelId = levels["viewer"], notify = false }))
+            .StatusCode.Should().Be(HttpStatusCode.OK);
+        (await factory.BearerClient(guestPerson).GetAsync($"/api/v1/files/{file}")).StatusCode.Should().Be(HttpStatusCode.OK);
+        var entries = (await (await owner.GetAsync($"/api/v1/items/{file}/permissions")).ReadJsonAsync()).GetProperty("entries").EnumerateArray().ToList();
+        entries.Should().Contain(e => e.GetProperty("principalId").GetGuid() == guestPerson.Sub && e.GetProperty("principalKind").GetString() == "guest");
+
+        var stranger = $"nguoi-la-{Guid.NewGuid():N}@ngoai.test";
+        var refused = await owner.PostAsJsonAsync($"/api/v1/items/{file}/permissions", new { targets = Array.Empty<object>(), emails = new[] { stranger }, levelId = levels["viewer"], notify = false });
+        refused.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await refused.Content.ReadAsStringAsync()).Should().Contain("BlueID");
+        using var scope = factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<BlueDrive.Infrastructure.Persistence.AppDbContext>();
+        (await db.Users.CountAsync(u => u.Username.Contains(stranger))).Should().Be(0, "no local guest is created any more");
+    }
     [Fact]
     public async Task Access_list_leaves_out_Space_groups_nobody_is_in()
     {

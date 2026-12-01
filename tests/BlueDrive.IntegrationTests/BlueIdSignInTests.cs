@@ -82,7 +82,7 @@ public class BlueIdSignInTests(BlueIdApiFactory factory)
     public async Task The_built_in_sign_in_is_gone()
     {
         using var c = factory.CreateClient();
-        (await c.PostAsJsonAsync("/api/v1/auth/login", new { username = "admin", password = ApiFactory.AdminPassword })).StatusCode.Should().Be(HttpStatusCode.NotFound);
+        (await c.PostAsJsonAsync("/api/v1/auth/login", new { username = "admin", password = "Admin@12345" })).StatusCode.Should().Be(HttpStatusCode.NotFound);
         (await c.PostAsJsonAsync("/api/v1/auth/forgot-password", new { email = "a@b.c" })).StatusCode.Should().Be(HttpStatusCode.NotFound);
         (await c.PostAsJsonAsync("/api/v1/auth/guest/code", new { email = "a@b.c" })).StatusCode.Should().Be(HttpStatusCode.NotFound);
         var who = FakeBlueId.Person.Member();

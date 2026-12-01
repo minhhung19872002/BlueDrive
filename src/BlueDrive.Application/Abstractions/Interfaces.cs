@@ -63,16 +63,12 @@ public interface IAppDbContext
     DbSet<ScopeGrant> ScopeGrants { get; }
     DbSet<AccessRequest> AccessRequests { get; }
     DbSet<User> Users { get; }
-    DbSet<PasswordHistory> PasswordHistories { get; }
     DbSet<UserGroup> UserGroups { get; }
     DbSet<UserGroupMember> UserGroupMembers { get; }
     DbSet<Role> Roles { get; }
     DbSet<UserRole> UserRoles { get; }
     DbSet<Permission> Permissions { get; }
     DbSet<RolePermission> RolePermissions { get; }
-    DbSet<RefreshToken> RefreshTokens { get; }
-    DbSet<UserSession> UserSessions { get; }
-    DbSet<PasswordResetToken> PasswordResetTokens { get; }
     DbSet<Catalog> Catalogs { get; }
     DbSet<CatalogItem> CatalogItems { get; }
     DbSet<Workspace> Workspaces { get; }
@@ -87,7 +83,6 @@ public interface IAppDbContext
     DbSet<Share> Shares { get; }
     DbSet<ShareLink> ShareLinks { get; }
     DbSet<ShareLinkMember> ShareLinkMembers { get; }
-    DbSet<Guest> Guests { get; }
     DbSet<Shortcut> Shortcuts { get; }
     DbSet<LibrarySettings> LibrarySettings { get; }
     DbSet<SensitivityLabel> SensitivityLabels { get; }
@@ -102,7 +97,6 @@ public interface IAppDbContext
     DbSet<LibraryTemplate> LibraryTemplates { get; }
     DbSet<OwnershipTransfer> OwnershipTransfers { get; }
     DbSet<WorkspaceGroupMember> WorkspaceGroupMembers { get; }
-    DbSet<GuestOtp> GuestOtps { get; }
     DbSet<Comment> Comments { get; }
     DbSet<Notification> Notifications { get; }
     DbSet<SavedSearch> SavedSearches { get; }
@@ -121,7 +115,6 @@ public interface IAppDbContext
     DbSet<SystemLog> SystemLogs { get; }
     DbSet<ChangeJournalEntry> ChangeJournal { get; }
     DbSet<SyncDevice> Devices { get; }
-    DbSet<OAuthAuthorizationCode> OAuthAuthorizationCodes { get; }
     DatabaseFacade Database { get; }
     Microsoft.EntityFrameworkCore.ChangeTracking.ChangeTracker ChangeTracker { get; }
     Task<int> SaveChangesAsync(CancellationToken ct = default);
@@ -138,7 +131,6 @@ public interface ICurrentUser
 {
     Guid? UserId { get; }
     string? Username { get; }
-    Guid? SessionId { get; }
     /// <summary>Desktop sync device of the session (claim "did"); null for web/mobile sessions and jobs.</summary>
     Guid? DeviceId => null;
     string? Ip { get; }

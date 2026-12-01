@@ -52,10 +52,8 @@ public static class DependencyInjection
 
         services.AddScoped<IAuditLogger, AuditLogger>();
         services.AddScoped<ISettingsService, SettingsService>();
-        services.AddScoped<IPasswordService, PasswordService>();
         services.AddScoped<ITokenService, TokenService>();
         services.AddScoped<IPermissionService, PermissionService>();
-        services.AddSingleton<ISessionValidator, SessionValidator>();
         services.AddSingleton<ISensitiveDataProtector, SensitiveDataProtector>();
         services.AddScoped<IEmailSender, SmtpEmailSender>();
         services.AddScoped<ITableExporter, TableExporter>();

@@ -101,7 +101,6 @@ public sealed class PurgeSyncJournalHandler(IAppDbContext db, ISettingsService s
         var now = clock.GetUtcNow().UtcDateTime;
         var days = await settings.GetAsync(SettingKeys.SyncJournalRetentionDays, 90, ct);
         var removed = days <= 0 ? 0 : await db.ChangeJournal.Where(c => c.OccurredAt < now.AddDays(-days)).ExecuteDeleteAsync(ct);
-        await db.OAuthAuthorizationCodes.Where(c => c.ExpiresAt < now.AddHours(-1)).ExecuteDeleteAsync(ct);
         return removed;
     }
 }

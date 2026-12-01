@@ -18,7 +18,7 @@ namespace BlueDrive.Infrastructure.Persistence.Seed;
 /// sample files of every kind (image, video, audio, Word, Excel, PowerPoint, PDF, text).
 /// </summary>
 public sealed class DemoDataSeeder(
-    AppDbContext db, IConfiguration config, IPasswordService passwords, ISettingsService settings, IFileContentService content,
+    AppDbContext db, IConfiguration config, ISettingsService settings, IFileContentService content,
     IFileTypeInspector types, IOfficeEditorProvider office, IBackgroundJobs jobs, ILogger<DemoDataSeeder> logger) : IDataSeeder
 {
     public int Order => 10;
@@ -26,9 +26,6 @@ public sealed class DemoDataSeeder(
     public async Task SeedAsync(CancellationToken ct = default)
     {
         if (!config.GetValue("Seed:Demo", false) || await db.Users.AnyAsync(u => u.Username == "canbo1", ct)) return;
-        var demoPassword = config["Seed:DemoPassword"];
-        if (string.IsNullOrWhiteSpace(demoPassword))
-            throw new InvalidOperationException("Thiếu Seed:DemoPassword (DEMO_PASSWORD trong .env) để tạo người dùng mẫu.");
         var depts = await db.Organizations.Where(o => o.ParentId != null).OrderBy(o => o.SortOrder).ToListAsync(ct);
         var roles = await db.Roles.ToDictionaryAsync(r => r.Code, r => r.Id, ct);
         (string User, string Name, string Position, string Role, int Dept)[] people =
@@ -43,7 +40,6 @@ public sealed class DemoDataSeeder(
         foreach (var p in people)
         {
             var u = new User { Username = p.User, FullName = p.Name, Position = p.Position, OrganizationId = depts.ElementAtOrDefault(p.Dept)?.Id ?? depts.First().Id };
-            await passwords.SetPasswordAsync(u, demoPassword, mustChange: true, ct);
             u.UserRoles.Add(new UserRole { UserId = u.Id, RoleId = roles[p.Role] });
             db.Users.Add(u);
             await WorkspaceProvisioning.EnsurePersonalWorkspaceAsync(db, settings, u, ct);

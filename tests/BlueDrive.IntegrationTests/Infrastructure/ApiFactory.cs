@@ -17,7 +17,6 @@ public class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
     public string StorageRoot { get; } = Path.Combine(Path.GetTempPath(), "bluedrive-it-" + Guid.NewGuid().ToString("N"));
     public string ConnectionString => _pg.GetConnectionString();
     public ContainerPgTools PgTools => field ??= new ContainerPgTools(_pg);
-    public const string AdminPassword = "Admin@12345";
     public const string OnlyOfficeSecret = "integration_onlyoffice_secret_32_chars!!";
 
     public async Task InitializeAsync()
@@ -35,7 +34,6 @@ public class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         builder.UseSetting("Logging:Directory", Path.Combine(StorageRoot, "logs"));
         builder.UseSetting("Logging:Database", "false");
         builder.UseSetting("Jwt:Secret", "integration_test_secret_integration_test_secret");
-        builder.UseSetting("Seed:AdminPassword", AdminPassword);
         builder.UseSetting("Seed:Demo", "false");
         builder.UseSetting("Storage:LocalRoot", Path.Combine(StorageRoot, "storage"));
         builder.UseSetting("Storage:MasterKey", Convert.ToBase64String(new byte[32]));

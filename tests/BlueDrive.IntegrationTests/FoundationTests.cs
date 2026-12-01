@@ -36,9 +36,8 @@ public class FoundationTests(ApiFactory factory)
         await conn.OpenAsync();
         // Raw insert exercises the DB trigger independently of the application layer (rows of the default tenant, step B7b).
         var sql = """
-            WITH u AS (INSERT INTO users (id, tenant_id, username, full_name, password_hash, is_active, is_locked, failed_login_count,
-                         must_change_password, quota_bytes, used_bytes, security_stamp, created_at)
-                       VALUES (gen_random_uuid(), '0193f000-0000-7000-8000-0000000000a1', 'fts_' || substr(md5(random()::text), 1, 8), 'FTS', 'x', true, false, 0, false, 0, 0, 0, now())
+            WITH u AS (INSERT INTO users (id, tenant_id, username, full_name, is_active, quota_bytes, used_bytes, created_at)
+                       VALUES (gen_random_uuid(), '0193f000-0000-7000-8000-0000000000a1', 'fts_' || substr(md5(random()::text), 1, 8), 'FTS', true, 0, 0, now())
                        RETURNING id),
                  w AS (INSERT INTO workspaces (id, tenant_id, name, owner_id, quota_bytes, used_bytes, is_locked, type, created_at)
                        SELECT gen_random_uuid(), '0193f000-0000-7000-8000-0000000000a1', 'fts', id, 0, 0, false, 'personal', now() FROM u RETURNING id)

@@ -12,8 +12,7 @@ namespace BlueDrive.Infrastructure.Persistence.Seed;
 
 /// <summary>Idempotent seed of permissions, system roles, catalogs, root organization and the default admin.</summary>
 public sealed class ReferenceDataSeeder(
-    AppDbContext db, DbContextOptions<AppDbContext> options, IPasswordService passwords, ISettingsService settings, ISensitiveDataProtector pii,
-    IPermissionService permissionService, IConfiguration config, ILogger<ReferenceDataSeeder> logger) : IDataSeeder
+    AppDbContext db, DbContextOptions<AppDbContext> options, IPermissionService permissionService, IConfiguration config) : IDataSeeder
 {
     public int Order => 0;
 
@@ -26,8 +25,8 @@ public sealed class ReferenceDataSeeder(
         // The tenant of this start (the default one, or the BlueID tenant served until step B8c), as before…
         await TenantReferenceData.SeedAsync(db, _newPermissions, ct);
         await SeedCatalogsAsync(ct);
-        var root = await SeedRootOrganizationAsync(ct);
-        await SeedAdminAsync(root, ct);
+        // No local administrator: administrators are the people with the BlueID app role Drive.Admin (step B9).
+        await SeedRootOrganizationAsync(ct);
         await MarkStartTenantProvisionedAsync(ct);
         // …and every other provisioned tenant: a release's new functions reach their system roles too (step B8b).
         var others = await db.Tenants.AsNoTracking()
@@ -139,31 +138,6 @@ public sealed class ReferenceDataSeeder(
         }
         await db.SaveChangesAsync(ct);
         return root;
-    }
-
-    private async Task SeedAdminAsync(Organization root, CancellationToken ct)
-    {
-        if (await db.Users.AnyAsync(u => u.Username == "admin", ct)) return;
-        var password = config["Seed:AdminPassword"];
-        if (string.IsNullOrWhiteSpace(password))
-            throw new InvalidOperationException("Thiếu Seed:AdminPassword (ADMIN_PASSWORD trong .env) để tạo tài khoản quản trị mặc định.");
-        var email = config["Seed:AdminEmail"];
-        var admin = new User
-        {
-            Username = "admin",
-            FullName = "Quản trị hệ thống",
-            OrganizationId = root.Id,
-            Position = "Quản trị viên",
-            Email = pii.Protect(email),
-            EmailHash = pii.Hash(email),
-        };
-        await passwords.SetPasswordAsync(admin, password, mustChange: true, ct);
-        db.Users.Add(admin);
-        var adminRole = await db.Roles.FirstAsync(r => r.Code == Perm.Roles.Admin, ct);
-        db.UserRoles.Add(new UserRole { UserId = admin.Id, RoleId = adminRole.Id });
-        await WorkspaceProvisioning.EnsurePersonalWorkspaceAsync(db, settings, admin, ct);
-        await db.SaveChangesAsync(ct);
-        logger.LogInformation("Đã tạo tài khoản quản trị mặc định 'admin' (bắt buộc đổi mật khẩu khi đăng nhập lần đầu)");
     }
 
     private async Task SeedChangeLogAsync(CancellationToken ct)

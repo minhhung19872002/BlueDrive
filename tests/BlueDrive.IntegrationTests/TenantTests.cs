@@ -206,7 +206,7 @@ public class TenantTests(ApiFactory factory)
         ISettingsService Of(AppDbContext db) => new BlueDrive.Infrastructure.Settings.SettingsService(db, cache, user, TimeProvider.System);
         await using var a = new AppDbContext(options, new FixedTenant(Guid.NewGuid()));
         await using var b = new AppDbContext(options, new FixedTenant(Guid.NewGuid()));
-        const string policy = Application.Settings.SettingKeys.GuestInactiveDays, platform = Application.Settings.SettingKeys.BackupRetentionCount;
+        const string policy = Application.Settings.SettingKeys.SessionIdleMinutes, platform = Application.Settings.SettingKeys.BackupRetentionCount;
 
         var before = await Of(b).GetAsync(policy, -1);
         await Of(a).SetAsync(policy, 12345);
@@ -477,7 +477,7 @@ public class BlueIdTenantTests(BlueIdApiFactory factory)
         theirs.GetProperty("editable").GetBoolean().Should().BeFalse();
         (await theirAdmin.PutAsJsonAsync("/api/v1/settings", new Dictionary<string, object> { [key] = 3 })).StatusCode.Should().Be(HttpStatusCode.BadRequest);
         // Their own policies are theirs to change.
-        (await theirAdmin.PutAsJsonAsync("/api/v1/settings", new Dictionary<string, object> { [Application.Settings.SettingKeys.GuestInactiveDays] = 45 }))
+        (await theirAdmin.PutAsJsonAsync("/api/v1/settings", new Dictionary<string, object> { [Application.Settings.SettingKeys.SessionIdleMinutes] = 45 }))
             .StatusCode.Should().Be(HttpStatusCode.OK);
 
         (await (await operatorAdmin.GetAsync("/api/v1/platform")).ReadJsonAsync()).GetProperty("operator").GetBoolean().Should().BeTrue();

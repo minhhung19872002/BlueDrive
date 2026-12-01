@@ -45,19 +45,12 @@ public class User : AuditableEntity
     /// <summary>BlueSite: the person's manager in the directory (org chart web part).</summary>
     public Guid? ManagerId { get; set; }
     public Guid? AvatarFileId { get; set; }
-    public string PasswordHash { get; set; } = "";
-    public DateTime? PasswordChangedAt { get; set; }
     public bool IsActive { get; set; } = true;
-    public bool IsLocked { get; set; }
-    public DateTime? LockoutEnd { get; set; }
-    public int FailedLoginCount { get; set; }
-    public bool MustChangePassword { get; set; }
+    /// <summary>Last seen with a BlueID token (at most 5 minutes stale).</summary>
     public DateTime? LastLoginAt { get; set; }
     public long QuotaBytes { get; set; }
     public long UsedBytes { get; set; }
-    /// <summary>Bumped on "revoke all access" so outstanding access tokens become invalid.</summary>
-    public int SecurityStamp { get; set; }
-    /// <summary>Guest from outside (spec 2): invited by email, signs in with a one-time code, sees only what is shared with them.</summary>
+    /// <summary>Guest from outside (spec 2): a BlueID guest of the tenant (<c>acct = guest</c>), sees only what is shared with them.</summary>
     public bool IsGuest { get; set; }
     /// <summary>
     /// BlueID: the licences of the person for this product (claim "lic": "drive.standard", "site.standard"), kept from their tokens and
@@ -80,33 +73,6 @@ public class User : AuditableEntity
     public bool IsApp { get; set; }
     public List<UserRole> UserRoles { get; set; } = [];
     public List<UserGroupMember> GroupMemberships { get; set; } = [];
-}
-
-/// <summary>Guest account details (spec 9 "guests"): who invited them, until when the account lives (pushed on every sign-in).</summary>
-public class Guest
-{
-    public Guid UserId { get; set; }
-    public Guid? InvitedBy { get; set; }
-    public DateTime InvitedAt { get; set; }
-    public DateTime ExpiresAt { get; set; }
-}
-
-/// <summary>One-time sign-in code sent by email to a guest (only its hash is kept).</summary>
-public class GuestOtp : Entity
-{
-    public Guid UserId { get; set; }
-    public string CodeHash { get; set; } = "";
-    public DateTime CreatedAt { get; set; }
-    public DateTime ExpiresAt { get; set; }
-    public int Attempts { get; set; }
-    public DateTime? UsedAt { get; set; }
-}
-
-public class PasswordHistory : Entity
-{
-    public Guid UserId { get; set; }
-    public string PasswordHash { get; set; } = "";
-    public DateTime CreatedAt { get; set; }
 }
 
 public class UserGroup : AuditableEntity
@@ -175,37 +141,3 @@ public class RolePermission
     public string PermissionCode { get; set; } = "";
 }
 
-public class RefreshToken : Entity
-{
-    public Guid UserId { get; set; }
-    public Guid SessionId { get; set; }
-    public string TokenHash { get; set; } = "";
-    public DateTime CreatedAt { get; set; }
-    public DateTime ExpiresAt { get; set; }
-    public DateTime? RevokedAt { get; set; }
-    public Guid? ReplacedById { get; set; }
-}
-
-public class UserSession : Entity
-{
-    public Guid UserId { get; set; }
-    public User? User { get; set; }
-    public string? Device { get; set; }
-    public string? Ip { get; set; }
-    public string? UserAgent { get; set; }
-    public DateTime CreatedAt { get; set; }
-    public DateTime LastSeenAt { get; set; }
-    public DateTime? RevokedAt { get; set; }
-    public Guid? RevokedBy { get; set; }
-    /// <summary>Desktop sync device this session belongs to (long-lived, no idle timeout, revoked with the device).</summary>
-    public Guid? DeviceId { get; set; }
-}
-
-public class PasswordResetToken : Entity
-{
-    public Guid UserId { get; set; }
-    public string TokenHash { get; set; } = "";
-    public DateTime CreatedAt { get; set; }
-    public DateTime ExpiresAt { get; set; }
-    public DateTime? UsedAt { get; set; }
-}

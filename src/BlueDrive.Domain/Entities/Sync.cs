@@ -52,16 +52,3 @@ public class SyncDevice : Entity
     public string? SecretProtected { get; set; }
 }
 
-/// <summary>OAuth 2.0 authorization code (PKCE) for the desktop app loopback login. Single use, short-lived.</summary>
-public class OAuthAuthorizationCode : Entity
-{
-    public string CodeHash { get; set; } = "";
-    public Guid UserId { get; set; }
-    public string ClientId { get; set; } = "";
-    public string RedirectUri { get; set; } = "";
-    public string CodeChallenge { get; set; } = "";
-    public string? DeviceName { get; set; }
-    public DateTime CreatedAt { get; set; }
-    public DateTime ExpiresAt { get; set; }
-    public DateTime? UsedAt { get; set; }
-}

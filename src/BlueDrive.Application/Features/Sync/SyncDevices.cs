@@ -84,10 +84,10 @@ public static class DeviceCommands
         Convert.ToHexStringLower(HMACSHA256.HashData(Encoding.UTF8.GetBytes(secret), Encoding.UTF8.GetBytes($"wipe:{deviceId}:{requestedAt:O}")));
 }
 
-/// <summary>The client reports that the remote wipe is done: the device ends (sessions revoked).</summary>
+/// <summary>The client reports that the remote wipe is done: the device ends (the device gate refuses it from now on).</summary>
 public sealed record ConfirmWipedCommand : IRequest<Unit>;
 
-public sealed class ConfirmWipedHandler(IAppDbContext db, ICurrentUser me, SessionRevoker revoker, IAuditLogger audit, TimeProvider clock) : IRequestHandler<ConfirmWipedCommand, Unit>
+public sealed class ConfirmWipedHandler(IAppDbContext db, ICurrentUser me, IAuditLogger audit, TimeProvider clock) : IRequestHandler<ConfirmWipedCommand, Unit>
 {
     public async Task<Unit> Handle(ConfirmWipedCommand cmd, CancellationToken ct)
     {
@@ -98,7 +98,6 @@ public sealed class ConfirmWipedHandler(IAppDbContext db, ICurrentUser me, Sessi
         d.Status = DeviceStatus.Wiped;
         d.WipedAt = clock.GetUtcNow().UtcDateTime;
         await db.SaveChangesAsync(ct);
-        await revoker.RevokeAsync(await db.UserSessions.Where(s => s.DeviceId == d.Id).Select(s => s.Id).ToListAsync(ct), ct);
         await audit.LogAsync(new AuditEntry(AuditAction.SessionRevoke, Detail: new { entity = "device", action = "wiped", deviceId = d.Id, device = d.Name, source = "desktop_sync" }), ct);
         return Unit.Value;
     }
@@ -141,7 +140,7 @@ public sealed class ListDevicesHandler(IAppDbContext db, ICurrentUser me) : IReq
 /// <summary>Revoke (stop syncing, sign out) or request a remote wipe. Owners act on their devices, device.admin on any.</summary>
 public sealed record DeviceActionCommand(Guid Id, bool Wipe) : IRequest<DeviceDto>;
 
-public sealed class DeviceActionHandler(IAppDbContext db, ICurrentUser me, IPermissionService perms, SessionRevoker revoker, IUserNotifier notify,
+public sealed class DeviceActionHandler(IAppDbContext db, ICurrentUser me, IPermissionService perms, IUserNotifier notify,
     ISyncNotifier sync, IAuditLogger audit, TimeProvider clock) : IRequestHandler<DeviceActionCommand, DeviceDto>
 {
     public async Task<DeviceDto> Handle(DeviceActionCommand cmd, CancellationToken ct)
@@ -167,7 +166,6 @@ public sealed class DeviceActionHandler(IAppDbContext db, ICurrentUser me, IPerm
             d.RevokedAt = now;
             d.RevokedBy = uid;
             await db.SaveChangesAsync(ct);
-            await revoker.RevokeAsync(await db.UserSessions.Where(s => s.DeviceId == d.Id).Select(s => s.Id).ToListAsync(ct), ct);
             await sync.DeviceStatusChangedAsync(d.Id, "revoked", ct);
         }
         if (d.UserId != uid)

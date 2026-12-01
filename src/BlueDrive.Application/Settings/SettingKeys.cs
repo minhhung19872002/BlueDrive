@@ -3,17 +3,6 @@ namespace BlueDrive.Application.Settings;
 /// <summary>Keys of system_settings with their default values and Vietnamese labels (shown on the settings screen).</summary>
 public static class SettingKeys
 {
-    public const string PasswordMinLength = "password.min_length";
-    public const string PasswordRequireUpper = "password.require_upper";
-    public const string PasswordRequireLower = "password.require_lower";
-    public const string PasswordRequireDigit = "password.require_digit";
-    public const string PasswordRequireSpecial = "password.require_special";
-    public const string PasswordExpiryDays = "password.expiry_days";
-    public const string PasswordHistory = "password.history_count";
-    public const string LockoutThreshold = "lockout.threshold";
-    public const string LockoutMinutes = "lockout.minutes";
-    public const string LoginIpMaxFailures = "login.ip_max_failures";
-    public const string LoginIpBlockMinutes = "login.ip_block_minutes";
     public const string SessionIdleMinutes = "session.idle_timeout_minutes";
     public const string QuotaPersonalDefaultGb = "quota.personal_default_gb";
     public const string QuotaGroupDefaultGb = "quota.group_default_gb";
@@ -44,7 +33,6 @@ public static class SettingKeys
     public const string SyncOnlineOnlyWorkspaces = "sync.online_only_workspaces";
     public const string SyncMinClientVersion = "sync.min_client_version";
     public const string SyncViewOnlyAsLink = "sync.view_only_as_link";
-    public const string SyncDeviceRefreshDays = "sync.device_refresh_days";
     public const string SyncJournalRetentionDays = "sync.journal_retention_days";
     public const string SyncPollSeconds = "sync.poll_seconds";
     public const string ShareLinkAllowEdit = "share.link_allow_edit";
@@ -53,7 +41,6 @@ public static class SettingKeys
     public const string GuestEnabled = "guest.enabled";
     public const string GuestAllowedDomains = "guest.allowed_domains";
     public const string GuestBlockedDomains = "guest.blocked_domains";
-    public const string GuestInactiveDays = "guest.inactive_days";
     // BlueSite (PROMPT_BlueSite_ClaudeCode.md): licence, site creation policy, content rules. Read through one place each.
     /// <summary>Spec 0.3: BlueSite is licensed for the organisation (until BlueID's "lic" claim replaces it).</summary>
     public const string SitesEnabled = "bluesite.enabled";
@@ -103,17 +90,6 @@ public static class SettingKeys
 
     public static readonly IReadOnlyList<Definition> All =
     [
-        new(PasswordMinLength, 8, "Chính sách mật khẩu", "Độ dài tối thiểu", "number"),
-        new(PasswordRequireUpper, true, "Chính sách mật khẩu", "Bắt buộc chữ hoa", "boolean"),
-        new(PasswordRequireLower, true, "Chính sách mật khẩu", "Bắt buộc chữ thường", "boolean"),
-        new(PasswordRequireDigit, true, "Chính sách mật khẩu", "Bắt buộc chữ số", "boolean"),
-        new(PasswordRequireSpecial, true, "Chính sách mật khẩu", "Bắt buộc ký tự đặc biệt", "boolean"),
-        new(PasswordExpiryDays, 90, "Chính sách mật khẩu", "Số ngày hết hạn mật khẩu (0 = không hết hạn)", "number"),
-        new(PasswordHistory, 5, "Chính sách mật khẩu", "Không trùng N mật khẩu gần nhất", "number"),
-        new(LockoutThreshold, 5, "Đăng nhập & phiên", "Số lần đăng nhập sai trước khi khóa tạm", "number"),
-        new(LockoutMinutes, 15, "Đăng nhập & phiên", "Thời gian khóa tạm (phút)", "number"),
-        new(LoginIpMaxFailures, 30, "Đăng nhập & phiên", "Số lần đăng nhập sai tối đa từ một địa chỉ IP (mọi tài khoản cộng lại, 0 = không giới hạn)", "number"),
-        new(LoginIpBlockMinutes, 15, "Đăng nhập & phiên", "Khoảng thời gian đếm và thời gian chặn địa chỉ IP đăng nhập sai nhiều (phút)", "number"),
         new(SessionIdleMinutes, 30, "Đăng nhập & phiên", "Tự đăng xuất khi không hoạt động (phút)", "number"),
         new(QuotaPersonalDefaultGb, 10, "Dung lượng", "Dung lượng mặc định cá nhân (GB)", "number"),
         new(QuotaGroupDefaultGb, 50, "Dung lượng", "Dung lượng mặc định nhóm (GB)", "number"),
@@ -124,10 +100,9 @@ public static class SettingKeys
         new(UploadAllowedExtensions, DefaultAllowedExtensions, "Lưu trữ", "Định dạng tệp cho phép", "tags"),
         new(ShareExternal, "anyone", "Chia sẻ", "Chia sẻ ra ngoài (tầng hệ thống; Space, thư mục, tệp chỉ đặt chặt hơn)", "external"),
         new(ShareAnyoneLinkMaxDays, 30, "Chia sẻ", "Thời hạn tối đa của liên kết cho bất kỳ ai (ngày, 0 = không giới hạn)", "number"),
-        new(GuestEnabled, true, "Khách bên ngoài", "Cho phép mời khách bên ngoài qua email (đăng nhập bằng mã gửi email)", "boolean"),
-        new(GuestAllowedDomains, Array.Empty<string>(), "Khách bên ngoài", "Chỉ mời được email thuộc các tên miền (để trống = mọi tên miền)", "tags"),
-        new(GuestBlockedDomains, Array.Empty<string>(), "Khách bên ngoài", "Không mời email thuộc các tên miền", "tags"),
-        new(GuestInactiveDays, 90, "Khách bên ngoài", "Tài khoản khách tự hết hạn sau số ngày không dùng", "number"),
+        new(GuestEnabled, true, "Khách bên ngoài", "Cho phép chia sẻ cho khách bên ngoài (khách mời BlueID)", "boolean"),
+        new(GuestAllowedDomains, Array.Empty<string>(), "Khách bên ngoài", "Chỉ chia sẻ cho khách có email thuộc các tên miền (để trống = mọi tên miền)", "tags"),
+        new(GuestBlockedDomains, Array.Empty<string>(), "Khách bên ngoài", "Không chia sẻ cho khách có email thuộc các tên miền", "tags"),
         new(ShareLinkAllowEdit, true, "Chia sẻ", "Cho phép liên kết chia sẻ cho người không đăng nhập chỉnh sửa tài liệu (Word, Excel, PowerPoint)", "boolean"),
         new(DownloadUnusualPerHour, 200, "Giám sát", "Ngưỡng tải xuống bất thường (tệp/giờ)", "number"),
         new(AlertEmailAdmins, true, "Giám sát", "Gửi email cảnh báo cho quản trị viên", "boolean"),
@@ -148,7 +123,6 @@ public static class SettingKeys
         new(SyncOnlineOnlyWorkspaces, Array.Empty<string>(), "Đồng bộ máy tính", "Nhóm tài nguyên bắt buộc chỉ trực tuyến (tên nhóm; không cho \"Luôn giữ trên thiết bị\")", "tags"),
         new(SyncMinClientVersion, "1.0.0", "Đồng bộ máy tính", "Phiên bản ứng dụng tối thiểu", "text"),
         new(SyncViewOnlyAsLink, true, "Đồng bộ máy tính", "Tư liệu chỉ có quyền Xem hiện dạng liên kết \"Mở trên web\" (tắt = ẩn)", "boolean"),
-        new(SyncDeviceRefreshDays, 90, "Đồng bộ máy tính", "Thời hạn đăng nhập của thiết bị (ngày)", "number"),
         new(SyncJournalRetentionDays, 90, "Đồng bộ máy tính", "Giữ nhật ký thay đổi đồng bộ (ngày)", "number"),
         new(SitesEnabled, false, "BlueSite", "Bật BlueSite cho tổ chức (site, trang, tin tức, danh sách)", "boolean"),
         new(SitesLicensedGroups, Array.Empty<string>(), "BlueSite", "Chỉ các nhóm người dùng có giấy phép BlueSite (tên nhóm; để trống = mọi người dùng nội bộ)", "tags"),
