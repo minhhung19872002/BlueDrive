@@ -1,0 +1,10 @@
+# BlueDrive on the shared trial VM (14.225.83.93): its BlueID (deploy/vm/blueid) is reached at its public name, which from inside a
+# container must lead back to this host (the shared Caddy on 443 terminates TLS for it) — no hairpin through the provider's NAT.
+# Used through COMPOSE_FILE=docker-compose.yml:docker-compose.vm.yml in the VM's deploy/.env (deploy/vm/blueid/setup.sh sets it).
+services:
+  api:
+    extra_hosts:
+      - "${BLUEID_HOSTNAME:-id.bluestar.com.vn}:host-gateway"
+  worker:
+    extra_hosts:
+      - "${BLUEID_HOSTNAME:-id.bluestar.com.vn}:host-gateway"

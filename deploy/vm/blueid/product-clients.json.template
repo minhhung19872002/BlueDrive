@@ -1,0 +1,28 @@
+[
+  {
+    "clientId": "bluedrive",
+    "name": "BlueDrive",
+    "resource": "DRIVE_RESOURCE",
+    "redirectUris": ["DRIVE_URL/signin-oidc"],
+    "postLogoutRedirectUris": ["DRIVE_URL/signout-callback-oidc"],
+    "backchannelLogoutUri": "DRIVE_URL/blueid/backchannel-logout",
+    "eventEndpoint": "DRIVE_URL/blueid/events",
+    "tenantStatusBaseUrl": "DRIVE_URL",
+    "publicClientRefreshTokenDays": 60,
+    "jwksFile": "bluedrive.jwks.json"
+  },
+  {
+    "type": "public",
+    "clientId": "bluedrive-desktop",
+    "name": "BlueDrive for desktop",
+    "resource": "DRIVE_RESOURCE",
+    "redirectUris": ["http://127.0.0.1/oauth/callback"]
+  },
+  {
+    "type": "public",
+    "clientId": "bluedrive-mobile",
+    "name": "BlueDrive for mobile",
+    "resource": "DRIVE_RESOURCE",
+    "redirectUris": ["vn.bluestar.bluedrive:/oauth"]
+  }
+]

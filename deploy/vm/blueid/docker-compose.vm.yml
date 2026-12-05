@@ -1,0 +1,50 @@
+# BlueID on the shared trial VM (14.225.83.93, 4 vCPU / 11 GB shared by ~10 apps), as an overlay on BlueID's own compose:
+#   docker compose -f deploy/docker-compose.yml -f ~/BlueDrive/deploy/vm/blueid/docker-compose.vm.yml --env-file deploy/.env up -d
+# One copy of web and api (the second copies and BlueID's Caddy are switched off: the VM's shared Caddy ~/proxy terminates TLS and
+# sends requests to blueid-web-a-1 / blueid-api-a-1, deploy/vm/blueid/blueid.caddy), small memory limits, no port on the host.
+services:
+  postgres:
+    command: ["postgres", "-c", "max_connections=80", "-c", "shared_buffers=128MB", "-c", "work_mem=8MB"]
+    deploy:
+      resources:
+        limits: { cpus: "1.0", memory: 512m }
+
+  valkey:
+    deploy:
+      resources:
+        limits: { cpus: "0.25", memory: 96m }
+
+  web-a:
+    environment:
+      BID_DB_MAX_POOL: "20"
+      # Sample tenants get active plans and licences for every product SKU (docs/12 5 of BlueID): BlueDrive's people at once.
+      BID_SEED_SAMPLE_LICENSES: ${BID_SEED_SAMPLE_LICENSES:-false}
+    volumes:
+      # BlueDrive registered as a first-party product (BID_PRODUCT_CLIENTS_FILE=/products/product-clients.json).
+      - ./products:/products:ro
+    deploy:
+      resources:
+        limits: { cpus: "1.0", memory: 768m }
+
+  worker:
+    environment:
+      BID_DB_MAX_POOL: "10"
+    volumes:
+      - ./products:/products:ro
+    deploy:
+      resources:
+        limits: { cpus: "0.5", memory: 512m }
+
+  api-a:
+    environment:
+      BID_DB_MAX_POOL: "20"
+    deploy:
+      resources:
+        limits: { cpus: "1.0", memory: 512m }
+
+  web-b:
+    profiles: ["off"]
+  api-b:
+    profiles: ["off"]
+  caddy:
+    profiles: ["off"]

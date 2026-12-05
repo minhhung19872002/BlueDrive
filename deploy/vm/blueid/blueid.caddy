@@ -1,0 +1,13 @@
+# BlueID of the trial VM behind the shared Caddy (~/proxy/sites/blueid.caddy). setup.sh writes it with the real host name.
+# Same split as BlueID's own Caddyfile: API paths to api, the rest (sign-in, OAuth, portal) to web. Full container names: the shared
+# Caddy sits in many networks. BlueID trusts X-Forwarded-* from 172.16.0.0/12 (BID_TRUSTED_PROXIES default).
+BLUEID_HOST {
+	encode zstd gzip
+	@api path /directory /directory/* /admin/v1 /admin/v1/* /me/v1 /me/v1/* /internal/v1/* /scim/* /agent/v1/*
+	handle @api {
+		reverse_proxy blueid-api-a-1:8080
+	}
+	handle {
+		reverse_proxy blueid-web-a-1:8080
+	}
+}
