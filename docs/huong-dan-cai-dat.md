@@ -20,19 +20,40 @@ Phân bổ tài nguyên mặc định (`deploy/docker-compose.yml`): ONLYOFFICE 
 ```bash
 git clone https://github.com/minhhung19872002/BlueDrive.git /opt/bluedrive
 cd /opt/bluedrive
-./scripts/install.sh drive.example.gov.vn admin@example.gov.vn     # Linux
-# hoặc trên Windows:  pwsh -File scripts/install.ps1 -Domain drive.example.gov.vn -AcmeEmail admin@example.gov.vn
+BLUEID_ISSUER=https://id.example.gov.vn/ BLUEID_RESOURCE=https://api.drive.example.gov.vn \
+BLUEID_PLATFORM_TENANT_ID=<guid> BLUEID_KEY=/secure/bluedrive.key.pem \
+  ./scripts/install.sh drive.example.gov.vn admin@example.gov.vn     # Linux
+# hoặc trên Windows:  pwsh -File scripts/install.ps1 -Domain drive.example.gov.vn -AcmeEmail admin@example.gov.vn `
+#   -BlueIdIssuer https://id.example.gov.vn/ -BlueIdResource https://api.drive.example.gov.vn -BlueIdPlatformTenant <guid> -BlueIdKeyFile C:\secure\bluedrive.key.pem
 ```
 
 Script sẽ:
 1. Kiểm tra Docker.
-2. Tạo `deploy/.env` từ `deploy/.env.example` với **các khóa bí mật ngẫu nhiên** (mật khẩu CSDL, JWT, ONLYOFFICE, khóa chủ mã hóa AES-256) và in ra mật khẩu quản trị ban đầu.
+2. Tạo `deploy/.env` từ `deploy/.env.example` với **các khóa bí mật ngẫu nhiên** (mật khẩu CSDL, JWT, ONLYOFFICE, khóa chủ mã hóa AES-256)
+   và cấu hình đăng nhập BlueID (mục 2a); chép khoá riêng của client vào `deploy/blueid/client.key.pem`.
 3. Build và khởi động toàn bộ dịch vụ: `postgres`, `api`, `worker`, `web`, `onlyoffice`, `reverse-proxy` (Caddy).
 4. Chờ tới khi `/health` báo `Healthy`.
 
 Khi có tên miền, Caddy tự cấp và gia hạn chứng chỉ TLS Let's Encrypt (bản ghi DNS A của tên miền phải trỏ về IP máy chủ trước khi chạy). Không có tên miền: để trống tham số, hệ thống chạy HTTP trên cổng 80 (chỉ dùng thử nghiệm nội bộ).
 
-Các tùy chọn khác của `install.ps1`: `-HttpPort 8088` (đổi cổng), `-Demo` (nạp dữ liệu mẫu), `-EnableClamAv` (bật quét mã độc), `-AdminPassword '...'`.
+Các tùy chọn khác của `install.ps1`: `-HttpPort 8088` (đổi cổng), `-Demo` (dữ liệu mẫu), `-EnableClamAv` (bật quét mã độc).
+
+### 2a. Đăng nhập: BlueID
+
+BlueDrive không có tài khoản, mật khẩu riêng: mọi người đăng nhập qua **BlueID** (OpenID Connect, docs/chuyen-sang-blueid.md). Trước khi
+cài, nhờ quản trị BlueID đăng ký sản phẩm BlueDrive và gửi lại:
+
+| Biến `.env` | Ý nghĩa |
+|---|---|
+| `BLUEID_ISSUER` | Issuer đúng như discovery (có `/` cuối) |
+| `BLUEID_RESOURCE` | Mã tài nguyên BlueDrive (`aud` của thẻ) |
+| `BLUEID_CLIENT_ID`, `BLUEID_KEY_ID` | Client bảo mật của BlueDrive và mã khoá (`private_key_jwt`) |
+| `BLUEID_KEY_FILE` | Tệp khoá riêng PEM của client — **chỉ** nằm trên máy chủ này, gắn chỉ đọc vào api/worker |
+| `BLUEID_PLATFORM_TENANT_ID` | Tenant nền tảng (người vận hành); tổ chức khác được phục vụ khi có giấy phép BlueDrive |
+| `BLUEID_EVENT_BEARER_TOKEN` | Thẻ BlueID gửi kèm sự kiện đẩy (nếu cấu hình) |
+
+Địa chỉ quay về cần đăng ký ở BlueID: `<PUBLIC_BASE_URL>/signin-oidc`, `/signout-callback-oidc`, nhận sự kiện tại `/blueid/events`;
+client công khai `bluedrive-desktop` (loopback `http://127.0.0.1/oauth/callback`) và `bluedrive-mobile` (`vn.bluestar.bluedrive:/oauth`).
 
 Máy chủ đã có reverse proxy khác chiếm cổng 80/443: cài BlueDrive ở cổng khác rồi cho proxy đó chuyển tiếp tới container `bluedrive-reverse-proxy-1:80` (nối proxy vào mạng `bluedrive_default`):
 ```bash
@@ -48,7 +69,8 @@ echo 'TRUSTED_PROXIES=172.16.0.0/12' >> deploy/.env && (cd deploy && docker comp
 cd deploy
 cp .env.example .env
 # sửa .env: SITE_ADDRESS, PUBLIC_BASE_URL, POSTGRES_PASSWORD, JWT_SECRET (>=32 ký tự),
-# ONLYOFFICE_JWT_SECRET (>=32 ký tự), STORAGE_MASTER_KEY (base64 32 byte), ADMIN_PASSWORD
+# ONLYOFFICE_JWT_SECRET (>=32 ký tự), STORAGE_MASTER_KEY (base64 32 byte), BLUEID_* (2a)
+mkdir -p blueid && cp /secure/bluedrive.key.pem blueid/client.key.pem && chmod 600 blueid/client.key.pem
 docker compose up -d --build
 docker compose ps
 curl http://localhost/health
@@ -58,9 +80,10 @@ Sinh khóa chủ: Linux `head -c 32 /dev/urandom | base64`; PowerShell `[Convert
 
 ## 4. Đăng nhập lần đầu
 
-- Truy cập `PUBLIC_BASE_URL`, đăng nhập `admin` / `ADMIN_PASSWORD`.
-- Hệ thống **bắt buộc đổi mật khẩu** trước khi dùng.
-- Vào *Quản trị > Cấu hình hệ thống* để đặt chính sách mật khẩu, dung lượng mặc định, lịch sao lưu, cấu hình SMTP (trong `.env`) để gửi email quên mật khẩu/cảnh báo.
+- Truy cập `PUBLIC_BASE_URL`: trình duyệt chuyển sang BlueID. Quản trị viên BlueDrive là người có **vai trò ứng dụng `Drive.Admin`**
+  ở BlueID (BlueSite: `Site.Admin`); người dùng cần giấy phép `drive.standard` (BlueSite: `site.standard`).
+- Danh bạ (người, nhóm, đơn vị) tự đồng bộ từ BlueID khi API khởi động và mỗi 15 phút.
+- Vào *Quản trị > Cấu hình hệ thống* để đặt dung lượng mặc định, lịch sao lưu, cấu hình SMTP (trong `.env`) để gửi thông báo, cảnh báo.
 
 ## 5. Thành phần tùy chọn
 
@@ -70,14 +93,14 @@ Sinh khóa chủ: Linux `head -c 32 /dev/urandom | base64`; PowerShell `[Convert
 | Lưu tệp trên S3 | `STORAGE_PROVIDER=s3` và các biến `S3_*` |
 | Sao chép bản sao lưu lên S3 | `BACKUP_S3_ENABLED=true` (hoặc bật trong màn hình Sao lưu) |
 | Email (SMTP) | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_FROM` |
-| Dữ liệu mẫu | `scripts/seed.ps1` (5 người dùng `canbo1..canbo5`, mật khẩu `DEMO_PASSWORD` trong `deploy/.env`, do `install`/`seed` sinh ngẫu nhiên — không có mật khẩu mặc định chung) |
+| Dữ liệu mẫu | `scripts/seed.ps1` (`SEED_DEMO=true`): mỗi tổ chức BlueID có ≥ 3 người được cấp `drive.standard` nhận 2 Space, tệp mẫu các loại, một site BlueSite sau vòng đồng bộ danh bạ kế tiếp; không tạo tài khoản nào |
 
 ## 6. Kiểm tra sau cài đặt
 
 ```bash
 docker compose ps                           # tất cả "Up"/"healthy"
 curl -s https://drive.example.gov.vn/health # {"status":"Healthy",...}
-pwsh -File scripts/test-large-upload.ps1 -BaseUrl https://drive.example.gov.vn -Username admin -Password '...'
+pwsh -File scripts/test-large-upload.ps1 -BaseUrl https://drive.example.gov.vn -AccessToken (dotnet bluedrive-perf.dll token --server https://drive.example.gov.vn)
 ```
 
 Trang *Quản trị > Trạng thái hệ thống* hiển thị tình trạng CSDL, kho lưu trữ, ONLYOFFICE, ClamAV, dung lượng đĩa, bản sao lưu gần nhất và hàng đợi xử lý nền.

@@ -12,6 +12,7 @@ using BlueDrive.Sync.Windows;
 //   bluedrive-perf scale   [--files 100000] [--folders 5000]          Files On-Demand on this computer, in-memory server
 //   bluedrive-perf latency --server URL [--rounds 10]   real server (SignalR), full sync agent; signs in through BlueID in the browser
 //   bluedrive-perf acceptance --server URL              section 15 acceptance with two devices; signs in through BlueID in the browser
+//   bluedrive-perf token --server URL                   prints a BlueID access token for BlueDrive (signs in through BlueID in the browser)
 Console.OutputEncoding = System.Text.Encoding.UTF8;
 var cmd = args.FirstOrDefault() ?? "";
 string Opt(string name, string def) => args.SkipWhile(a => a != "--" + name).Skip(1).FirstOrDefault() ?? def;
@@ -24,6 +25,12 @@ switch (cmd)
     case "acceptance":
         await Acceptance.RunAsync(new Uri(Opt("server", "http://localhost:8088")), results);
         break;
+    case "token":
+        // A BlueID access token for BlueDrive (scripts that call the API, e.g. scripts/test-large-upload.ps1): stdout only has the token.
+        using (var session = await Session.SignInAsync(new Uri(Opt("server", "http://localhost:8088")), "CONG-CU-" + Environment.MachineName,
+                   "Đăng nhập BlueID trong trình duyệt vừa mở."))
+            Console.WriteLine(session.Tokens.Load()!.AccessToken);
+        return 0;
     case "latency":
         await Latency.RunAsync(new Uri(Opt("server", "http://localhost:8088")), int.Parse(Opt("rounds", "10")), results);
         break;

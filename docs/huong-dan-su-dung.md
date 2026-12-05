@@ -4,16 +4,15 @@ BlueDrive là hệ thống lưu trữ, tìm kiếm, khai thác và chia sẻ s�
 
 Ảnh minh họa trong tài liệu được chụp tự động từ hệ thống (`web/e2e/pages.spec.ts`), thư mục `docs/images/`. Hướng dẫn cho quản trị viên: `docs/huong-dan-quan-tri.md`.
 
-## 1. Đăng nhập, mật khẩu, phiên đăng nhập (HSMT #16–17)
+## 1. Đăng nhập (BlueID)
 
-- Truy cập địa chỉ hệ thống do đơn vị cung cấp, nhập **Tên đăng nhập** và **Mật khẩu**.
-- **Lần đầu đăng nhập** (hoặc khi mật khẩu hết hạn), hệ thống yêu cầu **đổi mật khẩu**. Mật khẩu mới phải đủ độ dài và có chữ hoa, chữ thường, số, ký tự đặc biệt; danh sách điều kiện hiển thị và đánh dấu khi bạn gõ.
-- **Quên mật khẩu**: bấm *Quên mật khẩu?*, nhập tên đăng nhập hoặc email → mở email, bấm liên kết (dùng một lần, hiệu lực 30 phút) để đặt mật khẩu mới.
-- Nhập sai mật khẩu 5 lần liên tiếp, tài khoản bị **tạm khóa 15 phút**.
-- Hệ thống tự đăng xuất khi không thao tác trong 30 phút (quản trị có thể thay đổi).
-- Menu tài khoản (góc phải) > **Phiên đăng nhập**: xem các thiết bị đang đăng nhập (thiết bị, IP, thời gian), đăng xuất từng thiết bị hoặc *Đăng xuất khỏi tất cả thiết bị khác*.
-
-![Phiên đăng nhập](images/phien-dang-nhap.png)
+- Truy cập địa chỉ hệ thống do đơn vị cung cấp: trình duyệt chuyển sang trang đăng nhập **BlueID** của tổ chức (tài khoản dùng chung cho
+  các sản phẩm của tổ chức). Đăng nhập xong, bạn quay lại đúng trang đang mở.
+- Mật khẩu, xác thực nhiều lớp, quên mật khẩu, khoá tài khoản và các phiên đăng nhập trên thiết bị của bạn do **BlueID** quản lý (cổng tài
+  khoản BlueID của tổ chức).
+- Bạn dùng được BlueDrive khi tổ chức cấp giấy phép BlueDrive cho tài khoản (BlueSite: giấy phép riêng).
+- Hệ thống tự đăng xuất khi không thao tác trong 30 phút (quản trị có thể thay đổi). **Đăng xuất** (menu tài khoản, góc phải) kết thúc cả
+  phiên BlueDrive và phiên BlueID trên trình duyệt.
 
 ## 2. Trang chủ — Dashboard (#63–70)
 
@@ -82,7 +81,7 @@ BlueDrive là hệ thống lưu trữ, tìm kiếm, khai thác và chia sẻ s�
 - **Lối tắt**: chuột phải một tệp/thư mục → *Thêm lối tắt vào Drive của tôi*. Lối tắt có nhãn **Lối tắt**, mở là mở tư liệu gốc với quyền của bạn trên tư liệu đó; khi bạn không còn quyền, mở lối tắt sẽ hiện trang yêu cầu quyền; khi tư liệu gốc bị xóa, lối tắt hiện "đích đã bị xóa". *Xóa lối tắt* không ảnh hưởng tư liệu gốc.
 - **Tôi đã chia sẻ** (menu trái): mọi tư liệu bạn đã cấp quyền cho người khác hoặc tạo liên kết còn hiệu lực. **Bộ nhớ**: tệp trong Drive của tôi (hoặc của Space bạn quản lý — chọn ở góc phải) theo dung lượng, kể cả các phiên bản được giữ; cột *Phiên bản cũ* cho biết phần các bản cũ chiếm và nút **Xóa phiên bản cũ** (giữ bản hiện tại và bản đã xuất bản). Bạn được báo khi dùng tới 80%, 90%, 100%; khi đầy không tải lên hay lưu phiên bản mới được. Ở **Được chia sẻ với tôi** bật *Nhóm theo người chia sẻ* để xem theo từng người. Khi mở một thư mục được chia sẻ nằm sâu trong cây, đường dẫn chỉ bắt đầu từ thư mục bạn được chia sẻ (không hiện tên các thư mục phía trên).
 - **Space (nhóm tài nguyên)**: khi tạo chọn **Mẫu Space** (Phòng ban, Dự án, Chiến dịch truyền thông có sẵn thư mục). Tab **Cài đặt** của Space (Quản lý Space): thêm cả *nhóm người dùng* hoặc *đơn vị* làm thành viên với vai trò; bật/tắt tải xuống, đồng bộ máy tính, tab Hoạt động cho thành viên; số ngày giữ thùng rác; chính sách chia sẻ; **Lưu trữ Space** (chỉ đọc, ẩn khỏi danh sách) hoặc **Xóa Space** (vào thùng rác hệ thống 93 ngày, quản trị khôi phục được ở **Quản trị → Thùng rác Space**).
-- **Chia sẻ cho khách bên ngoài**: trong hộp thoại Chia sẻ, nhập email vào ô *Hoặc nhập email*. Email của cán bộ trong đơn vị là chính người đó; email khác trở thành **khách** (nếu chính sách chia sẻ cho phép) và nhận thư mời. Khách vào **trang đăng nhập → "Khách bên ngoài? Đăng nhập bằng mã email"**, nhập email để nhận mã 6 chữ số (hiệu lực 10 phút), không cần mật khẩu. Khách chỉ thấy tư liệu được chia sẻ trực tiếp, không tìm được người dùng nội bộ và không chia sẻ tiếp được. Quản trị bật/tắt khách, giới hạn tên miền và số ngày tự hết hạn ở **Cài đặt hệ thống → Khách bên ngoài**, quản lý danh sách khách ở **Quản trị → Khách bên ngoài**.
+- **Chia sẻ cho khách bên ngoài**: khách là **khách mời của tổ chức ở BlueID** (quản trị viên mời ở BlueID). Trong hộp thoại Chia sẻ, nhập email vào ô *Hoặc nhập email*: email của người trong tổ chức hoặc của khách đã được mời là chính người đó; email chưa có trong danh bạ thì hệ thống báo cần mời làm khách ở BlueID trước. Khách nhận thư "đã chia sẻ với bạn" kèm liên kết thẳng tới tư liệu, đăng nhập bằng BlueID, chỉ thấy tư liệu được chia sẻ trực tiếp, không tìm được người dùng nội bộ và không chia sẻ tiếp được. Quản trị bật/tắt chia sẻ cho khách và giới hạn tên miền ở **Cài đặt hệ thống → Khách bên ngoài**, xem danh sách khách ở **Quản trị → Khách bên ngoài**.
 - **Nhắc hạn & gia hạn**: quyền có ngày hết hạn được báo trước 3 ngày (cho người được cấp và người cấp) và báo lại khi đã hết hạn; liên kết sắp hết hạn được báo cho người tạo. Bấm thông báo để mở trang **Gia hạn**: người cấp hoặc người quản lý mục chọn số ngày và bấm *Gia hạn*; người được cấp bấm *Đề nghị gia hạn* để gửi yêu cầu tới người quản lý.
 - **Chính sách chia sẻ** (tầng chặt nhất thắng): quản trị đặt mức *Chia sẻ ra ngoài* và thời hạn tối đa của liên kết cho bất kỳ ai ở **Quản trị → Cài đặt hệ thống → Chia sẻ**; Quản lý Space đặt chặt hơn ở tab **Chia sẻ** của Space (kèm: thành viên có được chia sẻ cho người ngoài Space, có được chia sẻ riêng từng tệp/thư mục, ai duyệt yêu cầu truy cập); trong hộp thoại Chia sẻ, lựa chọn *Bất kỳ ai có liên kết* của *Quyền truy cập chung* bị khóa (kèm tầng quyết định) khi chính sách không cho phép.
 - **Yêu cầu quyền truy cập**: mở địa chỉ một tệp chưa được cấp quyền sẽ hiện *Bạn cần quyền truy cập* — chọn cấp quyền cần, ghi lý do và *Gửi yêu cầu*. Người quản lý mục nhận thông báo, vào menu **Yêu cầu quyền truy cập** để *Duyệt* (có thể chọn cấp khác) hoặc *Từ chối*; yêu cầu không được trả lời hết hạn sau 30 ngày. Tab *Yêu cầu của tôi* cho biết kết quả các yêu cầu đã gửi.
@@ -114,7 +113,7 @@ Các báo cáo xuất Excel/PDF có khối lượng lớn được xử lý nề
 
   ![Menu trên điện thoại](images/mobile-menu.png)
 
-- **Ứng dụng BlueDrive** (Android/iOS): nhập địa chỉ máy chủ và đăng nhập (có thể bật mở khóa bằng vân tay/khuôn mặt). Các mục: Trang chủ, Tài liệu của tôi, Được chia sẻ, Gần đây, Nhóm, Tìm kiếm. Với mỗi tệp: mở (ảnh, video, âm thanh, PDF, Office), đổi tên, đánh dấu quan trọng, sao chép/di chuyển (chọn thư mục đích trên cây thư mục), xóa, chia sẻ liên kết, xem chi tiết, **tải xuống** về máy (ảnh/video lưu vào Thư viện). Tải ảnh/video lên từ thư viện hoặc máy ảnh. Hướng dẫn cài đặt ứng dụng: `mobile/README.md`.
+- **Ứng dụng BlueDrive** (Android/iOS): nhập địa chỉ máy chủ rồi bấm **Đăng nhập bằng BlueID** (có thể bật mở khóa bằng vân tay/khuôn mặt). Các mục: Trang chủ, Tài liệu của tôi, Được chia sẻ, Gần đây, Nhóm, Tìm kiếm. Với mỗi tệp: mở (ảnh, video, âm thanh, PDF, Office), đổi tên, đánh dấu quan trọng, sao chép/di chuyển (chọn thư mục đích trên cây thư mục), xóa, chia sẻ liên kết, xem chi tiết, **tải xuống** về máy (ảnh/video lưu vào Thư viện). Tải ảnh/video lên từ thư viện hoặc máy ảnh. Hướng dẫn cài đặt ứng dụng: `mobile/README.md`.
 
   | Trang chủ | Tìm kiếm không dấu | Xem PDF/Office | Chia sẻ liên kết |
   |---|---|---|---|

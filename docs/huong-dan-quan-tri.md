@@ -2,22 +2,23 @@
 
 Dành cho cán bộ quản trị hệ thống (vai trò **Quản trị hệ thống**). Các màn hình quản trị nằm ở nhóm menu *Quản trị* bên trái và chỉ hiển thị theo quyền.
 
-## 1. Cơ cấu tổ chức (HSMT #1–3)
-*Quản trị > Cơ cấu tổ chức*.
-- **Dạng cây**: kéo thả đơn vị để đổi đơn vị cha/thứ tự. Chọn một nút để xem chi tiết, sửa.
-- **Dạng bảng**: tìm theo mã/tên (gõ có dấu hoặc không dấu), lọc trạng thái, loại, đơn vị cha.
-- **Thêm/Sửa**: mã (duy nhất, chữ không dấu), tên, loại (Đơn vị/Phòng ban), địa chỉ, điện thoại, email, thứ tự.
-- **Xóa**: chỉ xóa được đơn vị không còn người dùng, đơn vị con, nhóm tài nguyên. Nếu còn, hệ thống đề nghị chuyển sang *Ngừng hoạt động*.
+## 1. Cơ cấu tổ chức
+
+*Quản trị > Cơ cấu tổ chức*: đơn vị, phòng ban **lấy từ danh bạ BlueID** của tổ chức (đồng bộ khi khởi động và mỗi 15 phút, ngay khi
+BlueID báo thay đổi); thêm, sửa, chuyển, xoá đơn vị ở cổng quản trị BlueID.
+- **Dạng cây** và **dạng bảng**: tìm theo mã/tên (gõ có dấu hoặc không dấu), lọc trạng thái, loại, đơn vị cha; xem chi tiết đơn vị.
 - **Xuất Excel / PDF / In**: theo bộ lọc hiện tại, có tiêu đề, ngày xuất, người xuất (bản in có Quốc hiệu).
 
-## 2. Người dùng và nhóm người dùng (#4–6)
-*Quản trị > Người dùng*.
-- Thêm/sửa tài khoản: họ tên, tên đăng nhập, email, điện thoại (được mã hóa trong CSDL), đơn vị, chức vụ, dung lượng, vai trò, nhóm. Để trống mật khẩu → hệ thống sinh mật khẩu tạm (hiển thị một lần). Người dùng phải đổi mật khẩu khi đăng nhập lần đầu.
-- **Khóa/Mở khóa**, **Đặt lại mật khẩu**, **Thu hồi toàn bộ phiên**.
-- **Gán hàng loạt**: chọn nhiều người dùng → gán đơn vị và/hoặc vai trò (thêm hoặc thay thế).
-- **Nhập từ Excel**: tải tệp mẫu (có sheet hướng dẫn, danh sách mã đơn vị, mã vai trò) → *Kiểm tra trước* → *Nhập*. Có lỗi ở bất kỳ dòng nào thì không nhập dòng nào và hiển thị lỗi theo dòng.
-- **Xóa**: chỉ xóa được tài khoản chưa có tư liệu; nếu đã có, chuyển *Ngừng hoạt động* để giữ dữ liệu và lịch sử.
-- *Quản trị > Nhóm người dùng*: tạo nhóm, thêm thành viên (dùng để phân quyền, chia sẻ cho cả nhóm).
+## 2. Người dùng, nhóm và khách (BlueID)
+
+Người dùng, nhóm, khách mời, giấy phép và tài khoản (mật khẩu, khoá, phiên đăng nhập) là của **BlueID**; BlueDrive nhận qua đồng bộ danh
+bạ và thẻ đăng nhập. Màn hình quản trị của BlueDrive chỉ xem và quyết định **vai trò BlueDrive** (nút *Mở BlueID* dẫn tới cổng quản trị).
+- *Quản trị > Người dùng*: tra cứu, lọc theo đơn vị/vai trò/nhóm/trạng thái, xuất Excel/PDF/In; **Vai trò BlueDrive** của từng người.
+  Người mới nhận vai trò *Chỉnh sửa* (khách: *Khách bên ngoài*); quản trị viên là người có vai trò ứng dụng **Drive.Admin** ở BlueID
+  (BlueSite: **Site.Admin**) — vai trò *Quản trị hệ thống* / *Quản trị site* theo đó tự thêm hoặc gỡ.
+- *Quản trị > Nhóm người dùng*: nhóm và thành viên (kể cả nhóm lồng) từ BlueID; chọn **vai trò BlueDrive** mà mọi thành viên của nhóm có.
+- *Quản trị > Khách bên ngoài*: khách mời BlueID và số quyền đã được cấp; mời, tạm dừng, gỡ khách ở BlueID.
+- Người được cấp giấy phép **drive.standard** có Drive cá nhân; thu hồi giấy phép ở BlueID là mất quyền dùng BlueDrive.
 
 ## 3. Vai trò và phân quyền chức năng (#7–9, #54)
 - 4 vai trò hệ thống (không xóa được): **Quản trị hệ thống**, **Chỉnh sửa**, **Phê duyệt**, **Chỉ xem** (cùng *Khách bên ngoài* cho khách mời). Mỗi tài khoản phải có ít nhất một vai trò.
@@ -26,7 +27,7 @@ Dành cho cán bộ quản trị hệ thống (vai trò **Quản trị hệ th�
 - *Bảng đối chiếu quyền*: toàn bộ chức năng × vai trò để rà soát, lọc theo phân hệ/từ khóa, xuất Excel/PDF.
 - *Nhãn phân loại* (quyền *Cấu hình hệ thống*): thêm / sửa nhãn, màu, mức độ (số lớn hơn là nhạy cảm hơn) và quy tắc của nhãn. Thay đổi quy tắc áp dụng ngay cho mọi tệp mang nhãn. Không đặt các tên "Mật", "Tối mật", "Tuyệt mật" — hệ thống không phục vụ lưu trữ bí mật nhà nước.
 - *Lưu giữ & giữ pháp lý* (quyền *Lưu giữ & giữ pháp lý*): **Chính sách lưu giữ** — chọn phạm vi (Space, thư viện, nhãn, giá trị danh mục), số năm tính từ ngày tạo hoặc ngày sửa cuối và việc làm khi hết hạn (không làm gì / đưa vào *Chờ duyệt xóa* / tự chuyển vào thùng rác). Trong thời gian lưu giữ, tệp người dùng xóa vĩnh viễn được chuyển vào **Kho lưu giữ** (người dùng không thấy): *Trả về thùng rác* hoặc *Xóa vĩnh viễn* khi đã hết hạn. **Giữ pháp lý** — đặt cho một Space/Drive, một thư mục hoặc toàn bộ tệp của một người dùng, có tên và lý do; trong phạm vi giữ, không ai (kể cả quản trị, kể cả job dọn thùng rác) xóa vĩnh viễn được tệp hay phiên bản nào; *Gỡ giữ* bắt buộc ghi lý do. Space đang có chính sách lưu giữ hoặc giữ pháp lý không xóa được.
-- *Nghỉ việc / chuyển đơn vị* (quyền *Người dùng – Quản trị*): chọn người nghỉ việc → xem dữ liệu, liên kết, nhóm, Space (cảnh báo đỏ nếu là chủ sở hữu duy nhất) → chọn người nhận, chọn thu hồi hay giữ liên kết → **Bàn giao và vô hiệu hóa**. Toàn bộ Drive chuyển vào thư mục "Dữ liệu từ <tên>" trong Drive người nhận, mọi chia sẻ giữ nguyên; Space người đó sở hữu chuyển cho người nhận; tài khoản bị vô hiệu hóa. Xuất **biên bản bàn giao** Excel/PDF (tab *Biên bản đã lập*). Tab *Chuyển đơn vị*: đổi đơn vị và xem quyền mất / có thêm theo đơn vị mới.
+- *Nghỉ việc / chuyển đơn vị* (quyền *Người dùng – Quản trị*): chọn người nghỉ việc → xem dữ liệu, liên kết, nhóm, Space (cảnh báo đỏ nếu là chủ sở hữu duy nhất) → chọn người nhận, chọn thu hồi hay giữ liên kết → **Bàn giao và vô hiệu hóa**. Toàn bộ Drive chuyển vào thư mục "Dữ liệu từ <tên>" trong Drive người nhận, mọi chia sẻ giữ nguyên; Space người đó sở hữu chuyển cho người nhận; người đó bị vô hiệu hóa trong BlueDrive — **khoá tài khoản ở BlueID** để chặn đăng nhập (lần đăng nhập BlueID kế tiếp của tài khoản còn hiệu lực sẽ bật lại người đó). Xuất **biên bản bàn giao** Excel/PDF (tab *Biên bản đã lập*). Tab *Chuyển đơn vị*: đổi đơn vị và xem quyền mất / có thêm theo đơn vị mới.
 - *Truy cập khẩn cấp* (quyền *Truy cập khẩn cấp*): quản trị không tự xem được nội dung của người khác. Khi cần (sự cố, yêu cầu pháp lý), chọn Drive/Space, thời hạn (tối đa 24 giờ) và lý do; quyền tự hết hạn, *Kết thúc ngay* được. Mọi lượt được ghi nhật ký mức cao và báo cho chủ Drive / Quản lý Space, trừ chế độ *Điều tra* (cần quyền *Điều tra*).
 - *Báo cáo quyền truy cập* (quyền *Báo cáo quyền truy cập*; Quản lý Space mở được cho Space của mình): chọn loại báo cáo — *Kiểm tra quyền* (tư liệu + người dùng hoặc nhóm: quyền hiệu lực và vì sao), *Người này truy cập được gì?*, *Chia sẻ ra ngoài*, *Liên kết*, *Quyền riêng*, *Sắp / đã hết hạn* — lọc theo Space, **Xem báo cáo**, rồi *Xuất Excel / PDF*. Phần **Thao tác hàng loạt**: thu hồi mọi liên kết "Bất kỳ ai" (một Space hoặc toàn hệ thống), gỡ toàn bộ quyền đã cấp cho một người dùng / khách, xóa khách không đăng nhập N ngày. Mọi thao tác được ghi nhật ký.
 
@@ -40,8 +41,10 @@ Loại danh mục (loại sản phẩm truyền thông, chủ đề, chiến d�
 - **Sự cố an toàn thông tin** (HSMT 3.4, quyền `incident.view/upload/edit/admin`): ở trang *Cảnh báo* bấm *Lập hồ sơ sự cố* để mở hồ sơ điền sẵn từ cảnh báo (cảnh báo được đánh dấu đã xử lý và hiện mã hồ sơ `SC-…`), hoặc tạo trực tiếp ở *Quản trị > Sự cố an toàn thông tin*. Trong hồ sơ: cập nhật trạng thái (Mới phát hiện → Đang điều tra → Đang ngăn chặn → Đang khắc phục → Đã khắc phục → Đã đóng), nguyên nhân, các bên phối hợp, biện pháp khắc phục, kết luận; dòng thời gian ghi mọi thay đổi. Chỉ `incident.admin` giao người xử lý, đóng và sửa hồ sơ đã đóng. Xuất hồ sơ PDF/Excel, xuất sổ theo dõi theo bộ lọc. Quy trình chi tiết, mức độ, thời hạn báo cáo cơ quan chức năng: `docs/quy-trinh-ung-pho-su-co.md`.
 - **Báo cáo**: các nút Xuất Excel/PDF chạy nền; hệ thống báo "Đang xử lý báo cáo..." và gửi thông báo khi xong; tải tại *Báo cáo của tôi*.
 
-## 6. Phiên đăng nhập (#16–17)
-*Quản trị > Phiên đăng nhập*: danh sách phiên toàn hệ thống (thiết bị, IP, thời gian). Thu hồi một phiên, thu hồi toàn bộ phiên của người dùng, khóa tài khoản.
+## 6. Phiên đăng nhập
+
+Phiên đăng nhập là của BlueID: xem và thu hồi ở cổng quản trị BlueID (khoá tài khoản ở BlueID đăng xuất người đó khỏi BlueDrive trong
+vài giây). Bảng điều khiển quản trị của BlueDrive hiện số **người đang hoạt động** (30 phút).
 
 ## 6a. Thiết bị đồng bộ (BlueDrive Desktop)
 

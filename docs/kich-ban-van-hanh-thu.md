@@ -2,7 +2,9 @@
 
 Dùng cho Chủ đầu tư khi vận hành thử (HSMT mục 3.5) và nghiệm thu theo từng dòng chức năng mục 3.2 (HSMT không có mục 25).
 
-**Chuẩn bị**: hệ thống đã cài đặt (`docs/huong-dan-cai-dat.md`), đã nạp dữ liệu mẫu (`scripts/seed.ps1`): tài khoản `canbo1`, `canbo2` (Biên tập/Tải lên), `canbo3` (Phê duyệt), `canbo4` (Chỉ xem), `canbo5` (Chỉnh sửa), mật khẩu ban đầu `DEMO_PASSWORD` trong `deploy/.env` (sinh ngẫu nhiên khi cài đặt hoặc khi chạy `scripts/seed.*`, đổi khi đăng nhập lần đầu); 2 nhóm tài nguyên; tệp mẫu các loại. Cấu hình SMTP để kiểm tra email.
+**Chuẩn bị**: hệ thống đã cài đặt (`docs/huong-dan-cai-dat.md`) và đăng nhập qua BlueID; đã nạp dữ liệu mẫu (`scripts/seed.ps1`), dữ liệu dùng 5 người đầu (theo tên đăng nhập) có giấy phép `drive.standard` của tổ chức. Trong bảng, `canbo1`..`canbo5` là năm người đó; vai trò BlueDrive (Chỉnh sửa, Phê duyệt, Chỉ xem) gán ở *Quản trị > Người dùng > Vai trò BlueDrive*.
+
+> Từ bước B9 (docs/chuyen-sang-blueid.md) đăng nhập, mật khẩu, khoá tài khoản, phiên đăng nhập, thêm/sửa/xoá người dùng, nhóm, đơn vị và mời khách là của **BlueID**: các dòng #1–4 (phần thêm/sửa/xoá), #14 (đăng nhập sai), #16, #17 kiểm ở cổng BlueID; ở BlueDrive kiểm việc danh bạ đồng bộ về và vai trò BlueDrive.
 
 Cột "Kết quả mong đợi" ghi "Thành công" nghĩa là thao tác thực hiện được, dữ liệu hiển thị đúng, có thông báo tiếng Việt.
 

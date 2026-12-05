@@ -1,6 +1,8 @@
 # PROMPT CHO CLAUDE CODE — XÂY DỰNG "BLUEDRIVE"
 ## Hệ thống phần mềm lưu trữ sản phẩm truyền thông dân số
 
+> **Đã thay thế (2026-12)**: các mục về đăng nhập, mật khẩu, phiên, tài khoản/nhóm/đơn vị cục bộ, khách đăng nhập bằng mã email và thẻ API cá nhân không còn áp dụng — BlueDrive đăng nhập qua BlueID, danh bạ và khách lấy từ BlueID (`docs/chuyen-sang-blueid.md`, `docs/00-quyet-dinh-ky-thuat-bluesite.md` mục 45–52).
+
 > Đặt file này ở thư mục gốc repo (có thể đổi tên thành `SPEC.md` và tóm tắt vào `CLAUDE.md`). Làm việc theo từng PHASE ở mục 12. Sau mỗi phase: build xanh, test xanh, cập nhật `docs/traceability.md`, commit.
 
 ---

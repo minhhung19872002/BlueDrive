@@ -1,13 +1,14 @@
 ﻿<#
 .SYNOPSIS
   Kiểm thử nghiệm thu: tải lên tệp video lớn (mặc định 2 GB) bằng giao thức tus có tạm dừng/tiếp tục, rồi kiểm tra tua (HTTP Range).
+  Đăng nhập là của BlueID: thẻ truy cập lấy bằng công cụ bluedrive-perf (mở trình duyệt, đăng nhập BlueID, in thẻ).
 .EXAMPLE
-  pwsh -File scripts/test-large-upload.ps1 -BaseUrl http://localhost:8088 -Username admin -Password '...'
+  $t = dotnet desktop/tools/BlueDrive.Sync.Perf/bin/Release/net10.0-windows10.0.22621.0/bluedrive-perf.dll token --server http://localhost:8088
+  pwsh -File scripts/test-large-upload.ps1 -BaseUrl http://localhost:8088 -AccessToken $t
 #>
 param(
     [string]$BaseUrl = 'http://localhost',
-    [Parameter(Mandatory = $true)][string]$Username,
-    [Parameter(Mandatory = $true)][string]$Password,
+    [Parameter(Mandatory = $true)][string]$AccessToken,
     [long]$SizeMb = 2048,
     [int]$ChunkMb = 50
 )
@@ -16,9 +17,8 @@ Add-Type -AssemblyName System.Net.Http
 $client = [System.Net.Http.HttpClient]::new()
 $client.Timeout = [TimeSpan]::FromHours(2)
 
-$login = Invoke-RestMethod -Method Post "$BaseUrl/api/v1/auth/login" -ContentType 'application/json' -Body (@{ username = $Username; password = $Password } | ConvertTo-Json)
-$token = $login.accessToken
-$ws = $login.user.personalWorkspaceId
+$token = $AccessToken.Trim()
+$ws = (Invoke-RestMethod "$BaseUrl/api/v1/auth/me" -Headers @{ Authorization = "Bearer $token" }).personalWorkspaceId
 $client.DefaultRequestHeaders.Authorization = [System.Net.Http.Headers.AuthenticationHeaderValue]::new('Bearer', $token)
 $client.DefaultRequestHeaders.Add('Tus-Resumable', '1.0.0')
 

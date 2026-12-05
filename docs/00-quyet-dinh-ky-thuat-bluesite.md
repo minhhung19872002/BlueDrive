@@ -417,6 +417,15 @@ Không dùng gói trả phí/"Pro" nào của TipTap.
 - Phép thử: `Demo_seed_creates_users…` → `Demo_data_of_a_BlueID_tenant_uses_its_licensed_people…` (một lần mỗi tenant, đủ loại tệp, site,
   tenant chưa có người thì chưa nạp).
 
+## 53. B9d-2 — tài liệu theo BlueID (2026-12-06)
+
+- Hướng dẫn sử dụng (đăng nhập BlueID, khách mời BlueID, ứng dụng di động), quản trị (đơn vị/người/nhóm/khách chỉ xem + vai trò BlueDrive,
+  phiên là của BlueID, nghỉ việc → khoá ở BlueID), cài đặt (mục 2a: biến `BLUEID_*`, địa chỉ cần đăng ký ở BlueID; đăng nhập lần đầu =
+  người có `Drive.Admin`), kịch bản vận hành thử (người mẫu = 5 người có giấy phép đầu tiên; dòng đăng nhập/mật khẩu/phiên kiểm ở BlueID),
+  README di động, `CLAUDE.md`; đặc tả gốc `PROMPT_BlueDrive_ClaudeCode.md` giữ làm lịch sử, thêm ghi chú phần đăng nhập đã thay thế.
+- `scripts/test-large-upload.ps1` nhận `-AccessToken` thay cho tên/mật khẩu; thẻ lấy bằng `bluedrive-perf token --server URL` (đăng nhập
+  BlueID trong trình duyệt như BlueDrive Desktop, in thẻ truy cập). Ảnh chụp màn hình phiên đăng nhập (đã gỡ) xoá khỏi `docs/images`.
+
 ## 21. Quyết định Phase 10 (khả năng mở rộng)
 
 - **Gói khối** = manifest (id dạng tên miền ngược, phiên bản a.b.c, phạm vi, thuộc tính phẳng text/number/boolean, chiều cao) + **một** tài liệu HTML tự chứa

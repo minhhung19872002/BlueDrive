@@ -39,13 +39,12 @@ npx expo export --platform android   # thử đóng gói JS
 Không cần sửa mã nguồn. Ở màn hình **Đăng nhập**, nhập:
 
 - **Địa chỉ máy chủ**: địa chỉ hệ thống BlueDrive của đơn vị, ví dụ `https://drive.example.gov.vn` (có thể bỏ `https://`, ứng dụng tự thêm). Địa chỉ được ghi nhớ cho lần sau.
-- **Tên đăng nhập / Mật khẩu**: tài khoản BlueDrive.
+- Bấm **Đăng nhập bằng BlueID**: trang đăng nhập BlueID của tổ chức mở trong trình duyệt hệ thống, đăng nhập xong quay lại ứng dụng (client công khai `bluedrive-mobile`, PKCE, địa chỉ quay về `vn.bluestar.bluedrive:/oauth`).
 
 Lưu ý:
 
 - Ứng dụng gọi API tại `<địa chỉ máy chủ>/api/v1/...` và gửi `User-Agent: BlueDriveMobile/<phiên bản> (<nền tảng>)` để máy chủ ghi nhận thiết bị là "Ứng dụng BlueDrive trên Android/iOS" trong danh sách phiên đăng nhập.
-- Token được lưu trong **SecureStore** (Keychain/Keystore). Access token được tự làm mới (một yêu cầu refresh duy nhất tại một thời điểm, refresh token xoay vòng).
-- Nếu tài khoản bị buộc đổi mật khẩu (lần đầu hoặc hết hạn), ứng dụng tự chuyển sang màn hình **Đổi mật khẩu**.
+- Thẻ BlueID được lưu trong **SecureStore** (Keychain/Keystore) và tự làm mới ở BlueID (một yêu cầu làm mới tại một thời điểm, refresh token xoay vòng). Máy chủ chưa dùng BlueID (không có `GET /api/v1/auth/mobile`) bị báo lỗi ngay.
 - Môi trường nội bộ dùng `http://` vẫn chạy được (đã bật `usesCleartextTraffic` trên Android và `NSAllowsArbitraryLoads` trên iOS). Khi triển khai chính thức nên dùng HTTPS và có thể tắt hai tùy chọn này trong `app.json`.
 - Trình xem Office/PDF dùng ONLYOFFICE Document Server mà máy chủ BlueDrive cấu hình (`OnlyOffice:PublicUrl`); điện thoại phải truy cập được địa chỉ đó.
 - Đổi máy chủ: **Cài đặt → Đăng xuất**, rồi nhập địa chỉ mới ở màn hình đăng nhập.

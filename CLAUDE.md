@@ -1,7 +1,7 @@
 # BlueDrive — hướng dẫn cho Claude Code
 
-BlueDrive là **sản phẩm thương mại** lưu trữ và cộng tác tài liệu (kiểu Google Drive / OneDrive), bán quốc tế, nhiều khách hàng (chuyển sang
-đăng nhập BlueID theo đặc tả riêng). **BlueSite** (`PROMPT_BlueSite_ClaudeCode.md`) là tầng site / trang / tin tức / danh sách / cổng nội bộ
+BlueDrive là **sản phẩm thương mại** lưu trữ và cộng tác tài liệu (kiểu Google Drive / OneDrive), bán quốc tế, nhiều khách hàng (đăng nhập
+BlueID — `docs/chuyen-sang-blueid.md`). **BlueSite** (`PROMPT_BlueSite_ClaudeCode.md`) là tầng site / trang / tin tức / danh sách / cổng nội bộ
 trên cùng nền (tương đương SharePoint), bán bằng giấy phép riêng (`site.*`).
 Lịch sử: kho bắt đầu là gói thầu cho Trung tâm Thông tin, Chuyển đổi số và Dịch vụ dân số (Cục Dân số); đặc tả gốc `PROMPT_BlueDrive_ClaudeCode.md`,
 HSMT `docs/hsmt/yeu-cau-ky-thuat.txt` và `docs/traceability.md` giờ là **tài liệu lịch sử** (không còn là điều kiện nghiệm thu).
