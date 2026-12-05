@@ -189,7 +189,9 @@ public static class BlueIdSetup
                     var services = ctx.HttpContext.RequestServices;
                     services.GetRequiredService<ITenantSwitch>().Use(tenant);
                     await services.GetRequiredService<ITenantStore>().EnsureAsync(tenant, null, ctx.HttpContext.RequestAborted);
-                    await services.GetRequiredService<BlueDrive.Infrastructure.MultiTenancy.TenantProvisioner>().EnsureAsync(ctx.HttpContext.RequestAborted);
+                    // A tenant met now: its people, groups and units (and demo data) come with a directory round now, not in 15 minutes.
+                    if (await services.GetRequiredService<BlueDrive.Infrastructure.MultiTenancy.TenantProvisioner>().EnsureAsync(ctx.HttpContext.RequestAborted))
+                        services.GetRequiredService<BlueIdDirectorySync>().RequestRun();
                     await services.GetRequiredService<BlueIdUsers>().SyncAsync(who, ctx.HttpContext.RequestAborted);
                 };
                 o.Events.OnRemoteFailure = ctx =>
@@ -234,7 +236,8 @@ public static class BlueIdSetup
             // A tenant is created the first time it is met (docs/chuyen-sang-blueid.md 3.7, lazy provisioning).
             await ctx.RequestServices.GetRequiredService<ITenantStore>().EnsureAsync(Tenancy.FromBlueId(who.TenantId)!.Value, null, ctx.RequestAborted);
             // Its reference data (system roles…) before anything maps BlueID's roles onto them (step B8b).
-            await ctx.RequestServices.GetRequiredService<BlueDrive.Infrastructure.MultiTenancy.TenantProvisioner>().EnsureAsync(ctx.RequestAborted);
+            if (await ctx.RequestServices.GetRequiredService<BlueDrive.Infrastructure.MultiTenancy.TenantProvisioner>().EnsureAsync(ctx.RequestAborted))
+                ctx.RequestServices.GetRequiredService<BlueIdDirectorySync>().RequestRun();
             var viaCookie = !ctx.Request.Headers.Authorization.ToString().StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase);
             if (viaCookie && !HttpMethods.IsGet(ctx.Request.Method) && !HttpMethods.IsHead(ctx.Request.Method) && !HttpMethods.IsOptions(ctx.Request.Method)
                 && !ctx.Request.Headers.ContainsKey(CsrfHeader))

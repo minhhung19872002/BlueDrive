@@ -15,10 +15,11 @@ namespace BlueDrive.Infrastructure.MultiTenancy;
 public sealed class TenantProvisioner(AppDbContext db, ITenantStore tenants, IPermissionService permissions)
 {
     /// <summary>The tenant of the context (the request's), made ready once.</summary>
-    public async Task EnsureAsync(CancellationToken ct)
+    /// <returns>true when it was made ready now (its directory has not been read yet).</returns>
+    public async Task<bool> EnsureAsync(CancellationToken ct)
     {
         var tenantId = db.CurrentTenantId;
-        if (await tenants.FindAsync(tenantId, ct) is { ProvisionedAt: not null }) return;
+        if (await tenants.FindAsync(tenantId, ct) is { ProvisionedAt: not null }) return false;
         await tenants.EnsureAsync(tenantId, null, ct);
         await using (var tx = await db.Database.BeginTransactionAsync(ct))
         {
@@ -28,5 +29,6 @@ public sealed class TenantProvisioner(AppDbContext db, ITenantStore tenants, IPe
         }
         await tenants.MarkProvisionedAsync(tenantId, ct);
         permissions.Invalidate();
+        return true;
     }
 }
