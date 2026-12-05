@@ -400,6 +400,23 @@ Không dùng gói trả phí/"Pro" nào của TipTap.
   dùng BlueID. Bỏ đăng nhập mật khẩu, `/auth/refresh`, `/auth/logout`, đổi mật khẩu (màn hình, mục cài đặt, chặn "phải đổi mật khẩu"),
   tên đăng nhập nhớ lần trước. Thẻ lưu bởi bản cũ (không có cấu hình BlueID) → làm mới thất bại có chủ đích, người dùng đăng nhập lại.
 
+## 52. B9d-1 — dữ liệu mẫu theo tổ chức BlueID, compose và cài đặt trỏ BlueID (2026-12-06)
+
+- **Dữ liệu mẫu** (`Seed:Demo=true`, `DemoData`): không còn tạo người `canbo1..5` có mật khẩu. Mỗi tổ chức (tenant BlueID) nhận dữ liệu mẫu
+  **một lần**, ngay sau vòng đồng bộ danh bạ (`BlueIdDirectorySync`), khi đã có ≥ 3 người hoạt động được cấp `drive.standard` (lấy tối đa 5
+  người đầu theo tên đăng nhập): Drive cá nhân, 2 Space ("Phòng Truyền thông - Tư liệu chung" gắn đơn vị BlueID đầu tiên, "Chiến dịch
+  Ngày Dân số…") với vai trò thành viên, tệp mẫu mọi loại, ảnh trong Drive cá nhân của 2 người, site truyền thông `tin-tuc-dan-so`
+  (`SiteProvisioner`). Không đổi vai trò/giấy phép của ai (của BlueID). Đánh dấu "đã nạp" = Space chiến dịch tồn tại trong tenant. Chạy
+  thật với BlueID dev `acme.test`: 5 người, 2 Space, tệp, site.
+- **Compose production**: bỏ `ADMIN_PASSWORD`/`ADMIN_EMAIL`/`DEMO_PASSWORD`; thêm `BLUEID_ISSUER`, `BLUEID_RESOURCE`, `BLUEID_CLIENT_ID`,
+  `BLUEID_KEY_ID`, `BLUEID_PLATFORM_TENANT_ID` (bắt buộc), `BLUEID_EVENT_BEARER_TOKEN`; khoá riêng của client gắn chỉ đọc
+  (`BLUEID_KEY_FILE`, mặc định `deploy/blueid/client.key.pem`, đã `.gitignore`) vào api và worker. `JWT_SECRET` giữ: còn là khoá dẫn
+  xuất của liên kết chia sẻ và địa chỉ ký.
+- **Script**: `install.ps1/.sh` nhận issuer, tài nguyên, tenant nền tảng, tệp khoá (thiếu → dừng); `seed.ps1/.sh` chỉ bật `SEED_DEMO`;
+  `ci.ps1/.sh` và job compose của GitHub Actions dùng giá trị BlueID giả để kiểm cấu hình.
+- Phép thử: `Demo_seed_creates_users…` → `Demo_data_of_a_BlueID_tenant_uses_its_licensed_people…` (một lần mỗi tenant, đủ loại tệp, site,
+  tenant chưa có người thì chưa nạp).
+
 ## 21. Quyết định Phase 10 (khả năng mở rộng)
 
 - **Gói khối** = manifest (id dạng tên miền ngược, phiên bản a.b.c, phạm vi, thuộc tính phẳng text/number/boolean, chiều cao) + **một** tài liệu HTML tự chứa

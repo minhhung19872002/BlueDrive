@@ -108,21 +108,33 @@ public class OperationsTests(ApiFactory factory)
     }
 
     [Fact]
-    public async Task Demo_seed_creates_users_groups_and_sample_files_of_every_kind()
+    public async Task Demo_data_of_a_BlueID_tenant_uses_its_licensed_people_and_makes_files_of_every_kind_and_a_site()
     {
+        // People of the tenant licensed for BlueDrive (as the directory or a first sign-in brings them).
+        for (var i = 0; i < 3; i++) await factory.CreateUserClientAsync("bien_tap");
         using var scope = factory.Services.CreateScope();
         var sp = scope.ServiceProvider;
-        var config = new Microsoft.Extensions.Configuration.ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?> { ["Seed:Demo"] = "true" }).Build();
-        var seeder = ActivatorUtilities.CreateInstance<BlueDrive.Infrastructure.Persistence.Seed.DemoDataSeeder>(sp, config);
-        await seeder.SeedAsync();
-        await seeder.SeedAsync(); // idempotent
+        sp.GetRequiredService<Application.Abstractions.ITenantSwitch>().Use(Guid.Parse(FakeBlueId.TenantA));
+        var config = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?> { ["Seed:Demo"] = "true" }).Build();
+        var demo = ActivatorUtilities.CreateInstance<BlueDrive.Infrastructure.Persistence.Seed.DemoData>(sp, config);
+        (await demo.SeedAsync()).Should().BeTrue();
+        (await demo.SeedAsync()).Should().BeFalse("once per tenant");
 
         var db = sp.GetRequiredService<BlueDrive.Infrastructure.Persistence.AppDbContext>();
-        (await Microsoft.EntityFrameworkCore.EntityFrameworkQueryableExtensions.CountAsync(db.Users, u => u.Username.StartsWith("canbo"))).Should().Be(5);
         var kinds = await Microsoft.EntityFrameworkCore.EntityFrameworkQueryableExtensions.ToListAsync(
             System.Linq.Queryable.Distinct(System.Linq.Queryable.Select(db.Files, f => f.MediaType)));
         kinds.Should().Contain([Domain.Enums.MediaType.Image, Domain.Enums.MediaType.Video, Domain.Enums.MediaType.Audio, Domain.Enums.MediaType.Document,
             Domain.Enums.MediaType.Spreadsheet, Domain.Enums.MediaType.Presentation, Domain.Enums.MediaType.Pdf]);
-        // Signing in as a sample person is BlueID's since step B9 (sample people and tenants: step B9d).
+        var space = await Microsoft.EntityFrameworkCore.EntityFrameworkQueryableExtensions.SingleAsync(
+            Microsoft.EntityFrameworkCore.EntityFrameworkQueryableExtensions.Include(db.Workspaces, w => w.Members),
+            w => w.Name == BlueDrive.Infrastructure.Persistence.Seed.DemoData.CampaignSpace);
+        space.Members.Should().HaveCountGreaterThanOrEqualTo(3, "the tenant's people are its members");
+        (await Microsoft.EntityFrameworkCore.EntityFrameworkQueryableExtensions.AnyAsync(db.Sites, s => s.UrlAlias == BlueDrive.Infrastructure.Persistence.Seed.DemoData.SiteAlias))
+            .Should().BeTrue();
+
+        // Another tenant without licensed people gets nothing yet (the next directory round tries again).
+        using var other = factory.Services.CreateScope();
+        other.ServiceProvider.GetRequiredService<Application.Abstractions.ITenantSwitch>().Use(Guid.NewGuid());
+        (await ActivatorUtilities.CreateInstance<BlueDrive.Infrastructure.Persistence.Seed.DemoData>(other.ServiceProvider, config).SeedAsync()).Should().BeFalse();
     }
 }

@@ -8,11 +8,17 @@ x-dotnet-env: &dotnet-env
   Logging__Directory: /app/logs
   App__PublicBaseUrl: ${PUBLIC_BASE_URL:-http://localhost}
   App__OrganizationName: ${ORGANIZATION_NAME:-Trung tâm Thông tin, Chuyển đổi số và Dịch vụ dân số}
+  # Key derivation of share links and signed addresses (not a sign-in: people sign in through BlueID).
   Jwt__Secret: ${JWT_SECRET:?Thiếu JWT_SECRET trong .env}
-  Seed__AdminPassword: ${ADMIN_PASSWORD:?Thiếu ADMIN_PASSWORD trong .env}
-  Seed__AdminEmail: ${ADMIN_EMAIL:-}
+  # BlueID: the only sign-in (docs/chuyen-sang-blueid.md). The client key file is mounted read-only below.
+  BlueId__Issuer: ${BLUEID_ISSUER:?Thiếu BLUEID_ISSUER trong .env}
+  BlueId__Resource: ${BLUEID_RESOURCE:?Thiếu BLUEID_RESOURCE trong .env}
+  BlueId__ClientId: ${BLUEID_CLIENT_ID:-bluedrive}
+  BlueId__KeyFile: /app/blueid/client.key.pem
+  BlueId__KeyId: ${BLUEID_KEY_ID:-bluedrive-1}
+  BlueId__TenantId: ${BLUEID_PLATFORM_TENANT_ID:?Thiếu BLUEID_PLATFORM_TENANT_ID trong .env}
+  BlueId__EventBearerToken: ${BLUEID_EVENT_BEARER_TOKEN:-}
   Seed__Demo: ${SEED_DEMO:-false}
-  Seed__DemoPassword: ${DEMO_PASSWORD:-}
   Storage__Provider: ${STORAGE_PROVIDER:-local}
   Storage__LocalRoot: /data/storage
   Storage__EncryptAtRest: ${STORAGE_ENCRYPT_AT_REST:-true}
@@ -78,6 +84,7 @@ services:
       - file_storage:/data/storage
       - backups:/data/backups
       - logs:/app/logs
+      - ${BLUEID_KEY_FILE:-./blueid/client.key.pem}:/app/blueid/client.key.pem:ro
     depends_on:
       postgres: { condition: service_healthy }
     deploy:
@@ -102,6 +109,7 @@ services:
       - file_storage:/data/storage
       - backups:/data/backups
       - logs:/app/logs
+      - ${BLUEID_KEY_FILE:-./blueid/client.key.pem}:/app/blueid/client.key.pem:ro
     depends_on:
       postgres: { condition: service_healthy }
       api: { condition: service_started }

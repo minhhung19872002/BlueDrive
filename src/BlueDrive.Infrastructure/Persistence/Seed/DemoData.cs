@@ -1,4 +1,6 @@
 using BlueDrive.Application.Abstractions;
+using BlueDrive.Application.Features.Identity;
+using BlueDrive.Application.Features.Sites;
 using BlueDrive.Application.Features.Storage;
 using BlueDrive.Application.Features.Workspaces;
 using BlueDrive.Application.Security;
@@ -14,56 +16,40 @@ using SkiaSharp;
 namespace BlueDrive.Infrastructure.Persistence.Seed;
 
 /// <summary>
-/// Demo data for trial operation (only when Seed:Demo=true and not seeded yet): 5 users, 2 group workspaces and
-/// sample files of every kind (image, video, audio, Word, Excel, PowerPoint, PDF, text).
+/// Demo data of a BlueID tenant for trial operation (<c>Seed:Demo=true</c>, step B9d): made once per tenant, after a directory round has
+/// brought its people. It uses the tenant's own people licensed for BlueDrive (<c>drive.standard</c>, ordered by user name, at most five):
+/// two Spaces with sample files of every kind (image, video, audio, Word, Excel, PowerPoint, PDF, text), files in two personal drives and a
+/// BlueSite communication site. People, their roles and licences stay BlueID's: nothing here signs anyone in.
 /// </summary>
-public sealed class DemoDataSeeder(
-    AppDbContext db, IConfiguration config, ISettingsService settings, IFileContentService content,
-    IFileTypeInspector types, IOfficeEditorProvider office, IBackgroundJobs jobs, ILogger<DemoDataSeeder> logger) : IDataSeeder
+public sealed class DemoData(
+    AppDbContext db, IConfiguration config, ISettingsService settings, IFileContentService content, IFileTypeInspector types, IOfficeEditorProvider office,
+    IBackgroundJobs jobs, SiteProvisioner sites, ILogger<DemoData> logger)
 {
-    public int Order => 10;
+    public const string CampaignSpace = "Chiến dịch Ngày Dân số Việt Nam 26/12", SharedSpace = "Phòng Truyền thông - Tư liệu chung", SiteAlias = "tin-tuc-dan-so";
 
-    public async Task SeedAsync(CancellationToken ct = default)
+    /// <summary>Fewer licensed people than this: the directory has not brought them yet — the next round tries again.</summary>
+    public const int MinPeople = 3;
+
+    /// <returns>true when the data was made now.</returns>
+    public async Task<bool> SeedAsync(CancellationToken ct = default)
     {
-        if (!config.GetValue("Seed:Demo", false) || await db.Users.AnyAsync(u => u.Username == "canbo1", ct)) return;
-        var depts = await db.Organizations.Where(o => o.ParentId != null).OrderBy(o => o.SortOrder).ToListAsync(ct);
-        var roles = await db.Roles.ToDictionaryAsync(r => r.Code, r => r.Id, ct);
-        (string User, string Name, string Position, string Role, int Dept)[] people =
-        [
-            ("canbo1", "Nguyễn Thị Hoa", "Chuyên viên truyền thông", Perm.Roles.Editor, 1),
-            ("canbo2", "Trần Văn Nam", "Biên tập viên", Perm.Roles.Editor, 1),
-            ("canbo3", "Lê Thu Hằng", "Trưởng phòng", Perm.Roles.Approver, 1),
-            ("canbo4", "Phạm Minh Đức", "Chuyên viên", Perm.Roles.Viewer, 2),
-            ("canbo5", "Hoàng Lan Anh", "Kỹ thuật viên", Perm.Roles.Editor, 2),
-        ];
-        var users = new List<User>();
-        foreach (var p in people)
-        {
-            var u = new User { Username = p.User, FullName = p.Name, Position = p.Position, OrganizationId = depts.ElementAtOrDefault(p.Dept)?.Id ?? depts.First().Id };
-            u.UserRoles.Add(new UserRole { UserId = u.Id, RoleId = roles[p.Role] });
-            db.Users.Add(u);
-            await WorkspaceProvisioning.EnsurePersonalWorkspaceAsync(db, settings, u, ct);
-            users.Add(u);
-        }
+        if (!config.GetValue("Seed:Demo", false) || await db.Workspaces.AnyAsync(w => w.Name == CampaignSpace, ct)) return false;
+        var people = await db.Users
+            .Where(u => u.FromBlueId && u.IsActive && !u.IsGuest && !u.IsApp && u.Licenses.Contains(BlueIdIdentity.DriveLicense))
+            .OrderBy(u => u.Username).Take(5).ToListAsync(ct);
+        if (people.Count < MinPeople) return false;
+        User P(int i) => people[i % people.Count];
+        foreach (var u in people) await WorkspaceProvisioning.EnsurePersonalWorkspaceAsync(db, settings, u, ct);
         await db.SaveChangesAsync(ct);
 
         var now = DateTime.UtcNow;
-        var org = new Workspace { Name = "Phòng Truyền thông - Tư liệu chung", Description = "Tư liệu truyền thông dùng chung của phòng", Type = WorkspaceType.Organization,
-            OrganizationId = depts.ElementAtOrDefault(1)?.Id, OwnerId = users[2].Id, QuotaBytes = 50 * WorkspaceProvisioning.Gb };
-        var campaign = new Workspace { Name = "Chiến dịch Ngày Dân số Việt Nam 26/12", Description = "Ấn phẩm, video, hình ảnh của chiến dịch", Type = WorkspaceType.Group,
-            OwnerId = users[0].Id, QuotaBytes = 50 * WorkspaceProvisioning.Gb };
-        org.Members.AddRange([
-            new WorkspaceMember { WorkspaceId = org.Id, UserId = users[2].Id, MemberRole = WorkspaceMemberRole.Owner, AddedAt = now },
-            new WorkspaceMember { WorkspaceId = org.Id, UserId = users[0].Id, MemberRole = WorkspaceMemberRole.Editor, AddedAt = now },
-            new WorkspaceMember { WorkspaceId = org.Id, UserId = users[1].Id, MemberRole = WorkspaceMemberRole.Uploader, AddedAt = now },
-            new WorkspaceMember { WorkspaceId = org.Id, UserId = users[3].Id, MemberRole = WorkspaceMemberRole.Viewer, AddedAt = now },
-        ]);
-        campaign.Members.AddRange([
-            new WorkspaceMember { WorkspaceId = campaign.Id, UserId = users[0].Id, MemberRole = WorkspaceMemberRole.Owner, AddedAt = now },
-            new WorkspaceMember { WorkspaceId = campaign.Id, UserId = users[1].Id, MemberRole = WorkspaceMemberRole.Editor, AddedAt = now },
-            new WorkspaceMember { WorkspaceId = campaign.Id, UserId = users[4].Id, MemberRole = WorkspaceMemberRole.Editor, AddedAt = now },
-            new WorkspaceMember { WorkspaceId = campaign.Id, UserId = users[2].Id, MemberRole = WorkspaceMemberRole.Approver, AddedAt = now },
-        ]);
+        var unit = await db.Organizations.Where(o => o.FromBlueId && o.IsActive).OrderBy(o => o.Name).Select(o => (Guid?)o.Id).FirstOrDefaultAsync(ct);
+        var org = new Workspace { Name = SharedSpace, Description = "Tư liệu truyền thông dùng chung của phòng", Type = WorkspaceType.Organization,
+            OrganizationId = unit, OwnerId = P(2).Id, QuotaBytes = 50 * WorkspaceProvisioning.Gb };
+        var campaign = new Workspace { Name = CampaignSpace, Description = "Ấn phẩm, video, hình ảnh của chiến dịch", Type = WorkspaceType.Group,
+            OwnerId = P(0).Id, QuotaBytes = 50 * WorkspaceProvisioning.Gb };
+        Members(org, now, (P(2), WorkspaceMemberRole.Owner), (P(0), WorkspaceMemberRole.Editor), (P(1), WorkspaceMemberRole.Uploader), (P(3), WorkspaceMemberRole.Viewer));
+        Members(campaign, now, (P(0), WorkspaceMemberRole.Owner), (P(1), WorkspaceMemberRole.Editor), (P(4), WorkspaceMemberRole.Editor), (P(2), WorkspaceMemberRole.Approver));
         db.Workspaces.AddRange(org, campaign);
         await db.SaveChangesAsync(ct);
 
@@ -75,21 +61,35 @@ public sealed class DemoDataSeeder(
         var publications = Folder(org, null, "Ấn phẩm điện tử");
         await db.SaveChangesAsync(ct);
 
-        await AddAsync(campaign, images, "Áp phích Ngày Dân số Việt Nam.jpg", Poster("NGÀY DÂN SỐ VIỆT NAM 26/12", new SKColor(11, 83, 148)), users[0], [camp, topic], ["áp phích", "dân số"], ct);
-        await AddAsync(campaign, images, "Infographic Già hóa dân số.png", Poster("GIÀ HÓA DÂN SỐ", new SKColor(0, 128, 96), SKEncodedImageFormat.Png), users[4], [topic], ["infographic"], ct);
-        await AddAsync(campaign, videos, "Video tuyên truyền mẫu.mp4", Resource("video-mau.mp4"), users[1], [camp], ["video"], ct);
-        await AddAsync(campaign, videos, "Spot phát thanh mẫu.mp3", Resource("am-thanh-mau.mp3"), users[1], [camp], ["âm thanh"], ct);
-        await AddAsync(org, docs, "Kế hoạch truyền thông dân số năm 2026.docx", office.BlankTemplate("docx")!, users[2], [topic], ["kế hoạch"], ct);
-        await AddAsync(org, docs, "Bảng theo dõi sản phẩm truyền thông.xlsx", office.BlankTemplate("xlsx")!, users[0], [], ["thống kê"], ct);
-        await AddAsync(org, docs, "Bài trình bày tập huấn.pptx", office.BlankTemplate("pptx")!, users[0], [topic], ["tập huấn"], ct);
-        await AddAsync(org, publications, "Bản tin Dân số và Phát triển.pdf", Pdf(), users[2], [topic], ["bản tin", "ấn phẩm"], ct);
-        await AddAsync(org, docs, "Ghi chú họp giao ban.txt", "Ghi chú họp giao ban tuần: rà soát tiến độ sản phẩm truyền thông về dân số.\n"u8.ToArray(), users[0], [], [], ct);
-        foreach (var u in users.Where(u => u.Username is "canbo1" or "canbo5"))
+        await AddAsync(campaign, images, "Áp phích Ngày Dân số Việt Nam.jpg", Poster("NGÀY DÂN SỐ VIỆT NAM 26/12", new SKColor(11, 83, 148)), P(0), [camp, topic], ["áp phích", "dân số"], ct);
+        await AddAsync(campaign, images, "Infographic Già hóa dân số.png", Poster("GIÀ HÓA DÂN SỐ", new SKColor(0, 128, 96), SKEncodedImageFormat.Png), P(4), [topic], ["infographic"], ct);
+        await AddAsync(campaign, videos, "Video tuyên truyền mẫu.mp4", Resource("video-mau.mp4"), P(1), [camp], ["video"], ct);
+        await AddAsync(campaign, videos, "Spot phát thanh mẫu.mp3", Resource("am-thanh-mau.mp3"), P(1), [camp], ["âm thanh"], ct);
+        await AddAsync(org, docs, "Kế hoạch truyền thông dân số năm 2026.docx", office.BlankTemplate("docx")!, P(2), [topic], ["kế hoạch"], ct);
+        await AddAsync(org, docs, "Bảng theo dõi sản phẩm truyền thông.xlsx", office.BlankTemplate("xlsx")!, P(0), [], ["thống kê"], ct);
+        await AddAsync(org, docs, "Bài trình bày tập huấn.pptx", office.BlankTemplate("pptx")!, P(0), [topic], ["tập huấn"], ct);
+        await AddAsync(org, publications, "Bản tin Dân số và Phát triển.pdf", Pdf(), P(2), [topic], ["bản tin", "ấn phẩm"], ct);
+        await AddAsync(org, docs, "Ghi chú họp giao ban.txt", "Ghi chú họp giao ban tuần: rà soát tiến độ sản phẩm truyền thông về dân số.\n"u8.ToArray(), P(0), [], [], ct);
+        foreach (var u in people.Take(2))
         {
             var personal = await db.Workspaces.FirstAsync(w => w.OwnerId == u.Id && w.Type == WorkspaceType.Personal, ct);
             await AddAsync(personal, null, $"Ảnh hoạt động - {u.FullName}.jpg", Poster(u.FullName.ToUpperInvariant(), new SKColor(120, 60, 160)), u, [], ["cá nhân"], ct);
         }
-        logger.LogInformation("Đã nạp dữ liệu mẫu: 5 người dùng (mật khẩu DEMO_PASSWORD trong .env), 2 nhóm tài nguyên và tệp mẫu");
+
+        // BlueSite: a communication site of the organisation (licensed separately; the people above hold site.standard at BlueID dev).
+        if (!await sites.TakenAsync(SiteAlias, null, ct))
+            await sites.CreateAsync(new SiteProvisioner.Input(SiteType.Communication, "Tin tức Dân số", SiteAlias, "Tin tức, sự kiện và tài nguyên truyền thông dân số",
+                SitePrivacy.Public, null, "vi", "Asia/Ho_Chi_Minh", null, P(0).Id, [P(2).Id], [.. people.Skip(1).Select(u => u.Id)], null), ct);
+        logger.LogInformation("Đã nạp dữ liệu mẫu cho tenant: {Count} người BlueID, 2 Space, tệp mẫu, site {Alias}", people.Count, SiteAlias);
+        return true;
+    }
+
+    private static void Members(Workspace ws, DateTime now, params (User User, WorkspaceMemberRole Role)[] members)
+    {
+        // With fewer than five people the same person comes back: the first role given stays.
+        foreach (var (user, role) in members)
+            if (ws.Members.All(m => m.UserId != user.Id))
+                ws.Members.Add(new WorkspaceMember { WorkspaceId = ws.Id, UserId = user.Id, MemberRole = role, AddedAt = now });
     }
 
     private Folder Folder(Workspace ws, Folder? parent, string name)
@@ -162,7 +162,7 @@ public sealed class DemoDataSeeder(
 
     private static byte[] Resource(string name)
     {
-        var asm = typeof(DemoDataSeeder).Assembly;
+        var asm = typeof(DemoData).Assembly;
         using var s = asm.GetManifestResourceStream(asm.GetManifestResourceNames().First(n => n.EndsWith(name)))!;
         using var ms = new MemoryStream();
         s.CopyTo(ms);

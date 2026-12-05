@@ -123,7 +123,7 @@ public static class DependencyInjection
         services.AddScoped<Application.Features.Operations.ISystemStatusService, Operations.SystemStatusService>();
 
         services.AddScoped<IDataSeeder, ReferenceDataSeeder>();
-        services.AddScoped<IDataSeeder, DemoDataSeeder>();
+        services.AddScoped<Persistence.Seed.DemoData>();
         services.AddScoped<IDataSeeder, SiteReferenceSeeder>();
         return services;
     }

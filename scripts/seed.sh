@@ -1,12 +1,8 @@
 #!/usr/bin/env sh
-# Nạp dữ liệu mẫu (canbo1..canbo5 / DEMO_PASSWORD trong deploy/.env; để trống thì tự sinh ngẫu nhiên).
+# Dữ liệu mẫu (vận hành thử): bật SEED_DEMO=true và khởi động lại API. Mỗi tổ chức BlueID nhận dữ liệu mẫu sau vòng đồng bộ danh bạ kế
+# tiếp, khi đã có ít nhất 3 người được cấp giấy phép drive.standard (2 Space, tệp mẫu, một site BlueSite). Người dùng là của BlueID.
 set -eu
 cd "$(dirname "$0")/../deploy"
 sed -i 's/^SEED_DEMO=.*/SEED_DEMO=true/' .env
-if ! grep -q '^DEMO_PASSWORD=[^[:space:]]' .env; then
-  # No shared default: upper, lower, digit and symbol guaranteed for the password policy.
-  sed -i '/^DEMO_PASSWORD=/d' .env
-  printf '\nDEMO_PASSWORD=Dm@%s7\n' "$(LC_ALL=C tr -dc 'A-HJ-NP-Za-km-z2-9' </dev/urandom | head -c 10)" >> .env
-fi
 docker compose up -d api
-echo "Người dùng mẫu: canbo1..canbo5 / $(sed -n 's/^DEMO_PASSWORD=//p' .env)"
+echo "Đã bật dữ liệu mẫu: xuất hiện sau vòng đồng bộ danh bạ BlueID kế tiếp (khi khởi động API và mỗi 15 phút)."

@@ -35,6 +35,7 @@ public sealed class BlueIdDirectorySync(IServiceScopeFactory scopes, BlueIdSetti
             try
             {
                 foreach (var kind in Kinds) await RoundAsync(tenant, kind, ct);
+                await DemoDataAsync(tenant, ct);
             }
             catch (Exception e) when (e is not OperationCanceledException)
             {
@@ -67,6 +68,14 @@ public sealed class BlueIdDirectorySync(IServiceScopeFactory scopes, BlueIdSetti
                 return;
             }
         }
+    }
+
+    /// <summary>Trial operation (Seed:Demo=true): the tenant's demo data, once its people are here (step B9d).</summary>
+    private async Task DemoDataAsync(Guid tenant, CancellationToken ct)
+    {
+        await using var scope = scopes.CreateAsyncScope();
+        scope.ServiceProvider.GetRequiredService<ITenantSwitch>().Use(tenant);
+        await scope.ServiceProvider.GetRequiredService<BlueDrive.Infrastructure.Persistence.Seed.DemoData>().SeedAsync(ct);
     }
 
     private async Task RoundAsync(Guid tenant, string kind, CancellationToken ct)
