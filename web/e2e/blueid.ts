@@ -6,22 +6,26 @@ import { expect, request, type APIRequestContext, type Browser, type BrowserCont
  *   E2E_BLUEID_USER      administrator (BlueID app role Drive.Admin + Site.Admin), default admin@acme.test
  *   E2E_BLUEID_MEMBERS   four other licensed people, comma separated (the offboarding test deactivates the fourth in BlueDrive)
  *   E2E_BLUEID_PASSWORD  their password (BlueID dev: the sample password of docs/12 section 5)
+ *   E2E_BLUEID_HOST      BlueID's host name, default id.blue.test (BlueID dev); the trial VM's is in its BLUEID_HOSTNAME
  */
 export const ADMIN = process.env.E2E_BLUEID_USER ?? 'admin@acme.test'
 export const MEMBERS = (process.env.E2E_BLUEID_MEMBERS ?? 'ana.nguyen@acme.test,ana.wang@acme.test,bjorn.sato@acme.test,chloe.le@acme.test').split(',').map((s) => s.trim())
 const PASSWORD = process.env.E2E_BLUEID_PASSWORD ?? ''
 export const ADMIN_STATE = 'e2e/.auth/admin.json'
+export const BLUEID_HOST = process.env.E2E_BLUEID_HOST ?? 'id.blue.test'
+/** True while the browser is on BlueID (its sign-in pages), not on BlueDrive. */
+export const atBlueId = (url: URL) => url.host === BLUEID_HOST || url.host.startsWith(`${BLUEID_HOST}:`)
 export const CSRF = { 'X-BlueDrive-Csrf': '1' }
 
 /** On BlueID's sign-in page (after BlueDrive sent the browser there): user name, then password. */
 export async function signInAtBlueId(page: Page, user: string) {
   expect(PASSWORD, 'E2E_BLUEID_PASSWORD').not.toBe('')
-  await page.waitForURL(/id\.blue\.test.*\/login/, { timeout: 30_000 })
+  await page.waitForURL((url) => atBlueId(url) && url.pathname.startsWith('/login'), { timeout: 30_000 })
   await page.fill('input[name=UserName]', user)
   await page.getByRole('button', { name: /next|tiếp/i }).click()
   await page.locator('input[type=password]').fill(PASSWORD)
   await page.locator('button[type=submit]').first().click()
-  await page.waitForURL((url) => !url.host.startsWith('id.blue.test'), { timeout: 30_000 })
+  await page.waitForURL((url) => !atBlueId(url), { timeout: 30_000 })
 }
 
 /** API calls as the administrator (the session saved by auth.setup.ts). */

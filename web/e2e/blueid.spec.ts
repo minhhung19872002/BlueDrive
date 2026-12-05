@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { ADMIN, signInAtBlueId } from './blueid'
+import { ADMIN, atBlueId, signInAtBlueId } from './blueid'
 
 /**
  * The web signs in through BlueID (docs/chuyen-sang-blueid.md, step B1): the browser keeps only an HttpOnly cookie of the BFF, never a token.
@@ -13,7 +13,7 @@ test('web signs in through BlueID, keeps only an HttpOnly cookie, and signs out 
   await signInAtBlueId(page, ADMIN)
 
   // Back on BlueDrive, signed in: the home screen greets the BlueID person.
-  await page.waitForURL((url) => !url.host.startsWith('id.blue.test') && !url.pathname.startsWith('/login'), { timeout: 30_000 })
+  await page.waitForURL((url) => !atBlueId(url) && !url.pathname.startsWith('/login'), { timeout: 30_000 })
   await expect(page.getByText(/Xin chào|Hello/)).toBeVisible({ timeout: 20_000 })
 
   // The session is one HttpOnly, Secure cookie; no token in storage (BFF).

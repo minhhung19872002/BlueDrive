@@ -15,7 +15,8 @@ issuer, BlueDrive đăng ký đủ 3 client (`bluedrive`, `bluedrive-desktop`, `
 
 ## Điều kiện
 
-- Bản ghi DNS A `<host BlueID>` (đề xuất `id.bluestar.com.vn`) → 14.225.83.93 — **chủ sản phẩm tạo**.
+- Bản ghi DNS A `<host BlueID>` (đề xuất `id.bluestar.com.vn`) → 14.225.83.93 — **chủ sản phẩm tạo**. Chưa có thì dùng tạm
+  `id.14-225-83-93.sslip.io` (sslip.io trả đúng IP ghi trong tên; Let's Encrypt cấp chứng chỉ được) — máy thử nghiệm đang chạy như vậy từ 2026-12-06.
 - Máy dev SSH được vào VM (`hung`).
 - Image `blueid/server:<commit>` build **ngoài VM** (build .NET trên VM từng làm treo máy 2026-11-11):
   `git clone --depth 1 https://github.com/minhhung19872002/BlueID && docker build -f deploy/docker/blueid.Dockerfile -t blueid/server:<commit> .`
@@ -24,8 +25,9 @@ issuer, BlueDrive đăng ký đủ 3 client (`bluedrive`, `bluedrive-desktop`, `
 ## Các bước
 
 ```sh
-# 0. Kiểm tài nguyên, sao lưu BlueDrive một lần (ghi tên bản sao lưu vào docs/chuyen-sang-blueid.md, B10)
-ssh hung@14.225.83.93 'free -h; df -h /; cd ~/BlueDrive && sh scripts/backup-now.sh'
+# 0. Kiểm tài nguyên, sao lưu CSDL BlueDrive một lần (ghi tên vào docs/chuyen-sang-blueid.md, B10). backup-now.sh cần compose chạy được,
+#    mà bản sau B9 thiếu BLUEID_* → pg_dump thẳng từ container đang chạy:
+ssh hung@14.225.83.93 'free -h; df -h /; mkdir -p ~/backups-b10; docker exec bluedrive-postgres-1 sh -c "pg_dump -U \$POSTGRES_USER -d \$POSTGRES_DB -Fc" > ~/backups-b10/bluedrive-truoc-b10-$(date +%Y%m%d-%H%M).dump'
 # 1. Đưa image lên, nạp
 scp blueid-server-<commit>.tar.gz hung@14.225.83.93:~/ && ssh hung@14.225.83.93 'gunzip -c ~/blueid-server-<commit>.tar.gz | docker load && rm ~/blueid-server-<commit>.tar.gz'
 # 2. Mã BlueDrive mới nhất trên VM (bộ này nằm trong repo), rồi dựng BlueID
@@ -36,10 +38,16 @@ BLUEID_URL=https://id.bluestar.com.vn BLUEID_ADMIN=admin@acme.test BLUEID_PASSWO
   node deploy/vm/blueid/assign-admin.mjs
 # 5. BlueDrive: xoá CSDL cũ (đã sao lưu ở bước 0), bật dữ liệu mẫu, triển khai bản mới
 ssh hung@14.225.83.93 'cd ~/BlueDrive/deploy && docker compose down && docker volume rm bluedrive_pg_data && sed -i "s/^SEED_DEMO=.*/SEED_DEMO=true/" .env && ~/apps/bluedrive-deploy.sh $(git rev-parse HEAD) pull'
-# 6. Kiểm: https://bluedrive.bluestar.com.vn/health, đăng nhập admin@acme.test qua BlueID, e2e với E2E_BASE_URL=https://bluedrive.bluestar.com.vn
+#    Tenant acme.test được biết khi người đầu tiên của nó đăng nhập; vòng danh bạ chạy ngay sau đó và nạp dữ liệu mẫu.
+# 6. Kiểm: https://bluedrive.bluestar.com.vn/health, đăng nhập admin@acme.test qua BlueID, e2e chỉ đọc (không rải dữ liệu thử lên máy demo):
+cd web && E2E_BASE_URL=https://bluedrive.bluestar.com.vn E2E_BLUEID_HOST=<host BlueID> E2E_BLUEID_PASSWORD=…   npx playwright test --project=desktop e2e/blueid.spec.ts e2e/pages.spec.ts
 ```
 
 ## Lưu ý
+
+- Đổi tên BlueID (ví dụ từ tên sslip.io sang `id.bluestar.com.vn`): sửa `BID_HOST` trong `~/BlueID/deploy/.env`, chạy lại `setup.sh <tên mới> <tag>`
+  (site Caddy và `BLUEID_*` của BlueDrive theo tên mới), rồi triển khai lại BlueDrive; mọi phiên đăng nhập cũ mất (issuer đổi).
+- Chạy lại `setup.sh` trên một BlueID đã có dữ liệu với `.env` mới sinh lại làm web dừng ở `scope_taken`: giữ `~/BlueID/deploy/.env` (script không ghi đè).
 
 - Máy chưa có máy chủ thư: thư BlueID gửi (mã đăng nhập, đặt lại mật khẩu) thất bại và được thử lại; điền `BID_SMTP_*` (STARTTLS) khi có.
 - Bí mật nằm trong `~/BlueID/deploy/.env` (600) và `~/BlueDrive/deploy/blueid/client.key.pem`; không in ra log.
