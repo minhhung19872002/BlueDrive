@@ -63,8 +63,15 @@ if (-not (Test-Path $envFile)) {
         "ONLYOFFICE_JWT_SECRET=$(Random-Secret 40)"
         "STORAGE_MASTER_KEY=$([Convert]::ToBase64String($masterKey))"
         'STORAGE_ENCRYPT_AT_REST=true'
-        "ADMIN_PASSWORD=Bd@$(Random-Secret 12)7"
-        "PERF_USER_PASSWORD=Pf@$(Random-Secret 12)7"
+        # Sign-in: the test BlueID of the stack (fake-blueid); its key and CA come through a volume (docker-compose.perf.yml).
+        'BLUEID_ISSUER=https://id.blue.test/'
+        'BLUEID_RESOURCE=https://api.drive.blue.test'
+        'BLUEID_CLIENT_ID=bluedrive'
+        'BLUEID_KEY_ID=bluedrive-test-1'
+        'BLUEID_PLATFORM_TENANT_ID=0b9f3c1e-0000-4000-8000-00000000000a'
+        'BLUEID_KEY_FILE=./perf/blueid-key-from-volume.pem'
+        'PERF_ID_PORT=8092'
+        'PERF_ID_TLS_PORT=8493'
         'SEED_DEMO=false'
         'CLAMAV_ENABLED=true'
         'CLAMAV_MAX_SCAN_MB=200'
@@ -75,6 +82,9 @@ if (-not (Test-Path $envFile)) {
 $cfg = Read-EnvFile $envFile
 
 New-Item -ItemType Directory -Force (Join-Path $deploy 'downloads') | Out-Null
+# The base compose mounts BLUEID_KEY_FILE; on this stack the real key is fake-blueid's (BlueId__KeyFile=/shared/…): an empty stand-in.
+$keyStandIn = Join-Path $deploy 'perf/blueid-key-from-volume.pem'
+if (-not (Test-Path $keyStandIn)) { New-Item -ItemType File $keyStandIn | Out-Null }
 
 Write-Host '==> Khởi động stack kiểm thử tải (project bluedrive-perf, CPU 0-7)' -ForegroundColor Cyan
 $up = $compose + @('--profile', 'clamav', 'up', '-d')
@@ -112,13 +122,12 @@ if (-not $SkipSeed) {
     Write-Host "==> Nạp dữ liệu kiểm thử: $Users người dùng, $Files tệp, $AuditRows dòng nhật ký" -ForegroundColor Cyan
     $env:PERF_CONNECTION = "Host=127.0.0.1;Port=$($cfg.PERF_PG_PORT);Database=$($cfg.POSTGRES_DB);Username=$($cfg.POSTGRES_USER);Password=$($cfg.POSTGRES_PASSWORD);Command Timeout=0"
     $env:PERF_BASE_URL = $base
-    $env:PERF_ADMIN_PASSWORD = $cfg.ADMIN_PASSWORD
-    $env:PERF_USER_PASSWORD = $cfg.PERF_USER_PASSWORD
+    $env:PERF_ID_URL = "http://127.0.0.1:$($cfg.PERF_ID_PORT)"
     try {
         dotnet run --file (Join-Path $root 'tests/load/seed/PerfSeed.cs') -c Release -- --users $Users --files $Files --audit $AuditRows
         if ($LASTEXITCODE -ne 0) { throw 'Nạp dữ liệu kiểm thử lỗi.' }
     }
-    finally { Remove-Item Env:PERF_CONNECTION, Env:PERF_ADMIN_PASSWORD, Env:PERF_USER_PASSWORD -ErrorAction SilentlyContinue }
+    finally { Remove-Item Env:PERF_CONNECTION, Env:PERF_ID_URL -ErrorAction SilentlyContinue }
 }
 
 Write-Host ''

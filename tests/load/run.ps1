@@ -31,6 +31,7 @@ $k6 = (Get-Command k6 -ErrorAction SilentlyContinue).Source
 if (-not $k6) { $k6 = 'C:\Program Files\k6\k6.exe' }
 $edge = "http://localhost:$($cfg.PERF_EDGE_PORT)"
 $direct = "http://localhost:$($cfg.HTTP_PORT)"
+$idUrl = "http://127.0.0.1:$($cfg.PERF_ID_PORT)"
 $runName = if ($Name) { "$Test-$Name" } else { $Test }
 
 function Psql([string]$sql) {
@@ -62,7 +63,7 @@ function Write-StatsSummary([string]$file, [string]$out) {
 
 function Invoke-K6([string]$script, [string]$result, [hashtable]$vars) {
     $args2 = @('run', '--quiet', '--out', "csv=$(Join-Path $results "$result.csv.gz")")
-    $all = @{ BASE_URL = $edge; PERF_USER_PASSWORD = $cfg.PERF_USER_PASSWORD; RESULT_NAME = $result }
+    $all = @{ BASE_URL = $edge; PERF_ID_URL = $idUrl; RESULT_NAME = $result }
     foreach ($k in $vars.Keys) { $all[$k] = $vars[$k] }
     foreach ($k in $Env.Keys) { $all[$k] = $Env[$k] }
     foreach ($k in $all.Keys) { $args2 += @('-e', "$k=$($all[$k])") }
@@ -72,8 +73,8 @@ function Invoke-K6([string]$script, [string]$result, [hashtable]$vars) {
 }
 
 function Get-AdminToken {
-    $body = @{ username = 'perf001'; password = $cfg.PERF_USER_PASSWORD } | ConvertTo-Json
-    (Invoke-RestMethod -Method Post -Uri "$direct/api/v1/auth/login" -Body $body -ContentType 'application/json').accessToken
+    # perf000 holds Drive.Admin at the stack's test BlueID (tests/load/fake-blueid).
+    (Invoke-RestMethod -Method Post -Uri "$idUrl/perf/token?username=perf000").access_token
 }
 
 if ($Background) {
@@ -106,12 +107,12 @@ try {
         't6' {
             Push-Location $root
             try {
-                $env:BASE_URL = $edge; $env:PERF_USER_PASSWORD = $cfg.PERF_USER_PASSWORD
+                $env:BASE_URL = $edge; $env:PERF_ID_URL = $idUrl; $env:PERF_ID_TLS_PORT = $cfg.PERF_ID_TLS_PORT
                 foreach ($k in $Env.Keys) { Set-Item "Env:$k" $Env[$k] }
                 node (Join-Path $load 't6-onlyoffice.mjs')
                 $code = $LASTEXITCODE
             }
-            finally { Remove-Item Env:PERF_USER_PASSWORD -ErrorAction SilentlyContinue; Pop-Location }
+            finally { Remove-Item Env:PERF_ID_URL, Env:PERF_ID_TLS_PORT -ErrorAction SilentlyContinue; Pop-Location }
         }
         't8' {
             # Backup under load: T1 (100 users) runs while a full backup is taken; then the restore time (RTO) is measured.

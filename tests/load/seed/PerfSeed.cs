@@ -6,12 +6,14 @@
 // DbContext and audit hash so the data looks exactly like production data:
 //   1. sample contents (Word, Excel, PowerPoint, video, audio, image, text) uploaded through the API, so they are encrypted,
 //      scanned and thumbnailed by the real pipeline;
-//   2. N users (roles: admin / approver / viewer / editor) with personal workspaces, 10 group workspaces with mixed member roles;
+//   2. N people perf001..perfN (the stack's test BlueID lists them; its directory round brings them in with their personal drives) get
+//      their BlueDrive roles (admin / approver / viewer / editor); 10 group workspaces with mixed member roles;
 //   3. folders and F file records spread over 3 years, pointing at the sample contents (catalog items, tags, approvals);
 //   4. shares between users;
 //   5. A audit rows over the last 12 months that extend the existing hash chain (AuditLogger.ComputeHash).
 // Each step is skipped when its data is already there, so the tool can be re-run.
-// Environment: PERF_CONNECTION, PERF_BASE_URL, PERF_ADMIN_PASSWORD, PERF_USER_PASSWORD (from deploy/.env.perf, never hard-coded).
+// Environment: PERF_CONNECTION, PERF_BASE_URL (from deploy/.env.perf), PERF_ID_URL (the test BlueID: tokens of perf000 = Drive.Admin
+// and of the perf people, deploy/docker-compose.perf.yml). Everything runs in the perf tenant (FakeBlueId.TenantA).
 // Arguments: --users 100 --files 200000 --audit 2000000
 
 using System.Diagnostics;
@@ -35,25 +37,28 @@ var fileCount = Arg("--files", 200_000);
 var auditCount = Arg("--audit", 2_000_000);
 var connection = Env("PERF_CONNECTION");
 var baseUrl = Env("PERF_BASE_URL").TrimEnd('/');
-var adminPassword = Env("PERF_ADMIN_PASSWORD");
-var userPassword = Env("PERF_USER_PASSWORD");
+var idUrl = Env("PERF_ID_URL").TrimEnd('/');
+var tenant = Guid.Parse("0b9f3c1e-0000-4000-8000-00000000000a");
 var rnd = new Random(20261104);
 var now = DateTime.UtcNow;
 var clock = Stopwatch.StartNew();
 
 await using var dataSource = new NpgsqlDataSourceBuilder(connection).Build();
-AppDbContext NewDb() => new(new DbContextOptionsBuilder<AppDbContext>().UseNpgsql(dataSource).UseSnakeCaseNamingConvention().Options);
+AppDbContext NewDb() => new(new DbContextOptionsBuilder<AppDbContext>().UseNpgsql(dataSource).UseSnakeCaseNamingConvention().Options, new FixedTenant(tenant));
 
 // --- 1. Sample contents through the API -------------------------------------------------------------------------------------
-await using (var cmd = dataSource.CreateCommand("UPDATE users SET must_change_password = false WHERE username = 'admin'"))
-    await cmd.ExecuteNonQueryAsync();
-using var http = new HttpClient { BaseAddress = new Uri(baseUrl + "/"), Timeout = TimeSpan.FromMinutes(5) };
-var login = await http.PostAsJsonAsync("api/v1/auth/login", new { username = "admin", password = adminPassword });
-if (!login.IsSuccessStatusCode) Fail($"Đăng nhập admin lỗi {(int)login.StatusCode}: {await login.Content.ReadAsStringAsync()}");
-var auth = await login.Content.ReadFromJsonAsync<JsonElement>();
-http.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", auth.GetProperty("accessToken").GetString());
-var adminId = Guid.Parse(auth.GetProperty("user").GetProperty("id").GetString()!);
-var adminWs = Guid.Parse(auth.GetProperty("user").GetProperty("personalWorkspaceId").GetString()!);
+using var http = new HttpClient { BaseAddress = new Uri(baseUrl + "/"), Timeout = TimeSpan.FromHours(2) }; // the permission model rebuild at the end can take long
+// The administrator of the perf tenant: perf000 holds Drive.Admin at the test BlueID; their first call creates them here.
+using (var id = new HttpClient())
+{
+    var issued = await id.PostAsync($"{idUrl}/perf/token?username=perf000", null);
+    if (!issued.IsSuccessStatusCode) Fail($"BlueID giả không cấp thẻ perf000 ({(int)issued.StatusCode}): {await issued.Content.ReadAsStringAsync()}");
+    var token = (await issued.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("access_token").GetString();
+    http.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
+}
+var me = await http.GetFromJsonAsync<JsonElement>("api/v1/auth/me");
+var adminId = me.GetProperty("id").GetGuid();
+var adminWs = me.GetProperty("personalWorkspaceId").GetGuid();
 
 var resources = typeof(OnlyOfficeProvider).Assembly;
 byte[] Resource(string suffix)
@@ -102,35 +107,33 @@ List<User> users;
 List<Workspace> groups;
 await using (var db = NewDb())
 {
-    if (!await db.Users.AnyAsync(u => u.Username == "perf001"))
+    var names = Enumerable.Range(1, userCount).Select(i => $"perf{i:000}@perf.test").ToList();
+    // The directory round at start-up brings the people of the test BlueID (each with a personal drive): wait for it.
+    for (var tries = 0; await db.Users.CountAsync(u => names.Contains(u.Username)) < userCount; tries++)
     {
-        var orgs = await db.Organizations.Where(o => o.ParentId != null).OrderBy(o => o.SortOrder).Select(o => o.Id).ToListAsync();
-        if (orgs.Count == 0) orgs = await db.Organizations.Select(o => o.Id).ToListAsync();
+        if (tries >= 60) Fail($"Danh bạ BlueID giả chưa đưa đủ {userCount} người perf vào (xem PERF_USERS của fake-blueid, logs api).");
+        await Task.Delay(2000);
+    }
+    if (!await db.Workspaces.AnyAsync(w => w.Type == WorkspaceType.Group && w.Description != null && w.Description.StartsWith("Không gian nhóm kiểm thử tải")))
+    {
+        var orgs = await db.Organizations.OrderBy(o => o.SortOrder).Select(o => (Guid?)o.Id).ToListAsync();
         var roles = await db.Roles.ToDictionaryAsync(r => r.Code, r => r.Id);
-        var hash = new PasswordService(null!, null!, TimeProvider.System).Hash(userPassword);
-        string[] family = ["Nguyễn", "Trần", "Lê", "Phạm", "Hoàng", "Vũ", "Đặng", "Bùi", "Đỗ", "Hồ"];
-        string[] given = ["Thị Hoa", "Văn Nam", "Thu Hằng", "Minh Đức", "Lan Anh", "Quốc Bảo", "Ngọc Mai", "Hữu Phúc", "Thanh Tâm", "Gia Huy"];
+        var people = await db.Users.Include(u => u.UserRoles).Where(u => names.Contains(u.Username)).OrderBy(u => u.Username).ToListAsync();
         for (var i = 1; i <= userCount; i++)
         {
+            var u = people[i - 1];
             var role = i <= 3 ? "quan_tri" : i <= 13 ? "phe_duyet" : i <= 33 ? "chi_xem" : "bien_tap";
-            var u = new User
-            {
-                Username = $"perf{i:000}", FullName = $"{family[i % family.Length]} {given[(i / family.Length) % given.Length]} {i:000}",
-                Position = role switch { "quan_tri" => "Quản trị hệ thống", "phe_duyet" => "Trưởng phòng", "chi_xem" => "Chuyên viên", _ => "Biên tập viên" },
-                OrganizationId = orgs[i % orgs.Count], PasswordHash = hash, PasswordChangedAt = now, QuotaBytes = 100L * 1024 * 1024 * 1024,
-                CreatedAt = now, CreatedBy = adminId,
-            };
+            // BlueDrive roles are BlueDrive's (BlueID keeps people and licences): exactly one per perf person. The administrator role follows
+            // Drive.Admin of BlueID: the test BlueID gives it to perf001..perf003, otherwise each sign-in would take it away again.
+            u.UserRoles.Clear();
             u.UserRoles.Add(new UserRole { UserId = u.Id, RoleId = roles[role] });
-            db.Users.Add(u);
-            db.PasswordHistories.Add(new PasswordHistory { UserId = u.Id, PasswordHash = hash, CreatedAt = now });
-            var ws = new Workspace { Name = $"Tài liệu của {u.FullName}", OwnerId = u.Id, OrganizationId = u.OrganizationId, Type = WorkspaceType.Personal,
-                QuotaBytes = u.QuotaBytes, CreatedAt = now, CreatedBy = u.Id };
-            ws.Members.Add(new WorkspaceMember { WorkspaceId = ws.Id, UserId = u.Id, MemberRole = WorkspaceMemberRole.Owner, AddedAt = now });
-            db.Workspaces.Add(ws);
+            u.Position = role switch { "quan_tri" => "Quản trị hệ thống", "phe_duyet" => "Trưởng phòng", "chi_xem" => "Chuyên viên", _ => "Biên tập viên" };
+            u.OrganizationId ??= orgs.Count == 0 ? null : orgs[i % orgs.Count];
+            u.QuotaBytes = 100L * 1024 * 1024 * 1024;
         }
         await db.SaveChangesAsync();
 
-        var all = await db.Users.Include(u => u.UserRoles).Where(u => u.Username.StartsWith("perf")).OrderBy(u => u.Username).ToListAsync();
+        var all = await db.Users.Include(u => u.UserRoles).Where(u => names.Contains(u.Username)).OrderBy(u => u.Username).ToListAsync();
         var roleOf = await db.Roles.ToDictionaryAsync(r => r.Id, r => r.Code);
         string[] topics = ["Chiến dịch Ngày Dân số Việt Nam", "Già hóa dân số", "Mất cân bằng giới tính khi sinh", "Chăm sóc sức khỏe sinh sản",
             "Tư vấn tiền hôn nhân", "Nâng cao chất lượng dân số", "Truyền thông vùng sâu vùng xa", "Bản tin Dân số và Phát triển",
@@ -155,9 +158,9 @@ await using (var db = NewDb())
             db.Workspaces.Add(ws);
         }
         await db.SaveChangesAsync();
-        Log($"Đã tạo {userCount} người dùng và {topics.Length} nhóm tài nguyên");
+        Log($"Đã gán vai trò cho {userCount} người perf và tạo {topics.Length} nhóm tài nguyên");
     }
-    users = await db.Users.AsNoTracking().Where(u => u.Username.StartsWith("perf")).OrderBy(u => u.Username).ToListAsync();
+    users = await db.Users.AsNoTracking().Where(u => names.Contains(u.Username)).OrderBy(u => u.Username).ToListAsync();
     var userIds = users.Select(u => u.Id).ToList();
     groups = await db.Workspaces.AsNoTracking().Include(w => w.Members)
         .Where(w => w.Type == WorkspaceType.Group && w.Description != null && w.Description.StartsWith("Không gian nhóm kiểm thử tải")).ToListAsync();
@@ -294,21 +297,28 @@ await using (var db = NewDb())
 
 // --- 5. Audit log: extend the hash chain -------------------------------------------------------------------------------------
 long auditHave;
-await using (var cmd = dataSource.CreateCommand("SELECT count(*) FROM audit_logs"))
+await using (var cmd = dataSource.CreateCommand("SELECT count(*) FROM audit_logs WHERE tenant_id = $1"))
+{
+    cmd.Parameters.AddWithValue(tenant);
     auditHave = (long)(await cmd.ExecuteScalarAsync())!;
+}
 if (auditHave < auditCount)
 {
     var toAdd = auditCount - auditHave;
     await using var conn = await dataSource.OpenConnectionAsync();
     await using var tx = await conn.BeginTransactionAsync();
-    await using (var lockCmd = new NpgsqlCommand("SELECT pg_advisory_xact_lock(@k)", conn, tx))
+    // The tenant's own chain, serialized like AuditLogger does (step B7b: one chain per tenant).
+    await using (var lockCmd = new NpgsqlCommand("SELECT pg_advisory_xact_lock(hashtext('bluedrive:audit:' || @t::text))", conn, tx))
     {
-        lockCmd.Parameters.AddWithValue("k", 0x426C7565_41756469L);
+        lockCmd.Parameters.AddWithValue("t", tenant);
         await lockCmd.ExecuteNonQueryAsync();
     }
     string? prev;
-    await using (var prevCmd = new NpgsqlCommand("SELECT hash FROM audit_logs ORDER BY id DESC LIMIT 1", conn, tx))
+    await using (var prevCmd = new NpgsqlCommand("SELECT hash FROM audit_logs WHERE tenant_id = @t ORDER BY id DESC LIMIT 1", conn, tx))
+    {
+        prevCmd.Parameters.AddWithValue("t", tenant);
         prev = await prevCmd.ExecuteScalarAsync() as string;
+    }
     List<(Guid Id, string Name, Guid? Ws)> resources2;
     await using (var db = NewDb())
         resources2 = (await db.Files.AsNoTracking().OrderBy(f => f.Id).Take(20_000).Select(f => new { f.Id, f.Name, f.WorkspaceId }).ToListAsync())
@@ -319,7 +329,7 @@ if (auditHave < auditCount)
     var start = now.AddDays(-365);
     var step = (now.AddMinutes(-5) - start).Ticks / toAdd;
     await using (var writer = await conn.BeginBinaryImportAsync("""
-        COPY audit_logs (user_id, username, organization_id, action, resource_type, resource_id, resource_name, workspace_id, ip, user_agent, detail, occurred_at, prev_hash, hash)
+        COPY audit_logs (tenant_id, user_id, username, organization_id, action, resource_type, resource_id, resource_name, workspace_id, ip, user_agent, detail, occurred_at, prev_hash, hash)
         FROM STDIN (FORMAT BINARY)
         """))
     {
@@ -340,6 +350,7 @@ if (auditHave < auditCount)
             log.Hash = AuditLogger.ComputeHash(log);
             prev = log.Hash;
             await writer.StartRowAsync();
+            await writer.WriteAsync(tenant, NpgsqlDbType.Uuid);
             await writer.WriteAsync(u.Id, NpgsqlDbType.Uuid);
             await writer.WriteAsync(log.Username, NpgsqlDbType.Text);
             if (log.OrganizationId is { } org) await writer.WriteAsync(org, NpgsqlDbType.Uuid); else await writer.WriteNullAsync();
@@ -364,6 +375,11 @@ if (auditHave < auditCount)
     Log($"Đã thêm {toAdd} dòng nhật ký nối tiếp chuỗi băm");
 }
 else Log($"Đã có {auditHave} dòng nhật ký: bỏ qua");
+
+// --- 6. Permission model: the rows above were written in SQL, the model is built from them (as after a restore) -------------
+var rebuilt = await http.PostAsync("api/v1/admin/permission-model/rebuild", null);
+if (!rebuilt.IsSuccessStatusCode) Fail($"Dựng mô hình quyền lỗi {(int)rebuilt.StatusCode}: {await rebuilt.Content.ReadAsStringAsync()}");
+Log("Đã dựng mô hình quyền (securables, phạm vi, mục quyền) từ dữ liệu kiểm thử");
 
 Log("Hoàn tất nạp dữ liệu kiểm thử tải");
 return 0;

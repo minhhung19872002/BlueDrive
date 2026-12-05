@@ -8,6 +8,9 @@
 # tc netem qdisc (≈25 ms round trip, 300 Mbit/s shared by every connection) set up by "edge-shaper". Toxiproxy's own API
 # (127.0.0.1:8474) is there to inject faults (cut the link, add jitter) during a run.
 # Postgres is published on 127.0.0.1:PERF_PG_PORT for the seed tool and pg_stat_statements; it loads pg_stat_statements.
+# Sign-in: "fake-blueid" plays BlueID (tests/load/fake-blueid, the integration tests' contract-faithful test BlueID) at https://id.blue.test/
+# inside the network; its CA and the client key BlueDrive signs with are shared through the "blueid_perf" volume. k6 and the seed tool
+# get the perf people's access tokens from 127.0.0.1:PERF_ID_PORT/perf/token (people perf000..perfNNN, perf000..perf003 = Drive.Admin).
 
 x-pin: &pin
   cpuset: "0-7"
@@ -25,8 +28,46 @@ services:
 
   api:
     <<: *pin
+    environment:
+      BlueId__KeyFile: /shared/client.key.pem
+      BlueId__CaFile: /shared/ca.crt
+    volumes:
+      - blueid_perf:/shared:ro
+    depends_on:
+      fake-blueid: { condition: service_healthy }
   worker:
     <<: *pin
+    environment:
+      BlueId__KeyFile: /shared/client.key.pem
+      BlueId__CaFile: /shared/ca.crt
+    volumes:
+      - blueid_perf:/shared:ro
+
+  fake-blueid:
+    <<: *pin
+    build:
+      context: ..
+      dockerfile: tests/load/fake-blueid/Dockerfile
+    restart: unless-stopped
+    environment:
+      FAKE_BLUEID_SHARED: /shared
+      PERF_USERS: ${PERF_USERS:-300}
+    volumes:
+      - blueid_perf:/shared
+    # ca.crt is written last: the shared folder is complete (BlueDrive reads the CA and the client key at start-up).
+    healthcheck:
+      test: ["CMD-SHELL", "test -f /shared/ca.crt"]
+      interval: 2s
+      retries: 30
+    networks:
+      default:
+        aliases: [id.blue.test]
+    ports:
+      - "127.0.0.1:${PERF_ID_PORT:-8092}:8080"
+      - "127.0.0.1:${PERF_ID_TLS_PORT:-8493}:443"
+    deploy:
+      resources:
+        limits: { cpus: "1.0", memory: 256m }
   web:
     <<: *pin
   onlyoffice:
@@ -70,3 +111,6 @@ services:
         tc qdisc show dev eth0 && exec sleep infinity
     restart: "no"
     depends_on: [edge]
+
+volumes:
+  blueid_perf:

@@ -19,6 +19,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\BlueDrive.Api\BlueDrive.Api.csproj" />
+    <ProjectReference Include="..\BlueDrive.FakeBlueId\BlueDrive.FakeBlueId.csproj" />
   </ItemGroup>
 
 </Project>

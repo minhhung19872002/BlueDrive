@@ -1,5 +1,6 @@
-// T3 - start of the working day: LOGINS logins (default 200) within one minute, all from the same IP (an office behind NAT),
-// cycling through the perf accounts. Every login must succeed (no 429) and stay under the HSMT response time.
+// T3 - start of the working day: LOGINS first calls (default 200) within one minute, all from the same IP (an office behind NAT),
+// cycling through the perf accounts. Sign-in itself is BlueID's: each iteration takes a fresh BlueID token and makes BlueDrive's first
+// call with it (token validation, the person's copy updated from the token). Every call must succeed (no 429) under the HSMT time.
 import { Counter, Rate } from 'k6/metrics';
 import exec from 'k6/execution';
 import { USERS, login, userName, summaryTo } from './lib.js';

@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Net.Http.Json;
 using System.Text.Json;
 using BlueDrive.Application.Features.Access;
+using BlueDrive.Testing.BlueId;
 using Npgsql;
 
 namespace BlueDrive.Benchmarks;
@@ -52,20 +53,22 @@ public static class Seeder
     public static async Task<PerfData> SeedAsync(PerfHost host, PerfOptions o)
     {
         var sw = Stopwatch.StartNew();
-        var admin = await host.LoginAsync("admin", PerfHost.AdminPassword, PerfHost.AdminNewPassword);
+        var admin = host.Client(host.Admin);
         var roles = await PerfHost.ReadAsync(await admin.GetAsync("/api/v1/roles"));
         var editorRole = roles.EnumerateArray().First(r => r.GetProperty("code").GetString() == "bien_tap").GetProperty("id").GetGuid();
         var levels = (await PerfHost.ReadAsync(await admin.GetAsync("/api/v1/permission-levels"))).EnumerateArray()
             .ToDictionary(l => l.GetProperty("code").GetString()!, l => l.GetProperty("id").GetGuid());
 
         // ---- templates through the API
-        var templateUser = (await PerfHost.ReadAsync(await admin.PostAsJsonAsync("/api/v1/users", new
-        {
-            username = "perf_mau", fullName = "Người dùng mẫu", email = "perf_mau@example.gov.vn", isActive = true, roleIds = new[] { editorRole }, password = "Init@Pass123",
-        }))).GetProperty("id").GetGuid();
-        await host.LoginAsync("perf_mau", "Init@Pass123", PerfHost.UserPassword);
-        var templateGroup = (await PerfHost.ReadAsync(await admin.PostAsJsonAsync("/api/v1/user-groups", new { name = "Nhóm mẫu", memberIds = new[] { templateUser } })))
-            .GetProperty("id").GetGuid();
+        // People and groups are BlueID's: the template person signs in once (their first call makes them, with the editor role); the
+        // template group comes from the test BlueID's directory.
+        var person = new FakeBlueId.Person(Guid.NewGuid(), FakeBlueId.TenantA, "Người dùng mẫu", "perf_mau@example.gov.vn", ["drive.standard", "site.standard"], []);
+        var templateUser = (await PerfHost.ReadAsync(await host.Client(person).GetAsync("/api/v1/auth/me"))).GetProperty("id").GetGuid();
+        await PerfHost.ReadAsync(await admin.PutAsJsonAsync($"/api/v1/users/{templateUser}/roles", new { roleIds = new[] { editorRole } }));
+        var templateGroup = Guid.NewGuid();
+        host.BlueId.Directory.PutGroup(templateGroup, "Nhóm mẫu");
+        host.BlueId.Directory.AddMember(templateGroup, "user", templateUser);
+        await host.SyncDirectoryAsync();
 
         await using var db = new NpgsqlConnection(host.ConnectionString);
         await db.OpenAsync();

@@ -7,6 +7,9 @@
 .vscode/
 .idea/
 tests/
+# The test BlueID of the load-test stack (deploy/docker-compose.perf.yml) is built from here.
+!tests/BlueDrive.FakeBlueId/
+!tests/load/fake-blueid/
 mobile/
 docs/
 deploy/.env

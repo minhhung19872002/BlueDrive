@@ -3,7 +3,7 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 
-namespace BlueDrive.IntegrationTests.Infrastructure;
+namespace BlueDrive.Testing.BlueId;
 
 /// <summary>
 /// The directory of one tenant as BlueID's <c>/directory/v1</c> serves it (contract 8): the answer envelope (8.1), objects (8.3),

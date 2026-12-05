@@ -1,5 +1,6 @@
 // Load test: 50 concurrent users browsing folders and searching (spec §12 phase 11: p95 < 2 s).
-// Run: docker run --rm -i --network host -e BASE_URL=http://localhost:8088 -e USERNAME=admin -e PASSWORD=... grafana/k6 run - < tests/load/k6-list-search.js
+// Run on the load-test stack (sign-in through its test BlueID, deploy/docker-compose.perf.yml):
+//   docker run --rm -i --network host -e BASE_URL=http://localhost:8091 -e PERF_ID_URL=http://127.0.0.1:8092 -e USERNAME=perf001 grafana/k6 run - < tests/load/k6-list-search.js
 import http from 'k6/http';
 import { check, sleep } from 'k6';
 
@@ -18,12 +19,14 @@ export const options = {
 };
 
 export function setup() {
-  const res = http.post(`${BASE}/api/v1/auth/login`, JSON.stringify({ username: __ENV.USERNAME, password: __ENV.PASSWORD }), {
-    headers: { 'Content-Type': 'application/json' },
-  });
-  check(res, { 'login 200': (r) => r.status === 200 });
-  const body = res.json();
-  return { token: body.accessToken, ws: body.user.personalWorkspaceId };
+  // A BlueID access token of the perf person (the stack's test BlueID issues it as BlueID does after sign-in).
+  const id = (__ENV.PERF_ID_URL || 'http://127.0.0.1:8092').replace(/\/$/, '');
+  const t = http.post(`${id}/perf/token?username=${encodeURIComponent(__ENV.USERNAME || 'perf001')}`, null);
+  check(t, { 'token 200': (r) => r.status === 200 });
+  const token = t.json('access_token');
+  const me = http.get(`${BASE}/api/v1/auth/me`, { headers: { Authorization: `Bearer ${token}` } });
+  check(me, { 'me 200': (r) => r.status === 200 });
+  return { token, ws: me.json('personalWorkspaceId') };
 }
 
 const terms = ['dan so', 'ke hoach', 'video', 'bao cao', 'anh', 'chien dich', 'truyen thong'];

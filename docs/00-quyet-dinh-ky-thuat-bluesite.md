@@ -426,6 +426,33 @@ Không dùng gói trả phí/"Pro" nào của TipTap.
 - `scripts/test-large-upload.ps1` nhận `-AccessToken` thay cho tên/mật khẩu; thẻ lấy bằng `bluedrive-perf token --server URL` (đăng nhập
   BlueID trong trình duyệt như BlueDrive Desktop, in thẻ truy cập). Ảnh chụp màn hình phiên đăng nhập (đã gỡ) xoá khỏi `docs/images`.
 
+## 54. B9d-3 — công cụ đo tải và đo hiệu năng đăng nhập qua BlueID giả (2026-12-06)
+
+- **BlueID giả dùng chung**: `FakeBlueId` + `FakeBlueIdDirectory` (đúng hợp đồng: discovery, JWKS RSA/EC, thẻ `at+jwt`, token endpoint với
+  `private_key_jwt`/PKCE, API danh bạ) chuyển từ phép thử tích hợp sang thư viện `tests/BlueDrive.FakeBlueId` (namespace
+  `BlueDrive.Testing.BlueId`); phép thử tích hợp, Benchmarks và máy chủ đo tải cùng dùng.
+- **Stack đo tải** (`docker-compose.perf.yml`): dịch vụ `fake-blueid` (`tests/load/fake-blueid`) chạy BlueID giả qua HTTPS với tên
+  `id.blue.test` trong mạng (CA tự sinh lúc khởi động; CA và khoá client chia qua volume `blueid_perf` → `BlueId__CaFile`/`KeyFile` của
+  api/worker), liệt kê `perf000..perfNNN` trong danh bạ (`perf000` có `Drive.Admin`/`Site.Admin`) để vòng đồng bộ đầy đủ không vô hiệu
+  hoá họ. `POST /perf/token?username=` (HTTP, chỉ 127.0.0.1) cấp thẻ như BlueID sau đăng nhập; `GET /perf/as` + `/connect/authorize`
+  trả lời ngay cho trình duyệt (T6 đăng nhập qua BFF như người thật). Ảnh không bao giờ dùng cho production.
+- **k6** (`lib.js` và các kịch bản): lấy thẻ ở BlueID giả rồi gọi `/auth/me` (lời gọi đầu tạo người), làm mới bằng thẻ mới trước khi hết
+  hạn; T3 đo "lời gọi đầu tiên của ngày" thay cho `POST /auth/login`. **PerfSeed**: chờ danh bạ đưa người perf vào, gán đúng một vai trò
+  BlueDrive cho mỗi người, chạy trong tenant đo tải (`FixedTenant`); trước đó công cụ đã hỏng từ B9b-2 (dùng `PasswordService`).
+  **Benchmarks** (`PerfHost`): cấu hình BlueID giả như `ApiFactory`, người mẫu đăng nhập bằng thẻ, nhóm mẫu từ danh bạ giả.
+- `scripts/perf-up.ps1` sinh `.env.perf` với `BLUEID_*` của BlueID giả, cổng `PERF_ID_PORT`/`PERF_ID_TLS_PORT`; `tests/load/run.ps1`
+  truyền `PERF_ID_URL`, thẻ quản trị lấy của `perf000`. Báo cáo đo tải ghi chú số liệu cũ đo trước thay đổi.
+- `docs/attt-742.md` mục 1–2 (xác thực, phiên) viết lại theo BlueID.
+- **Chạy thử thật** (stack tối giản postgres + fake-blueid + api + worker): API tin CA giả, lấy JWKS, chấp nhận thẻ; vòng danh bạ đưa người
+  perf vào; PerfSeed chạy trọn; chuỗi băm nhật ký `verify` toàn vẹn; k6 T1 30 giây đạt mọi ngưỡng (0 % lỗi). Lỗi tìm ra và sửa:
+  compose dựng image API thiếu secret `nuget_token` (gói BlueID từ GitHub Packages — `install`/`perf-up` với `--build` hỏng) → thêm
+  `secrets` build lấy `GITHUB_PACKAGES_TOKEN`; `.dockerignore` loại `tests/` → mở cho BlueID giả; BlueID giả sinh khoá/CA mới mỗi lần khởi
+  động (API giữ CA/JWKS cũ → 401) → lưu khoá, chứng chỉ trong volume, api chờ healthcheck (`ca.crt` ghi sau cùng); `DirectorySyncMinutes=0`
+  làm vòng danh bạ không chạy lúc khởi động → bỏ; vai trò "Quản trị" của perf001–003 bị gỡ ở mỗi lần dùng thẻ (theo `Drive.Admin`) → BlueID
+  giả cấp `Drive.Admin` cho perf000–003; PerfSeed ghi nhật ký thiếu `tenant_id` và theo chuỗi chung (từ B7b mỗi tenant một chuỗi) → sửa
+  khoá, `prev_hash`, cột; PerfSeed chưa từng dựng mô hình quyền mới (thư mục trong Space trả 404) → gọi
+  `POST /admin/permission-model/rebuild` ở cuối.
+
 ## 21. Quyết định Phase 10 (khả năng mở rộng)
 
 - **Gói khối** = manifest (id dạng tên miền ngược, phiên bản a.b.c, phạm vi, thuộc tính phẳng text/number/boolean, chiều cao) + **một** tài liệu HTML tự chứa

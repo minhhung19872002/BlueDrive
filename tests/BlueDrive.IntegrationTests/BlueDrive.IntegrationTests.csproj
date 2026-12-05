@@ -20,6 +20,7 @@
 
   <ItemGroup>
     <Using Include="Xunit" />
+    <Using Include="BlueDrive.Testing.BlueId" />
   </ItemGroup>
 
   <ItemGroup>
@@ -27,6 +28,7 @@
     <ProjectReference Include="..\..\desktop\src\BlueDrive.Sync.Client\BlueDrive.Sync.Client.csproj" />
     <ProjectReference Include="..\..\desktop\src\BlueDrive.Sync.Agent\BlueDrive.Sync.Agent.csproj" />
     <ProjectReference Include="..\..\desktop\tests\BlueDrive.Sync.Testing\BlueDrive.Sync.Testing.csproj" />
+    <ProjectReference Include="..\BlueDrive.FakeBlueId\BlueDrive.FakeBlueId.csproj" />
   </ItemGroup>
 
 </Project>

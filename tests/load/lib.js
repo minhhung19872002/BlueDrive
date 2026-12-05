@@ -1,64 +1,52 @@
 // Shared helpers for the BlueDrive load tests (tests/load/t*.js, docs/bao-cao-kiem-thu-tai.md).
 // Environment: BASE_URL (default http://localhost:8091 = perf stack through the shaped "edge" link), PERF_USERS (100),
-// PERF_USER_PASSWORD (deploy/.env.perf), LOGIN_PACE_MS (pause between the logins done in setup).
+// PERF_ID_URL (default http://127.0.0.1:8092 = the stack's test BlueID, deploy/docker-compose.perf.yml).
+// Sign-in is BlueID's: a perf person's access token comes from the test BlueID (as BlueID issues it after sign-in), then every call carries it
+// like BlueDrive Desktop and the mobile app do. A token is used until two minutes before it expires, then a new one is fetched.
 import http from 'k6/http';
-import { check, sleep, fail } from 'k6';
+import { check, fail } from 'k6';
 import exec from 'k6/execution';
 
 export const BASE = (__ENV.BASE_URL || 'http://localhost:8091').replace(/\/$/, '');
 export const USERS = parseInt(__ENV.PERF_USERS || '100', 10);
-const PASSWORD = __ENV.PERF_USER_PASSWORD;
-const JSON_HEADERS = { 'Content-Type': 'application/json' };
+const ID = (__ENV.PERF_ID_URL || 'http://127.0.0.1:8092').replace(/\/$/, '');
 
 export function userName(i) {
   return 'perf' + String(i).padStart(3, '0');
 }
 
-export function login(username, password, tags) {
-  const res = http.post(`${BASE}/api/v1/auth/login`, JSON.stringify({ username, password: password || PASSWORD }), {
-    headers: JSON_HEADERS, tags: Object.assign({ name: 'POST /auth/login', kind: 'auth' }, tags || {}),
+/** A BlueID access token of the perf person, then who they are in BlueDrive (the first call also creates them, as a first sign-in does). */
+export function login(username, tags) {
+  const t = http.post(`${ID}/perf/token?username=${encodeURIComponent(username)}`, null, { tags: { name: 'BlueID token', kind: 'auth' } });
+  if (t.status !== 200) return { status: t.status, body: t.body };
+  const token = t.json().access_token;
+  const me = http.get(`${BASE}/api/v1/auth/me`, {
+    headers: { Authorization: `Bearer ${token}` }, tags: Object.assign({ name: 'GET /auth/me', kind: 'auth' }, tags || {}),
   });
-  if (res.status !== 200) return { status: res.status, body: res.body };
-  const b = res.json();
-  return {
-    status: 200, username, token: b.accessToken, refresh: b.refreshToken, expires: Date.parse(b.accessTokenExpiresAt),
-    userId: b.user.id, personalWs: b.user.personalWorkspaceId,
-  };
+  if (me.status !== 200) return { status: me.status, body: me.body };
+  const b = me.json();
+  return { status: 200, username, token, expires: Date.now() + t.json().expires_in * 1000, userId: b.id, personalWs: b.personalWorkspaceId };
 }
 
-/** Logs every perf user in once (setup), paced below the per-IP login limit unless LOGIN_PACE_MS says otherwise. */
+/** Every perf user's first call once (setup). */
 export function loginAll(count) {
-  if (!PASSWORD) fail('Thiếu PERF_USER_PASSWORD (lấy từ deploy/.env.perf).');
-  const pace = parseInt(__ENV.LOGIN_PACE_MS || '1100', 10);
   const sessions = [];
   for (let i = 1; i <= (count || USERS); i++) {
-    let s = login(userName(i));
-    for (let retry = 0; s.status === 429 && retry < 10; retry++) { sleep(6); s = login(userName(i)); }
+    const s = login(userName(i));
     if (s.status !== 200) fail(`Đăng nhập ${userName(i)} lỗi ${s.status}: ${s.body}`);
     sessions.push(s);
-    if (pace > 0) sleep(pace / 1000);
   }
   return sessions;
 }
 
-// Per-VU session: VU n uses user n (mod count). Only the VU that "owns" a setup session refreshes it, so refresh-token
-// rotation never invalidates a session another VU is using; the extra VUs of a ramp (T2) log in on their own before the
-// shared token expires and from then on own that new session.
+// Per-VU session: VU n uses user n (mod count); a new BlueID token two minutes before the current one expires.
 let mine = null;
 export function session(data) {
   const vu = exec.vu.idInTest - 1;
-  if (!mine) mine = Object.assign({}, data.sessions[vu % data.sessions.length], { owner: vu < data.sessions.length });
-  if (!mine.owner && mine.expires - Date.now() < 120000) {
+  if (!mine) mine = Object.assign({}, data.sessions[vu % data.sessions.length]);
+  if (mine.expires - Date.now() < 120000) {
     const s = login(mine.username);
-    if (check(s, { 'relogin 200': (x) => x.status === 200 })) mine = Object.assign(s, { owner: true });
-  } else if (mine.owner && mine.expires - Date.now() < 120000) {
-    const r = http.post(`${BASE}/api/v1/auth/refresh`, JSON.stringify({ refreshToken: mine.refresh }), {
-      headers: JSON_HEADERS, tags: { name: 'POST /auth/refresh', kind: 'auth' },
-    });
-    if (check(r, { 'refresh 200': (x) => x.status === 200 })) {
-      const b = r.json();
-      mine.token = b.accessToken; mine.refresh = b.refreshToken; mine.expires = Date.parse(b.accessTokenExpiresAt);
-    }
+    if (check(s, { 'token 200': (x) => x.status === 200 })) mine = s;
   }
   return mine;
 }

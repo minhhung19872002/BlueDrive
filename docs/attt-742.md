@@ -6,22 +6,23 @@ Bảng dưới đây đối chiếu từng nhóm yêu cầu với cách hệ th�
 
 ## 1. Xác thực
 
+Từ bước B9 (docs/chuyen-sang-blueid.md) BlueDrive **không tự xác thực người dùng**: mọi người đăng nhập qua **BlueID** (OpenID Connect).
+Chính sách mật khẩu, xác thực nhiều lớp, khoá tài khoản khi dò mật khẩu, khôi phục mật khẩu và lưu trữ mật khẩu là của BlueID.
+
 | Yêu cầu | Cách đáp ứng | Kiểm chứng |
 |---|---|---|
-| Xác thực người dùng trước khi truy cập chức năng/dữ liệu | Mọi API (trừ đăng nhập, quên mật khẩu, liên kết chia sẻ công khai, callback ONLYOFFICE có chữ ký) yêu cầu JWT hợp lệ. `ApiControllerBase` gắn `[Authorize]` mặc định. | `AuthTests`, `AdminTests.Viewer_role_cannot_access_admin_functions` |
-| Chính sách mật khẩu đủ mạnh, cấu hình được | Mặc định ≥ 8 ký tự, có chữ hoa, chữ thường, số, ký tự đặc biệt; hết hạn sau 90 ngày; không trùng 5 mật khẩu gần nhất. Cấu hình tại *Cấu hình hệ thống > Chính sách mật khẩu*. `PasswordService`. | `AuthTests.First_login_requires_password_change_before_other_endpoints` |
-| Lưu trữ mật khẩu an toàn | Băm PBKDF2-HMAC-SHA512 (ASP.NET Core Identity v3, 100.000 vòng, salt ngẫu nhiên). Không lưu mật khẩu rõ, không ghi log mật khẩu/token. | `PasswordService.Hash` |
-| Bắt buộc đổi mật khẩu khởi tạo | Tài khoản mới/được đặt lại mật khẩu có cờ `must_change_password`; máy chủ chặn mọi API khác (403) tới khi đổi (`PasswordChangeRequiredFilter`). | `AuthTests.First_login_requires_password_change_before_other_endpoints` |
-| Chống dò mật khẩu | Khóa tạm tài khoản 15 phút sau 5 lần sai (cấu hình được). Chặn tạm **địa chỉ IP** sau 30 lần đăng nhập sai trong 15 phút, cộng dồn mọi tài khoản (chống dò mật khẩu hàng loạt tài khoản; cấu hình được, đăng nhập đúng không bị tính nên cả cơ quan sau một địa chỉ NAT vẫn đăng nhập bình thường). Giới hạn tần suất đăng nhập 300 yêu cầu/phút/IP, quên/đặt lại mật khẩu 60 yêu cầu/phút/IP (`RateLimit__LoginPerMinute`, `RateLimit__AuthPerMinute`). So sánh thời gian bất biến khi tài khoản không tồn tại. Cảnh báo `brute_force` realtime + email cho quản trị. | `AuthTests.Five_wrong_passwords_lock_the_account_and_raise_brute_force_alert`, `AuthTests.Many_failed_logins_from_one_address_block_that_address_only`, `LoginIpGuardTests`; kiểm thử tải T3 (docs/bao-cao-kiem-thu-tai.md) |
-| Khôi phục mật khẩu an toàn | Liên kết qua email, token ngẫu nhiên 256 bit lưu dạng băm SHA-256, dùng một lần, hết hạn sau 30 phút; không tiết lộ tài khoản có tồn tại hay không. | `AuthTests.Forgot_password_sends_single_use_link` |
+| Xác thực người dùng trước khi truy cập chức năng/dữ liệu | Mọi API (trừ liên kết chia sẻ công khai, callback ONLYOFFICE có chữ ký, sự kiện BlueID có chữ ký) yêu cầu thẻ BlueID hợp lệ (web: phiên cookie HttpOnly của BFF; desktop/di động: thẻ truy cập). Kiểm chữ ký theo JWKS của BlueID, `iss`, `aud` = tài nguyên BlueDrive, `typ at+jwt`, hạn, tenant (`tid`) được phục vụ và giấy phép (`lic`). | `BlueIdSignInTests`, `BlueIdPackageContractTests`, `TenantTests` |
+| Không lưu bí mật đăng nhập trong trình duyệt | Web là BFF: trình duyệt chỉ giữ cookie `__Host-bd_session` (HttpOnly, Secure, SameSite=Lax), mọi lệnh ghi kèm header CSRF; không có thẻ trong localStorage. Máy chủ xác thực với BlueID bằng `private_key_jwt` (khoá riêng chỉ nằm trên máy chủ), PKCE, PAR khi BlueID hỗ trợ. | `BlueIdSignInTests`, e2e `web/e2e/blueid.spec.ts` |
+| Mật khẩu, MFA, chống dò mật khẩu, khôi phục mật khẩu | Do BlueID đảm nhận (chính sách của tổ chức trên BlueID). BlueDrive không có mật khẩu, không có biểu mẫu đăng nhập. | Đặc tả BlueID (docs/05 của BlueID) |
+| Ứng dụng tích hợp (API công khai BlueSite) | Ứng dụng đăng ký ở BlueID (client credentials), quyền theo vai trò ứng dụng; không còn thẻ cá nhân do BlueDrive phát. | `BlueIdApplicationTests` |
 
 ## 2. Quản lý phiên
 
 | Yêu cầu | Cách đáp ứng | Kiểm chứng |
 |---|---|---|
-| Thời hạn phiên | Access token 15 phút; refresh token 7 ngày, xoay vòng mỗi lần dùng, lưu dạng băm; tự đăng xuất khi không hoạt động (mặc định 30 phút, cấu hình được). | `AuthTests.Refresh_token_rotates_and_reuse_revokes_the_session` |
-| Phát hiện dùng lại token bị đánh cắp | Dùng lại refresh token đã xoay → thu hồi cả phiên, ghi nhật ký. | như trên |
-| Quản lý và thu hồi phiên | Người dùng xem/đăng xuất phiên khác; quản trị thu hồi phiên, thu hồi toàn bộ quyền truy cập của tài khoản (tăng security stamp, đưa phiên vào danh sách đen tới khi token hết hạn), khóa tài khoản. | `AuthTests.Admin_can_revoke_all_access_and_access_token_stops_working`, `User_can_list_and_revoke_own_sessions` |
+| Thời hạn phiên | Thẻ truy cập BlueID ngắn hạn; web tự đăng xuất khi không hoạt động (mặc định 30 phút, cấu hình được); desktop/di động làm mới thẻ ở BlueID (refresh token xoay vòng, dùng lại bị BlueID từ chối). | `ClientTests` (desktop), `BlueIdSignInTests` |
+| Thu hồi truy cập | BlueID đẩy sự kiện (khoá tài khoản, thu hồi phiên, thu hồi giấy phép, tạm dừng tổ chức) → BlueDrive từ chối thẻ/phiên liên quan trong vài giây (< 5 giây theo kế hoạch), đăng xuất back-channel. Thiết bị desktop đăng ký riêng, thu hồi hoặc xoá từ xa được trong BlueDrive. | `BlueIdEventTests`, `BlueIdDesktopTests` |
+| Quản lý phiên của người dùng | Xem và đăng xuất phiên ở cổng tài khoản BlueID; "Đăng xuất" của BlueDrive kết thúc cả phiên BlueID (RP-initiated logout). | `web/e2e/blueid.spec.ts` |
 
 ## 3. Phân quyền
 

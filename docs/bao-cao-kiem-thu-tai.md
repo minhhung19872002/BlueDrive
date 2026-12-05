@@ -4,6 +4,8 @@ Tài liệu ghi lại phương pháp, số liệu đo và các thay đổi đã 
 
 > Kiểm thử tải **không** chạy trên máy chủ thật (VM dùng chung 14.225.83.93): toàn bộ chạy trên máy phát triển bằng một bộ container riêng (`bluedrive-perf`), không dùng chung dữ liệu, mạng hay volume với môi trường nào khác.
 
+> **Từ bước B9d-3 (2026-12)** BlueDrive chỉ đăng nhập qua BlueID: stack `bluedrive-perf` có thêm dịch vụ `fake-blueid` (BlueID giả đúng hợp đồng, dùng chung với phép thử tích hợp — `tests/BlueDrive.FakeBlueId`), phát thẻ cho người `perf000..perfNNN` (`perf000` có `Drive.Admin`); k6, PerfSeed và Benchmarks lấy thẻ ở đó (`PERF_ID_URL`), T6 đăng nhập trình duyệt qua BFF. Số liệu dưới đây đo trước thay đổi này (đăng nhập cục bộ); T3 nay đo lời gọi đầu tiên bằng thẻ BlueID mới thay cho `POST /auth/login`.
+
 ## 1. Mục tiêu và ngưỡng đánh giá
 
 | Ngưỡng | Giá trị | Căn cứ |

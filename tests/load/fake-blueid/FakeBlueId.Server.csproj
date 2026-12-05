@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <!-- The test BlueID (tests/BlueDrive.FakeBlueId) as an HTTPS server for the load-test stack (deploy/docker-compose.perf.yml). -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <IsPackable>false</IsPackable>
+    <AssemblyName>fake-blueid</AssemblyName>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\BlueDrive.FakeBlueId\BlueDrive.FakeBlueId.csproj" />
+  </ItemGroup>
+
+</Project>

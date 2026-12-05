@@ -37,7 +37,7 @@ public static class BenchmarkEntry
         var summary = BenchmarkRunner.Run<PermissionBenchmarks>(config);
 
         // ---- listing, search and breaking inheritance: p95 of real API calls / the editor
-        var user = await host.LoginAsync(data.Username, PerfHost.UserPassword);
+        var user = host.Client(data.UserId, data.Username);
         async Task<double[]> TimeAsync(int runs, Func<Task> action)
         {
             await action(); // warm-up

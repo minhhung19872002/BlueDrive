@@ -1,7 +1,7 @@
 // BlueSite Phase 12 (spec 8): unified search p95 < 1 s, site home (cached) p95 < 200 ms, under concurrent users.
-// Run (no local install): docker run --rm -i --network host -e BASE_URL=http://host.docker.internal:5299 -e BD_USERNAME=admin -e BD_PASSWORD=... \
-//   -e SITE_ALIAS=... -e VUS=500 -e THINK=5 -e SEARCH_SHARE=0.3 [-e USERS_PREFIX=lt -e USERS=500 -e USERS_PASSWORD=...] \
-//   grafana/k6 run - < tests/load/bluesite/k6-search-home.js
+// Run on the load-test stack (sign-in through its test BlueID, deploy/docker-compose.perf.yml), no local install:
+//   docker run --rm -i --network host -e BASE_URL=http://localhost:8091 -e PERF_ID_URL=http://127.0.0.1:8092 \
+//   -e SITE_ALIAS=... -e VUS=500 -e THINK=5 -e SEARCH_SHARE=0.3 [-e USERS=300] grafana/k6 run - < tests/load/bluesite/k6-search-home.js
 import http from 'k6/http'
 import { check, sleep } from 'k6'
 
@@ -28,20 +28,26 @@ export const options = {
 // Words of the seeded data (lists-1m-seed.sql titles "Item n", statuses) and Vietnamese words without accents.
 const TERMS = ['item 42', 'active', 'item 7', 'closed', 'bao cao', 'ke hoach', 'item 123', 'pending', 'item 99', 'dan so']
 
-// One account per virtual user (USERS_PREFIX + 001…USERS, password USERS_PASSWORD): each has its own permissions, caches and "recent"
-// rows, as people do. Without USERS_PREFIX every virtual user shares the BD_USERNAME account (row locks on its rows skew the numbers).
+// One person per virtual user (perf001…perfUSERS of the test BlueID): each has their own permissions, caches and "recent" rows, as
+// people do. Without USERS every virtual user is perf001 (row locks on its rows skew the numbers).
 const USERS = Number(__ENV.USERS || 0)
 
-function login(username, password) {
-  const r = http.post(`${BASE}/api/v1/auth/login`, JSON.stringify({ username, password }), { headers: { 'Content-Type': 'application/json' }, tags: { name: 'login' } })
-  check(r, { 'login ok': (x) => x.status === 200 })
-  return r.status === 200 ? r.json('accessToken') : null
+const ID = (__ENV.PERF_ID_URL || 'http://127.0.0.1:8092').replace(/\/$/, '')
+
+/** A BlueID access token of the perf person (as BlueID issues it after sign-in), then BlueDrive's first call with it. */
+function login(username) {
+  const t = http.post(`${ID}/perf/token?username=${encodeURIComponent(username)}`, null, { tags: { name: 'BlueID token' } })
+  if (!check(t, { 'token ok': (x) => x.status === 200 })) return null
+  const token = t.json('access_token')
+  const me = http.get(`${BASE}/api/v1/auth/me`, { headers: { Authorization: `Bearer ${token}` }, tags: { name: 'login' } })
+  check(me, { 'login ok': (x) => x.status === 200 })
+  return me.status === 200 ? token : null
 }
 
 export function setup() {
-  if (!__ENV.USERS_PREFIX || USERS === 0) return { tokens: [login(__ENV.BD_USERNAME, __ENV.BD_PASSWORD)] }
+  if (USERS === 0) return { tokens: [login('perf001')] }
   const tokens = []
-  for (let i = 1; i <= USERS; i++) tokens.push(login(`${__ENV.USERS_PREFIX}${String(i).padStart(3, '0')}`, __ENV.USERS_PASSWORD))
+  for (let i = 1; i <= USERS; i++) tokens.push(login(`perf${String(i).padStart(3, '0')}`))
   return { tokens: tokens.filter(Boolean) }
 }
 

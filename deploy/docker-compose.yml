@@ -77,6 +77,8 @@ services:
       context: ..
       dockerfile: src/BlueDrive.Api/Dockerfile
       args: { GIT_SHA: "${GIT_SHA:-dev}" }
+      # BlueID.AspNetCore comes from GitHub Packages: GITHUB_PACKAGES_TOKEN of the shell that builds, never in an image layer.
+      secrets: [nuget_token]
     restart: unless-stopped
     environment:
       <<: *dotnet-env
@@ -193,3 +195,7 @@ volumes:
   clamav_db:
   caddy_data:
   caddy_config:
+
+secrets:
+  nuget_token:
+    environment: GITHUB_PACKAGES_TOKEN
