@@ -1,5 +1,4 @@
 import * as Application from 'expo-application';
-import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Alert, Platform, ScrollView, Switch, Text, useColorScheme } from 'react-native';
 
@@ -61,7 +60,6 @@ export default function SettingsScreen() {
         subtitle={bioAvailable === false ? t('settings.biometricUnavailable') : t('settings.biometricHint')}
         right={<Switch value={biometric} onValueChange={toggleBiometric} disabled={bioAvailable === null} trackColor={{ true: c.primary }} />}
       />
-      <ListRow icon="lock-reset" title={t('settings.changePassword')} onPress={() => router.push('/change-password')} />
 
       <SectionHeader title={t('settings.appearance')} />
       <ListRow

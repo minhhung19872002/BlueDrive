@@ -360,6 +360,46 @@ Không dùng gói trả phí/"Pro" nào của TipTap.
   bộ" chuyển sang phép thử khối tuỳ chỉnh (thẻ `bsw_`). `BlueIdApplicationTests.BlueSite_personal_tokens_keep_working…` →
   `A_person_s_BlueID_token_reaches_the_public_API`.
 
+## 49. B9c-1 — web chỉ còn đăng nhập BlueID (2026-12-06)
+
+- **Web là BFF thuần**: bỏ chế độ `local` (`identity.ts` chỉ còn đọc địa chỉ danh bạ BlueID), bỏ thẻ trong trình duyệt (store `auth`
+  không còn `accessToken`/`refreshToken`, không lưu `localStorage`; bản cũ để lại khoá `bluedrive-auth` → xoá khi khởi động), bỏ làm mới
+  thẻ ở axios/tus/SignalR/đọc-thời-gian/trang chia sẻ công khai: mọi lời gọi đi bằng cookie phiên + `X-BlueDrive-Csrf`, 401 → `bffSignIn`.
+- **Gỡ trang**: đăng nhập, quên/đặt lại mật khẩu, khách đăng nhập bằng mã, đổi mật khẩu (thường và bắt buộc), cho phép desktop
+  (`/connect/authorize` luôn chuyển sang BlueID), mở ONLYOFFICE Desktop bằng vé (`/oo-desktop/open`). `/login` chuyển về `/` (trang chủ tự
+  đăng nhập qua BlueID). Trang chia sẻ công khai cần đăng nhập: nút "Đăng nhập" gọi BlueID rồi quay lại đúng liên kết.
+- **Quản trị người/nhóm/đơn vị chỉ xem + vai trò** (B3 đã chặn ở API): gỡ biểu mẫu thêm/sửa/xoá người, khoá/mở khoá, đặt lại mật khẩu,
+  gán hàng loạt, nhập Excel, biểu mẫu nhóm, biểu mẫu/xoá/kéo thả đơn vị; danh sách khách chỉ xem (mời/gỡ ở BlueID).
+- **Lỗi tìm ra**: thông báo "quản lý ở BlueID" và nút vai trò hiện khoá thô `blueid.*` (khoá đúng là `blueId.*`) từ B3; proxy dev của
+  Vite chuyển `/files/*` sang API nên mở `/files/:id` trên máy dev là 404 (API không có đường `/files`) — gỡ mục proxy; hộp thoại "Thêm
+  thông báo hệ thống" mở lần đầu có trường trống (`setFieldsValue` chạy trước khi Modal `destroyOnHidden` gắn Form) → `initialValues`.
+- **ONLYOFFICE Desktop Editors**: BlueDrive Desktop mở thẳng trang soạn thảo web nên không còn trang vé gọi `portal:login`; ứng dụng tự
+  gọi `portal:login` (đăng ký vào "Đám mây đã kết nối") khi chạy trong Desktop Editors và đã biết người dùng (`AppShell`).
+- **E2E qua BlueID dev** (`e2e/blueid.ts`): `auth.setup.ts` đăng nhập `admin@acme.test` ở BlueID (cần vai trò ứng dụng `Drive.Admin` +
+  `Site.Admin` ở BlueID); phép thử nhiều người dùng người mẫu có giấy phép của `acme.test` (`E2E_BLUEID_MEMBERS`), gán đúng một vai trò
+  BlueDrive rồi trả lại vai trò cũ, chỉ dọn tệp mang dấu của lượt chạy. Mỗi người một ngữ cảnh trình duyệt; trang và lời gọi API của
+  người đó đi qua ngữ cảnh ấy; header CSRF chỉ gắn cho ngữ cảnh API (gắn vào ngữ cảnh trình duyệt thì lọt sang font và `api.js` của
+  ONLYOFFICE, CORS chặn và trình soạn thảo không lên). Phép thử bỏ: `realtime.spec` (khoá sau 5 lần sai mật khẩu — của BlueID), "tạo người dùng phải chọn vai
+  trò", "thêm đơn vị" (thành kiểm màn hình chỉ xem). Phép thử đổi: desktop đăng nhập = chuyển tới `authorize` của BlueID với PKCE;
+  ONLYOFFICE Desktop mở trang soạn thảo web bằng phiên đã đăng nhập. Regex `/ Tên/` (khoảng trắng đầu do tên biểu tượng) của menu ngữ
+  cảnh không còn khớp từ khi ẩn tên biểu tượng → `/^Tên/` (hai kiểm `toHaveCount(0)` trước đó đúng một cách vô nghĩa).
+
+## 50. B9c-2 — BlueDrive Desktop chỉ đăng nhập BlueID (2026-12-06)
+
+- `DesktopAuthenticator`: bỏ đổi mã/làm mới thẻ ở máy chủ BlueDrive (`/api/v1/connect/token`). `GET /api/v1/auth/desktop` là bắt buộc;
+  máy chủ cũ không có (404) → `SignInRequiredException` "Máy chủ BlueDrive này chưa đăng nhập qua BlueID…" thay vì đăng nhập cục bộ.
+- Công cụ đo `BlueDrive.Sync.Perf` (`latency`, `acceptance`): bỏ `--user/--password`; đăng nhập BlueID trong trình duyệt như ứng dụng
+  (`Sessions.cs`), mỗi "máy" một thiết bị đăng ký riêng (refresh token xoay vòng không dùng chung); đồng nghiệp của kịch bản nghiệm thu
+  là một người BlueID khác, đăng nhập bằng liên kết in ra (mở trong cửa sổ ẩn danh).
+- Phép thử: bỏ `Pkce_loopback_sign_in…` (máy chủ tự phát thẻ); PKCE S256 + loopback vẫn kiểm trong `With_BlueID_the_desktop_signs_in…`;
+  "state sai bị từ chối" và "làm mới hỏng xoá thẻ" chạy trên BlueID giả; thêm `A_server_without_BlueID_sign_in_is_refused…`.
+
+## 51. B9c-3 — ứng dụng di động chỉ đăng nhập BlueID (2026-12-06)
+
+- Màn hình đăng nhập chỉ còn địa chỉ máy chủ + "Đăng nhập bằng BlueID"; máy chủ không trả `GET /api/v1/auth/mobile` → báo máy chủ chưa
+  dùng BlueID. Bỏ đăng nhập mật khẩu, `/auth/refresh`, `/auth/logout`, đổi mật khẩu (màn hình, mục cài đặt, chặn "phải đổi mật khẩu"),
+  tên đăng nhập nhớ lần trước. Thẻ lưu bởi bản cũ (không có cấu hình BlueID) → làm mới thất bại có chủ đích, người dùng đăng nhập lại.
+
 ## 21. Quyết định Phase 10 (khả năng mở rộng)
 
 - **Gói khối** = manifest (id dạng tên miền ngược, phiên bản a.b.c, phạm vi, thuộc tính phẳng text/number/boolean, chiều cao) + **một** tài liệu HTML tự chứa

@@ -1,6 +1,5 @@
 import { ApiError, refreshTokens } from '@/api/client';
 import { authApi } from '@/api/endpoints';
-import type { AuthResult } from '@/api/types';
 import type { BlueIdTokens } from '@/features/blueid';
 import { queryClient } from '@/store/query';
 import { useAuth } from '@/store/auth';
@@ -39,12 +38,6 @@ export async function bootstrapSession(): Promise<{ error?: string }> {
   }
 }
 
-export async function completeSignIn(result: AuthResult) {
-  queryClient.clear();
-  await useAuth.getState().setSession(result);
-  useAuth.getState().markSignedIn();
-}
-
 /** BlueID sign-in (step B5): keep the tokens, load the person from /auth/me, the re-challenge has been answered. */
 export async function completeBlueIdSignIn(tokens: BlueIdTokens) {
   queryClient.clear();
@@ -55,13 +48,8 @@ export async function completeBlueIdSignIn(tokens: BlueIdTokens) {
   useAuth.getState().markSignedIn();
 }
 
-/** POST /auth/logout (best effort; built-in sign-in only) then wipe tokens and cached data. */
+/** Wipe tokens and cached data on this device. */
 export async function signOut() {
-  try {
-    if (useAuth.getState().refreshToken && !useAuth.getState().blueId) await authApi.logout();
-  } catch {
-    // Offline or already revoked: still sign out locally.
-  }
   await useAuth.getState().clearSession();
   queryClient.clear();
 }

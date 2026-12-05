@@ -1,7 +1,7 @@
 import { t } from '@/i18n';
 import { absoluteUrl, api, ApiError, parseError, USER_AGENT } from './client';
 import type {
-  AuthResult, DownloadUrl, DriveItem, FileDetail, FolderInfo, FolderTreeNode, ItemRef, OfficeConfig, Paged, PasswordPolicy,
+  DownloadUrl, DriveItem, FileDetail, FolderInfo, FolderTreeNode, ItemRef, OfficeConfig, Paged,
   PersonalDashboard, SearchResult, SharedItem, ShareLink, UserProfile, Workspace, WorkspaceType,
 } from './types';
 
@@ -9,13 +9,7 @@ export const PAGE_SIZE = 30;
 
 // ---------- Auth ----------
 export const authApi = {
-  login: (username: string, password: string) =>
-    api<AuthResult>('/auth/login', { method: 'POST', body: { username, password }, auth: false }),
   me: () => api<UserProfile>('/auth/me'),
-  logout: () => api<void>('/auth/logout', { method: 'POST', responseType: 'none', timeoutMs: 8000 }),
-  changePassword: (currentPassword: string, newPassword: string) =>
-    api<AuthResult>('/auth/change-password', { method: 'POST', body: { currentPassword, newPassword } }),
-  passwordPolicy: () => api<PasswordPolicy>('/auth/password-policy', { auth: false }),
   branding: () => api<Record<string, string>>('/auth/branding', { auth: false, timeoutMs: 10_000 }),
 };
 

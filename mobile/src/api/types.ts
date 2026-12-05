@@ -29,29 +29,10 @@ export interface UserProfile {
   avatarFileId?: string | null;
   roles: string[];
   permissions: string[];
-  mustChangePassword: boolean;
   quotaBytes: number;
   usedBytes: number;
   lastLoginAt?: string | null;
   personalWorkspaceId?: string | null;
-}
-
-export interface AuthResult {
-  accessToken: string;
-  accessTokenExpiresAt: string;
-  refreshToken: string;
-  refreshTokenExpiresAt: string;
-  user: UserProfile;
-}
-
-export interface PasswordPolicy {
-  minLength: number;
-  requireUpper: boolean;
-  requireLower: boolean;
-  requireDigit: boolean;
-  requireSpecial: boolean;
-  expiryDays: number;
-  historyCount: number;
 }
 
 export interface DriveItem {

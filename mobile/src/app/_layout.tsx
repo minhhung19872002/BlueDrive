@@ -34,7 +34,6 @@ function BootError({ message, onRetry }: { message: string; onRetry: () => void 
 export default function RootLayout() {
   const c = useColors();
   const status = useAuth((s) => s.status);
-  const mustChange = useAuth((s) => s.mustChangePassword);
   const locked = useAuth((s) => s.locked);
   const [bootError, setBootError] = useState<string | null>(null);
 
@@ -84,7 +83,7 @@ export default function RootLayout() {
                 <Stack.Protected guard={status !== 'signedIn'}>
                   <Stack.Screen name="login" options={{ headerShown: false }} />
                 </Stack.Protected>
-                <Stack.Protected guard={signedIn && !mustChange}>
+                <Stack.Protected guard={signedIn}>
                   <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
                   <Stack.Screen name="folder/[workspaceId]" options={{ title: '' }} />
                   <Stack.Screen name="tree/[workspaceId]" options={{ title: t('titles.tree') }} />
@@ -94,9 +93,6 @@ export default function RootLayout() {
                   <Stack.Screen name="search" options={{ title: t('titles.search') }} />
                   <Stack.Screen name="starred" options={{ title: t('titles.starred') }} />
                   <Stack.Screen name="settings" options={{ title: t('titles.settings') }} />
-                </Stack.Protected>
-                <Stack.Protected guard={signedIn}>
-                  <Stack.Screen name="change-password" options={{ title: t('titles.changePassword') }} />
                 </Stack.Protected>
               </Stack>
               <TransferBanner />

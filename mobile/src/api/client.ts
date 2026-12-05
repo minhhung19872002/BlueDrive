@@ -4,7 +4,6 @@ import { Platform } from 'react-native';
 import { claimsFromChallenge, refreshWithBlueId } from '@/features/blueid';
 import { t } from '@/i18n';
 import { useAuth } from '@/store/auth';
-import type { AuthResult } from './types';
 
 export const APP_VERSION = Constants.expoConfig?.version ?? '1.0.0';
 
@@ -86,10 +85,6 @@ export async function parseError(res: Response): Promise<ApiError> {
   return new ApiError(problem?.detail || fieldErrors || problem?.title || fallback, res.status, problem);
 }
 
-function noteMustChangePassword(err: ApiError) {
-  if (err.status === 403 && /đổi mật khẩu/i.test(err.message)) useAuth.getState().setMustChangePassword(true);
-}
-
 // ---------- Token refresh (single in-flight) ----------
 let refreshing: Promise<string> | null = null;
 
@@ -98,36 +93,22 @@ class SessionExpiredError extends ApiError {}
 async function doRefresh(): Promise<string> {
   const { refreshToken, blueId } = useAuth.getState();
   if (!refreshToken) throw new SessionExpiredError(t('common.sessionExpired'), 401);
-  if (blueId) {
-    // BlueID (step B5): rotate at BlueID's token endpoint. A refused refresh (used twice, revoked, expired) means sign in again.
-    let tokens;
-    try {
-      tokens = await refreshWithBlueId(blueId, refreshToken);
-    } catch (e) {
-      if (e instanceof ApiError) throw e;
-      await useAuth.getState().clearSession();
-      throw new SessionExpiredError(t('common.sessionExpired'), 401);
-    }
-    await useAuth.getState().setTokens(tokens);
-    return tokens.accessToken;
+  if (!blueId) {
+    // Saved by a version that signed in to BlueDrive itself (before BlueID): sign in again.
+    await useAuth.getState().clearSession();
+    throw new SessionExpiredError(t('common.sessionExpired'), 401);
   }
-  const res = await fetchWithTimeout(`${serverUrl()}/api/v1/auth/refresh`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'User-Agent': USER_AGENT },
-    body: JSON.stringify({ refreshToken }),
-  });
-  if (!res.ok) {
-    const err = await parseError(res);
-    if (res.status === 401 || res.status === 400 || res.status === 403) {
-      // Refresh token is dead (expired, revoked, idle timeout) → sign out locally.
-      await useAuth.getState().clearSession();
-      throw new SessionExpiredError(err.message || t('common.sessionExpired'), 401);
-    }
-    throw err;
+  // Rotate at BlueID's token endpoint (step B5). A refused refresh (used twice, revoked, expired) means sign in again.
+  let tokens;
+  try {
+    tokens = await refreshWithBlueId(blueId, refreshToken);
+  } catch (e) {
+    if (e instanceof ApiError) throw e;
+    await useAuth.getState().clearSession();
+    throw new SessionExpiredError(t('common.sessionExpired'), 401);
   }
-  const data = (await res.json()) as AuthResult;
-  await useAuth.getState().setSession(data);
-  return data.accessToken;
+  await useAuth.getState().setTokens(tokens);
+  return tokens.accessToken;
 }
 
 /** Rotates tokens; concurrent callers share the same request (refresh tokens are single-use). */
@@ -201,9 +182,7 @@ export async function api<T = unknown>(path: string, opts: RequestOptions = {}):
   }
 
   if (!res.ok) {
-    const err = await parseError(res);
-    noteMustChangePassword(err);
-    throw err;
+    throw await parseError(res);
   }
   if (responseType === 'none' || res.status === 204) return undefined as T;
   if (responseType === 'text') return (await res.text()) as T;

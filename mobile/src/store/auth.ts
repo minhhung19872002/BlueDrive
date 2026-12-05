@@ -1,7 +1,7 @@
 import * as SecureStore from 'expo-secure-store';
 import { create } from 'zustand';
 
-import type { AuthResult, UserProfile } from '@/api/types';
+import type { UserProfile } from '@/api/types';
 import type { BlueIdMobileConfig, BlueIdTokens } from '@/features/blueid';
 
 const K = {
@@ -12,7 +12,6 @@ const K = {
   accessExp: 'bd.accessExp',
   refresh: 'bd.refresh',
   biometric: 'bd.biometric',
-  lastUsername: 'bd.lastUsername',
 } as const;
 
 export type AuthStatus = 'loading' | 'signedOut' | 'signedIn';
@@ -20,15 +19,13 @@ export type AuthStatus = 'loading' | 'signedOut' | 'signedIn';
 interface AuthState {
   status: AuthStatus;
   serverUrl: string;
-  lastUsername: string;
   accessToken: string | null;
   accessExpiresAt: number;
   refreshToken: string | null;
   user: UserProfile | null;
-  mustChangePassword: boolean;
   biometricEnabled: boolean;
   locked: boolean;
-  /** The server signs people in through BlueID (step B5): its public-client configuration; null = built-in sign-in. */
+  /** BlueID's public-client configuration of the server (step B5); null until the server has been asked. */
   blueId: BlueIdMobileConfig | null;
   /** BlueID re-challenge (insufficient_claims) to send with the next sign-in. */
   pendingClaims: string | null;
@@ -38,10 +35,7 @@ interface AuthState {
   /** Load persisted values from SecureStore (tokens are verified later by bootstrap). */
   hydrate: () => Promise<{ hasSession: boolean }>;
   setServerUrl: (url: string) => Promise<void>;
-  setLastUsername: (u: string) => Promise<void>;
-  setSession: (r: AuthResult) => Promise<void>;
   setUser: (u: UserProfile) => void;
-  setMustChangePassword: (v: boolean) => void;
   markSignedIn: () => void;
   clearSession: () => Promise<void>;
   setBiometricEnabled: (v: boolean) => Promise<void>;
@@ -59,12 +53,10 @@ export function normalizeServerUrl(input: string): string {
 export const useAuth = create<AuthState>((set, get) => ({
   status: 'loading',
   serverUrl: '',
-  lastUsername: '',
   accessToken: null,
   accessExpiresAt: 0,
   refreshToken: null,
   user: null,
-  mustChangePassword: false,
   biometricEnabled: false,
   locked: false,
   blueId: null,
@@ -100,18 +92,16 @@ export const useAuth = create<AuthState>((set, get) => ({
       blueId = null;
     }
     set({ blueId, pendingClaims: claims });
-    const [server, access, exp, refresh, bio, lastUser] = await Promise.all([
+    const [server, access, exp, refresh, bio] = await Promise.all([
       SecureStore.getItemAsync(K.server),
       SecureStore.getItemAsync(K.access),
       SecureStore.getItemAsync(K.accessExp),
       SecureStore.getItemAsync(K.refresh),
       SecureStore.getItemAsync(K.biometric),
-      SecureStore.getItemAsync(K.lastUsername),
     ]);
     const biometricEnabled = bio === '1';
     set({
       serverUrl: server ?? '',
-      lastUsername: lastUser ?? '',
       accessToken: access,
       accessExpiresAt: exp ? Number(exp) : 0,
       refreshToken: refresh,
@@ -128,29 +118,7 @@ export const useAuth = create<AuthState>((set, get) => ({
     set({ serverUrl: v });
   },
 
-  setLastUsername: async (u) => {
-    await SecureStore.setItemAsync(K.lastUsername, u);
-    set({ lastUsername: u });
-  },
-
-  setSession: async (r) => {
-    const exp = Date.parse(r.accessTokenExpiresAt) || Date.now() + 10 * 60_000;
-    await Promise.all([
-      SecureStore.setItemAsync(K.access, r.accessToken),
-      SecureStore.setItemAsync(K.accessExp, String(exp)),
-      SecureStore.setItemAsync(K.refresh, r.refreshToken),
-    ]);
-    set({
-      accessToken: r.accessToken,
-      accessExpiresAt: exp,
-      refreshToken: r.refreshToken,
-      user: r.user,
-      mustChangePassword: r.user.mustChangePassword,
-    });
-  },
-
-  setUser: (u) => set({ user: u, mustChangePassword: u.mustChangePassword }),
-  setMustChangePassword: (v) => set({ mustChangePassword: v }),
+  setUser: (u) => set({ user: u }),
   markSignedIn: () => set({ status: 'signedIn' }),
 
   clearSession: async () => {
@@ -159,7 +127,7 @@ export const useAuth = create<AuthState>((set, get) => ({
       SecureStore.deleteItemAsync(K.accessExp),
       SecureStore.deleteItemAsync(K.refresh),
     ]);
-    set({ accessToken: null, accessExpiresAt: 0, refreshToken: null, user: null, mustChangePassword: false, status: 'signedOut', locked: false });
+    set({ accessToken: null, accessExpiresAt: 0, refreshToken: null, user: null, status: 'signedOut', locked: false });
   },
 
   setBiometricEnabled: async (v) => {
