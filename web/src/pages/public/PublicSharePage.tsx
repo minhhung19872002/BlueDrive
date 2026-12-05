@@ -3,9 +3,10 @@ import { Button, Result, Spin, Typography } from 'antd'
 import { DownloadOutlined, LoginOutlined } from '@ant-design/icons'
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
-import { Link, useLocation, useParams } from 'react-router-dom'
+import { Link, useParams } from 'react-router-dom'
 import { errorStatus } from '@/api/formErrors'
 import { getErrorMessage } from '@/api/errors'
+import { bffSignIn } from '@/api/identity'
 import { getPublicShare, openPublicShare, publicContentUrl } from '@/api/publicShare'
 import FileTypeIcon from '@/features/drive/components/FileTypeIcon'
 import { previewKind } from '@/features/drive/utils'
@@ -13,7 +14,6 @@ import MediaPreview from '@/features/drive/viewer/MediaPreview'
 import { needsOfficeViewer } from '@/features/office/officeFiles'
 import PublicOfficeViewer from '@/features/office/PublicOfficeViewer'
 import { useBranding } from '@/hooks/useLookups'
-import { useAuthStore } from '@/stores/auth'
 import type { PublicShareInfo } from '@/types/sharing'
 import { formatBytes, formatDateTime } from '@/utils/format'
 import PublicFolderView from './PublicFolderView'
@@ -75,15 +75,12 @@ function FileView({ token, access, info, allowDownload }: { token: string; acces
 export default function PublicSharePage() {
   const { token = '' } = useParams<{ token: string }>()
   const { t } = useTranslation()
-  const location = useLocation()
   const branding = useBranding()
-  const loggedIn = useAuthStore((s) => !!s.accessToken)
 
   const info = useQuery({ queryKey: ['public-share', token], queryFn: () => getPublicShare(token), retry: 0 })
   const open = useMutation({ mutationFn: () => openPublicShare(token) })
   const data = info.data
-  const needsLogin = !!data?.requireLogin && !loggedIn
-  const autoOpen = !!data && !needsLogin
+  const autoOpen = !!data
 
   useEffect(() => {
     if (autoOpen && open.isIdle) open.mutate()
@@ -91,29 +88,22 @@ export default function PublicSharePage() {
 
   const access = open.data?.accessToken
   const canDownload = !!open.data?.allowDownload
-  const staleSession = open.isError && errorStatus(open.error) === 401
-  const logout = useAuthStore((s) => s.logout)
-  // The stored session no longer works (expired, signed out elsewhere): drop it so "Đăng nhập" shows the login form instead of
-  // bouncing straight back here.
-  useEffect(() => {
-    if (staleSession && loggedIn) logout()
-  }, [staleSession, loggedIn, logout])
+  // The link requires sign-in and there is no BlueDrive session (or it ended): offer the BlueID sign-in, back here afterwards.
+  const needsLogin = open.isError && errorStatus(open.error) === 401
 
   let body
   if (info.isLoading) body = <Spin size="large" />
   else if (info.isError) body = <ShareError error={info.error} />
-  else if (data && (needsLogin || staleSession))
+  else if (data && needsLogin)
     body = (
       <Result
         icon={<LoginOutlined />}
         title={t('publicShare.loginTitle')}
         subTitle={t('publicShare.loginHint')}
         extra={
-          <Link to="/login" state={{ from: location }}>
-            <Button type="primary" icon={<LoginOutlined />}>
-              {t('auth.login')}
-            </Button>
-          </Link>
+          <Button type="primary" icon={<LoginOutlined />} onClick={() => bffSignIn()}>
+            {t('auth.login')}
+          </Button>
         }
       />
     )

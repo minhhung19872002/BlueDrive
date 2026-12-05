@@ -1,7 +1,6 @@
 import { useEffect, useRef } from 'react'
 import { HubConnectionBuilder, LogLevel } from '@microsoft/signalr'
-import { CSRF_HEADER, isBff } from '@/api/identity'
-import { useAuthStore } from '@/stores/auth'
+import { CSRF_HEADER } from '@/api/identity'
 import type { NotificationDto } from '@/types/admin'
 
 export interface NotificationHubHandlers {
@@ -24,7 +23,7 @@ export function useNotificationHub(handlers: NotificationHubHandlers, enabled: b
   useEffect(() => {
     if (!enabled) return
     const connection = new HubConnectionBuilder()
-      .withUrl('/hubs/notifications', isBff() ? { headers: { [CSRF_HEADER]: '1' } } : { accessTokenFactory: () => useAuthStore.getState().accessToken ?? '' })
+      .withUrl('/hubs/notifications', { headers: { [CSRF_HEADER]: '1' } })
       .withAutomaticReconnect([0, 2_000, 10_000, 30_000, 60_000])
       .configureLogging(LogLevel.Warning)
       .build()

@@ -18,12 +18,3 @@ export interface DeviceDto {
   wipedAt: string | null
   isCurrent: boolean
 }
-
-export interface DesktopAuthorizeRequest {
-  clientId: string
-  redirectUri: string
-  codeChallenge: string
-  codeChallengeMethod: string
-  state: string | null
-  deviceName: string | null
-}

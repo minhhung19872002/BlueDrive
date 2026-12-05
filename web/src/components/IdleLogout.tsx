@@ -1,7 +1,7 @@
 import { useEffect } from 'react'
 import { useLogout } from '@/hooks/useLogout'
 
-/** Client-side inactivity limit (the server also expires idle sessions on refresh). */
+/** Client-side inactivity limit (signs out of BlueDrive and BlueID). */
 const IDLE_TIMEOUT_MS = 30 * 60_000
 const ACTIVITY_EVENTS = ['mousemove', 'mousedown', 'keydown', 'wheel', 'touchstart', 'scroll'] as const
 /** Avoid resetting the timer on every mouse move. */
@@ -34,7 +34,7 @@ export default function IdleLogout() {
       const remaining = IDLE_TIMEOUT_MS - (Date.now() - readLast())
       timer = window.setTimeout(() => {
         // Another tab may have been active in the meantime.
-        if (Date.now() - readLast() >= IDLE_TIMEOUT_MS) void logout('idle')
+        if (Date.now() - readLast() >= IDLE_TIMEOUT_MS) void logout()
         else schedule()
       }, Math.max(remaining, 1_000))
     }

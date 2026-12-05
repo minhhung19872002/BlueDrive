@@ -1,12 +1,11 @@
 import { create } from 'zustand'
 import { Upload, type DetailedError } from 'tus-js-client'
-import { refreshSession } from '@/api/client'
 import { completeUpload } from '@/api/drive'
 import { getErrorMessage } from '@/api/errors'
 import { qk } from '@/api/queryKeys'
 import i18n from '@/i18n'
 import { queryClient } from '@/queryClient'
-import { bffSignIn, CSRF_HEADER, isBff } from '@/api/identity'
+import { bffSignIn, CSRF_HEADER } from '@/api/identity'
 import { useAuthStore } from '@/stores/auth'
 import type { PickedFile } from '@/features/drive/upload/filePicker'
 import type { DriveTarget, UploadResult } from '@/types/drive'
@@ -62,7 +61,6 @@ interface UploadState {
 const files = new Map<string, File>()
 const uploads = new Map<string, Upload>()
 const progressMarks = new Map<string, { bytes: number; time: number; emitted: number }>()
-let pendingRefresh: Promise<string | null> | null = null
 /** Completions run one at a time: concurrent folder uploads would otherwise race to create the same sub-folders. */
 let completeChain: Promise<unknown> = Promise.resolve()
 let seq = 0
@@ -168,26 +166,14 @@ function createUpload(task: UploadTask, file: File): Upload {
         f.size,
         f.lastModified,
       ].join(':'),
-    onBeforeRequest: async (req) => {
-      if (isBff()) {
-        req.setHeader(CSRF_HEADER, '1')
-        return
-      }
-      if (pendingRefresh) await pendingRefresh
-      const token = useAuthStore.getState().accessToken
-      if (token) req.setHeader('Authorization', `Bearer ${token}`)
+    onBeforeRequest: (req) => {
+      req.setHeader(CSRF_HEADER, '1')
     },
     onShouldRetry: (err) => {
       const status = err.originalResponse?.getStatus() ?? 0
-      if (status === 401 && isBff()) {
+      if (status === 401) {
         bffSignIn()
         return false
-      }
-      if (status === 401) {
-        pendingRefresh ??= refreshSession().finally(() => {
-          pendingRefresh = null
-        })
-        return true
       }
       // Network errors, server errors and tus conflicts are retried; validation errors are final.
       return status === 0 || status === 409 || status === 423 || status >= 500

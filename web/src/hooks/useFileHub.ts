@@ -1,7 +1,6 @@
 import { useEffect, useRef } from 'react'
 import { HubConnectionBuilder, HubConnectionState, LogLevel } from '@microsoft/signalr'
-import { CSRF_HEADER, isBff } from '@/api/identity'
-import { useAuthStore } from '@/stores/auth'
+import { CSRF_HEADER } from '@/api/identity'
 import type { CommentEvent } from '@/types/collab'
 
 /**
@@ -18,7 +17,7 @@ export function useFileHub(fileId: string, onEvent: (e: CommentEvent) => void, e
   useEffect(() => {
     if (!enabled || !fileId) return
     const connection = new HubConnectionBuilder()
-      .withUrl('/hubs/notifications', isBff() ? { headers: { [CSRF_HEADER]: '1' } } : { accessTokenFactory: () => useAuthStore.getState().accessToken ?? '' })
+      .withUrl('/hubs/notifications', { headers: { [CSRF_HEADER]: '1' } })
       .withAutomaticReconnect([0, 2_000, 10_000, 30_000, 60_000])
       .configureLogging(LogLevel.Warning)
       .build()

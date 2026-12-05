@@ -109,7 +109,6 @@ export const routeLabels: Record<string, string> = {
   ...Object.fromEntries([...mainNav, ...adminNav].map((n) => [n.path, n.labelKey])),
   '/admin': 'menu.admin',
   '/profile': 'header.profile',
-  '/change-password': 'header.changePassword',
   '/support': 'header.support',
   '/reports': 'ops.menu.reports',
 }

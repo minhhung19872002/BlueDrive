@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { getBranding, getPasswordPolicy } from '@/api/auth'
+import { getBranding } from '@/api/auth'
 import { listCatalogItems } from '@/api/catalogs'
 import { getOrganizationTree } from '@/api/organizations'
 import { qk } from '@/api/queryKeys'
@@ -8,10 +8,6 @@ import { listUserGroups } from '@/api/users'
 
 export function useBranding() {
   return useQuery({ queryKey: qk.branding, queryFn: getBranding, staleTime: 10 * 60_000, retry: 0 })
-}
-
-export function usePasswordPolicy() {
-  return useQuery({ queryKey: qk.passwordPolicy, queryFn: getPasswordPolicy, staleTime: 10 * 60_000 })
 }
 
 export function useOrgTree(includeInactive = true) {

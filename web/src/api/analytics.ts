@@ -1,6 +1,5 @@
 import { api, API_BASE_URL } from './client'
-import { CSRF_HEADER, isBff } from './identity'
-import { useAuthStore } from '@/stores/auth'
+import { CSRF_HEADER } from './identity'
 
 export type AnalyticsDays = 7 | 30 | 90
 
@@ -59,12 +58,10 @@ export const recomputeAnalytics = (days: number) => api.post<{ rows: number }>('
 
 /** Reports the reading time when the reader leaves; keepalive lets it finish while the tab closes. */
 export function sendReadTime(viewId: string, seconds: number) {
-  const token = useAuthStore.getState().accessToken
-  if (!token && !isBff()) return
   void fetch(`${API_BASE_URL}/page-views/${viewId}/read-time`, {
     method: 'POST',
     keepalive: true,
-    headers: isBff() ? { 'Content-Type': 'application/json', [CSRF_HEADER]: '1' } : { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+    headers: { 'Content-Type': 'application/json', [CSRF_HEADER]: '1' },
     body: JSON.stringify({ seconds: Math.round(seconds) }),
   }).catch(() => undefined)
 }

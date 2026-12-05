@@ -259,7 +259,7 @@
     "ariaLabel": "Thông báo ({{count}} chưa đọc)"
   },
   "org": {
-    "pageHint": "Quản lý đơn vị, phòng ban dạng cây (kéo thả để đổi cấp và thứ tự) hoặc dạng bảng có tra cứu, lọc.",
+    "pageHint": "Đơn vị, phòng ban của tổ chức (lấy từ BlueID) dạng cây hoặc dạng bảng có tra cứu, lọc.",
     "tabTree": "Dạng cây",
     "tabTable": "Dạng bảng",
     "treeTitle": "Cơ cấu tổ chức",
@@ -305,7 +305,7 @@
     "printTitle": "Danh sách đơn vị, phòng ban"
   },
   "user": {
-    "pageHint": "Quản lý tài khoản người dùng: tra cứu, lọc theo đơn vị/vai trò/nhóm/trạng thái, gán hàng loạt, nhập từ Excel.",
+    "pageHint": "Người dùng của tổ chức (lấy từ BlueID): tra cứu, lọc theo đơn vị/vai trò/nhóm/trạng thái, xuất danh sách, gán vai trò BlueDrive.",
     "create": "Thêm người dùng",
     "createTitle": "Thêm người dùng",
     "editTitle": "Sửa người dùng: {{name}}",
@@ -400,7 +400,7 @@
     "printTitle": "Danh sách người dùng"
   },
   "group": {
-    "pageHint": "Tạo nhóm người dùng để chia sẻ và phân quyền thuận tiện hơn.",
+    "pageHint": "Nhóm của tổ chức (lấy từ BlueID) dùng để chia sẻ và phân quyền; ở đây chọn vai trò BlueDrive của nhóm.",
     "create": "Thêm nhóm",
     "createTitle": "Thêm nhóm người dùng",
     "editTitle": "Sửa nhóm người dùng",
@@ -1094,24 +1094,16 @@
     "link": "Khách bên ngoài? Đăng nhập bằng mã email"
   },
   "guests": {
-    "description": "Khách được mời qua email khi chia sẻ; đăng nhập bằng mã gửi email, chỉ thấy tư liệu được chia sẻ trực tiếp. Tài khoản tự hết hạn khi lâu không dùng.",
-    "search": "Tìm theo email",
+    "description": "Khách bên ngoài là khách mời của tổ chức ở BlueID (quản trị viên mời, tạm dừng hoặc gỡ khách ở BlueID); khách chỉ thấy tư liệu được chia sẻ trực tiếp.",
+    "search": "Tìm theo tên hoặc email",
+    "name": "Họ tên",
     "email": "Email",
-    "invitedBy": "Người mời",
-    "invitedAt": "Ngày mời",
     "lastLogin": "Đăng nhập gần nhất",
     "never": "Chưa đăng nhập",
-    "expiresAt": "Hết hạn tài khoản",
     "items": "Số quyền được cấp",
     "status": "Trạng thái",
     "active": "Đang hoạt động",
-    "inactive": "Vô hiệu hóa",
-    "disable": "Vô hiệu hóa",
-    "enable": "Kích hoạt lại",
-    "remove": "Xóa khách",
-    "removeConfirm": "Xóa khách {{email}} và gỡ mọi quyền đã cấp cho khách này?",
-    "saved": "Đã cập nhật khách.",
-    "removed": "Đã xóa khách và gỡ quyền."
+    "inactive": "Vô hiệu hóa"
   },
   "requestAccess": {
     "title": "Bạn cần quyền truy cập",

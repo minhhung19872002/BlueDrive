@@ -33,7 +33,8 @@ const releases = {
 test('tải ứng dụng máy tính: phiên bản, liên kết tải, kênh beta, lệnh triển khai', async ({ page }) => {
   await page.route('**/downloads/desktop/releases.json', (route) => route.fulfill({ json: releases }))
   await page.goto('/')
-  await page.getByRole('button', { name: /Quản trị hệ thống|admin/ }).last().click()
+  // The person's menu: the last button of the header (named after the BlueID person).
+  await page.getByRole('banner').getByRole('button').last().click()
   await page.getByRole('menuitem', { name: 'Tải ứng dụng máy tính' }).click()
   await expect(page).toHaveURL(/\/desktop-app$/)
 

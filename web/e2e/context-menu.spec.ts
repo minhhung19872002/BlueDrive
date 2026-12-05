@@ -1,4 +1,5 @@
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test'
+import { adminApi } from './blueid'
 import { openContextMenu } from './helpers'
 
 /**
@@ -13,12 +14,9 @@ let folderId = ''
 let targetId = ''
 let ws = ''
 
-test.beforeAll(async ({ playwright, baseURL }) => {
-  api = await playwright.request.newContext({ baseURL })
-  const login = await (await api.post('/api/v1/auth/login', {
-    data: { username: process.env.E2E_USERNAME ?? 'admin', password: process.env.E2E_PASSWORD ?? 'Admin@Smoke2026' },
-  })).json()
-  auth = { Authorization: `Bearer ${login.accessToken}` }
+test.beforeAll(async ({ baseURL }) => {
+  api = await adminApi(baseURL)
+  auth = {}
   ws = (await (await api.get('/api/v1/auth/me', { headers: auth })).json()).personalWorkspaceId
   folderId = (await (await api.post('/api/v1/folders', { headers: auth, data: { workspaceId: ws, name: `E2E Menu ${stamp}` } })).json()).id
   targetId = (await (await api.post('/api/v1/folders', { headers: auth, data: { workspaceId: ws, parentId: folderId, name: 'Đích' } })).json()).id
@@ -68,17 +66,17 @@ test('menu ngữ cảnh: mọi thao tác trên tệp', async ({ page }) => {
   await page.waitForLoadState('networkidle')
 
   // Thông tin / Phiên bản / Thảo luận: details drawer with tabs.
-  await clickMenu(page, fileName, / Thông tin$/)
+  await clickMenu(page, fileName, /^Thông tin$/)
   // Info opens the details drawer over the listing (like "Phiên bản"); the list keeps its width.
   const drawer = page.locator('.ant-drawer-content')
   await expect(drawer.getByRole('tab', { name: /Thông tin/, selected: true })).toBeVisible()
   await expect(drawer.getByText('Ai có quyền truy cập')).toBeVisible()
   await page.keyboard.press('Escape')
   await expect(drawer).toHaveCount(0)
-  await clickMenu(page, fileName, / Phiên bản$/)
+  await clickMenu(page, fileName, /^Phiên bản$/)
   await expect(drawer.getByRole('tab', { name: /Phiên bản/, selected: true })).toBeVisible()
   await page.keyboard.press('Escape')
-  await clickMenu(page, fileName, / Thảo luận$/)
+  await clickMenu(page, fileName, /^Thảo luận$/)
   await expect(drawer.getByRole('tab', { name: /Thảo luận/, selected: true })).toBeVisible()
   await page.keyboard.press('Escape')
 
@@ -92,18 +90,18 @@ test('menu ngữ cảnh: mọi thao tác trên tệp', async ({ page }) => {
 
   // Tải xuống: a real download.
   const download = page.waitForEvent('download')
-  await clickMenu(page, fileName, / Tải xuống$/)
+  await clickMenu(page, fileName, /^Tải xuống$/)
   expect((await download).suggestedFilename()).toBe(fileName)
 
   // Mở: text viewer, closed with the close button.
-  await clickMenu(page, fileName, / Mở$/)
+  await clickMenu(page, fileName, /^Mở$/)
   await expect(page.getByText('Nội dung kiểm thử menu')).toBeVisible({ timeout: 15_000 })
   await page.getByRole('button', { name: 'Đóng' }).first().click()
   await expect(page.getByText('Nội dung kiểm thử menu')).toHaveCount(0)
 
   // Đổi tên (F2 dialog).
   const renamed = `doi-ten-${stamp}.txt`
-  await clickMenu(page, fileName, / Đổi tên/)
+  await clickMenu(page, fileName, /^Đổi tên/)
   const box = page.getByRole('dialog').getByRole('textbox')
   await box.press('Control+A')
   await box.pressSequentially(renamed)

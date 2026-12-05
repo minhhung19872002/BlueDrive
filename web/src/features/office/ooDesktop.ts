@@ -1,4 +1,3 @@
-import { api } from '@/api/client'
 import type { AuthUser } from '@/types/auth'
 
 /**
@@ -56,15 +55,4 @@ export function ooOpenDocument(path: string, extension: string | null): boolean 
   const url = new URL(path, window.location.origin).toString()
   d.execCommand('open:document', JSON.stringify({ url, type: TYPES[(extension ?? '').toLowerCase()] ?? 'word', provider: OO_PROVIDER }))
   return true
-}
-
-export interface RedeemResult {
-  auth: { accessToken: string; refreshToken: string; user: AuthUser }
-  next: string
-}
-
-/** One-time ticket from BlueDrive Desktop → web session (no second sign-in). */
-export async function redeemTicket(ticket: string): Promise<RedeemResult> {
-  const { data } = await api.post<RedeemResult>('/onlyoffice-desktop/tickets/redeem', { ticket })
-  return data
 }

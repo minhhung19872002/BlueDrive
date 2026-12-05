@@ -1,27 +1,19 @@
 import { useMemo } from 'react'
-import { Button, Card, Col, Empty, Input, Row, Select, Space, Table, Tag, Tooltip, TreeSelect } from 'antd'
-import { ClearOutlined, DeleteOutlined, EditOutlined } from '@ant-design/icons'
+import { Button, Card, Col, Empty, Input, Row, Select, Table, Tag, TreeSelect } from 'antd'
+import { ClearOutlined } from '@ant-design/icons'
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import type { ColumnsType } from 'antd/es/table'
 import { useTranslation } from 'react-i18next'
 import { listOrganizations } from '@/api/organizations'
 import { qk } from '@/api/queryKeys'
 import { useOrgTree } from '@/hooks/useLookups'
-import { useCan } from '@/hooks/usePermissions'
 import type { ServerTable } from '@/hooks/useServerTable'
 import type { OrganizationDto, OrganizationFilter } from '@/types/admin'
 import { filterTreeNodeUnaccent, orgTreeToSelect } from '@/utils/tree'
-import { useDeleteOrganization } from './useDeleteOrganization'
 
-interface OrgTableViewProps {
-  table: ServerTable<OrganizationFilter>
-  onEdit: (org: OrganizationDto) => void
-}
-
-export default function OrgTableView({ table, onEdit }: OrgTableViewProps) {
+/** Units of the organisation (from BlueID) as a filtered, server-paged table. */
+export default function OrgTableView({ table }: { table: ServerTable<OrganizationFilter> }) {
   const { t } = useTranslation()
-  const can = useCan()
-  const confirmDelete = useDeleteOrganization()
   const tree = useOrgTree()
   const treeData = useMemo(() => orgTreeToSelect(tree.data), [tree.data])
   const { filter, setFilter, resetFilter, params, onTableChange, pagination, sortOrderOf } = table
@@ -48,33 +40,6 @@ export default function OrgTableView({ table, onEdit }: OrgTableViewProps) {
       title: t('common.status'),
       dataIndex: 'isActive',
       render: (v: boolean) => (v ? <Tag color="green">{t('status.active')}</Tag> : <Tag>{t('status.inactive')}</Tag>),
-    },
-    {
-      title: t('common.actions'),
-      key: 'actions',
-      fixed: 'right',
-      width: 96,
-      render: (_, org) => (
-        <Space size={4}>
-          {can('org.edit') && (
-            <Tooltip title={t('common.edit')}>
-              <Button size="small" type="text" icon={<EditOutlined />} aria-label={t('common.edit')} onClick={() => onEdit(org)} />
-            </Tooltip>
-          )}
-          {can('org.delete') && (
-            <Tooltip title={t('common.delete')}>
-              <Button
-                size="small"
-                type="text"
-                danger
-                icon={<DeleteOutlined />}
-                aria-label={t('common.delete')}
-                onClick={() => confirmDelete(org)}
-              />
-            </Tooltip>
-          )}
-        </Space>
-      ),
     },
   ]
 

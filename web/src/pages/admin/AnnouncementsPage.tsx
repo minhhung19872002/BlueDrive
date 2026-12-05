@@ -58,21 +58,19 @@ export default function AnnouncementsPage() {
     await queryClient.invalidateQueries({ queryKey: qko.activeAnnouncements })
   }
 
-  const openEditor = (a: Announcement | 'new') => {
-    form.resetFields()
-    form.setFieldsValue(
-      a === 'new'
-        ? { title: '', content: '', level: 'info', window: [dayjs(), null], isActive: true }
-        : {
-            title: a.title,
-            content: a.content,
-            level: a.level,
-            window: [dayjs(a.startsAt), a.endsAt ? dayjs(a.endsAt) : null],
-            isActive: a.isActive,
-          },
-    )
-    setEditing(a)
-  }
+  // The form mounts with the modal (destroyOnHidden): its values come as initialValues, set before it exists.
+  const initialValues = (a: Announcement | 'new'): Partial<AnnouncementForm> =>
+    a === 'new'
+      ? { title: '', content: '', level: 'info', window: [dayjs(), null], isActive: true }
+      : {
+          title: a.title,
+          content: a.content,
+          level: a.level,
+          window: [dayjs(a.startsAt), a.endsAt ? dayjs(a.endsAt) : null],
+          isActive: a.isActive,
+        }
+
+  const openEditor = (a: Announcement | 'new') => setEditing(a)
 
   const save = async () => {
     let v: AnnouncementForm
@@ -241,7 +239,7 @@ export default function AnnouncementsPage() {
         width={640}
         destroyOnHidden
       >
-        <Form<AnnouncementForm> form={form} layout="vertical" preserve={false}>
+        <Form<AnnouncementForm> form={form} layout="vertical" preserve={false} initialValues={editing ? initialValues(editing) : undefined}>
           <Form.Item
             name="title"
             label={t('ops.announcement.titleField')}

@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { adminApi } from './blueid'
 import { openContextMenu } from './helpers'
 
 /** Main business flows through the real UI (needs the docker stack incl. ONLYOFFICE). */
@@ -7,15 +8,12 @@ const stamp = Date.now().toString().slice(-6)
 const docName = `Kế hoạch E2E ${stamp}`
 
 /**
- * The flows create real data (folder, Word document, organization unit): remove what this run created, so that a server
- * tested again and again (production included) does not fill up with "E2E …" folders and "Phòng Kiểm thử Tự động …" units.
+ * The flows create real data (folder, Word document): remove what this run created, so that a server tested again and again
+ * (production included) does not fill up with "E2E …" folders.
  */
-test.afterAll(async ({ playwright, baseURL }) => {
-  const api = await playwright.request.newContext({ baseURL })
-  const login = await (await api.post('/api/v1/auth/login', {
-    data: { username: process.env.E2E_USERNAME ?? 'admin', password: process.env.E2E_PASSWORD ?? 'Admin@Smoke2026' },
-  })).json()
-  const headers = { Authorization: `Bearer ${login.accessToken}` }
+test.afterAll(async ({ baseURL }) => {
+  const api = await adminApi(baseURL)
+  const headers = {}
   const ws = (await (await api.get('/api/v1/auth/me', { headers })).json()).personalWorkspaceId
   const listed = await (await api.get(`/api/v1/workspaces/${ws}/items`, { headers, params: { q: stamp, pageSize: 100 } })).json()
   const items = ((listed.items ?? []) as { type: 'file' | 'folder'; id: string; name: string }[])
@@ -26,8 +24,6 @@ test.afterAll(async ({ playwright, baseURL }) => {
     // Out of the trash, then out of the second stage (spec 8.1).
     for (let i = 0; i < 2; i++) await api.post('/api/v1/trash/purge', { headers, data: items })
   }
-  const units = await (await api.get('/api/v1/organizations', { headers, params: { q: `E2E${stamp}`, pageSize: 20 } })).json()
-  for (const u of (units.items ?? []) as { id: string; code: string }[]) if (u.code === `E2E${stamp}`) await api.delete(`/api/v1/organizations/${u.id}`, { headers })
   await api.dispose()
 })
 
@@ -197,16 +193,9 @@ test('chia sẻ qua liên kết: mặc định Hạn chế, chọn "Bất kỳ a
   await anon.close()
 })
 
-test('quản trị: thêm đơn vị và tìm không dấu', async ({ page }) => {
+test('quản trị: đơn vị là của BlueID — chỉ xem, không thêm/sửa ở BlueDrive', async ({ page }) => {
   await page.goto('/admin/organizations')
+  await expect(page.getByText(/BlueID/).first()).toBeVisible({ timeout: 10_000 })
   await page.getByRole('tab', { name: /bảng/i }).click()
-  await page.getByRole('main').getByRole('button', { name: /Thêm/ }).first().click()
-  const dlg = page.getByRole('dialog')
-  await dlg.getByLabel(/^Mã/).fill(`E2E${stamp}`)
-  await dlg.getByLabel(/^Tên/).fill(`Phòng Kiểm thử Tự động ${stamp}`)
-  await dlg.getByRole('button', { name: /Lưu|Đồng ý|OK/ }).click()
-  // The table's own box ("Tìm theo mã, tên…"), not the header's document search.
-  await page.getByRole('main').getByPlaceholder(/mã, tên/i).first().fill(`kiem thu tu dong ${stamp}`)
-  await page.keyboard.press('Enter')
-  await expect(page.getByText(`Phòng Kiểm thử Tự động ${stamp}`)).toBeVisible({ timeout: 10_000 })
+  await expect(page.getByRole('main').getByRole('button', { name: /^Thêm/ })).toHaveCount(0)
 })

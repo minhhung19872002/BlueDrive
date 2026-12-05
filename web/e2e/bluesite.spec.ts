@@ -1,4 +1,5 @@
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test'
+import { CSRF } from './blueid'
 
 /**
  * BlueSite end to end (Phase 12): a site with a published page, the site search box and results, site analytics, the admin center,
@@ -6,14 +7,10 @@ import { expect, test, type APIRequestContext, type Page } from '@playwright/tes
  * Needs the BlueSite licence enabled on the server (`bluesite.enabled`) — the test turns it on through the settings API.
  */
 
+/** API calls with the page's session cookie (the web's own way: cookie + CSRF header). */
 async function api(page: Page): Promise<{ request: APIRequestContext; headers: Record<string, string> }> {
   await page.goto('/')
-  const token = await page.evaluate(() => {
-    const raw = localStorage.getItem('bluedrive-auth')
-    return raw ? (JSON.parse(raw) as { state?: { accessToken?: string } }).state?.accessToken ?? null : null
-  })
-  expect(token, 'signed in').toBeTruthy()
-  return { request: page.request, headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' } }
+  return { request: page.request, headers: { ...CSRF, 'Content-Type': 'application/json' } }
 }
 
 async function noHorizontalScroll(page: Page) {

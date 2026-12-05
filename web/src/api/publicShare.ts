@@ -1,38 +1,18 @@
-import axios, { type AxiosError, type InternalAxiosRequestConfig } from 'axios'
-import { useAuthStore } from '@/stores/auth'
+import axios from 'axios'
 import type { PublicAccessGrant, PublicFolderListing, PublicShareInfo } from '@/types/sharing'
-import { API_BASE_URL, refreshSession } from './client'
+import { API_BASE_URL } from './client'
+import { CSRF_HEADER } from './identity'
 
 /**
- * Client for the anonymous /public/s/{token} endpoints. It sends the bearer token when the visitor is
- * signed in (links that require login) but never forces a logout/redirect on 401 like the main client.
+ * Client for the anonymous /public/s/{token} endpoints. The session cookie goes along when the visitor is signed in (links that require
+ * sign-in); unlike the main client a 401 never sends the browser to BlueID — the page offers the sign-in instead.
  */
 export const publicApi = axios.create({ baseURL: API_BASE_URL })
 
 publicApi.interceptors.request.use((config) => {
-  const token = useAuthStore.getState().accessToken
-  if (token) config.headers.set('Authorization', `Bearer ${token}`)
+  config.headers.set(CSRF_HEADER, '1')
   return config
 })
-
-type RetriableConfig = InternalAxiosRequestConfig & { _retry?: boolean }
-
-publicApi.interceptors.response.use(
-  (r) => r,
-  async (error: AxiosError) => {
-    const original = error.config as RetriableConfig | undefined
-    // An expired access token makes the request anonymous: renew once when a refresh token exists.
-    if (error.response?.status === 401 && original && !original._retry && useAuthStore.getState().refreshToken) {
-      original._retry = true
-      const token = await refreshSession()
-      if (token) {
-        original.headers.set('Authorization', `Bearer ${token}`)
-        return publicApi(original)
-      }
-    }
-    return Promise.reject(error)
-  },
-)
 
 const base = (token: string) => `/public/s/${encodeURIComponent(token)}`
 

@@ -1,63 +1,28 @@
 import { expect, test, type APIRequestContext, type Browser, type Page } from '@playwright/test'
+import { adminApi, MEMBERS, pageOf, releaseTestUser, testUser, type TestUser } from './blueid'
 import { openContextMenu } from './helpers'
 
 /**
  * Two users share documents with each other through the UI (#19, #45, #49, #72):
  * A shares with B (edit) → B sees it in "Được chia sẻ", opens and renames it, gets a notification;
  * B shares back with A (view only) → A cannot rename it; A revokes → B loses access.
- * Users and files are created through the API and removed afterwards.
+ * People are BlueID's (acme.test); their files are created through the API and removed afterwards, their roles restored.
  */
 const stamp = Date.now().toString().slice(-6)
-const PW1 = 'Khoi@Tao12345'
-const PW2 = 'Chia@Se2026x'
-interface TestUser {
-  id: string
-  username: string
-  fullName: string
-  token: string
-  ws: string
-}
-let api: APIRequestContext
-let admin: Record<string, string>
+let adminRequest: APIRequestContext
 const users: TestUser[] = []
-const bearer = (u: TestUser) => ({ Authorization: `Bearer ${u.token}` })
-
-async function createUser(username: string, fullName: string, roleId: string): Promise<TestUser> {
-  const created = await api.post('/api/v1/users', {
-    headers: admin,
-    data: { username, fullName, isActive: true, password: PW1, roleIds: [roleId] },
-  })
-  expect(created.ok(), await created.text()).toBeTruthy()
-  const { accessToken } = await (await api.post('/api/v1/auth/login', { data: { username, password: PW1 } })).json()
-  // First login must change the password.
-  const changed = await api.post('/api/v1/auth/change-password', {
-    headers: { Authorization: `Bearer ${accessToken}` },
-    data: { currentPassword: PW1, newPassword: PW2 },
-  })
-  expect(changed.ok(), await changed.text()).toBeTruthy()
-  const token = (await changed.json()).accessToken
-  const me = await (await api.get('/api/v1/auth/me', { headers: { Authorization: `Bearer ${token}` } })).json()
-  return { id: me.id, username, fullName, token, ws: me.personalWorkspaceId }
-}
 
 async function upload(u: TestUser, name: string, text: string): Promise<string> {
-  const r = await api.post('/api/v1/files/upload', {
-    headers: bearer(u),
+  const r = await u.person.api.post('/api/v1/files/upload', {
     multipart: { file: { name, mimeType: 'text/plain', buffer: Buffer.from(text) }, workspaceId: u.ws },
   })
   expect(r.ok(), await r.text()).toBeTruthy()
   return (await r.json()).fileId
 }
 
-async function loginPage(browser: Browser, u: TestUser): Promise<Page> {
-  const ctx = await browser.newContext({ storageState: { cookies: [], origins: [] } })
-  const page = await ctx.newPage()
-  await page.goto('/login')
-  await page.getByLabel(/tên đăng nhập/i).fill(u.username)
-  await page.getByLabel(/mật khẩu/i).fill(PW2)
-  await page.getByRole('button', { name: /đăng nhập/i }).click()
-  await expect(page).toHaveURL(/\/$/, { timeout: 20_000 })
-  return page
+/** The person's own browser page, already signed in at BlueID. */
+async function loginPage(_browser: Browser, u: TestUser): Promise<Page> {
+  return pageOf(u)
 }
 
 async function contextMenu(page: Page, name: string) {
@@ -83,30 +48,16 @@ async function shareWith(page: Page, fileName: string, user: TestUser, level: Re
   await dlg.getByRole('button', { name: /Close|Đóng/ }).first().click()
 }
 
-test.beforeAll(async ({ playwright, baseURL }) => {
-  api = await playwright.request.newContext({ baseURL })
-  const login = await (await api.post('/api/v1/auth/login', {
-    data: { username: process.env.E2E_USERNAME ?? 'admin', password: process.env.E2E_PASSWORD ?? 'Admin@Smoke2026' },
-  })).json()
-  admin = { Authorization: `Bearer ${login.accessToken}` }
-  const roles: { id: string; code: string }[] = await (await api.get('/api/v1/roles', { headers: admin })).json()
-  const editor = roles.find((r) => r.code === 'bien_tap')
-  expect(editor, 'role bien_tap').toBeTruthy()
-  users.push(await createUser(`e2esa${stamp}`, `Người Gửi ${stamp}`, editor!.id))
-  users.push(await createUser(`e2esb${stamp}`, `Người Nhận ${stamp}`, editor!.id))
+test.beforeAll(async ({ baseURL, browser }) => {
+  test.setTimeout(120_000)
+  adminRequest = await adminApi(baseURL)
+  users.push(await testUser(browser, adminRequest, MEMBERS[0], 'bien_tap'))
+  users.push(await testUser(browser, adminRequest, MEMBERS[1], 'bien_tap'))
 })
 
 test.afterAll(async () => {
-  for (const u of users) {
-    const items = (await (await api.get(`/api/v1/workspaces/${u.ws}/items?pageSize=100`, { headers: bearer(u) })).json()).items ?? []
-    const refs = items.map((i: { type: string; id: string }) => ({ type: i.type, id: i.id }))
-    if (refs.length) {
-      await api.post('/api/v1/items/delete', { headers: bearer(u), data: { items: refs } })
-      for (let i = 0; i < 2; i++) await api.post('/api/v1/trash/purge', { headers: bearer(u), data: refs })
-    }
-    await api.delete(`/api/v1/users/${u.id}`, { headers: admin })
-  }
-  await api.dispose()
+  for (const u of users) await releaseTestUser(adminRequest, u, stamp)
+  await adminRequest.dispose()
 })
 
 test('hai người dùng chia sẻ tài liệu qua lại', async ({ browser }) => {
@@ -124,7 +75,7 @@ test('hai người dùng chia sẻ tài liệu qua lại', async ({ browser }) =
 
   // B: notification + "Được chia sẻ" + open + rename (edit right).
   const pageB = await loginPage(browser, b)
-  const notes = await (await api.get('/api/v1/notifications?page=1&pageSize=20', { headers: bearer(b) })).json()
+  const notes = await (await b.person.api.get('/api/v1/notifications?page=1&pageSize=20')).json()
   expect(JSON.stringify(notes.items)).toContain(fileA)
   await pageB.goto('/shared')
   const rowB = pageB.getByRole('row', { name: new RegExp(fileA) })
@@ -135,7 +86,7 @@ test('hai người dùng chia sẻ tài liệu qua lại', async ({ browser }) =
   await pageB.getByRole('button', { name: 'Đóng' }).first().click()
   const renamed = `bao-cao-B-da-sua-${stamp}.txt`
   await contextMenu(pageB, fileA)
-  await pageB.getByRole('menuitem', { name: / Đổi tên/ }).click()
+  await pageB.getByRole('menuitem', { name: /^Đổi tên/ }).click()
   const box = pageB.getByRole('dialog').getByRole('textbox')
   await box.press('Control+A')
   await box.pressSequentially(renamed)
@@ -155,22 +106,20 @@ test('hai người dùng chia sẻ tài liệu qua lại', async ({ browser }) =
   await expect(pageA.getByText('Kế hoạch của người nhận')).toBeVisible({ timeout: 15_000 })
   await pageA.getByRole('button', { name: 'Đóng' }).first().click()
   await contextMenu(pageA, fileB)
-  await expect(pageA.getByRole('menuitem', { name: / Đổi tên/ })).toHaveCount(0)
-  await expect(pageA.getByRole('menuitem', { name: / Xóa/ })).toHaveCount(0)
+  await expect(pageA.getByRole('menuitem', { name: /^Đổi tên/ })).toHaveCount(0)
+  await expect(pageA.getByRole('menuitem', { name: /^Xóa/ })).toHaveCount(0)
   await pageA.keyboard.press('Escape')
   // The API refuses an edit too.
-  const forbidden = await api.put(`/api/v1/files/${fileBId}/name`, {
-    headers: bearer(a),
+  const forbidden = await a.person.api.put(`/api/v1/files/${fileBId}/name`, {
     data: { name: 'khong-duoc-doi.txt' },
   })
   expect(forbidden.status()).toBeGreaterThanOrEqual(403)
 
   // Folder shares are inherited: B browses A's shared folder down to a file in a sub-folder.
   const folderName = `Thu-muc-chung-${stamp}`
-  const top = (await (await api.post('/api/v1/folders', { headers: bearer(a), data: { workspaceId: a.ws, name: folderName } })).json()).id
-  const sub = (await (await api.post('/api/v1/folders', { headers: bearer(a), data: { workspaceId: a.ws, parentId: top, name: 'Thư mục con' } })).json()).id
-  const deep = await api.post('/api/v1/files/upload', {
-    headers: bearer(a),
+  const top = (await (await a.person.api.post('/api/v1/folders', { data: { workspaceId: a.ws, name: folderName } })).json()).id
+  const sub = (await (await a.person.api.post('/api/v1/folders', { data: { workspaceId: a.ws, parentId: top, name: 'Thư mục con' } })).json()).id
+  const deep = await a.person.api.post('/api/v1/files/upload', {
     multipart: { file: { name: `sau-${stamp}.txt`, mimeType: 'text/plain', buffer: Buffer.from('Tệp trong thư mục con') }, workspaceId: a.ws, folderId: sub },
   })
   expect(deep.ok()).toBeTruthy()
@@ -196,15 +145,15 @@ test('hai người dùng chia sẻ tài liệu qua lại', async ({ browser }) =
 
   // A revokes the share → B no longer sees nor opens the file.
   const access: { entries: { id: string; principalId: string; editable: boolean }[] } = await (
-    await api.get(`/api/v1/items/${fileAId}/permissions`, { headers: bearer(a) })
+    await a.person.api.get(`/api/v1/items/${fileAId}/permissions`)
   ).json()
   const granted = access.entries.filter((e) => e.principalId === b.id && e.editable)
   expect(granted.length).toBeGreaterThan(0)
-  for (const e of granted) expect((await api.delete(`/api/v1/items/${fileAId}/permissions/${e.id}`, { headers: bearer(a) })).ok()).toBeTruthy()
+  for (const e of granted) expect((await a.person.api.delete(`/api/v1/items/${fileAId}/permissions/${e.id}`)).ok()).toBeTruthy()
   await pageB.goto('/shared')
   await pageB.waitForLoadState('networkidle')
   await expect(pageB.getByRole('row', { name: new RegExp(renamed) })).toHaveCount(0)
-  expect((await api.get(`/api/v1/files/${fileAId}`, { headers: bearer(b) })).status()).toBe(404)
+  expect((await b.person.api.get(`/api/v1/files/${fileAId}`)).status()).toBe(404)
 
   // Spec 5.2: B opens the address → "Bạn cần quyền truy cập" → asks; A approves on "Yêu cầu quyền truy cập" → B opens it again.
   await pageB.goto(`/files/${fileAId}`)
@@ -220,25 +169,24 @@ test('hai người dùng chia sẻ tài liệu qua lại', async ({ browser }) =
     pageA.waitForResponse((r) => r.url().includes('/decide') && r.ok()),
     pageA.getByRole('dialog').getByRole('button', { name: 'Duyệt' }).click(),
   ])
-  expect((await api.get(`/api/v1/files/${fileAId}`, { headers: bearer(b) })).ok()).toBeTruthy()
+  expect((await b.person.api.get(`/api/v1/files/${fileAId}`)).ok()).toBeTruthy()
 
-  await pageA.context().close()
-  await pageB.context().close()
+  await pageA.close()
+  await pageB.close()
 })
 
 test('đổi hoặc gỡ quyền trong hộp thoại chỉ lưu khi bấm "Lưu"', async ({ browser }) => {
   const [a, b] = users
   const name = `luu-sau-${stamp}.txt`
   const fileId = await upload(a, name, 'Đổi quyền rồi mới lưu')
-  const levels: { id: string; code: string }[] = await (await api.get('/api/v1/permission-levels', { headers: bearer(a) })).json()
+  const levels: { id: string; code: string }[] = await (await a.person.api.get('/api/v1/permission-levels')).json()
   const level = (code: string) => levels.find((l) => l.code === code)!.id
-  const granted = await api.post(`/api/v1/items/${fileId}/permissions`, {
-    headers: bearer(a),
+  const granted = await a.person.api.post(`/api/v1/items/${fileId}/permissions`, {
     data: { targets: [{ kind: 'user', id: b.id }], levelId: level('viewer'), notify: false },
   })
   expect(granted.ok(), await granted.text()).toBeTruthy()
   const levelOfB = async () =>
-    ((await (await api.get(`/api/v1/items/${fileId}/permissions`, { headers: bearer(a) })).json()).entries as { principalId: string; levelId: string }[])
+    ((await (await a.person.api.get(`/api/v1/items/${fileId}/permissions`)).json()).entries as { principalId: string; levelId: string }[])
       .find((e) => e.principalId === b.id)?.levelId
 
   const page = await loginPage(browser, a)

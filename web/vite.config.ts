@@ -18,7 +18,6 @@ export default defineConfig({
     proxy: {
       '/api': { target: backend, changeOrigin: true, xfwd: true },
       '/hubs': { target: backend, changeOrigin: true, ws: true, xfwd: true },
-      '/files': { target: backend, changeOrigin: true, xfwd: true },
       '/tus': { target: backend, changeOrigin: true, xfwd: true },
       // BlueID (BFF): the OIDC callbacks and BlueID's calls (events, back-channel logout) reach the API through the dev server.
       // xfwd: the API builds redirect_uri from X-Forwarded-Host (this server's origin, the one registered at BlueID) when the

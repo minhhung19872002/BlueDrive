@@ -40,18 +40,6 @@ export interface OrganizationFilter {
   sort?: string
 }
 
-export interface SaveOrganizationRequest {
-  parentId: string | null
-  code: string
-  name: string
-  type: OrganizationType
-  address?: string | null
-  phone?: string | null
-  email?: string | null
-  sortOrder: number
-  isActive: boolean
-}
-
 // ---------- Users ----------
 export type UserStatus = 'active' | 'locked' | 'inactive'
 
@@ -68,7 +56,6 @@ export interface UserDto {
   isActive: boolean
   isLocked: boolean
   lockoutEnd: string | null
-  mustChangePassword: boolean
   lastLoginAt: string | null
   quotaBytes: number
   usedBytes: number
@@ -96,51 +83,6 @@ export interface UserFilter {
   sort?: string
 }
 
-export interface SaveUserRequest {
-  username: string
-  fullName: string
-  email?: string | null
-  phone?: string | null
-  organizationId?: string | null
-  position?: string | null
-  quotaGb?: number | null
-  isActive: boolean
-  roleIds: string[]
-  groupIds: string[]
-  password?: string | null
-}
-
-export interface SaveUserResult {
-  id: string
-  temporaryPassword: string | null
-}
-
-export interface BulkAssignRequest {
-  userIds: string[]
-  organizationId?: string | null
-  roleIds?: string[] | null
-  replaceRoles: boolean
-}
-
-export interface ImportRowError {
-  row: number
-  message: string
-}
-
-export interface ImportedUser {
-  row: number
-  username: string
-  fullName: string
-  temporaryPassword: string | null
-}
-
-export interface ImportUsersResult {
-  total: number
-  imported: number
-  errors: ImportRowError[]
-  users: ImportedUser[]
-}
-
 // ---------- User groups ----------
 export interface UserGroupDto {
   id: string
@@ -148,19 +90,6 @@ export interface UserGroupDto {
   description: string | null
   memberCount: number
   createdAt: string
-}
-
-export interface UserGroupDetailDto {
-  id: string
-  name: string
-  description: string | null
-  members: UserLookupDto[]
-}
-
-export interface SaveUserGroupRequest {
-  name: string
-  description?: string | null
-  memberIds: string[]
 }
 
 // ---------- Roles & permissions ----------

@@ -63,7 +63,7 @@ export default function RoleAssignModal({ open, title, load, save, onClose }: Ro
         <Spin />
       ) : (
         <Space direction="vertical">
-          <Typography.Text type="secondary">{t('blueid.rolesHint')}</Typography.Text>
+          <Typography.Text type="secondary">{t('blueId.rolesHint')}</Typography.Text>
           <Checkbox.Group value={checked} onChange={(v) => setPicked(v.map(String))}>
             <Space direction="vertical">
               {assignable.map((r) => (

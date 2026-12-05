@@ -2,7 +2,6 @@
 export const qk = {
   me: ['me'] as const,
   branding: ['branding'] as const,
-  passwordPolicy: ['password-policy'] as const,
   myDevices: ['devices', 'mine'] as const,
   devices: (params: object) => ['devices', 'all', params] as const,
   organizations: ['organizations'] as const,

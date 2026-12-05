@@ -92,7 +92,7 @@ function SettingsForm({ settings }: { settings: SettingDto[] }) {
 
   const save = useApiMutation((body: Record<string, SettingValue>) => updateSettings(body), {
     successMessage: (r) => t('settings.saved', { count: r.changed }),
-    invalidate: [qk.settings, qk.branding, qk.passwordPolicy],
+    invalidate: [qk.settings, qk.branding],
     onError: (error) => {
       applyFieldErrors(form, error, settings.map((s) => s.key))
     },

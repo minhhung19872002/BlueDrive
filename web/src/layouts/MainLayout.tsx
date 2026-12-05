@@ -21,7 +21,6 @@ import {
   FolderAddOutlined,
   FolderOutlined,
   HomeOutlined,
-  KeyOutlined,
   DesktopOutlined,
   DownloadOutlined,
   LogoutOutlined,
@@ -223,7 +222,6 @@ export default function MainLayout() {
   const userMenu: MenuProps = {
     items: [
       { key: '/profile', icon: <UserOutlined />, label: t('header.profile') },
-      { key: '/change-password', icon: <KeyOutlined />, label: t('header.changePassword') },
       { key: '/devices', icon: <DesktopOutlined />, label: t('header.myDevices') },
       { key: '/desktop-app', icon: <DownloadOutlined />, label: t('header.desktopApp') },
       { key: '/support', icon: <CustomerServiceOutlined />, label: t('header.support') },

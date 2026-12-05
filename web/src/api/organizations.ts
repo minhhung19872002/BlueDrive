@@ -5,9 +5,8 @@ import type {
   OrganizationFilter,
   OrganizationTreeNode,
   OrganizationType,
-  SaveOrganizationRequest,
 } from '@/types/admin'
-import type { ExportFormat, IdResponse, Paged, PageParams } from '@/types/common'
+import type { ExportFormat, Paged, PageParams } from '@/types/common'
 
 /**
  * Query-string enum binding on the server uses Enum.Parse (PascalCase names), unlike the JSON body
@@ -31,30 +30,6 @@ export async function getOrganizationTree(includeInactive = true): Promise<Organ
 
 export async function getOrganization(id: string): Promise<OrganizationDto> {
   const { data } = await api.get<OrganizationDto>(`/organizations/${id}`)
-  return data
-}
-
-export async function createOrganization(body: SaveOrganizationRequest): Promise<IdResponse> {
-  const { data } = await api.post<IdResponse>('/organizations', body)
-  return data
-}
-
-export async function updateOrganization(id: string, body: SaveOrganizationRequest): Promise<IdResponse> {
-  const { data } = await api.put<IdResponse>(`/organizations/${id}`, body)
-  return data
-}
-
-export async function moveOrganization(id: string, newParentId: string | null, newIndex: number): Promise<void> {
-  await api.post(`/organizations/${id}/move`, { newParentId, newIndex })
-}
-
-export async function deleteOrganization(
-  id: string,
-  deactivateIfInUse = false,
-): Promise<{ result: 'deleted' | 'deactivated' }> {
-  const { data } = await api.delete<{ result: 'deleted' | 'deactivated' }>(`/organizations/${id}`, {
-    params: { deactivateIfInUse },
-  })
   return data
 }
 

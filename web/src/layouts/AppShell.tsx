@@ -1,25 +1,18 @@
-import { lazy, Suspense } from 'react'
-import PageLoading from '@/components/PageLoading'
+import { useEffect } from 'react'
+import { isInDesktopEditors, ooLogin } from '@/features/office/ooDesktop'
 import { useMe } from '@/hooks/useMe'
 import { useAuthStore } from '@/stores/auth'
 import MainLayout from './MainLayout'
 
-const ForcedChangePasswordPage = lazy(() => import('@/pages/account/ForcedChangePasswordPage'))
-
 /**
- * Authenticated root: refreshes the profile (permissions, quota) on app start and
- * swaps the whole layout for the forced change-password screen when required.
+ * Authenticated root: refreshes the profile (permissions, quota) on app start. Inside ONLYOFFICE Desktop Editors (opened on an editor page
+ * by BlueDrive Desktop, signed in through BlueID) BlueDrive also joins "Connected clouds" once the person is known.
  */
 export default function AppShell() {
-  const mustChangePassword = useAuthStore((s) => s.user?.mustChangePassword ?? false)
   useMe()
-
-  if (mustChangePassword) {
-    return (
-      <Suspense fallback={<PageLoading />}>
-        <ForcedChangePasswordPage />
-      </Suspense>
-    )
-  }
+  const user = useAuthStore((s) => s.user)
+  useEffect(() => {
+    if (user && isInDesktopEditors()) ooLogin(user)
+  }, [user])
   return <MainLayout />
 }

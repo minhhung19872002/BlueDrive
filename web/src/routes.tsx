@@ -1,14 +1,10 @@
 import { lazy, Suspense, type ComponentType, type LazyExoticComponent } from 'react'
 import { Navigate, Route, Routes } from 'react-router-dom'
-import { isBff } from '@/api/identity'
 import DesktopToBlueId from '@/components/DesktopToBlueId'
 import PageLoading from '@/components/PageLoading'
 import RequireAuth from '@/components/RequireAuth'
 import AppShell from '@/layouts/AppShell'
 
-const LoginPage = lazy(() => import('@/pages/LoginPage'))
-const ForgotPasswordPage = lazy(() => import('@/pages/ForgotPasswordPage'))
-const ResetPasswordPage = lazy(() => import('@/pages/ResetPasswordPage'))
 const PrintOrganizationsPage = lazy(() => import('@/pages/print/PrintOrganizationsPage'))
 const PrintUsersPage = lazy(() => import('@/pages/print/PrintUsersPage'))
 const PrintAuditLogsPage = lazy(() => import('@/pages/print/PrintAuditLogsPage'))
@@ -16,10 +12,7 @@ const PrintStorageStatsPage = lazy(() => import('@/pages/print/PrintStorageStats
 const PrintAlertsPage = lazy(() => import('@/pages/print/PrintAlertsPage'))
 const NotFoundPage = lazy(() => import('@/pages/NotFoundPage'))
 const PublicSharePage = lazy(() => import('@/pages/public/PublicSharePage'))
-const GuestLoginPage = lazy(() => import('@/pages/GuestLoginPage'))
-const ConnectAuthorizePage = lazy(() => import('@/pages/ConnectAuthorizePage'))
 const OoDesktopEntryPage = lazy(() => import('@/pages/office/OoDesktopPages').then((m) => ({ default: m.OoDesktopEntryPage })))
-const OoDesktopOpenPage = lazy(() => import('@/pages/office/OoDesktopPages').then((m) => ({ default: m.OoDesktopOpenPage })))
 const OoDesktopLogoutPage = lazy(() => import('@/pages/office/OoDesktopPages').then((m) => ({ default: m.OoDesktopLogoutPage })))
 
 interface AppRoute {
@@ -66,7 +59,6 @@ const layoutRoutes: AppRoute[] = [
   { path: 'sites/admin/term-store', Component: lazy(() => import('@/features/lists/TermStoreScreen')) },
   { path: 'sites/admin/content-types', Component: lazy(() => import('@/features/lists/ContentTypesScreen')) },
   { path: 'profile', Component: lazy(() => import('@/pages/account/ProfilePage')) },
-  { path: 'change-password', Component: lazy(() => import('@/pages/account/ChangePasswordPage')) },
   { path: 'devices', Component: lazy(() => import('@/pages/account/MyDevicesPage')) },
   { path: 'desktop-app', Component: lazy(() => import('@/pages/account/DesktopAppPage')) },
   { path: 'support', Component: lazy(() => import('@/pages/account/SupportPage')) },
@@ -116,13 +108,11 @@ export default function AppRoutes() {
   return (
     <Suspense fallback={<PageLoading />}>
       <Routes>
-        <Route path="/login" element={<LoginPage />} />
-        <Route path="/forgot-password" element={<ForgotPasswordPage />} />
-        <Route path="/reset-password" element={<ResetPasswordPage />} />
+        {/* Sign-in is BlueID's: old links to the former sign-in page land on the home page (which signs in first). */}
+        <Route path="/login" element={<Navigate to="/" replace />} />
         {/* Public share links: anonymous, outside the authenticated layout. */}
         <Route path="/s/:token" element={<PublicSharePage />} />
-        <Route path="/guest-login" element={<GuestLoginPage />} />
-        {/* ONLYOFFICE Desktop Editors provider: entry page (signed in), ticket sign-in from BlueDrive Desktop, logout. */}
+        {/* ONLYOFFICE Desktop Editors provider: entry page (signed in), logout. */}
         <Route
           path="/oo-desktop"
           element={
@@ -131,21 +121,9 @@ export default function AppRoutes() {
             </RequireAuth>
           }
         />
-        <Route path="/oo-desktop/open" element={<OoDesktopOpenPage />} />
         <Route path="/oo-desktop/logout" element={<OoDesktopLogoutPage />} />
-        {/* BlueDrive Desktop sign-in (OAuth PKCE consent): signed-in, outside the main layout. */}
-        <Route
-          path="/connect/authorize"
-          element={
-            isBff() ? (
-              <DesktopToBlueId />
-            ) : (
-              <RequireAuth>
-                <ConnectAuthorizePage />
-              </RequireAuth>
-            )
-          }
-        />
+        {/* BlueDrive Desktop sign-in: on to BlueID through the server (step B4). */}
+        <Route path="/connect/authorize" element={<DesktopToBlueId />} />
         <Route
           path="/print/organizations"
           element={
