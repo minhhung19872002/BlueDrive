@@ -33,12 +33,32 @@ public sealed class DemoData(
     /// <returns>true when the data was made now.</returns>
     public async Task<bool> SeedAsync(CancellationToken ct = default)
     {
-        if (!config.GetValue("Seed:Demo", false) || await db.Workspaces.AnyAsync(w => w.Name == CampaignSpace, ct)) return false;
+        if (!config.GetValue("Seed:Demo", false)) return false;
+        var made = !await db.Workspaces.AnyAsync(w => w.Name == CampaignSpace, ct);
+        if (!made && await sites.TakenAsync(SiteAlias, null, ct)) return false;
         var people = await db.Users
             .Where(u => u.FromBlueId && u.IsActive && !u.IsGuest && !u.IsApp && u.Licenses.Contains(BlueIdIdentity.DriveLicense))
             .OrderBy(u => u.Username).Take(5).ToListAsync(ct);
         if (people.Count < MinPeople) return false;
         User P(int i) => people[i % people.Count];
+        if (made) await FilesAsync(people, ct);
+
+        // BlueSite: a communication site of the organisation (licensed separately; the people above hold site.standard at BlueID dev).
+        // Outside the files' transaction: a site that failed is made on the next round, the Spaces staying as they are.
+        if (!await sites.TakenAsync(SiteAlias, null, ct))
+            await sites.CreateAsync(new SiteProvisioner.Input(SiteType.Communication, "Tin tức Dân số", SiteAlias, "Tin tức, sự kiện và tài nguyên truyền thông dân số",
+                SitePrivacy.Public, null, "vi", "Asia/Ho_Chi_Minh", null, P(0).Id, [P(2).Id], [.. people.Skip(1).Select(u => u.Id)], null), ct);
+        logger.LogInformation("Đã nạp dữ liệu mẫu cho tenant: {Count} người BlueID, 2 Space, tệp mẫu, site {Alias}", people.Count, SiteAlias);
+        return true;
+    }
+
+    /// <summary>Spaces, folders and files in one transaction (a failure leaves nothing half made, so the next round tries again); the
+    /// files' processing jobs are queued once it is committed, so that no job looks for a file that is not there yet.</summary>
+    private async Task FilesAsync(List<User> people, CancellationToken ct)
+    {
+        User P(int i) => people[i % people.Count];
+        var queued = new List<(Guid File, Guid Version)>();
+        await using var tx = await db.Database.BeginTransactionAsync(ct);
         foreach (var u in people) await WorkspaceProvisioning.EnsurePersonalWorkspaceAsync(db, settings, u, ct);
         await db.SaveChangesAsync(ct);
 
@@ -53,35 +73,32 @@ public sealed class DemoData(
         db.Workspaces.AddRange(org, campaign);
         await db.SaveChangesAsync(ct);
 
-        var topic = await db.CatalogItems.Where(i => i.Catalog!.Code == "chu_de").OrderBy(i => i.SortOrder).Select(i => i.Id).FirstAsync(ct);
-        var camp = await db.CatalogItems.Where(i => i.Catalog!.Code == "chien_dich").OrderBy(i => i.SortOrder).Select(i => i.Id).FirstAsync(ct);
+        // The old tender's catalogues live in the default tenant only (TenantProvisioner): a tenant met through BlueID has none, or its own.
+        Task<Guid[]> Item(string code) => db.CatalogItems.Where(i => i.Catalog!.Code == code).OrderBy(i => i.SortOrder).Select(i => i.Id).Take(1).ToArrayAsync(ct);
+        Guid[] topic = await Item("chu_de"), camp = await Item("chien_dich");
         var images = Folder(campaign, null, "Hình ảnh");
         var videos = Folder(campaign, null, "Video - Âm thanh");
         var docs = Folder(org, null, "Văn bản, kế hoạch");
         var publications = Folder(org, null, "Ấn phẩm điện tử");
         await db.SaveChangesAsync(ct);
 
-        await AddAsync(campaign, images, "Áp phích Ngày Dân số Việt Nam.jpg", Poster("NGÀY DÂN SỐ VIỆT NAM 26/12", new SKColor(11, 83, 148)), P(0), [camp, topic], ["áp phích", "dân số"], ct);
-        await AddAsync(campaign, images, "Infographic Già hóa dân số.png", Poster("GIÀ HÓA DÂN SỐ", new SKColor(0, 128, 96), SKEncodedImageFormat.Png), P(4), [topic], ["infographic"], ct);
-        await AddAsync(campaign, videos, "Video tuyên truyền mẫu.mp4", Resource("video-mau.mp4"), P(1), [camp], ["video"], ct);
-        await AddAsync(campaign, videos, "Spot phát thanh mẫu.mp3", Resource("am-thanh-mau.mp3"), P(1), [camp], ["âm thanh"], ct);
-        await AddAsync(org, docs, "Kế hoạch truyền thông dân số năm 2026.docx", office.BlankTemplate("docx")!, P(2), [topic], ["kế hoạch"], ct);
-        await AddAsync(org, docs, "Bảng theo dõi sản phẩm truyền thông.xlsx", office.BlankTemplate("xlsx")!, P(0), [], ["thống kê"], ct);
-        await AddAsync(org, docs, "Bài trình bày tập huấn.pptx", office.BlankTemplate("pptx")!, P(0), [topic], ["tập huấn"], ct);
-        await AddAsync(org, publications, "Bản tin Dân số và Phát triển.pdf", Pdf(), P(2), [topic], ["bản tin", "ấn phẩm"], ct);
-        await AddAsync(org, docs, "Ghi chú họp giao ban.txt", "Ghi chú họp giao ban tuần: rà soát tiến độ sản phẩm truyền thông về dân số.\n"u8.ToArray(), P(0), [], [], ct);
+        await AddAsync(queued, campaign, images, "Áp phích Ngày Dân số Việt Nam.jpg", Poster("NGÀY DÂN SỐ VIỆT NAM 26/12", new SKColor(11, 83, 148)), P(0), [.. camp, .. topic], ["áp phích", "dân số"], ct);
+        await AddAsync(queued, campaign, images, "Infographic Già hóa dân số.png", Poster("GIÀ HÓA DÂN SỐ", new SKColor(0, 128, 96), SKEncodedImageFormat.Png), P(4), topic, ["infographic"], ct);
+        await AddAsync(queued, campaign, videos, "Video tuyên truyền mẫu.mp4", Resource("video-mau.mp4"), P(1), camp, ["video"], ct);
+        await AddAsync(queued, campaign, videos, "Spot phát thanh mẫu.mp3", Resource("am-thanh-mau.mp3"), P(1), camp, ["âm thanh"], ct);
+        await AddAsync(queued, org, docs, "Kế hoạch truyền thông dân số năm 2026.docx", office.BlankTemplate("docx")!, P(2), topic, ["kế hoạch"], ct);
+        await AddAsync(queued, org, docs, "Bảng theo dõi sản phẩm truyền thông.xlsx", office.BlankTemplate("xlsx")!, P(0), [], ["thống kê"], ct);
+        await AddAsync(queued, org, docs, "Bài trình bày tập huấn.pptx", office.BlankTemplate("pptx")!, P(0), topic, ["tập huấn"], ct);
+        await AddAsync(queued, org, publications, "Bản tin Dân số và Phát triển.pdf", Pdf(), P(2), topic, ["bản tin", "ấn phẩm"], ct);
+        await AddAsync(queued, org, docs, "Ghi chú họp giao ban.txt", "Ghi chú họp giao ban tuần: rà soát tiến độ sản phẩm truyền thông về dân số.\n"u8.ToArray(), P(0), [], [], ct);
         foreach (var u in people.Take(2))
         {
             var personal = await db.Workspaces.FirstAsync(w => w.OwnerId == u.Id && w.Type == WorkspaceType.Personal, ct);
-            await AddAsync(personal, null, $"Ảnh hoạt động - {u.FullName}.jpg", Poster(u.FullName.ToUpperInvariant(), new SKColor(120, 60, 160)), u, [], ["cá nhân"], ct);
+            await AddAsync(queued, personal, null, $"Ảnh hoạt động - {u.FullName}.jpg", Poster(u.FullName.ToUpperInvariant(), new SKColor(120, 60, 160)), u, [], ["cá nhân"], ct);
         }
+        await tx.CommitAsync(ct);
+        foreach (var (file, version) in queued) jobs.EnqueueFileProcessing(file, version);
 
-        // BlueSite: a communication site of the organisation (licensed separately; the people above hold site.standard at BlueID dev).
-        if (!await sites.TakenAsync(SiteAlias, null, ct))
-            await sites.CreateAsync(new SiteProvisioner.Input(SiteType.Communication, "Tin tức Dân số", SiteAlias, "Tin tức, sự kiện và tài nguyên truyền thông dân số",
-                SitePrivacy.Public, null, "vi", "Asia/Ho_Chi_Minh", null, P(0).Id, [P(2).Id], [.. people.Skip(1).Select(u => u.Id)], null), ct);
-        logger.LogInformation("Đã nạp dữ liệu mẫu cho tenant: {Count} người BlueID, 2 Space, tệp mẫu, site {Alias}", people.Count, SiteAlias);
-        return true;
     }
 
     private static void Members(Workspace ws, DateTime now, params (User User, WorkspaceMemberRole Role)[] members)
@@ -100,7 +117,7 @@ public sealed class DemoData(
         return f;
     }
 
-    private async Task AddAsync(Workspace ws, Folder? folder, string name, byte[] bytes, User owner, Guid[] catalogItems, string[] tags, CancellationToken ct)
+    private async Task AddAsync(List<(Guid, Guid)> queued, Workspace ws, Folder? folder, string name, byte[] bytes, User owner, Guid[] catalogItems, string[] tags, CancellationToken ct)
     {
         StoredContent stored;
         await using (var ms = new MemoryStream(bytes)) stored = await content.SaveAsync(ms, "files", ct);
@@ -121,7 +138,7 @@ public sealed class DemoData(
         ws.UsedBytes += stored.SizeBytes;
         if (ws.Type == WorkspaceType.Personal) owner.UsedBytes += stored.SizeBytes;
         await db.SaveChangesAsync(ct);
-        jobs.EnqueueFileProcessing(file.Id, v.Id);
+        queued.Add((file.Id, v.Id));
     }
 
     private static byte[] Poster(string text, SKColor color, SKEncodedImageFormat format = SKEncodedImageFormat.Jpeg)

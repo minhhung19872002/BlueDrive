@@ -137,4 +137,30 @@ public class OperationsTests(ApiFactory factory)
         other.ServiceProvider.GetRequiredService<Application.Abstractions.ITenantSwitch>().Use(Guid.NewGuid());
         (await ActivatorUtilities.CreateInstance<BlueDrive.Infrastructure.Persistence.Seed.DemoData>(other.ServiceProvider, config).SeedAsync()).Should().BeFalse();
     }
+
+    /// <summary>B10: a tenant met through BlueID has none of the old tender's catalogues — its demo data is made all the same, and a
+    /// failure part way leaves nothing behind for the next round to stumble on.</summary>
+    [Fact]
+    public async Task Demo_data_of_a_tenant_without_catalogues_is_made_whole()
+    {
+        // A scope of a new tenant, switched before anything in it is made (the context takes its tenant when made).
+        await using var scope = factory.Services.CreateAsyncScope();
+        var sp = scope.ServiceProvider;
+        var tenant = Guid.NewGuid();
+        sp.GetRequiredService<Application.Abstractions.ITenantSwitch>().Use(tenant);
+        var db = sp.GetRequiredService<BlueDrive.Infrastructure.Persistence.AppDbContext>();
+        await ActivatorUtilities.CreateInstance<BlueDrive.Infrastructure.MultiTenancy.TenantProvisioner>(sp).EnsureAsync(default);
+        for (var i = 0; i < 3; i++)
+            db.Users.Add(new Domain.Entities.User { Username = $"demo{i}-{tenant:N}@b10.test", FullName = $"Người mẫu {i}", FromBlueId = true, Licenses = ["drive.standard", "site.standard"] });
+        await db.SaveChangesAsync();
+        var config = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?> { ["Seed:Demo"] = "true" }).Build();
+        (await ActivatorUtilities.CreateInstance<BlueDrive.Infrastructure.Persistence.Seed.DemoData>(sp, config).SeedAsync()).Should().BeTrue();
+
+        var ctx = db;
+        (await Microsoft.EntityFrameworkCore.EntityFrameworkQueryableExtensions.AnyAsync(ctx.Catalogs)).Should().BeFalse();
+        (await Microsoft.EntityFrameworkCore.EntityFrameworkQueryableExtensions.CountAsync(ctx.Files)).Should().BeGreaterThanOrEqualTo(9);
+        (await Microsoft.EntityFrameworkCore.EntityFrameworkQueryableExtensions.AnyAsync(ctx.Sites, s => s.UrlAlias == BlueDrive.Infrastructure.Persistence.Seed.DemoData.SiteAlias))
+            .Should().BeTrue();
+        (await ActivatorUtilities.CreateInstance<BlueDrive.Infrastructure.Persistence.Seed.DemoData>(sp, config).SeedAsync()).Should().BeFalse("once per tenant");
+    }
 }
