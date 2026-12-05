@@ -2,8 +2,9 @@
 # BlueID for the trial VM (docs/chuyen-sang-blueid.md, step B10): run once on the VM as hung, from ~/BlueDrive.
 #   sh deploy/vm/blueid/setup.sh <blueid-host> <image-tag> [drive-url]
 #   e.g. sh deploy/vm/blueid/setup.sh id.bluestar.com.vn a79d1e6 https://bluedrive.bluestar.com.vn
-# Needs: DNS of <blueid-host> → this VM; the image blueid/server:<tag> loaded (docker load < blueid-server-<tag>.tar.gz — built off
-# the VM: building .NET here froze the VM on 2026-11-11). Idempotent: an existing ~/BlueID/deploy/.env, key and site are kept.
+# Needs the image blueid/server:<tag> loaded (docker load < blueid-server-<tag>.tar.gz — built off
+# the VM: building .NET here froze the VM on 2026-11-11). Without DNS of <blueid-host> → this VM it stops (exit 3) after starting
+# BlueID; run it again once the name resolves. Idempotent: an existing ~/BlueID/deploy/.env, key and site are kept.
 # What it does: ~/BlueID (public repo) at the image's commit, deploy/.env with fresh secrets and sample tenants (acme.test,
 # bluemail.test), BlueDrive registered as a product with a key pair made here, the stack up (overlay docker-compose.vm.yml), the
 # shared Caddy given a site, then BlueDrive's .env given the BLUEID_* settings. Secrets stay in files (mode 600), never printed.
@@ -18,7 +19,6 @@ BID="$HOME/BlueID"
 rnd() { openssl rand -base64 48 | tr -dc 'A-Za-z0-9' | head -c "$1"; }
 
 docker image inspect "blueid/server:$TAG" > /dev/null || { echo "Thiếu image blueid/server:$TAG (docker load trước)" >&2; exit 1; }
-getent hosts "$HOST" > /dev/null || { echo "DNS của $HOST chưa có" >&2; exit 1; }
 
 echo "==> ~/BlueID tại commit $TAG"
 [ -d "$BID/.git" ] || git clone -q https://github.com/minhhung19872002/BlueID.git "$BID"
@@ -64,7 +64,8 @@ chmod 644 "$PRODUCTS/product-clients.json" "$PRODUCTS/bluedrive.jwks.json"
 mkdir -p "$DRIVE/deploy/blueid"
 umask 077
 cp "$PRODUCTS/bluedrive.key.pem" "$DRIVE/deploy/blueid/client.key.pem"
-rm -f "$PRODUCTS/bluedrive.key.pem"
+# Kept (owner only) so that running the script again reuses the key BlueID already registered instead of making a new one.
+chmod 600 "$PRODUCTS/bluedrive.key.pem"
 chmod 644 "$DRIVE/deploy/blueid/client.key.pem"   # read by the api/worker containers (non-root); the folder is hung's only
 
 echo "==> Khởi động BlueID"
@@ -72,6 +73,8 @@ cd "$BID/deploy"
 cp "$KIT/docker-compose.vm.yml" docker-compose.vm.yml
 docker compose -f docker-compose.yml -f docker-compose.vm.yml --env-file .env up -d --no-build --wait --wait-timeout 600
 
+# The certificate needs the name to lead here: up to this point everything runs without DNS; run the script again once it does.
+getent hosts "$HOST" > /dev/null || { echo "BlueID đã chạy; DNS của $HOST chưa có: chạy lại script khi có để gắn Caddy và cấu hình BlueDrive." >&2; exit 3; }
 echo "==> Caddy dùng chung"
 docker network connect blueid_default proxy-caddy 2>/dev/null || true
 if ! grep -q blueid_default "$HOME/proxy/docker-compose.yml"; then
