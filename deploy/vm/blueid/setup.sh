@@ -57,6 +57,8 @@ fi
 echo "==> BlueDrive đăng ký ở BlueID (khoá riêng của client sinh tại đây)"
 PRODUCTS="$BID/deploy/products"
 mkdir -p "$PRODUCTS"
+# Read by the BlueID containers (uid 10001): the folder must be traversable whatever the umask the .env step left.
+chmod 755 "$PRODUCTS"
 python3 "$BID/scripts/dev-product-key.py" bluedrive "$PRODUCTS" > /dev/null
 sed -e "s|DRIVE_RESOURCE|$RESOURCE|g" -e "s|DRIVE_URL|$DRIVE_URL|g" "$KIT/product-clients.json.template" > "$PRODUCTS/product-clients.json"
 chmod 644 "$PRODUCTS/product-clients.json" "$PRODUCTS/bluedrive.jwks.json"
