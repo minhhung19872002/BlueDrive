@@ -31,7 +31,7 @@ void loadIdentityMode().then(() => createRoot(document.getElementById('root')!).
       <AntApp>
         <AntdAppBridge />
         <QueryClientProvider client={queryClient}>
-          <BrowserRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+          <BrowserRouter>
             <AppRoutes />
           </BrowserRouter>
         </QueryClientProvider>
