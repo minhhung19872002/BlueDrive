@@ -10,7 +10,8 @@ using BlueDrive.Sync.Windows;
 
 // BlueDrive Desktop performance measurements (spec section 10). Results: Markdown on stdout, JSON with --out.
 //   bluedrive-perf scale   [--files 100000] [--folders 5000]          Files On-Demand on this computer, in-memory server
-//   bluedrive-perf latency --server URL --user U --password P [--rounds 10]   real server (SignalR), full sync agent
+//   bluedrive-perf latency --server URL [--rounds 10]   real server (SignalR), full sync agent; signs in through BlueID in the browser
+//   bluedrive-perf acceptance --server URL              section 15 acceptance with two devices; signs in through BlueID in the browser
 Console.OutputEncoding = System.Text.Encoding.UTF8;
 var cmd = args.FirstOrDefault() ?? "";
 string Opt(string name, string def) => args.SkipWhile(a => a != "--" + name).Skip(1).FirstOrDefault() ?? def;
@@ -21,10 +22,10 @@ switch (cmd)
         await Scale.RunAsync(int.Parse(Opt("files", "100000")), int.Parse(Opt("folders", "5000")), results);
         break;
     case "acceptance":
-        await Acceptance.RunAsync(new Uri(Opt("server", "http://localhost:8088")), Opt("user", "admin"), Opt("password", ""), results);
+        await Acceptance.RunAsync(new Uri(Opt("server", "http://localhost:8088")), results);
         break;
     case "latency":
-        await Latency.RunAsync(new Uri(Opt("server", "http://localhost:8088")), Opt("user", "admin"), Opt("password", ""), int.Parse(Opt("rounds", "10")), results);
+        await Latency.RunAsync(new Uri(Opt("server", "http://localhost:8088")), int.Parse(Opt("rounds", "10")), results);
         break;
     default:
         Console.Error.WriteLine("bluedrive-perf scale|latency (xem desktop/docs/bao-cao-hieu-nang.md)");
@@ -198,26 +199,15 @@ internal static class Scale
 
 internal static class Latency
 {
-    private const string Redirect = "http://127.0.0.1:53999/callback";
-
-    public static async Task RunAsync(Uri server, string user, string password, int rounds, Dictionary<string, object> results)
+    public static async Task RunAsync(Uri server, int rounds, Dictionary<string, object> results)
     {
-        using var api = new HttpClient { BaseAddress = server };
-        var login = await (await api.PostAsJsonAsync("api/v1/auth/login", new { username = user, password })).EnsureSuccessStatusCode().Content.ReadFromJsonAsync<JsonElement>();
-        api.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", login.GetProperty("accessToken").GetString());
-        var me = await api.GetFromJsonAsync<JsonElement>("api/v1/auth/me");
+        // Sign-in through BlueID in the browser, like BlueDrive Desktop: one session for the web side, one for the measured device.
+        using var web = await Session.SignInAsync(server, "PERF-WEB", "Đăng nhập BlueID trong trình duyệt vừa mở.");
+        var api = web.Api;
+        var me = await web.MeAsync();
         var ws = me.GetProperty("personalWorkspaceId").GetGuid();
-
-        // Device sign-in the way the app does it (PKCE), approved with the user's web session.
-        var pkce = DesktopAuthenticator.PkcePair.Create();
-        var authorize = await (await api.PostAsJsonAsync("api/v1/connect/authorize", new
-        {
-            clientId = DesktopAuthenticator.ClientId, redirectUri = Redirect, codeChallenge = pkce.Challenge, codeChallengeMethod = "S256", state = "perf", deviceName = "PERF",
-        })).EnsureSuccessStatusCode().Content.ReadFromJsonAsync<JsonElement>();
-        var code = System.Web.HttpUtility.ParseQueryString(new Uri(authorize.GetProperty("redirectUrl").GetString()!).Query)["code"]!;
-        var tokens = new MemoryTokenStore();
-        tokens.Save(await new DesktopAuthenticator(server).ExchangeCodeAsync(code, pkce.Verifier, Redirect,
-            new DeviceInfo("PERF-" + Environment.MachineName, "Windows", "perf", Guid.NewGuid().ToString())));
+        using var device = await Session.SignInAsync(server, "PERF-" + Environment.MachineName);
+        var tokens = device.Tokens;
 
         var dir = Path.Combine(Path.GetTempPath(), "bluedrive-perf-" + Guid.NewGuid().ToString("N")[..8]);
         Directory.CreateDirectory(dir);

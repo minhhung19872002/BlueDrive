@@ -97,7 +97,7 @@ BlueDrive Desktop 1.0.3 → 1.0.6 (các bản sửa bên dưới). Thời gian l
 
 Chạy ngày 03/11/2026 bằng `bluedrive-perf acceptance` (`desktop/tools/BlueDrive.Sync.Perf`): hai BlueDrive Desktop độc lập ("MAY-A", "MAY-B": hai
 lần đăng nhập thiết bị PKCE, hai thư mục đồng bộ trên đĩa thật, tác tử đầy đủ có SignalR) với máy chủ BlueDrive thật (stack Docker trên
-cùng máy). Chạy lại: `dotnet desktop/tools/BlueDrive.Sync.Perf/bin/Release/net10.0-windows10.0.22621.0/bluedrive-perf.dll acceptance --server <máy chủ> --user <quản trị> --password <mật khẩu>`.
+cùng máy). Chạy lại: `dotnet desktop/tools/BlueDrive.Sync.Perf/bin/Release/net10.0-windows10.0.22621.0/bluedrive-perf.dll acceptance --server <máy chủ>` (đăng nhập BlueID trong trình duyệt: người chạy, rồi một đồng nghiệp trong cửa sổ ẩn danh).
 Hai lần chạy liên tiếp đều đạt; số liệu dưới đây là của lần chạy lưu trong [`desktop/docs/perf/ket-qua.json`](../desktop/docs/perf/ket-qua.json) (mục `acceptance`):
 
 | Tiêu chí (mục 15) | Kết quả | Đo được |

@@ -8,38 +8,40 @@ using BlueDrive.Sync.Client;
 /// <summary>
 /// Section 15 acceptance run (spec "TIÊU CHÍ HOÀN THÀNH") against a real BlueDrive server with two independent BlueDrive Desktop agents
 /// ("máy A", "máy B": separate device sign-ins, sync folders on the real disk, SignalR, full sync mode). Prints a Markdown report.
-///   bluedrive-perf acceptance --server URL --user admin --password P
+///   bluedrive-perf acceptance --server URL      (signs in through BlueID in the browser: the person, then a colleague)
 /// </summary>
 internal static class Acceptance
 {
-    private const string Redirect = "http://127.0.0.1:53998/callback";
     private sealed record Row(string Criterion, bool Ok, string Measured);
 
-    private sealed class Pc(string name, SyncAgent agent, Guid deviceId, string personal) : IAsyncDisposable
+    private sealed class Pc(string name, SyncAgent agent, Guid deviceId, string personal, Session session) : IAsyncDisposable
     {
         public string Name => name;
         public SyncAgent Agent => agent;
         public Guid DeviceId => deviceId;
         public string Personal => personal;
         public string P(string rel) => Path.Combine(personal, rel.Replace('/', Path.DirectorySeparatorChar));
-        public ValueTask DisposeAsync() => agent.DisposeAsync();
+        public async ValueTask DisposeAsync()
+        {
+            await agent.DisposeAsync();
+            session.Dispose();
+        }
     }
 
-    public static async Task RunAsync(Uri server, string user, string password, Dictionary<string, object> results)
+    public static async Task RunAsync(Uri server, Dictionary<string, object> results)
     {
-        using var api = new HttpClient { BaseAddress = server };
-        var token = (await (await api.PostAsJsonAsync("api/v1/auth/login", new { username = user, password })).EnsureSuccessStatusCode()
-            .Content.ReadFromJsonAsync<JsonElement>()).GetProperty("accessToken").GetString();
-        api.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
-        var ws = (await api.GetFromJsonAsync<JsonElement>("api/v1/auth/me")).GetProperty("personalWorkspaceId").GetGuid();
+        // What the web would do, as the person (an enrolled session of its own, like every "máy").
+        using var web = await Session.SignInAsync(server, "NGHIEM-THU-WEB", "Đăng nhập BlueID trong trình duyệt vừa mở (người chạy nghiệm thu).");
+        var api = web.Api;
+        var ws = (await web.MeAsync()).GetProperty("personalWorkspaceId").GetGuid();
         var dir = Path.Combine(Path.GetTempPath(), "bluedrive-acceptance-" + Guid.NewGuid().ToString("N")[..8]);
         var tag = Guid.NewGuid().ToString("N")[..6];
         var top = $"Nghiệm thu {tag}";
         var rows = new List<Row>();
         Console.WriteLine($"## Nghiệm thu mục 15 — 2 thiết bị (máy A, máy B) trên máy chủ thật {server}\n");
 
-        await using var a = await PcAsync(api, server, dir, "MAY-A");
-        await using var b = await PcAsync(api, server, dir, "MAY-B");
+        await using var a = await PcAsync(server, dir, "MAY-A");
+        await using var b = await PcAsync(server, dir, "MAY-B");
         try
         {
             var sw = Stopwatch.StartNew();
@@ -173,17 +175,11 @@ internal static class Acceptance
         results["acceptance"] = rows.Select(r => new { r.Criterion, r.Ok, r.Measured }).ToList();
     }
 
-    private static async Task<Pc> PcAsync(HttpClient api, Uri server, string dir, string name)
+    private static async Task<Pc> PcAsync(Uri server, string dir, string name)
     {
-        var pkce = DesktopAuthenticator.PkcePair.Create();
-        var authorize = await (await api.PostAsJsonAsync("api/v1/connect/authorize", new
-        {
-            clientId = DesktopAuthenticator.ClientId, redirectUri = Redirect, codeChallenge = pkce.Challenge, codeChallengeMethod = "S256", state = name, deviceName = name,
-        })).EnsureSuccessStatusCode().Content.ReadFromJsonAsync<JsonElement>();
-        var code = System.Web.HttpUtility.ParseQueryString(new Uri(authorize.GetProperty("redirectUrl").GetString()!).Query)["code"]!;
-        var tokens = new MemoryTokenStore();
-        var t = await new DesktopAuthenticator(server).ExchangeCodeAsync(code, pkce.Verifier, Redirect, new DeviceInfo(name, "Windows 11", "nghiem-thu", Guid.NewGuid().ToString()));
-        tokens.Save(t);
+        // A device sign-in of its own (BlueID keeps the browser signed in: no typing after the first sign-in).
+        var session = await Session.SignInAsync(server, name);
+        var tokens = session.Tokens;
         var agent = new SyncAgent(new AgentOptions
         {
             Server = server, SyncFolder = Path.Combine(dir, name, "BlueDrive"), StateDbPath = Path.Combine(dir, name, "state.db"), Tokens = tokens,
@@ -192,7 +188,7 @@ internal static class Acceptance
         await agent.StartAsync();
         await UntilAsync(() => Task.FromResult(agent.Status.State == AgentState.Idle && agent.Status.LastSyncAt is not null), 600);
         var personal = agent.Roots.First(r => r.Kind == "personal").RootId;
-        return new Pc(name, agent, t.DeviceId, agent.LocalPathOf(personal, ""));
+        return new Pc(name, agent, session.DeviceId, agent.LocalPathOf(personal, ""), session);
     }
 
     private static async Task Idle(params Pc[] pcs)
@@ -241,21 +237,18 @@ internal static class Acceptance
         return (await api.GetFromJsonAsync<JsonElement>($"api/v1/workspaces/{ws}/items?pageSize=1&folderId={folder}")).GetProperty("total").GetInt32();
     }
 
-    /// <summary>A colleague (created for the run) shares one file view-only and one with download with the signed-in user.</summary>
+    /// <summary>
+    /// A colleague (another BlueID person of the organisation, signed in for the run) shares one file view-only and one with download with
+    /// the person running it. BlueID keeps the browser signed in as that person: the colleague signs in from a private window.
+    /// </summary>
     private static async Task<(string ViewOnly, string Download)> ShareFromColleagueAsync(HttpClient api, string tag)
     {
         var me = await api.GetFromJsonAsync<JsonElement>("api/v1/auth/me");
-        var roles = await api.GetFromJsonAsync<JsonElement>("api/v1/roles");
-        var editor = roles.EnumerateArray().First(r => r.GetProperty("code").GetString() == "bien_tap").GetProperty("id").GetGuid();
-        var username = "nghiemthu_" + tag;
-        await (await api.PostAsJsonAsync("api/v1/users", new { username, fullName = "Đồng nghiệp nghiệm thu", isActive = true, password = "Init@Pass2026", roleIds = new[] { editor } }))
-            .EnsureSuccessStatusCode().Content.ReadFromJsonAsync<JsonElement>();
-        using var other = new HttpClient { BaseAddress = api.BaseAddress };
-        var login = await (await other.PostAsJsonAsync("api/v1/auth/login", new { username, password = "Init@Pass2026" })).Content.ReadFromJsonAsync<JsonElement>();
-        other.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", login.GetProperty("accessToken").GetString());
-        var changed = await (await other.PostAsJsonAsync("api/v1/auth/change-password", new { currentPassword = "Init@Pass2026", newPassword = "Next@Pass2026", signOutOtherSessions = false }))
-            .EnsureSuccessStatusCode().Content.ReadFromJsonAsync<JsonElement>();
-        other.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", changed.GetProperty("accessToken").GetString());
+        using var colleague = await Session.SignInAsync(api.BaseAddress!, "NGHIEM-THU-DONG-NGHIEP",
+            "Mở liên kết dưới đây trong một cửa sổ ẩn danh và đăng nhập BlueID bằng tài khoản của một đồng nghiệp:", printOnly: true);
+        var other = colleague.Api;
+        if ((await colleague.MeAsync()).GetProperty("id").GetGuid() == me.GetProperty("id").GetGuid())
+            throw new InvalidOperationException("Đồng nghiệp phải là một người khác người chạy nghiệm thu.");
         var ws = (await other.GetFromJsonAsync<JsonElement>("api/v1/auth/me")).GetProperty("personalWorkspaceId").GetGuid();
         var names = (View: $"chỉ xem {tag}.txt", Download: $"được tải {tag}.txt");
         foreach (var (name, level) in new[] { (names.View, 1), (names.Download, 2) })

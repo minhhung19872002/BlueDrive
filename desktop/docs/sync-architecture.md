@@ -82,16 +82,17 @@ phân quyền trực tiếp; mục có thư mục cha không được thấy n�
 
 ## 6. Thiết bị, đăng nhập, chính sách
 
-- **Đăng nhập (OAuth 2.0 Authorization Code + PKCE, RFC 7636/8252)**: ứng dụng mở trình duyệt hệ thống tới
-  `/connect/authorize?client_id=bluedrive-desktop&redirect_uri=http://127.0.0.1:{port}/callback&code_challenge=…&code_challenge_method=S256&state=…&device_name=…`.
-  Người dùng đăng nhập web BlueDrive và bấm **Cho phép**; trình duyệt quay về địa chỉ loopback với `code` (một lần, 2 phút).
-  Ứng dụng gọi `POST /api/v1/connect/token` (`grant_type=authorization_code`, `code_verifier`, `device_name`, `device_os`,
-  `app_version`, `machine_id`) và nhận `access_token`, `refresh_token` (mặc định 90 ngày, `sync.device_refresh_days`),
-  `device_id`, `device_secret` (chỉ trả một lần, lưu DPAPI). Làm mới: `grant_type=refresh_token`.
-  *Giả định*: tự cài đặt luồng PKCE trên hệ JWT/phiên sẵn có thay vì OpenIddict, để giữ nguyên thu hồi phiên, audit và chuỗi
-  băm nhật ký; endpoint tương đương `/connect/authorize` và `/connect/token` của spec.
-- **Phiên thiết bị** (`user_sessions.device_id`): token có claim `did`, **không** bị đăng xuất khi không hoạt động (timeout rảnh
-  của web), bị thu hồi cùng thiết bị. Mọi thao tác ghi nhật ký kèm `deviceId` và `source = desktop_sync`.
+- **Đăng nhập qua BlueID (OAuth 2.0 Authorization Code + PKCE, RFC 7636/8252; docs/chuyen-sang-blueid.md "Thiết kế B4")**: ứng dụng
+  hỏi `GET /api/v1/auth/desktop` (issuer, client công khai `bluedrive-desktop`, tài nguyên, phạm vi) rồi mở trình duyệt hệ thống tới
+  `/connect/authorize?client_id=bluedrive-desktop&redirect_uri=http://127.0.0.1:{port}/oauth/callback&code_challenge=…&code_challenge_method=S256&state=…`
+  của máy chủ BlueDrive; máy chủ chuyển ngay sang BlueID. Người dùng đăng nhập ở BlueID; mã quay về địa chỉ loopback. Ứng dụng đổi mã
+  tại token endpoint của BlueID (client công khai, không bí mật, `resource` = tài nguyên BlueDrive), rồi **đăng ký thiết bị**
+  `POST /api/v1/sync/devices/enroll` bằng thẻ BlueID và nhận `deviceId`, `deviceSecret` (lưu DPAPI). Làm mới thẻ ở BlueID
+  (`grant_type=refresh_token`, refresh token xoay vòng). BlueDrive không còn đăng nhập riêng (bước B9); máy chủ cũ không có
+  `/api/v1/auth/desktop` → ứng dụng báo cần cập nhật máy chủ.
+- **Thiết bị trong mỗi lời gọi**: header `X-BlueDrive-Device`; máy chủ kiểm thiết bị thuộc người của thẻ và còn hiệu lực, thiết bị bị thu
+  hồi/xoá từ xa nhận 403 `X-BlueDrive-Device-Status: revoked` (ứng dụng dừng đồng bộ và đòi đăng nhập lại). Mọi thao tác ghi nhật ký kèm
+  `deviceId` và `source = desktop_sync`.
 - **Bảng `devices`**: tên máy, hệ điều hành, phiên bản ứng dụng, băm machine id, lần thấy cuối, IP cuối, trạng thái
   `active` / `revoked` / `wipe_pending` / `wiped`. Đăng nhập lại trên cùng máy dùng lại bản ghi.
 - **Thu hồi** (trang "Thiết bị đã kết nối" của người dùng hoặc quản trị `device.admin`): thu hồi mọi phiên của thiết bị.
@@ -106,7 +107,7 @@ phân quyền trực tiếp; mục có thư mục cha không được thấy n�
 
 | Thành phần | Việc làm |
 |---|---|
-| `DesktopAuthenticator` | Đăng nhập OAuth 2.0 + PKCE (S256): mở trình duyệt tới `/connect/authorize`, nhận mã qua socket loopback `127.0.0.1:<cổng ngẫu nhiên>/callback` (kiểm tra `state`), đổi mã tại `/api/v1/connect/token`. |
+| `DesktopAuthenticator` | Đăng nhập BlueID, OAuth 2.0 + PKCE (S256): mở trình duyệt tới `/connect/authorize` của máy chủ (chuyển sang BlueID), nhận mã qua socket loopback `127.0.0.1:<cổng ngẫu nhiên>/oauth/callback` (kiểm tra `state`), đổi mã ở BlueID, đăng ký thiết bị. |
 | `DeviceAuthHandler` | Gắn access token; hết hạn hoặc gặp 401 → làm mới một lần (token xoay vòng). Làm mới thất bại (thiết bị bị thu hồi/xóa từ xa) → xóa token, báo `SignInRequiredException`. |
 | `HttpRemoteStore` | Cài đặt `IRemoteStore`: snapshot/changes, tải xuống qua URL ký có **Range** (mất kết nối → tải tiếp từ byte đã nhận), tải lên ≤ 4 MB bằng multipart, lớn hơn bằng **tus** (khối 8 MB, `HEAD` lấy offset để tải tiếp), tạo thư mục / đổi tên / di chuyển / xóa qua `/sync/batch` với `if_match`. |
 | Ánh xạ lỗi | 409 → trùng tên, 412 → bản máy chủ đã đổi (kèm mục hiện tại), 404 → đúng mục bị thiếu (mục hay thư mục đích), 410 → đồng bộ lại toàn bộ, 401 → đăng nhập lại, 408/429/5xx/mạng → tạm thời, còn lại (403, 413, 415, chặn loại tệp…) → vĩnh viễn. |

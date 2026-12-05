@@ -29,7 +29,7 @@ $perf = 'desktop/tools/BlueDrive.Sync.Perf/bin/Release/net10.0-windows10.0.22621
 # Quy mô: máy chủ giả lập trong bộ nhớ (không tính mạng), Cloud Files API thật, SQLite thật, thư mục dưới %USERPROFILE%.
 dotnet $perf scale --files 100000 --folders 5000 --out desktop/docs/perf/ket-qua.json
 # Độ trễ: máy chủ thật, đăng nhập thiết bị (PKCE) như ứng dụng, tác tử đồng bộ đầy đủ với SignalR.
-dotnet $perf latency --server http://localhost:8088 --user admin --password '<mật khẩu>' --rounds 10 --out desktop/docs/perf/ket-qua.json
+dotnet $perf latency --server http://localhost:8088 --rounds 10 --out desktop/docs/perf/ket-qua.json   # đăng nhập BlueID trong trình duyệt
 ```
 
 - **scale**: cây 50 thư mục cấp 1 × 99 thư mục con, 20 tệp `.docx` mỗi thư mục. Lần đồng bộ đầu tạo toàn bộ tệp giữ chỗ (Files On-Demand);
