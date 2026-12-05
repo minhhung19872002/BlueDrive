@@ -98,15 +98,6 @@ public partial class AppDbContext
             e.Property(x => x.Manifest).HasColumnType("jsonb");
             e.Property(x => x.DecisionNote).HasMaxLength(500);
         });
-        b.Entity<AppToken>(e =>
-        {
-            e.ToTable("app_tokens", Schema("site"));
-            e.HasIndex(x => x.TokenHash).IsUnique();
-            e.HasIndex(x => x.UserId);
-            e.Property(x => x.Name).HasMaxLength(100);
-            e.Property(x => x.TokenHash).HasMaxLength(128);
-            e.Property(x => x.Prefix).HasMaxLength(16);
-        });
         b.Entity<ListWebhook>(e =>
         {
             e.ToTable("webhooks", Schema("lists"));

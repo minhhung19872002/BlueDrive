@@ -343,6 +343,23 @@ Không dùng gói trả phí/"Pro" nào của TipTap.
 - **Thư viện tài sản của tổ chức** `site.org_asset_libraries` (tối đa 30, một thư viện một lần): thư viện là nút `securables` kiểu `Library` của site; người dùng chỉ thấy tệp
   mà quyền thư viện cho xem (`AccessFilter.Files`).
 
+## 48. B9b-3 — gỡ thẻ cá nhân `bsa_` và mã quyền `session.*` (2026-12-05)
+
+- **Thẻ cá nhân `bsa_` gỡ**: bảng `site.app_tokens` (migration `RemovePersonalAppTokens`), `/api/v1/app-tokens`, nhánh `bsa_` của
+  `AppTokenValidator`. Chương trình tích hợp dùng **ứng dụng của tổ chức đăng ký ở BlueID** (B6: client credentials, vai trò →
+  phạm vi). Thẻ `bsa_` cũ trả 401. Trang web *Site → Cho nhà phát triển* thành trang hướng dẫn (các bước, địa chỉ API, bảng vai trò →
+  phạm vi). Thẻ khối `bsw_` giữ nguyên (thẻ nội bộ của BlueSite).
+  Lý do không giữ: thẻ cá nhân là thông tin đăng nhập dài hạn BlueDrive tự phát, ngoài tầm kiểm soát của BlueID (khoá người ở BlueID
+  không chặn được thẻ tới lần đồng bộ kế tiếp); quyết định (a) của kế hoạch chuyển đổi là chỉ BlueID phát thông tin đăng nhập.
+- **Mã quyền `session.view`/`session.admin` gỡ** khỏi danh mục chức năng (phiên là của BlueID từ B9b-1). Lần khởi động đầu tiên của bản
+  mới, bộ nạp danh mục xoá mã quyền thừa và các dòng `role_permissions` của chúng (cơ chế sẵn có, không cần migration).
+- Web: gỡ trang *Phiên đăng nhập* (quản trị `/admin/sessions`, cá nhân `/sessions`), lệnh "Thu hồi toàn bộ phiên" của người dùng; ô
+  "Người đang hoạt động (30 phút)" của bảng điều khiển quản trị dẫn tới danh sách người dùng.
+- Phép thử: `ExtensibilityTests.Personal_tokens_carry_only_their_scopes_and_sites` → `The_public_API_takes_a_session_with_every_scope_and_no_personal_tokens`
+  (giữ kiểm phiên đủ phạm vi, CORS; thêm `/app-tokens` là 404/405, `bsa_` là 401); kiểm "thẻ chỉ tới đúng site" và "thẻ không mở API nội
+  bộ" chuyển sang phép thử khối tuỳ chỉnh (thẻ `bsw_`). `BlueIdApplicationTests.BlueSite_personal_tokens_keep_working…` →
+  `A_person_s_BlueID_token_reaches_the_public_API`.
+
 ## 21. Quyết định Phase 10 (khả năng mở rộng)
 
 - **Gói khối** = manifest (id dạng tên miền ngược, phiên bản a.b.c, phạm vi, thuộc tính phẳng text/number/boolean, chiều cao) + **một** tài liệu HTML tự chứa

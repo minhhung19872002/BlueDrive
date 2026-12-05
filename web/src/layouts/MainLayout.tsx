@@ -24,7 +24,6 @@ import {
   KeyOutlined,
   DesktopOutlined,
   DownloadOutlined,
-  LaptopOutlined,
   LogoutOutlined,
   MenuFoldOutlined,
   MenuOutlined,
@@ -225,7 +224,6 @@ export default function MainLayout() {
     items: [
       { key: '/profile', icon: <UserOutlined />, label: t('header.profile') },
       { key: '/change-password', icon: <KeyOutlined />, label: t('header.changePassword') },
-      { key: '/sessions', icon: <LaptopOutlined />, label: t('header.mySessions') },
       { key: '/devices', icon: <DesktopOutlined />, label: t('header.myDevices') },
       { key: '/desktop-app', icon: <DownloadOutlined />, label: t('header.desktopApp') },
       { key: '/support', icon: <CustomerServiceOutlined />, label: t('header.support') },

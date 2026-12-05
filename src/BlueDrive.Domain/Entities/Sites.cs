@@ -219,21 +219,6 @@ public class CustomWebPart : TenantEntity
     public string? DecisionNote { get; set; }
 }
 
-/// <summary>A personal API token (Phase 10 public API): shown once, stored hashed, limited to scopes and optionally to sites.</summary>
-public class AppToken : TenantEntity
-{
-    public Guid UserId { get; set; }
-    public string Name { get; set; } = "";
-    public string TokenHash { get; set; } = "";
-    /// <summary>The first characters of the token, to recognise it in the list.</summary>
-    public string Prefix { get; set; } = "";
-    public List<string> Scopes { get; set; } = [];
-    public List<Guid> SiteIds { get; set; } = [];
-    public DateTime ExpiresAt { get; set; }
-    public DateTime? LastUsedAt { get; set; }
-    public DateTime? RevokedAt { get; set; }
-}
-
 /// <summary>A webhook subscription on a list (Phase 10): notified of item changes, signed with a secret shown once; expires (at most 180 days).</summary>
 public class ListWebhook : TenantEntity
 {

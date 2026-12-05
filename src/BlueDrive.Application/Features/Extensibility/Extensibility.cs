@@ -17,8 +17,8 @@ using Microsoft.EntityFrameworkCore;
 namespace BlueDrive.Application.Features.Extensibility;
 
 // Phase 10 (spec 6.3 "Tuỳ chỉnh", 8 "Bảo mật"): third-party web parts (manifest + one HTML document, sandboxed iframe of opaque origin, short-lived
-// token over postMessage carrying only the declared scopes, approved by an administrator), a public API for sites, pages and lists (personal
-// tokens or web part tokens, same permission engine) and list webhooks (signed, no item data, validated on creation, expiring).
+// token over postMessage carrying only the declared scopes, approved by an administrator), a public API for sites, pages and lists (BlueID
+// application tokens or web part tokens, same permission engine) and list webhooks (signed, no item data, validated on creation, expiring).
 
 public static class AppScopes
 {
@@ -26,7 +26,7 @@ public static class AppScopes
     public static readonly string[] All = [SitesRead, PagesRead, ListsRead, ListsWrite, ListsManage];
 }
 
-/// <summary>Who an API call acts for: a person's personal token, or a web part token bound to one site.</summary>
+/// <summary>Who a web part token (<c>bsw_</c>) acts for: a person, through one package, on one site.</summary>
 /// <param name="TenantId">The tenant the token belongs to (step B8a): the request runs in it.</param>
 public sealed record AppPrincipal(Guid UserId, string Kind, Guid TokenId, IReadOnlyList<string> Scopes, IReadOnlyList<Guid> SiteIds, Guid TenantId);
 
@@ -110,11 +110,10 @@ public sealed class WebPartTokens(ITokenService tokens, TimeProvider clock, ITen
     public string WebhookSecret(Guid subscriptionId) => tokens.DeriveToken("bluesite-webhook", subscriptionId);
 }
 
-public sealed class AppTokenValidator(IAppDbContext db, ITokenService tokens, WebPartTokens webParts, TimeProvider clock) : IAppTokenValidator
+public sealed class AppTokenValidator(IAppDbContext db, WebPartTokens webParts) : IAppTokenValidator
 {
     public async Task<AppPrincipal?> ValidateAsync(string token, CancellationToken ct)
     {
-        var now = clock.GetUtcNow().UtcDateTime;
         if (token.StartsWith("bsw_", StringComparison.Ordinal))
         {
             if (webParts.Verify(token) is not { } w) return null;
@@ -125,36 +124,12 @@ public sealed class AppTokenValidator(IAppDbContext db, ITokenService tokens, We
             if (!await ActiveUserAsync(w.UserId, w.TenantId, ct)) return null;
             return new AppPrincipal(w.UserId, "webpart", w.WebPartId, w.Scopes, [w.SiteId], w.TenantId);
         }
-        if (!token.StartsWith("bsa_", StringComparison.Ordinal)) return null;
-        var hash = tokens.HashToken(token);
-        // A token hash is unique across tenants (docs/00 section 32): found in any tenant, the request then runs in that one.
-        var row = await db.AppTokens.IgnoreQueryFilters([Tenancy.QueryFilter])
-            .FirstOrDefaultAsync(t => t.TokenHash == hash && t.RevokedAt == null && t.DeletedAt == null && t.ExpiresAt > now, ct);
-        if (row is null || !await ActiveUserAsync(row.UserId, row.TenantId, ct)) return null;
-        if (row.LastUsedAt is null || row.LastUsedAt < now.AddMinutes(-5))
-        {
-            row.LastUsedAt = now;
-            await db.SaveChangesAsync(ct);
-        }
-        return new AppPrincipal(row.UserId, "personal", row.Id, row.Scopes, row.SiteIds, row.TenantId);
+        return null;
     }
 
     private Task<bool> ActiveUserAsync(Guid userId, Guid tenantId, CancellationToken ct) =>
         db.Users.IgnoreQueryFilters([Tenancy.QueryFilter]).AnyAsync(u => u.Id == userId && EF.Property<Guid>(u, "TenantId") == tenantId && u.IsActive, ct);
 }
-
-// ------------------------------------------------------------------ personal tokens
-
-public sealed record AppTokenDto(Guid Id, string Name, string Prefix, IReadOnlyList<string> Scopes, IReadOnlyList<Guid> SiteIds, DateTime CreatedAt, DateTime ExpiresAt,
-    DateTime? LastUsedAt, bool Revoked);
-
-public sealed record AppTokenCreated(Guid Id, string Token, DateTime ExpiresAt);
-
-public sealed record CreateAppTokenCommand(string Name, IReadOnlyList<string> Scopes, IReadOnlyList<Guid>? SiteIds, int Days = 90) : IRequest<AppTokenCreated>;
-
-public sealed record ListMyAppTokensQuery : IRequest<IReadOnlyList<AppTokenDto>>;
-
-public sealed record RevokeAppTokenCommand(Guid Id) : IRequest<Unit>;
 
 // ------------------------------------------------------------------ web parts
 
@@ -196,8 +171,7 @@ public sealed record DeleteListWebhookCommand(Guid Id) : IRequest<Unit>;
 
 public sealed partial class ExtensibilityHandlers(IAppDbContext db, ICurrentUser me, SiteAccess sites, ListAccess lists, ITokenService tokens, WebPartTokens webParts,
     IWebhookTransport transport, IAuditLogger audit, TimeProvider clock)
-    : IRequestHandler<CreateAppTokenCommand, AppTokenCreated>, IRequestHandler<ListMyAppTokensQuery, IReadOnlyList<AppTokenDto>>, IRequestHandler<RevokeAppTokenCommand, Unit>,
-      IRequestHandler<SubmitCustomWebPartCommand, Guid>, IRequestHandler<ListCustomWebPartsQuery, IReadOnlyList<CustomWebPartDto>>,
+    : IRequestHandler<SubmitCustomWebPartCommand, Guid>, IRequestHandler<ListCustomWebPartsQuery, IReadOnlyList<CustomWebPartDto>>,
       IRequestHandler<DecideCustomWebPartCommand, Unit>, IRequestHandler<StartWebPartSessionCommand, WebPartSession>, IRequestHandler<GetWebPartFrameQuery, string>,
       IRequestHandler<CreateListWebhookCommand, ListWebhookCreated>, IRequestHandler<ListListWebhooksQuery, IReadOnlyList<ListWebhookDto>>,
       IRequestHandler<RenewListWebhookCommand, Unit>, IRequestHandler<DeleteListWebhookCommand, Unit>
@@ -213,51 +187,6 @@ public sealed partial class ExtensibilityHandlers(IAppDbContext db, ICurrentUser
         var unknown = list.Except(AppScopes.All).ToList();
         if (unknown.Count > 0) throw new AppException($"Phạm vi không hợp lệ: {string.Join(", ", unknown)}.");
         return list;
-    }
-
-    // ---------------- personal tokens
-
-    public async Task<AppTokenCreated> Handle(CreateAppTokenCommand cmd, CancellationToken ct)
-    {
-        var uid = me.RequireUserId();
-        if (string.IsNullOrWhiteSpace(cmd.Name) || cmd.Name.Length > 100) throw new AppException("Tên thẻ từ 1 đến 100 ký tự.");
-        var scopes = CleanScopes(cmd.Scopes);
-        if (scopes.Count == 0) throw new AppException("Chọn ít nhất một phạm vi.");
-        if (cmd.Days is < 1 or > 365) throw new AppException("Thời hạn từ 1 đến 365 ngày.");
-        if (await db.AppTokens.CountAsync(t => t.UserId == uid && t.RevokedAt == null && t.ExpiresAt > Now, ct) >= 20) throw new AppException("Tối đa 20 thẻ đang hiệu lực.");
-        var siteIds = (cmd.SiteIds ?? []).Distinct().ToList();
-        foreach (var id in siteIds)
-        {
-            var (site, _) = await sites.LoadAsync(id, ct);
-            await sites.DemandReadAsync(site, ct);
-        }
-        var token = "bsa_" + tokens.GenerateOpaqueToken(32);
-        var row = new AppToken
-        {
-            UserId = uid, Name = cmd.Name.Trim(), TokenHash = tokens.HashToken(token), Prefix = token[..10], Scopes = scopes, SiteIds = siteIds,
-            ExpiresAt = Now.AddDays(cmd.Days),
-        };
-        db.AppTokens.Add(row);
-        await db.SaveChangesAsync(ct);
-        await audit.LogAsync(new AuditEntry(AuditAction.Create, ResourceName: row.Name, Detail: new { action = "app_token_created", row.Id, scopes, sites = siteIds }), ct);
-        return new AppTokenCreated(row.Id, token, row.ExpiresAt);
-    }
-
-    public async Task<IReadOnlyList<AppTokenDto>> Handle(ListMyAppTokensQuery q, CancellationToken ct)
-    {
-        var uid = me.RequireUserId();
-        return await db.AppTokens.AsNoTracking().Where(t => t.UserId == uid && t.DeletedAt == null).OrderByDescending(t => t.CreatedAt)
-            .Select(t => new AppTokenDto(t.Id, t.Name, t.Prefix, t.Scopes, t.SiteIds, t.CreatedAt, t.ExpiresAt, t.LastUsedAt, t.RevokedAt != null)).ToListAsync(ct);
-    }
-
-    public async Task<Unit> Handle(RevokeAppTokenCommand cmd, CancellationToken ct)
-    {
-        var uid = me.RequireUserId();
-        var row = await db.AppTokens.FirstOrDefaultAsync(t => t.Id == cmd.Id && t.UserId == uid && t.DeletedAt == null, ct) ?? throw new NotFoundException("Không tìm thấy thẻ.");
-        row.RevokedAt ??= Now;
-        await db.SaveChangesAsync(ct);
-        await audit.LogAsync(new AuditEntry(AuditAction.Delete, ResourceName: row.Name, Detail: new { action = "app_token_revoked", row.Id }), ct);
-        return Unit.Value;
     }
 
     // ---------------- web parts

@@ -80,7 +80,7 @@ Bảng đối chiếu không còn dòng "Chưa làm" / "Đang làm" (trừ mục
    nghiệp vụ khớp; 325/325 chỉ mục; migration cuối `BlueSiteExtensibility`; phần mở rộng `ltree, pg_trgm, unaccent`; chuỗi audit 5.741 bản ghi khớp
    từng mã băm và nối liền (`prev_hash`); 1.177/1.177 khoá tệp mà CSDL trỏ tới có trong chuỗi lưu trữ (bản đầy đủ + gia tăng). Phục hồi ghi đè thật
    (`scripts/restore.sh <id>`) chỉ chạy khi có sự cố; sau đó chạy `POST /api/v1/search/reindex` và `POST /api/v1/sites/analytics/recompute?days=90`.
-6. Rà bảo mật lần cuối: khối tuỳ chỉnh (CSP `sandbox`, không `allow-same-origin`), thẻ `bsa_`/`bsw_` không mở API nội bộ, webhook chặn địa chỉ nội bộ,
+6. Rà bảo mật lần cuối: khối tuỳ chỉnh (CSP `sandbox`, không `allow-same-origin`), thẻ ứng dụng BlueID/`bsw_` không mở API nội bộ, webhook chặn địa chỉ nội bộ,
    liên kết xem trước chặn SSRF, HTML trang qua bộ lọc, 404 cho đối tượng không có quyền.
 
 ## 3. Các bước triển khai

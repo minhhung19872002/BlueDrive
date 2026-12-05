@@ -35,7 +35,7 @@ export default function ChangePasswordForm({ onDone }: ChangePasswordFormProps) 
       }),
     {
       successMessage: t('password.changed'),
-      invalidate: [qk.me, qk.mySessions],
+      invalidate: [qk.me],
       onSuccess: (data) => {
         setSession(data.accessToken, data.refreshToken, data.user)
         form.resetFields()

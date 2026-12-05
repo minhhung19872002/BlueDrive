@@ -21,7 +21,6 @@ public interface IAppDbContext
     DbSet<SiteAccessReview> SiteAccessReviews { get; }
     DbSet<OrgAssetLibrary> OrgAssetLibraries { get; }
     DbSet<CustomWebPart> CustomWebParts { get; }
-    DbSet<AppToken> AppTokens { get; }
     DbSet<ListWebhook> ListWebhooks { get; }
     DbSet<SearchVertical> SearchVerticals { get; }
     DbSet<Page> Pages { get; }

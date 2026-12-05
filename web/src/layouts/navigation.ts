@@ -20,7 +20,6 @@ import {
   HomeOutlined,
   KeyOutlined,
   DesktopOutlined,
-  LaptopOutlined,
   MonitorOutlined,
   NotificationOutlined,
   PieChartOutlined,
@@ -92,7 +91,6 @@ export const adminNav: NavItem[] = [
   { path: '/admin/storage-stats', labelKey: 'menu.storageStats', icon: PieChartOutlined, perm: 'stats.view' },
   { path: '/admin/alerts', labelKey: 'menu.alerts', icon: AlertOutlined, perm: 'alert.view' },
   { path: '/admin/incidents', labelKey: 'menu.incidents', icon: SafetyOutlined, perm: 'incident.view' },
-  { path: '/admin/sessions', labelKey: 'menu.adminSessions', icon: LaptopOutlined, perm: 'session.view' },
   { path: '/admin/devices', labelKey: 'menu.adminDevices', icon: DesktopOutlined, perm: 'device.view' },
   { path: '/admin/backups', labelKey: 'menu.backups', icon: CloudServerOutlined, perm: 'backup.view' },
   { path: '/admin/tickets', labelKey: 'menu.tickets', icon: CustomerServiceOutlined, perm: 'ticket.view' },
@@ -112,7 +110,6 @@ export const routeLabels: Record<string, string> = {
   '/admin': 'menu.admin',
   '/profile': 'header.profile',
   '/change-password': 'header.changePassword',
-  '/sessions': 'header.mySessions',
   '/support': 'header.support',
   '/reports': 'ops.menu.reports',
 }

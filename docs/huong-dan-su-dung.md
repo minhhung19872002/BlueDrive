@@ -144,4 +144,4 @@ Menu **Site** mở trang bắt đầu: tin dành cho bạn, site theo dõi, site
   lưu lượng theo ngày giờ, trang/tin/tệp xem nhiều (7/30/90 ngày). Trên một trang: *… → Phân tích trang*.
 - **Rà soát quyền** (chủ site): khi quản trị gửi đợt rà soát, bạn nhận thông báo; *Cài đặt site → Rà soát quyền* liệt kê ai có quyền, khách,
   mục có quyền riêng, liên kết "Bất kỳ ai". Gỡ quyền thừa ở tab *Quyền* rồi bấm **Xác nhận đã rà soát**.
-- **Cho nhà phát triển**: *Site → Cho nhà phát triển* tạo thẻ API cá nhân (phạm vi, giới hạn site, thời hạn). Tài liệu API: `docs/bluesite-api.md`.
+- **Cho nhà phát triển**: *Site → Cho nhà phát triển* hướng dẫn kết nối chương trình qua ứng dụng đăng ký ở BlueID (vai trò → phạm vi API). Tài liệu API: `docs/bluesite-api.md`.

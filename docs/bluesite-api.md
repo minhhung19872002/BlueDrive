@@ -7,15 +7,24 @@ Tài liệu cho nhà phát triển tích hợp với BlueSite (Phase 10). Mọi 
 
 | Cách | Header | Dùng cho |
 |---|---|---|
-| Phiên đăng nhập (JWT của ứng dụng web) | `Authorization: Bearer eyJ…` | mọi API, đủ mọi phạm vi |
-| Thẻ cá nhân | `Authorization: Bearer bsa_…` | chỉ `/api/v1/public/*` |
+| Người dùng (thẻ BlueID hoặc phiên web) | `Authorization: Bearer eyJ…` / cookie phiên | mọi API, đủ mọi phạm vi |
+| Ứng dụng của tổ chức (thẻ BlueID `idtyp = app`) | `Authorization: Bearer eyJ…` | chỉ `/api/v1/public/*`, phạm vi theo vai trò BlueID |
 | Thẻ khối tuỳ chỉnh | `Authorization: Bearer bsw_…` | chỉ `/api/v1/public/*`, một site, 10 phút |
 
-- Thẻ cá nhân tạo ở **Site → Cho nhà phát triển** (`/sites/developer`): đặt tên, chọn phạm vi, có thể giới hạn vào một số site, hạn 1–365 ngày.
-  Thẻ chỉ hiện **một lần**; máy chủ chỉ lưu bản băm. Thu hồi bất cứ lúc nào.
-- Thẻ hành động **bằng quyền của người tạo**: kết quả được cắt quyền đúng như khi người đó dùng giao diện. Đối tượng không có quyền hoặc ngoài
-  site được phép trả **404** (không lộ sự tồn tại).
-- Thẻ không gọi được API nội bộ (`/api/v1/sites`, `/api/v1/app-tokens`…) → 401.
+- **Ứng dụng**: quản trị viên của tổ chức đăng ký ứng dụng ở BlueID, gán vai trò của tài nguyên BlueDrive; chương trình lấy thẻ bằng
+  client credentials (`resource` = tài nguyên BlueDrive) rồi gọi API công khai. Ứng dụng đọc (hoặc ghi) **mọi site** của tổ chức qua mục
+  quyền hệ thống trên site (chủ site thấy trong quyền của site); không gọi được API nội bộ → 403. Trang *Site → Cho nhà phát triển*
+  (`/sites/developer`) tóm tắt cách kết nối.
+
+  | Vai trò BlueID | Phạm vi |
+  |---|---|
+  | `Site.Read.All` | `sites.read`, `pages.read`, `lists.read` |
+  | `Lists.ReadWrite.All` | `sites.read`, `lists.read`, `lists.write` |
+  | `Site.ReadWrite.All` | mọi phạm vi |
+
+- **Thẻ cá nhân `bsa_`** đã gỡ (bước B9b-3 khi chuyển sang BlueID): thẻ cũ trả 401.
+- Thẻ khối hành động **bằng quyền của người dùng trang**: kết quả được cắt quyền đúng như khi người đó dùng giao diện. Đối tượng không có
+  quyền hoặc ngoài site của thẻ trả **404** (không lộ sự tồn tại). Thẻ khối không gọi được API nội bộ (`/api/v1/sites`…) → 401.
 - CORS: mọi nguồn gốc, không cookie (thẻ nằm trong header).
 
 ### Phạm vi

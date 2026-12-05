@@ -319,12 +319,6 @@ export interface NotificationDto {
   createdAt: string
 }
 
-// ---------- Sessions (admin) ----------
-export interface SessionFilter {
-  q?: string
-  activeOnly?: boolean
-}
-
 /** GET /catalogs/options: active catalogs with their items (metadata pickers, filters). */
 export interface CatalogWithItemsDto {
   id: string

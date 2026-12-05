@@ -11,8 +11,8 @@ using Microsoft.Extensions.Options;
 namespace BlueDrive.Api.Infrastructure;
 
 /// <summary>
-/// BlueSite public API (Phase 10): <c>Authorization: Bearer bsa_…</c> (personal token) or <c>bsw_…</c> (web part token). Only the public API
-/// controllers accept this scheme; every other endpoint keeps the session JWT. The principal acts as its user through the same permission engine.
+/// BlueSite public API (Phase 10): <c>Authorization: Bearer bsw_…</c> (web part token). Only the public API controllers accept this scheme;
+/// every other endpoint keeps the BlueID token or session. (BlueID application tokens go through the Bearer scheme, step B6.) The principal acts as its user through the same permission engine.
 /// </summary>
 public sealed class AppTokenAuthenticationHandler(IOptionsMonitor<AuthenticationSchemeOptions> options, ILoggerFactory logger, UrlEncoder encoder, IAppTokenValidator validator)
     : AuthenticationHandler<AuthenticationSchemeOptions>(options, logger, encoder)

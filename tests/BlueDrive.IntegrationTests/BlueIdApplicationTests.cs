@@ -77,16 +77,13 @@ public class BlueIdApplicationTests(BlueIdApiFactory factory)
     }
 
     [Fact]
-    public async Task BlueSite_personal_tokens_keep_working_when_people_sign_in_through_BlueID()
+    public async Task A_person_s_BlueID_token_reaches_the_public_API()
     {
         var owner = factory.BearerClient(FakeBlueId.Person.Member(licenses: ["drive.standard", "site.standard"]));
-        var site = (await SiteTests.CreateSiteAsync(owner, "Thẻ cá nhân " + Guid.NewGuid().ToString()[..6])).GetProperty("id").GetGuid();
-        var created = await owner.PostAsJsonAsync("/api/v1/app-tokens", new { name = "Đọc", scopes = new[] { "sites.read" }, siteIds = new[] { site }, days = 1 });
-        created.IsSuccessStatusCode.Should().BeTrue(await created.Content.ReadAsStringAsync());
-        var token = (await created.ReadJsonAsync()).GetProperty("token").GetString()!;
-        var sites = await (await App(token).GetAsync("/api/v1/public/sites")).ReadJsonAsync();
-        sites.EnumerateArray().Select(s => s.GetProperty("id").GetGuid()).Should().Equal(site);
-        // A person's BlueID token on the public API (the "Bearer" scheme the public API names, step B6 fix).
+        var site = (await SiteTests.CreateSiteAsync(owner, "API công khai " + Guid.NewGuid().ToString()[..6])).GetProperty("id").GetGuid();
+        // The "Bearer" scheme the public API names (step B6 fix).
         (await owner.GetAsync($"/api/v1/public/sites/{site}")).StatusCode.Should().Be(HttpStatusCode.OK);
+        var sites = await (await owner.GetAsync("/api/v1/public/sites")).ReadJsonAsync();
+        sites.EnumerateArray().Select(s => s.GetProperty("id").GetGuid()).Should().Contain(site);
     }
 }

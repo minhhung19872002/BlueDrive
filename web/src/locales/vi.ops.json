@@ -53,7 +53,7 @@
       "personalVsGroup": "Cá nhân: {{personal}} · Nhóm: {{group}}",
       "openAlerts": "Cảnh báo chưa xử lý",
       "pendingApprovals": "Tài liệu chờ phê duyệt",
-      "activeSessions": "Phiên đang hoạt động (30 phút)",
+      "activeSessions": "Người đang hoạt động (30 phút)",
       "open": "Xem chi tiết",
       "filesByType": "Tệp theo loại (dung lượng)",
       "uploads30": "Lượt tải lên 30 ngày gần nhất",

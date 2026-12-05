@@ -5,7 +5,6 @@ import {
   EditOutlined,
   KeyOutlined,
   LockOutlined,
-  LogoutOutlined,
   MoreOutlined,
   PlusOutlined,
   SafetyCertificateOutlined,
@@ -85,7 +84,6 @@ export default function UsersPage() {
         { key: 'reset', icon: <KeyOutlined />, label: t('user.resetPassword') },
       )
     }
-    if (can('session.admin')) items.push({ key: 'revoke', icon: <LogoutOutlined />, label: t('user.revokeSessions') })
     if (can('user.delete')) {
       items.push(
         { type: 'divider' },
@@ -111,9 +109,6 @@ export default function UsersPage() {
         break
       case 'reset':
         actions.resetPassword(u)
-        break
-      case 'revoke':
-        actions.revokeSessions(u)
         break
       case 'delete':
         actions.remove(u)

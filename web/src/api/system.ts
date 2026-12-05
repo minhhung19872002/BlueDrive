@@ -1,7 +1,6 @@
 import { api } from './client'
 import { cleanParams } from './http'
-import type { NotificationDto, PlatformInfo, SessionFilter, SettingDto, SettingValue, TenantRow } from '@/types/admin'
-import type { SessionDto } from '@/types/auth'
+import type { NotificationDto, PlatformInfo, SettingDto, SettingValue, TenantRow } from '@/types/admin'
 import type { Paged, PageParams } from '@/types/common'
 
 // ---------- Settings ----------
@@ -44,18 +43,3 @@ export async function markNotificationsRead(ids: string[] = []): Promise<{ updat
   return data
 }
 
-// ---------- Sessions (admin) ----------
-export async function listAllSessions(params: SessionFilter & PageParams): Promise<Paged<SessionDto>> {
-  const { data } = await api.get<Paged<SessionDto>>('/sessions', { params: cleanParams(params) })
-  return data
-}
-
-/** Revoke one session (own session, or anyone's with session.admin). */
-export async function revokeSession(id: string): Promise<void> {
-  await api.delete(`/sessions/${id}`)
-}
-
-export async function revokeAllUserSessions(userId: string): Promise<{ revoked: number }> {
-  const { data } = await api.post<{ revoked: number }>(`/sessions/users/${userId}/revoke-all`)
-  return data
-}

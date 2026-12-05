@@ -46,27 +46,17 @@ export interface WebPartSession {
   height: number
 }
 
-export interface AppToken {
-  id: string
-  name: string
-  prefix: string
-  scopes: string[]
-  siteIds: string[]
-  createdAt: string
-  expiresAt: string
-  lastUsedAt?: string | null
-  revoked: boolean
-}
-
 export const APP_SCOPES = ['sites.read', 'pages.read', 'lists.read', 'lists.write', 'lists.manage'] as const
+
+/** BlueID app roles of a tenant application and the public API scopes they open (BlueIdApp.Scopes on the server). */
+export const BLUEID_APP_ROLES: { role: string; scopes: (typeof APP_SCOPES)[number][] }[] = [
+  { role: 'Site.Read.All', scopes: ['sites.read', 'pages.read', 'lists.read'] },
+  { role: 'Lists.ReadWrite.All', scopes: ['sites.read', 'lists.read', 'lists.write'] },
+  { role: 'Site.ReadWrite.All', scopes: ['sites.read', 'pages.read', 'lists.read', 'lists.write', 'lists.manage'] },
+]
 
 export const listCustomWebParts = (all = false) => api.get<CustomWebPart[]>('/webparts', { params: { all } }).then((r) => r.data)
 export const submitCustomWebPart = (manifest: CustomWebPartManifest, html: string) => api.post<{ id: string }>('/webparts', { manifest, html }).then((r) => r.data)
 export const decideCustomWebPart = (id: string, status: CustomWebPartStatus, note?: string) => api.put(`/webparts/${id}/decision`, { status, note })
 export const startWebPartSession = (key: string, siteId: string, pageId?: string) =>
   api.post<WebPartSession>('/webparts/session', { key, siteId, pageId }).then((r) => r.data)
-
-export const listAppTokens = () => api.get<AppToken[]>('/app-tokens').then((r) => r.data)
-export const createAppToken = (body: { name: string; scopes: string[]; siteIds?: string[]; days: number }) =>
-  api.post<{ id: string; token: string; expiresAt: string }>('/app-tokens', body).then((r) => r.data)
-export const revokeAppToken = (id: string) => api.delete(`/app-tokens/${id}`)

@@ -65,16 +65,3 @@ export interface Branding {
   logoUrl?: string
 }
 
-export interface SessionDto {
-  id: string
-  userId: string
-  username: string
-  fullName: string
-  device: string | null
-  ip: string | null
-  userAgent: string | null
-  createdAt: string
-  lastSeenAt: string
-  revokedAt: string | null
-  isCurrent: boolean
-}

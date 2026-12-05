@@ -11,7 +11,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace BlueDrive.IntegrationTests;
 
-/// <summary>BlueSite Phase 10: public API with tokens, third-party web parts, list webhooks.</summary>
+/// <summary>BlueSite Phase 10: public API, third-party web parts and their tokens, list webhooks.</summary>
 [Collection(ApiCollection.Name)]
 public class ExtensibilityTests(ApiFactory factory)
 {
@@ -30,31 +30,12 @@ public class ExtensibilityTests(ApiFactory factory)
     }
 
     [Fact]
-    public async Task Personal_tokens_carry_only_their_scopes_and_sites()
+    public async Task The_public_API_takes_a_session_with_every_scope_and_no_personal_tokens()
     {
         await SiteTests.EnableSitesAsync(factory);
         var (owner, _, _) = await factory.CreateUserClientAsync("bien_tap");
         var site = (await SiteTests.CreateSiteAsync(owner, "API thử")).GetProperty("id").GetGuid();
-        var other = (await SiteTests.CreateSiteAsync(owner, "API khác")).GetProperty("id").GetGuid();
         var list = await ListAsync(owner, site, "Yêu cầu");
-        var otherList = await ListAsync(owner, other, "Khác");
-        await owner.PostAsJsonAsync($"/api/v1/lists/{list}/items", new { values = new { title = "Một" } });
-
-        (await owner.PostAsJsonAsync("/api/v1/app-tokens", new { name = "x", scopes = new[] { "everything" } })).StatusCode.Should().Be(HttpStatusCode.BadRequest);
-        var created = await (await owner.PostAsJsonAsync("/api/v1/app-tokens", new { name = "Đọc danh sách", scopes = new[] { "sites.read", "lists.read" }, siteIds = new[] { site }, days = 30 }))
-            .ReadJsonAsync();
-        var token = created.GetProperty("token").GetString()!;
-        token.Should().StartWith("bsa_");
-        var api = WithToken(token);
-
-        var sites = await (await api.GetAsync("/api/v1/public/sites")).ReadJsonAsync();
-        sites.EnumerateArray().Select(s => s.GetProperty("id").GetGuid()).Should().Equal(site);
-        var items = await (await api.GetAsync($"/api/v1/public/lists/{list}/items")).ReadJsonAsync();
-        items.GetProperty("items").EnumerateArray().Should().ContainSingle();
-        (await api.GetAsync($"/api/v1/public/lists/{otherList}/items")).StatusCode.Should().Be(HttpStatusCode.NotFound, "the token is limited to one site");
-        (await api.PostAsJsonAsync($"/api/v1/public/lists/{list}/items", new { values = new { title = "Hai" } })).StatusCode.Should().Be(HttpStatusCode.Forbidden, "no lists.write");
-        (await api.GetAsync("/api/v1/sites")).StatusCode.Should().Be(HttpStatusCode.Unauthorized, "tokens only open the public API");
-        (await api.GetAsync("/api/v1/app-tokens")).StatusCode.Should().Be(HttpStatusCode.Unauthorized, "a token cannot manage tokens");
 
         // A session reaches the public API with every scope.
         (await owner.PostAsJsonAsync($"/api/v1/public/lists/{list}/items", new { values = new { title = "Hai" } })).IsSuccessStatusCode.Should().BeTrue();
@@ -66,10 +47,10 @@ public class ExtensibilityTests(ApiFactory factory)
         var cors = await factory.CreateClient().SendAsync(preflight);
         cors.Headers.GetValues("Access-Control-Allow-Origin").Should().Contain("*");
 
-        var id = created.GetProperty("id").GetGuid();
-        (await owner.DeleteAsync($"/api/v1/app-tokens/{id}")).StatusCode.Should().Be(HttpStatusCode.NoContent);
-        (await api.GetAsync("/api/v1/public/sites")).StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+        // Personal tokens are gone (step B9b-3): integrations are BlueID applications of the tenant (BlueIdApplicationTests).
+        (await owner.PostAsJsonAsync("/api/v1/app-tokens", new { name = "x", scopes = new[] { "sites.read" } })).StatusCode.Should().BeOneOf(HttpStatusCode.NotFound, HttpStatusCode.MethodNotAllowed);
         (await WithToken("bsa_nonsense").GetAsync("/api/v1/public/sites")).StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+        (await WithToken("bsw_nonsense").GetAsync("/api/v1/public/sites")).StatusCode.Should().Be(HttpStatusCode.Unauthorized);
     }
 
     [Fact]
@@ -108,6 +89,10 @@ public class ExtensibilityTests(ApiFactory factory)
         var part = WithToken(token);
         (await part.GetAsync($"/api/v1/public/lists/{list}/items")).IsSuccessStatusCode.Should().BeTrue();
         (await part.GetAsync($"/api/v1/public/sites/{site}")).StatusCode.Should().Be(HttpStatusCode.Forbidden, "sites.read was not declared");
+        var other = (await SiteTests.CreateSiteAsync(owner, "Khối khác")).GetProperty("id").GetGuid();
+        var otherList = await ListAsync(owner, other, "Khác");
+        (await part.GetAsync($"/api/v1/public/lists/{otherList}/items")).StatusCode.Should().Be(HttpStatusCode.NotFound, "the token is limited to its site");
+        (await part.GetAsync("/api/v1/sites")).StatusCode.Should().Be(HttpStatusCode.Unauthorized, "tokens only open the public API");
         (await part.PostAsJsonAsync($"/api/v1/public/lists/{list}/items", new { values = new { title = "x" } })).StatusCode.Should().Be(HttpStatusCode.Forbidden);
 
         // A page keeps a custom web part with flat properties only.

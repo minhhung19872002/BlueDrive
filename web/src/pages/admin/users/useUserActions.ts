@@ -4,7 +4,6 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { showApiError } from '@/api/errors'
 import { qk } from '@/api/queryKeys'
-import { revokeAllUserSessions } from '@/api/system'
 import { deleteUser, lockUser, resetUserPassword, unlockUser } from '@/api/users'
 
 interface UserRef {
@@ -14,7 +13,7 @@ interface UserRef {
 }
 
 /**
- * Confirmed account actions shared by the users and admin sessions screens.
+ * Confirmed account actions of the users screen.
  * `onTempPassword` receives the temporary password produced by an admin reset.
  */
 export function useUserActions(onTempPassword?: (username: string, password: string | null) => void) {
@@ -36,7 +35,6 @@ export function useUserActions(onTempPassword?: (username: string, password: str
             void message.success(opts.done)
             await Promise.all([
               queryClient.invalidateQueries({ queryKey: qk.users }),
-              queryClient.invalidateQueries({ queryKey: ['sessions'] }),
             ])
           } catch (error) {
             showApiError(error)
@@ -87,19 +85,6 @@ export function useUserActions(onTempPassword?: (username: string, password: str
     [confirm, onTempPassword, t],
   )
 
-  const revokeSessions = useCallback(
-    (u: { id: string; username: string; fullName: string }) =>
-      confirm({
-        title: t('user.revokeTitle'),
-        content: t('user.revokeConfirm', { name: u.fullName, username: u.username }),
-        okText: t('user.revokeSessions'),
-        danger: true,
-        action: () => revokeAllUserSessions(u.id),
-        done: t('user.revokeDone', { username: u.username }),
-      }),
-    [confirm, t],
-  )
-
   const remove = useCallback(
     (u: UserRef) =>
       confirm({
@@ -113,5 +98,5 @@ export function useUserActions(onTempPassword?: (username: string, password: str
     [confirm, t],
   )
 
-  return { lock, unlock, resetPassword, revokeSessions, remove }
+  return { lock, unlock, resetPassword, remove }
 }

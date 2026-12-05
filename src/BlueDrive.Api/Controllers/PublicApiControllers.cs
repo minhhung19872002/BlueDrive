@@ -18,8 +18,8 @@ public sealed record WebhookBody(string Url, string? ClientState, DateTime? Expi
 public sealed record WebhookRenewBody(DateTime ExpirationDateTime);
 
 /// <summary>
-/// BlueSite public API v1 (Phase 10, docs/bluesite-api.md): sites, pages, lists, items and list webhooks. Accepts a session, a personal token
-/// (<c>bsa_</c>) or a web part token (<c>bsw_</c>); every answer is trimmed by the caller's permissions exactly like the web app.
+/// BlueSite public API v1 (Phase 10, docs/bluesite-api.md): sites, pages, lists, items and list webhooks. Accepts a session, a BlueID application
+/// token of the tenant or a web part token (<c>bsw_</c>); every answer is trimmed by the caller's permissions exactly like the web app.
 /// </summary>
 [Route("api/v1/public")]
 public class PublicApiController : PublicApiControllerBase
@@ -149,8 +149,6 @@ public sealed record WebPartDecisionBody(CustomWebPartStatus Status, string? Not
 
 public sealed record WebPartSessionBody(string Key, Guid SiteId, Guid? PageId);
 
-public sealed record AppTokenBody(string Name, IReadOnlyList<string> Scopes, IReadOnlyList<Guid>? SiteIds, int Days = 90);
-
 /// <summary>Third-party web parts (Phase 10): submission, administrator approval, sessions (frame address + short-lived token), the sandboxed frame.</summary>
 [Route("api/v1/webparts")]
 [RequiresProduct(Products.Sites)]
@@ -187,24 +185,5 @@ public class CustomWebPartsController : ApiControllerBase
         h["Cache-Control"] = "private, max-age=300";
         h["Referrer-Policy"] = "no-referrer";
         return Content(html, "text/html; charset=utf-8");
-    }
-}
-
-/// <summary>Personal API tokens (managed with a signed-in session only: a token cannot make tokens).</summary>
-[Route("api/v1/app-tokens")]
-[RequiresProduct(Products.Sites)]
-public class AppTokensController : ApiControllerBase
-{
-    [HttpGet]
-    public Task<IReadOnlyList<AppTokenDto>> Mine() => Mediator.Send(new ListMyAppTokensQuery());
-
-    [HttpPost]
-    public Task<AppTokenCreated> Create(AppTokenBody body) => Mediator.Send(new CreateAppTokenCommand(body.Name, body.Scopes, body.SiteIds, body.Days));
-
-    [HttpDelete("{id:guid}")]
-    public async Task<IActionResult> Revoke(Guid id)
-    {
-        await Mediator.Send(new RevokeAppTokenCommand(id));
-        return NoContent();
     }
 }

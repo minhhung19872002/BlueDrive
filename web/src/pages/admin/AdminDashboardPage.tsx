@@ -77,8 +77,8 @@ export default function AdminDashboardPage() {
       icon: <LaptopOutlined />,
       label: t('dash.admin.activeSessions'),
       count: d?.activeSessions ?? 0,
-      path: '/admin/sessions',
-      perm: 'session.view',
+      path: '/admin/users',
+      perm: 'user.view',
       color: undefined,
     },
   ]

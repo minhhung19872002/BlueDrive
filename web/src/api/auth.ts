@@ -8,7 +8,6 @@ import type {
   LoginRequest,
   LoginResponse,
   PasswordPolicy,
-  SessionDto,
   UpdateProfileRequest,
 } from '@/types/auth'
 
@@ -57,17 +56,6 @@ export async function getPasswordPolicy(): Promise<PasswordPolicy> {
 
 export async function getBranding(): Promise<Branding> {
   const { data } = await api.get<Branding>('/auth/branding')
-  return data
-}
-
-// ---------- My sessions ----------
-export async function getMySessions(): Promise<SessionDto[]> {
-  const { data } = await api.get<SessionDto[]>('/sessions/mine')
-  return data
-}
-
-export async function revokeMyOtherSessions(): Promise<{ revoked: number }> {
-  const { data } = await api.post<{ revoked: number }>('/sessions/mine/revoke-others')
   return data
 }
 

@@ -24,7 +24,6 @@ public static class Perm
     public const string AuditView = "audit.view", AuditAdmin = "audit.admin";
     public const string StatsView = "stats.view";
     public const string AlertView = "alert.view", AlertEdit = "alert.edit";
-    public const string SessionView = "session.view", SessionAdmin = "session.admin";
     public const string DeviceView = "device.view", DeviceAdmin = "device.admin";
     public const string SettingsView = "settings.view", SettingsEdit = "settings.edit";
     public const string BackupView = "backup.view", BackupAdmin = "backup.admin";
@@ -60,7 +59,6 @@ public static class Perm
         ("monitor", "Giám sát hệ thống", "stats", "Thống kê dung lượng", ["view"]),
         ("monitor", "Giám sát hệ thống", "alert", "Cảnh báo bất thường", ["view", "edit"]),
         ("monitor", "Giám sát hệ thống", "incident", "Sự cố an toàn thông tin", ["view", "upload", "edit", "admin"]),
-        ("monitor", "Giám sát hệ thống", "session", "Phiên đăng nhập", ["view", "admin"]),
         ("monitor", "Giám sát hệ thống", "device", "Thiết bị đồng bộ (BlueDrive Desktop)", ["view", "admin"]),
         ("monitor", "Giám sát hệ thống", "dashboard", "Dashboard quản trị", ["view"]),
         ("monitor", "Giám sát hệ thống", "emergency", "Truy cập khẩn cấp (tối đa 24 giờ, có ghi nhật ký và thông báo)", ["admin"]),
