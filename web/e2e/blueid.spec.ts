@@ -32,6 +32,6 @@ test('web signs in through BlueID, keeps only an HttpOnly cookie, and signs out 
   // Sign out: BlueDrive's session ends, then BlueID's (RP-initiated logout).
   // (The web's sign-out does exactly this; page.goto would report the hop to BlueID as an aborted navigation.)
   await page.evaluate(() => window.location.assign('/api/v1/auth/signout'))
-  await page.waitForURL(/id\.blue\.test|\/login/, { timeout: 30_000 })
+  await page.waitForURL((url) => atBlueId(url) || url.pathname.startsWith('/login'), { timeout: 30_000 })
   expect((await context.cookies()).some((c) => c.name === '__Host-bd_session')).toBe(false)
 })
