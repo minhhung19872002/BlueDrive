@@ -24,7 +24,7 @@ final class FileProviderEnumerator: NSObject, NSFileProviderEnumerator {
                 items = try bridge.call("list", ["parent": FileProviderItem.raw(container)]) as? [[String: Any]] ?? []
             }
             // Pages of 500: large folders do not arrive as one huge message to the system.
-            let first = page == NSFileProviderPage.initialPageSortedByName || page == NSFileProviderPage.initialPageSortedByDate
+            let first = page.rawValue == NSFileProviderPage.initialPageSortedByName as Data || page.rawValue == NSFileProviderPage.initialPageSortedByDate as Data
             let start = first ? 0 : (Int(String(decoding: page.rawValue, as: UTF8.self)) ?? 0)
             let end = min(start + 500, items.count)
             observer.didEnumerate(items[start..<end].map { FileProviderItem($0) })
