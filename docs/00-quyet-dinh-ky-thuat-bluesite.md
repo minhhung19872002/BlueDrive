@@ -131,12 +131,15 @@ Không dùng gói trả phí/"Pro" nào của TipTap.
 
 (Chưa có phép thử nào bị bỏ. Mỗi lần sửa/bỏ ghi: tên phép thử, yêu cầu HSMT nó kiểm, lý do, commit.)
 
+- `PageTests.Editing_is_locked_to_one_person_and_the_lock_can_be_lifted` (06/12/2026) — không kiểm yêu cầu HSMT; kiểm lựa chọn Z7 "khoá khi
+  sửa". Chủ sản phẩm chọn Phase 11 (soạn chung): thay bằng `PageTests.Editors_edit_a_page_together_through_the_live_session` (mục 56).
+
 ## 11. Quyết định Z7 — soạn trang đồng thời
 
 **Khoá khi sửa + hiện người đang sửa** (phương án đặc tả đề xuất), quyết định ngày 29/11/2026 theo đề xuất của đặc tả vì phiên làm việc
 được yêu cầu chạy liên tục không dừng để hỏi; chủ sản phẩm đổi được sau. Cách làm: mở chế độ sửa lấy khoá `checked_out_by/at`
 (một câu UPDATE có điều kiện → đúng một người thắng khi hai người cùng mở); khoá tự hết sau 30 phút không tự lưu; người khác thấy "X
-đang sửa"; người có `ManageSiteDesign`/`CheckOutOverride` mở khoá. **Phase 11 (soạn chung thời gian thực) không làm** cho tới khi chủ sản phẩm chọn.
+đang sửa"; người có `ManageSiteDesign`/`CheckOutOverride` mở khoá. **Đổi ngày 06/12/2026**: chủ sản phẩm chọn Phase 11 — soạn chung thời gian thực thay cho khoá khi sửa (mục 56).
 
 ## 12. Quyết định Phase 1
 
@@ -1000,3 +1003,31 @@ chuỗi. Mã thiết bị (`X-BlueDrive-Device`) là của BlueDrive nên không
 đổi định dạng mã là thay đổi phá vỡ. Đọc chặt như trên là kiểm mẫu — chấp nhận có chủ đích, vì đổi sang cột chuỗi là đổi khoá của mọi bảng
 người/nhóm/đơn vị/tenant mà hiện không có lợi gì. Điều kiện giữ: BlueID hiện không có kế hoạch đổi định dạng và đã cam kết ghi ở lịch sử hợp
 đồng (docs/05 mục 14) và báo các sản phẩm trước khi phát hành — cam kết này đã nằm trong hợp đồng, docs/05 mục 1 quy tắc 4 (BlueID commit 7d9950b). Khi có thông báo đó: đổi các cột mã BlueID sang `text` trước khi BlueID phát hành.
+
+## 56. Phase 11 — soạn trang chung thời gian thực (2026-12-06)
+
+Chủ sản phẩm chọn Phase 11 (đổi Z7, mục 11). Cách làm:
+
+- **CRDT Yjs** (MIT) trong trình duyệt, không tự viết OT: một tài liệu Yjs cho mỗi trang — `meta` (giá trị gốc của nội dung), `title` (Y.Text),
+  `sections` (Y.Array các phần; cột là Y.Array các khối; khối là Y.Map với `props` trộn theo từng khoá, khối văn bản có `body` Y.XmlFragment do
+  TipTap `@tiptap/extension-collaboration` + `-caret` trộn theo ký tự). `web/src/features/pages/live/liveDoc.ts`. Yjs không có "di chuyển":
+  di chuyển khối/phần = xoá + chèn bản sao trong cùng giao dịch (sửa đồng thời đúng khối đang bị di chuyển thì mất — giới hạn đã biết của Yjs).
+- **Máy chủ không đọc cập nhật Yjs**: chỉ giữ nhật ký (`pages.page_live_updates`, khoá `(page_id, epoch, seq)`), đánh số bằng một câu
+  `UPDATE … SET live_seq = live_seq + 1 … RETURNING` (hai người gửi cùng lúc nhận hai số liền nhau) và phát qua nhóm SignalR `page:{id}` của
+  tenant (`RealtimeRelay`/NOTIFY). Bản làm việc (`pages.content`) vẫn do trình soạn tự lưu như cũ — kiểm + lọc nội dung, phiên bản, tìm kiếm,
+  người đọc không đổi gì. API `/api/v1/pages/{id}/live` (join), `/live/updates` (gửi, kéo), `/live/compact`, `/live/awareness`; mọi lời gọi đều
+  `DemandEditAsync` (mất quyền giữa phiên thì không gửi được nữa); hub `JoinPage` kiểm `AddAndCustomizePages`.
+- **Tài liệu đầu tiên tất định**: phiên mới (nhật ký trống) → mọi trình duyệt dựng tài liệu từ bản làm việc với `clientID = 1` → cùng một chuỗi
+  byte, hai người mở cùng lúc gửi trùng cũng không nhân đôi nội dung (Yjs bỏ mục trùng id).
+- **Thế hệ (`live_epoch`)**: *Bỏ thay đổi* và *khôi phục phiên bản* đổi bản làm việc ngoài phiên → thế hệ mới, xoá nhật ký, phát `pageReset`;
+  cập nhật của thế hệ cũ bị từ chối 409, trình soạn tự tham gia lại. Phiên im lặng quá 5 phút mà nhật ký đã nằm hết trong bản làm việc
+  (`live_saved_seq ≥ live_seq`, mỗi lần tự lưu gửi kèm số cập nhật đã gộp) cũng bắt đầu thế hệ mới khi có người vào — nhật ký không phình mãi,
+  thay đổi chưa lưu (trình duyệt đóng ngang) không mất.
+- **Cỡ**: cập nhật ≤ 4 000 ký tự base64 đi kèm thông điệp realtime (NOTIFY tối đa 8 000 byte), lớn hơn chỉ gửi số → trình soạn kéo về; khoảng
+  trống trong dãy số cũng kéo; kéo định kỳ 15 s khi mất kết nối realtime. Quá 400 cập nhật → máy khách gửi trạng thái gộp (`compact`).
+- **Hoàn tác** chỉ lùi thay đổi của chính mình (`Y.UndoManager` theo origin cục bộ; chữ trong khối văn bản dùng hoàn tác của TipTap/Yjs).
+- **Hiện diện**: y-protocols awareness qua `/live/awareness` (không lưu) — tên, màu, khối/phần đang chọn, con trỏ trong văn bản.
+- **Cột `checked_out_by/at`** giờ chỉ là dấu hiệu còn người sửa (danh sách trang hiện "X đang sửa"), không chặn ai; `checkout` luôn thành công.
+- Phép thử: `PageTests.Editors_edit_a_page_together_through_the_live_session` (đánh số đồng thời, người đọc bị chặn ở API và hub, cập nhật lớn
+  qua kéo, nén nhật ký, bỏ thay đổi → thế hệ mới + 409); E2E `bluesite.spec.ts` hai trình duyệt gõ cùng một đoạn cùng lúc, thêm khối, sửa
+  tiêu đề, tự lưu chứa thay đổi của cả hai, bỏ thay đổi → bên kia được báo và tải lại.

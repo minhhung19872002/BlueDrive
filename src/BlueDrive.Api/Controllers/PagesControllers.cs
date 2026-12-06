@@ -10,7 +10,9 @@ namespace BlueDrive.Api.Controllers;
 
 public sealed record CreatePageBody(string Title, PageLayout Layout, Guid? TemplateId, bool IsNews = false);
 
-public sealed record AutosaveBody(string? Title, string? Description, JsonElement Content);
+public sealed record AutosaveBody(string? Title, string? Description, JsonElement Content, int? LiveEpoch = null, int? LiveSeq = null);
+public sealed record LiveUpdateBody(int Epoch, string Data, string? Origin);
+public sealed record LiveCompactBody(int Epoch, int UpTo, string Data);
 
 public sealed record CommentBody(string? Comment);
 
@@ -81,7 +83,37 @@ public class PagesController : ApiControllerBase
 
     /// <summary>Auto-save of the working copy (no version).</summary>
     [HttpPut("{id:guid}/content")]
-    public Task<JsonElement> Autosave(Guid id, AutosaveBody body) => Mediator.Send(new AutosavePageCommand(id, body.Title, body.Description, body.Content));
+    public Task<JsonElement> Autosave(Guid id, AutosaveBody body) =>
+        Mediator.Send(new AutosavePageCommand(id, body.Title, body.Description, body.Content, body.LiveEpoch, body.LiveSeq));
+
+    // ---------- live editing session (Phase 11): the shared document's update log; changes reach the others through /hubs/notifications
+
+    /// <summary>Joins the session: the generation, the working copy and the log so far.</summary>
+    [HttpPost("{id:guid}/live")]
+    public Task<PageLiveStateDto> JoinLive(Guid id) => Mediator.Send(new JoinPageLiveCommand(id));
+
+    /// <summary>One change; 409 when the session started again (join again).</summary>
+    [HttpPost("{id:guid}/live/updates")]
+    [RequestSizeLimit(4 * 1024 * 1024)]
+    public Task<PageLivePushDto> PushLive(Guid id, LiveUpdateBody body) => Mediator.Send(new PushPageLiveCommand(id, body.Epoch, body.Data, body.Origin));
+
+    [HttpGet("{id:guid}/live/updates")]
+    public Task<IReadOnlyList<PageLiveUpdateDto>> PullLive(Guid id, [FromQuery] int epoch, [FromQuery] int after = 0) => Mediator.Send(new PullPageLiveQuery(id, epoch, after));
+
+    [HttpPost("{id:guid}/live/compact")]
+    [RequestSizeLimit(24 * 1024 * 1024)]
+    public async Task<IActionResult> CompactLive(Guid id, LiveCompactBody body)
+    {
+        await Mediator.Send(new CompactPageLiveCommand(id, body.Epoch, body.UpTo, body.Data));
+        return NoContent();
+    }
+
+    [HttpPost("{id:guid}/live/awareness")]
+    public async Task<IActionResult> Awareness(Guid id, LiveUpdateBody body)
+    {
+        await Mediator.Send(new PageAwarenessCommand(id, body.Epoch, body.Data, body.Origin));
+        return NoContent();
+    }
 
     [HttpPost("{id:guid}/save-draft")]
     public Task<PageVersionDto> SaveDraft(Guid id, CommentBody body) => Mediator.Send(new SavePageDraftCommand(id, body.Comment));

@@ -43,9 +43,29 @@ public class Page : TenantEntity
     public bool CommentsEnabled { get; set; } = true;
     /// <summary>jsonb: values of the pages library's metadata columns (key → JSON), checked by the shared column engine.</summary>
     public string Properties { get; set; } = "{}";
-    /// <summary>Editing lock (decision Z7): who edits now, and the last sign of life of their editor (auto-save).</summary>
+    /// <summary>Live editing session (Phase 11): the last editor to show a sign of life and when (join, heartbeat, update, auto-save).
+    /// Several people edit together; the columns only tell readers someone is editing and when the session went quiet.</summary>
     public Guid? CheckedOutBy { get; set; }
     public DateTime? CheckedOutAt { get; set; }
+    /// <summary>Live session generation: bumped when the working copy changes outside the session (discard, restore, idle restart);
+    /// updates of an older generation are refused and the editors join again.</summary>
+    public int LiveEpoch { get; set; }
+    /// <summary>Last update number of the current generation (one counter per page: editors see every number).</summary>
+    public int LiveSeq { get; set; }
+    /// <summary>Last update number an auto-save of the current generation contained: the log above it is not in <see cref="Content"/> yet.</summary>
+    public int LiveSavedSeq { get; set; }
+}
+
+/// <summary>One change of a live editing session (Phase 11): a Yjs update (binary, opaque to the server) of the page's shared document.
+/// The log lets a joining editor catch up; the working copy (<see cref="Page.Content"/>, checked and cleaned) stays what readers and versions use.</summary>
+public class PageLiveUpdate
+{
+    public Guid PageId { get; set; }
+    public int Epoch { get; set; }
+    public int Seq { get; set; }
+    public byte[] Data { get; set; } = [];
+    public Guid? UserId { get; set; }
+    public DateTime CreatedAt { get; set; }
 }
 
 public class PageVersion

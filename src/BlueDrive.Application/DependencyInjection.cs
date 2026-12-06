@@ -44,6 +44,7 @@ public static class DependencyInjection
         services.AddScoped<Features.Sites.SiteTemplateRunner>();
         services.AddScoped<Features.Pages.IPageStore, Features.Pages.PageStore>();
         services.AddScoped<Features.Pages.PageAccess>();
+        services.AddScoped<Features.Pages.PageLiveSessions>();
         services.AddScoped<Features.Lists.ListAccess>();
         services.AddScoped<Features.Lists.ListSchema>();
         services.AddScoped<Features.Lists.ListItemStore>();

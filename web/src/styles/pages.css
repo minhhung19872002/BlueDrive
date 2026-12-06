@@ -119,3 +119,9 @@ textarea.bs-title-input { font-size: 32px !important; font-weight: 700; padding:
   .bs-hero-tiles .bs-hero-big { grid-column: auto; grid-row: auto; }
   .bs-props div { grid-template-columns: minmax(0, 1fr); }
 }
+
+/* Phase 11: what another editor has selected (outline in their colour) and their name tag. */
+.bs-live-tag { position: absolute; top: -10px; right: 4px; z-index: 3; padding: 0 6px; border-radius: 4px; color: #fff; font-size: 11px; line-height: 18px; pointer-events: none; }
+/* Other people's cursors in rich text (TipTap CollaborationCaret). */
+.collaboration-carets__caret { position: relative; margin: 0 -1px; border-left: 1px solid; border-right: 1px solid; word-break: normal; pointer-events: none; }
+.collaboration-carets__label { position: absolute; top: -1.4em; left: -1px; padding: 0 4px; border-radius: 3px 3px 3px 0; color: #fff; font-size: 11px; font-weight: 600; line-height: normal; white-space: nowrap; user-select: none; }

@@ -341,6 +341,15 @@
     "views": "{{count}} lượt xem",
     "commentsCount": "{{count}} bình luận",
     "lockedBy": "{{name}} đang sửa",
+    "live": {
+      "joining": "Đang mở trang để sửa…",
+      "failed": "Không mở được trang để sửa",
+      "with": "Đang sửa cùng",
+      "together": "Cùng đang sửa: {{names}}",
+      "restarted": "Trang đã được tải lại: bản nháp vừa thay đổi ngoài phiên soạn này.",
+      "restartedBy": "Trang đã được tải lại: có người vừa bỏ thay đổi hoặc khôi phục một phiên bản.",
+      "discardOthers": "Người khác đang sửa trang này: thay đổi của họ cũng bị bỏ."
+    },
     "scheduledFor": "Xuất bản lúc {{date}}",
     "unpublishedChanges": "Có thay đổi chưa xuất bản",
     "draftBanner": "Bạn đang xem bản nháp: người đọc chưa thấy trang này.",
@@ -599,7 +608,6 @@
       },
       "leaveTitle": "Lưu thay đổi?",
       "leaveHint": "Thay đổi gần nhất chưa được lưu thành bản nháp.",
-      "locked": "Người khác đang sửa trang này",
       "title": "Tiêu đề trang",
       "addSection": "Thêm phần",
       "addWebPart": "Thêm khối",

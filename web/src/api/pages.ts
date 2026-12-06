@@ -190,8 +190,11 @@ export async function releasePage(id: string, force = false) {
   await api.delete(`/pages/${id}/checkout`, { params: { force } })
 }
 
-/** Saves the working copy; answers the content as the server cleaned it (Markdown rendered). */
-export async function autosavePage(id: string, body: { title?: string; description?: string | null; content: PageContent }): Promise<PageContent> {
+/** Saves the working copy; answers the content as the server cleaned it (Markdown rendered). With liveEpoch / liveSeq: the live session updates it contains. */
+export async function autosavePage(
+  id: string,
+  body: { title?: string; description?: string | null; content: PageContent; liveEpoch?: number; liveSeq?: number },
+): Promise<PageContent> {
   const { data } = await api.put<PageContent>(`/pages/${id}/content`, body)
   return data
 }
@@ -319,4 +322,43 @@ export async function listSavedForLater(): Promise<{ pageId: string; title: stri
 export async function recentDocuments(siteId: string, count: number): Promise<RecentDocument[]> {
   const { data } = await api.get<RecentDocument[]>(`/sites/${siteId}/webpart-data/recent-documents`, { params: { count } })
   return data
+}
+
+// ---------- live editing session (BlueSite Phase 11): the shared document's update log; changes of others come through /hubs/notifications
+
+export interface LiveUpdate {
+  seq: number
+  data: string
+}
+
+export interface LiveState {
+  epoch: number
+  seq: number
+  title: string
+  content: PageContent
+  updates: LiveUpdate[]
+}
+
+export async function joinLive(id: string): Promise<LiveState> {
+  const { data } = await api.post<LiveState>(`/pages/${id}/live`)
+  return data
+}
+
+/** One change (base64 Yjs update); 409 when the session started again. */
+export async function pushLive(id: string, body: { epoch: number; data: string; origin: string }): Promise<{ seq: number; compact: boolean }> {
+  const { data } = await api.post<{ seq: number; compact: boolean }>(`/pages/${id}/live/updates`, body)
+  return data
+}
+
+export async function pullLive(id: string, epoch: number, after: number): Promise<LiveUpdate[]> {
+  const { data } = await api.get<LiveUpdate[]>(`/pages/${id}/live/updates`, { params: { epoch, after } })
+  return data
+}
+
+export async function compactLive(id: string, body: { epoch: number; upTo: number; data: string }) {
+  await api.post(`/pages/${id}/live/compact`, body)
+}
+
+export async function sendAwareness(id: string, body: { epoch: number; data: string; origin: string }) {
+  await api.post(`/pages/${id}/live/awareness`, body)
 }

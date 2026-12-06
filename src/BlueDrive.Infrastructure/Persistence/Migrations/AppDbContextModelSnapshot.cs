@@ -3188,6 +3188,18 @@ namespace BlueDrive.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("library_id");
 
+                    b.Property<int>("LiveEpoch")
+                        .HasColumnType("integer")
+                        .HasColumnName("live_epoch");
+
+                    b.Property<int>("LiveSavedSeq")
+                        .HasColumnType("integer")
+                        .HasColumnName("live_saved_seq");
+
+                    b.Property<int>("LiveSeq")
+                        .HasColumnType("integer")
+                        .HasColumnName("live_seq");
+
                     b.Property<int>("Major")
                         .HasColumnType("integer")
                         .HasColumnName("major");
@@ -3402,6 +3414,43 @@ namespace BlueDrive.Infrastructure.Persistence.Migrations
                         .HasName("pk_page_likes");
 
                     b.ToTable("page_likes", "pages");
+                });
+
+            modelBuilder.Entity("BlueDrive.Domain.Entities.PageLiveUpdate", b =>
+                {
+                    b.Property<Guid>("PageId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("page_id");
+
+                    b.Property<int>("Epoch")
+                        .HasColumnType("integer")
+                        .HasColumnName("epoch");
+
+                    b.Property<int>("Seq")
+                        .HasColumnType("integer")
+                        .HasColumnName("seq");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<byte[]>("Data")
+                        .IsRequired()
+                        .HasColumnType("bytea")
+                        .HasColumnName("data");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<Guid?>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.HasKey("PageId", "Epoch", "Seq")
+                        .HasName("pk_page_live_updates");
+
+                    b.ToTable("page_live_updates", "pages");
                 });
 
             modelBuilder.Entity("BlueDrive.Domain.Entities.PageVersion", b =>
@@ -7106,6 +7155,16 @@ namespace BlueDrive.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_page_likes_pages_page_id");
+                });
+
+            modelBuilder.Entity("BlueDrive.Domain.Entities.PageLiveUpdate", b =>
+                {
+                    b.HasOne("BlueDrive.Domain.Entities.Page", null)
+                        .WithMany()
+                        .HasForeignKey("PageId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_page_live_updates_pages_page_id");
                 });
 
             modelBuilder.Entity("BlueDrive.Domain.Entities.PageVersion", b =>

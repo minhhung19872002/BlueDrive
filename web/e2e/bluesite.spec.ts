@@ -160,3 +160,80 @@ test('BlueSite: page editor by keyboard only, screen reader tree', async ({ page
   await expect(addBlock).toBeFocused()
   await screenReaderTree(page)
 })
+
+test('BlueSite: two editors write the same page together (Phase 11)', async ({ page, browser, baseURL }) => {
+  test.setTimeout(150_000)
+  const { request, headers } = await api(page)
+  expect((await request.put('/api/v1/settings', { headers, data: { 'bluesite.enabled': true } })).ok()).toBeTruthy()
+  const marker = `e2c${Date.now().toString(36)}`
+  const alias = `e2e-${marker}`
+  expect((await request.post('/api/v1/sites', {
+    headers, data: { type: 'team', title: `E2E co-authoring ${marker}`, alias, privacy: 'private', language: 'vi', timeZone: 'Asia/Ho_Chi_Minh' },
+  })).ok()).toBeTruthy()
+  const site = (await (await request.get(`/api/v1/sites/by-alias/${alias}`, { headers })).json()).site as { id: string }
+  const pageId = ((await (await request.post(`/api/v1/sites/${site.id}/pages`, { headers, data: { title: `Soạn chung ${marker}`, layout: 'article' } })).json()) as { id: string }).id
+  const content = {
+    schemaVersion: 1,
+    sections: [{ id: 's1', layout: 'one', columns: [{ webParts: [{ id: 'w1', type: 'text', props: { html: '<p>Mở đầu.</p>' } }] }] }],
+  }
+  expect((await request.put(`/api/v1/pages/${pageId}/content`, { headers, data: { content } })).ok()).toBeTruthy()
+  expect((await request.post(`/api/v1/pages/${pageId}/save-draft`, { headers, data: {} })).ok()).toBeTruthy()
+
+  // Two editors (two browsers of the same administrator: two editing sessions) open the page at the same time.
+  const other = await browser.newContext({ storageState: 'e2e/.auth/admin.json', baseURL, locale: 'vi-VN', viewport: { width: 1440, height: 900 }, ignoreHTTPSErrors: true })
+  const second = await other.newPage()
+  const url = `/sites/${alias}/pages/${pageId}?edit=1`
+  await Promise.all([page.goto(url), second.goto(url)])
+  const textOf = (p: Page) => p.locator('.bs-rte-editing').first()
+  await expect(textOf(page)).toContainText('Mở đầu.', { timeout: 30_000 })
+  await expect(textOf(second)).toContainText('Mở đầu.', { timeout: 30_000 })
+  // Each sees the other is here.
+  await expect(page.getByText(/đang sửa cùng|editing with/i)).toBeVisible({ timeout: 20_000 })
+  await expect(second.getByText(/đang sửa cùng|editing with/i)).toBeVisible({ timeout: 20_000 })
+
+  // Both type in the same paragraph at the same moment: both keep their words (merged, not overwritten).
+  const typeAtEnd = async (p: Page, words: string) => {
+    await textOf(p).click()
+    await p.keyboard.press('End')
+    await p.keyboard.type(words, { delay: 30 })
+  }
+  await Promise.all([typeAtEnd(page, ' Một'), typeAtEnd(second, ' Hai')])
+  for (const p of [page, second]) {
+    await expect(textOf(p)).toContainText('Một', { timeout: 15_000 })
+    await expect(textOf(p)).toContainText('Hai', { timeout: 15_000 })
+  }
+  // Same text in both (the other editor's caret and name tag left out).
+  const plainText = (p: Page) => textOf(p).evaluate((el) => {
+    const copy = el.cloneNode(true) as HTMLElement
+    copy.querySelectorAll('.collaboration-carets__caret').forEach((c) => c.remove())
+    return copy.textContent
+  })
+  await expect.poll(async () => (await plainText(page)) === (await plainText(second)), { timeout: 15_000 }).toBe(true)
+
+  // A web part one adds appears for the other; the title follows too.
+  const addBlock = second.getByRole('button', { name: /^(thêm khối|add a web part)$/i }).last()
+  await addBlock.click()
+  await second.getByRole('dialog', { name: /thêm khối|add a web part/i }).getByRole('textbox').fill('ngan cach')
+  await second.locator('.bs-toolbox-item').first().click()
+  await expect(page.getByRole('group', { name: /ngăn cách|divider/i })).toBeVisible({ timeout: 15_000 })
+  const title = page.getByRole('textbox', { name: /tiêu đề trang|page title/i })
+  await title.click()
+  await page.keyboard.press('End')
+  await page.keyboard.type(' (bản chung)')
+  await expect(second.getByRole('textbox', { name: /tiêu đề trang|page title/i })).toHaveValue(/\(bản chung\)$/, { timeout: 15_000 })
+
+  // The auto-saved working copy holds everyone's changes.
+  await expect.poll(async () => {
+    const saved = await (await request.get(`/api/v1/pages/${pageId}?mode=edit`, { headers })).json() as { content: unknown; summary: { title: string } }
+    const text = JSON.stringify(saved.content)
+    return text.includes('Một') && text.includes('Hai') && text.includes('divider') && saved.summary.title.endsWith('(bản chung)')
+  }, { timeout: 30_000 }).toBe(true)
+
+  // Discarding the changes starts the session again for both: the other editor is told and sees the last draft.
+  await page.getByRole('button', { name: /^(bỏ thay đổi|discard changes)$/i }).click()
+  await page.getByRole('dialog').getByRole('button', { name: /ok|đồng ý/i }).click()
+  await expect(second.getByText(/trang đã được tải lại|page was reloaded/i)).toBeVisible({ timeout: 20_000 })
+  await expect(textOf(second)).not.toContainText('Một', { timeout: 15_000 })
+  await expect(textOf(second)).toContainText('Mở đầu.')
+  await other.close()
+})

@@ -8,6 +8,7 @@ public partial class AppDbContext
 {
     public DbSet<Page> Pages => Set<Page>();
     public DbSet<PageVersion> PageVersions => Set<PageVersion>();
+    public DbSet<PageLiveUpdate> PageLiveUpdates => Set<PageLiveUpdate>();
     public DbSet<PageLike> PageLikes => Set<PageLike>();
     public DbSet<SavedForLater> SavedForLater => Set<SavedForLater>();
     public DbSet<PageApproval> PageApprovals => Set<PageApproval>();
@@ -50,6 +51,12 @@ public partial class AppDbContext
             e.Property(x => x.Content).HasColumnType(Json());
             e.Property(x => x.Title).HasMaxLength(255);
             e.Property(x => x.Comment).HasMaxLength(1000);
+        });
+        b.Entity<PageLiveUpdate>(e =>
+        {
+            e.ToTable("page_live_updates", Schema("pages"));
+            e.HasKey(x => new { x.PageId, x.Epoch, x.Seq });
+            e.HasOne<Page>().WithMany().HasForeignKey(x => x.PageId).OnDelete(DeleteBehavior.Cascade);
         });
         b.Entity<PageLike>(e =>
         {

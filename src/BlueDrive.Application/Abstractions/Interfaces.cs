@@ -25,6 +25,7 @@ public interface IAppDbContext
     DbSet<SearchVertical> SearchVerticals { get; }
     DbSet<Page> Pages { get; }
     DbSet<PageVersion> PageVersions { get; }
+    DbSet<PageLiveUpdate> PageLiveUpdates { get; }
     DbSet<PageLike> PageLikes { get; }
     DbSet<SavedForLater> SavedForLater { get; }
     DbSet<PageApproval> PageApprovals { get; }

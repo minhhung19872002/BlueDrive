@@ -516,7 +516,7 @@ public class BlueIdTenantTests(BlueIdApiFactory factory)
             $"/api/v1/files/{file}", $"/api/v1/files/{file}/versions", $"/api/v1/files/{file}/comments", $"/api/v1/files/{file}/download-url",
             $"/api/v1/items/{file}/permissions", $"/api/v1/workspaces/{ws}",
             $"/api/v1/share-links/{linkId}/qr", $"/api/v1/sites/{site}", $"/api/v1/sites/by-alias/{alias}", $"/api/v1/sites/{site}/lists",
-            $"/api/v1/pages/{page}", $"/api/v1/pages/{page}/versions", $"/api/v1/lists/{list}", $"/api/v1/lists/{list}/columns",
+            $"/api/v1/pages/{page}", $"/api/v1/pages/{page}/versions", $"/api/v1/pages/{page}/live/updates?epoch=0", $"/api/v1/lists/{list}", $"/api/v1/lists/{list}/columns",
             $"/api/v1/list-items/{item}", $"/api/v1/list-items/{item}/versions",
         ];
         foreach (var url in reads)
@@ -530,6 +530,9 @@ public class BlueIdTenantTests(BlueIdApiFactory factory)
         (await b.PutAsJsonAsync($"/api/v1/files/{file}/name", new { name = "doi-ten.png" })).IsSuccessStatusCode.Should().BeFalse();
         (await b.PostAsJsonAsync($"/api/v1/lists/{list}/items", new { values = new { title = "chen" } })).IsSuccessStatusCode.Should().BeFalse();
         (await b.DeleteAsync($"/api/v1/share-links/{linkId}")).IsSuccessStatusCode.Should().BeFalse();
+        // The live editing session of a page (Phase 11): joining or sending a change with another tenant's id fails.
+        (await b.PostAsync($"/api/v1/pages/{page}/live", null)).IsSuccessStatusCode.Should().BeFalse();
+        (await b.PostAsJsonAsync($"/api/v1/pages/{page}/live/updates", new { epoch = 0, data = "AQ==" })).IsSuccessStatusCode.Should().BeFalse();
         (await a.GetAsync($"/api/v1/files/{file}")).StatusCode.Should().Be(HttpStatusCode.OK, "tenant A's file is untouched");
 
         // Search: tenant A finds its word, tenant B finds nothing of it (no hit, no count).

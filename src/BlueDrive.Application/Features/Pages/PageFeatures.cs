@@ -57,7 +57,8 @@ public sealed record CheckOutPageCommand(Guid Id) : IRequest<PageLockDto>;
 public sealed record ReleasePageCommand(Guid Id, bool Force) : IRequest<Unit>;
 
 /// <summary>Returns the content as saved (cleaned; Markdown rendered) so the editor shows exactly what readers will get.</summary>
-public sealed record AutosavePageCommand(Guid Id, string? Title, string? Description, JsonElement Content) : IRequest<JsonElement>;
+/// <param name="LiveEpoch">With <paramref name="LiveSeq"/>: the live session updates the content contains (Phase 11).</param>
+public sealed record AutosavePageCommand(Guid Id, string? Title, string? Description, JsonElement Content, int? LiveEpoch = null, int? LiveSeq = null) : IRequest<JsonElement>;
 
 public sealed record SavePageDraftCommand(Guid Id, string? Comment) : IRequest<PageVersionDto>;
 
@@ -101,7 +102,8 @@ public sealed record SaveApprovalFlowCommand(Guid SiteId, PageApprovalFlow Flow)
 public sealed record ListWebPartsQuery : IRequest<JsonElement>;
 
 public sealed class PageHandlers(IAppDbContext db, PageAccess access, SiteAccess siteAccess, IPageStore store, AccessFilter filter, IItemPermissionService engine,
-    IContentTicketService tickets, IContentSanitizer sanitizer, ISettingsService settings, IEmailSender email, IAuditLogger audit, TimeProvider clock)
+    IContentTicketService tickets, IContentSanitizer sanitizer, ISettingsService settings, IEmailSender email, IAuditLogger audit, TimeProvider clock,
+    PageLiveSessions live)
     : IRequestHandler<ListPagesQuery, IReadOnlyList<PageSummaryDto>>, IRequestHandler<CreatePageCommand, PageSummaryDto>, IRequestHandler<GetPageQuery, PageDto>,
       IRequestHandler<GetPageBySlugQuery, PageDto>, IRequestHandler<CheckOutPageCommand, PageLockDto>, IRequestHandler<ReleasePageCommand, Unit>,
       IRequestHandler<AutosavePageCommand, JsonElement>, IRequestHandler<SavePageDraftCommand, PageVersionDto>, IRequestHandler<PublishPageCommand, PageSummaryDto>,
@@ -294,7 +296,9 @@ public sealed class PageHandlers(IAppDbContext db, PageAccess access, SiteAccess
         var (page, _) = await access.LoadAsync(cmd.Id, ct);
         await access.DemandEditAsync(page, ct);
         var content = JsonNode.Parse(cmd.Content.GetRawText()) as JsonObject ?? throw new AppException("Nội dung trang không hợp lệ.");
-        return JsonSerializer.SerializeToElement(await store.AutosaveAsync(page, access.UserId, cmd.Title, cmd.Description, content, ct));
+        var saved = await store.AutosaveAsync(page, access.UserId, cmd.Title, cmd.Description, content, ct);
+        if (cmd is { LiveEpoch: { } epoch, LiveSeq: { } seq }) await live.SavedAsync(page.Id, epoch, seq, ct);
+        return JsonSerializer.SerializeToElement(saved);
     }
 
     public async Task<PageVersionDto> Handle(SavePageDraftCommand cmd, CancellationToken ct)
@@ -338,8 +342,7 @@ public sealed class PageHandlers(IAppDbContext db, PageAccess access, SiteAccess
     {
         var (page, _) = await access.LoadAsync(cmd.Id, ct);
         await access.DemandEditAsync(page, ct);
-        if (page.CheckedOutBy is { } h && h != access.UserId && page.CheckedOutAt > clock.GetUtcNow().UtcDateTime - IPageStore.LockLifetime)
-            throw new ConflictException("Người khác đang sửa trang này.");
+        // Co-authoring (Phase 11): discarding drops the session's changes for everyone; the others are told and start again from the draft.
         await store.DiscardAsync(page, ct);
         return Unit.Value;
     }

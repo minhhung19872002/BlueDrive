@@ -40,15 +40,15 @@ public sealed class ApprovalStepState
 /// </summary>
 public interface IPageStore
 {
-    /// <summary>Editing lock lifetime without a sign of life (SharePoint: 5 minutes of inactivity).</summary>
+    /// <summary>A live editing session without a sign of life for this long is quiet (SharePoint: 5 minutes of inactivity).</summary>
     static readonly TimeSpan LockLifetime = TimeSpan.FromMinutes(5);
 
     Task<Page> CreateAsync(Site site, string title, PageLayout layout, JsonObject? content, string? language, bool isNews, CancellationToken ct, Guid? translationOf = null);
     Task<string> UniqueSlugAsync(Guid siteId, string title, string language, Guid? except, CancellationToken ct);
-    /// <summary>Takes the editing lock (or refreshes it); false with the holder when someone else holds a live lock.</summary>
+    /// <summary>Joins (or keeps alive) the page's editing session. Several people edit together (Phase 11), so it always succeeds.</summary>
     Task<(bool Ok, Guid? Holder)> CheckOutAsync(Page page, Guid userId, CancellationToken ct);
     Task ReleaseAsync(Page page, CancellationToken ct);
-    /// <summary>Auto-save of the working copy (no version), by the lock holder.</summary>
+    /// <summary>Auto-save of the working copy (no version), by any editor of the session.</summary>
     Task<JsonObject> AutosaveAsync(Page page, Guid userId, string? title, string? description, JsonObject content, CancellationToken ct);
     /// <summary>"Lưu bản nháp": a minor version, lock released.</summary>
     Task<PageVersion> SaveDraftAsync(Page page, Guid userId, string? comment, CancellationToken ct);
@@ -71,7 +71,7 @@ public interface IPageStore
 }
 
 public sealed class PageStore(IAppDbContext db, AclEditor acl, IContentSanitizer sanitizer, ISettingsService settings, IUserNotifier notifier, IAuditLogger audit,
-    TimeProvider clock, Search.ISearchIndexer search) : IPageStore
+    TimeProvider clock, Search.ISearchIndexer search, PageLiveSessions live) : IPageStore
 {
     private DateTime Now => clock.GetUtcNow().UtcDateTime;
 
@@ -130,18 +130,11 @@ public sealed class PageStore(IAppDbContext db, AclEditor acl, IContentSanitizer
 
     public async Task<(bool Ok, Guid? Holder)> CheckOutAsync(Page page, Guid userId, CancellationToken ct)
     {
-        var now = Now;
-        var stale = now - IPageStore.LockLifetime;
-        // One conditional UPDATE: of two editors opening the page at once, one gets the lock (spec 9, Z7).
-        var taken = await db.Pages.Where(p => p.Id == page.Id && (p.CheckedOutBy == null || p.CheckedOutBy == userId || p.CheckedOutAt < stale))
-            .ExecuteUpdateAsync(u => u.SetProperty(p => p.CheckedOutBy, userId).SetProperty(p => p.CheckedOutAt, now), ct);
-        if (taken == 1)
-        {
-            page.CheckedOutBy = userId;
-            page.CheckedOutAt = now;
-            return (true, userId);
-        }
-        return (false, await db.Pages.Where(p => p.Id == page.Id).Select(p => p.CheckedOutBy).FirstOrDefaultAsync(ct));
+        // Phase 11: no one-person lock any more (decision Z7 changed) — the columns only record the session's last sign of life.
+        page.CheckedOutBy = userId;
+        page.CheckedOutAt = Now;
+        await db.SaveChangesAsync(ct);
+        return (true, userId);
     }
 
     public async Task ReleaseAsync(Page page, CancellationToken ct)
@@ -151,15 +144,7 @@ public sealed class PageStore(IAppDbContext db, AclEditor acl, IContentSanitizer
         await db.SaveChangesAsync(ct);
     }
 
-    private async Task RequireLockAsync(Page page, Guid userId, CancellationToken ct)
-    {
-        var (ok, holder) = await CheckOutAsync(page, userId, ct);
-        if (!ok)
-        {
-            var name = holder is { } h ? await db.Users.Where(u => u.Id == h).Select(u => u.FullName).FirstOrDefaultAsync(ct) : null;
-            throw new ConflictException($"{name ?? "Người khác"} đang sửa trang này.");
-        }
-    }
+    private async Task RequireLockAsync(Page page, Guid userId, CancellationToken ct) => await CheckOutAsync(page, userId, ct);
 
     public async Task<JsonObject> AutosaveAsync(Page page, Guid userId, string? title, string? description, JsonObject content, CancellationToken ct)
     {
@@ -361,6 +346,8 @@ public sealed class PageStore(IAppDbContext db, AclEditor acl, IContentSanitizer
         page.CheckedOutBy = null;
         page.CheckedOutAt = null;
         await db.SaveChangesAsync(ct);
+        // The editors still in the session start again from the discarded working copy.
+        await live.RestartAsync(page, null, ct);
     }
 
     public async Task<PageVersion> RestoreVersionAsync(Page page, PageVersion version, Guid userId, CancellationToken ct)
@@ -375,6 +362,7 @@ public sealed class PageStore(IAppDbContext db, AclEditor acl, IContentSanitizer
         page.CheckedOutBy = null;
         page.CheckedOutAt = null;
         await db.SaveChangesAsync(ct);
+        await live.RestartAsync(page, userId, ct);
         return v;
     }
 

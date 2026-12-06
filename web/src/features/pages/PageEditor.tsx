@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
-import { Alert, App, Button, Checkbox, DatePicker, Drawer, Empty, Input, List, Modal, Popover, Select, Space, Tag, Tooltip, Typography, type InputRef } from 'antd'
+import { Alert, App, Avatar, Button, Checkbox, DatePicker, Drawer, Empty, Input, List, Modal, Popover, Select, Space, Spin, Tag, Tooltip, Typography, type InputRef } from 'antd'
 import {
   ArrowDownOutlined,
   ArrowLeftOutlined,
@@ -19,6 +19,8 @@ import {
 import type { Dayjs } from 'dayjs'
 import { useTranslation } from 'react-i18next'
 import { useQueryClient } from '@tanstack/react-query'
+import * as Y from 'yjs'
+import { useAuthStore } from '@/stores/auth'
 import { getErrorMessage as getApiErrorMessage } from '@/api/errors'
 import { normalizeText } from '@/utils/tree'
 import {
@@ -43,6 +45,9 @@ import RichTextEditor from './RichTextEditor'
 import { WebPartEnvContext } from './webparts/context'
 import { AudiencePicker, PropertyPane } from './webparts/panes'
 import { webParts, WEB_PART_GROUPS } from './webparts/registry'
+import * as live from './live/liveDoc'
+import { applyServerHtml, bodyOf, LOCAL, metaOf, sectionsOf, titleOf, toContent } from './live/liveDoc'
+import { useLiveSession, type LivePerson } from './live/useLiveSession'
 
 const newId = () => Math.random().toString(36).slice(2, 14)
 const LAYOUTS: SectionLayout[] = ['one', 'two', 'three', 'oneThirdLeft', 'oneThirdRight', 'fullWidth']
@@ -51,14 +56,6 @@ const FULL_WIDTH_TYPES = ['hero', 'image', 'imageGallery', 'banner', 'embed', 's
 const clone = <T,>(v: T): T => JSON.parse(JSON.stringify(v)) as T
 
 type Selection = { kind: 'webPart'; id: string } | { kind: 'section'; id: string } | { kind: 'title' } | null
-
-/** Changes a section's layout, keeping every web part (extra columns fold into the last kept one). */
-function relayout(section: PageSection, layout: SectionLayout): PageSection {
-  const n = COLUMN_COUNT[layout]
-  const columns = Array.from({ length: n }, (_, i) => ({ webParts: [...(section.columns[i]?.webParts ?? [])] }))
-  section.columns.slice(n).forEach((c) => columns[n - 1]!.webParts.push(...c.webParts))
-  return { ...section, layout, columns }
-}
 
 function locate(content: PageContent, id: string) {
   for (let s = 0; s < content.sections.length; s++)
@@ -169,22 +166,29 @@ function SectionInsert({ onAdd }: { onAdd: (layout: SectionLayout) => void }) {
   )
 }
 
-/** Page editing (S-204, S-205, S-206): lock, auto-save, undo / redo, sections and web parts, property pane, preview, accessibility check, publish. */
+/** Page editing (S-204, S-205, S-206): live co-authoring (Phase 11), auto-save, undo / redo, sections and web parts, property pane, preview,
+ * accessibility check, publish. Every change goes into the page's shared document (live/liveDoc.ts); the others see it as it happens. */
 export default function PageEditor({ site, page, onExit }: { site: Site; page: Page; onExit: () => void }) {
   const { t } = useTranslation()
   const { message, modal } = App.useApp()
   const qc = useQueryClient()
+  const me = useAuthStore((s) => s.user)
   const [content, setContent] = useState<PageContent>(() => clone(page.content))
-  const [title, setTitle] = useState(page.summary.title)
-  const [past, setPast] = useState<PageContent[]>([])
-  const [future, setFuture] = useState<PageContent[]>([])
+  const [title, setTitleState] = useState(page.summary.title)
   const [selection, setSelection] = useState<Selection>(null)
+  const onRestart = useCallback((by: string | null) => void message.info(t(by ? 'pages.live.restartedBy' : 'pages.live.restarted')), [message, t])
+  const { session, error: liveError, people, select, flush } = useLiveSession(page.summary.id, { id: me?.id, name: me?.fullName ?? '' }, onRestart)
+  const doc = session?.doc
   // Keyboard: focus moves to a web part (a new one, or back to it when its pane closes) without the focus reopening the pane.
   const quietFocus = useRef(false)
-  const focusWebPart = (id: string, quiet: boolean) =>
+  // A new web part is drawn once the shared document is read again (next frame): try for a few frames.
+  const focusWebPart = (id: string, quiet: boolean, tries = 10) =>
     window.requestAnimationFrame(() => {
       const el = document.querySelector<HTMLElement>(`[data-wp-id="${id}"]`)
-      if (!el) return
+      if (!el) {
+        if (tries > 0) focusWebPart(id, quiet, tries - 1)
+        return
+      }
       quietFocus.current = quiet
       el.focus()
       quietFocus.current = false
@@ -196,88 +200,95 @@ export default function PageEditor({ site, page, onExit }: { site: Site; page: P
     )
   const [dirty, setDirty] = useState(false)
   const [status, setStatus] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle')
-  const [lockError, setLockError] = useState<string | null>(null)
   const [preview, setPreview] = useState<'desktop' | 'mobile' | null>(null)
   const [checking, setChecking] = useState(false)
   const [publishing, setPublishing] = useState(false)
   const [schedule, setSchedule] = useState<Dayjs | null>(null)
   const [comment, setComment] = useState('')
-  const latest = useRef({ content, title })
-  useEffect(() => {
-    latest.current = { content, title }
-  })
+  const [canUndo, setCanUndo] = useState(false)
+  const [canRedo, setCanRedo] = useState(false)
+  const undoManager = useRef<Y.UndoManager | null>(null)
 
-  // The editing lock (decision Z7), refreshed while the editor is open.
+  // The shared document drives what is shown: every change (mine or someone else's) re-reads it, once per frame.
   useEffect(() => {
-    let alive = true
-    checkOutPage(page.summary.id).catch((e: unknown) => alive && setLockError(getApiErrorMessage(e)))
-    const beat = window.setInterval(() => void checkOutPage(page.summary.id).catch(() => undefined), 60_000)
-    return () => {
-      alive = false
-      window.clearInterval(beat)
+    if (!doc) return
+    let frame = 0
+    const read = () => {
+      frame = 0
+      setContent(toContent(doc))
+      setTitleState(titleOf(doc).toString())
     }
+    read()
+    const onUpdate = (_: Uint8Array, origin: unknown) => {
+      // My own changes (page structure, or my typing in a rich text) need saving; the others save theirs.
+      if (origin !== 'remote' && origin !== 'seed' && origin !== 'server') setDirty(true)
+      if (!frame) frame = window.requestAnimationFrame(read)
+    }
+    doc.on('update', onUpdate)
+    const um = new Y.UndoManager([sectionsOf(doc), metaOf(doc), titleOf(doc)], { trackedOrigins: new Set([LOCAL]) })
+    const stacks = () => (setCanUndo(um.undoStack.length > 0), setCanRedo(um.redoStack.length > 0))
+    um.on('stack-item-added', stacks)
+    um.on('stack-item-popped', stacks)
+    undoManager.current = um
+    stacks()
+    return () => {
+      window.cancelAnimationFrame(frame)
+      doc.off('update', onUpdate)
+      um.destroy()
+      undoManager.current = null
+    }
+  }, [doc])
+
+  // The session's sign of life (the page list shows someone is editing), kept while the editor is open.
+  useEffect(() => {
+    void checkOutPage(page.summary.id).catch(() => undefined)
+    const beat = window.setInterval(() => void checkOutPage(page.summary.id).catch(() => undefined), 60_000)
+    return () => window.clearInterval(beat)
   }, [page.summary.id])
 
-  const change = useCallback((next: PageContent) => {
-    setPast((p) => [...p.slice(-49), latest.current.content])
-    setFuture([])
-    setContent(next)
-    setDirty(true)
-  }, [])
+  // The others see what I have selected.
+  useEffect(() => select(selection?.kind === 'webPart' || selection?.kind === 'section' ? selection.id : null), [selection, select])
 
-  const undo = () => {
-    const prev = past.at(-1)
-    if (!prev) return
-    setFuture((f) => [content, ...f])
-    setPast((p) => p.slice(0, -1))
-    setContent(prev)
-    setDirty(true)
-  }
-  const redo = () => {
-    const next = future[0]
-    if (!next) return
-    setPast((p) => [...p, content])
-    setFuture((f) => f.slice(1))
-    setContent(next)
-    setDirty(true)
-  }
+  const undo = () => undoManager.current?.undo()
+  const redo = () => undoManager.current?.redo()
 
   const save = useCallback(async () => {
+    if (!session) return false
     setStatus('saving')
+    setDirty(false)
     try {
-      const saved = await autosavePage(page.summary.id, { title: latest.current.title, content: latest.current.content })
-      // Markdown is rendered by the server: take its HTML back without touching what is being typed.
-      setContent((cur) => {
-        const html = new Map<string, unknown>()
-        saved.sections.forEach((s) => s.columns.forEach((c) => c.webParts.forEach((w) => w.type === 'markdown' && html.set(w.id, w.props.html))))
-        if (html.size === 0) return cur
-        return {
-          ...cur,
-          sections: cur.sections.map((s) => ({
-            ...s,
-            columns: s.columns.map((c) => ({ webParts: c.webParts.map((w) => (html.has(w.id) ? { ...w, props: { ...w.props, html: html.get(w.id) } } : w)) })),
-          })),
-        }
+      const saved = await autosavePage(page.summary.id, {
+        title: titleOf(session.doc).toString(),
+        content: toContent(session.doc),
+        liveEpoch: session.epoch,
+        liveSeq: session.applied(),
       })
-      setDirty(false)
+      // Markdown is rendered by the server: its HTML goes into the shared document (outside anyone's undo history).
+      const html = new Map<string, unknown>()
+      saved.sections.forEach((s) => s.columns.forEach((c) => c.webParts.forEach((w) => w.type === 'markdown' && html.set(w.id, w.props.html))))
+      if (html.size > 0) applyServerHtml(session.doc, html)
       setStatus('saved')
       return true
     } catch (e) {
+      setDirty(true)
       setStatus('error')
       message.error(getApiErrorMessage(e))
       return false
     }
-  }, [page.summary.id, message])
+  }, [page.summary.id, message, session])
 
-  // Auto-save a moment after the last change (spec 6.2.4 "tự lưu bản nháp").
+  // Auto-save a moment after my last change (spec 6.2.4 "tự lưu bản nháp").
   useEffect(() => {
-    if (!dirty || lockError) return
+    if (!dirty || !session) return
     const handle = window.setTimeout(() => void save(), 2500)
     return () => window.clearTimeout(handle)
-  }, [dirty, content, title, save, lockError])
+  }, [dirty, content, title, save, session])
 
   const finish = async (action: 'draft' | 'publish' | 'discard') => {
-    if (action !== 'discard' && dirty && !(await save())) return
+    if (action !== 'discard') {
+      await flush()
+      if (dirty && !(await save())) return
+    }
     try {
       if (action === 'draft') await saveDraft(page.summary.id)
       else if (action === 'discard') await discardPage(page.summary.id)
@@ -292,9 +303,12 @@ export default function PageEditor({ site, page, onExit }: { site: Site; page: P
     }
   }
 
-  const exit = () => {
+  const exit = async () => {
+    await flush()
     if (!dirty) {
-      void releasePage(page.summary.id).finally(onExit)
+      // Others may still be editing: only my sign of life goes.
+      if (people.length === 0) void releasePage(page.summary.id).catch(() => undefined)
+      onExit()
       return
     }
     modal.confirm({
@@ -306,80 +320,50 @@ export default function PageEditor({ site, page, onExit }: { site: Site; page: P
     })
   }
 
-  // ------------------------------------------------------------------ structure edits
+  // ------------------------------------------------------------------ structure edits (into the shared document, by id)
   const sections = content.sections
-  const setSections = (next: PageSection[]) => change({ ...content, sections: next })
   const addSection = (at: number, layout: SectionLayout) => {
+    if (!doc) return
     const s: PageSection = { id: newId(), layout, background: { kind: 'none' }, columns: Array.from({ length: COLUMN_COUNT[layout] }, () => ({ webParts: [] })) }
-    const next = [...sections]
-    next.splice(at, 0, s)
-    setSections(next)
+    live.addSection(doc, at, s)
     setSelection({ kind: 'section', id: s.id })
   }
-  const updateSection = (id: string, patch: Partial<PageSection>) => setSections(sections.map((s) => (s.id === id ? { ...s, ...patch } : s)))
+  const updateSection = (id: string, patch: Partial<PageSection>) => doc && live.updateSection(doc, id, patch)
   const moveSection = (index: number, delta: number) => {
-    const j = index + delta
-    if (j < 0 || j >= sections.length) return
-    const next = [...sections]
-    const [s] = next.splice(index, 1)
-    next.splice(j, 0, s!)
-    setSections(next)
+    const s = sections[index]
+    if (doc && s) live.moveSection(doc, s.id, delta, newId)
   }
   const insertWebPart = (s: number, c: number, at: number, type: string) => {
+    const section = sections[s]
+    if (!doc || !section) return
     const def = webParts[type]!
     const wp: WebPart = { id: newId(), type, props: def.defaults() }
-    const next = clone(content)
-    next.sections[s]!.columns[c]!.webParts.splice(at, 0, wp)
-    change(next)
+    live.insertWebPart(doc, section.id, c, at, wp)
     setSelection({ kind: 'webPart', id: wp.id })
     focusWebPart(wp.id, false)
   }
-  const updateWebPart = (id: string, patch: Partial<WebPart>, record = true) => {
-    const next = clone(content)
-    const at = locate(next, id)
-    if (!at) return
-    const col = next.sections[at.s]!.columns[at.c]!.webParts
-    col[at.i] = { ...col[at.i]!, ...patch }
-    if (record) change(next)
-    else {
-      setContent(next)
-      setDirty(true)
-    }
-  }
-  const moveWebPart = (id: string, dir: 'up' | 'down' | 'left' | 'right') => {
-    const next = clone(content)
-    const at = locate(next, id)
-    if (!at) return
-    const sec = next.sections[at.s]!
-    const [wp] = sec.columns[at.c]!.webParts.splice(at.i, 1)
-    if (dir === 'up' || dir === 'down') {
-      const j = at.i + (dir === 'up' ? -1 : 1)
-      if (j >= 0 && j <= sec.columns[at.c]!.webParts.length) sec.columns[at.c]!.webParts.splice(j, 0, wp!)
-      else if (dir === 'up' && at.s > 0) next.sections[at.s - 1]!.columns.at(-1)!.webParts.push(wp!)
-      else if (dir === 'down' && at.s < next.sections.length - 1) next.sections[at.s + 1]!.columns[0]!.webParts.unshift(wp!)
-      else sec.columns[at.c]!.webParts.splice(at.i, 0, wp!)
-    } else {
-      const c = at.c + (dir === 'left' ? -1 : 1)
-      if (c >= 0 && c < sec.columns.length) sec.columns[c]!.webParts.push(wp!)
-      else sec.columns[at.c]!.webParts.splice(at.i, 0, wp!)
-    }
-    change(next)
-  }
-  const duplicate = (id: string) => {
-    const next = clone(content)
-    const at = locate(next, id)
-    if (!at) return
-    const col = next.sections[at.s]!.columns[at.c]!.webParts
-    col.splice(at.i + 1, 0, { ...clone(col[at.i]!), id: newId() })
-    change(next)
-  }
+  const updateWebPart = (id: string, patch: Partial<WebPart>) => doc && live.updateWebPart(doc, id, patch)
+  const moveWebPart = (id: string, dir: 'up' | 'down' | 'left' | 'right') => doc && live.moveWebPart(doc, id, dir)
+  const duplicate = (id: string) => doc && live.duplicateWebPart(doc, id, newId())
   const remove = (id: string) => {
-    const next = clone(content)
-    const at = locate(next, id)
-    if (!at) return
-    next.sections[at.s]!.columns[at.c]!.webParts.splice(at.i, 1)
-    change(next)
+    if (doc) live.removeWebPart(doc, id)
     setSelection(null)
+  }
+  // The field shows what was typed at once (the document is re-read only on the next frame: a controlled input would lose keys).
+  const setTitle = (next: string) => {
+    setTitleState(next)
+    if (doc) live.setTitle(doc, next)
+  }
+  const setTitleArea = (area: PageContent['titleArea']) => doc && live.setTitleArea(doc, area)
+  // Who else has a section or web part selected (outlined in their colour).
+  const othersOn = useMemo(() => {
+    const m = new Map<string, LivePerson>()
+    people.forEach((p) => p.selection && !m.has(p.selection) && m.set(p.selection, p))
+    return m
+  }, [people])
+  const otherMark = (id: string) => {
+    const p = othersOn.get(id)
+    return p ? { style: { outline: `2px solid ${p.color}`, outlineOffset: 2 }, label: <span className="bs-live-tag" style={{ background: p.color }}>{p.name}</span> } : null
   }
 
   // Keyboard (spec 8): Alt+↑/↓/←/→ moves the selected web part, Alt+Shift+↑/↓ its section; Ctrl+Z / Ctrl+Y.
@@ -410,33 +394,48 @@ export default function PageEditor({ site, page, onExit }: { site: Site; page: P
   const env = { site, page, media: page.media, editing: true, headings: prepared.headings }
   const ta = content.titleArea
 
-  if (lockError)
+  if (liveError)
     return (
       <Space direction="vertical" style={{ width: '100%' }}>
-        <Alert type="warning" showIcon message={t('pages.editor.locked')} description={lockError} />
+        <Alert type="warning" showIcon message={t('pages.live.failed')} description={getApiErrorMessage(liveError)} />
         <Button onClick={onExit} icon={<ArrowLeftOutlined />}>
           {t('pages.editor.back')}
         </Button>
       </Space>
     )
+  if (!session) return <Spin style={{ display: 'block', margin: '48px auto' }} tip={t('pages.live.joining')}><div /></Spin>
 
   return (
     <WebPartEnvContext.Provider value={env}>
       <div className="bs-editor" onKeyDown={onKeyDown}>
         <div className="bs-editor-bar" role="toolbar" aria-label={t('pages.editor.toolbar')}>
           <Space wrap>
-            <Button icon={<ArrowLeftOutlined />} onClick={exit}>
+            <Button icon={<ArrowLeftOutlined />} onClick={() => void exit()}>
               {t('pages.editor.close')}
             </Button>
             <Tooltip title={t('pages.editor.undo')}>
-              <Button icon={<UndoOutlined />} disabled={past.length === 0} onClick={undo} aria-label={t('pages.editor.undo')} />
+              <Button icon={<UndoOutlined />} disabled={!canUndo} onClick={undo} aria-label={t('pages.editor.undo')} />
             </Tooltip>
             <Tooltip title={t('pages.editor.redo')}>
-              <Button icon={<RedoOutlined />} disabled={future.length === 0} onClick={redo} aria-label={t('pages.editor.redo')} />
+              <Button icon={<RedoOutlined />} disabled={!canRedo} onClick={redo} aria-label={t('pages.editor.redo')} />
             </Tooltip>
             <Typography.Text type={status === 'error' ? 'danger' : 'secondary'} aria-live="polite">
               {t(`pages.editor.status.${dirty && status !== 'saving' ? 'dirty' : status}`)}
             </Typography.Text>
+            {people.length > 0 && (
+              <Space size={4} aria-label={t('pages.live.together', { names: people.map((p) => p.name).join(', ') })} role="status">
+                <Typography.Text type="secondary">{t('pages.live.with')}</Typography.Text>
+                <Avatar.Group max={{ count: 5 }} size="small">
+                  {people.map((p) => (
+                    <Tooltip key={p.clientId} title={p.name}>
+                      <Avatar size="small" style={{ background: p.color }} aria-hidden>
+                        {p.name.trim().split(/\s+/).pop()?.[0]?.toUpperCase() ?? '?'}
+                      </Avatar>
+                    </Tooltip>
+                  ))}
+                </Avatar.Group>
+              </Space>
+            )}
           </Space>
           <Space wrap>
             <Button icon={<DesktopOutlined />} onClick={() => setPreview('desktop')}>
@@ -448,7 +447,7 @@ export default function PageEditor({ site, page, onExit }: { site: Site; page: P
             <Button icon={<EyeOutlined />} onClick={() => setChecking(true)}>
               {t('pages.editor.a11y')}
             </Button>
-            <Button onClick={() => modal.confirm({ title: t('pages.editor.discardTitle'), okButtonProps: { danger: true }, onOk: () => finish('discard') })}>
+            <Button onClick={() => modal.confirm({ title: t('pages.editor.discardTitle'), content: people.length > 0 ? t('pages.live.discardOthers') : undefined, okButtonProps: { danger: true }, onOk: () => finish('discard') })}>
               {t('pages.editor.discard')}
             </Button>
             <Button onClick={() => void finish('draft')}>{t('pages.editor.saveDraft')}</Button>
@@ -487,12 +486,12 @@ export default function PageEditor({ site, page, onExit }: { site: Site; page: P
                     value={title}
                     maxLength={255}
                     aria-label={t('pages.editor.title')}
-                    onChange={(e) => (setTitle(e.target.value.replace(/\n/g, '')), setDirty(true))}
+                    onChange={(e) => setTitle(e.target.value.replace(/\n/g, ''))}
                   />
                 }
               />
             ) : (
-              <Input value={title} maxLength={255} onChange={(e) => (setTitle(e.target.value), setDirty(true))} aria-label={t('pages.editor.title')} addonBefore={t('pages.editor.title')} />
+              <Input value={title} maxLength={255} onChange={(e) => setTitle(e.target.value)} aria-label={t('pages.editor.title')} addonBefore={t('pages.editor.title')} />
             )}
           </div>
           <SectionInsert onAdd={(l) => addSection(0, l)} />
@@ -502,16 +501,18 @@ export default function PageEditor({ site, page, onExit }: { site: Site; page: P
                 className={`bs-section bs-editable ${section.background?.kind && section.background.kind !== 'none' ? `bs-bg-${section.background.kind}` : ''} ${selection?.kind === 'section' && selection.id === section.id ? 'bs-selected' : ''}`}
                 role="group"
                 aria-label={t('pages.editor.section', { n: si + 1 })}
+                style={otherMark(section.id)?.style}
               >
+                {otherMark(section.id)?.label}
                 <div className="bs-section-toolbar">
                   <Button size="small" icon={<SettingOutlined />} onClick={() => setSelection({ kind: 'section', id: section.id })} aria-label={t('pages.editor.sectionSettings')} />
-                  <Select<SectionLayout> size="small" value={section.layout} style={{ width: 150 }} onChange={(l) => setSections(sections.map((s) => (s.id === section.id ? relayout(s, l) : s)))}
+                  <Select<SectionLayout> size="small" value={section.layout} style={{ width: 150 }} onChange={(l) => doc && live.relayoutSection(doc, section.id, l)}
                     options={LAYOUTS.map((l) => ({ value: l, label: t(`pages.layouts.${l}`) }))} aria-label={t('pages.editor.layout')} />
                   <Button size="small" icon={<ArrowUpOutlined />} disabled={si === 0} onClick={() => moveSection(si, -1)} aria-label={t('sites.nav.moveUp')} />
                   <Button size="small" icon={<ArrowDownOutlined />} disabled={si === sections.length - 1} onClick={() => moveSection(si, 1)} aria-label={t('sites.nav.moveDown')} />
                   <Button size="small" icon={<CopyOutlined />} aria-label={t('pages.editor.duplicate')}
-                    onClick={() => { const copy = clone(section); copy.id = newId(); copy.vertical = false; copy.columns.forEach((c) => c.webParts.forEach((w) => (w.id = newId()))); const next = [...sections]; next.splice(si + 1, 0, copy); setSections(next) }} />
-                  <Button size="small" danger icon={<DeleteOutlined />} onClick={() => setSections(sections.filter((s) => s.id !== section.id))} aria-label={t('common.delete')} />
+                    onClick={() => doc && live.duplicateSection(doc, section.id, newId)} />
+                  <Button size="small" danger icon={<DeleteOutlined />} onClick={() => doc && live.removeSection(doc, section.id)} aria-label={t('common.delete')} />
                   {section.vertical && <Tag color="blue">{t('pages.editor.vertical')}</Tag>}
                   {section.audiences && section.audiences.length > 0 && <Tag>{t('pages.editor.audienced')}</Tag>}
                 </div>
@@ -534,7 +535,9 @@ export default function PageEditor({ site, page, onExit }: { site: Site; page: P
                               aria-label={def ? t(def.label) : wp.type}
                               onFocus={() => !quietFocus.current && setSelection({ kind: 'webPart', id: wp.id })}
                               onClick={(e) => (e.stopPropagation(), setSelection({ kind: 'webPart', id: wp.id }))}
+                              style={otherMark(wp.id)?.style}
                             >
+                              {otherMark(wp.id)?.label}
                               {selected && (
                                 <div className="bs-webpart-toolbar">
                                   <Button
@@ -559,7 +562,8 @@ export default function PageEditor({ site, page, onExit }: { site: Site; page: P
                                 </div>
                               )}
                               {def?.inline ? (
-                                <RichTextEditor html={String(wp.props.html ?? '')} label={t(def.label)} onChange={(html) => updateWebPart(wp.id, { props: { ...wp.props, html } }, false)} />
+                                <RichTextEditor html={String(wp.props.html ?? '')} label={t(def.label)}
+                                  live={(() => { const fragment = bodyOf(session.doc, wp.id); return fragment ? { fragment, awareness: session.awareness, user: session.me } : undefined })()} />
                               ) : (
                                 <WebPartView wp={wp} />
                               )}
@@ -631,12 +635,12 @@ export default function PageEditor({ site, page, onExit }: { site: Site; page: P
           {selection?.kind === 'title' && (
             <Space direction="vertical" style={{ width: '100%' }}>
               <Checkbox checked={!!ta && !ta.hidden}
-                onChange={(e) => change({ ...content, titleArea: e.target.checked ? { ...(ta ?? { style: 'plain' }), hidden: false } : { ...(ta ?? { style: 'plain' }), hidden: true } })}>
+                onChange={(e) => setTitleArea(e.target.checked ? { ...(ta ?? { style: 'plain' }), hidden: false } : { ...(ta ?? { style: 'plain' }), hidden: true })}>
                 {t('pages.editor.showTitleArea')}
               </Checkbox>
               {ta && (
                 <>
-                  <Select value={ta.style} style={{ width: '100%' }} onChange={(style) => change({ ...content, titleArea: { ...ta, style } })}
+                  <Select value={ta.style} style={{ width: '100%' }} onChange={(style) => setTitleArea({ ...ta, style })}
                     options={(['image', 'plain', 'colorBlock', 'overlap'] as const).map((s) => ({ value: s, label: t(`pages.titleStyles.${s}`) }))} aria-label={t('pages.editor.titleStyle')} />
                   <PropertyPane
                     fields={[
@@ -651,7 +655,7 @@ export default function PageEditor({ site, page, onExit }: { site: Site; page: P
                       { key: 'topicHeader', label: 'pages.editor.topic', kind: 'text', max: 40 },
                     ]}
                     props={ta as unknown as Record<string, unknown>}
-                    onChange={(p) => change({ ...content, titleArea: p as unknown as typeof ta })}
+                    onChange={(p) => setTitleArea(p as unknown as typeof ta)}
                   />
                 </>
               )}

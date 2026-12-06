@@ -341,6 +341,15 @@
     "views": "{{count}} views",
     "commentsCount": "{{count}} comments",
     "lockedBy": "{{name}} is editing",
+    "live": {
+      "joining": "Opening the page for editing…",
+      "failed": "The page cannot be opened for editing",
+      "with": "Editing with",
+      "together": "Also editing: {{names}}",
+      "restarted": "The page was reloaded: its draft changed outside this editing session.",
+      "restartedBy": "The page was reloaded: someone discarded the changes or restored a version.",
+      "discardOthers": "Other people are editing this page now: their changes are discarded too."
+    },
     "scheduledFor": "Publishes {{date}}",
     "unpublishedChanges": "Unpublished changes",
     "draftBanner": "You are seeing a draft: readers do not see this page yet.",
@@ -599,7 +608,6 @@
       },
       "leaveTitle": "Save your changes?",
       "leaveHint": "Your last changes are not saved as a draft yet.",
-      "locked": "Someone else is editing this page",
       "title": "Page title",
       "addSection": "Add a section",
       "addWebPart": "Add a web part",

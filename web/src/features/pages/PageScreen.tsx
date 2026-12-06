@@ -378,7 +378,7 @@ export default function PageScreen({ site, pageId }: { site: Site; pageId: strin
       <div className="bs-page-commands">
         <Space wrap>
           {page.rights.edit && (
-            <Button type="primary" icon={<EditOutlined />} onClick={() => setEditing(true)} disabled={!!page.lock && !page.lock.mine}>
+            <Button type="primary" icon={<EditOutlined />} onClick={() => setEditing(true)}>
               {t('pages.commands.edit')}
             </Button>
           )}

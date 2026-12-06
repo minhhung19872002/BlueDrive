@@ -15,43 +15,48 @@ import {
   UnorderedListOutlined,
 } from '@ant-design/icons'
 import { EditorContent, useEditor } from '@tiptap/react'
-import StarterKit from '@tiptap/starter-kit'
-import TextAlign from '@tiptap/extension-text-align'
-import { TableKit } from '@tiptap/extension-table'
-import { Color, TextStyle } from '@tiptap/extension-text-style'
-import Highlight from '@tiptap/extension-highlight'
+import Collaboration from '@tiptap/extension-collaboration'
+import CollaborationCaret from '@tiptap/extension-collaboration-caret'
+import type * as Y from 'yjs'
+import type { Awareness } from 'y-protocols/awareness'
 import { useTranslation } from 'react-i18next'
+import { textExtensions } from './richText'
 
 /** Theme colour tokens offered for text (spec 6.3: "màu theo chủ đề"); stored as CSS variables, so a theme change recolours the page. */
 const THEME_COLORS = ['var(--site-primary)', 'var(--site-accent)', 'var(--site-text)', 'var(--site-link)']
 
 interface Props {
-  html: string
-  onChange: (html: string) => void
+  html?: string
+  onChange?: (html: string) => void
   label: string
+  /** Live editing session (Phase 11): the text is the shared document's, merged as people type; others' cursors are shown. */
+  live?: { fragment: Y.XmlFragment; awareness: Awareness; user: { name: string; color: string } }
 }
 
 /** Rich text of the Text web part (TipTap, MIT): headings, lists, quote, links, alignment, tables, theme colours. The server filters the HTML again. */
-export default function RichTextEditor({ html, onChange, label }: Props) {
+export default function RichTextEditor({ html = '', onChange, label, live }: Props) {
   const { t } = useTranslation()
-  const editor = useEditor({
-    extensions: [
-      StarterKit.configure({ heading: { levels: [1, 2, 3, 4] }, link: { openOnClick: false, autolink: true, defaultProtocol: 'https' } }),
-      TextAlign.configure({ types: ['heading', 'paragraph'] }),
-      TableKit.configure({ table: { resizable: false } }),
-      TextStyle,
-      Color,
-      Highlight,
-    ],
-    content: html,
-    editorProps: { attributes: { class: 'bs-rte bs-rte-editing', 'aria-label': label, role: 'textbox', 'aria-multiline': 'true' } },
-    onUpdate: ({ editor: e }) => onChange(e.getHTML()),
-  })
+  const editor = useEditor(
+    {
+      extensions: live
+        ? [
+            ...textExtensions(true),
+            Collaboration.configure({ fragment: live.fragment }),
+            CollaborationCaret.configure({ provider: { awareness: live.awareness }, user: live.user }),
+          ]
+        : textExtensions(),
+      content: live ? undefined : html,
+      editorProps: { attributes: { class: 'bs-rte bs-rte-editing', 'aria-label': label, role: 'textbox', 'aria-multiline': 'true' } },
+      onUpdate: ({ editor: e }) => onChange?.(e.getHTML()),
+    },
+    // A web part moved or a session restarted brings another shared text: a new editor for it.
+    [live?.fragment],
+  )
 
-  // Undo / redo of the page may replace the HTML from outside.
+  // Undo / redo of the page may replace the HTML from outside (without a live session).
   useEffect(() => {
-    if (editor && !editor.isFocused && editor.getHTML() !== html) editor.commands.setContent(html, { emitUpdate: false })
-  }, [editor, html])
+    if (!live && editor && !editor.isFocused && editor.getHTML() !== html) editor.commands.setContent(html, { emitUpdate: false })
+  }, [editor, html, live])
 
   if (!editor) return null
   const btn = (active: boolean, title: string, icon: ReactNode, run: () => void) => (

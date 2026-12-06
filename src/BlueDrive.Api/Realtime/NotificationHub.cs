@@ -12,7 +12,8 @@ namespace BlueDrive.Api.Realtime;
 /// (<see cref="Application.Features.Operations.RealtimeGroups.Of"/>, step B7e).
 /// </summary>
 [Authorize]
-public sealed class NotificationHub(Application.Abstractions.ITenantContext tenant, Application.Abstractions.IResourceAccessChecker? access = null) : Hub
+public sealed class NotificationHub(Application.Abstractions.ITenantContext tenant, Application.Abstractions.IResourceAccessChecker? access = null,
+    Application.Features.Access.IItemPermissionService? engine = null) : Hub
 {
     private string Group(string name) => Application.Features.Operations.RealtimeGroups.Of(RealtimeTenant.Of(Context.User, tenant), name);
 
@@ -41,6 +42,17 @@ public sealed class NotificationHub(Application.Abstractions.ITenantContext tena
     }
 
     public Task LeaveFile(Guid fileId) => Groups.RemoveFromGroupAsync(Context.ConnectionId, Group($"file:{fileId}"));
+
+    /// <summary>Receive the live editing session of a page (Phase 11): only who may edit it (the updates are its working copy).</summary>
+    public async Task JoinPage(Guid pageId)
+    {
+        if (UserId is not { } uid) throw new HubException("Chưa xác thực.");
+        if (engine is not null && !await engine.HasAsync(uid, pageId, Domain.Permissions.AccessRight.AddAndCustomizePages, Context.ConnectionAborted))
+            throw new HubException("Bạn không có quyền sửa trang này.");
+        await Groups.AddToGroupAsync(Context.ConnectionId, Group(Application.Features.Pages.PageLiveSessions.Group(pageId)));
+    }
+
+    public Task LeavePage(Guid pageId) => Groups.RemoveFromGroupAsync(Context.ConnectionId, Group(Application.Features.Pages.PageLiveSessions.Group(pageId)));
 }
 
 /// <summary>The tenant of a hub connection: the tid of its BlueID token, else the request's tenant (built-in sign-in: the default one).</summary>

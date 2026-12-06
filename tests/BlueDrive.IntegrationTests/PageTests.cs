@@ -3,6 +3,7 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using BlueDrive.IntegrationTests.Infrastructure;
 using FluentAssertions;
+using Microsoft.AspNetCore.SignalR.Client;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace BlueDrive.IntegrationTests;
@@ -80,24 +81,91 @@ public class PageTests(ApiFactory factory)
         (await (await visitor.GetAsync($"/api/v1/pages/{id}/versions")).ReadJsonAsync()).EnumerateArray().Select(v => v.GetProperty("version").GetString()).Should().Equal("1.0");
     }
 
+    /// <summary>Phase 11 (Z7 changed on 2026-12-06): several editors work on a page at once through the live session's update log.</summary>
     [Fact]
-    public async Task Editing_is_locked_to_one_person_and_the_lock_can_be_lifted()
+    public async Task Editors_edit_a_page_together_through_the_live_session()
     {
-        var (owner, member, _, _, _, site) = await SiteAsync(factory);
+        var (owner, member, _, visitor, _, site) = await SiteAsync(factory);
         var siteId = site.GetProperty("id").GetGuid();
-        var id = (await (await owner.PostAsJsonAsync($"/api/v1/sites/{siteId}/pages", new { title = "Khoá", layout = "article" })).ReadJsonAsync()).GetProperty("id").GetGuid();
-        // Two editors open the page at the same time: one gets the lock.
-        var attempts = await Task.WhenAll(owner.PostAsync($"/api/v1/pages/{id}/checkout", null), member.PostAsync($"/api/v1/pages/{id}/checkout", null));
-        attempts.Count(r => r.IsSuccessStatusCode).Should().Be(1);
-        attempts.Count(r => r.StatusCode == HttpStatusCode.Conflict).Should().Be(1);
-        var (holder, other) = attempts[0].IsSuccessStatusCode ? (owner, member) : (member, owner);
-        (await other.PutAsJsonAsync($"/api/v1/pages/{id}/content", new { content = Content("<p>x</p>") })).StatusCode.Should().Be(HttpStatusCode.Conflict);
-        (await (await other.GetAsync($"/api/v1/pages/{id}")).ReadJsonAsync()).GetProperty("lock").GetProperty("mine").GetBoolean().Should().BeFalse();
-        // The site owner (design rights) lifts the lock; a member does not lift the owner's.
-        if (holder == owner) (await member.DeleteAsync($"/api/v1/pages/{id}/checkout?force=true")).StatusCode.Should().Be(HttpStatusCode.Forbidden);
-        else (await owner.DeleteAsync($"/api/v1/pages/{id}/checkout?force=true")).StatusCode.Should().Be(HttpStatusCode.NoContent);
-        if (holder == owner) (await owner.DeleteAsync($"/api/v1/pages/{id}/checkout")).StatusCode.Should().Be(HttpStatusCode.NoContent);
-        (await member.PostAsync($"/api/v1/pages/{id}/checkout", null)).IsSuccessStatusCode.Should().BeTrue();
+        var id = (await (await owner.PostAsJsonAsync($"/api/v1/sites/{siteId}/pages", new { title = "Soạn chung", layout = "article" })).ReadJsonAsync()).GetProperty("id").GetGuid();
+        // Both open the editor at the same time: no one is turned away.
+        var opened = await Task.WhenAll(owner.PostAsync($"/api/v1/pages/{id}/checkout", null), member.PostAsync($"/api/v1/pages/{id}/checkout", null));
+        opened.Should().OnlyContain(r => r.IsSuccessStatusCode);
+        var joins = await Task.WhenAll(owner.PostAsync($"/api/v1/pages/{id}/live", null), member.PostAsync($"/api/v1/pages/{id}/live", null));
+        var state = await joins[0].ReadJsonAsync();
+        var epoch = state.GetProperty("epoch").GetInt32();
+        state.GetProperty("updates").GetArrayLength().Should().Be(0, "a new session: the first editors build the shared document from the working copy");
+        state.GetProperty("title").GetString().Should().Be("Soạn chung");
+        // A reader cannot join, push or follow the session (a draft: its existence is not even shown).
+        (await visitor.PostAsync($"/api/v1/pages/{id}/live", null)).StatusCode.Should().Be(HttpStatusCode.NotFound);
+        (await visitor.PostAsJsonAsync($"/api/v1/pages/{id}/live/updates", new { epoch, data = "AQ==" })).StatusCode.Should().Be(HttpStatusCode.NotFound);
+        await using var readerHub = await ConnectHubAsync(visitor);
+        var refused = async () => await readerHub.InvokeAsync("JoinPage", id);
+        await refused.Should().ThrowAsync<Microsoft.AspNetCore.SignalR.HubException>();
+
+        // The member follows the page; the owner's change reaches them with its number, and their own comes back to the owner.
+        await using var memberHub = await ConnectHubAsync(member);
+        var received = new System.Collections.Concurrent.ConcurrentQueue<JsonElement>();
+        memberHub.On<JsonElement>("pageUpdate", e => received.Enqueue(e));
+        await memberHub.InvokeAsync("JoinPage", id);
+        var small = Convert.ToBase64String([1, 2, 3]);
+        var pushes = await Task.WhenAll(
+            owner.PostAsJsonAsync($"/api/v1/pages/{id}/live/updates", new { epoch, data = small, origin = "tab-owner" }),
+            member.PostAsJsonAsync($"/api/v1/pages/{id}/live/updates", new { epoch, data = Convert.ToBase64String([4, 5]), origin = "tab-member" }));
+        var seqs = new List<int>();
+        foreach (var r in pushes) seqs.Add((await r.ReadJsonAsync()).GetProperty("seq").GetInt32());
+        seqs.Order().Should().Equal(1, 2);
+        await WaitUntilAsync(() => received.Count >= 2);
+        received.Should().Contain(e => e.GetProperty("origin").GetString() == "tab-owner" && e.GetProperty("data").GetString() == small);
+        // A large change travels by number only; the editor fetches it.
+        var big = new byte[20_000];
+        Random.Shared.NextBytes(big);
+        var bigSeq = (await (await owner.PostAsJsonAsync($"/api/v1/pages/{id}/live/updates", new { epoch, data = Convert.ToBase64String(big) })).ReadJsonAsync()).GetProperty("seq").GetInt32();
+        await WaitUntilAsync(() => received.Any(e => e.GetProperty("seq").GetInt32() == bigSeq));
+        received.Single(e => e.GetProperty("seq").GetInt32() == bigSeq).GetProperty("data").ValueKind.Should().Be(JsonValueKind.Null);
+        var pulled = await (await member.GetAsync($"/api/v1/pages/{id}/live/updates?epoch={epoch}&after=2")).ReadJsonAsync();
+        Convert.FromBase64String(pulled.EnumerateArray().Single().GetProperty("data").GetString()!).Should().Equal(big);
+
+        // A late editor catches up with the whole log; compacting keeps the numbers.
+        var late = await (await member.PostAsync($"/api/v1/pages/{id}/live", null)).ReadJsonAsync();
+        late.GetProperty("updates").EnumerateArray().Select(u => u.GetProperty("seq").GetInt32()).Should().Equal(1, 2, 3);
+        (await owner.PostAsJsonAsync($"/api/v1/pages/{id}/live/compact", new { epoch, upTo = 2, data = Convert.ToBase64String([9]) })).StatusCode.Should().Be(HttpStatusCode.NoContent);
+        late = await (await member.PostAsync($"/api/v1/pages/{id}/live", null)).ReadJsonAsync();
+        late.GetProperty("updates").EnumerateArray().Select(u => u.GetProperty("seq").GetInt32()).Should().Equal(2, 3);
+
+        // Either editor auto-saves the merged content; discarding starts a new generation and the old one is refused.
+        (await member.PutAsJsonAsync($"/api/v1/pages/{id}/content", new { content = Content("<p>Cùng soạn</p>"), liveEpoch = epoch, liveSeq = 3 })).IsSuccessStatusCode.Should().BeTrue();
+        (await owner.PutAsJsonAsync($"/api/v1/pages/{id}/content", new { content = Content("<p>Cùng soạn thêm</p>"), liveEpoch = epoch, liveSeq = 3 })).IsSuccessStatusCode.Should().BeTrue();
+        var resets = new System.Collections.Concurrent.ConcurrentQueue<JsonElement>();
+        memberHub.On<JsonElement>("pageReset", e => resets.Enqueue(e));
+        (await owner.PostAsync($"/api/v1/pages/{id}/discard", null)).StatusCode.Should().Be(HttpStatusCode.NoContent);
+        await WaitUntilAsync(() => !resets.IsEmpty);
+        resets.Single().GetProperty("epoch").GetInt32().Should().Be(epoch + 1);
+        (await member.PostAsJsonAsync($"/api/v1/pages/{id}/live/updates", new { epoch, data = small })).StatusCode.Should().Be(HttpStatusCode.Conflict);
+        var again = await (await member.PostAsync($"/api/v1/pages/{id}/live", null)).ReadJsonAsync();
+        again.GetProperty("epoch").GetInt32().Should().Be(epoch + 1);
+        again.GetProperty("updates").GetArrayLength().Should().Be(0);
+        again.GetProperty("content").ToString().Should().NotContain("Cùng soạn");
+    }
+
+    private async Task<Microsoft.AspNetCore.SignalR.Client.HubConnection> ConnectHubAsync(HttpClient who)
+    {
+        var token = who.DefaultRequestHeaders.Authorization!.Parameter;
+        var hub = new Microsoft.AspNetCore.SignalR.Client.HubConnectionBuilder()
+            .WithUrl(new Uri(factory.Server.BaseAddress, "/hubs/notifications"), o =>
+            {
+                o.HttpMessageHandlerFactory = _ => factory.Server.CreateHandler();
+                o.AccessTokenProvider = () => Task.FromResult(token);
+                o.Transports = Microsoft.AspNetCore.Http.Connections.HttpTransportType.LongPolling;
+            }).Build();
+        await hub.StartAsync();
+        return hub;
+    }
+
+    private static async Task WaitUntilAsync(Func<bool> done)
+    {
+        for (var i = 0; i < 100 && !done(); i++) await Task.Delay(100);
+        done().Should().BeTrue();
     }
 
     [Fact]
