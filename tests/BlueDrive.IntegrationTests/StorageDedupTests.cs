@@ -101,33 +101,37 @@ public class StorageDedupTests(ApiFactory factory)
         cross.Should().NotBeEmpty();
     }
 
+    // Blobs of a tenant of its own, saved directly: no file version is left pointing at a deleted blob (the data export reads every file).
     [Fact]
     public async Task Deleting_releases_chunks_and_the_collector_removes_only_unused_ones()
     {
-        var (c, _, _) = await factory.CreateUserClientAsync("bien_tap");
-        var ws = await StorageTests.PersonalWorkspaceAsync(c);
         var data = Random(900_000, 3);
-        var a = await UploadAsync(c, ws, "a.txt", data);
-        var b = await UploadAsync(c, ws, "b.txt", data);
-        var chunks = await ChunksOfAsync(a.Key);
-        var tenant = await TenantOfAsync(a.Key);
+        var tenant = Guid.CreateVersion7();
+        using var scope = factory.Services.CreateScope();
+        await scope.ServiceProvider.GetRequiredService<ITenantStore>().EnsureAsync(tenant, null, default);
+        var dedup = scope.ServiceProvider.GetRequiredService<DedupStore>();
+        var prefix = $"t/{tenant:N}/";
+        var a = await dedup.SaveAsync(new MemoryStream(data), tenant, prefix, "files", default);
+        var b = await dedup.SaveAsync(new MemoryStream(data), tenant, prefix, "files", default);
+        var chunks = await ChunksOfAsync(a.StorageKey);
 
-        using (var scope = factory.Services.CreateScope())
+        (await dedup.DeleteAsync(a.StorageKey, default)).Should().BeTrue();
+        (await dedup.DeleteAsync(a.StorageKey, default)).Should().BeFalse("a blob releases its chunks once");
+        File.Exists(PathOf(a.StorageKey)).Should().BeFalse();
+        (await ChunksOfAsync(b.StorageKey)).Should().OnlyContain(x => x.Refs == 1);
+        await dedup.CollectAsync(tenant, default, TimeSpan.Zero);
+        chunks.Should().OnlyContain(x => File.Exists(PathOf(x.ObjectKey)), "the other blob still uses them");
+        await using (var read = await dedup.OpenReadAsync(b.StorageKey, b.WrappedKey!, default))
+        using (var ms = new MemoryStream())
         {
-            var dedup = scope.ServiceProvider.GetRequiredService<DedupStore>();
-            (await dedup.DeleteAsync(a.Key, default)).Should().BeTrue();
-            (await dedup.DeleteAsync(a.Key, default)).Should().BeFalse("a blob releases its chunks once");
-            File.Exists(PathOf(a.Key)).Should().BeFalse();
-            (await ChunksOfAsync(b.Key)).Should().OnlyContain(x => x.Refs == 1);
-            await dedup.CollectAsync(tenant, default, TimeSpan.Zero);
-            chunks.Should().OnlyContain(x => File.Exists(PathOf(x.ObjectKey)), "the other file still uses them");
-            (await DownloadAsync(c, b.FileId)).Should().Equal(data);
-
-            (await dedup.DeleteAsync(b.Key, default)).Should().BeTrue();
-            (await dedup.CollectAsync(tenant, default, TimeSpan.FromHours(1))).Should().Be(0, "unused chunks stay for the grace period");
-            (await dedup.CollectAsync(tenant, default, TimeSpan.Zero)).Should().Be(chunks.Select(x => x.Id).Distinct().Count());
-            chunks.Should().OnlyContain(x => !File.Exists(PathOf(x.ObjectKey)));
+            await read.CopyToAsync(ms);
+            ms.ToArray().Should().Equal(data);
         }
+
+        (await dedup.DeleteAsync(b.StorageKey, default)).Should().BeTrue();
+        (await dedup.CollectAsync(tenant, default, TimeSpan.FromHours(1))).Should().Be(0, "unused chunks stay for the grace period");
+        (await dedup.CollectAsync(tenant, default, TimeSpan.Zero)).Should().Be(chunks.Select(x => x.Id).Distinct().Count());
+        chunks.Should().OnlyContain(x => !File.Exists(PathOf(x.ObjectKey)));
     }
 
     [Fact]
