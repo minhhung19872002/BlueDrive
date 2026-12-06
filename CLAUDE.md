@@ -20,7 +20,7 @@ HSMT `docs/hsmt/yeu-cau-ky-thuat.txt` và `docs/traceability.md` giờ là **tà
 - MediatR **12.5.0** (bản Apache-2.0 cuối — không nâng lên 13+ vì license thương mại). FluentValidation 12. FluentAssertions **7.2.0** (8+ là thương mại).
 - Ảnh: **SkiaSharp** (MIT) thay ImageSharp (ImageSharp ≥3.2 yêu cầu license key khi build Release; 3.1.x có CVE).
 - Hangfire (PostgreSQL storage, schema `hangfire`): API chỉ enqueue, Worker chạy server.
-- Web: React 18 + Vite + TS + AntD 6 (viVN) + TanStack Query + Zustand + react-i18next (`web/src/locales/vi.json`).
+- Web: React 19 + react-router 7 + Vite + TS + AntD 6 (viVN) + TanStack Query + Zustand + react-i18next (`web/src/locales/vi.json`).
 - Mobile: Expo (React Native) trong `mobile/`.
 
 ## Quy ước
