@@ -5,7 +5,7 @@
         x:Class="BlueDrive.Desktop.Views.FlyoutWindow"
         x:DataType="vm:FlyoutViewModel"
         Title="BlueDrive" Width="380" Height="560" CanResize="False" ShowInTaskbar="False" Topmost="True"
-        SystemDecorations="BorderOnly" ExtendClientAreaToDecorationsHint="True" WindowStartupLocation="Manual">
+        WindowDecorations="BorderOnly" ExtendClientAreaToDecorationsHint="True" WindowStartupLocation="Manual">
   <DockPanel>
     <!-- Header: account + quota -->
     <Border DockPanel.Dock="Top" Background="{StaticResource BrandBrush}" Padding="16,14">

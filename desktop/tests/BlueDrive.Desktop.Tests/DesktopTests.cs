@@ -165,7 +165,7 @@ public sealed class DesktopTests : IDisposable
         await using var host = new AppHost(_home);
         var folder = Path.Combine(_home, "BlueDrive");
         Directory.CreateDirectory(Path.Combine(folder, "Tài liệu của tôi"));
-        await File.WriteAllTextAsync(Path.Combine(folder, "Tài liệu của tôi", "báo cáo.txt"), "nội dung");
+        await File.WriteAllTextAsync(Path.Combine(folder, "Tài liệu của tôi", "báo cáo.txt"), "nội dung", TestContext.Current.CancellationToken);
         File.SetAttributes(Path.Combine(folder, "Tài liệu của tôi", "báo cáo.txt"), FileAttributes.ReadOnly); // view-only file
         var other = Path.Combine(_home, "Khác");
         host.Store.Save(new AccountConfig(Guid.NewGuid(), "http://127.0.0.1:9/", other, "b", "B", Guid.NewGuid()));
@@ -178,7 +178,7 @@ public sealed class DesktopTests : IDisposable
         host.MoveProblem(session, Path.Combine(folder, "con")).Should().Contain("bên trong");
         host.MoveProblem(session, Path.Combine(other, "BlueDrive")).Should().Contain("tài khoản BlueDrive khác");
         Directory.CreateDirectory(Path.Combine(_home, "Đầy"));
-        await File.WriteAllTextAsync(Path.Combine(_home, "Đầy", "x.txt"), "x");
+        await File.WriteAllTextAsync(Path.Combine(_home, "Đầy", "x.txt"), "x", TestContext.Current.CancellationToken);
         host.MoveProblem(session, Path.Combine(_home, "Đầy")).Should().Contain("trống");
 
         var target = Path.Combine(_home, "Tài liệu", "BlueDrive");
@@ -186,7 +186,7 @@ public sealed class DesktopTests : IDisposable
         var moved = await host.MoveSyncFolderAsync(session, target);
         moved.Config.SyncFolder.Should().Be(Path.GetFullPath(target));
         host.Store.Load().Single(a => a.Id == cfg.Id).SyncFolder.Should().Be(Path.GetFullPath(target), "remembered for the next start");
-        (await File.ReadAllTextAsync(Path.Combine(target, "Tài liệu của tôi", "báo cáo.txt"))).Should().Be("nội dung");
+        (await File.ReadAllTextAsync(Path.Combine(target, "Tài liệu của tôi", "báo cáo.txt"), TestContext.Current.CancellationToken)).Should().Be("nội dung");
         File.GetAttributes(Path.Combine(target, "Tài liệu của tôi", "báo cáo.txt")).HasFlag(FileAttributes.ReadOnly).Should().BeTrue();
         Directory.Exists(folder).Should().BeFalse();
         host.Sessions.Should().ContainSingle(s => s.Config.Id == cfg.Id);

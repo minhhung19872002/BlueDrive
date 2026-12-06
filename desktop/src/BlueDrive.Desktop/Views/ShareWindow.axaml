@@ -15,7 +15,7 @@
       <TabItem Header="Mời người">
         <DockPanel Margin="0,8,0,0">
           <StackPanel DockPanel.Dock="Top" Spacing="8">
-            <TextBox Text="{Binding Query}" Watermark="Tìm người (tên, tên đăng nhập) hoặc nhóm…" />
+            <TextBox Text="{Binding Query}" PlaceholderText="Tìm người (tên, tên đăng nhập) hoặc nhóm…" />
             <ComboBox ItemsSource="{Binding Results}" SelectedItem="{Binding Selected}" HorizontalAlignment="Stretch" PlaceholderText="Kết quả tìm kiếm">
               <ComboBox.ItemTemplate>
                 <DataTemplate x:DataType="vm:PrincipalChoice"><TextBlock Text="{Binding Label}" /></DataTemplate>
@@ -25,7 +25,7 @@
               <ComboBox ItemsSource="{Binding LevelLabels}" SelectedIndex="{Binding LevelIndex}" HorizontalAlignment="Stretch" />
               <Button Grid.Column="1" Content="Chia sẻ" Command="{Binding InviteCommand}" Classes="accent" Margin="8,0,0,0" />
             </Grid>
-            <TextBox Text="{Binding Note}" Watermark="Lời nhắn (không bắt buộc)" />
+            <TextBox Text="{Binding Note}" PlaceholderText="Lời nhắn (không bắt buộc)" />
             <TextBlock Text="Đang được chia sẻ với" Classes="h2" Margin="0,8,0,0" />
           </StackPanel>
           <ScrollViewer>
@@ -52,7 +52,7 @@
           <CheckBox IsChecked="{Binding RequireLogin}" Content="Hạn chế: chỉ người đã đăng nhập và có quyền mới mở được" />
           <StackPanel Orientation="Horizontal" Spacing="8">
             <TextBlock Text="Hết hạn:" VerticalAlignment="Center" />
-            <CalendarDatePicker SelectedDate="{Binding Expires}" Watermark="Không hết hạn" />
+            <CalendarDatePicker SelectedDate="{Binding Expires}" PlaceholderText="Không hết hạn" />
           </StackPanel>
           <Button Content="Tạo liên kết và sao chép" Command="{Binding CreateLinkCommand}" Classes="accent" />
           <TextBox Text="{Binding LinkUrl}" IsReadOnly="True" IsVisible="{Binding LinkUrl, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />

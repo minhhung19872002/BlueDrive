@@ -108,7 +108,7 @@ public sealed class PackagingTests : IDisposable
     public async Task Onlyoffice_installs_for_real_with_the_bluedrive_provider()
     {
         if (Environment.GetEnvironmentVariable("BLUEDRIVE_TEST_ONLYOFFICE_SERVER") is not { Length: > 0 } server) return;
-        var exe = await OnlyOfficeSetup.InstallAsync(server, new Progress<string>(Console.WriteLine));
+        var exe = await OnlyOfficeSetup.InstallAsync(server, new Progress<string>(Console.WriteLine), ct: TestContext.Current.CancellationToken);
         File.Exists(exe).Should().BeTrue();
         OnlyOfficeSetup.IsOutdated(exe).Should().BeFalse();
         OnlyOfficeService.State(exe, server).Should().Be(ProviderState.Ready);

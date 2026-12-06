@@ -21,7 +21,7 @@
       <StackPanel Spacing="10" IsVisible="{Binding Step, Converter={x:Static vm:StepIs.Instance}, ConverterParameter=0}">
         <TextBlock TextWrapping="Wrap" Text="BlueDrive đưa tư liệu trên hệ thống lưu trữ xuống thư mục trên máy tính: làm việc như tệp thường, thay đổi tự đồng bộ hai chiều." />
         <TextBlock Text="Địa chỉ máy chủ BlueDrive" Margin="0,8,0,0" />
-        <TextBox Text="{Binding Server}" Watermark="https://bluedrive.bluestar.com.vn" IsReadOnly="{Binding ServerLocked}" />
+        <TextBox Text="{Binding Server}" PlaceholderText="https://bluedrive.bluestar.com.vn" IsReadOnly="{Binding ServerLocked}" />
         <TextBlock Classes="muted" TextWrapping="Wrap" Text="Địa chỉ do đơn vị cung cấp, giống địa chỉ bạn dùng để mở BlueDrive trên trình duyệt." />
       </StackPanel>
       <!-- 1: sign in -->

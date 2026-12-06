@@ -1,4 +1,5 @@
 using Avalonia.Controls;
+using Avalonia.Input.Platform;
 using BlueDrive.Desktop.ViewModels;
 
 namespace BlueDrive.Desktop.Views;

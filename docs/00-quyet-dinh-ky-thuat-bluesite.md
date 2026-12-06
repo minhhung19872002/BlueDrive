@@ -1052,7 +1052,7 @@ BenchmarkDotNet, `setup-dotnet` v6, coverlet 10, react-i18next 18 + i18next 27).
 | AntD 6 (+ icons 6) | **Đã nâng** — xem mục 59 | — |
 | TypeScript 7 (mobile) | `typescript-eslint` lỗi `Cannot read properties of undefined (reading 'Intrinsic')` | Chờ `typescript-eslint` hỗ trợ TS 7 |
 | .NET 11 (image Docker, gói Microsoft 11 của desktop) | Đỏ CI | Nâng cả SDK/`global.json`, EF Core/Npgsql, MediatR giữ 12.5 (giấy phép) — một đợt riêng |
-| Avalonia 12 | Đỏ CI | Chuyển đổi giao diện desktop theo hướng dẫn Avalonia 12 |
+| Avalonia 12 | **Đã nâng** 12.1.6 (cả Themes.Fluent, Fonts.Inter, Headless.XUnit): `IClipboard.SetTextAsync` thành phương thức mở rộng (`using Avalonia.Input.Platform`), `Watermark`→`PlaceholderText`, `SystemDecorations`→`WindowDecorations`; Headless.XUnit 12 dùng xUnit v3 → `BlueDrive.Desktop.Tests` chuyển `xunit.v3` (`OutputType` Exe) | — |
 
 ## 59. AntD 6 (2026-12-06, nhánh `deps/antd-6`)
 

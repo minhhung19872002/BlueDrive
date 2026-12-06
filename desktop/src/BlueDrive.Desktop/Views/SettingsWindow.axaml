@@ -102,7 +102,7 @@
           <TextBlock Classes="muted" FontSize="12" Text="Do đơn vị quản lý (chính sách)." IsVisible="{Binding LanSyncLocked}" />
           <TextBlock Text="Proxy" Classes="h2" Margin="0,8,0,0" />
           <ComboBox ItemsSource="{Binding ProxyLabels}" SelectedIndex="{Binding ProxyIndex}" MinWidth="260" />
-          <TextBox Text="{Binding ProxyAddress}" Watermark="http://proxy.donvi.gov.vn:8080" IsVisible="{Binding ManualProxy}" />
+          <TextBox Text="{Binding ProxyAddress}" PlaceholderText="http://proxy.donvi.gov.vn:8080" IsVisible="{Binding ManualProxy}" />
           <TextBlock Text="Tiết kiệm" Classes="h2" Margin="0,8,0,0" />
           <CheckBox IsChecked="{Binding PauseOnMetered}" Content="Tạm dừng đồng bộ khi dùng mạng tính phí (điểm phát di động, gói dữ liệu)" />
           <CheckBox IsChecked="{Binding PauseOnLowBattery}" Content="Tạm dừng đồng bộ khi máy chạy pin dưới 20%" />
@@ -161,8 +161,8 @@
           <Button Content="Xuất gói chẩn đoán…" Command="{Binding ExportDiagnosticsCommand}" HorizontalAlignment="Left" />
           <TextBlock Classes="muted" TextWrapping="Wrap" Text="Gói chẩn đoán gồm nhật ký và thông tin hệ thống để gửi bộ phận hỗ trợ; không chứa mật khẩu, mã đăng nhập hay nội dung tệp." />
           <TextBlock Text="Gửi yêu cầu hỗ trợ" Classes="h2" Margin="0,12,0,0" />
-          <TextBox Text="{Binding SupportTitle}" Watermark="Tiêu đề (ví dụ: Không đồng bộ được thư mục Báo cáo)" MaxLength="200" />
-          <TextBox Text="{Binding SupportContent}" Watermark="Mô tả vấn đề" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="80" MaxLength="4000" />
+          <TextBox Text="{Binding SupportTitle}" PlaceholderText="Tiêu đề (ví dụ: Không đồng bộ được thư mục Báo cáo)" MaxLength="200" />
+          <TextBox Text="{Binding SupportContent}" PlaceholderText="Mô tả vấn đề" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="80" MaxLength="4000" />
           <CheckBox IsChecked="{Binding SupportUrgent}" Content="Khẩn cấp" />
           <StackPanel Orientation="Horizontal" Spacing="8">
             <Button Content="Gửi yêu cầu" Command="{Binding SendSupportCommand}" Classes="accent" />
