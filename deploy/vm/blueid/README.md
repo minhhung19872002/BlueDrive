@@ -16,7 +16,8 @@ issuer, BlueDrive đăng ký đủ 3 client (`bluedrive`, `bluedrive-desktop`, `
 ## Điều kiện
 
 - Bản ghi DNS A `<host BlueID>` (đề xuất `id.bluestar.com.vn`) → 14.225.83.93 — **chủ sản phẩm tạo**. Chưa có thì dùng tạm
-  `id.14-225-83-93.sslip.io` (sslip.io trả đúng IP ghi trong tên; Let's Encrypt cấp chứng chỉ được) — máy thử nghiệm đang chạy như vậy từ 2026-12-06.
+  `id.14-225-83-93.sslip.io` (sslip.io trả đúng IP ghi trong tên; Let's Encrypt cấp chứng chỉ được) — máy thử nghiệm chạy như vậy sáng 2026-12-06,
+  từ chiều cùng ngày chạy ở `id.bluestar.com.vn`.
 - Máy dev SSH được vào VM (`hung`).
 - Image `blueid/server:<commit>` build **ngoài VM** (build .NET trên VM từng làm treo máy 2026-11-11):
   `git clone --depth 1 https://github.com/minhhung19872002/BlueID && docker build -f deploy/docker/blueid.Dockerfile -t blueid/server:<commit> .`
@@ -45,8 +46,11 @@ cd web && E2E_BASE_URL=https://bluedrive.bluestar.com.vn E2E_BLUEID_HOST=<host B
 
 ## Lưu ý
 
-- Đổi tên BlueID (ví dụ từ tên sslip.io sang `id.bluestar.com.vn`): sửa `BID_HOST` trong `~/BlueID/deploy/.env`, chạy lại `setup.sh <tên mới> <tag>`
-  (site Caddy và `BLUEID_*` của BlueDrive theo tên mới), rồi triển khai lại BlueDrive; mọi phiên đăng nhập cũ mất (issuer đổi).
+- Đổi tên BlueID **phải dựng lại cả hai CSDL**: tài nguyên danh bạ của BlueID có định danh `<issuer>/directory`, issuer mới làm BlueID tạo
+  tài nguyên mới mà các scope `directory.*` vẫn thuộc tài nguyên cũ → web dừng ở `scope_taken`. Cách đã làm (2026-12-06, chỉ có dữ liệu mẫu):
+  sao lưu hai CSDL (`~/backups-b10/`), dừng api/worker/postgres của BlueDrive và xoá `bluedrive_pg_data`, `docker compose … down -v` ở
+  `~/BlueID/deploy`, sửa `BID_HOST`, chạy lại `setup.sh <tên mới> <tag>`, `docker compose up -d --no-build --wait` ở `~/BlueDrive/deploy`,
+  gán lại quản trị (bước 4), đăng nhập một lần (dữ liệu mẫu nạp ngay), e2e chỉ đọc. Mọi phiên đăng nhập cũ mất.
 - Chạy lại `setup.sh` trên một BlueID đã có dữ liệu với `.env` mới sinh lại làm web dừng ở `scope_taken`: giữ `~/BlueID/deploy/.env` (script không ghi đè).
 
 - Máy chưa có máy chủ thư: thư BlueID gửi (mã đăng nhập, đặt lại mật khẩu) thất bại và được thử lại; điền `BID_SMTP_*` (STARTTLS) khi có.
