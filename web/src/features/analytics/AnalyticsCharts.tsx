@@ -1,3 +1,4 @@
+import type { TFunction } from 'i18next'
 import { Card, Col, Empty, List, Row, Statistic, Tooltip, Typography } from 'antd'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
@@ -5,7 +6,7 @@ import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip as ChartTool
 import dayjs from 'dayjs'
 import type { PopularItem, UsageDay, UsageHour, UsageTotals } from '@/api/analytics'
 
-function formatSeconds(s: number | null, t: (k: string, o?: Record<string, unknown>) => string) {
+function formatSeconds(s: number | null, t: TFunction) {
   if (s === null) return '—'
   return s < 60 ? t('analytics.seconds', { count: Math.round(s) }) : t('analytics.minutes', { m: Math.floor(s / 60), s: Math.round(s % 60) })
 }

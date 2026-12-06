@@ -1,3 +1,4 @@
+import type { TFunction } from 'i18next'
 import { useEffect } from 'react'
 import { App, Button, Progress, Tag, Tooltip, Typography } from 'antd'
 import {
@@ -17,7 +18,7 @@ import { useNavigate } from 'react-router-dom'
 import { canRetry, useUploadStore, type UploadTask } from '@/stores/uploads'
 import { formatBytes } from '@/utils/format'
 
-function statusText(task: UploadTask, t: (k: string, o?: Record<string, unknown>) => string): string {
+function statusText(task: UploadTask, t: TFunction): string {
   switch (task.status) {
     case 'queued':
       return t('upload.status.queued')

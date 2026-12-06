@@ -1,3 +1,4 @@
+import type { TFunction } from 'i18next'
 import { Fragment, useState, type ClipboardEvent, type KeyboardEvent, type ReactNode } from 'react'
 import { App, Button, Checkbox, Space, Tag, Tooltip, Typography } from 'antd'
 import { CheckOutlined, LockOutlined, PaperClipOutlined, RollbackOutlined, VerticalAlignBottomOutlined } from '@ant-design/icons'
@@ -36,7 +37,7 @@ function fromText(column: ListColumn, text: string): unknown {
 
 const pasteable = (c: ListColumn) => !['calculated', 'person', 'lookup', 'image', 'term', 'catalog'].includes(c.type)
 
-function ValueCell({ column, item, page, t }: { column: ListColumn | undefined; item: ListItem; page: ItemsPage; t: (k: string, o?: Record<string, unknown>) => string }) {
+function ValueCell({ column, item, page, t }: { column: ListColumn | undefined; item: ListItem; page: ItemsPage; t: TFunction }) {
   const key = column?.key
   const text = column ? displayValue(column, column.key, item, page, t) : ''
   if (!column || !key) return <>{text}</>

@@ -1,3 +1,4 @@
+import type { TFunction } from 'i18next'
 import dayjs from 'dayjs'
 import localizedFormat from 'dayjs/plugin/localizedFormat'
 
@@ -53,7 +54,7 @@ export function rawValue(item: ListItem, key: string): unknown {
 const isDateOnly = (d: dayjs.Dayjs) => d.hour() === 0 && d.minute() === 0
 
 /** A value as text: names of people, titles of lookups, local dates, currencies. */
-export function displayValue(column: ListColumn | undefined, key: string, item: ListItem, page: Pick<ItemsPage, 'people' | 'lookups'> & { terms?: Record<string, string> | null }, t: (k: string, o?: Record<string, unknown>) => string): string {
+export function displayValue(column: ListColumn | undefined, key: string, item: ListItem, page: Pick<ItemsPage, 'people' | 'lookups'> & { terms?: Record<string, string> | null }, t: TFunction): string {
   if (key === 'createdBy') return item.createdBy?.name ?? ''
   if (key === 'updatedBy') return item.modifiedBy?.name ?? item.createdBy?.name ?? ''
   if (key === 'createdAt' || key === 'updatedAt') return dayjs(rawValue(item, key) as string).format('L LT')
