@@ -55,7 +55,7 @@ cd web && E2E_BASE_URL=https://bluedrive.bluestar.com.vn E2E_BLUEID_HOST=<host B
   gán lại quản trị (bước 4), đăng nhập một lần (dữ liệu mẫu nạp ngay), e2e chỉ đọc. Mọi phiên đăng nhập cũ mất.
 - Chạy lại `setup.sh` trên một BlueID đã có dữ liệu với `.env` mới sinh lại làm web dừng ở `scope_taken`: giữ `~/BlueID/deploy/.env` (script không ghi đè).
 
-- Máy chưa có máy chủ thư: thư BlueID gửi (mã đăng nhập, đặt lại mật khẩu) thất bại và được thử lại; điền `BID_SMTP_*` (STARTTLS) khi có.
+- Máy chưa có máy chủ thư: thư BlueID gửi (mã đăng nhập, đặt lại mật khẩu) thất bại và được thử lại; điền `BID_SMTP_*` (STARTTLS) khi có — dự kiến BlueMail chính thức: `BID_SMTP_HOST=smtp.mail.bluestar.com.vn`, `BID_SMTP_PORT=587`, `BID_SMTP_SECURITY=starttls`, `BID_SMTP_USER`/`BID_SMTP_FROM=noreply@mail.bluestar.com.vn`, `BID_SMTP_PASSWORD` = mật khẩu ứng dụng BlueID (đọc từ tệp 600, không chép vào lệnh), rồi `docker compose … up -d` lại riêng BlueID.
 - Bí mật nằm trong `~/BlueID/deploy/.env` (600) và `~/BlueDrive/deploy/blueid/client.key.pem`; không in ra log.
 - Tenant nền tảng là tenant `PLATFORM` của BlueID này (`BLUEID_PLATFORM_TENANT_ID`); tổ chức mẫu `acme.test`, `bluemail.test` có giấy phép
   mọi SKU (`BID_SEED_SAMPLE_LICENSES=true`), BlueDrive nạp dữ liệu mẫu cho họ sau vòng đồng bộ danh bạ đầu tiên (`SEED_DEMO=true`).
