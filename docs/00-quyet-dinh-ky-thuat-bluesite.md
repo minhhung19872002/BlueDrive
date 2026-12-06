@@ -1041,3 +1041,15 @@ Chủ sản phẩm đổi quyết định bỏ qua ngày 04/11/2026 (đặc tả
 tệp đính kèm danh sách vẫn lưu nguyên. Bỏ trùng **trong một tổ chức** (tên khối là HMAC theo khóa tổ chức) — bỏ trùng giữa các tổ chức sẽ
 lộ việc tổ chức khác có cùng nội dung. Hạn mức tính theo kích thước tệp, không theo dung lượng thật. SQL viết tay của `DedupStore` ghi rõ
 `tenant_id` (bảng `storage_chunks`, `storage_blobs`).
+
+## 58. Nâng thư viện bản chính — đánh giá (2026-12-06)
+
+Các bản nhỏ của dependabot đã nâng thẳng trên `main` (SkiaSharp + gói native cùng phiên bản, FsCheck, plugin React, Playwright 1.65,
+BenchmarkDotNet, `setup-dotnet` v6, coverlet 10, react-i18next 18 + i18next 27). Các bản chính còn lại **chờ chủ sản phẩm quyết**:
+
+| Gói | Kết quả thử | Việc phải làm nếu nâng |
+|---|---|---|
+| AntD 6 (+ icons 6) | Kiểu: 9 lỗi, sửa được (`Divider titlePlacement`, `size="medium"`, `Modal styles.container`). E2E: 36/66 đỏ vì cảnh báo khai tử in ra console: `Space direction` (120 chỗ), `Alert message` (87), `Drawer width` (16), `Spin tip`, `Statistic valueStyle`, `Tag bordered`, và **`List` bị khai tử** (79 chỗ / 22 tệp) — thay bằng `Listy` là danh sách ảo, không có `List.Item`/`Meta`/phân trang/tiêu đề | Đổi tên prop hàng loạt + viết lại 22 màn hình danh sách; chạy lại Lighthouse/trình đọc màn hình (bố cục danh sách đổi). Không có codemod v6 chính thức |
+| TypeScript 7 (mobile) | `typescript-eslint` lỗi `Cannot read properties of undefined (reading 'Intrinsic')` | Chờ `typescript-eslint` hỗ trợ TS 7 |
+| .NET 11 (image Docker, gói Microsoft 11 của desktop) | Đỏ CI | Nâng cả SDK/`global.json`, EF Core/Npgsql, MediatR giữ 12.5 (giấy phép) — một đợt riêng |
+| Avalonia 12 | Đỏ CI | Chuyển đổi giao diện desktop theo hướng dẫn Avalonia 12 |
