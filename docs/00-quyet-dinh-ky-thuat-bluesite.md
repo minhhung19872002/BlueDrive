@@ -995,3 +995,8 @@ một chỗ, `BlueIdIds.TryParse`: chỉ nhận chuỗi mà Guid ghi lại ra **
 gạch, không phải UUID) bị từ chối, không chuẩn hoá. Dùng ở thẻ (`sub`, `tid` → `Tenancy.FromBlueId`), danh bạ `/directory/v1`, sự kiện.
 Nếu một ngày BlueID gửi mã không phải UUID chữ thường, BlueDrive từ chối đăng nhập/bỏ qua mục đó (an toàn) và khi đó mới phải đổi cột sang
 chuỗi. Mã thiết bị (`X-BlueDrive-Device`) là của BlueDrive nên không đổi. Phép thử: `BlueIdIdsTests`.
+
+**Rủi ro BlueDrive tự nhận** (BlueID nhắc lại 2026-12-06): quy tắc 4 cũng nói sản phẩm không kiểm mẫu khi nhận mã, và BlueID không coi
+đổi định dạng mã là thay đổi phá vỡ. Đọc chặt như trên là kiểm mẫu — chấp nhận có chủ đích, vì đổi sang cột chuỗi là đổi khoá của mọi bảng
+người/nhóm/đơn vị/tenant mà hiện không có lợi gì. Điều kiện giữ: BlueID hiện không có kế hoạch đổi định dạng và đã cam kết ghi ở lịch sử hợp
+đồng (docs/05 mục 14) và báo các sản phẩm trước khi phát hành. Khi có thông báo đó: đổi các cột mã BlueID sang `text` trước khi BlueID phát hành.

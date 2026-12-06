@@ -46,8 +46,10 @@ cd web && E2E_BASE_URL=https://bluedrive.bluestar.com.vn E2E_BLUEID_HOST=<host B
 
 ## Lưu ý
 
-- Đổi tên BlueID **phải dựng lại cả hai CSDL**: tài nguyên danh bạ của BlueID có định danh `<issuer>/directory`, issuer mới làm BlueID tạo
-  tài nguyên mới mà các scope `directory.*` vẫn thuộc tài nguyên cũ → web dừng ở `scope_taken`. Cách đã làm (2026-12-06, chỉ có dữ liệu mẫu):
+- Đổi tên BlueID với image **trước** commit BlueID `2f47db7` (như `a79d1e6` đang chạy) **phải dựng lại cả hai CSDL**: tài nguyên danh bạ có
+  định danh `<issuer>/directory`, issuer mới làm BlueID tạo tài nguyên mới mà các scope `directory.*` vẫn thuộc tài nguyên cũ → web dừng ở
+  `scope_taken`. Từ `2f47db7` (BUG-125) BlueID tự đổi tên tài nguyên của nó tại chỗ khi khởi động: chỉ cần làm theo docs/04 mục 4a của BlueID
+  (passkey đăng ký lại, IdP liên kết/SAML cập nhật metadata), rồi chạy lại `setup.sh` và triển khai lại BlueDrive. Cách đã làm (2026-12-06, chỉ có dữ liệu mẫu):
   sao lưu hai CSDL (`~/backups-b10/`), dừng api/worker/postgres của BlueDrive và xoá `bluedrive_pg_data`, `docker compose … down -v` ở
   `~/BlueID/deploy`, sửa `BID_HOST`, chạy lại `setup.sh <tên mới> <tag>`, `docker compose up -d --no-build --wait` ở `~/BlueDrive/deploy`,
   gán lại quản trị (bước 4), đăng nhập một lần (dữ liệu mẫu nạp ngay), e2e chỉ đọc. Mọi phiên đăng nhập cũ mất.
