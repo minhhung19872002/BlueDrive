@@ -1045,13 +1045,13 @@ lộ việc tổ chức khác có cùng nội dung. Hạn mức tính theo kích
 ## 58. Nâng thư viện bản chính — đánh giá (2026-12-06)
 
 Các bản nhỏ của dependabot đã nâng thẳng trên `main` (SkiaSharp + gói native cùng phiên bản, FsCheck, plugin React, Playwright 1.65,
-BenchmarkDotNet, `setup-dotnet` v6, coverlet 10, react-i18next 18 + i18next 27). Các bản chính còn lại **chờ chủ sản phẩm quyết**:
+BenchmarkDotNet, `setup-dotnet` v6, coverlet 10, react-i18next 18 + i18next 27). Các bản chính (cập nhật 2026-12-07; React 19, react-router 7, SignalR 10, ESLint 10 đã nâng — commit `8b8893c`; gói mobile #8/#9/#10/#19 không gộp vì Expo SDK 58 cố định phiên bản):
 
 | Gói | Kết quả thử | Việc phải làm nếu nâng |
 |---|---|---|
 | AntD 6 (+ icons 6) | **Đã nâng** — xem mục 59 | — |
-| TypeScript 7 (mobile) | `typescript-eslint` lỗi `Cannot read properties of undefined (reading 'Intrinsic')` | Chờ `typescript-eslint` hỗ trợ TS 7 |
-| .NET 11 (image Docker, gói Microsoft 11 của desktop) | Đỏ CI | Nâng cả SDK/`global.json`, EF Core/Npgsql, MediatR giữ 12.5 (giấy phép) — một đợt riêng |
+| TypeScript 7 (web #15, mobile #23) | `typescript-eslint` 8 chỉ nhận `typescript <6.1` (lỗi `reading 'Intrinsic'`) | Chờ `typescript-eslint` hỗ trợ TS 7 |
+| .NET 11 (image Docker, gói Microsoft 11) | EF Core 11, ASP.NET Core 11 (DataProtection.EF…) chỉ nhắm `net11.0` → không dùng được trên `net10.0`; image `aspnet:11.0` không chạy app `net10.0` | Chuyển cả nền tảng sang .NET 11 (**STS**, hỗ trợ ngắn hơn .NET 10 **LTS**) — quyết định sản phẩm; nếu làm: SDK 11 trên máy dev/CI, `TargetFramework`, Npgsql EF 11, image Docker, MediatR giữ 12.5. Đề xuất ở lại .NET 10 LTS tới .NET 12 LTS |
 | Avalonia 12 | **Đã nâng** 12.1.6 (cả Themes.Fluent, Fonts.Inter, Headless.XUnit): `IClipboard.SetTextAsync` thành phương thức mở rộng (`using Avalonia.Input.Platform`), `Watermark`→`PlaceholderText`, `SystemDecorations`→`WindowDecorations`; Headless.XUnit 12 dùng xUnit v3 → `BlueDrive.Desktop.Tests` chuyển `xunit.v3` (`OutputType` Exe) | — |
 
 ## 59. AntD 6 (2026-12-06, nhánh `deps/antd-6`)
