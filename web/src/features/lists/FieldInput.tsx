@@ -1,5 +1,6 @@
 import { useState } from 'react'
-import { Button, Checkbox, DatePicker, Input, InputNumber, Rate, Select, Space, Upload } from 'antd'
+import { Button, Checkbox, DatePicker, Input, Rate, Select, Space, Upload } from 'antd'
+import { AddonInputNumber } from '@/components/WithAddon'
 import { UploadOutlined } from '@ant-design/icons'
 import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
@@ -144,7 +145,7 @@ export default function FieldInput({ column, value, onChange, env, autoFocus }: 
     case 'number':
     case 'currency':
       return (
-        <InputNumber
+        <AddonInputNumber
           {...common}
           style={{ width: '100%' }}
           value={typeof value === 'number' ? value : null}

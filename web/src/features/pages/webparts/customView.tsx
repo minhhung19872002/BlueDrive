@@ -64,8 +64,8 @@ export function CustomWebPartView({ props }: { props: Record<string, unknown> })
     init()
   }, [init, session.data])
 
-  if (!key) return <Alert type="info" showIcon message={t('pages.custom.choose')} />
-  if (session.isError) return <Alert type="warning" showIcon message={t('pages.custom.unavailable')} />
+  if (!key) return <Alert type="info" showIcon title={t('pages.custom.choose')} />
+  if (session.isError) return <Alert type="warning" showIcon title={t('pages.custom.unavailable')} />
   if (!session.data) return <Spin />
   return (
     <div className="bs-custom-webpart">

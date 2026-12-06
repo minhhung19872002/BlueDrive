@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
-import { Alert, Button, Card, Form, InputNumber, List, Popconfirm, Select, Space, Switch, Tag, Typography } from 'antd'
+import { Alert, Button, Card, Form, InputNumber, Popconfirm, Select, Space, Switch, Tag, Typography } from 'antd'
+import SimpleList from '@/components/SimpleList'
 import { DeleteOutlined, InboxOutlined, SaveOutlined, UndoOutlined } from '@ant-design/icons'
 import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
@@ -69,19 +70,19 @@ export default function WorkspaceSettingsTab({ workspaceId, name }: { workspaceI
   const s = settings.data
   const can = s.canEdit
   return (
-    <Space direction="vertical" size="middle" style={{ width: '100%', maxWidth: 760 }}>
-      {s.status === 'archived' && <Alert type="warning" showIcon message={t('spaceSettings.archivedNotice')} />}
+    <Space orientation="vertical" size="middle" style={{ width: '100%', maxWidth: 760 }}>
+      {s.status === 'archived' && <Alert type="warning" showIcon title={t('spaceSettings.archivedNotice')} />}
 
       <Card size="small" title={t('spaceSettings.groupsTitle')}>
         <Typography.Paragraph type="secondary" style={{ fontSize: 12 }}>
           {t('spaceSettings.groupsHint')}
         </Typography.Paragraph>
-        <List
+        <SimpleList
           size="small"
           dataSource={groups.data ?? []}
           locale={{ emptyText: t('spaceSettings.noGroups') }}
           renderItem={(g) => (
-            <List.Item
+            <SimpleList.Item
               actions={
                 can
                   ? [
@@ -96,7 +97,7 @@ export default function WorkspaceSettingsTab({ workspaceId, name }: { workspaceI
                 <span>{g.name}</span>
                 <Tag>{t(`workspace.roles.${g.memberRole}`)}</Tag>
               </Space>
-            </List.Item>
+            </SimpleList.Item>
           )}
         />
         {can && (

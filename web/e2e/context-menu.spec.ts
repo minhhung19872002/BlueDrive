@@ -68,7 +68,7 @@ test('menu ngữ cảnh: mọi thao tác trên tệp', async ({ page }) => {
   // Thông tin / Phiên bản / Thảo luận: details drawer with tabs.
   await clickMenu(page, fileName, /^Thông tin$/)
   // Info opens the details drawer over the listing (like "Phiên bản"); the list keeps its width.
-  const drawer = page.locator('.ant-drawer-content')
+  const drawer = page.locator('.ant-drawer-section')
   await expect(drawer.getByRole('tab', { name: /Thông tin/, selected: true })).toBeVisible()
   await expect(drawer.getByText('Ai có quyền truy cập')).toBeVisible()
   await page.keyboard.press('Escape')
@@ -176,6 +176,9 @@ test('menu ngữ cảnh: Cắt / Sao chép / Dán (cả vùng trống của danh
   await expect(page.getByText(/Đã sao chép 1 mục/)).toBeVisible()
   await page.locator('.bd-explorer-breadcrumb').getByText(parentName).click()
   await expect(page).toHaveURL(new RegExp(`folder=${parent}`))
+  // The URL changes before the parent's listing replaces the one of "Hộp": right-clicking in between opens the menu
+  // in the old listing, which then goes away with it.
+  await expect(page.getByRole('row', { name: /Hộp/ })).toBeVisible()
   await page.waitForLoadState('networkidle')
   await openContextMenu(page, page.locator('.bd-explorer-main'), /Dán \(1 mục\)/, { x: 40, y: 300 })
   await expect(page.getByRole('menuitem', { name: /Thư mục mới/ })).toBeVisible()

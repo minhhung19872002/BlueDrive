@@ -35,14 +35,14 @@ export default function FileLibraryBar({ file }: { file: FileDetail }) {
           showIcon
           icon={<LockOutlined />}
           style={{ marginBottom: 12 }}
-          message={
+          title={
             mine
               ? t('library.checkedOutByMe', { at: formatDateTime(file.checkedOutAt) })
               : t('library.checkedOutBy', { name: file.checkedOutByName ?? '', at: formatDateTime(file.checkedOutAt) })
           }
         />
       )}
-      {file.hasDraft && <Alert type="info" showIcon style={{ marginBottom: 12 }} message={t('library.draftNotice')} />}
+      {file.hasDraft && <Alert type="info" showIcon style={{ marginBottom: 12 }} title={t('library.draftNotice')} />}
       <Space wrap style={{ marginBottom: 12 }}>
         {!file.checkedOutBy && file.access.canEdit && (file.requireCheckout || minor) && (
           <Button size="small" icon={<LockOutlined />} loading={step.isPending} onClick={() => step.mutate({ step: 'check_out' })}>

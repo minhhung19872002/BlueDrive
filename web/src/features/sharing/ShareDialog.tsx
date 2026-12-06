@@ -33,7 +33,7 @@ export default function ShareDialog({ target, onClose }: { target: ShareTarget; 
       width={640}
       destroyOnHidden
     >
-      {access.data && !access.data.canShare && <Alert type="warning" showIcon message={t('sharing.noPermission')} style={{ marginBottom: 12 }} />}
+      {access.data && !access.data.canShare && <Alert type="warning" showIcon title={t('sharing.noPermission')} style={{ marginBottom: 12 }} />}
       {/* One page, no tabs: who has access (and the "Chia sẻ ra ngoài" switch) first, the item's link below. */}
       <PeopleAccessTab itemId={target.id} onDirtyChange={confirmClose.setDirty} />
       <Divider style={{ margin: '20px 0 12px' }} />

@@ -54,7 +54,7 @@ export default function ReportsPage() {
       title: t('ops.report.title'),
       dataIndex: 'title',
       render: (v: string, r) => (
-        <Space direction="vertical" size={0}>
+        <Space orientation="vertical" size={0}>
           <Typography.Text strong>{v}</Typography.Text>
           {r.fileName && (
             <Typography.Text type="secondary" style={{ fontSize: 12 }}>
@@ -71,7 +71,7 @@ export default function ReportsPage() {
       key: 'status',
       width: 220,
       render: (_, r) => (
-        <Space direction="vertical" size={2} style={{ width: '100%' }}>
+        <Space orientation="vertical" size={2} style={{ width: '100%' }}>
           <Space size={4}>
             <JobStatusTag status={r.status} />
             {r.status === 'failed' && r.error && (
@@ -118,13 +118,13 @@ export default function ReportsPage() {
           </Button>
         }
       />
-      {query.isError && <Alert type="error" showIcon message={getErrorMessage(query.error)} style={{ marginBottom: 16 }} />}
+      {query.isError && <Alert type="error" showIcon title={getErrorMessage(query.error)} style={{ marginBottom: 16 }} />}
       {highlighted && (
         <Alert
           style={{ marginBottom: 16 }}
           showIcon
           type={highlighted.status === 'succeeded' ? 'success' : highlighted.status === 'failed' ? 'error' : 'info'}
-          message={highlighted.title}
+          title={highlighted.title}
           description={highlighted.message}
           action={
             highlighted.status === 'succeeded' ? (

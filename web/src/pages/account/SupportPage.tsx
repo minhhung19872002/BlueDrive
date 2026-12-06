@@ -82,7 +82,7 @@ function TicketDrawer({ id, onClose }: { id: string | null; onClose: () => void 
     <Drawer
       open={!!id}
       onClose={onClose}
-      width={Math.min(640, window.innerWidth)}
+      size={Math.min(640, window.innerWidth)}
       title={ticket ? `${ticket.code} — ${ticket.title}` : t('ops.ticket.detail')}
       extra={
         ticket &&
@@ -98,9 +98,9 @@ function TicketDrawer({ id, onClose }: { id: string | null; onClose: () => void 
           <Spin />
         </div>
       ) : detail.isError ? (
-        <Alert type="error" showIcon message={getErrorMessage(detail.error)} />
+        <Alert type="error" showIcon title={getErrorMessage(detail.error)} />
       ) : ticket ? (
-        <Space direction="vertical" size="middle" style={{ width: '100%' }}>
+        <Space orientation="vertical" size="middle" style={{ width: '100%' }}>
           <TicketDetailView ticket={ticket} />
           {!closed && (
             <Card size="small" title={t('ops.ticket.addNote')}>
@@ -202,7 +202,7 @@ export default function SupportPage() {
         <Col xs={24} xl={10}>
           <Card title={t('ops.ticket.createTitle')}>
             {!canCreate ? (
-              <Alert type="warning" showIcon message={t('ops.ticket.noCreatePermission')} />
+              <Alert type="warning" showIcon title={t('ops.ticket.noCreatePermission')} />
             ) : (
               <Form<CreateForm>
                 form={form}
@@ -227,7 +227,7 @@ export default function SupportPage() {
                 </Form.Item>
                 <Form.Item name="priority" label={t('ops.ticket.priorityField')}>
                   <Radio.Group>
-                    <Space direction="vertical">
+                    <Space orientation="vertical">
                       <Radio value="khan_cap">{t('ops.ticket.priorityUrgentHint')}</Radio>
                       <Radio value="khong_khan_cap">{t('ops.ticket.priorityNormalHint')}</Radio>
                     </Space>

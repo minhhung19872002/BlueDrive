@@ -75,7 +75,7 @@ export function ColumnEditor({ list, column, onClose }: { list: SiteListInfo; co
         </Form.Item>
         {choiceLike && (
           <Form.Item label={t('lists.columns.choices')} required>
-            <Space direction="vertical" style={{ width: '100%' }}>
+            <Space orientation="vertical" style={{ width: '100%' }}>
               {c.choices.map((ch, i) => (
                 <Space key={i}>
                   <Input value={ch} onChange={(e) => set({ choices: c.choices.map((x, j) => (j === i ? e.target.value : x)) })} aria-label={t('lists.columns.choice')} />
@@ -195,7 +195,7 @@ function FilterRows({ value, onChange, columns }: { value: ListFilter[]; onChang
   const { t } = useTranslation()
   const fields = fieldOptions(columns, t)
   return (
-    <Space direction="vertical" style={{ width: '100%' }}>
+    <Space orientation="vertical" style={{ width: '100%' }}>
       {value.map((f, i) => (
         <Space key={i} wrap>
           <Select style={{ width: 180 }} value={f.column} onChange={(v) => onChange(value.map((x, j) => (j === i ? { ...x, column: v } : x)))} options={fields} aria-label={t('lists.views.column')} />
@@ -332,7 +332,7 @@ export function ViewEditor({ list, columns, view, onClose, onSaved }: { list: Si
               </Space>
             </Form.Item>
             <Form.Item label={t('lists.views.rowFormat')} extra={t('lists.views.rowFormatHint')}>
-              <Space direction="vertical" style={{ width: '100%' }}>
+              <Space orientation="vertical" style={{ width: '100%' }}>
                 {rows.map((r, i) => (
                   <Space key={i} wrap>
                     <Select style={{ width: 170 }} value={r.column} onChange={(x) => set({ format: { rows: rows.map((y, j) => (j === i ? { ...y, column: x } : y)) } })} options={fields} aria-label={t('lists.views.column')} />

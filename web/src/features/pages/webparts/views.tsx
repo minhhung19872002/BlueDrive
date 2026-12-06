@@ -1,5 +1,6 @@
 import { useMemo, type ReactNode } from 'react'
-import { Button, Card, Carousel, Empty, List, Skeleton, Table, Typography } from 'antd'
+import { Button, Card, Carousel, Empty, Skeleton, Table, Typography } from 'antd'
+import SimpleList from '@/components/SimpleList'
 import { FileOutlined, FolderOutlined } from '@ant-design/icons'
 import { useQuery } from '@tanstack/react-query'
 import hljs from 'highlight.js/lib/common'
@@ -347,17 +348,17 @@ export function RecentDocumentsView({ props }: { props: Props }) {
           ))}
         </div>
       ) : (
-        <List
+        <SimpleList
           size="small"
           dataSource={docs.data}
           renderItem={(d) => (
-            <List.Item>
-              <List.Item.Meta
+            <SimpleList.Item>
+              <SimpleList.Item.Meta
                 avatar={<FileOutlined />}
                 title={<Link to={`/files/${d.id}`}>{d.name}</Link>}
                 description={`${d.modifiedBy ?? ''} · ${formatDateTime(d.modifiedAt)}`}
               />
-            </List.Item>
+            </SimpleList.Item>
           )}
         />
       )}

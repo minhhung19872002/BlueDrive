@@ -18,7 +18,7 @@ export default function WorkspacePermissionsTab({ workspaceId }: { workspaceId: 
   })
   return (
     <>
-      <Alert type="info" showIcon message={t('spacePermissions.hint')} style={{ marginBottom: 12 }} />
+      <Alert type="info" showIcon title={t('spacePermissions.hint')} style={{ marginBottom: 12 }} />
       <Table<UniqueScope>
         rowKey="id"
         loading={list.isLoading}

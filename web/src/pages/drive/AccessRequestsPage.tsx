@@ -113,7 +113,7 @@ export default function AccessRequestsPage() {
             decide.mutate({ id: deciding.request.id, approve: deciding.approve, levelId: deciding.approve ? (levelId ?? null) : null, note: note.trim() || null })
           }
         >
-          <Space direction="vertical" style={{ width: '100%' }}>
+          <Space orientation="vertical" style={{ width: '100%' }}>
             <Typography.Text strong>{deciding.request.itemName}</Typography.Text>
             {deciding.approve && (
               <Select

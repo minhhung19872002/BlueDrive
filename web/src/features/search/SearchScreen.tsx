@@ -1,4 +1,5 @@
-import { Alert, Card, Checkbox, Col, DatePicker, Empty, List, Pagination, Row, Segmented, Select, Space, Spin, Tabs, Tag, Typography } from 'antd'
+import { Alert, Card, Checkbox, Col, DatePicker, Empty, Pagination, Row, Segmented, Select, Space, Spin, Tabs, Tag, Typography } from 'antd'
+import SimpleList from '@/components/SimpleList'
 import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { Link, useSearchParams } from 'react-router-dom'
@@ -117,10 +118,10 @@ export default function SearchScreen() {
             onChange={(v) => set({ v, kind: undefined })}
             items={(data?.verticals ?? []).map((v) => ({ key: v.key, label: v.builtIn ? t(`siteSearch.verticals.${v.key}`) : v.name }))}
           />
-          {result.isError && <Alert type="error" showIcon message={t('siteSearch.failed')} />}
+          {result.isError && <Alert type="error" showIcon title={t('siteSearch.failed')} />}
           <Row gutter={16}>
             <Col xs={24} md={6}>
-              <Space direction="vertical" style={{ width: '100%' }}>
+              <Space orientation="vertical" style={{ width: '100%' }}>
                 {refiner('kind', 'kind', (v) => t(`siteSearch.kinds.${v}`))}
                 {refiner('site', 'site', (_, text) => text)}
                 {refiner('author', 'author', (_, text) => text)}
@@ -147,12 +148,12 @@ export default function SearchScreen() {
                   <Typography.Text type="secondary">
                     {(data?.total ?? 0) > 1000 ? t('siteSearch.countMore') : t('siteSearch.count', { count: data?.total ?? 0 })}
                   </Typography.Text>
-                  <List
+                  <SimpleList
                     dataSource={data?.results ?? []}
                     locale={{ emptyText: t('siteSearch.noResults') }}
                     renderItem={(r) => (
-                      <List.Item key={`${r.kind}:${r.id}`}>
-                        <List.Item.Meta
+                      <SimpleList.Item key={`${r.kind}:${r.id}`}>
+                        <SimpleList.Item.Meta
                           title={
                             <Space wrap>
                               <Tag>{t(`siteSearch.kinds.${r.kind}`)}</Tag>
@@ -168,7 +169,7 @@ export default function SearchScreen() {
                             </>
                           }
                         />
-                      </List.Item>
+                      </SimpleList.Item>
                     )}
                   />
                   {(data?.total ?? 0) > PAGE_SIZE && (

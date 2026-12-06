@@ -236,7 +236,7 @@ export default function CopyMoveModal({ request, onClose }: { request: CopyMoveR
               rows.map(row)
             )}
           </div>
-          {info.data && !canWriteHere && <Alert type="info" showIcon className="bd-picker-alert" message={t('drive.picker.noUpload')} />}
+          {info.data && !canWriteHere && <Alert type="info" showIcon className="bd-picker-alert" title={t('drive.picker.noUpload')} />}
           {samePlace && <Typography.Text type="secondary" className="bd-picker-alert">{t('drive.picker.samePlace')}</Typography.Text>}
         </section>
       </div>

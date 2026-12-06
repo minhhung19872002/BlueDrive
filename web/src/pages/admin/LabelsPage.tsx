@@ -84,7 +84,7 @@ export default function LabelsPage() {
       <Alert
         type="warning"
         showIcon
-        message={t("labels.secretNotice")}
+        title={t("labels.secretNotice")}
         style={{ marginBottom: 12 }}
       />
       <Table<Label>

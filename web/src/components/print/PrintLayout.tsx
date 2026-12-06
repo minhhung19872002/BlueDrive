@@ -79,10 +79,10 @@ export default function PrintLayout({ title, filterText, ready, loading, error, 
         </div>
 
         {error ? (
-          <Alert type="error" showIcon message={error} />
+          <Alert type="error" showIcon title={error} />
         ) : loading ? (
           <div style={{ textAlign: 'center', padding: 48 }}>
-            <Spin tip={t('common.loading')}>
+            <Spin description={t('common.loading')}>
               <div style={{ width: 120, height: 60 }} />
             </Spin>
           </div>

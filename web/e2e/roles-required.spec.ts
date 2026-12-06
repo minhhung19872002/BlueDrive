@@ -48,7 +48,7 @@ test('thêm vào nhóm người không xem được tài liệu thì cảnh báo
 
   await page.goto(`/workspaces/${spaceId}`)
   await page.getByRole('button', { name: /Thành viên/ }).first().click()
-  const drawer = page.locator('.ant-drawer-content')
+  const drawer = page.locator('.ant-drawer-section')
   await drawer.locator('.ant-select').first().click()
   // By e-mail: a partner from the synchronised directory may carry the same name.
   await page.keyboard.type(MEMBERS[2])

@@ -1,5 +1,6 @@
 import { useState } from 'react'
-import { Button, Checkbox, Form, Input, List, Modal, Popconfirm, Select, Space, Tag } from 'antd'
+import { Button, Checkbox, Form, Input, Modal, Popconfirm, Select, Space, Tag } from 'antd'
+import SimpleList from '@/components/SimpleList'
 import { DeleteOutlined, EditOutlined, PlusOutlined } from '@ant-design/icons'
 import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
@@ -66,7 +67,7 @@ export default function LibraryColumnsPanel({ workspaceId, libraryId }: { worksp
   }
   return (
     <>
-      <List
+      <SimpleList
         size="small"
         header={
           <Space>
@@ -78,7 +79,7 @@ export default function LibraryColumnsPanel({ workspaceId, libraryId }: { worksp
         }
         dataSource={columns.data ?? []}
         renderItem={(c) => (
-          <List.Item
+          <SimpleList.Item
             actions={[
               <Button key="e" size="small" type="text" icon={<EditOutlined />} onClick={() => open(c)} aria-label={t('common.edit')} />,
               <Popconfirm key="d" title={t('library.deleteColumnConfirm', { name: c.name })} onConfirm={() => remove.mutate(c.id)}>
@@ -92,22 +93,22 @@ export default function LibraryColumnsPanel({ workspaceId, libraryId }: { worksp
               {c.required && <Tag color="red">{t('library.column.required')}</Tag>}
               {c.unique && <Tag color="purple">{t('library.column.unique')}</Tag>}
             </Space>
-          </List.Item>
+          </SimpleList.Item>
         )}
       />
-      <List
+      <SimpleList
         size="small"
         style={{ marginTop: 16 }}
         header={<strong>{t('library.templatesTitle')}</strong>}
         dataSource={templates.data ?? []}
         renderItem={(tp) => (
-          <List.Item
+          <SimpleList.Item
             actions={[
               <Button key="d" size="small" type="text" danger icon={<DeleteOutlined />} onClick={() => delTpl.mutate(tp.id)} aria-label={t('common.delete')} />,
             ]}
           >
             {tp.name} {tp.extension && <Tag>.{tp.extension}</Tag>}
-          </List.Item>
+          </SimpleList.Item>
         )}
         footer={
           <Space.Compact style={{ width: '100%' }}>

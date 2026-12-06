@@ -23,16 +23,16 @@ export default function SiteAnalyticsScreen({ site }: { site: Site }) {
   const [days, setDays] = useState<AnalyticsDays>(30)
   const data = useQuery({ queryKey: ['site-analytics', site.id, days], queryFn: () => siteAnalytics(site.id, days) })
   return (
-    <Space direction="vertical" style={{ width: '100%' }} size="middle">
+    <Space orientation="vertical" style={{ width: '100%' }} size="middle">
       <Space wrap style={{ justifyContent: 'space-between', width: '100%' }}>
         <Typography.Title level={3} style={{ margin: 0 }}>{t('analytics.siteTitle')}</Typography.Title>
         <DaysPicker value={days} onChange={setDays} />
       </Space>
-      {data.isError && <Alert type="error" showIcon message={t('analytics.failed')} />}
+      {data.isError && <Alert type="error" showIcon title={t('analytics.failed')} />}
       {data.isLoading && <Spin />}
       {data.data && (
         <>
-          {!data.data.viewersTracked && <Alert type="info" showIcon message={t('analytics.countsOnly')} />}
+          {!data.data.viewersTracked && <Alert type="info" showIcon title={t('analytics.countsOnly')} />}
           <TotalsRow totals={data.data.totals} viewersTracked={data.data.viewersTracked} />
           <TrendChart trend={data.data.trend} />
           <HoursGrid hours={data.data.hours} timeZone={data.data.timeZone} />

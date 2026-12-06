@@ -1,5 +1,6 @@
 import type { TFunction } from 'i18next'
-import { Card, Col, Empty, List, Row, Statistic, Tooltip, Typography } from 'antd'
+import { Card, Col, Empty, Row, Statistic, Tooltip, Typography } from 'antd'
+import SimpleList from '@/components/SimpleList'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip as ChartTooltip, XAxis, YAxis } from 'recharts'
@@ -97,14 +98,14 @@ export function PopularList({ title, items }: { title: string; items: PopularIte
       {items.length === 0 ? (
         <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t('analytics.noData')} />
       ) : (
-        <List
+        <SimpleList
           size="small"
           dataSource={items}
           renderItem={(i) => (
-            <List.Item extra={<Typography.Text strong>{i.views}</Typography.Text>}>
+            <SimpleList.Item extra={<Typography.Text strong>{i.views}</Typography.Text>}>
               <Link to={i.url}>{i.title}</Link>
               {i.uniqueViewers !== null && <Typography.Text type="secondary"> · {t('analytics.viewersCount', { count: i.uniqueViewers })}</Typography.Text>}
-            </List.Item>
+            </SimpleList.Item>
           )}
         />
       )}

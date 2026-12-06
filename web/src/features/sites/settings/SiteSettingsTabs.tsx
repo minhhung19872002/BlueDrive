@@ -93,7 +93,7 @@ export function SiteLookTab({ site }: { site: Site }) {
   }
   const disabled = !site.rights.design
   return (
-    <Space direction="vertical" size={16} style={{ width: '100%', maxWidth: 820 }}>
+    <Space orientation="vertical" size={16} style={{ width: '100%', maxWidth: 820 }}>
       <Card size="small" title={t('sites.look.theme')}>
         <Radio.Group value={themeId} onChange={(e) => setThemeId(e.target.value as string)} disabled={disabled}>
           <Row gutter={[12, 12]}>
@@ -111,7 +111,7 @@ export function SiteLookTab({ site }: { site: Site }) {
         </Radio.Group>
       </Card>
       <Card size="small" title={t('sites.look.header')}>
-        <Space direction="vertical" style={{ width: '100%' }}>
+        <Space orientation="vertical" style={{ width: '100%' }}>
           <Radio.Group
             disabled={disabled}
             value={header.layout}
@@ -305,7 +305,7 @@ export function SiteTemplateTab({ site }: { site: Site }) {
     invalidate: [siteKeys.all],
   })
   return (
-    <Space direction="vertical" size={16} style={{ width: '100%' }}>
+    <Space orientation="vertical" size={16} style={{ width: '100%' }}>
       <Space wrap>
         <Select
           style={{ width: 320 }}
@@ -369,13 +369,14 @@ export function SiteDangerTab({ site }: { site: Site }) {
   const setLockState = useApiMutation(() => setSiteLock(site.id, lock), { successMessage: t('sites.admin.lockSaved'), invalidate: [siteKeys.all] })
   const remove = useApiMutation(() => deleteSite(site.id), { successMessage: t('sites.admin.deleted'), invalidate: [siteKeys.all], onSuccess: () => navigate('/sites') })
   return (
-    <Space direction="vertical" size={16} style={{ width: '100%', maxWidth: 720 }}>
+    <Space orientation="vertical" size={16} style={{ width: '100%', maxWidth: 720 }}>
       {site.rights.administer && (
         <>
           <Card size="small" title={t('sites.admin.address')}>
             <Typography.Paragraph type="secondary">{t('sites.admin.addressHint')}</Typography.Paragraph>
             <Space.Compact style={{ width: '100%' }}>
-              <Input addonBefore="/sites/" value={alias} onChange={(e) => setAlias(e.target.value.toLowerCase())} />
+              <Space.Addon>/sites/</Space.Addon>
+              <Input value={alias} onChange={(e) => setAlias(e.target.value.toLowerCase())} />
               <Button type="primary" disabled={alias === site.alias || site.isHub} loading={address.isPending} onClick={() => address.mutate()}>
                 {t('sites.admin.changeAddress')}
               </Button>
@@ -396,7 +397,7 @@ export function SiteDangerTab({ site }: { site: Site }) {
         </>
       )}
       <Card size="small" title={t('sites.admin.delete')}>
-        <Alert type="warning" showIcon message={t('sites.admin.deleteHint')} style={{ marginBottom: 12 }} />
+        <Alert type="warning" showIcon title={t('sites.admin.deleteHint')} style={{ marginBottom: 12 }} />
         <Button
           danger
           disabled={!site.rights.manage && !site.rights.administer}

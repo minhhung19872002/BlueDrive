@@ -26,7 +26,7 @@ export default function WorkspaceSharingTab({ workspaceId }: { workspaceId: stri
   const systemIndex = EXTERNAL_LEVELS.indexOf(p.systemExternal)
   return (
     <Card size="small" title={t('spaceSharing.title')} style={{ maxWidth: 720 }}>
-      {!p.canEdit && <Alert type="info" showIcon message={t('spaceSharing.readOnly')} style={{ marginBottom: 12 }} />}
+      {!p.canEdit && <Alert type="info" showIcon title={t('spaceSharing.readOnly')} style={{ marginBottom: 12 }} />}
       <Form<PolicyForm> form={form} layout="vertical" disabled={!p.canEdit} onFinish={(v) => save.mutate(v)}>
         <Form.Item name="external" label={t('spaceSharing.external')} extra={t('spaceSharing.externalHint', { level: t(`externalSharing.${p.systemExternal}`) })}>
           <Select

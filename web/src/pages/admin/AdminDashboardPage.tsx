@@ -94,11 +94,11 @@ export default function AdminDashboardPage() {
           </Button>
         }
       />
-      {query.isError && <Alert type="error" showIcon message={getErrorMessage(query.error)} style={{ marginBottom: 16 }} />}
+      {query.isError && <Alert type="error" showIcon title={getErrorMessage(query.error)} style={{ marginBottom: 16 }} />}
       {query.isLoading ? (
         <Skeleton active paragraph={{ rows: 10 }} />
       ) : d && totals ? (
-        <Space direction="vertical" size="middle" style={{ width: '100%' }}>
+        <Space orientation="vertical" size="middle" style={{ width: '100%' }}>
           <Row gutter={[16, 16]}>
             {cards.map((c) => (
               <Col key={c.key} xs={12} md={8} xl={4}>
@@ -142,7 +142,7 @@ export default function AdminDashboardPage() {
                           </Space>
                         }
                         value={l.count}
-                        valueStyle={l.color ? { color: l.color } : undefined}
+                        styles={{ content: l.color ? { color: l.color } : undefined }}
                         suffix={l.key === 'alerts' && l.count > 0 ? <Badge status="error" /> : undefined}
                       />
                       {can(l.perm) && (

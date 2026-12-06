@@ -1,5 +1,6 @@
 import { useState } from 'react'
-import { Alert, Button, Checkbox, Drawer, Form, Input, InputNumber, Modal, Popconfirm, Select, Space, Table, Tabs, Tag, Typography } from 'antd'
+import { Alert, Button, Checkbox, Drawer, Form, Input, Modal, Popconfirm, Select, Space, Table, Tabs, Tag, Typography } from 'antd'
+import { AddonInputNumber } from '@/components/WithAddon'
 import { DownloadOutlined } from '@ant-design/icons'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
@@ -53,8 +54,8 @@ function SiteActions({ row, onClose }: { row: AdminSiteRow; onClose: () => void 
   const remove = useApiMutation(() => deleteSite(row.id), { successMessage: t('siteAdmin.deleted'), onSuccess: () => { refresh(); onClose() } })
   const restore = useApiMutation(() => restoreSite(row.id), { successMessage: t('siteAdmin.restored'), onSuccess: () => { refresh(); onClose() } })
   return (
-    <Drawer open onClose={onClose} width={560} title={row.title}>
-      <Space direction="vertical" style={{ width: '100%' }} size="large">
+    <Drawer open onClose={onClose} size={560} title={row.title}>
+      <Space orientation="vertical" style={{ width: '100%' }} size="large">
         <Space wrap>
           <Link to={`/sites/${row.alias}`}><Button>{t('siteAdmin.open')}</Button></Link>
           <Link to={`/admin/audit-logs?workspaceId=${row.spaceId}`}><Button>{t('siteAdmin.auditLog')}</Button></Link>
@@ -65,7 +66,7 @@ function SiteActions({ row, onClose }: { row: AdminSiteRow; onClose: () => void 
           <>
             <Form layout="vertical">
               <Form.Item label={t('siteAdmin.owners')} extra={row.owners.length ? row.owners.join(', ') : t('siteAdmin.noOwner', { name: row.suggestedOwner ?? '—' })}>
-                <Space direction="vertical" style={{ width: '100%' }}>
+                <Space orientation="vertical" style={{ width: '100%' }}>
                   <PrincipalSelect types={['user']} value={primary} onChange={setPrimary} placeholder={t('siteAdmin.primaryOwner')} />
                   <PrincipalSelect multiple types={['user']} value={others} onChange={setOthers} placeholder={t('siteAdmin.otherOwners')} />
                   <Button disabled={!primary} loading={owners.isPending} onClick={() => owners.mutate()}>{t('siteAdmin.setOwners')}</Button>
@@ -73,7 +74,7 @@ function SiteActions({ row, onClose }: { row: AdminSiteRow; onClose: () => void 
               </Form.Item>
               <Form.Item label={t('siteAdmin.quota')} extra={t('siteAdmin.used', { used: formatBytes(row.usedBytes) })}>
                 <Space>
-                  <InputNumber min={0.1} max={100000} step={1} value={quota} onChange={(v) => setQuota(v ?? quota)} addonAfter="GB" />
+                  <AddonInputNumber min={0.1} max={100000} step={1} value={quota} onChange={(v) => setQuota(v ?? quota)} addonAfter="GB" />
                   <Button loading={saveQuota.isPending} onClick={() => saveQuota.mutate()}>{t('siteAdmin.save')}</Button>
                 </Space>
               </Form.Item>
@@ -130,7 +131,7 @@ function ActiveSites() {
         <Button icon={<DownloadOutlined />} onClick={() => void exportAdminSites(filter, 'xlsx')}>{t('siteAdmin.export')}</Button>
         {selected.length > 0 && (
           <Space>
-            <InputNumber min={1} max={90} value={reviewDays} onChange={(v) => setReviewDays(v ?? 14)} addonAfter={t('siteAdmin.days')} />
+            <AddonInputNumber min={1} max={90} value={reviewDays} onChange={(v) => setReviewDays(v ?? 14)} addonAfter={t('siteAdmin.days')} />
             <Button type="primary" loading={review.isPending} onClick={() => review.mutate()}>{t('siteAdmin.startReview', { count: selected.length })}</Button>
           </Space>
         )}
@@ -307,7 +308,7 @@ export default function SiteAdminCenter() {
   return (
     <>
       <PageHeader title={t('siteAdmin.title')} description={t('siteAdmin.description')} />
-      <Alert type="info" showIcon style={{ marginBottom: 12 }} message={t('siteAdmin.policiesHint')} action={<Link to="/admin/settings"><Button size="small">{t('siteAdmin.policies')}</Button></Link>} />
+      <Alert type="info" showIcon style={{ marginBottom: 12 }} title={t('siteAdmin.policiesHint')} action={<Link to="/admin/settings"><Button size="small">{t('siteAdmin.policies')}</Button></Link>} />
       <Tabs
         activeKey={tab}
         onChange={(v) => setParams({ tab: v })}

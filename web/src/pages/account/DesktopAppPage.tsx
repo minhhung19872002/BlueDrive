@@ -43,7 +43,7 @@ async function getReleases(): Promise<ReleasesSummary> {
 function Release({ release, beta }: { release: ChannelRelease; beta?: boolean }) {
   const { t } = useTranslation()
   return (
-    <Space direction="vertical" size="middle" style={{ width: '100%' }}>
+    <Space orientation="vertical" size="middle" style={{ width: '100%' }}>
       <Space wrap>
         {release.setup && (
           <Button type="primary" size="large" icon={<DownloadOutlined />} href={BASE + release.setup.file}>
@@ -119,11 +119,11 @@ export default function DesktopAppPage() {
             {releases.isLoading ? (
               <Skeleton active />
             ) : releases.isError ? (
-              <Alert type="warning" showIcon message={t('desktopApp.loadFailed')} />
+              <Alert type="warning" showIcon title={t('desktopApp.loadFailed')} />
             ) : stable ? (
               <Release release={stable} />
             ) : (
-              <Alert type="info" showIcon message={t('desktopApp.none')} />
+              <Alert type="info" showIcon title={t('desktopApp.none')} />
             )}
             {beta && (
               <Collapse
@@ -155,7 +155,7 @@ export default function DesktopAppPage() {
         </Col>
         <Col xs={24} lg={10}>
           <Card title={t('desktopApp.featuresTitle')}>
-            <Space direction="vertical">
+            <Space orientation="vertical">
               {features.map((f) => (
                 <Space key={f} align="start">
                   <CheckCircleOutlined style={{ color: 'var(--bd-success, #389e0d)', marginTop: 4 }} />

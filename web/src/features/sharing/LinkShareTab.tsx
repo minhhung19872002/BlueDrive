@@ -157,7 +157,7 @@ export default function LinkShareTab({ resourceType, resourceId, canDownload }: 
       {links.isLoading || (create.isPending && !usable) ? (
         <Skeleton.Input active block />
       ) : current && !current.url ? (
-        <Alert type="info" showIcon message={t('sharing.legacyLink')} description={t('sharing.legacyLinkHint')} />
+        <Alert type="info" showIcon title={t('sharing.legacyLink')} description={t('sharing.legacyLinkHint')} />
       ) : current ? (
         <>
           <Space.Compact style={{ width: '100%' }}>
@@ -193,12 +193,12 @@ export default function LinkShareTab({ resourceType, resourceId, canDownload }: 
           {t('sharing.newLink')}
         </Button>
       ) : (
-        <Alert type="info" showIcon message={t('sharing.noLinks')} />
+        <Alert type="info" showIcon title={t('sharing.noLinks')} />
       )}
 
       {current && canShare && (
         <>
-          <Divider orientation="left" orientationMargin={0} style={{ marginTop: 20 }}>
+          <Divider titlePlacement="start" styles={{ content: { margin: 0 } }} style={{ marginTop: 20 }}>
             {t('sharing.linkSettings')}
           </Divider>
           <Form<LinkForm> form={form} layout="vertical" onFinish={(v) => update.mutate({ id: current.id, body: toRequest(v) })}>
@@ -259,7 +259,7 @@ export default function LinkShareTab({ resourceType, resourceId, canDownload }: 
           type="warning"
           showIcon
           style={{ marginTop: 20 }}
-          message={t('sharing.olderLinks', { count: olderActive.length })}
+          title={t('sharing.olderLinks', { count: olderActive.length })}
           action={
             <Popconfirm
               title={t('sharing.revokeOlderConfirm')}

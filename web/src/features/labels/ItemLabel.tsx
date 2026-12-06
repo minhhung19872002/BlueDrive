@@ -74,7 +74,7 @@ export default function ItemLabel({ itemId }: { itemId: string }) {
           onCancel={() => setEditing(false)}
           destroyOnHidden
         >
-          <Space direction="vertical" style={{ width: "100%" }}>
+          <Space orientation="vertical" style={{ width: "100%" }}>
             <Select
               allowClear
               style={{ width: "100%" }}

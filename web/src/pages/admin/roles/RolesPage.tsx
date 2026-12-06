@@ -1,5 +1,6 @@
 import { useState } from 'react'
-import { App, Button, Card, Col, Empty, Input, List, Row, Skeleton, Space, Tag, Tooltip, Typography } from 'antd'
+import { App, Button, Card, Col, Empty, Input, Row, Skeleton, Space, Tag, Tooltip, Typography } from 'antd'
+import SimpleList from '@/components/SimpleList'
 import { DeleteOutlined, EditOutlined, LockOutlined, PlusOutlined, TableOutlined, TeamOutlined } from '@ant-design/icons'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
@@ -79,11 +80,11 @@ export default function RolesPage() {
             {roles.isLoading ? (
               <Skeleton active />
             ) : (
-              <List<RoleDto>
+              <SimpleList<RoleDto>
                 dataSource={visible}
                 locale={{ emptyText: <Empty description={term ? t('common.noMatch') : t('empty.roles')} /> }}
                 renderItem={(r) => (
-                  <List.Item
+                  <SimpleList.Item
                     className={r.id === selected?.id ? 'bd-select-item bd-select-item-active' : 'bd-select-item'}
                     onClick={() => setSelectedId(r.id)}
                     actions={[
@@ -118,7 +119,7 @@ export default function RolesPage() {
                       ),
                     ].filter(Boolean)}
                   >
-                    <List.Item.Meta
+                    <SimpleList.Item.Meta
                       title={
                         <Space size={4} wrap>
                           <Typography.Text strong>{r.name}</Typography.Text>
@@ -143,7 +144,7 @@ export default function RolesPage() {
                         </Space>
                       }
                     />
-                  </List.Item>
+                  </SimpleList.Item>
                 )}
               />
             )}

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
-import { Avatar, Button, Card, Carousel, Empty, List, Space, Statistic, Tag, Typography } from 'antd'
+import { Avatar, Button, Card, Carousel, Empty, Space, Statistic, Tag, Typography } from 'antd'
+import SimpleList from '@/components/SimpleList'
 import { CalendarOutlined, EnvironmentOutlined, LinkOutlined, PlusOutlined, UserOutlined } from '@ant-design/icons'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
@@ -78,10 +79,10 @@ export function NewsView({ props }: { props: Props }) {
         </div>
       )}
       {layout === 'list' && (
-        <List dataSource={items} renderItem={(n) => (
-          <List.Item extra={<div style={{ width: 120 }}><Thumb fileId={n.thumbnailFileId} height={80} /></div>}>
-            <List.Item.Meta title={<NewsLink n={n}>{n.title}</NewsLink>} description={<><div>{n.description}</div><NewsMeta n={n} /></>} />
-          </List.Item>
+        <SimpleList dataSource={items} renderItem={(n) => (
+          <SimpleList.Item extra={<div style={{ width: 120 }}><Thumb fileId={n.thumbnailFileId} height={80} /></div>}>
+            <SimpleList.Item.Meta title={<NewsLink n={n}>{n.title}</NewsLink>} description={<><div>{n.description}</div><NewsMeta n={n} /></>} />
+          </SimpleList.Item>
         )} />
       )}
       {(layout === 'sideBySide' || layout === 'tiles') && <div className={layout === 'tiles' ? 'bs-news-tiles' : 'bs-news-side-by-side'}>{items.map((n) => card(n))}</div>}
@@ -106,8 +107,8 @@ export function HighlightedContentView({ props }: { props: Props }) {
       <Typography.Title level={4}>{str(props.title) || t('pages.webParts.highlightedContent')}</Typography.Title>
       {!q.isLoading && items.length === 0 && <Empty description={t('news.nothing')} />}
       {layout === 'list' ? (
-        <List dataSource={items} renderItem={(i) => (
-          <List.Item><List.Item.Meta title={link(i, i.title)} description={<Space size={6}><Tag>{t(`news.kinds.${i.kind}`)}</Tag>{formatDateTime(i.modifiedAt)}</Space>} /></List.Item>
+        <SimpleList dataSource={items} renderItem={(i) => (
+          <SimpleList.Item><SimpleList.Item.Meta title={link(i, i.title)} description={<Space size={6}><Tag>{t(`news.kinds.${i.kind}`)}</Tag>{formatDateTime(i.modifiedAt)}</Space>} /></SimpleList.Item>
         )} />
       ) : layout === 'carousel' ? (
         <Carousel arrows dots>{items.map((i) => <div key={i.id}><Card size="small" cover={<Thumb fileId={i.thumbnailFileId} height={200} />}><Card.Meta title={link(i, i.title)} description={t(`news.kinds.${i.kind}`)} /></Card></div>)}</Carousel>
@@ -251,13 +252,13 @@ export function SiteActivityView({ props }: { props: Props }) {
   return (
     <div>
       <Typography.Title level={4}>{str(props.title) || t('pages.webParts.siteActivity')}</Typography.Title>
-      <List size="small" dataSource={q.data ?? []} locale={{ emptyText: t('news.noActivity') }} renderItem={(a) => (
-        <List.Item>
-          <List.Item.Meta
+      <SimpleList size="small" dataSource={q.data ?? []} locale={{ emptyText: t('news.noActivity') }} renderItem={(a) => (
+        <SimpleList.Item>
+          <SimpleList.Item.Meta
             title={a.url ? <Link to={a.url}>{a.name}</Link> : a.name}
             description={`${a.who ?? ''} · ${t(`news.actions.${a.action}`, { defaultValue: a.action })} · ${dayjs(a.at).format('L LT')}`}
           />
-        </List.Item>
+        </SimpleList.Item>
       )} />
     </div>
   )
@@ -269,8 +270,8 @@ export function SavedForLaterView({ props }: { props: Props }) {
   return (
     <div>
       <Typography.Title level={4}>{str(props.title) || t('pages.webParts.savedForLater')}</Typography.Title>
-      <List size="small" dataSource={(q.data ?? []).slice(0, num(props.count, 5))} locale={{ emptyText: t('news.noSaved') }} renderItem={(p) => (
-        <List.Item><List.Item.Meta title={<Link to={`/sites/${p.siteAlias}/pages/${p.pageId}`}>{p.title}</Link>} description={p.siteTitle} /></List.Item>
+      <SimpleList size="small" dataSource={(q.data ?? []).slice(0, num(props.count, 5))} locale={{ emptyText: t('news.noSaved') }} renderItem={(p) => (
+        <SimpleList.Item><SimpleList.Item.Meta title={<Link to={`/sites/${p.siteAlias}/pages/${p.pageId}`}>{p.title}</Link>} description={p.siteTitle} /></SimpleList.Item>
       )} />
     </div>
   )

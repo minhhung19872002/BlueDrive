@@ -534,7 +534,7 @@ function SearchInner({ initialQ, initialWorkspaceId, initialFolderId }: SearchIn
               pageSize={PAGE_SIZE}
               total={result.data?.total ?? 0}
               showSizeChanger={false}
-              size={isMobile ? 'small' : 'default'}
+              size={isMobile ? 'small' : 'medium'}
               onChange={(p) => {
                 setPage(p)
                 window.scrollTo({ top: 0, behavior: 'smooth' })

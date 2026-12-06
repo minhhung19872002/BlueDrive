@@ -18,7 +18,7 @@ function ColumnRows({ value, onChange }: { value: CtColumn[]; onChange: (v: CtCo
   const setOptions = (sets.data ?? []).flatMap((g) => g.sets.map((s) => ({ value: s.id, label: `${g.name} › ${s.name}` })))
   const set = (i: number, patch: Partial<CtColumn>) => onChange(value.map((c, j) => (j === i ? { ...c, ...patch } : c)))
   return (
-    <Space direction="vertical" style={{ width: '100%' }}>
+    <Space orientation="vertical" style={{ width: '100%' }}>
       {value.map((c, i) => (
         <Space key={i} wrap>
           <Input style={{ width: 170 }} placeholder={t('lists.columns.name')} value={c.name} onChange={(e) => set(i, { name: e.target.value })} aria-label={t('lists.columns.name')} />
@@ -77,7 +77,7 @@ export default function ContentTypesScreen({ scope = 'tenant', siteId }: { scope
   const all = types.data ?? []
   const shown = scope === 'site' ? all : all.filter((x) => x.scope === 'tenant')
   return (
-    <Space direction="vertical" style={{ width: '100%' }}>
+    <Space orientation="vertical" style={{ width: '100%' }}>
       {scope === 'tenant' && <Typography.Title level={3} style={{ margin: 0 }}>{t('taxonomy.contentTypes')}</Typography.Title>}
       <Button type="primary" icon={<PlusOutlined />} onClick={() => setEditing('new')}>{t('taxonomy.addType')}</Button>
       <Table<ContentType>
@@ -129,7 +129,7 @@ export function ContainerContentTypes({ containerId, kind, workspaceId, siteId }
   const used = new Set((linked.data ?? []).map((l) => l.contentTypeId))
   return (
     <Card size="small" title={t('taxonomy.contentTypes')}>
-      <Space direction="vertical" style={{ width: '100%' }}>
+      <Space orientation="vertical" style={{ width: '100%' }}>
         {(linked.data ?? []).map((l) => (
           <Space key={l.contentTypeId}>
             <b>{l.name}</b>

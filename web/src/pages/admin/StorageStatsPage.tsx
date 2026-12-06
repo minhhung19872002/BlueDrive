@@ -103,7 +103,7 @@ export default function StorageStatsPage() {
       sortDirections: ['ascend'],
       sortOrder: sortOrder('name'),
       render: (name: string, r) => (
-        <Space direction="vertical" size={0}>
+        <Space orientation="vertical" size={0}>
           <Typography.Text strong>{name}</Typography.Text>
           {r.code && (
             <Typography.Text type="secondary" style={{ fontSize: 12 }}>
@@ -188,7 +188,7 @@ export default function StorageStatsPage() {
         }
       />
 
-      {totals.isError && <Alert type="error" showIcon message={getErrorMessage(totals.error)} style={{ marginBottom: 16 }} />}
+      {totals.isError && <Alert type="error" showIcon title={getErrorMessage(totals.error)} style={{ marginBottom: 16 }} />}
       <Row gutter={[16, 16]} style={{ marginBottom: 16 }}>
         {[
           { key: 'used', title: t('ops.stats.totalUsed'), value: formatBytes(tt?.usedBytes ?? 0) },

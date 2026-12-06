@@ -278,7 +278,7 @@ export default function FileViewer({ fileId, onClose, prevId, nextId, onNavigate
         {!isMobile && sideOpen && <aside className="bd-viewer-side">{side}</aside>}
       </div>
       {isMobile && (
-        <Drawer open={sideOpen} onClose={() => setSideOpen(false)} placement="bottom" height="75%" title={t('actions.info')}>
+        <Drawer open={sideOpen} onClose={() => setSideOpen(false)} placement="bottom" size="75%" title={t('actions.info')}>
           {side}
         </Drawer>
       )}

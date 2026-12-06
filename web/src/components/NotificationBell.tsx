@@ -1,5 +1,6 @@
 import { useCallback, useMemo, useState } from 'react'
-import { App, Badge, Button, Empty, List, Popover, Space, Spin, Typography } from 'antd'
+import { App, Badge, Button, Empty, Popover, Space, Spin, Typography } from 'antd'
+import SimpleList from '@/components/SimpleList'
 import { BellOutlined, CheckOutlined } from '@ant-design/icons'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
@@ -45,7 +46,7 @@ export default function NotificationBell() {
       queryClient.setQueryData<Paged<NotificationDto>>([...qk.notificationList, PAGE_SIZE], (old) =>
         old ? { ...old, total: old.total + 1, items: [n, ...old.items].slice(0, PAGE_SIZE) } : old,
       )
-      notification.info({ message: n.title, description: n.body ?? undefined, placement: 'topRight' })
+      notification.info({ title: n.title, description: n.body ?? undefined, placement: 'topRight' })
     },
     [notification, queryClient],
   )
@@ -77,19 +78,19 @@ export default function NotificationBell() {
       ) : items.length === 0 ? (
         <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t('header.noNotifications')} />
       ) : (
-        <List<NotificationDto>
+        <SimpleList<NotificationDto>
           size="small"
           dataSource={items}
           renderItem={(n) => (
-            <List.Item
+            <SimpleList.Item
               className={n.isRead ? 'bd-notif-item' : 'bd-notif-item bd-notif-unread'}
               onClick={() => openItem(n)}
               style={{ cursor: n.link || !n.isRead ? 'pointer' : 'default' }}
             >
-              <List.Item.Meta
+              <SimpleList.Item.Meta
                 title={<Typography.Text strong={!n.isRead}>{n.title}</Typography.Text>}
                 description={
-                  <Space direction="vertical" size={0}>
+                  <Space orientation="vertical" size={0}>
                     {n.body && (
                       <Typography.Paragraph type="secondary" ellipsis={{ rows: 2 }} style={{ margin: 0 }}>
                         {n.body}
@@ -101,7 +102,7 @@ export default function NotificationBell() {
                   </Space>
                 }
               />
-            </List.Item>
+            </SimpleList.Item>
           )}
         />
       )}

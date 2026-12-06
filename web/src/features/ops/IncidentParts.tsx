@@ -53,7 +53,7 @@ export function IncidentDetailView({ incident }: { incident: Incident }) {
   const { t } = useTranslation()
   const events = incident.events ?? []
   return (
-    <Space direction="vertical" size="middle" style={{ width: '100%' }}>
+    <Space orientation="vertical" size="middle" style={{ width: '100%' }}>
       <Descriptions column={1} size="small" bordered>
         <Descriptions.Item label={t('ops.incident.code')}>
           <Typography.Text copyable>{incident.code}</Typography.Text>

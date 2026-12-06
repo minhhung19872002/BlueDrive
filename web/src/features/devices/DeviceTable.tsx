@@ -43,7 +43,7 @@ export default function DeviceTable({
       title: t('devices.name'),
       key: 'name',
       render: (_, d) => (
-        <Space direction="vertical" size={0}>
+        <Space orientation="vertical" size={0}>
           <Space wrap>
             <WindowsOutlined />
             <Typography.Text strong>{d.name}</Typography.Text>

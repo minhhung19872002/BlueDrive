@@ -50,7 +50,7 @@ export default function CreateListModal({ site, onClose }: { site: Site; onClose
   const ready = title.trim().length > 0 && (source !== 'file' || (file && guess.some((g) => g.include))) && (source !== 'list' || !!copyFrom)
   return (
     <Modal open width={800} title={t('lists.create.title')} onCancel={onClose} onOk={() => create.mutate()} okText={t('lists.create.ok')} okButtonProps={{ disabled: !ready }} confirmLoading={create.isPending}>
-      <Space direction="vertical" style={{ width: '100%' }} size={12}>
+      <Space orientation="vertical" style={{ width: '100%' }} size={12}>
         <Segmented<Source> block value={source} onChange={setSource}
           options={(['blank', 'template', 'file', 'list'] as Source[]).map((s) => ({ value: s, label: t(`lists.create.sources.${s}`) }))} />
         {source === 'template' && (
@@ -67,7 +67,7 @@ export default function CreateListModal({ site, onClose }: { site: Site; onClose
           </Row>
         )}
         {source === 'file' && (
-          <Space direction="vertical" style={{ width: '100%' }}>
+          <Space orientation="vertical" style={{ width: '100%' }}>
             <Upload accept=".xlsx,.csv" maxCount={1} beforeUpload={async (f) => {
               setFile(f)
               const p = await previewImport(f, undefined, site.id)
@@ -81,7 +81,7 @@ export default function CreateListModal({ site, onClose }: { site: Site; onClose
             </Upload>
             {guess.length > 0 && (
               <>
-                <Alert type="info" showIcon message={t('lists.create.preview', { count: rowCount })} />
+                <Alert type="info" showIcon title={t('lists.create.preview', { count: rowCount })} />
                 <Table
                   rowKey="header"
                   size="small"

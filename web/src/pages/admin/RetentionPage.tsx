@@ -549,7 +549,7 @@ function HoldsTab() {
             <Alert
               type="warning"
               showIcon
-              message={t("retention.holdNotice")}
+              title={t("retention.holdNotice")}
               style={{ marginBottom: 12 }}
             />
             <Form.Item

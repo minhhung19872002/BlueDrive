@@ -12,12 +12,12 @@ export default function PageAnalyticsDrawer({ pageId, open, onClose }: { pageId:
   const [days, setDays] = useState<AnalyticsDays>(30)
   const data = useQuery({ queryKey: ['page-analytics', pageId, days], queryFn: () => pageAnalytics(pageId, days), enabled: open })
   return (
-    <Drawer open={open} onClose={onClose} title={t('analytics.pageTitle')} width={720} extra={<DaysPicker value={days} onChange={setDays} />}>
+    <Drawer open={open} onClose={onClose} title={t('analytics.pageTitle')} size={720} extra={<DaysPicker value={days} onChange={setDays} />}>
       {data.isLoading && <Spin />}
-      {data.isError && <Alert type="error" showIcon message={t('analytics.failed')} />}
+      {data.isError && <Alert type="error" showIcon title={t('analytics.failed')} />}
       {data.data && (
-        <Space direction="vertical" style={{ width: '100%' }} size="middle">
-          {!data.data.viewersTracked && <Alert type="info" showIcon message={t('analytics.countsOnly')} />}
+        <Space orientation="vertical" style={{ width: '100%' }} size="middle">
+          {!data.data.viewersTracked && <Alert type="info" showIcon title={t('analytics.countsOnly')} />}
           <TotalsRow totals={data.data.totals} viewersTracked={data.data.viewersTracked} />
           <TrendChart trend={data.data.trend} />
         </Space>

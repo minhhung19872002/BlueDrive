@@ -1,5 +1,6 @@
 import { useState } from 'react'
-import { App, Button, Card, Col, Empty, Input, List, Row, Skeleton, Space, Tag, Tooltip, Typography } from 'antd'
+import { App, Button, Card, Col, Empty, Input, Row, Skeleton, Space, Tag, Tooltip, Typography } from 'antd'
+import SimpleList from '@/components/SimpleList'
 import { DeleteOutlined, EditOutlined, LockOutlined, PlusOutlined } from '@ant-design/icons'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
@@ -72,11 +73,11 @@ export default function CatalogsPage() {
             {catalogs.isLoading ? (
               <Skeleton active />
             ) : (
-              <List<CatalogDto>
+              <SimpleList<CatalogDto>
                 dataSource={visible}
                 locale={{ emptyText: <Empty description={term ? t('common.noMatch') : t('empty.catalogs')} /> }}
                 renderItem={(c) => (
-                  <List.Item
+                  <SimpleList.Item
                     className={c.id === selected?.id ? 'bd-select-item bd-select-item-active' : 'bd-select-item'}
                     onClick={() => setSelectedId(c.id)}
                     actions={[
@@ -111,7 +112,7 @@ export default function CatalogsPage() {
                       ),
                     ].filter(Boolean)}
                   >
-                    <List.Item.Meta
+                    <SimpleList.Item.Meta
                       title={
                         <Space size={4} wrap>
                           <Typography.Text strong>{c.name}</Typography.Text>
@@ -128,7 +129,7 @@ export default function CatalogsPage() {
                         </Typography.Text>
                       }
                     />
-                  </List.Item>
+                  </SimpleList.Item>
                 )}
               />
             )}

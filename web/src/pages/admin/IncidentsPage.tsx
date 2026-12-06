@@ -104,7 +104,7 @@ function ProcessForm({ incident, onSaved }: { incident: Incident; onSaved: (i: I
   return (
     <Card size="small" title={t('ops.incident.processTitle')}>
       {closed && (
-        <Alert type="info" showIcon style={{ marginBottom: 12 }} message={isAdmin ? t('ops.incident.closedAdminHint') : t('ops.incident.closedHint')} />
+        <Alert type="info" showIcon style={{ marginBottom: 12 }} title={isAdmin ? t('ops.incident.closedAdminHint') : t('ops.incident.closedHint')} />
       )}
       <Form<ProcessValues> form={form} layout="vertical" onFinish={(v) => void save(v)} disabled={saving || locked}>
         <Row gutter={12}>
@@ -365,7 +365,7 @@ export default function IncidentsPage() {
       <Drawer
         open={!!openId}
         onClose={() => openIncident(null)}
-        width={Math.min(760, window.innerWidth)}
+        size={Math.min(760, window.innerWidth)}
         title={detail.data ? `${detail.data.code} — ${detail.data.title}` : t('ops.incident.detail')}
         extra={detail.data ? <ExportButtons onExport={(format) => exportIncident(detail.data.id, format)} /> : null}
       >
@@ -374,9 +374,9 @@ export default function IncidentsPage() {
             <Spin />
           </div>
         ) : detail.isError ? (
-          <Alert type="error" showIcon message={getErrorMessage(detail.error)} />
+          <Alert type="error" showIcon title={getErrorMessage(detail.error)} />
         ) : detail.data ? (
-          <Space direction="vertical" size="middle" style={{ width: '100%' }}>
+          <Space orientation="vertical" size="middle" style={{ width: '100%' }}>
             {canProcess && <ProcessForm incident={detail.data} onSaved={onSaved} />}
             <IncidentDetailView incident={detail.data} />
           </Space>

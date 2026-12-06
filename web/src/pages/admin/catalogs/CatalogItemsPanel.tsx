@@ -7,7 +7,6 @@ import {
   Col,
   Empty,
   Input,
-  List,
   Modal,
   Row,
   Select,
@@ -17,6 +16,7 @@ import {
   Tooltip,
   Upload,
 } from 'antd'
+import SimpleList from '@/components/SimpleList'
 import { DeleteOutlined, EditOutlined, PlusOutlined, UploadOutlined } from '@ant-design/icons'
 import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query'
 import type { ColumnsType } from 'antd/es/table'
@@ -209,7 +209,7 @@ export default function CatalogItemsPanel({ catalog }: { catalog: CatalogDto }) 
         </Space>
       }
     >
-      {catalog.description && <Alert type="info" message={catalog.description} style={{ marginBottom: 12 }} />}
+      {catalog.description && <Alert type="info" title={catalog.description} style={{ marginBottom: 12 }} />}
       <Row gutter={[12, 12]} style={{ marginBottom: 12 }}>
         <Col xs={24} md={14}>
           <Input.Search
@@ -263,19 +263,19 @@ export default function CatalogItemsPanel({ catalog }: { catalog: CatalogDto }) 
         cancelButtonProps={{ style: { display: 'none' } }}
       >
         {importResult && (
-          <Space direction="vertical" style={{ width: '100%' }}>
+          <Space orientation="vertical" style={{ width: '100%' }}>
             <Alert
               type={importResult.errors.length ? 'warning' : 'success'}
               showIcon
-              message={t('catalog.importSummary', { created: importResult.created, updated: importResult.updated })}
+              title={t('catalog.importSummary', { created: importResult.created, updated: importResult.updated })}
             />
             {importResult.errors.length > 0 && (
-              <List
+              <SimpleList
                 size="small"
                 bordered
                 header={t('catalog.importErrors', { count: importResult.errors.length })}
                 dataSource={importResult.errors}
-                renderItem={(e) => <List.Item>{e}</List.Item>}
+                renderItem={(e) => <SimpleList.Item>{e}</SimpleList.Item>}
                 style={{ maxHeight: 320, overflow: 'auto' }}
               />
             )}

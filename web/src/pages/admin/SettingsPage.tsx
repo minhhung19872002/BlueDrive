@@ -109,7 +109,7 @@ function SettingsForm({ settings }: { settings: SettingDto[] }) {
 
   return (
     <Form form={form} layout="vertical" initialValues={initial} onFinish={submit} disabled={save.isPending}>
-      {readOnly && <Alert type="info" showIcon message={t('settings.readOnly')} style={{ marginBottom: 16 }} />}
+      {readOnly && <Alert type="info" showIcon title={t('settings.readOnly')} style={{ marginBottom: 16 }} />}
       <Row gutter={[16, 16]}>
         {groups.map(([group, items]) => (
           <Col xs={24} xl={12} key={group}>

@@ -91,7 +91,7 @@ export default function WorkspaceMembersDrawer({ workspace, open, onClose }: { w
       open={open}
       onClose={onClose}
       title={t('workspace.membersTitle', { name: workspace.name })}
-      width={screens.md === false ? '100%' : 760}
+      size={screens.md === false ? '100%' : 760}
       destroyOnHidden
     >
       {canManage && (
@@ -116,7 +116,7 @@ export default function WorkspaceMembersDrawer({ workspace, open, onClose }: { w
           type="warning"
           showIcon
           style={{ marginBottom: 12 }}
-          message={t('workspace.noRoleMembers', { count: blindMembers.length, names: blindMembers.map((m) => m.fullName).join(', ') })}
+          title={t('workspace.noRoleMembers', { count: blindMembers.length, names: blindMembers.map((m) => m.fullName).join(', ') })}
           description={t('workspace.noRoleHint')}
         />
       )}

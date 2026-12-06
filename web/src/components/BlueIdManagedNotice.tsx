@@ -15,7 +15,7 @@ export default function BlueIdManagedNotice({ what }: { what: 'users' | 'groups'
       type="info"
       showIcon
       style={{ marginBottom: 12 }}
-      message={t(what === 'users' ? 'blueId.managedUsers' : what === 'groups' ? 'blueId.managedGroups' : 'blueId.managedUnits')}
+      title={t(what === 'users' ? 'blueId.managedUsers' : what === 'groups' ? 'blueId.managedGroups' : 'blueId.managedUnits')}
       action={
         url ? (
           <Button size="small" icon={<ExportOutlined />} href={url} target="_blank" rel="noopener noreferrer">

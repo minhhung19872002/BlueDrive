@@ -1,4 +1,5 @@
-import { Button, List, Skeleton, Space, Tag, Typography } from 'antd'
+import { Button, Skeleton, Space, Tag, Typography } from 'antd'
+import SimpleList from '@/components/SimpleList'
 import { SafetyOutlined } from '@ant-design/icons'
 import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
@@ -43,12 +44,12 @@ export default function AccessSummary({
       ) : access.isError ? (
         <Typography.Text type="secondary">{getErrorMessage(access.error)}</Typography.Text>
       ) : (
-        <List
+        <SimpleList
           size="small"
           split={false}
           dataSource={entries.slice(0, MAX_SHOWN)}
           renderItem={(e) => (
-            <List.Item style={{ paddingInline: 0 }}>
+            <SimpleList.Item style={{ paddingInline: 0 }}>
               <Space size={6} style={{ minWidth: 0 }}>
                 <PrincipalIcon type={e.principalType} />
                 <Typography.Text ellipsis style={{ maxWidth: 170 }} title={e.sourceName ?? undefined}>
@@ -58,7 +59,7 @@ export default function AccessSummary({
               <Tag color={LEVEL_COLORS[e.accessLevel]} style={{ marginInlineEnd: 0 }}>
                 {t(`sharing.levels.${e.accessLevel}`)}
               </Tag>
-            </List.Item>
+            </SimpleList.Item>
           )}
           footer={
             entries.length > MAX_SHOWN ? (

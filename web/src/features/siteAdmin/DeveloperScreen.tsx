@@ -10,7 +10,7 @@ export default function DeveloperScreen() {
   return (
     <>
       <PageHeader title={t('siteAdmin.developer.title')} description={t('siteAdmin.developer.description')} />
-      <Space direction="vertical" style={{ width: '100%' }} size="large">
+      <Space orientation="vertical" style={{ width: '100%' }} size="large">
         <Card title={t('siteAdmin.developer.steps')}>
           <ol style={{ paddingInlineStart: 20, margin: 0 }}>
             <li>{t('siteAdmin.developer.step1')}</li>
@@ -39,7 +39,7 @@ export default function DeveloperScreen() {
             {t('siteAdmin.developer.reach')}
           </Typography.Paragraph>
         </Card>
-        <Alert type="info" showIcon message={t('siteAdmin.developer.personalGone')} />
+        <Alert type="info" showIcon title={t('siteAdmin.developer.personalGone')} />
       </Space>
     </>
   )

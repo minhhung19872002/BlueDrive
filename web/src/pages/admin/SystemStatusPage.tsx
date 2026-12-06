@@ -93,15 +93,15 @@ export default function SystemStatusPage() {
           </Space>
         }
       />
-      {query.isError && <Alert type="error" showIcon message={getErrorMessage(query.error)} style={{ marginBottom: 16 }} />}
+      {query.isError && <Alert type="error" showIcon title={getErrorMessage(query.error)} style={{ marginBottom: 16 }} />}
       {query.isLoading ? (
         <Skeleton active paragraph={{ rows: 8 }} />
       ) : s ? (
-        <Space direction="vertical" size="middle" style={{ width: '100%' }}>
+        <Space orientation="vertical" size="middle" style={{ width: '100%' }}>
           <Alert
             type={unhealthy > 0 ? 'error' : 'success'}
             showIcon
-            message={unhealthy > 0 ? t('ops.sys.someDown', { count: unhealthy }) : t('ops.sys.allOk')}
+            title={unhealthy > 0 ? t('ops.sys.someDown', { count: unhealthy }) : t('ops.sys.allOk')}
           />
           <Row gutter={[16, 16]}>
             <Col xs={12} md={6}>
@@ -114,7 +114,7 @@ export default function SystemStatusPage() {
             </Col>
             <Col xs={12} md={6}>
               <Card size="small" className="bd-stat-card">
-                <Statistic title={t('ops.sys.workers')} value={s.workerServers} valueStyle={{ color: s.workerServers > 0 ? '#389e0d' : '#cf1322' }} />
+                <Statistic title={t('ops.sys.workers')} value={s.workerServers} styles={{ content: { color: s.workerServers > 0 ? '#389e0d' : '#cf1322' } }} />
               </Card>
             </Col>
             <Col xs={12} md={6}>
@@ -124,7 +124,7 @@ export default function SystemStatusPage() {
             </Col>
             <Col xs={12} md={6}>
               <Card size="small" className="bd-stat-card">
-                <Statistic title={t('ops.sys.failed')} value={s.failedJobs} valueStyle={s.failedJobs > 0 ? { color: '#cf1322' } : undefined} />
+                <Statistic title={t('ops.sys.failed')} value={s.failedJobs} styles={{ content: s.failedJobs > 0 ? { color: '#cf1322' } : undefined }} />
               </Card>
             </Col>
           </Row>
@@ -167,7 +167,7 @@ export default function SystemStatusPage() {
                     )}
                   </Descriptions>
                 ) : (
-                  <Alert type="warning" showIcon message={t('ops.sys.noBackup')} />
+                  <Alert type="warning" showIcon title={t('ops.sys.noBackup')} />
                 )}
               </Card>
             </Col>

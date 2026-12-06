@@ -1049,7 +1049,24 @@ BenchmarkDotNet, `setup-dotnet` v6, coverlet 10, react-i18next 18 + i18next 27).
 
 | Gói | Kết quả thử | Việc phải làm nếu nâng |
 |---|---|---|
-| AntD 6 (+ icons 6) | Kiểu: 9 lỗi, sửa được (`Divider titlePlacement`, `size="medium"`, `Modal styles.container`). E2E: 36/66 đỏ vì cảnh báo khai tử in ra console: `Space direction` (120 chỗ), `Alert message` (87), `Drawer width` (16), `Spin tip`, `Statistic valueStyle`, `Tag bordered`, và **`List` bị khai tử** (79 chỗ / 22 tệp) — thay bằng `Listy` là danh sách ảo, không có `List.Item`/`Meta`/phân trang/tiêu đề | Đổi tên prop hàng loạt + viết lại 22 màn hình danh sách; chạy lại Lighthouse/trình đọc màn hình (bố cục danh sách đổi). Không có codemod v6 chính thức |
+| AntD 6 (+ icons 6) | **Đã nâng** — xem mục 59 | — |
 | TypeScript 7 (mobile) | `typescript-eslint` lỗi `Cannot read properties of undefined (reading 'Intrinsic')` | Chờ `typescript-eslint` hỗ trợ TS 7 |
 | .NET 11 (image Docker, gói Microsoft 11 của desktop) | Đỏ CI | Nâng cả SDK/`global.json`, EF Core/Npgsql, MediatR giữ 12.5 (giấy phép) — một đợt riêng |
 | Avalonia 12 | Đỏ CI | Chuyển đổi giao diện desktop theo hướng dẫn Avalonia 12 |
+
+## 59. AntD 6 (2026-12-06, nhánh `deps/antd-6`)
+
+Nâng `antd` 6.7 + `@ant-design/icons` 6 (thay PR dependabot #30). Đổi tên prop bị khai tử bằng một script hiểu thẻ JSX (thuộc tính nhiều dòng):
+`Space direction→orientation` (116), `Alert message→title` (87), `Drawer width/height→size` (18), `Spin tip→description`, `Statistic
+valueStyle→styles.content`, `Tag bordered={false}→variant="filled"`, `Divider type→orientation` và `orientation="left"→titlePlacement="start"`,
+`notification message→title`, `dropdownRender→popupRender`, `Select suffixIcon→suffix`, `Modal styles.content→styles.container`, `size="default"→"medium"`.
+
+- **`List`** (khai tử, `Listy` là danh sách ảo không có item/meta/chân) → thành phần riêng `SimpleList` (cùng prop BlueDrive đã dùng: `dataSource`,
+  `renderItem`, `size`, `split`, `bordered`, `header`, `footer`, `loading`, `locale.emptyText`; `Item` với `actions`/`extra`/`onClick`; `Item.Meta`),
+  màu và khoảng cách từ token chủ đề (chủ đề site vẫn áp); dòng bấm được có `role="button"` + Enter/Space; `key` theo `key`/`id`/vị trí như `List`.
+- **`addonBefore/addonAfter`** → `AddonInput`/`AddonInputNumber` (`Space.Compact` + `Space.Addon`), các prop khác chuyển cho ô nhập nên `Form.Item` không đổi.
+- Nút xoá của `allowClear` thành nút nhận Tab có tên (AntD 6, tốt cho bàn phím) — giữ; gói `vi_VN` thiếu `global.clear` → vá "Xóa" ở `LocaleRoot`.
+  Phép thử bàn phím BlueSite Tab qua nút này.
+- E2E bám lớp nội bộ đổi tên: `.ant-drawer-content`→`.ant-drawer-section`, `.ant-select-selection-item`→`.ant-select` + `hasText`.
+- `context-menu` "Cắt / Sao chép / Dán": URL đổi trước khi danh sách thư mục cha thay danh sách cũ (`ExplorerInner` dựng lại theo thư mục)
+  → bấm phải trong khoảng đó mở menu ở danh sách sắp bị bỏ (chập chờn ~1/3 với AntD 6); phép thử chờ dòng của thư mục cha trước.

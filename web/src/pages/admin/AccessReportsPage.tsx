@@ -4,7 +4,6 @@ import {
   Button,
   Card,
   Divider,
-  InputNumber,
   Popconfirm,
   Radio,
   Select,
@@ -13,6 +12,7 @@ import {
   Tabs,
   Typography,
 } from "antd";
+import { AddonInputNumber } from "@/components/WithAddon";
 import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import {
@@ -162,7 +162,7 @@ function Result({
         <Alert
           type="info"
           showIcon
-          message={report.summary}
+          title={report.summary}
           style={{ marginBottom: 8 }}
         />
       )}
@@ -170,7 +170,7 @@ function Result({
         <Alert
           type="warning"
           showIcon
-          message={t("accessReports.truncated")}
+          title={t("accessReports.truncated")}
           style={{ marginBottom: 8 }}
         />
       )}
@@ -221,7 +221,7 @@ function Reports({ admin }: { admin: boolean }) {
       (!!itemId && (who === "user" ? !!userId : !!groupId))) &&
     (kind !== "user-access" || !!userId);
   return (
-    <Space direction="vertical" style={{ width: "100%" }} size="middle">
+    <Space orientation="vertical" style={{ width: "100%" }} size="middle">
       <Tabs
         activeKey={kind}
         onChange={(k) => {
@@ -283,7 +283,7 @@ function Reports({ admin }: { admin: boolean }) {
           />
         )}
         {kind === "expiring" && (
-          <InputNumber
+          <AddonInputNumber
             min={1}
             max={365}
             value={days}
@@ -318,7 +318,7 @@ function Bulk() {
   const remove = useApiMutation(() => bulkRemovePrincipal(userId!), done);
   const guests = useApiMutation(() => bulkDeleteInactiveGuests(days), done);
   return (
-    <Space direction="vertical" style={{ width: "100%" }}>
+    <Space orientation="vertical" style={{ width: "100%" }}>
       <Card size="small" title={t("accessReports.bulk.revokeTitle")}>
         <Space wrap>
           <SpaceFilter value={space} onChange={setSpace} admin />
@@ -359,7 +359,7 @@ function Bulk() {
       </Card>
       <Card size="small" title={t("accessReports.bulk.guestsTitle")}>
         <Space wrap>
-          <InputNumber
+          <AddonInputNumber
             min={1}
             max={3650}
             value={days}
@@ -395,7 +395,7 @@ export default function AccessReportsPage() {
       <Reports admin={admin} />
       {can("accessreport.admin") && (
         <>
-          <Divider orientation="left">{t("accessReports.bulk.title")}</Divider>
+          <Divider titlePlacement="start">{t("accessReports.bulk.title")}</Divider>
           <Bulk />
         </>
       )}

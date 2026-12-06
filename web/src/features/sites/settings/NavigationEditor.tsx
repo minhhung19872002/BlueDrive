@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react'
 import { Button, Card, Col, Empty, Form, Input, Row, Select, Space, Switch, Tree, Typography, type TreeProps } from 'antd'
+import { AddonInput } from '@/components/WithAddon'
 import { ArrowDownOutlined, ArrowUpOutlined, DeleteOutlined, PlusOutlined } from '@ant-design/icons'
 import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
@@ -220,11 +221,11 @@ function Editor({ site, area, initial, saver }: { site: Site; area: NavigationAr
               </Form.Item>
               {languages.length > 1 && (
                 <Form.Item label={t('sites.nav.translations')}>
-                  <Space direction="vertical" style={{ width: '100%' }}>
+                  <Space orientation="vertical" style={{ width: '100%' }}>
                     {languages
                       .filter((l) => l !== site.languages.default)
                       .map((l) => (
-                        <Input
+                        <AddonInput
                           key={l}
                           addonBefore={l}
                           value={current.node.titleTranslations?.[l] ?? ''}

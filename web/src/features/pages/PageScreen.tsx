@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react'
-import { Alert, App, Button, Drawer, Dropdown, Form, Input, List, Modal, Result, Select, Skeleton, Space, Switch, Table, Tag, Tooltip, Typography } from 'antd'
+import { Alert, App, Button, Drawer, Dropdown, Form, Input, Modal, Result, Select, Skeleton, Space, Switch, Table, Tag, Tooltip, Typography } from 'antd'
+import { AddonInput } from '@/components/WithAddon'
+import SimpleList from '@/components/SimpleList'
 import {
   BookOutlined,
   BookFilled,
@@ -67,7 +69,7 @@ function VersionsDrawer({ page, open, onClose }: { page: Page; open: boolean; on
     setDiff(await comparePageVersions(page.summary.id, older, older === a ? b! : a!))
   }
   return (
-    <Drawer open={open} onClose={onClose} width={560} title={t('pages.versions.title')}>
+    <Drawer open={open} onClose={onClose} size={560} title={t('pages.versions.title')}>
       <Space style={{ marginBottom: 8 }}>
         <Button disabled={picked.length !== 2} onClick={() => void compare()}>
           {t('pages.versions.compare')}
@@ -100,16 +102,16 @@ function VersionsDrawer({ page, open, onClose }: { page: Page; open: boolean; on
       {diff && (
         <div style={{ marginTop: 16 }}>
           <Typography.Title level={5}>{t('pages.versions.diffTitle', { from: diff.from, to: diff.to })}</Typography.Title>
-          {diff.titleChanged && <Alert type="info" message={t('pages.versions.titleChanged', { from: diff.fromTitle, to: diff.toTitle })} style={{ marginBottom: 8 }} />}
+          {diff.titleChanged && <Alert type="info" title={t('pages.versions.titleChanged', { from: diff.fromTitle, to: diff.toTitle })} style={{ marginBottom: 8 }} />}
           {diff.changes.length === 0 ? (
             <Typography.Text type="secondary">{t('pages.versions.noChanges')}</Typography.Text>
           ) : (
-            <List
+            <SimpleList
               size="small"
               dataSource={diff.changes}
               renderItem={(c) => (
-                <List.Item>
-                  <Space direction="vertical" style={{ width: '100%' }}>
+                <SimpleList.Item>
+                  <Space orientation="vertical" style={{ width: '100%' }}>
                     <Space>
                       <Tag color={c.kind === 'added' ? 'green' : c.kind === 'removed' ? 'red' : 'blue'}>{t(`pages.versions.kinds.${c.kind}`)}</Tag>
                       {t(`pages.webParts.${c.type}`, { defaultValue: c.type })}
@@ -117,7 +119,7 @@ function VersionsDrawer({ page, open, onClose }: { page: Page; open: boolean; on
                     {c.before && <del className="bs-diff-before">{c.before}</del>}
                     {c.after && <ins className="bs-diff-after">{c.after}</ins>}
                   </Space>
-                </List.Item>
+                </SimpleList.Item>
               )}
             />
           )}
@@ -134,7 +136,7 @@ function DetailsDrawer({ page, open, onClose }: { page: Page; open: boolean; onC
     { successMessage: t('sites.settings.saved'), invalidate: [pageKeys.all], onSuccess: onClose },
   )
   return (
-    <Drawer open={open} onClose={onClose} width={420} title={t('pages.details.title')} destroyOnHidden>
+    <Drawer open={open} onClose={onClose} size={420} title={t('pages.details.title')} destroyOnHidden>
       <Form
         layout="vertical"
         disabled={!page.rights.edit}
@@ -145,7 +147,7 @@ function DetailsDrawer({ page, open, onClose }: { page: Page; open: boolean; onC
           <Input />
         </Form.Item>
         <Form.Item name="slug" label={t('pages.details.slug')} extra={t('sites.create.addressHint')} rules={[{ required: true }]}>
-          <Input addonBefore={`/sites/${page.siteAlias}/pages/`} />
+          <AddonInput addonBefore={`/sites/${page.siteAlias}/pages/`} />
         </Form.Item>
         <Form.Item name="description" label={t('sites.create.description')}>
           <Input.TextArea rows={3} maxLength={2000} />
@@ -179,7 +181,7 @@ function Comments({ page }: { page: Page }) {
     <section id="comments" className="bs-comments" aria-label={t('pages.comments.title')}>
       <Typography.Title level={2} style={{ fontSize: 20 }}>{t('pages.comments.title')}</Typography.Title>
       {page.commentsEnabled ? (
-        <Space direction="vertical" style={{ width: '100%' }}>
+        <Space orientation="vertical" style={{ width: '100%' }}>
           <Input.TextArea rows={3} value={text} maxLength={5000} onChange={(e) => setText(e.target.value)} placeholder={t('pages.comments.placeholder')} aria-label={t('pages.comments.placeholder')} />
           <Space wrap>
             <Select
@@ -201,13 +203,13 @@ function Comments({ page }: { page: Page }) {
       ) : (
         <Typography.Text type="secondary">{t('pages.comments.off')}</Typography.Text>
       )}
-      <List
+      <SimpleList
         dataSource={(comments.data ?? []).filter((c) => !c.isDeleted)}
         locale={{ emptyText: t('pages.comments.empty') }}
         renderItem={(c) => (
-          <List.Item>
-            <List.Item.Meta title={<Space><b>{c.authorName}</b><Typography.Text type="secondary">{formatDateTime(c.createdAt)}</Typography.Text></Space>} description={<span style={{ whiteSpace: 'pre-wrap' }}>{c.content}</span>} />
-          </List.Item>
+          <SimpleList.Item>
+            <SimpleList.Item.Meta title={<Space><b>{c.authorName}</b><Typography.Text type="secondary">{formatDateTime(c.createdAt)}</Typography.Text></Space>} description={<span style={{ whiteSpace: 'pre-wrap' }}>{c.content}</span>} />
+          </SimpleList.Item>
         )}
       />
     </section>
@@ -307,7 +309,7 @@ export default function PageScreen({ site, pageId }: { site: Site; pageId: strin
     modal.confirm({
       title: t('pages.commands.copy'),
       content: (
-        <Space direction="vertical" style={{ width: '100%' }}>
+        <Space orientation="vertical" style={{ width: '100%' }}>
           <Input defaultValue={title} onChange={(e) => (title = e.target.value)} aria-label={t('pages.editor.title')} />
           <SiteSelect defaultValue={site.id} onChange={(v) => (target = v)} />
         </Space>
@@ -326,7 +328,7 @@ export default function PageScreen({ site, pageId }: { site: Site; pageId: strin
     modal.confirm({
       title: t('pages.commands.email'),
       content: (
-        <Space direction="vertical" style={{ width: '100%' }}>
+        <Space orientation="vertical" style={{ width: '100%' }}>
           <UserSelect onChange={(v) => (ids = v)} />
           <Input.TextArea rows={3} placeholder={t('pages.commands.emailMessage')} onChange={(e) => (note = e.target.value)} />
           <Typography.Text type="secondary">{t('pages.commands.emailHint')}</Typography.Text>
@@ -425,7 +427,7 @@ export default function PageScreen({ site, pageId }: { site: Site; pageId: strin
           type="warning"
           showIcon
           style={{ marginBottom: 12 }}
-          message={t('pages.approval.pending', { step: page.approval.currentStep + 1, steps: page.approval.steps.length })}
+          title={t('pages.approval.pending', { step: page.approval.currentStep + 1, steps: page.approval.steps.length })}
           action={
             page.approval.canDecide && (
               <Space>
@@ -440,7 +442,7 @@ export default function PageScreen({ site, pageId }: { site: Site; pageId: strin
           }
         />
       )}
-      {page.showsDraft && <Alert type="info" banner message={t('pages.draftBanner')} style={{ marginBottom: 12 }} />}
+      {page.showsDraft && <Alert type="info" banner title={t('pages.draftBanner')} style={{ marginBottom: 12 }} />}
       <PageRenderer site={site} page={page} content={page.content} title={s.title} />
       {s.layout !== 'home' && !page.showsDraft && (
         <div className="bs-engagement">
@@ -476,7 +478,7 @@ function LikesCount({ page }: { page: Page }) {
         {t('pages.likes', { count: page.likes })}
       </Button>
       <Modal open={open} onCancel={() => setOpen(false)} footer={null} title={t('pages.likesTitle')}>
-        <List dataSource={names.data ?? []} renderItem={(n) => <List.Item>{n}</List.Item>} loading={names.isLoading} />
+        <SimpleList dataSource={names.data ?? []} renderItem={(n) => <SimpleList.Item>{n}</SimpleList.Item>} loading={names.isLoading} />
       </Modal>
     </>
   )

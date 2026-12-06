@@ -84,7 +84,7 @@ export default function AlertsPage() {
       title: t('ops.alert.message'),
       dataIndex: 'message',
       render: (v: string, r) => (
-        <Space direction="vertical" size={0}>
+        <Space orientation="vertical" size={0}>
           <span>{v}</span>
           {(r.relatedUserName || r.relatedWorkspaceName) && (
             <Typography.Text type="secondary" style={{ fontSize: 12 }}>

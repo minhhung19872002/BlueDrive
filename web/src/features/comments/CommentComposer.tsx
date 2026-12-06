@@ -162,7 +162,7 @@ export default function CommentComposer({
         }}
       />
       {attachments.length > 0 && (
-        <Space direction="vertical" size={4} style={{ width: '100%' }}>
+        <Space orientation="vertical" size={4} style={{ width: '100%' }}>
           {attachments.map((a) => (
             <div key={a.key}>
               <Tag

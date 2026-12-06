@@ -128,7 +128,7 @@ export default function AuditLogsPage() {
     try {
       const r = await verifyAuditChain()
       const content = (
-        <Space direction="vertical">
+        <Space orientation="vertical">
           <span>{r.message}</span>
           <span>{t('ops.audit.verifyChecked', { count: r.checked })}</span>
           {r.firstInvalidId !== null && <span>{t('ops.audit.verifyFirstInvalid', { id: r.firstInvalidId })}</span>}
@@ -150,7 +150,7 @@ export default function AuditLogsPage() {
       key: 'user',
       render: (_, r) =>
         r.userId || r.username ? (
-          <Space direction="vertical" size={0}>
+          <Space orientation="vertical" size={0}>
             <Typography.Text strong>{r.fullName || r.username}</Typography.Text>
             {r.username && (
               <Typography.Text type="secondary" style={{ fontSize: 12 }}>
@@ -332,10 +332,10 @@ export default function AuditLogsPage() {
         open={!!detail}
         onClose={() => setDetail(null)}
         title={t('ops.audit.detailTitle', { id: detail?.id ?? '' })}
-        width={Math.min(640, window.innerWidth)}
+        size={Math.min(640, window.innerWidth)}
       >
         {detail && (
-          <Space direction="vertical" size="middle" style={{ width: '100%' }}>
+          <Space orientation="vertical" size="middle" style={{ width: '100%' }}>
             <Descriptions column={1} size="small" bordered>
               <Descriptions.Item label={t('ops.audit.time')}>{formatDateTime(detail.occurredAt)}</Descriptions.Item>
               <Descriptions.Item label={t('ops.audit.user')}>

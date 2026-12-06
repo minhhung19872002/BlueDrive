@@ -98,7 +98,7 @@ export default function AccessLevelsPage() {
       <Alert
         type="info"
         showIcon
-        message={t("accessLevels.hint")}
+        title={t("accessLevels.hint")}
         style={{ marginBottom: 12 }}
       />
       <Table<AccessRightInfo>
@@ -114,7 +114,7 @@ export default function AccessLevelsPage() {
             key: "right",
             fixed: "left",
             render: (_, r) => (
-              <Space direction="vertical" size={0}>
+              <Space orientation="vertical" size={0}>
                 <span>{r.description}</span>
                 <Tag style={{ fontSize: 11 }}>{r.group}</Tag>
               </Space>
@@ -123,7 +123,7 @@ export default function AccessLevelsPage() {
           ...list.map((l) => ({
             title: (
               <Space
-                direction="vertical"
+                orientation="vertical"
                 size={2}
                 style={{ textAlign: "center" }}
               >
@@ -205,7 +205,7 @@ export default function AccessLevelsPage() {
           onCancel={() => setEditing(null)}
           destroyOnHidden
         >
-          <Space direction="vertical" style={{ width: "100%" }}>
+          <Space orientation="vertical" style={{ width: "100%" }}>
             <Input
               value={name}
               onChange={(e) => setName(e.target.value)}

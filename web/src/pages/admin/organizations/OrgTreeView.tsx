@@ -42,7 +42,7 @@ export default function OrgTreeView() {
             <Typography.Text delete={!n.isActive} type={n.isActive ? undefined : 'secondary'}>
               {n.name}
             </Typography.Text>
-            <Tag bordered={false}>{n.code}</Tag>
+            <Tag variant="filled">{n.code}</Tag>
             {n.type === 'phong_ban' && <Tag color="blue">{t('org.type.phong_ban')}</Tag>}
             {!n.isActive && <Tag>{t('status.inactive')}</Tag>}
             {n.userCount > 0 && (

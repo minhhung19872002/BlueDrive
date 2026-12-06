@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react'
 import { Alert, Card, Col, Form, Input, Modal, Radio, Result, Row, Select, Space, Steps, Typography } from 'antd'
+import { AddonInput } from '@/components/WithAddon'
 import { GlobalOutlined, NotificationOutlined, TeamOutlined } from '@ant-design/icons'
 import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
@@ -153,7 +154,7 @@ export default function CreateSiteModal({ open, onClose }: Props) {
                 rules={[{ required: true, message: t('sites.create.addressRequired') }]}
                 hasFeedback
               >
-                <Input addonBefore="/sites/" prefix={<GlobalOutlined />} />
+                <AddonInput addonBefore="/sites/" prefix={<GlobalOutlined />} />
               </Form.Item>
               <Form.Item name="description" label={t('sites.create.description')}>
                 <Input.TextArea rows={2} maxLength={2000} />
@@ -177,7 +178,7 @@ export default function CreateSiteModal({ open, onClose }: Props) {
               </Row>
               {needsApproval && (
                 <>
-                  <Alert type="info" showIcon message={t('sites.create.approvalNeeded')} style={{ marginBottom: 12 }} />
+                  <Alert type="info" showIcon title={t('sites.create.approvalNeeded')} style={{ marginBottom: 12 }} />
                   <Form.Item name="reason" label={t('sites.create.reason')}>
                     <Input.TextArea rows={2} maxLength={2000} />
                   </Form.Item>

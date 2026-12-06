@@ -25,7 +25,7 @@ export default function TransferOwnershipModal({ item, onClose }: { item: DriveI
       onCancel={onClose}
       destroyOnHidden
     >
-      <Alert type="info" showIcon message={t('ownership.hint')} style={{ marginBottom: 12 }} />
+      <Alert type="info" showIcon title={t('ownership.hint')} style={{ marginBottom: 12 }} />
       <Typography.Text>{t('ownership.to')}</Typography.Text>
       <PrincipalSelect multiple types={['user']} value={to} onChange={(v) => setTo(v.slice(-1))} placeholder={t('ownership.toPlaceholder')} />
     </Modal>

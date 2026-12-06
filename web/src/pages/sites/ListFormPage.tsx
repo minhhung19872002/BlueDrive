@@ -27,7 +27,7 @@ export default function ListFormPage() {
   const env = { listId: '', spaceId: '', people: {}, lookups: {} }
   return (
     <Card style={{ maxWidth: 720, margin: '24px auto' }} title={<><Typography.Text type="secondary">{f.siteTitle}</Typography.Text><Typography.Title level={3} style={{ margin: 0 }}>{f.listTitle}</Typography.Title></>}>
-      {f.layout?.header && <Alert type="info" message={<span style={{ whiteSpace: 'pre-wrap' }}>{f.layout.header}</span>} style={{ marginBottom: 16 }} />}
+      {f.layout?.header && <Alert type="info" title={<span style={{ whiteSpace: 'pre-wrap' }}>{f.layout.header}</span>} style={{ marginBottom: 16 }} />}
       <Form layout="vertical" onFinish={() => submit.mutate()}>
         {formSections(f.layout, f.columns.filter((c) => c.type !== 'lookup' && c.type !== 'image'), '').map((s, i) => (
           <fieldset key={i} className="bs-form-section">

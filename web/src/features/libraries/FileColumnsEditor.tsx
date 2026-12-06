@@ -26,7 +26,7 @@ export default function FileColumnsEditor({ fileId, canEdit }: { fileId: string;
   if (!columns.data || columns.data.length === 0) return null
   return (
     <>
-      <Divider orientation="left" orientationMargin={0} style={{ marginTop: 8 }}>
+      <Divider titlePlacement="start" styles={{ content: { margin: 0 } }} style={{ marginTop: 8 }}>
         {t('library.columnsTitle')}
       </Divider>
       {editing ? (

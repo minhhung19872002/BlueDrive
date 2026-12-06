@@ -64,7 +64,7 @@ function ImportDialog({ listId, columns, onClose }: { listId: string; columns: L
   const writable = columns.filter((c) => c.type !== 'calculated')
   return (
     <Modal open title={t('lists.import.title')} onCancel={onClose} onOk={() => run.mutate()} okButtonProps={{ disabled: !file || Object.keys(mapping).length === 0 }} confirmLoading={run.isPending} okText={t('lists.import.run')}>
-      <Space direction="vertical" style={{ width: '100%' }}>
+      <Space orientation="vertical" style={{ width: '100%' }}>
         <Upload accept=".xlsx,.csv" maxCount={1} beforeUpload={async (f) => {
           setFile(f)
           const p = await previewImport(f, listId)
@@ -160,7 +160,7 @@ export default function ListScreen({ site, listId }: { site: Site; listId: strin
   }
   const common = view ? { listId, view, columns: columns.data, filters, search: term, onOpen: (id: string) => setParams((p) => { p.set('item', id); return p }) } : null
   return (
-    <Space direction="vertical" size={12} style={{ width: '100%' }} className="bs-list">
+    <Space orientation="vertical" size={12} style={{ width: '100%' }} className="bs-list">
       <Space wrap style={{ width: '100%', justifyContent: 'space-between' }}>
         <div>
           <Typography.Title level={3} style={{ margin: 0 }}>{l.title}</Typography.Title>
@@ -173,7 +173,7 @@ export default function ListScreen({ site, listId }: { site: Site; listId: strin
             onChange={setView}
             aria-label={t('lists.views.choose')}
             options={(views.data ?? []).map((v) => ({ value: v.id, label: <Space>{v.name}{v.personal && <Tag>{t('lists.views.personalTag')}</Tag>}</Space> }))}
-            dropdownRender={(menu) => (
+            popupRender={(menu) => (
               <>
                 {menu}
                 <Button type="link" icon={<PlusOutlined />} onClick={() => setEditView('new')}>{t('lists.views.add')}</Button>
@@ -242,7 +242,7 @@ export default function ListScreen({ site, listId }: { site: Site; listId: strin
       {items.hasNextPage && (
         <Button onClick={() => void items.fetchNextPage()} loading={items.isFetchingNextPage}>{t('lists.loadMore')}</Button>
       )}
-      {l.settings.contentApproval && !l.rights.viewDrafts && <Alert type="info" showIcon message={t('lists.approvalNote')} />}
+      {l.settings.contentApproval && !l.rights.viewDrafts && <Alert type="info" showIcon title={t('lists.approvalNote')} />}
       {openItem && (
         <ItemPanel list={l} columns={columns.data} layout={form.data?.layout ?? null} itemId={openItem} env={env} onClose={() => setParams((p) => { p.delete('item'); return p })} />
       )}

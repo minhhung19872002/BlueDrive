@@ -58,7 +58,7 @@ function SiteContentsView({ site }: { site: Site }) {
   const [creating, setCreating] = useState(false)
   const c = contents.data
   return (
-    <Space direction="vertical" size={16} style={{ width: '100%' }}>
+    <Space orientation="vertical" size={16} style={{ width: '100%' }}>
       <Space wrap style={{ justifyContent: 'space-between', width: '100%' }}>
         <Typography.Title level={4} style={{ margin: 0 }}>
           {t('sites.contents.title')}
@@ -121,7 +121,7 @@ function SiteHome({ site }: { site: Site }) {
   const [folderId, setFolderId] = useFolderSearchParam()
   const office = useOfficeNewExtensions()
   return (
-    <Space direction="vertical" size={16} style={{ width: '100%' }}>
+    <Space orientation="vertical" size={16} style={{ width: '100%' }}>
       {site.description && site.header.layout !== 'extended' && <Typography.Paragraph style={{ fontSize: 16, margin: 0 }}>{site.description}</Typography.Paragraph>}
       <Typography.Title level={4} style={{ margin: 0 }}>
         {t('sites.home.documents')}
@@ -154,7 +154,7 @@ function SiteSettings({ site }: { site: Site }) {
               key: 'members',
               label: t('sites.settings.members'),
               children: (
-                <Space direction="vertical">
+                <Space orientation="vertical">
                   <Typography.Text type="secondary">{t('sites.settings.membersHint')}</Typography.Text>
                   <Button type="primary" disabled={!ws.data} onClick={() => setMembersOpen(true)}>
                     {t('sites.settings.manageMembers')}
@@ -187,7 +187,7 @@ function OrgNewsTab({ site }: { site: Site }) {
   const qc = useQueryClient()
   const toggle = useApiMutation((on: boolean) => setOrgNewsSite(site.id, on), { successMessage: t('news.orgNewsSaved'), onSuccess: () => void qc.invalidateQueries({ queryKey: ['sites'] }) })
   return (
-    <Space direction="vertical">
+    <Space orientation="vertical">
       <Typography.Paragraph>{t('news.orgNewsExplain')}</Typography.Paragraph>
       <Space>
         <Switch checked={site.isOrgNewsSite} loading={toggle.isPending} onChange={(on) => toggle.mutate(on)} aria-label={t('news.orgNewsTab')} />

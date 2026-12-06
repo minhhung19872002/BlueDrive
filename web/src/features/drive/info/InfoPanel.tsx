@@ -65,11 +65,11 @@ function LocationLinks({ workspaceId, crumbs }: { workspaceId: string; crumbs: B
 function ScanAlert({ status, blocked }: { status: ScanStatus; blocked: boolean }) {
   const { t } = useTranslation()
   const style = { marginBottom: 12 }
-  if (status === 'infected') return <Alert type="error" showIcon message={t('info.infected')} style={style} />
+  if (status === 'infected') return <Alert type="error" showIcon title={t('info.infected')} style={style} />
   if (status === 'pending' || status === 'scanning')
-    return <Alert type="info" showIcon message={t(blocked ? 'info.scanPending' : 'info.scanPendingOwner')} style={style} />
-  if (status === 'too_large') return <Alert type="warning" showIcon message={t('info.scanTooLarge')} style={style} />
-  if (status === 'failed') return <Alert type="warning" showIcon message={t('info.scanFailed')} style={style} />
+    return <Alert type="info" showIcon title={t(blocked ? 'info.scanPending' : 'info.scanPendingOwner')} style={style} />
+  if (status === 'too_large') return <Alert type="warning" showIcon title={t('info.scanTooLarge')} style={style} />
+  if (status === 'failed') return <Alert type="warning" showIcon title={t('info.scanFailed')} style={style} />
   return null
 }
 
@@ -90,7 +90,7 @@ function FileInfo({ id, onManageAccess }: { id: string; onManageAccess?: InfoPan
         sub={f.title && f.title !== f.name ? f.title : undefined}
       />
       {f.approvalStatus === 'rejected' && f.rejectionReason && (
-        <Alert type="error" showIcon message={t('info.rejectedReason', { reason: f.rejectionReason })} style={{ marginBottom: 12 }} />
+        <Alert type="error" showIcon title={t('info.rejectedReason', { reason: f.rejectionReason })} style={{ marginBottom: 12 }} />
       )}
       <ScanAlert status={f.scanStatus} blocked={f.contentBlocked} />
       <FileLibraryBar file={f} />
@@ -181,7 +181,7 @@ function FileInfo({ id, onManageAccess }: { id: string; onManageAccess?: InfoPan
         open={versionsOpen}
         onClose={() => setVersionsOpen(false)}
         title={t('collab.versions.historyOf', { name: f.name })}
-        width="min(420px, 100vw)"
+        size="min(420px, 100vw)"
         destroyOnHidden
       >
         <VersionsPanel fileId={f.id} />

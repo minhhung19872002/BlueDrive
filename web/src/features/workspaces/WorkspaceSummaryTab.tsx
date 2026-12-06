@@ -50,7 +50,7 @@ export default function WorkspaceSummaryTab({ workspaceId }: { workspaceId: stri
   if (summary.isError) return <Result status="warning" subTitle={getErrorMessage(summary.error)} />
 
   return (
-    <Space direction="vertical" size={16} style={{ width: '100%' }}>
+    <Space orientation="vertical" size={16} style={{ width: '100%' }}>
       <Row gutter={[16, 16]}>
         <Col xs={12} md={6}>
           <Card size="small" className="bd-stat-card">

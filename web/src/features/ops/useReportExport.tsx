@@ -24,7 +24,7 @@ export function useReportQueuedNotice() {
       const key = `report-${job.id}`
       notification.info({
         key,
-        message: job.title,
+        title: job.title,
         description: t('ops.report.processing'),
         placement: 'topRight',
         duration: 8,

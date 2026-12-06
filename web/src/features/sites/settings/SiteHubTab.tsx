@@ -21,7 +21,7 @@ function HubPermissions({ site }: { site: Site }) {
     },
   })
   return (
-    <Space direction="vertical" style={{ width: '100%' }}>
+    <Space orientation="vertical" style={{ width: '100%' }}>
       <Typography.Text type="secondary">{t('hubs.permissionsHint')}</Typography.Text>
       <Typography.Text>{t('hubs.allowedCount', { count: loaded.data?.length ?? 0 })}</Typography.Text>
       <PrincipalSelect multiple types={['user', 'group', 'organization']} value={value} onChange={setValue} />
@@ -47,10 +47,10 @@ export default function SiteHubTab({ site }: { site: Site }) {
   const home = useApiMutation((on: boolean) => setHomeSite(site.id, on), { successMessage: t('hubs.saved'), onSuccess: () => { refresh(); void qc.invalidateQueries({ queryKey: ['global-navigation'] }) } })
   const options = (hubs.data ?? []).filter((h) => h.id !== site.id && (h.canAssociate || h.id === site.hubId)).map((h) => ({ value: h.id, label: h.title }))
   return (
-    <Space direction="vertical" size={16} style={{ width: '100%', maxWidth: 900 }}>
+    <Space orientation="vertical" size={16} style={{ width: '100%', maxWidth: 900 }}>
       {site.rights.administer && (
         <Card size="small" title={t('hubs.registration')}>
-          <Space direction="vertical">
+          <Space orientation="vertical">
             <Space><Switch checked={site.isHub} loading={register.isPending} onChange={(on) => register.mutate(on)} aria-label={t('hubs.isHub')} />{t('hubs.isHub')}</Space>
             <Typography.Text type="secondary">{t('hubs.registrationHint')}</Typography.Text>
           </Space>
@@ -60,7 +60,7 @@ export default function SiteHubTab({ site }: { site: Site }) {
         <Card size="small" title={site.isHub ? t('hubs.parent') : t('hubs.association')}>
           <Select allowClear style={{ width: 360 }} value={site.hubId ?? undefined} loading={hubs.isLoading || associate.isPending} placeholder={t('hubs.none')}
             onChange={(v) => associate.mutate(v ?? null)} options={options} aria-label={t('hubs.association')} />
-          {site.hubId && <Alert style={{ marginTop: 8 }} type="info" showIcon message={t('hubs.themeNote')} />}
+          {site.hubId && <Alert style={{ marginTop: 8 }} type="info" showIcon title={t('hubs.themeNote')} />}
         </Card>
       )}
       {site.isHub && (site.rights.design || site.rights.administer) && (
@@ -73,7 +73,7 @@ export default function SiteHubTab({ site }: { site: Site }) {
       )}
       {site.rights.administer && site.type === 'communication' && (
         <Card size="small" title={t('hubs.homeSite')}>
-          <Space direction="vertical">
+          <Space orientation="vertical">
             <Space><Switch checked={site.isHomeSite} loading={home.isPending} onChange={(on) => home.mutate(on)} aria-label={t('hubs.homeSite')} />{t('hubs.homeSite')}</Space>
             <Typography.Text type="secondary">{t('hubs.homeSiteHint')}</Typography.Text>
           </Space>

@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react'
-import { App, Alert, Button, Drawer, Form, Input, List, Popconfirm, Select, Space, Table, Tabs, Tag, Typography, Upload } from 'antd'
+import { App, Alert, Button, Drawer, Form, Input, Popconfirm, Select, Space, Table, Tabs, Tag, Typography, Upload } from 'antd'
+import SimpleList from '@/components/SimpleList'
 import { CheckOutlined, CloseOutlined, DeleteOutlined, DownloadOutlined, LinkOutlined, PaperClipOutlined } from '@ant-design/icons'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
@@ -32,7 +33,7 @@ function ItemForm({ list, columns, layout, values, onChange, env }: {
   const sections = formSections(layout, columns, '')
   return (
     <Form layout="vertical">
-      {layout?.header && <Alert type="info" showIcon={false} message={<span style={{ whiteSpace: 'pre-wrap' }}>{layout.header}</span>} style={{ marginBottom: 16 }} />}
+      {layout?.header && <Alert type="info" showIcon={false} title={<span style={{ whiteSpace: 'pre-wrap' }}>{layout.header}</span>} style={{ marginBottom: 16 }} />}
       {sections.map((s, i) => (
         <fieldset key={i} className="bs-form-section">
           {s.title && <legend>{s.title}</legend>}
@@ -62,7 +63,7 @@ function Attachments({ item }: { item: ListItem }) {
   const files = useQuery({ queryKey: ['list-items', item.id, 'attachments'], queryFn: () => itemAttachments(item.id) })
   const remove = useApiMutation((id: string) => deleteAttachment(item.id, id), { onSuccess: () => void qc.invalidateQueries({ queryKey: ['list-items', item.id] }) })
   return (
-    <Space direction="vertical" style={{ width: '100%' }}>
+    <Space orientation="vertical" style={{ width: '100%' }}>
       {item.canEdit && (
         <Upload
           showUploadList={false}
@@ -76,11 +77,11 @@ function Attachments({ item }: { item: ListItem }) {
           <Button icon={<PaperClipOutlined />}>{t('lists.item.attach')}</Button>
         </Upload>
       )}
-      <List
+      <SimpleList
         dataSource={files.data ?? []}
         locale={{ emptyText: t('lists.item.noAttachments') }}
         renderItem={(a) => (
-          <List.Item
+          <SimpleList.Item
             actions={[
               <Button key="d" type="text" icon={<DownloadOutlined />} aria-label={t('lists.item.download')} onClick={() => void downloadAttachment(item.id, a)} />,
               ...(item.canEdit
@@ -88,8 +89,8 @@ function Attachments({ item }: { item: ListItem }) {
                 : []),
             ]}
           >
-            <List.Item.Meta title={a.fileName} description={`${formatBytes(a.sizeBytes)} · ${a.createdBy?.name ?? ''} · ${formatDateTime(a.createdAt)}`} />
-          </List.Item>
+            <SimpleList.Item.Meta title={a.fileName} description={`${formatBytes(a.sizeBytes)} · ${a.createdBy?.name ?? ''} · ${formatDateTime(a.createdAt)}`} />
+          </SimpleList.Item>
         )}
       />
     </Space>
@@ -113,7 +114,7 @@ function Comments({ item, enabled }: { item: ListItem; enabled: boolean }) {
     },
   })
   return (
-    <Space direction="vertical" style={{ width: '100%' }}>
+    <Space orientation="vertical" style={{ width: '100%' }}>
       {enabled ? (
         <>
           <Input.TextArea rows={3} maxLength={5000} value={text} onChange={(e) => setText(e.target.value)} placeholder={t('pages.comments.placeholder')} aria-label={t('pages.comments.placeholder')} />
@@ -128,13 +129,13 @@ function Comments({ item, enabled }: { item: ListItem; enabled: boolean }) {
       ) : (
         <Typography.Text type="secondary">{t('lists.item.commentsOff')}</Typography.Text>
       )}
-      <List
+      <SimpleList
         dataSource={(comments.data ?? []).filter((c) => !c.isDeleted)}
         locale={{ emptyText: t('pages.comments.empty') }}
         renderItem={(c) => (
-          <List.Item>
-            <List.Item.Meta title={<Space><b>{c.authorName}</b><Typography.Text type="secondary">{formatDateTime(c.createdAt)}</Typography.Text></Space>} description={<span style={{ whiteSpace: 'pre-wrap' }}>{c.content}</span>} />
-          </List.Item>
+          <SimpleList.Item>
+            <SimpleList.Item.Meta title={<Space><b>{c.authorName}</b><Typography.Text type="secondary">{formatDateTime(c.createdAt)}</Typography.Text></Space>} description={<span style={{ whiteSpace: 'pre-wrap' }}>{c.content}</span>} />
+          </SimpleList.Item>
         )}
       />
     </Space>
@@ -240,7 +241,7 @@ export default function ItemPanel({ list, columns, layout, itemId, env, onClose 
   return (
     <Drawer
       open
-      width={Math.min(640, window.innerWidth)}
+      size={Math.min(640, window.innerWidth)}
       onClose={onClose}
       title={isNew ? t('lists.item.new') : item ? itemTitle(item) : t('common.loading')}
       extra={
@@ -257,7 +258,7 @@ export default function ItemPanel({ list, columns, layout, itemId, env, onClose 
       {item && item.approvalStatus !== 'approved' && (
         <Alert
           type={item.approvalStatus === 'rejected' ? 'error' : 'warning'}
-          message={t(`lists.approval.${item.approvalStatus}`)}
+          title={t(`lists.approval.${item.approvalStatus}`)}
           style={{ marginBottom: 12 }}
           action={list.rights.approve && (
             <Space>

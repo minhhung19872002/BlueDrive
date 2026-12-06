@@ -232,7 +232,7 @@ function DataExportCard() {
   return (
     <Card size="small" title={t('ops.dataExport.title')}>
       <Typography.Paragraph type="secondary">{t('ops.dataExport.hint')}</Typography.Paragraph>
-      <Space direction="vertical">
+      <Space orientation="vertical">
         <Checkbox checked={includeVersions} onChange={(e) => setIncludeVersions(e.target.checked)}>
           {t('ops.dataExport.includeVersions')}
         </Checkbox>
@@ -279,7 +279,7 @@ export default function BackupsPage() {
     modal.confirm({
       title: t('ops.backup.nowTitle'),
       content: (
-        <Space direction="vertical">
+        <Space orientation="vertical">
           <span>{t('ops.backup.nowConfirm')}</span>
           <Checkbox onChange={(e) => (fullRef.current = e.target.checked)}>
             {t('ops.backup.forceFull')}
@@ -318,7 +318,7 @@ export default function BackupsPage() {
       title: t('ops.backup.type'),
       dataIndex: 'type',
       render: (v: BackupJob['type'], r) => (
-        <Space direction="vertical" size={0}>
+        <Space orientation="vertical" size={0}>
           <span>{t(`ops.backup.types.${v}`)}</span>
           {r.requestedByName && (
             <Typography.Text type="secondary" style={{ fontSize: 12 }}>
@@ -427,8 +427,8 @@ export default function BackupsPage() {
           </Space>
         }
       />
-      {running && <Alert type="info" showIcon message={t('ops.backup.runningNotice')} style={{ marginBottom: 16 }} />}
-      {schedule.isError && <Alert type="error" showIcon message={getErrorMessage(schedule.error)} style={{ marginBottom: 16 }} />}
+      {running && <Alert type="info" showIcon title={t('ops.backup.runningNotice')} style={{ marginBottom: 16 }} />}
+      {schedule.isError && <Alert type="error" showIcon title={getErrorMessage(schedule.error)} style={{ marginBottom: 16 }} />}
 
       <Row gutter={[16, 16]} style={{ marginBottom: 16 }}>
         <Col xs={24} xl={12}>
@@ -439,7 +439,7 @@ export default function BackupsPage() {
           )}
         </Col>
         <Col xs={24} xl={12}>
-          <Space direction="vertical" size={16} style={{ width: '100%' }}>
+          <Space orientation="vertical" size={16} style={{ width: '100%' }}>
             <Card size="small" title={t('ops.backup.restoreTitle')}>
               <Typography.Paragraph>{t('ops.backup.restoreHint')}</Typography.Paragraph>
               <Typography.Paragraph>
@@ -455,7 +455,7 @@ export default function BackupsPage() {
                   </Typography.Text>
                 </Typography.Paragraph>
               )}
-              <Alert type="warning" showIcon style={{ marginTop: 12 }} message={t('ops.backup.restoreWarning')} />
+              <Alert type="warning" showIcon style={{ marginTop: 12 }} title={t('ops.backup.restoreWarning')} />
             </Card>
             {can('dataexport.admin') && <DataExportCard />}
           </Space>

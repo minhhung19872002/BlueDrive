@@ -24,7 +24,7 @@ export default function FileViewerModal({ fileId, siblings, onClose }: FileViewe
       width="100%"
       className="bd-viewer-modal"
       style={{ top: 0, maxWidth: '100vw', paddingBottom: 0 }}
-      styles={{ body: { padding: 0 }, content: { padding: 0, borderRadius: 0 } }}
+      styles={{ body: { padding: 0 }, container: { padding: 0, borderRadius: 0 } }}
       destroyOnHidden
     >
       <FileViewer

@@ -1,5 +1,6 @@
 import { useState } from 'react'
-import { App, Button, Card, Checkbox, Col, Form, Input, InputNumber, Modal, Popconfirm, Radio, Row, Select, Space, Spin, Switch, Table, Tabs, Tag, Typography } from 'antd'
+import { App, Button, Card, Checkbox, Col, Form, Input, Modal, Popconfirm, Radio, Row, Select, Space, Spin, Switch, Table, Tabs, Tag, Typography } from 'antd'
+import { AddonInputNumber } from '@/components/WithAddon'
 import { ArrowDownOutlined, ArrowUpOutlined, CopyOutlined, DeleteOutlined, EditOutlined, PlusOutlined } from '@ant-design/icons'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
@@ -32,11 +33,11 @@ function General({ list }: { list: SiteListInfo }) {
     <Form layout="vertical" style={{ maxWidth: 720 }}>
       <Form.Item label={t('lists.settings.name')} required><Input value={title} maxLength={255} onChange={(e) => setTitle(e.target.value)} /></Form.Item>
       <Form.Item label={t('lists.settings.description')}><Input.TextArea rows={2} maxLength={2000} value={description} onChange={(e) => setDescription(e.target.value)} /></Form.Item>
-      <Space direction="vertical">
+      <Space orientation="vertical">
         <Checkbox checked={s.showInNavigation} onChange={(e) => set({ showInNavigation: e.target.checked })}>{t('lists.settings.navigation')}</Checkbox>
         <Space>
           <Checkbox checked={s.versioning} onChange={(e) => set({ versioning: e.target.checked })}>{t('lists.settings.versioning')}</Checkbox>
-          {s.versioning && <InputNumber min={1} max={50000} value={s.versionLimit} onChange={(v) => set({ versionLimit: v ?? 500 })} addonAfter={t('lists.settings.versionsKept')} />}
+          {s.versioning && <AddonInputNumber min={1} max={50000} value={s.versionLimit} onChange={(v) => set({ versionLimit: v ?? 500 })} addonAfter={t('lists.settings.versionsKept')} />}
         </Space>
         <Checkbox checked={s.attachments} onChange={(e) => set({ attachments: e.target.checked })}>{t('lists.settings.attachments')}</Checkbox>
         <Checkbox checked={s.comments} onChange={(e) => set({ comments: e.target.checked })}>{t('lists.settings.comments')}</Checkbox>
@@ -46,14 +47,14 @@ function General({ list }: { list: SiteListInfo }) {
         <Col xs={24} md={12}>
           <Form.Item label={t('lists.settings.itemRead')}>
             <Radio.Group value={s.itemRead} onChange={(e) => set({ itemRead: e.target.value })}>
-              <Space direction="vertical"><Radio value="all">{t('lists.settings.allItems')}</Radio><Radio value="own">{t('lists.settings.ownItems')}</Radio></Space>
+              <Space orientation="vertical"><Radio value="all">{t('lists.settings.allItems')}</Radio><Radio value="own">{t('lists.settings.ownItems')}</Radio></Space>
             </Radio.Group>
           </Form.Item>
         </Col>
         <Col xs={24} md={12}>
           <Form.Item label={t('lists.settings.itemEdit')}>
             <Radio.Group value={s.itemEdit} onChange={(e) => set({ itemEdit: e.target.value })}>
-              <Space direction="vertical"><Radio value="all">{t('lists.settings.allItems')}</Radio><Radio value="own">{t('lists.settings.ownItems')}</Radio></Space>
+              <Space orientation="vertical"><Radio value="all">{t('lists.settings.allItems')}</Radio><Radio value="own">{t('lists.settings.ownItems')}</Radio></Space>
             </Radio.Group>
           </Form.Item>
         </Col>
@@ -171,7 +172,7 @@ function FormDesignerInner({ list, columns, initial, onSaved, t }: { list: SiteL
   const save = useApiMutation(() => saveForm(list.id, layout), { successMessage: t('lists.form.saved'), onSuccess: onSaved })
   const setSection = (i: number, patch: Partial<{ title: string; columns: string[] }>) => setLayout((l) => ({ ...l, sections: (l.sections ?? []).map((s, j) => (j === i ? { ...s, ...patch } : s)) }))
   return (
-    <Space direction="vertical" style={{ width: '100%', maxWidth: 820 }}>
+    <Space orientation="vertical" style={{ width: '100%', maxWidth: 820 }}>
       <Form layout="vertical">
         <Form.Item label={t('lists.form.header')}><Input.TextArea rows={2} maxLength={2000} value={layout.header ?? ''} onChange={(e) => setLayout({ ...layout, header: e.target.value })} /></Form.Item>
       </Form>
@@ -222,7 +223,7 @@ function RuleEditor({ list, columns, rule, onClose }: { list: SiteListInfo; colu
               <Input style={{ width: 200 }} placeholder={t('lists.rules.equals')} value={r.condition.equals == null ? '' : String(r.condition.equals)} onChange={(e) => setR({ ...r, condition: { ...r.condition, equals: e.target.value || undefined } })} />
             )}
             {r.trigger === 'date_reached' && (
-              <InputNumber min={-365} max={365} value={r.condition.offsetDays ?? 0} onChange={(v) => setR({ ...r, condition: { ...r.condition, offsetDays: v ?? 0 } })} addonAfter={t('lists.rules.offsetDays')} />
+              <AddonInputNumber min={-365} max={365} value={r.condition.offsetDays ?? 0} onChange={(v) => setR({ ...r, condition: { ...r.condition, offsetDays: v ?? 0 } })} addonAfter={t('lists.rules.offsetDays')} />
             )}
           </Space>
         )}
@@ -301,7 +302,7 @@ function Sharing({ list }: { list: SiteListInfo }) {
   const toggle = useApiMutation((enabled: boolean) => setFormLink(list.id, enabled), { onSuccess: () => void qc.invalidateQueries({ queryKey: listKeys.list(list.id) }) })
   const url = list.settings.formToken ? `${window.location.origin}/forms/${list.settings.formToken}` : null
   return (
-    <Space direction="vertical" style={{ maxWidth: 720 }}>
+    <Space orientation="vertical" style={{ maxWidth: 720 }}>
       <Typography.Paragraph>{t('lists.share.explain')}</Typography.Paragraph>
       <Space>
         <Switch checked={!!url} loading={toggle.isPending} onChange={(on) => toggle.mutate(on)} aria-label={t('lists.share.toggle')} />
@@ -350,7 +351,7 @@ export default function ListSettingsScreen({ site, listId }: { site: Site; listI
   if (!list.data) return <Spin />
   const l = list.data
   return (
-    <Space direction="vertical" style={{ width: '100%' }} size={12}>
+    <Space orientation="vertical" style={{ width: '100%' }} size={12}>
       <Space wrap style={{ width: '100%', justifyContent: 'space-between' }}>
         <Typography.Title level={3} style={{ margin: 0 }}>
           <Link to={`/sites/${site.alias}/lists/${listId}`}>{l.title}</Link> · {t('lists.settings.title')}

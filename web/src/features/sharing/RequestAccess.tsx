@@ -27,12 +27,12 @@ export default function RequestAccess({ info, extra }: { info: AccessInfo; extra
       subTitle={info.ownerName ? t('requestAccess.subtitleOwner', { name: info.ownerName }) : t('requestAccess.subtitle')}
       extra={
         sent ? (
-          <Space direction="vertical">
+          <Space orientation="vertical">
             <Typography.Text type="success">{t('requestAccess.pending')}</Typography.Text>
             {extra}
           </Space>
         ) : (
-          <Space direction="vertical" style={{ width: 360, maxWidth: '100%', textAlign: 'left' }}>
+          <Space orientation="vertical" style={{ width: 360, maxWidth: '100%', textAlign: 'left' }}>
             <Select
               style={{ width: '100%' }}
               value={chosen}

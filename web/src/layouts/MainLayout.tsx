@@ -303,7 +303,7 @@ export default function MainLayout() {
             placement="left"
             open={drawerOpen}
             onClose={() => setDrawerOpen(false)}
-            width={SIDER_WIDTH + 16}
+            size={SIDER_WIDTH + 16}
             title={appName}
             rootClassName="bd-sider-drawer"
             styles={{ body: { padding: 0 } }}

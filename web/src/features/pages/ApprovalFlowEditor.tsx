@@ -31,8 +31,8 @@ function Editor({ site, initial }: { site: Site; initial: ApprovalFlow }) {
   const [flow, setFlow] = useState<ApprovalFlow>(initial)
   const save = useApiMutation(() => saveApprovalFlow(site.id, flow), { successMessage: t('sites.settings.saved'), invalidate: [pageKeys.flow(site.id)] })
   return (
-    <Space direction="vertical" style={{ width: '100%', maxWidth: 720 }} size={12}>
-      <Alert type="info" showIcon message={t('pages.flow.hint')} />
+    <Space orientation="vertical" style={{ width: '100%', maxWidth: 720 }} size={12}>
+      <Alert type="info" showIcon title={t('pages.flow.hint')} />
       <Space>
         <Switch checked={flow.enabled} onChange={(v) => setFlow({ ...flow, enabled: v })} disabled={!site.rights.manage} aria-label={t('pages.flow.enabled')} />
         <Typography.Text>{t('pages.flow.enabled')}</Typography.Text>

@@ -1,5 +1,6 @@
 import { useState } from 'react'
-import { Avatar, Button, Card, Col, Empty, Input, List, Row, Segmented, Select, Skeleton, Space, Tag, Typography } from 'antd'
+import { Avatar, Button, Card, Col, Empty, Input, Row, Segmented, Select, Skeleton, Space, Tag, Typography } from 'antd'
+import SimpleList from '@/components/SimpleList'
 import { PlusOutlined, StarFilled } from '@ant-design/icons'
 import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
@@ -31,7 +32,7 @@ function SiteCardView({ site }: { site: SiteCard }) {
             </Avatar>
           )}
         </div>
-        <Space direction="vertical" size={2} style={{ width: '100%' }}>
+        <Space orientation="vertical" size={2} style={{ width: '100%' }}>
           <Typography.Text strong ellipsis={{ tooltip: site.title }}>
             {site.following && <StarFilled style={{ color: '#d48806', marginInlineEnd: 4 }} aria-label={t('sites.following')} />}
             {site.title}
@@ -133,18 +134,18 @@ export default function SitesStartPage() {
       <Row gutter={[16, 16]} style={{ marginTop: 24 }}>
         <Col xs={24} lg={14}>
           <Card size="small" title={t('hubs.newsForMe')}>
-            <List size="small" dataSource={news.data ?? []} locale={{ emptyText: t('news.empty') }} renderItem={(n) => (
-              <List.Item>
-                <List.Item.Meta title={n.isLink && n.linkUrl ? <a href={n.linkUrl} target="_blank" rel="noopener noreferrer">{n.title}</a> : <Link to={`/sites/${n.siteAlias}/pages/${n.pageId}`}>{n.title}</Link>}
+            <SimpleList size="small" dataSource={news.data ?? []} locale={{ emptyText: t('news.empty') }} renderItem={(n) => (
+              <SimpleList.Item>
+                <SimpleList.Item.Meta title={n.isLink && n.linkUrl ? <a href={n.linkUrl} target="_blank" rel="noopener noreferrer">{n.title}</a> : <Link to={`/sites/${n.siteAlias}/pages/${n.pageId}`}>{n.title}</Link>}
                   description={`${n.siteTitle}${n.publishedAt ? ` · ${dayjs(n.publishedAt).format('L')}` : ''}`} />
-              </List.Item>
+              </SimpleList.Item>
             )} />
           </Card>
         </Col>
         <Col xs={24} lg={10}>
           <Card size="small" title={t('hubs.recentFiles')}>
-            <List size="small" dataSource={files.data ?? []} locale={{ emptyText: t('news.nothing') }} renderItem={(f) => (
-              <List.Item><List.Item.Meta title={f.name} description={dayjs(f.updatedAt ?? f.createdAt).format('L LT')} /></List.Item>
+            <SimpleList size="small" dataSource={files.data ?? []} locale={{ emptyText: t('news.nothing') }} renderItem={(f) => (
+              <SimpleList.Item><SimpleList.Item.Meta title={f.name} description={dayjs(f.updatedAt ?? f.createdAt).format('L LT')} /></SimpleList.Item>
             )} />
           </Card>
         </Col>

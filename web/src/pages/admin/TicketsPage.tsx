@@ -235,7 +235,7 @@ export default function TicketsPage() {
         }
       />
 
-      {sla.isError && <Alert type="error" showIcon message={getErrorMessage(sla.error)} style={{ marginBottom: 16 }} />}
+      {sla.isError && <Alert type="error" showIcon title={getErrorMessage(sla.error)} style={{ marginBottom: 16 }} />}
       <Row gutter={[16, 16]} style={{ marginBottom: 16 }}>
         {[
           { key: 'total', title: t('ops.ticket.sla.total'), value: s?.total ?? 0 },
@@ -253,7 +253,7 @@ export default function TicketsPage() {
         ].map((c) => (
           <Col key={c.key} xs={12} md={8} xl={c.key === 'urgent' || c.key === 'normal' ? 4 : 3}>
             <Card size="small" loading={sla.isLoading} className="bd-stat-card">
-              <Statistic title={c.title} value={c.value} valueStyle={c.color ? { color: c.color } : undefined} />
+              <Statistic title={c.title} value={c.value} styles={{ content: c.color ? { color: c.color } : undefined }} />
             </Card>
           </Col>
         ))}
@@ -361,7 +361,7 @@ export default function TicketsPage() {
       <Drawer
         open={!!openId}
         onClose={() => openTicket(null)}
-        width={Math.min(720, window.innerWidth)}
+        size={Math.min(720, window.innerWidth)}
         title={detail.data ? `${detail.data.code} — ${detail.data.title}` : t('ops.ticket.detail')}
       >
         {detail.isLoading ? (
@@ -369,9 +369,9 @@ export default function TicketsPage() {
             <Spin />
           </div>
         ) : detail.isError ? (
-          <Alert type="error" showIcon message={getErrorMessage(detail.error)} />
+          <Alert type="error" showIcon title={getErrorMessage(detail.error)} />
         ) : detail.data ? (
-          <Space direction="vertical" size="middle" style={{ width: '100%' }}>
+          <Space orientation="vertical" size="middle" style={{ width: '100%' }}>
             {canProcess && <ProcessForm ticket={detail.data} onSaved={onSaved} />}
             <TicketDetailView ticket={detail.data} />
           </Space>

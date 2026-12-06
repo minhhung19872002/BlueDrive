@@ -20,12 +20,12 @@ export default function SiteAccessReviewTab({ site }: { site: Site }) {
     onSuccess: () => void qc.invalidateQueries({ queryKey: ['site-access-reviews', site.id] }),
   })
   return (
-    <Space direction="vertical" style={{ width: '100%' }} size="middle">
+    <Space orientation="vertical" style={{ width: '100%' }} size="middle">
       {pending && (
         <Alert
           type="warning"
           showIcon
-          message={t('siteAdmin.reviewPending', { date: dayjs(pending.dueAt).format('L') })}
+          title={t('siteAdmin.reviewPending', { date: dayjs(pending.dueAt).format('L') })}
           description={
             <Space direction="vertical" style={{ width: '100%' }}>
               <Typography.Text>{t('siteAdmin.reviewHowTo')}</Typography.Text>

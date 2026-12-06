@@ -23,7 +23,7 @@ export async function confirmMove(t: TFunction, items: ItemRef[], workspaceId: s
       okText: t('moveWarning.ok'),
       content: (
         <>
-          {p.ownershipToSpace && <Alert type="info" showIcon message={t('moveWarning.ownership')} style={{ marginBottom: 8 }} />}
+          {p.ownershipToSpace && <Alert type="info" showIcon title={t('moveWarning.ownership')} style={{ marginBottom: 8 }} />}
           {p.lose.length > 0 && (
             <Typography.Paragraph>
               <strong>{t('moveWarning.lose')}</strong> {list(p.lose)}

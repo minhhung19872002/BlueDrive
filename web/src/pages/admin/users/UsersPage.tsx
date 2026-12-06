@@ -51,7 +51,7 @@ export default function UsersPage() {
       sorter: true,
       sortOrder: sortOrderOf('username'),
       render: (_, u) => (
-        <Space direction="vertical" size={0}>
+        <Space orientation="vertical" size={0}>
           <Typography.Text strong>{u.fullName}</Typography.Text>
           <Typography.Text type="secondary" style={{ fontSize: 12 }}>
             {u.username}

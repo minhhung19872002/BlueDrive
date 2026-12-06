@@ -29,7 +29,7 @@ export default function SitePagesView({ site }: { site: Site }) {
   const restore = useApiMutation((id: string) => restorePage(id), { successMessage: t('pages.restored'), invalidate: [pageKeys.all] })
 
   return (
-    <Space direction="vertical" size={12} style={{ width: '100%' }}>
+    <Space orientation="vertical" size={12} style={{ width: '100%' }}>
       <Space wrap style={{ justifyContent: 'space-between', width: '100%' }}>
         <Typography.Title level={4} style={{ margin: 0 }}>
           {t('pages.list.title')}

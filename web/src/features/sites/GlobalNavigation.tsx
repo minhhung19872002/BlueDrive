@@ -39,7 +39,7 @@ export function GlobalNavigationButton() {
   return (
     <>
       <Button type="text" icon={<AppstoreOutlined />} aria-label={t('hubs.global')} onClick={() => setOpen(true)} />
-      <Drawer open={open} onClose={() => setOpen(false)} placement="left" width={320} title={t('hubs.global')}>
+      <Drawer open={open} onClose={() => setOpen(false)} placement="left" size={320} title={t('hubs.global')}>
         {nav.data.homeSiteAlias && (
           <Link to={`/sites/${nav.data.homeSiteAlias}`} onClick={() => setOpen(false)} className="bs-global-home">
             <HomeOutlined /> {nav.data.homeSiteTitle}

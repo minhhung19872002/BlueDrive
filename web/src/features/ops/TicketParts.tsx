@@ -1,4 +1,5 @@
-import { Descriptions, Empty, List, Space, Tag, Timeline, Typography } from 'antd'
+import { Descriptions, Empty, Space, Tag, Timeline, Typography } from 'antd'
+import SimpleList from '@/components/SimpleList'
 import { ClockCircleOutlined, PaperClipOutlined } from '@ant-design/icons'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
@@ -40,7 +41,7 @@ export function TicketDue({ ticket }: { ticket: Ticket }) {
 export function TicketDetailView({ ticket }: { ticket: Ticket }) {
   const { t } = useTranslation()
   return (
-    <Space direction="vertical" size="middle" style={{ width: '100%' }}>
+    <Space orientation="vertical" size="middle" style={{ width: '100%' }}>
       <Descriptions column={1} size="small" bordered>
         <Descriptions.Item label={t('ops.ticket.code')}>
           <Typography.Text copyable>{ticket.code}</Typography.Text>
@@ -82,15 +83,15 @@ export function TicketDetailView({ ticket }: { ticket: Ticket }) {
       {ticket.attachmentFileIds.length > 0 && (
         <div>
           <Typography.Text strong>{t('ops.ticket.attachments')}</Typography.Text>
-          <List
+          <SimpleList
             size="small"
             dataSource={ticket.attachmentFileIds}
             renderItem={(id, i) => (
-              <List.Item>
+              <SimpleList.Item>
                 <Link to={`/files/${id}`}>
                   <PaperClipOutlined /> {t('ops.ticket.attachmentN', { n: i + 1 })}
                 </Link>
-              </List.Item>
+              </SimpleList.Item>
             )}
           />
         </div>

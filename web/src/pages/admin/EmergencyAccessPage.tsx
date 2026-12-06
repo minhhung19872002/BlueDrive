@@ -161,7 +161,7 @@ export default function EmergencyAccessPage() {
           <Alert
             type="warning"
             showIcon
-            message={t("emergency.notice")}
+            title={t("emergency.notice")}
             style={{ marginBottom: 12 }}
           />
           <Form<GrantForm>

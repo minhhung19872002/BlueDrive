@@ -140,6 +140,9 @@ test('BlueSite: page editor by keyboard only, screen reader tree', async ({ page
   await expect(search).toBeFocused()
   const vi = (await page.evaluate(() => document.documentElement.lang)).startsWith('vi')
   await page.keyboard.type(vi ? 'ngan cach' : 'divider')
+  // Tab → the search field's clear button (a named button since AntD 6), Tab → the first web part found.
+  await page.keyboard.press('Tab')
+  await expect(page.getByRole('dialog', { name: /thêm khối|add a web part/i }).getByRole('button', { name: vi ? 'Xóa' : 'Clear' })).toBeFocused()
   await page.keyboard.press('Tab')
   await page.keyboard.press('Enter')
   // The new web part has the focus (the property pane opens beside it without taking it).

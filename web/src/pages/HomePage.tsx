@@ -1,5 +1,6 @@
 import { useMemo, useState, type ReactNode } from 'react'
-import { Alert, Button, Card, Col, Empty, List, Progress, Row, Select, Skeleton, Space, Table, Tag, Typography } from 'antd'
+import { Alert, Button, Card, Col, Empty, Progress, Row, Select, Skeleton, Space, Table, Tag, Typography } from 'antd'
+import SimpleList from '@/components/SimpleList'
 import {
   CrownOutlined,
   DeleteOutlined,
@@ -67,7 +68,7 @@ function RecentTable({ rows, showGroup, loading }: { rows: RecentDoc[]; showGrou
       title: t('dash.col.modifiedAt'),
       dataIndex: 'modifiedAt',
       render: (v: string, r) => (
-        <Space direction="vertical" size={0}>
+        <Space orientation="vertical" size={0}>
           <span>{formatDateTime(v)}</span>
           {showGroup && r.ownerName && (
             <Typography.Text type="secondary" style={{ fontSize: 12 }}>
@@ -153,14 +154,14 @@ function GroupLinksCard({ title, icon, count, groups }: { title: string; icon: R
       {groups.length === 0 ? (
         <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t('dash.noGroups')} />
       ) : (
-        <List<GroupLink>
+        <SimpleList<GroupLink>
           size="small"
           dataSource={groups}
           style={{ maxHeight: 260, overflowY: 'auto' }}
           renderItem={(g) => {
             const pct = percentOf(g.usedBytes, g.quotaBytes)
             return (
-              <List.Item>
+              <SimpleList.Item>
                 <div style={{ width: '100%', minWidth: 0 }}>
                   <Space size={4} wrap>
                     <Link to={`/workspaces/${g.id}`}>{g.name}</Link>
@@ -172,7 +173,7 @@ function GroupLinksCard({ title, icon, count, groups }: { title: string; icon: R
                     {t('dash.usedOf', { used: formatBytes(g.usedBytes), total: formatBytes(g.quotaBytes) })}
                   </Typography.Text>
                 </div>
-              </List.Item>
+              </SimpleList.Item>
             )
           }}
         />
@@ -220,7 +221,7 @@ function GroupSection({ data, loading }: { data: GroupDashboard | undefined; loa
   const chartHeight = Math.max(200, groups.length * 40 + 60)
 
   return (
-    <Space direction="vertical" size="middle" style={{ width: '100%' }}>
+    <Space orientation="vertical" size="middle" style={{ width: '100%' }}>
       <Row gutter={[16, 16]}>
         <Col xs={24} md={12}>
           <GroupLinksCard title={t('dash.memberOf')} icon={<TeamOutlined />} count={data.memberOf} groups={groups} />
@@ -326,7 +327,7 @@ function HomeContent() {
   ]
 
   return (
-    <Space direction="vertical" size="large" style={{ width: '100%' }}>
+    <Space orientation="vertical" size="large" style={{ width: '100%' }}>
       <Card className="bd-welcome-card">
         <Typography.Title level={3} style={{ marginTop: 0 }}>
           {t('home.welcome', { name })}
@@ -336,7 +337,7 @@ function HomeContent() {
         </Typography.Paragraph>
       </Card>
 
-      {personal.isError && <Alert type="error" showIcon message={getErrorMessage(personal.error)} />}
+      {personal.isError && <Alert type="error" showIcon title={getErrorMessage(personal.error)} />}
 
       <Row gutter={[16, 16]}>
         <Col xs={24} lg={8}>
@@ -357,7 +358,7 @@ function HomeContent() {
                 style={{ marginTop: 12 }}
                 type={percent >= 100 ? 'error' : 'warning'}
                 showIcon
-                message={t(percent >= 100 ? 'dash.quotaExceeded' : 'dash.quotaWarning')}
+                title={t(percent >= 100 ? 'dash.quotaExceeded' : 'dash.quotaWarning')}
               />
             )}
           </Card>
@@ -368,7 +369,7 @@ function HomeContent() {
               {quickLinks.map((l) => (
                 <Col key={l.key} xs={12} sm={8} md={8} xl={8}>
                   <Card size="small" hoverable onClick={() => navigate(l.path)} className="bd-dash-quick">
-                    <Space direction="vertical" size={2} style={{ width: '100%' }}>
+                    <Space orientation="vertical" size={2} style={{ width: '100%' }}>
                       <Typography.Text type="secondary">
                         {l.icon} {l.label}
                       </Typography.Text>
@@ -381,7 +382,7 @@ function HomeContent() {
               ))}
               <Col xs={12} sm={8} md={8} xl={8}>
                 <Card size="small" hoverable onClick={() => void pickAndUpload(false)} className="bd-dash-quick">
-                  <Space direction="vertical" size={2} style={{ width: '100%' }}>
+                  <Space orientation="vertical" size={2} style={{ width: '100%' }}>
                     <Typography.Text type="secondary">
                       <UploadOutlined /> {t('header.upload')}
                     </Typography.Text>
@@ -417,7 +418,7 @@ function HomeContent() {
         <TeamOutlined /> {t('dash.groupSection')}
       </Typography.Title>
       {group.isError ? (
-        <Alert type="error" showIcon message={getErrorMessage(group.error)} />
+        <Alert type="error" showIcon title={getErrorMessage(group.error)} />
       ) : (
         <GroupSection data={group.data} loading={group.isLoading} />
       )}

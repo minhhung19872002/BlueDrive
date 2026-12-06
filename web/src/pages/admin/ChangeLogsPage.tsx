@@ -1,5 +1,6 @@
 import { useState } from 'react'
-import { App, Button, Card, Checkbox, Col, Empty, Form, Input, InputNumber, Modal, Row, Select, Space, Table, Tag, Typography } from 'antd'
+import { App, Button, Card, Checkbox, Col, Empty, Form, Input, Modal, Row, Select, Space, Table, Tag, Typography } from 'antd'
+import { AddonInputNumber } from '@/components/WithAddon'
 import { PlusOutlined, ReloadOutlined, TagOutlined } from '@ant-design/icons'
 import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query'
 import type { ColumnsType } from 'antd/es/table'
@@ -218,7 +219,7 @@ export default function ChangeLogsPage() {
               {({ getFieldValue }) =>
                 getFieldValue('announce') ? (
                   <Form.Item name="announceDays" rules={[{ required: true, message: t('ops.changeLog.announceDaysRequired') }]} style={{ marginBottom: 0 }}>
-                    <InputNumber min={1} max={90} precision={0} addonAfter={t('ops.changeLog.days')} style={{ width: 160 }} />
+                    <AddonInputNumber min={1} max={90} precision={0} addonAfter={t('ops.changeLog.days')} style={{ width: 160 }} />
                   </Form.Item>
                 ) : null
               }

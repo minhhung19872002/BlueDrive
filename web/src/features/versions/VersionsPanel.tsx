@@ -54,7 +54,7 @@ function NewVersionModal({ fileId, onClose }: { fileId: string; onClose: () => v
       onCancel={onClose}
       destroyOnHidden
     >
-      <Space direction="vertical" style={{ width: '100%' }}>
+      <Space orientation="vertical" style={{ width: '100%' }}>
         <Button
           icon={<InboxOutlined />}
           block

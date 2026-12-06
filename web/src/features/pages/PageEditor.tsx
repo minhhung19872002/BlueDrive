@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
-import { Alert, App, Avatar, Button, Checkbox, DatePicker, Drawer, Empty, Input, List, Modal, Popover, Select, Space, Spin, Tag, Tooltip, Typography, type InputRef } from 'antd'
+import { Alert, App, Avatar, Button, Checkbox, DatePicker, Drawer, Empty, Input, Modal, Popover, Select, Space, Spin, Tag, Tooltip, Typography, type InputRef } from 'antd'
+import { AddonInput } from '@/components/WithAddon'
+import SimpleList from '@/components/SimpleList'
 import {
   ArrowDownOutlined,
   ArrowLeftOutlined,
@@ -396,14 +398,14 @@ export default function PageEditor({ site, page, onExit }: { site: Site; page: P
 
   if (liveError)
     return (
-      <Space direction="vertical" style={{ width: '100%' }}>
-        <Alert type="warning" showIcon message={t('pages.live.failed')} description={getApiErrorMessage(liveError)} />
+      <Space orientation="vertical" style={{ width: '100%' }}>
+        <Alert type="warning" showIcon title={t('pages.live.failed')} description={getApiErrorMessage(liveError)} />
         <Button onClick={onExit} icon={<ArrowLeftOutlined />}>
           {t('pages.editor.back')}
         </Button>
       </Space>
     )
-  if (!session) return <Spin style={{ display: 'block', margin: '48px auto' }} tip={t('pages.live.joining')}><div /></Spin>
+  if (!session) return <Spin style={{ display: 'block', margin: '48px auto' }} description={t('pages.live.joining')}><div /></Spin>
 
   return (
     <WebPartEnvContext.Provider value={env}>
@@ -491,7 +493,7 @@ export default function PageEditor({ site, page, onExit }: { site: Site; page: P
                 }
               />
             ) : (
-              <Input value={title} maxLength={255} onChange={(e) => setTitle(e.target.value)} aria-label={t('pages.editor.title')} addonBefore={t('pages.editor.title')} />
+              <AddonInput value={title} maxLength={255} onChange={(e) => setTitle(e.target.value)} aria-label={t('pages.editor.title')} addonBefore={t('pages.editor.title')} />
             )}
           </div>
           <SectionInsert onAdd={(l) => addSection(0, l)} />
@@ -584,7 +586,7 @@ export default function PageEditor({ site, page, onExit }: { site: Site; page: P
         <Drawer
           open={!!selection && selection.kind !== null}
           mask={false}
-          width={360}
+          size={360}
           // Non-modal pane: it must not pull focus away from the canvas (tabbing onto a web part opens it).
           autoFocus={false}
           onClose={() => {
@@ -596,7 +598,7 @@ export default function PageEditor({ site, page, onExit }: { site: Site; page: P
           rootClassName="bs-pane"
         >
           {selectedWp && (
-            <Space direction="vertical" style={{ width: '100%' }} size={16}>
+            <Space orientation="vertical" style={{ width: '100%' }} size={16}>
               <PropertyPane fields={webParts[selectedWp.type]?.fields ?? []} props={selectedWp.props} onChange={(props) => updateWebPart(selectedWp.id, { props })} />
               <div>
                 <Typography.Text strong>{t('sites.nav.audiences')}</Typography.Text>
@@ -605,7 +607,7 @@ export default function PageEditor({ site, page, onExit }: { site: Site; page: P
             </Space>
           )}
           {selectedSection && (
-            <Space direction="vertical" style={{ width: '100%' }}>
+            <Space orientation="vertical" style={{ width: '100%' }}>
               <Typography.Text strong>{t('pages.editor.background')}</Typography.Text>
               <Select value={selectedSection.background?.kind ?? 'none'} style={{ width: '100%' }}
                 onChange={(kind: 'none' | 'neutral' | 'soft' | 'strong') => updateSection(selectedSection.id, { background: { kind } })}
@@ -633,7 +635,7 @@ export default function PageEditor({ site, page, onExit }: { site: Site; page: P
             </Space>
           )}
           {selection?.kind === 'title' && (
-            <Space direction="vertical" style={{ width: '100%' }}>
+            <Space orientation="vertical" style={{ width: '100%' }}>
               <Checkbox checked={!!ta && !ta.hidden}
                 onChange={(e) => setTitleArea(e.target.checked ? { ...(ta ?? { style: 'plain' }), hidden: false } : { ...(ta ?? { style: 'plain' }), hidden: true })}>
                 {t('pages.editor.showTitleArea')}
@@ -663,18 +665,18 @@ export default function PageEditor({ site, page, onExit }: { site: Site; page: P
           )}
         </Drawer>
 
-        <Drawer open={checking} onClose={() => setChecking(false)} title={t('pages.editor.a11y')} width={380}>
+        <Drawer open={checking} onClose={() => setChecking(false)} title={t('pages.editor.a11y')} size={380}>
           {issues.length === 0 ? (
-            <Alert type="success" showIcon message={t('pages.a11y.none')} />
+            <Alert type="success" showIcon title={t('pages.a11y.none')} />
           ) : (
-            <List
+            <SimpleList
               dataSource={issues}
               renderItem={(i) => (
-                <List.Item
+                <SimpleList.Item
                   actions={i.webPartId ? [<Button key="go" size="small" onClick={() => setSelection({ kind: 'webPart', id: i.webPartId! })}>{t('pages.a11y.select')}</Button>] : undefined}
                 >
                   {t(i.key, i.params)}
-                </List.Item>
+                </SimpleList.Item>
               )}
             />
           )}

@@ -1,5 +1,7 @@
 import { useState } from 'react'
-import { Button, Card, Form, Input, InputNumber, List, Modal, Radio, Select, Space, Switch, Tag } from 'antd'
+import { Button, Card, Form, Input, InputNumber, Modal, Radio, Select, Space, Switch, Tag } from 'antd'
+import { AddonInputNumber } from '@/components/WithAddon'
+import SimpleList from '@/components/SimpleList'
 import { PlusOutlined, SettingOutlined } from '@ant-design/icons'
 import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
@@ -47,12 +49,12 @@ export default function LibrarySettingsCard({ workspaceId, canCreate }: { worksp
         )
       }
     >
-      <List
+      <SimpleList
         size="small"
         loading={libraries.isLoading}
         dataSource={libraries.data ?? []}
         renderItem={(l) => (
-          <List.Item
+          <SimpleList.Item
             actions={
               l.canManage
                 ? [
@@ -71,7 +73,7 @@ export default function LibrarySettingsCard({ workspaceId, canCreate }: { worksp
               {l.contentApproval && <Tag color="gold">{t('library.contentApproval')}</Tag>}
               {l.allowedExtensions.length > 0 && <Tag>{l.allowedExtensions.join(', ')}</Tag>}
             </Space>
-          </List.Item>
+          </SimpleList.Item>
         )}
       />
       {editing && (
@@ -118,7 +120,7 @@ export default function LibrarySettingsCard({ workspaceId, canCreate }: { worksp
               <Select mode="tags" tokenSeparators={[',', ' ', ';']} placeholder={t('library.asSystem')} />
             </Form.Item>
             <Form.Item name="maxFileSizeMb" label={t('library.maxFileSize')}>
-              <InputNumber min={1} max={1000000} precision={0} addonAfter="MB" placeholder={t('library.asSystem')} />
+              <AddonInputNumber min={1} max={1000000} precision={0} addonAfter="MB" placeholder={t('library.asSystem')} />
             </Form.Item>
           </Form>
           <LibraryColumnsPanel workspaceId={workspaceId} libraryId={editing.id} />

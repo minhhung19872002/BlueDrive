@@ -195,7 +195,7 @@ export default function TrashPage() {
               key: 'location',
               width: 240,
               render: (_, r) => (
-                <Space direction="vertical" size={0}>
+                <Space orientation="vertical" size={0}>
                   <Typography.Text ellipsis style={{ maxWidth: 220 }} title={r.originalLocation}>
                     {r.originalLocation}
                   </Typography.Text>

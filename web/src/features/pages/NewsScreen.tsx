@@ -1,5 +1,6 @@
 import { useState } from 'react'
-import { App, Button, DatePicker, Dropdown, Empty, Form, Input, InputNumber, List, Modal, Space, Spin, Tag, Typography } from 'antd'
+import { App, Button, DatePicker, Dropdown, Empty, Form, Input, InputNumber, Modal, Space, Spin, Tag, Typography } from 'antd'
+import SimpleList from '@/components/SimpleList'
 import { LinkOutlined, MailOutlined, PlusOutlined, RiseOutlined } from '@ant-design/icons'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
@@ -95,10 +96,10 @@ function DigestModal({ site, news, onClose }: { site: Site; news: NewsItem[]; on
         <Form.Item label={t('news.subject')} required><Input value={subject} maxLength={255} onChange={(e) => setSubject(e.target.value)} /></Form.Item>
         <Form.Item label={t('news.intro')}><Input.TextArea rows={3} maxLength={4000} value={intro} onChange={(e) => setIntro(e.target.value)} /></Form.Item>
         <Form.Item label={t('news.choose')}>
-          <List size="small" dataSource={news} renderItem={(n) => (
-            <List.Item>
+          <SimpleList size="small" dataSource={news} renderItem={(n) => (
+            <SimpleList.Item>
               <label><input type="checkbox" checked={pageIds.includes(n.pageId)} onChange={(e) => setPageIds(e.target.checked ? [...pageIds, n.pageId] : pageIds.filter((x) => x !== n.pageId))} /> {n.title}</label>
-            </List.Item>
+            </SimpleList.Item>
           )} />
         </Form.Item>
         <Form.Item label={t('news.recipients')} extra={t('news.recipientsHint')}><UserPicker value={userIds} onChange={setUserIds} /></Form.Item>
@@ -124,7 +125,7 @@ export default function NewsScreen({ site, create = false }: { site: Site; creat
   })
   const canEdit = site.rights.editPages
   return (
-    <Space direction="vertical" size={12} style={{ width: '100%' }}>
+    <Space orientation="vertical" size={12} style={{ width: '100%' }}>
       <Space wrap style={{ width: '100%', justifyContent: 'space-between' }}>
         <Typography.Title level={3} style={{ margin: 0 }}>{t('pages.webParts.news')}</Typography.Title>
         {canEdit && (
@@ -141,15 +142,15 @@ export default function NewsScreen({ site, create = false }: { site: Site; creat
       </Space>
       {create && canEdit && !newPage.isPending && !newPage.isSuccess && <Button onClick={() => newPage.mutate()}>{t('news.addPage')}</Button>}
       {news.isLoading ? <Spin /> : (news.data ?? []).length === 0 ? <Empty description={t('news.empty')} /> : (
-        <List
+        <SimpleList
           dataSource={news.data}
           renderItem={(n) => (
-            <List.Item actions={canEdit ? [<Button key="b" size="small" icon={<RiseOutlined />} onClick={() => setBoosting(n)}>{n.boosted ? t('news.boosted') : t('news.boost')}</Button>] : undefined}>
-              <List.Item.Meta
+            <SimpleList.Item actions={canEdit ? [<Button key="b" size="small" icon={<RiseOutlined />} onClick={() => setBoosting(n)}>{n.boosted ? t('news.boosted') : t('news.boost')}</Button>] : undefined}>
+              <SimpleList.Item.Meta
                 title={n.isLink && n.linkUrl ? <a href={n.linkUrl} target="_blank" rel="noopener noreferrer">{n.title} <LinkOutlined /></a> : <Link to={`/sites/${site.alias}/pages/${n.pageId}`}>{n.title}</Link>}
                 description={<Space size={6} wrap>{n.boosted && <Tag color="gold">{t('news.boosted')}</Tag>}{n.authorName}{n.publishedAt && ` · ${dayjs(n.publishedAt).format('L LT')}`}</Space>}
               />
-            </List.Item>
+            </SimpleList.Item>
           )}
         />
       )}

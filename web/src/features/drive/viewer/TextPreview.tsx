@@ -19,10 +19,10 @@ export default function TextPreview({ url, sizeBytes }: { url: string; sizeBytes
     retry: 0,
   })
   if (text.isLoading) return <Spin />
-  if (text.isError) return <Alert type="warning" showIcon message={t('viewer.textFailed')} />
+  if (text.isError) return <Alert type="warning" showIcon title={t('viewer.textFailed')} />
   return (
     <div className="bd-text-preview">
-      {sizeBytes > MAX_BYTES && <Alert type="info" showIcon message={t('viewer.textTruncated')} style={{ marginBottom: 8 }} />}
+      {sizeBytes > MAX_BYTES && <Alert type="info" showIcon title={t('viewer.textTruncated')} style={{ marginBottom: 8 }} />}
       <pre>{text.data}</pre>
     </div>
   )

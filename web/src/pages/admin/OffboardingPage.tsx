@@ -6,7 +6,6 @@ import {
   Checkbox,
   Descriptions,
   Empty,
-  List,
   Popconfirm,
   Space,
   Steps,
@@ -16,6 +15,7 @@ import {
   TreeSelect,
   Typography,
 } from "antd";
+import SimpleList from "@/components/SimpleList";
 import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import {
@@ -71,13 +71,13 @@ function Report({ report }: { report: OffboardingReport }) {
           label={t("offboarding.performed")}
         >{`${report.performedByName} · ${formatDateTime(report.performedAt)}`}</Descriptions.Item>
       </Descriptions>
-      <List
+      <SimpleList
         size="small"
         dataSource={report.lines}
         renderItem={(l) => (
-          <List.Item>
+          <SimpleList.Item>
             <Typography.Text strong>{l.item}</Typography.Text>: {l.detail}
-          </List.Item>
+          </SimpleList.Item>
         )}
       />
     </Card>
@@ -112,7 +112,7 @@ function OffboardTab() {
   const sole = p?.spaces.filter((s) => s.soleOwner) ?? [];
   const step = !userId ? 0 : !recipientId ? 1 : report ? 3 : 2;
   return (
-    <Space direction="vertical" style={{ width: "100%" }} size="middle">
+    <Space orientation="vertical" style={{ width: "100%" }} size="middle">
       <Steps
         size="small"
         current={step}
@@ -168,7 +168,7 @@ function OffboardTab() {
             <Alert
               type="warning"
               showIcon
-              message={t("offboarding.soleOwner", {
+              title={t("offboarding.soleOwner", {
                 names: sole.map((s) => s.name).join(", "),
               })}
             />
@@ -223,7 +223,7 @@ function UnitTab() {
     onSuccess: setResult,
   });
   return (
-    <Space direction="vertical" style={{ width: "100%" }} size="middle">
+    <Space orientation="vertical" style={{ width: "100%" }} size="middle">
       <div>
         <Typography.Text strong>{t("offboarding.user")}</Typography.Text>
         <OneUser value={userId} onChange={setUserId} />
@@ -259,18 +259,18 @@ function UnitTab() {
           })}
         >
           <Typography.Text strong>{t("offboarding.lost")}</Typography.Text>
-          <List
+          <SimpleList
             size="small"
             dataSource={result.lost}
             locale={{ emptyText: t("offboarding.nothing") }}
-            renderItem={(x) => <List.Item>{x}</List.Item>}
+            renderItem={(x) => <SimpleList.Item>{x}</SimpleList.Item>}
           />
           <Typography.Text strong>{t("offboarding.gained")}</Typography.Text>
-          <List
+          <SimpleList
             size="small"
             dataSource={result.gained}
             locale={{ emptyText: t("offboarding.nothing") }}
-            renderItem={(x) => <List.Item>{x}</List.Item>}
+            renderItem={(x) => <SimpleList.Item>{x}</SimpleList.Item>}
           />
         </Card>
       )}

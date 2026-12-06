@@ -8,7 +8,6 @@ import {
   Dropdown,
   Empty,
   Input,
-  List,
   Select,
   Skeleton,
   Space,
@@ -16,6 +15,7 @@ import {
   Tooltip,
   Typography,
 } from 'antd'
+import SimpleList from '@/components/SimpleList'
 import { ApartmentOutlined, DeleteOutlined, GlobalOutlined, LockOutlined, SaveOutlined, ShareAltOutlined, TeamOutlined, UndoOutlined, UserOutlined } from '@ant-design/icons'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import dayjs, { type Dayjs } from 'dayjs'
@@ -186,7 +186,7 @@ export default function PeopleAccessTab({ itemId, onDirtyChange }: { itemId: str
   return (
     <>
       {a.canShare && (
-        <Space direction="vertical" style={{ width: '100%' }}>
+        <Space orientation="vertical" style={{ width: '100%' }}>
           <PrincipalSelect multiple types={['user', 'space', 'group', 'organization']} value={targets} onChange={setTargets} placeholder={t('sharing.people.addPlaceholder')} />
           {(policy.data?.external ?? 'off') !== 'off' && (
             <Select
@@ -196,7 +196,7 @@ export default function PeopleAccessTab({ itemId, onDirtyChange }: { itemId: str
               onChange={(v: string[]) => setEmails(v.map((x) => x.trim()).filter(Boolean))}
               tokenSeparators={[',', ';', ' ']}
               open={false}
-              suffixIcon={null}
+              suffix={null}
               placeholder={t('sharing.people.emailPlaceholder')}
               aria-label={t('sharing.people.emailPlaceholder')}
             />
@@ -228,10 +228,10 @@ export default function PeopleAccessTab({ itemId, onDirtyChange }: { itemId: str
         </Space>
       )}
 
-      <Divider orientation="left" orientationMargin={0}>
+      <Divider titlePlacement="start" styles={{ content: { margin: 0 } }}>
         {t('sharing.people.withAccess')}
       </Divider>
-      <List
+      <SimpleList
         size="small"
         dataSource={a.entries.filter((e) => e.principalKind !== 'link') /* the link is shown below, not as a person */}
         locale={{ emptyText: t('sharing.people.nobody') }}
@@ -241,7 +241,7 @@ export default function PeopleAccessTab({ itemId, onDirtyChange }: { itemId: str
           const shownLevel = d.levelId ?? e.levelId
           const shownExpiry = d.expiresAt !== undefined ? d.expiresAt : e.expiresAt
           return (
-          <List.Item
+          <SimpleList.Item
             style={removing ? { opacity: 0.55 } : undefined}
             actions={
               e.editable
@@ -259,7 +259,7 @@ export default function PeopleAccessTab({ itemId, onDirtyChange }: { itemId: str
                 : []
             }
           >
-            <List.Item.Meta
+            <SimpleList.Item.Meta
               avatar={<KindIcon kind={e.principalKind} />}
               title={
                 <Space size={4} wrap>
@@ -304,7 +304,7 @@ export default function PeopleAccessTab({ itemId, onDirtyChange }: { itemId: str
                 </Space>
               }
             />
-          </List.Item>
+          </SimpleList.Item>
           )
         }}
       />
@@ -313,7 +313,7 @@ export default function PeopleAccessTab({ itemId, onDirtyChange }: { itemId: str
           type="warning"
           showIcon
           style={{ marginTop: 8 }}
-          message={t('sharing.people.unsaved', { count: changes.length })}
+          title={t('sharing.people.unsaved', { count: changes.length })}
           action={
             <Space>
               <Button size="small" disabled={save.isPending} onClick={() => setDrafts({})}>
@@ -327,7 +327,7 @@ export default function PeopleAccessTab({ itemId, onDirtyChange }: { itemId: str
         />
       )}
 
-      <Divider orientation="left" orientationMargin={0}>
+      <Divider titlePlacement="start" styles={{ content: { margin: 0 } }}>
         {t('sharing.people.generalAccess')}
       </Divider>
       <Space wrap>
@@ -383,14 +383,14 @@ export default function PeopleAccessTab({ itemId, onDirtyChange }: { itemId: str
 
       {!isRoot && a.canManage && (
         <>
-          <Divider orientation="left" orientationMargin={0}>
+          <Divider titlePlacement="start" styles={{ content: { margin: 0 } }}>
             {t('sharing.people.inheritance')}
           </Divider>
           {a.hasUniqueAcl ? (
             <Alert
               type="info"
               showIcon
-              message={t('sharing.people.unique')}
+              title={t('sharing.people.unique')}
               action={
                 <Dropdown
                   menu={{
@@ -408,7 +408,7 @@ export default function PeopleAccessTab({ itemId, onDirtyChange }: { itemId: str
             <Alert
               type="info"
               showIcon
-              message={t('sharing.people.inherits', { name: a.inheritsFrom ?? '' })}
+              title={t('sharing.people.inherits', { name: a.inheritsFrom ?? '' })}
               action={
                 <Dropdown
                   menu={{

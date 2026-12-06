@@ -98,13 +98,13 @@ export default function RichTextEditor({ html = '', onChange, label, live }: Pro
         {btn(editor.isActive('italic'), t('pages.rte.italic'), <ItalicOutlined />, () => editor.chain().focus().toggleItalic().run())}
         {btn(editor.isActive('underline'), t('pages.rte.underline'), <UnderlineOutlined />, () => editor.chain().focus().toggleUnderline().run())}
         {btn(editor.isActive('strike'), t('pages.rte.strike'), <StrikethroughOutlined />, () => editor.chain().focus().toggleStrike().run())}
-        <Divider type="vertical" />
+        <Divider orientation="vertical" />
         {btn(editor.isActive('bulletList'), t('pages.rte.bullets'), <UnorderedListOutlined />, () => editor.chain().focus().toggleBulletList().run())}
         {btn(editor.isActive('orderedList'), t('pages.rte.numbers'), <OrderedListOutlined />, () => editor.chain().focus().toggleOrderedList().run())}
         {btn(editor.isActive({ textAlign: 'left' }), t('pages.rte.alignLeft'), <AlignLeftOutlined />, () => editor.chain().focus().setTextAlign('left').run())}
         {btn(editor.isActive({ textAlign: 'center' }), t('pages.rte.alignCenter'), <AlignCenterOutlined />, () => editor.chain().focus().setTextAlign('center').run())}
         {btn(editor.isActive({ textAlign: 'right' }), t('pages.rte.alignRight'), <AlignRightOutlined />, () => editor.chain().focus().setTextAlign('right').run())}
-        <Divider type="vertical" />
+        <Divider orientation="vertical" />
         <Popover
           trigger="click"
           content={

@@ -20,7 +20,7 @@ HSMT `docs/hsmt/yeu-cau-ky-thuat.txt` và `docs/traceability.md` giờ là **tà
 - MediatR **12.5.0** (bản Apache-2.0 cuối — không nâng lên 13+ vì license thương mại). FluentValidation 12. FluentAssertions **7.2.0** (8+ là thương mại).
 - Ảnh: **SkiaSharp** (MIT) thay ImageSharp (ImageSharp ≥3.2 yêu cầu license key khi build Release; 3.1.x có CVE).
 - Hangfire (PostgreSQL storage, schema `hangfire`): API chỉ enqueue, Worker chạy server.
-- Web: React 18 + Vite + TS + AntD 5 (viVN) + TanStack Query + Zustand + react-i18next (`web/src/locales/vi.json`).
+- Web: React 18 + Vite + TS + AntD 6 (viVN) + TanStack Query + Zustand + react-i18next (`web/src/locales/vi.json`).
 - Mobile: Expo (React Native) trong `mobile/`.
 
 ## Quy ước
@@ -70,6 +70,7 @@ cd mobile; npx tsc --noEmit; npx expo lint              # app Expo SDK 58 (đọ
 - BlueSite danh sách: chỉ mục cột `(expr NULLS FIRST, id)` + sắp `id` cùng chiều + con trỏ so sánh theo hàng (không `OR`) — đổi một trong ba là 1 triệu mục chậm hàng giây (`tests/load/bluesite/lists-1m-*`).
 - Chỉ mục có `HasFilter`: viết theo `npgsql ? "deleted_at IS NULL" : "DeletedAt IS NULL"` — phép thử thuộc tính quyền dựng SQLite không snake_case (`PermissionEngineProperties` lỗi "no such column").
 - Máy dev chạy nhiều stack Docker: `scripts/ci.ps1` đầy đủ có thể bị dừng vì thiếu RAM → chạy `-SkipIntegration` rồi phép thử tích hợp theo nhóm lớp (`--filter FullyQualifiedName~…`).
+- AntD 6: danh sách dùng `@/components/SimpleList` (không `List` của AntD — bị khai tử, `Listy` là danh sách ảo), ô có chữ kèm trước/sau dùng `AddonInput`/`AddonInputNumber` (`@/components/WithAddon`, không `addonBefore/After`); E2E kiểm console nên mọi prop bị khai tử làm đỏ phép thử. Nút xoá của `allowClear` là một nút nhận Tab (nhãn `global.clear`, gói `vi_VN` thiếu → vá ở `LocaleRoot`). Bộ chọn E2E: `.ant-drawer-section` (không `-content`), giá trị `Select` lọc bằng `.ant-select` + `hasText`.
 - Web: `dayjs.extend(localizedFormat)` đặt ở `LocaleRoot` (dùng chung); nạp trong một mô-đun lười thì màn hình khác in chữ "L" thay cho ngày. Ô bấm trong bảng dùng `<Button type="link">`, không `<a onClick>` (không `href` = không bàn phím, không vai trò link).
 - Web truy cập: biểu tượng AntD có `aria-label` tên tiếng Anh → `a11y/iconNames.ts` ẩn khi điều khiển đã có tên; Drawer không che trang (`mask={false}`) phải `autoFocus={false}`, nếu không nó giật con trỏ; `autoFocus` trong nội dung Popover chạy trước khi hiện → focus bằng `setTimeout` sau khi mở. Lighthouse không bắt các lỗi này: rà bằng `take_snapshot`/E2E `screenReaderTree`.
 - Gói `BlueID.AspNetCore` từ GitHub Packages: `nuget.config` đọc `GITHUB_PACKAGES_TOKEN` (máy dev: biến người dùng; shell của công cụ không có sẵn → `export GITHUB_PACKAGES_TOKEN=…` từ biến User trước `dotnet restore`/`ci.ps1`); image API dựng bằng `DOCKER_BUILDKIT=1 docker build --secret id=nuget_token,env=GITHUB_PACKAGES_TOKEN`; CI lấy secret `BLUEID_PACKAGES_TOKEN`.

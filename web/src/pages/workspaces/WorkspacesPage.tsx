@@ -56,7 +56,7 @@ export default function WorkspacesPage() {
           {groups.map((w) => (
             <Col key={w.id} xs={24} sm={12} xl={8}>
               <Card hoverable onClick={() => navigate(`/workspaces/${w.id}`)} className="bd-workspace-card">
-                <Space direction="vertical" size={8} style={{ width: '100%' }}>
+                <Space orientation="vertical" size={8} style={{ width: '100%' }}>
                   <Space align="start" style={{ justifyContent: 'space-between', width: '100%' }}>
                     <Typography.Title level={5} style={{ margin: 0 }} ellipsis={{ tooltip: w.name }}>
                       <TeamOutlined style={{ marginInlineEnd: 6, color: 'var(--bd-primary)' }} />

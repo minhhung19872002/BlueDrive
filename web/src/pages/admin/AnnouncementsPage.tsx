@@ -122,7 +122,7 @@ export default function AnnouncementsPage() {
       title: t('ops.announcement.titleField'),
       dataIndex: 'title',
       render: (v: string, r) => (
-        <Space direction="vertical" size={0}>
+        <Space orientation="vertical" size={0}>
           <Typography.Text strong>{v}</Typography.Text>
           <Typography.Text type="secondary" style={{ fontSize: 12, whiteSpace: 'pre-wrap' }} ellipsis={{ tooltip: r.content }}>
             {r.content}

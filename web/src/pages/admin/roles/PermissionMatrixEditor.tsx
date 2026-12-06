@@ -103,7 +103,7 @@ function MatrixTable({ role, matrix, readOnly }: EditorProps) {
             {row.moduleName}
           </Typography.Text>
         ) : (
-          <Space direction="vertical" size={0}>
+          <Space orientation="vertical" size={0}>
             <Typography.Text>{row.fn.functionName}</Typography.Text>
             <Typography.Text type="secondary" style={{ fontSize: 12 }}>
               {row.fn.function}
@@ -140,7 +140,7 @@ function MatrixTable({ role, matrix, readOnly }: EditorProps) {
       const codes = columnCodes(action.code)
       return {
         title: (
-          <Space direction="vertical" size={2} align="center">
+          <Space orientation="vertical" size={2} align="center">
             <Checkbox
               {...stateOf(codes, granted)}
               disabled={readOnly || codes.length === 0}
@@ -239,10 +239,10 @@ function MatrixTable({ role, matrix, readOnly }: EditorProps) {
           type="info"
           showIcon
           style={{ marginBottom: 12 }}
-          message={role.code === ADMIN_ROLE_CODE ? t('role.adminReadOnly') : t('role.noEditPermission')}
+          title={role.code === ADMIN_ROLE_CODE ? t('role.adminReadOnly') : t('role.noEditPermission')}
         />
       )}
-      {dirty && <Alert type="warning" showIcon style={{ marginBottom: 12 }} message={t('role.unsaved')} />}
+      {dirty && <Alert type="warning" showIcon style={{ marginBottom: 12 }} title={t('role.unsaved')} />}
       <Table<MatrixRow>
         rowKey="key"
         size="small"

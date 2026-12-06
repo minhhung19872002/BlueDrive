@@ -74,7 +74,7 @@ export default function WorkspaceDetailPage() {
       }
       description={
         w && (
-          <Space direction="vertical" size={4} style={{ maxWidth: 420, width: '100%' }}>
+          <Space orientation="vertical" size={4} style={{ maxWidth: 420, width: '100%' }}>
             {w.description && <Typography.Text type="secondary">{w.description}</Typography.Text>}
             <WorkspaceUsage used={w.usedBytes} quota={w.quotaBytes} />
           </Space>

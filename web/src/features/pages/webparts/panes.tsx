@@ -22,7 +22,7 @@ function ImageField({ value, onChange, label }: { value?: string; onChange: (v: 
   const { t } = useTranslation()
   const url = useFileUrl(value)
   return (
-    <Space direction="vertical" style={{ width: '100%' }}>
+    <Space orientation="vertical" style={{ width: '100%' }}>
       {url && <img src={url} alt="" style={{ maxWidth: '100%', maxHeight: 120, objectFit: 'cover', borderRadius: 4 }} />}
       <Space>
         <Upload
@@ -86,7 +86,7 @@ function FileField({ value, onChange, accept }: { value?: string; onChange: (v: 
   const { site } = useWebPartEnv()
   const { t } = useTranslation()
   return (
-    <Space direction="vertical" style={{ width: '100%' }}>
+    <Space orientation="vertical" style={{ width: '100%' }}>
       <Upload
         accept={accept}
         showUploadList={false}
@@ -192,7 +192,7 @@ function ListField({ field, value, onChange }: { field: Field; value: unknown; o
   const items = (Array.isArray(value) ? value : []) as Props[]
   const set = (i: number, patch: Props) => onChange(items.map((it, j) => (j === i ? { ...it, ...patch } : it)))
   return (
-    <Space direction="vertical" style={{ width: '100%' }}>
+    <Space orientation="vertical" style={{ width: '100%' }}>
       {items.map((it, i) => (
         <Card
           key={i}

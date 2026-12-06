@@ -120,8 +120,8 @@ export default function SiteChrome({ site, children, selected }: Props) {
           </div>
         )}
       </header>
-      {site.lockState === 'read_only' && <Alert type="warning" banner message={t('sites.readOnlyBanner')} />}
-      {site.status === 'archived' && <Alert type="info" banner message={t('sites.archivedBanner')} />}
+      {site.lockState === 'read_only' && <Alert type="warning" banner title={t('sites.readOnlyBanner')} />}
+      {site.status === 'archived' && <Alert type="info" banner title={t('sites.archivedBanner')} />}
       <div className={verticalNav ? 'bs-body bs-body-with-nav' : 'bs-body'}>
         {verticalNav && (
           <aside className="bs-quicklaunch">

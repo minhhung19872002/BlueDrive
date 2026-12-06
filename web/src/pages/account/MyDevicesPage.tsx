@@ -30,7 +30,7 @@ export default function MyDevicesPage() {
         }
       />
       <Card>
-        {!isLoading && (data ?? []).length === 0 && <Alert type="info" showIcon message={t('devices.none')} style={{ marginBottom: 16 }} />}
+        {!isLoading && (data ?? []).length === 0 && <Alert type="info" showIcon title={t('devices.none')} style={{ marginBottom: 16 }} />}
         <DeviceTable devices={data ?? []} loading={isLoading} invalidate={[qk.myDevices]} pagination={false} />
       </Card>
     </>

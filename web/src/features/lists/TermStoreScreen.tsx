@@ -58,7 +58,7 @@ function ReuseModal({ setId, groups, onClose }: { setId: string; groups: { id: s
   const reuse = useApiMutation(() => reuseTerm(setId, term!), { successMessage: t('taxonomy.saved'), onSuccess: () => { void qc.invalidateQueries({ queryKey: ['term-sets', setId] }); onClose() } })
   return (
     <Modal open title={t('taxonomy.reuse')} onCancel={onClose} onOk={() => reuse.mutate()} okButtonProps={{ disabled: !term }} confirmLoading={reuse.isPending}>
-      <Space direction="vertical" style={{ width: '100%' }}>
+      <Space orientation="vertical" style={{ width: '100%' }}>
         <Select style={{ width: '100%' }} placeholder={t('taxonomy.fromSet')} value={from} onChange={setFrom} options={groups.filter((g) => g.id !== setId).map((g) => ({ value: g.id, label: g.name }))} />
         <Select style={{ width: '100%' }} showSearch filterOption={false} onSearch={setQ} placeholder={t('taxonomy.searchTerm')} value={term} onChange={setTerm}
           options={(found.data ?? []).map((m) => ({ value: m.id, label: m.path }))} />
@@ -137,11 +137,11 @@ export default function TermStoreScreen() {
   }
   const allSets = (store.data ?? []).flatMap((g) => g.sets.map((s) => ({ id: s.id, name: `${g.name} › ${s.name}` })))
   return (
-    <Space direction="vertical" size={16} style={{ width: '100%' }}>
+    <Space orientation="vertical" size={16} style={{ width: '100%' }}>
       <Typography.Title level={3} style={{ margin: 0 }}>{t('taxonomy.title')}</Typography.Title>
       <Row gutter={16}>
         <Col xs={24} md={9}>
-          <Space direction="vertical" style={{ width: '100%' }}>
+          <Space orientation="vertical" style={{ width: '100%' }}>
             {(store.data ?? []).map((g) => (
               <Card key={g.id} size="small" title={g.name} extra={g.canManage && <Button size="small" icon={<PlusOutlined />} onClick={() => addSet(g.id)}>{t('taxonomy.addSet')}</Button>}>
                 {g.sets.length === 0 ? <Typography.Text type="secondary">{t('taxonomy.noSets')}</Typography.Text> : g.sets.map((s) => (
@@ -150,7 +150,7 @@ export default function TermStoreScreen() {
               </Card>
             ))}
             <Card size="small" title={t('taxonomy.addGroup')}>
-              <Space direction="vertical" style={{ width: '100%' }}>
+              <Space orientation="vertical" style={{ width: '100%' }}>
                 <Input placeholder={t('taxonomy.name')} value={groupName} onChange={(e) => setGroupName(e.target.value)} />
                 <PrincipalSelect multiple types={['user', 'group']} value={managers} onChange={setManagers} placeholder={t('taxonomy.managers')} />
                 <Button type="primary" disabled={!groupName.trim()} loading={addGroup.isPending} onClick={() => addGroup.mutate()}>{t('taxonomy.addGroup')}</Button>

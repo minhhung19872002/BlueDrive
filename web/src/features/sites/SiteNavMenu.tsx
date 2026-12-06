@@ -59,7 +59,7 @@ export default function SiteNavMenu({ site, nodes, orientation, menuStyle, selec
           <Dropdown
             key={n.id}
             trigger={['click', 'hover']}
-            dropdownRender={() => (
+            popupRender={() => (
               <div className="bs-mega-panel" role="menu">
                 {n.children.map((col) => (
                   <div key={col.id} className="bs-mega-column">

@@ -56,7 +56,7 @@ export default function AnnouncementBanner() {
   }
 
   return (
-    <Space direction="vertical" size={8} style={{ width: '100%', marginBottom: 16 }} className="no-print" role="region" aria-label={t('ops.announcement.region')}>
+    <Space orientation="vertical" size={8} style={{ width: '100%', marginBottom: 16 }} className="no-print" role="region" aria-label={t('ops.announcement.region')}>
       {visible.map((a) => (
         <Alert
           key={a.id}
@@ -64,7 +64,7 @@ export default function AnnouncementBanner() {
           showIcon
           closable
           onClose={() => dismiss(a)}
-          message={<Typography.Text strong>{a.title}</Typography.Text>}
+          title={<Typography.Text strong>{a.title}</Typography.Text>}
           description={
             <>
               <div style={{ whiteSpace: 'pre-wrap' }}>{a.content}</div>

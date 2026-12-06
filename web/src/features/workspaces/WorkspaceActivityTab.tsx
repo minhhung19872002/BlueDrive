@@ -160,7 +160,7 @@ export default function WorkspaceActivityTab({ workspaceId }: { workspaceId: str
           pageSize={PAGE_SIZE}
           total={activity.data?.total ?? 0}
           showSizeChanger={false}
-          size={isMobile ? 'small' : 'default'}
+          size={isMobile ? 'small' : 'medium'}
           showTotal={(count) => t('common.totalItems', { count })}
           onChange={setPage}
           style={{ textAlign: 'right' }}

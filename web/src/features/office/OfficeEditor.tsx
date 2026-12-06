@@ -70,8 +70,8 @@ export default function OfficeEditor({ config, onRetry }: OfficeEditorProps) {
       const description = e?.data?.errorDescription || e?.data?.warningDescription || ''
       const code = e?.data?.errorCode ?? e?.data?.warningCode ?? ''
       if (kind === 'error')
-        notification.error({ key: placeholderId, message: t('collab.office.editorErrorTitle'), description: t('collab.office.editorError', { description, code }), duration: 0 })
-      else notification.warning({ key: placeholderId, message: t('collab.office.editorWarningTitle'), description: `${description} (${code})` })
+        notification.error({ key: placeholderId, title: t('collab.office.editorErrorTitle'), description: t('collab.office.editorError', { description, code }), duration: 0 })
+      else notification.warning({ key: placeholderId, title: t('collab.office.editorWarningTitle'), description: `${description} (${code})` })
     }
   }, [notification, t, placeholderId])
 
@@ -120,7 +120,7 @@ export default function OfficeEditor({ config, onRetry }: OfficeEditorProps) {
       {config.watermark && <Watermark />}
       {state.status === 'loading' && (
         <div className="bd-office-overlay">
-          <Spin size="large" tip={t('collab.office.loading')}>
+          <Spin size="large" description={t('collab.office.loading')}>
             <div style={{ width: 120, height: 60 }} />
           </Spin>
         </div>

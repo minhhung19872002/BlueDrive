@@ -1,5 +1,6 @@
 import { useState } from 'react'
-import { Button, Card, Descriptions, InputNumber, Result, Skeleton, Space, Tag, Typography } from 'antd'
+import { Button, Card, Descriptions, Result, Skeleton, Space, Tag, Typography } from 'antd'
+import { AddonInputNumber } from '@/components/WithAddon'
 import { ClockCircleOutlined } from '@ant-design/icons'
 import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
@@ -42,14 +43,14 @@ export default function RenewPage() {
           {r.canExtend ? (
             <Space wrap>
               <Typography.Text>{t('renew.extendBy')}</Typography.Text>
-              <InputNumber min={1} max={max} precision={0} value={days} onChange={(v) => setDays(v ?? 30)} addonAfter={t('renew.days')} aria-label={t('renew.extendBy')} />
+              <AddonInputNumber min={1} max={max} precision={0} value={days} onChange={(v) => setDays(v ?? 30)} addonAfter={t('renew.days')} aria-label={t('renew.extendBy')} />
               <Button type="primary" icon={<ClockCircleOutlined />} loading={extend.isPending} onClick={() => extend.mutate(undefined)}>
                 {t('renew.extend')}
               </Button>
               {r.maxDays && <Typography.Text type="secondary">{t('sharing.anyoneMaxDays', { days: r.maxDays })}</Typography.Text>}
             </Space>
           ) : r.canRequest ? (
-            <Space direction="vertical">
+            <Space orientation="vertical">
               <Typography.Text type="secondary">{t('renew.askHint')}</Typography.Text>
               <Button type="primary" loading={ask.isPending} disabled={ask.isSuccess} onClick={() => ask.mutate(undefined)}>
                 {ask.isSuccess ? t('renew.requested') : t('renew.ask')}

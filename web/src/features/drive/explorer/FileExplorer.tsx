@@ -492,7 +492,7 @@ function ExplorerInner({ workspaceId, folderId, onFolderChange, header, extraNew
         }}
       />
       {locked && (
-        <Alert type="warning" showIcon icon={<LockOutlined />} message={t('drive.workspaceLocked')} style={{ marginBottom: 12 }} />
+        <Alert type="warning" showIcon icon={<LockOutlined />} title={t('drive.workspaceLocked')} style={{ marginBottom: 12 }} />
       )}
       <Input.Search
         className="bd-scoped-search"
@@ -606,7 +606,7 @@ function ExplorerInner({ workspaceId, folderId, onFolderChange, header, extraNew
       )}
 
       {isMobile && (
-        <Drawer open={infoOpen} onClose={() => setInfoOpen(false)} placement="bottom" height="80%" title={t('actions.info')}>
+        <Drawer open={infoOpen} onClose={() => setInfoOpen(false)} placement="bottom" size="80%" title={t('actions.info')}>
           {infoPanel}
         </Drawer>
       )}

@@ -1,4 +1,5 @@
-import { Card, Col, Empty, List, Progress, Row, Skeleton, Space, Tag, Typography } from 'antd'
+import { Card, Col, Empty, Progress, Row, Skeleton, Space, Tag, Typography } from 'antd'
+import SimpleList from '@/components/SimpleList'
 import { BookOutlined, TeamOutlined } from '@ant-design/icons'
 import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
@@ -16,7 +17,7 @@ export default function WorkspaceHomeTab({ workspaceId }: { workspaceId: string 
   if (home.isLoading || !home.data) return <Skeleton active />
   const h = home.data
   return (
-    <Space direction="vertical" size="middle" style={{ width: '100%' }}>
+    <Space orientation="vertical" size="middle" style={{ width: '100%' }}>
       <Card
         size="small"
         cover={h.coverUrl ? <img src={h.coverUrl} alt={t('spaceHome.cover')} style={{ maxHeight: 220, objectFit: 'cover' }} /> : undefined}
@@ -31,12 +32,12 @@ export default function WorkspaceHomeTab({ workspaceId }: { workspaceId: string 
       <Row gutter={[16, 16]}>
         <Col xs={24} lg={14}>
           <Card size="small" title={t('spaceHome.recent')}>
-            <List
+            <SimpleList
               size="small"
               dataSource={h.recentFiles}
               locale={{ emptyText: <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t('spaceHome.noRecent')} /> }}
               renderItem={(f) => (
-                <List.Item>
+                <SimpleList.Item>
                   <Space style={{ minWidth: 0 }}>
                     <FileTypeIcon type="file" mediaType={f.mediaType} extension={f.extension} size={20} />
                     <Typography.Link ellipsis onClick={() => actions.open(f)} style={{ maxWidth: 320 }}>
@@ -46,13 +47,13 @@ export default function WorkspaceHomeTab({ workspaceId }: { workspaceId: string 
                   <Typography.Text type="secondary" style={{ fontSize: 12 }}>
                     {formatDateTime(f.updatedAt ?? f.createdAt)}
                   </Typography.Text>
-                </List.Item>
+                </SimpleList.Item>
               )}
             />
           </Card>
         </Col>
         <Col xs={24} lg={10}>
-          <Space direction="vertical" size="middle" style={{ width: '100%' }}>
+          <Space orientation="vertical" size="middle" style={{ width: '100%' }}>
             <Card size="small" title={t('spaceHome.usage')}>
               <Progress percent={h.quotaBytes > 0 ? percentOf(h.usedBytes, h.quotaBytes) : 0} />
               <Typography.Text type="secondary">
@@ -73,7 +74,7 @@ export default function WorkspaceHomeTab({ workspaceId }: { workspaceId: string 
               </Card>
             )}
             <Card size="small" title={<span><BookOutlined /> {t('spaceHome.libraries')}</span>}>
-              <List size="small" dataSource={h.libraries} renderItem={(l) => <List.Item>{l.name}</List.Item>} />
+              <SimpleList size="small" dataSource={h.libraries} renderItem={(l) => <SimpleList.Item>{l.name}</SimpleList.Item>} />
             </Card>
           </Space>
         </Col>
