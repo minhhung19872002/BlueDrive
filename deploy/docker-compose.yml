@@ -22,6 +22,7 @@ x-dotnet-env: &dotnet-env
   Storage__Provider: ${STORAGE_PROVIDER:-local}
   Storage__LocalRoot: /data/storage
   Storage__EncryptAtRest: ${STORAGE_ENCRYPT_AT_REST:-true}
+  Storage__Dedup: ${STORAGE_DEDUP:-true}
   Storage__MasterKey: ${STORAGE_MASTER_KEY:?Thiếu STORAGE_MASTER_KEY trong .env}
   Storage__S3__ServiceUrl: ${S3_SERVICE_URL:-}
   Storage__S3__Bucket: ${S3_BUCKET:-}

@@ -18,15 +18,21 @@ public sealed class FileContentService : IFileContentService
     private readonly ITenantContext? _tenant;
     private readonly ITenantStore? _tenants;
     private readonly TenantKeyring? _keyring;
+    private readonly DedupStore? _dedup;
 
-    /// <summary>Used by DI: blobs of the current tenant.</summary>
-    public FileContentService(IFileStorage storage, IOptions<StorageOptions> options, ITenantContext tenant, ITenantStore tenants, TenantKeyring keyring)
+    /// <summary>Used by DI: blobs of the current tenant (file versions deduplicated by <see cref="DedupStore"/> when Storage:Dedup is on).</summary>
+    public FileContentService(IFileStorage storage, IOptions<StorageOptions> options, ITenantContext tenant, ITenantStore tenants, TenantKeyring keyring,
+        DedupStore dedup)
         : this(storage, options)
     {
         _tenant = tenant;
         _tenants = tenants;
         _keyring = keyring;
+        _dedup = dedup;
     }
+
+    /// <summary>The prefix whose blobs are deduplicated: file versions (thumbnails, reports, list attachments stay whole: small, rarely shared).</summary>
+    public const string DedupPrefix = "files";
 
     /// <summary>Without tenants (tools and tests of the store itself): no prefix, blob keys wrapped by the master key.</summary>
     public FileContentService(IFileStorage storage, IOptions<StorageOptions> options)
@@ -60,6 +66,8 @@ public sealed class FileContentService : IFileContentService
             await _tenants.EnsureAsync(t, null, ct); // a job may store before any request met the tenant
             placement = (await _tenants.PlacementAsync(t, ct)).StoragePrefix;
         }
+        if (_dedup is not null && _opt.Dedup && _opt.EncryptAtRest && tenantId is { } dedupTenant && keyPrefix.TrimEnd('/') == DedupPrefix)
+            return await _dedup.SaveAsync(plaintext, dedupTenant, placement, keyPrefix, ct);
         var key = $"{placement}{keyPrefix.TrimEnd('/')}/{Guid.CreateVersion7():N}";
         Directory.CreateDirectory(_opt.TempDirectory);
         var tmp = Path.Combine(_opt.TempDirectory, Guid.NewGuid().ToString("N"));
@@ -120,6 +128,9 @@ public sealed class FileContentService : IFileContentService
         }
         if (_masterKey is null) throw new InvalidOperationException("Thiếu khóa chủ để giải mã dữ liệu (STORAGE_MASTER_KEY).");
         if (wrappedKey is null) throw new CryptographicException("Thiếu khóa dữ liệu của tệp.");
+        if (DedupStore.IsDeduplicated(wrappedKey))
+            return _dedup is not null ? await _dedup.OpenReadAsync(storageKey, wrappedKey, ct)
+                : throw new CryptographicException("Tệp lưu theo khối: cần DedupStore.");
         var dataKey = _keyring is not null ? await _keyring.UnwrapAsync(wrappedKey, ct)
             : wrappedKey.StartsWith(TenantKeyring.Marker, StringComparison.Ordinal)
                 ? throw new CryptographicException("Tệp mã bằng khóa của tổ chức: cần TenantKeyring.")
@@ -127,7 +138,12 @@ public sealed class FileContentService : IFileContentService
         return await DecryptingStream.OpenAsync((offset, c) => _storage.OpenReadAtAsync(storageKey, offset, c), dataKey, ct);
     }
 
-    public Task DeleteAsync(string storageKey, CancellationToken ct = default) => _storage.DeleteAsync(storageKey, ct);
+    public async Task DeleteAsync(string storageKey, CancellationToken ct = default)
+    {
+        // A deduplicated blob releases its chunks (the chunk collector removes the unused ones); any other blob is deleted whole.
+        if (_dedup is not null && await _dedup.DeleteAsync(storageKey, ct)) return;
+        await _storage.DeleteAsync(storageKey, ct);
+    }
 }
 
 /// <summary>Wraps a forward-only stream exposing a known Length (needed for Content-Length on S3 plaintext reads).</summary>

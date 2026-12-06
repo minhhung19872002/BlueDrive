@@ -92,6 +92,11 @@ vài giây). Bảng điều khiển quản trị của BlueDrive hiện số **n
 
 ## 11. Nhật ký thay đổi và trạng thái hệ thống
 - *Nhật ký thay đổi hệ thống*: phiên bản đang chạy (kèm mã commit), lịch sử triển khai/nâng cấp (tự ghi), thay đổi cấu hình (tự ghi), thêm ghi nhận thủ công.
+- **Chống trùng khối** (`STORAGE_DEDUP`, mặc định bật, cần `STORAGE_ENCRYPT_AT_REST=true`): mỗi phiên bản tệp được cắt thành khối theo nội dung;
+  khối giống nhau trong cùng tổ chức chỉ lưu một lần (một tệp tải lên hai lần, các phiên bản chỉ khác một đoạn). Khối được mã hóa bằng khóa
+  suy ra từ khóa của tổ chức — hai tổ chức không bao giờ dùng chung khối. Job đêm `storage-chunk-collect` xóa khối không còn tệp nào dùng
+  sau 24 giờ; `storage-dedup-convert` chuyển dần (20 GB/đêm) các phiên bản lưu nguyên khối từ trước sang lưu theo khối. Hạn mức vẫn tính
+  theo kích thước tệp (như Google Drive), không theo dung lượng thật sau khi bỏ trùng. Sao lưu/phục hồi không đổi (khối là tệp trong kho).
 - *Trạng thái hệ thống*: CSDL, kho lưu trữ, ONLYOFFICE, ClamAV, dịch vụ xử lý nền, dung lượng đĩa, bản sao lưu gần nhất, số job chờ/lỗi.
 - Khi thêm ghi nhận thủ công, chọn *Thông báo cho người dùng* và số ngày hiển thị (1–90) để đăng ngay nội dung thay đổi thành thông báo hệ thống.
 - *Thông báo hệ thống* (quyền `announcement.view/edit`): tiêu đề, nội dung, loại (Thông tin / Lưu ý / Bảo trì), bật/tắt, thời gian hiệu lực (để trống = ngay lập tức / không hết hạn). Thông báo đang hiệu lực hiện ở đầu mọi trang cho mọi người dùng, cập nhật thời gian thực; người dùng ẩn được, sửa thông báo thì hiện lại. Dùng để báo trước lịch bảo trì, nâng cấp hoặc sự cố đang xử lý.

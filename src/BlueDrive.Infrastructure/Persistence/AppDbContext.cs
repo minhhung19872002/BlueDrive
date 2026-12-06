@@ -44,6 +44,8 @@ public partial class AppDbContext : DbContext, IAppDbContext, IDataProtectionKey
     public DbSet<Folder> Folders => Set<Folder>();
     public DbSet<StoredFile> Files => Set<StoredFile>();
     public DbSet<FileVersion> FileVersions => Set<FileVersion>();
+    public DbSet<StorageChunk> StorageChunks => Set<StorageChunk>();
+    public DbSet<StorageBlob> StorageBlobs => Set<StorageBlob>();
     public DbSet<FileCatalogItem> FileCatalogItems => Set<FileCatalogItem>();
     public DbSet<UserFavorite> UserFavorites => Set<UserFavorite>();
     public DbSet<RecentItem> RecentItems => Set<RecentItem>();
@@ -257,6 +259,22 @@ public partial class AppDbContext : DbContext, IAppDbContext, IDataProtectionKey
             e.HasIndex(x => x.Name).HasMethod("GIN").HasOperators("gin_trgm_ops");
             e.HasOne(x => x.Workspace).WithMany().HasForeignKey(x => x.WorkspaceId).OnDelete(DeleteBehavior.Cascade);
             e.HasOne(x => x.Folder).WithMany().HasForeignKey(x => x.FolderId).OnDelete(DeleteBehavior.NoAction);
+        });
+        // Server-side deduplication (Infrastructure/Storage/DedupStore.cs): written with hand-written SQL that names tenant_id.
+        b.Entity<StorageChunk>(e =>
+        {
+            e.ToTable("storage_chunks");
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Id).HasMaxLength(64);
+            e.Property(x => x.ObjectKey).HasMaxLength(600);
+            // The collector reads only the unused chunks.
+            e.HasIndex(x => x.ZeroSince).HasFilter(Database.IsNpgsql() ? "refs <= 0" : "Refs <= 0");
+        });
+        b.Entity<StorageBlob>(e =>
+        {
+            e.ToTable("storage_blobs");
+            e.HasKey(x => x.Key);
+            e.Property(x => x.Key).HasMaxLength(600);
         });
         b.Entity<FileVersion>(e =>
         {

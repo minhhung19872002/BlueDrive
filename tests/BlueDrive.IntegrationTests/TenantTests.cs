@@ -100,15 +100,19 @@ public class TenantTests(ApiFactory factory)
         var mine = sp.GetRequiredService<IFileContentService>();
         var a = await mine.SaveAsync(Text("của tổ chức mặc định"), "files");
         a.StorageKey.Should().StartWith($"t/{served:N}/files/");
-        a.WrappedKey.Should().StartWith($"t1:{served:N}:");
+        // File versions are deduplicated (chunks named and keyed from the tenant key): the marker names the tenant.
+        a.WrappedKey.Should().Be($"c1:{served:N}");
         BlueDrive.Infrastructure.MultiTenancy.TenantStore.PrefixOf(Tenancy.DefaultTenantId).Should().BeEmpty("files stored before tenants stay where they are");
 
         // Another tenant: its own prefix and key.
         var other = Guid.NewGuid();
-        var theirs = new BlueDrive.Infrastructure.Storage.FileContentService(storage, options, new FixedTenant(other), store, keyring);
+        var dedup = sp.GetRequiredService<BlueDrive.Infrastructure.Storage.DedupStore>();
+        var theirs = new BlueDrive.Infrastructure.Storage.FileContentService(storage, options, new FixedTenant(other), store, keyring, dedup);
         var b = await theirs.SaveAsync(Text("của tổ chức khác"), "files");
         b.StorageKey.Should().StartWith($"t/{other:N}/files/");
-        b.WrappedKey.Should().StartWith($"t1:{other:N}:");
+        b.WrappedKey.Should().Be($"c1:{other:N}");
+        // Blobs stored whole (thumbnails, reports…) keep the tenant-wrapped blob key.
+        (await theirs.SaveAsync(Text("ảnh thu nhỏ"), "thumbs")).WrappedKey.Should().StartWith($"t1:{other:N}:");
         (await ReadAsync(theirs, b)).Should().Be("của tổ chức khác");
         (await ReadAsync(mine, a)).Should().Be("của tổ chức mặc định");
 
@@ -122,7 +126,9 @@ public class TenantTests(ApiFactory factory)
             await db.Database.ExecuteSqlInterpolatedAsync($"UPDATE tenants SET wrapped_data_key = NULL WHERE id = {other}");
         var fresh = new BlueDrive.Infrastructure.Storage.TenantKeyring(sp.GetRequiredService<Npgsql.NpgsqlDataSource>(), store,
             new Microsoft.Extensions.Caching.Memory.MemoryCache(new Microsoft.Extensions.Caching.Memory.MemoryCacheOptions()), options);
-        var erased = new BlueDrive.Infrastructure.Storage.FileContentService(storage, options, new FixedTenant(other), store, fresh);
+        var erased = new BlueDrive.Infrastructure.Storage.FileContentService(storage, options, new FixedTenant(other), store, fresh,
+            new BlueDrive.Infrastructure.Storage.DedupStore(storage, sp.GetRequiredService<Npgsql.NpgsqlDataSource>(), fresh, TimeProvider.System,
+                Microsoft.Extensions.Logging.Abstractions.NullLogger<BlueDrive.Infrastructure.Storage.DedupStore>.Instance));
         await FluentActions.Awaiting(() => ReadAsync(erased, b)).Should().ThrowAsync<System.Security.Cryptography.CryptographicException>();
     }
 

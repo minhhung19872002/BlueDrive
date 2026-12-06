@@ -38,6 +38,9 @@ public sealed class TenantKeyring(NpgsqlDataSource data, ITenantStore tenants, I
         return ChunkedAesGcm.UnwrapKey(key, wrapped[(colon + 1)..]);
     }
 
+    /// <summary>The tenant's own key (made the first time it is needed): server-side deduplication derives the chunk names and keys from it.</summary>
+    public Task<byte[]> TenantKeyAsync(Guid tenantId, bool create, CancellationToken ct) => KeyAsync(tenantId, create, ct);
+
     private byte[] Master() => _master ?? throw new InvalidOperationException("Thiếu khóa chủ để giải mã dữ liệu (STORAGE_MASTER_KEY).");
 
     private async Task<byte[]> KeyAsync(Guid tenantId, bool create, CancellationToken ct)

@@ -82,6 +82,7 @@ public static class DependencyInjection
             services.AddSingleton<IFileStorage, Storage.LocalFileStorage>();
         // Scoped (step B7d): a blob is stored under the prefix and with the key of the request's tenant.
         services.AddSingleton<Storage.TenantKeyring>();
+        services.AddSingleton<Storage.DedupStore>();
         services.AddScoped<IFileContentService, Storage.FileContentService>();
         services.AddSingleton<IFileTypeInspector, Storage.FileTypeInspector>();
         services.AddScoped<IBackgroundJobs, Jobs.HangfireBackgroundJobs>();
@@ -89,6 +90,8 @@ public static class DependencyInjection
         services.AddScoped<Jobs.FileProcessingJob>();
         services.AddScoped<Jobs.FileDerivativesJob>();
         services.AddScoped<Jobs.TrashRetentionJob>();
+        services.AddScoped<Jobs.ChunkCollectJob>();
+        services.AddScoped<Jobs.DedupConvertJob>();
         services.AddScoped<Jobs.IRecurringJobRegistration, Jobs.StorageRecurringJobs>();
         services.Configure<Office.OnlyOfficeOptions>(config.GetSection("OnlyOffice"));
         services.Configure<Media.ClamAvOptions>(config.GetSection("ClamAv"));

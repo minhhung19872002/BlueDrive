@@ -133,6 +133,8 @@ Không dùng gói trả phí/"Pro" nào của TipTap.
 
 - `PageTests.Editing_is_locked_to_one_person_and_the_lock_can_be_lifted` (06/12/2026) — không kiểm yêu cầu HSMT; kiểm lựa chọn Z7 "khoá khi
   sửa". Chủ sản phẩm chọn Phase 11 (soạn chung): thay bằng `PageTests.Editors_edit_a_page_together_through_the_live_session` (mục 56).
+- `TenantTests` (phần B7d "khóa theo tổ chức", 06/12/2026) — không kiểm yêu cầu HSMT; kỳ vọng phiên bản tệp có `WrappedKey` `t1:…` đổi thành `c1:<tổ chức>` vì
+  phiên bản tệp giờ lưu theo khối (mục 57); ý của phép thử giữ nguyên: tiền tố theo tổ chức, khóa theo tổ chức, quên khóa tổ chức → không đọc được.
 
 ## 11. Quyết định Z7 — soạn trang đồng thời
 
@@ -1031,3 +1033,11 @@ Chủ sản phẩm chọn Phase 11 (đổi Z7, mục 11). Cách làm:
 - Phép thử: `PageTests.Editors_edit_a_page_together_through_the_live_session` (đánh số đồng thời, người đọc bị chặn ở API và hub, cập nhật lớn
   qua kéo, nén nhật ký, bỏ thay đổi → thế hệ mới + 409); E2E `bluesite.spec.ts` hai trình duyệt gõ cùng một đoạn cùng lúc, thêm khối, sửa
   tiêu đề, tự lưu chứa thay đổi của cả hai, bỏ thay đổi → bên kia được báo và tải lại.
+
+## 57. Chống trùng khối phía máy chủ (2026-12-06)
+
+Chủ sản phẩm đổi quyết định bỏ qua ngày 04/11/2026 (đặc tả Desktop Sync-Phase 12). Chi tiết ở `desktop/docs/sync-architecture.md` mục
+"Máy chủ lưu khối dùng chung". Điểm chính: chỉ áp cho phiên bản tệp (tiền tố `files`, khi `Storage:EncryptAtRest` bật); ảnh thu nhỏ, báo cáo,
+tệp đính kèm danh sách vẫn lưu nguyên. Bỏ trùng **trong một tổ chức** (tên khối là HMAC theo khóa tổ chức) — bỏ trùng giữa các tổ chức sẽ
+lộ việc tổ chức khác có cùng nội dung. Hạn mức tính theo kích thước tệp, không theo dung lượng thật. SQL viết tay của `DedupStore` ghi rõ
+`tenant_id` (bảng `storage_chunks`, `storage_blobs`).

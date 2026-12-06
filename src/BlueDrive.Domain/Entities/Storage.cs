@@ -565,3 +565,26 @@ public class EmergencyAccess : Entity
     /// <summary>The ACL entries given (the root and the places below it with their own permissions).</summary>
     public List<Guid> EntryIds { get; set; } = [];
 }
+
+/// <summary>
+/// A content-defined chunk shared by the blobs of one tenant (server-side deduplication, Sync-Phase 12): stored once at
+/// <see cref="ObjectKey"/>, named by a keyed hash of its content (HMAC with a key of the tenant: no dedup across tenants), counted by the
+/// blobs using it. A chunk nobody uses any more (<see cref="Refs"/> 0 since <see cref="ZeroSince"/>) is removed by the chunk collector.
+/// </summary>
+public class StorageChunk
+{
+    public string Id { get; set; } = "";
+    public string ObjectKey { get; set; } = "";
+    public long Size { get; set; }
+    public int Refs { get; set; }
+    public DateTime? ZeroSince { get; set; }
+    public DateTime CreatedAt { get; set; }
+}
+
+/// <summary>A deduplicated blob: its manifest at <see cref="Key"/> and the chunks it holds a reference on (comma separated, repeats kept).</summary>
+public class StorageBlob
+{
+    public string Key { get; set; } = "";
+    public string ChunkIds { get; set; } = "";
+    public DateTime CreatedAt { get; set; }
+}

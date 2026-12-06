@@ -5710,6 +5710,75 @@ namespace BlueDrive.Infrastructure.Persistence.Migrations
                     b.ToTable("space_group_members", (string)null);
                 });
 
+            modelBuilder.Entity("BlueDrive.Domain.Entities.StorageBlob", b =>
+                {
+                    b.Property<string>("Key")
+                        .HasMaxLength(600)
+                        .HasColumnType("character varying(600)")
+                        .HasColumnName("key");
+
+                    b.Property<string>("ChunkIds")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("chunk_ids");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.HasKey("Key")
+                        .HasName("pk_storage_blobs");
+
+                    b.ToTable("storage_blobs", (string)null);
+                });
+
+            modelBuilder.Entity("BlueDrive.Domain.Entities.StorageChunk", b =>
+                {
+                    b.Property<string>("Id")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("id");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("ObjectKey")
+                        .IsRequired()
+                        .HasMaxLength(600)
+                        .HasColumnType("character varying(600)")
+                        .HasColumnName("object_key");
+
+                    b.Property<int>("Refs")
+                        .HasColumnType("integer")
+                        .HasColumnName("refs");
+
+                    b.Property<long>("Size")
+                        .HasColumnType("bigint")
+                        .HasColumnName("size");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<DateTime?>("ZeroSince")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("zero_since");
+
+                    b.HasKey("Id")
+                        .HasName("pk_storage_chunks");
+
+                    b.HasIndex("ZeroSince")
+                        .HasDatabaseName("ix_storage_chunks_zero_since")
+                        .HasFilter("refs <= 0");
+
+                    b.ToTable("storage_chunks", (string)null);
+                });
+
             modelBuilder.Entity("BlueDrive.Domain.Entities.StoredFile", b =>
                 {
                     b.Property<Guid>("Id")

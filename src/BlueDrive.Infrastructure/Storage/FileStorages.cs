@@ -11,6 +11,11 @@ public sealed class StorageOptions
     public string Provider { get; set; } = "local";
     public string LocalRoot { get; set; } = "storage-data";
     public bool EncryptAtRest { get; set; } = true;
+    /// <summary>
+    /// Server-side deduplication of file contents (Storage:Dedup, default on): new file versions are stored as content-defined chunks shared
+    /// by every file of the tenant (DedupStore). Needs encryption at rest (the chunk keys derive from the tenant key).
+    /// </summary>
+    public bool Dedup { get; set; } = true;
     /// <summary>Base64 of a 32-byte AES-256 key (env STORAGE_MASTER_KEY) or a path to a mounted key file.</summary>
     public string? MasterKey { get; set; }
     public string? MasterKeyFile { get; set; }

@@ -169,6 +169,9 @@ public sealed class StorageRecurringJobs(IRecurringJobManager jobs) : IRecurring
         Each<SiteLifecycleJob>("bluesite-site-lifecycle", "45 1 * * *", Vietnam);
         // Nightly: the search index is rebuilt from the pages and items (repairs anything a failed write left behind).
         Each<SearchReindexJob>("bluesite-search-reindex", "30 2 * * *", Vietnam);
+        // Server-side deduplication: unused chunks go after a day; older versions move to chunks a batch a night.
+        Each<ChunkCollectJob>("storage-chunk-collect", "0 3 * * *", Vietnam);
+        Each<DedupConvertJob>("storage-dedup-convert", "30 3 * * *", Vietnam);
         return Task.CompletedTask;
     }
 }
