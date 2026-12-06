@@ -985,3 +985,13 @@ Không dùng gói trả phí/"Pro" nào của TipTap.
 - Phép thử sửa/bỏ: `LoginIpGuardTests` (tính năng gỡ); trợ giúp OAuth cục bộ chết trong `SyncTests`; `FoundationTests` chèn `users` bằng
   SQL không còn cột mật khẩu; bỏ kiểm `delete-inactive-guests`; `TenantTests` đổi khoá cài đặt mẫu của tenant sang
   `session.idle_timeout_minutes`; `ApiFactory` bỏ `Seed:AdminPassword`.
+
+## 55. R14 — mã của BlueID là chuỗi mờ (2026-12-06)
+
+BlueID trả lời R14 trong hợp đồng docs/05 mục 1 quy tắc 4 (commit 36d555f, gói vẫn 1.21.0): `sub`, `tid`, mã người/nhóm/đơn vị, `sub_id.id`
+của sự kiện là chuỗi mờ, so nguyên chuỗi (phân biệt hoa thường), không suy ra gì từ định dạng; cột uuid chỉ được dùng nếu ghi ra và so lại
+đúng chuỗi BlueID gửi. BlueDrive giữ cột uuid (đổi sang chuỗi là đổi khoá của mọi bảng người/nhóm/đơn vị/tenant) và đọc mọi mã BlueID qua
+một chỗ, `BlueIdIds.TryParse`: chỉ nhận chuỗi mà Guid ghi lại ra **y hệt** (hiện là UUID chữ thường có gạch), chuỗi khác (chữ hoa, không
+gạch, không phải UUID) bị từ chối, không chuẩn hoá. Dùng ở thẻ (`sub`, `tid` → `Tenancy.FromBlueId`), danh bạ `/directory/v1`, sự kiện.
+Nếu một ngày BlueID gửi mã không phải UUID chữ thường, BlueDrive từ chối đăng nhập/bỏ qua mục đó (an toàn) và khi đó mới phải đổi cột sang
+chuỗi. Mã thiết bị (`X-BlueDrive-Device`) là của BlueDrive nên không đổi. Phép thử: `BlueIdIdsTests`.

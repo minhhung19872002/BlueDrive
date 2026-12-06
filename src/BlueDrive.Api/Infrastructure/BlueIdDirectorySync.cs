@@ -122,14 +122,14 @@ public sealed class BlueIdDirectorySync(IServiceScopeFactory scopes, BlueIdSetti
     // ---- The objects of the directory API (contract 8.3), read leniently: a MINOR version may add fields.
 
     private static IEnumerable<JsonElement> Live(DeltaRound round) =>
-        round.Items.Where(i => i.ValueKind == JsonValueKind.Object && !i.TryGetProperty("@removed", out _) && Guid.TryParse(Str(i, "id"), out _));
+        round.Items.Where(i => i.ValueKind == JsonValueKind.Object && !i.TryGetProperty("@removed", out _) && BlueIdIds.TryParse(Str(i, "id"), out _));
 
     private static IEnumerable<(Guid Id, bool Hard)> Removed(DeltaRound round) =>
-        round.Items.Where(i => i.ValueKind == JsonValueKind.Object && i.TryGetProperty("@removed", out _) && Guid.TryParse(Str(i, "id"), out _))
+        round.Items.Where(i => i.ValueKind == JsonValueKind.Object && i.TryGetProperty("@removed", out _) && BlueIdIds.TryParse(Str(i, "id"), out _))
             .Select(i => (Guid.Parse(Str(i, "id")!), Str(i.GetProperty("@removed"), "reason") == "hardDeleted"));
 
     public static DirectoryUnit Unit(JsonElement u) =>
-        new(Guid.Parse(Str(u, "id")!), Guid.TryParse(Str(u, "parentId"), out var p) ? p : null, Str(u, "name") ?? "");
+        new(Guid.Parse(Str(u, "id")!), BlueIdIds.TryParse(Str(u, "parentId"), out var p) ? p : null, Str(u, "name") ?? "");
 
     /// <summary>A person, or null for a resource account (rooms, shared mailboxes: contract 8.6 — not people of BlueDrive).</summary>
     public static DirectoryPerson? Person(JsonElement u)
@@ -143,7 +143,7 @@ public sealed class BlueIdDirectorySync(IServiceScopeFactory scopes, BlueIdSetti
             ? l.EnumerateArray().Select(x => x.ValueKind == JsonValueKind.String ? x.GetString() : Str(x, "sku")).OfType<string>().ToList()
             : null;
         return new DirectoryPerson(Guid.Parse(Str(u, "id")!), Str(u, "userPrincipalName"), Str(u, "displayName"), Str(u, "mail"),
-            string.Equals(type, "GUEST", StringComparison.OrdinalIgnoreCase), active, Guid.TryParse(Str(u, "orgUnitId"), out var unit) ? unit : null, licences);
+            string.Equals(type, "GUEST", StringComparison.OrdinalIgnoreCase), active, BlueIdIds.TryParse(Str(u, "orgUnitId"), out var unit) ? unit : null, licences);
     }
 
     public static DirectoryGroup Group(JsonElement g) =>
@@ -157,7 +157,7 @@ public sealed class BlueIdDirectorySync(IServiceScopeFactory scopes, BlueIdSetti
 
     private static List<DirectoryMember> Refs(JsonElement delta, string name) =>
         delta.ValueKind == JsonValueKind.Object && delta.TryGetProperty(name, out var list) && list.ValueKind == JsonValueKind.Array
-            ? list.EnumerateArray().Where(m => Guid.TryParse(Str(m, "id"), out _))
+            ? list.EnumerateArray().Where(m => BlueIdIds.TryParse(Str(m, "id"), out _))
                 .Select(m => new DirectoryMember(string.Equals(Str(m, "type"), "group", StringComparison.OrdinalIgnoreCase), Guid.Parse(Str(m, "id")!))).ToList()
             : [];
 
@@ -174,7 +174,7 @@ public sealed class BlueIdDirectoryEvents(IAppDbContext db, BlueIdDirectory dire
 
     public async Task HandleAsync(BlueIdEvent e, CancellationToken ct)
     {
-        if (!Guid.TryParse(e.SubjectId, out var id) || !Types.Contains(e.Type)) return;
+        if (!BlueIdIds.TryParse(e.SubjectId, out var id) || !Types.Contains(e.Type)) return;
         // Under the lock of the delta rounds: an event and a round never edit the same rows at once.
         await using var tx = await db.Database.BeginTransactionAsync(ct);
         await BlueIdDirectorySync.LockAsync(db, e.TenantId, ct);

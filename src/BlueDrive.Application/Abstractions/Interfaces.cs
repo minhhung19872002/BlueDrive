@@ -172,8 +172,24 @@ public static class Tenancy
     /// </summary>
     public const string QueryFilter = "tenant";
 
-    /// <summary>A BlueID tenant id (<c>tid</c>, a GUID string) as the tenant id of BlueDrive.</summary>
-    public static Guid? FromBlueId(string? tid) => Guid.TryParse(tid, out var id) && id != Guid.Empty ? id : null;
+    /// <summary>A BlueID tenant id (<c>tid</c>) as the tenant id of BlueDrive (<see cref="BlueIdIds"/>).</summary>
+    public static Guid? FromBlueId(string? tid) => BlueIdIds.TryParse(tid, out var id) && id != Guid.Empty ? id : null;
+}
+
+/// <summary>
+/// Identifiers BlueID gives (<c>sub</c>, <c>tid</c>, ids of people/groups/units, <c>sub_id.id</c> of events) are opaque strings, compared
+/// whole and case-sensitively (contract docs/05 section 1 rule 4, R14). BlueDrive keeps them in uuid columns, which the contract allows when
+/// what is written back and compared is exactly the string BlueID sent: only a string that reads back the same from its Guid (lowercase,
+/// hyphenated, as BlueID sends them today) is taken; any other form is refused rather than normalised.
+/// </summary>
+public static class BlueIdIds
+{
+    public static bool TryParse(string? value, out Guid id)
+    {
+        if (Guid.TryParseExact(value, "D", out id) && string.Equals(id.ToString("D"), value, StringComparison.Ordinal)) return true;
+        id = Guid.Empty;
+        return false;
+    }
 }
 
 /// <summary>

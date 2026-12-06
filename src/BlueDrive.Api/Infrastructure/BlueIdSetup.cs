@@ -263,7 +263,7 @@ public static class BlueIdSetup
     /// </summary>
     private static async Task ApplicationAsync(HttpContext ctx, ClaimsPrincipal user, BlueIdSettings settings, Func<Task> next)
     {
-        if (!Guid.TryParse(user.FindFirstValue("sub"), out var sub) || Tenancy.FromBlueId(user.FindFirstValue("tid")) is not { } tenant)
+        if (!BlueIdIds.TryParse(user.FindFirstValue("sub"), out var sub) || Tenancy.FromBlueId(user.FindFirstValue("tid")) is not { } tenant)
         {
             await Problem(ctx, 401, "Ứng dụng không thuộc tổ chức nào.");
             return;
@@ -397,7 +397,7 @@ public static class BlueIdSetup
     /// <summary>The person a BlueID principal (access token or BFF cookie) names, or null when it is not one.</summary>
     public static BlueIdIdentity? Identity(ClaimsPrincipal p)
     {
-        if (!Guid.TryParse(p.FindFirstValue("sub"), out var sub) || p.FindFirstValue("tid") is not { Length: > 0 } tid) return null;
+        if (!BlueIdIds.TryParse(p.FindFirstValue("sub"), out var sub) || p.FindFirstValue("tid") is not { Length: > 0 } tid) return null;
         return new BlueIdIdentity(sub, tid, p.FindFirstValue("name"), p.FindFirstValue("preferred_username"), p.FindFirstValue("email"),
             p.FindFirstValue("acct") == "guest", Values(p, "roles"), Values(p, "lic"),
             long.TryParse(p.FindFirstValue("iat"), out var iat) ? DateTimeOffset.FromUnixTimeSeconds(iat) : null);

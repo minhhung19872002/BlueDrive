@@ -69,7 +69,7 @@ public sealed class BlueDriveEventHandler(IServiceScopeFactory scopes, IBlueIdRe
     private async Task HandleInTenantAsync(BlueIdEvent e, IServiceProvider sp, CancellationToken ct)
     {
         var users = sp.GetRequiredService<BlueIdUsers>();
-        var person = e.SubjectType == "user" && Guid.TryParse(e.SubjectId, out var sub) ? sub : (Guid?)null;
+        var person = e.SubjectType == "user" && BlueIdIds.TryParse(e.SubjectId, out var sub) ? sub : (Guid?)null;
         switch (e.Type)
         {
             case "user.disabled" when person is { } p:
