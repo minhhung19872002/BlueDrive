@@ -1,6 +1,8 @@
 # BlueSite — kế hoạch phát hành
 
-Trạng thái: **chờ chủ sản phẩm duyệt** (đặc tả Phase 12). Phase 11 (soạn đồng thời thời gian thực) không làm theo lựa chọn Z7 (khoá khi sửa).
+Trạng thái: **chủ sản phẩm đã duyệt phát hành ngày 06/12/2026** (đặc tả Phase 12) cho phạm vi ở mục 1 (Phase 0–10, 12). Cùng ngày chủ sản phẩm
+chọn làm Phase 11 (soạn trang chung thời gian thực, đổi lựa chọn Z7 — `docs/00-quyet-dinh-ky-thuat-bluesite.md` mục 11): đi vào bản phát hành kế tiếp,
+bản này giữ khoá khi sửa.
 
 ## 1. Phạm vi bản phát hành
 
