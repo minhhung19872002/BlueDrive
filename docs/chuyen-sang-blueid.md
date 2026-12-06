@@ -209,7 +209,7 @@ E2E_BLUEID_PASSWORD=… npx playwright test` (`admin@acme.test` cần vai trò �
 `product-clients.json` của máy (BlueID `deploy/dev/products/`, không thuộc git): `bluedrive-desktop` phải khai
 `http://127.0.0.1/oauth/callback` đúng như docs/12 mục 4 — tệp mẫu `product-clients.example.json` của BlueID ghi `/callback`, chép nguyên thì
 BlueID từ chối đăng nhập desktop (`invalid_request`, "not a valid redirect_uri"); BlueID chỉ đọc tệp lúc `dev-run.sh web` khởi động.
-CSDL dev: PostgreSQL cài trên Windows giữ `127.0.0.1:5432`, Docker Desktop không chuyển `::1:5432` → chạy CSDL thử ở cổng khác (vd. `55433`).
+ONLYOFFICE cho e2e khi stack `deploy/` đang chạy: dùng luôn Document Server của nó thay vì bật thêm (~1,5 GB) — `OnlyOffice__PublicUrl`/`InternalUrl=http://127.0.0.1:8088/office`, `OnlyOffice__CallbackBaseUrl=http://host.docker.internal:<cổng API>`, `OnlyOffice__JwtSecret` = `ONLYOFFICE_JWT_SECRET` của `deploy/.env` (đọc lúc chạy, không chép ra tệp). CSDL dev: PostgreSQL cài trên Windows giữ `127.0.0.1:5432`, Docker Desktop không chuyển `::1:5432` → chạy CSDL thử ở cổng khác (vd. `55433`).
 
 ## 5. Phép thử bắt buộc (tổng hợp)
 
