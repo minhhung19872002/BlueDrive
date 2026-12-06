@@ -206,7 +206,7 @@ export function QuickLinksView({ props }: { props: Props }) {
 /** Link with a preview (title, description; no third-party image is loaded). */
 export function LinkView({ props }: { props: Props }) {
   const url = str(props.url)
-  let host = ''
+  let host: string
   try {
     host = url ? new URL(url).host : ''
   } catch {
@@ -316,7 +316,7 @@ export function WorldClockView({ props }: { props: Props }) {
       <Typography.Title level={4}>{str(props.title) || t('pages.webParts.worldClock')}</Typography.Title>
       <div className="bs-news-tiles">
         {zones.map((z) => {
-          let time = '—'
+          let time: string
           try {
             time = new Intl.DateTimeFormat(i18n.language, { timeZone: z.zone, hour: '2-digit', minute: '2-digit', weekday: 'short' }).format(now)
           } catch {
