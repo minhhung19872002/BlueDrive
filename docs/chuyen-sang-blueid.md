@@ -204,7 +204,7 @@ API: `BlueId__Issuer=https://id.blue.test:54443/`, `BlueId__Resource=https://api
 `BlueId__TenantId=01a210db-b3a9-7fcb-bc4d-3ae79c58ba32` (acme.test trên BlueID dev máy này — lấy từ log "Từ chối đăng nhập: tenant …" khi
 chưa biết), `BlueId__CaFile=<root.crt của Caddy BlueID dev>`, `BlueId__DevHosts=id.blue.test=127.0.0.1` (không cần sửa hosts),
 `ReverseProxy__TrustedProxies=127.0.0.1/32`. Web: `VITE_BACKEND=http://127.0.0.1:5132 npx vite --port 5200` (cổng đã đăng ký ở BlueID dev).
-Worker: cùng biến môi trường, `dotnet run --project src/BlueDrive.Worker` (ảnh thu nhỏ, việc nền). E2E: `E2E_BASE_URL=http://localhost:5200
+Worker: cùng biến môi trường **và `DOTNET_ENVIRONMENT=Development`** (generic host, không đọc `ASPNETCORE_ENVIRONMENT`: thiếu thì chạy như Production, bật mã hoá khi lưu và mọi việc nền lỗi "thiếu khóa chủ STORAGE_MASTER_KEY"), `dotnet run --project src/BlueDrive.Worker` (ảnh thu nhỏ, việc nền). E2E: `E2E_BASE_URL=http://localhost:5200
 E2E_BLUEID_PASSWORD=… npx playwright test` (`admin@acme.test` cần vai trò ứng dụng `Drive.Admin` + `Site.Admin` ở BlueID; người khác: `E2E_BLUEID_MEMBERS`).
 `product-clients.json` của máy (BlueID `deploy/dev/products/`, không thuộc git): `bluedrive-desktop` phải khai
 `http://127.0.0.1/oauth/callback` đúng như docs/12 mục 4 — tệp mẫu `product-clients.example.json` của BlueID ghi `/callback`, chép nguyên thì

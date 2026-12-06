@@ -29,9 +29,14 @@ test('web signs in through BlueID, keeps only an HttpOnly cookie, and signs out 
   await page.goto('/my-drive')
   await expect(page.getByRole('main')).toBeVisible()
 
-  // Sign out: BlueDrive's session ends, then BlueID's (RP-initiated logout).
-  // (The web's sign-out does exactly this; page.goto would report the hop to BlueID as an aborted navigation.)
-  await page.evaluate(() => window.location.assign('/api/v1/auth/signout'))
+  // Sign out from the person's menu: BlueDrive's session ends, then BlueID's (RP-initiated logout). Going through the app matters: it
+  // stops its own "sign in again" on the 401s of requests still in flight, which would otherwise race the hop to BlueID and sign the
+  // person straight back in.
+  await page.getByRole('banner').getByRole('button').last().click()
+  await page.getByRole('menuitem', { name: /Đăng xuất|Sign out/ }).click()
   await page.waitForURL((url) => atBlueId(url) || url.pathname.startsWith('/login'), { timeout: 30_000 })
+  // Signed out for good: opening BlueDrive again asks for BlueID's sign-in instead of coming straight back.
+  await page.waitForLoadState('networkidle')
+  expect(atBlueId(new URL(page.url())) || new URL(page.url()).pathname.startsWith('/login'), page.url()).toBe(true)
   expect((await context.cookies()).some((c) => c.name === '__Host-bd_session')).toBe(false)
 })
