@@ -19,7 +19,8 @@ public static class CloudFiles
         try { return new DriveInfo(Path.GetPathRoot(Path.GetFullPath(folder))!).DriveFormat == "NTFS"; }
         catch (Exception ex) when (ex is IOException or ArgumentException or UnauthorizedAccessException) { return false; }
 #else
-        return false;
+        // macOS: files on demand through the File Provider extension (MacFileProvider), when the app was built with it.
+        return MacFileProvider.Available;
 #endif
     }
 

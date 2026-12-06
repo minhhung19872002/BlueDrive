@@ -29,8 +29,37 @@ for s in 16 32 128 256; do
 done
 iconutil -c icns "$iconset" -o "$work/bluedrive.icns"
 
+packdir="$publish"
+# Files on demand (File Provider, desktop/macos): BLUEDRIVE_MAC_FILE_PROVIDER=1 builds the Swift extension and the bluedrive-fp tool and
+# packs a ready .app (Contents/PlugIns/BlueDriveFileProvider.appex) instead of the plain folder. Needs a Developer ID with the app group
+# (BLUEDRIVE_APP_GROUP) to run on other Macs: macOS only loads an extension signed by a team.
+if [ "${BLUEDRIVE_MAC_FILE_PROVIDER:-0}" = 1 ]; then
+  echo "==> File Provider"
+  arch=arm64; [ "$rid" = osx-x64 ] && arch=x86_64
+  "$root/desktop/macos/build-fileprovider.sh" "$work/fileprovider" "$version" "$arch"
+  app="$work/BlueDrive.app"
+  rm -rf "$app" && mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources" "$app/Contents/PlugIns"
+  cp -R "$publish/." "$app/Contents/MacOS/"
+  cp "$work/fileprovider/bluedrive-fp" "$app/Contents/MacOS/"
+  cp -R "$work/fileprovider/BlueDriveFileProvider.appex" "$app/Contents/PlugIns/"
+  cp "$work/bluedrive.icns" "$app/Contents/Resources/bluedrive.icns"
+  cat > "$app/Contents/Info.plist" <<PLIST
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+<key>CFBundleExecutable</key><string>BlueDrive</string><key>CFBundleIdentifier</key><string>vn.bluestar.bluedrive</string>
+<key>CFBundleName</key><string>BlueDrive</string><key>CFBundleDisplayName</key><string>BlueDrive</string>
+<key>CFBundlePackageType</key><string>APPL</string><key>CFBundleIconFile</key><string>bluedrive.icns</string>
+<key>CFBundleShortVersionString</key><string>$version</string><key>CFBundleVersion</key><string>$version</string>
+<key>LSMinimumSystemVersion</key><string>13.0</string><key>LSUIElement</key><true/>
+<key>BlueDriveAppGroup</key><string>${BLUEDRIVE_APP_GROUP:-group.vn.bluestar.bluedrive}</string>
+</dict></plist>
+PLIST
+  packdir="$app"
+fi
+
 echo "==> Đóng gói Velopack (osx-$channel)"
-args=(pack --packId BlueDrive.Desktop --packVersion "$version" --packDir "$publish" --mainExe BlueDrive --packTitle BlueDrive
+args=(pack --packId BlueDrive.Desktop --packVersion "$version" --packDir "$packdir" --mainExe BlueDrive --packTitle BlueDrive
   --packAuthors BLUESTAR --icon "$work/bluedrive.icns" --bundleId vn.bluestar.bluedrive --channel "osx-$channel" --runtime "$rid"
   --outputDir "$out" --delta None --noPortable --yes)
 [ -n "${BLUEDRIVE_MAC_APP_IDENTITY:-}" ] && args+=(--signAppIdentity "$BLUEDRIVE_MAC_APP_IDENTITY")

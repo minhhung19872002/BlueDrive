@@ -112,6 +112,7 @@ public sealed class AppHost : IAsyncDisposable
                 catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { Log.Warning(ex, "Không xóa được tệp giữ chỗ {Path}", f); }
             }
             CloudFiles.Unregister(s.Config.SyncFolder, s.Config.Id, AppVersion);
+            await MacFileProvider.RemoveAsync(s.Config.Id);
         }
         Store.Remove(s.Config.Id);
         RegisterShell();
@@ -137,7 +138,13 @@ public sealed class AppHost : IAsyncDisposable
         }
         Sessions.Remove(s);
         await s.DisposeAsync();
-        if (!onDemand) CloudFiles.Unregister(s.Config.SyncFolder, s.Config.Id, AppVersion);
+        if (!onDemand)
+        {
+            CloudFiles.Unregister(s.Config.SyncFolder, s.Config.Id, AppVersion);
+            // macOS: the File Provider domain goes; full sync downloads every file into the folder again (nothing is only on the Mac:
+            // the extension uploads each change as it happens).
+            await MacFileProvider.RemoveAsync(s.Config.Id);
+        }
         var acc = s.Config with { OnDemand = onDemand };
         Store.Save(acc);
         return await StartSessionAsync(acc);

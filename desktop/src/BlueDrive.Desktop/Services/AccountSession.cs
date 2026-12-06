@@ -20,6 +20,9 @@ public sealed class AccountSession : IAsyncDisposable
     public AccountConfig Config { get; private set; }
     public SyncAgent Agent { get; }
     public IOnDemandPlatform? Platform { get; private set; }
+    /// <summary>macOS files on demand (File Provider domain) when the account uses it.</summary>
+    public MacFileProvider? FileProvider { get; private set; }
+    private bool MacOnDemand => Config.OnDemand && MacFileProvider.Available;
     public TransferInfo? Transfer { get; private set; }
 
     /// <summary>Raised (on a background thread) whenever status, activity or transfer progress changed.</summary>
@@ -46,8 +49,19 @@ public sealed class AccountSession : IAsyncDisposable
             UserDisplayName = config.DisplayName, Organization = config.Organization, AppVersion = appVersion, AccountId = config.Id, Transfer = transfer,
             ParallelTransfers = settings.ParallelTransfers,
             LanSync = settings.LanSync,
-            OnDemand = config.OnDemand && CloudFiles.Supported(config.SyncFolder) ? ctx => Platform = NewPlatform(ctx, appVersion) : null,
+            OnDemand = config.OnDemand && CloudFiles.Supported(config.SyncFolder) && !MacFileProvider.Available ? ctx => Platform = NewPlatform(ctx, appVersion) : null,
+            RemoteOnly = config.OnDemand && MacFileProvider.Available,
         });
+        if (MacOnDemand)
+        {
+            FileProvider = new MacFileProvider(config.Id, Agent.Remote);
+            Agent.RemoteChanged += FileProvider.RequestChanges;
+            // Revoked or wiped: the domain and its local copies go (spec 3.4), as the sync folder would in full sync mode.
+            Agent.StatusChanged += s =>
+            {
+                if (s.State is AgentState.Revoked or AgentState.Wiped) _ = MacFileProvider.RemoveAsync(Config.Id);
+            };
+        }
         var lastConflicts = -1;
         var lastState = AgentState.Starting;
         var quotaWarned = false;
@@ -90,6 +104,7 @@ public sealed class AccountSession : IAsyncDisposable
     public async Task StartAsync()
     {
         await Agent.StartAsync();
+        if (FileProvider is not null) await FileProvider.StartAsync(string.IsNullOrWhiteSpace(Config.Organization) ? Config.DisplayName : Config.Organization);
         if (Config.Organization is null) _ = LearnOrganizationAsync();
     }
 
@@ -336,6 +351,7 @@ public sealed class AccountSession : IAsyncDisposable
         _locks?.Dispose();
         await _editingTimer.DisposeAsync();
         await Agent.DisposeAsync();
+        if (FileProvider is not null) await FileProvider.DisposeAsync();
         lock (_readGate) _reader?.Dispose();
     }
 }

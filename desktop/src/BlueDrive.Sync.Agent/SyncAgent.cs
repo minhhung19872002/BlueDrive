@@ -39,6 +39,11 @@ public sealed class AgentOptions
     public Guid AccountId { get; init; } = Guid.NewGuid();
     /// <summary>Files On-Demand (Windows Cloud Files API); null = full sync mode (every file downloaded).</summary>
     public Func<OnDemandContext, IOnDemandPlatform>? OnDemand { get; init; }
+    /// <summary>
+    /// macOS files on demand (File Provider): the system owns the files, the agent only keeps the account signed in, its device registered
+    /// and listens to the server's change notices (<see cref="SyncAgent.RemoteChanged"/>): no folder, no engine pass.
+    /// </summary>
+    public bool RemoteOnly { get; init; }
     /// <summary>"Đồng bộ trong mạng LAN" (Sync-Phase 12): get files from / give files to BlueDrive Desktops of the same server nearby.</summary>
     public bool LanSync { get; init; }
     /// <summary>Find peers by UDP broadcast (false in tests: peers are added with <see cref="SyncAgent.Lan"/>).</summary>
@@ -80,6 +85,8 @@ public sealed class SyncAgent : IAsyncDisposable
 
     public AgentStatus Status { get; private set; } = new(AgentState.Starting, "Đang khởi động…", null, 0, []);
     public event Action<AgentStatus>? StatusChanged;
+    /// <summary>The server announced changes (only raised with <see cref="AgentOptions.RemoteOnly"/>: the File Provider bridge reads them).</summary>
+    public event Action? RemoteChanged;
     /// <summary>Activity feed for the UI (action, path).</summary>
     public event Action<string, string>? Activity;
 
@@ -170,6 +177,19 @@ public sealed class SyncAgent : IAsyncDisposable
                 try { File.Delete(f); }
                 catch (IOException) { }
             }
+        if (_o.RemoteOnly)
+        {
+            _notes = new SyncNotifications(BlueDriveHttp.Normalize(_o.Server), () => Task.FromResult(_o.Tokens.Load()?.AccessToken), _o.HandlerFactory, _o.Tokens.Load()?.DeviceId)
+            {
+                PollInterval = _o.PeriodicPass,
+            };
+            _notes.SyncRequested += _ => RemoteChanged?.Invoke();
+            // Revocation and remote wipe still apply: the host removes the File Provider domain (and its local copies) on Revoked / Wiped.
+            _notes.DeviceStatusChanged += status => { _ = RemoteOnlyDeviceCheckAsync(); };
+            await _notes.StartAsync(ct);
+            await RemoteOnlyDeviceCheckAsync();
+            return;
+        }
         // Layout 2 (spec 7.2): shared items under "Được chia sẻ với tôi\<Tên người chia sẻ>". A device synced before lists everything once
         // so that what it already has moves into those folders (the change feed only brings new changes).
         if (_db.GetAccount(LayoutKey) != CurrentLayout)
@@ -674,6 +694,17 @@ public sealed class SyncAgent : IAsyncDisposable
     }
 
     // ---------------------------------------------------------------- device: revocation, remote wipe, minimum version
+
+    private async Task RemoteOnlyDeviceCheckAsync()
+    {
+        try
+        {
+            if (await DeviceCheckAsync(_stop.Token)) SetStatus(AgentState.Idle, "Tệp theo yêu cầu: mở BlueDrive trong Finder.");
+        }
+        catch (Exception ex) when (ex is RemoteTransientException or HttpRequestException or IOException) { SetStatus(AgentState.Offline, "Không kết nối được máy chủ BlueDrive."); }
+        catch (SignInRequiredException) { SetStatus(AgentState.NeedsSignIn, "Cần đăng nhập lại BlueDrive."); }
+        catch (OperationCanceledException) { }
+    }
 
     private async Task<bool> DeviceCheckAsync(CancellationToken ct)
     {

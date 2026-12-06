@@ -221,7 +221,7 @@ Chi tiết cài đặt: `huong-dan-cai-dat-desktop.md`; hiệu năng: `bao-cao-h
 
 ## 15. macOS (Sync-Phase 10)
 
-Chế độ đồng bộ đầy đủ với cùng engine .NET (Tệp theo yêu cầu kiểu File Provider chưa làm — mục tùy chọn của đặc tả).
+Chế độ đồng bộ đầy đủ với cùng engine .NET; **tệp theo yêu cầu** qua File Provider (bảng thứ hai, 06/12/2026).
 
 | Thành phần | Việc làm |
 |---|---|
@@ -237,6 +237,18 @@ Chế độ đồng bộ đầy đủ với cùng engine .NET (Tệp theo yêu c
 | Triển khai hàng loạt | `/Library/Application Support/BlueDrive/deploy.json` (`server`, `withOnlyOffice`, `channel`, `disableUpdates`). |
 | Đóng gói, cập nhật | `desktop/packaging/macos/build-macos.sh` (trên máy Mac): publish `osx-arm64`, biểu tượng `.icns`, Velopack `.app` + `BlueDrive.pkg`, kênh cập nhật `osx-stable` / `osx-beta` cùng thư mục `/downloads/desktop/`. Ký Developer ID + notarize khi có chứng thư (biến `BLUEDRIVE_MAC_*`). |
 | Kiểm thử | Job CI `Desktop (macOS)` (máy macOS của GitHub): `Sync.Tests` gồm `UnixDiskTests` (inode qua đổi tên, NFD→NFC, Thùng rác, Keychain, đồng bộ hai chiều trên đĩa thật) + build ứng dụng `osx-arm64`; các test Unix cũng chạy trên Linux trong job backend. |
+
+
+### Tệp theo yêu cầu trên macOS (File Provider)
+
+| Thành phần | Việc làm |
+|---|---|
+| Kiến trúc | Đặc tả 14 (Sync-Phase 10): extension Swift `NSFileProviderReplicatedExtension` nói chuyện với phần .NET qua kênh cục bộ. Hệ thống giữ tệp (Finder → Vị trí → BlueDrive - <đơn vị>, thư mục `~/Library/CloudStorage`); engine đồng bộ đầy đủ **không** chạy cho tài khoản này (`AgentOptions.RemoteOnly`: agent chỉ giữ đăng nhập, thiết bị, tin báo thay đổi, thu hồi / xóa từ xa). |
+| Extension | `desktop/macos/FileProvider/*.swift` → `BlueDrive.app/Contents/PlugIns/BlueDriveFileProvider.appex`: liệt kê thư mục / tập làm việc, thay đổi từ mốc (anchor), tải nội dung khi mở (vào thư mục tạm của domain), tạo tệp / thư mục, sửa nội dung, đổi tên, di chuyển, xóa (theo revision: bản trên máy chủ mới hơn → xung đột, không ghi đè). Tệp chỉ xem không có quyền đọc nội dung (mở trên web); mục chỉ xem chỉ đọc. Lỗi bridge → lỗi File Provider (`serverUnreachable`, `noSuchItem`, `filenameCollision`, `syncAnchorExpired`…). |
+| Bridge (.NET) | `BlueDrive.Sync.Agent/FileProvider/FileProviderBridge.cs`: socket Unix trong container của app group (`fp-<8 hex đầu của mã tài khoản>.sock`, quyền 0600; macOS giới hạn 104 byte), mỗi dòng một JSON. Cây từ xa trong bộ nhớ dựng từ snapshot các gốc + nhật ký thay đổi (`IRemoteStore`, như engine); mốc = `thế hệ:số thứ tự`; 410 hoặc đổi quyền → dựng lại, thế hệ mới → mốc cũ hết hạn, hệ thống liệt kê lại. Tin báo của máy chủ (SignalR) hoặc 30 s → đọc thay đổi → `bluedrive-fp signal`. |
+| Domain | Công cụ `bluedrive-fp` (`desktop/macos/Helper/main.swift`, trong `Contents/MacOS`): `add` / `remove` / `signal` (NSFileProviderManager là API của ứng dụng chứa extension). Bật/tắt "Tệp theo yêu cầu" ở Cài đặt; hủy liên kết, tắt chế độ, thu hồi, xóa từ xa → `remove` (bản trên máy đi cùng domain; mọi thay đổi đã lên máy chủ lúc xảy ra). |
+| Đóng gói | `desktop/macos/build-fileprovider.sh` (swiftc, không cần dự án Xcode); `build-macos.sh` với `BLUEDRIVE_MAC_FILE_PROVIDER=1` dựng `.app` có PlugIns và đưa vào Velopack. CI (job Desktop macOS) build extension + công cụ (ký ad-hoc) ở mỗi lần push. |
+| Giới hạn | macOS chỉ nạp extension ký bởi một team Apple Developer có app group (`BLUEDRIVE_APP_GROUP`, mặc định `group.vn.bluestar.bluedrive`) và provisioning profile: bản ký ad-hoc build được nhưng không chạy. Chưa chạy thử trên máy Mac thật (máy dev là Windows) — phần .NET có phép thử `FileProviderBridgeTests` (giao thức qua socket thật, tải, tạo, sửa, đổi tên, di chuyển, xóa, xung đột, mốc thay đổi, quyền). Kịch bản thử trên Mac: `docs/kich-ban-kiem-thu-desktop.md` mục macOS. |
 
 ## 16. Linux (Sync-Phase 11)
 

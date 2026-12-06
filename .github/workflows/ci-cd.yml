@@ -107,6 +107,8 @@ jobs:
         run: dotnet test desktop/tests/BlueDrive.Sync.Tests --nologo -v q
       - name: Build the macOS app (full sync mode)
         run: dotnet publish desktop/src/BlueDrive.Desktop -f net10.0 -r osx-arm64 -c Release --self-contained -o artifacts/macos --nologo -v q
+      - name: Build the File Provider extension and its domain tool (Swift, ad-hoc signed)
+        run: desktop/macos/build-fileprovider.sh artifacts/macos-fileprovider 0.0.0 arm64
 
   images:
     name: Docker images (Trivy)
