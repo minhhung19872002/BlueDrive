@@ -30,11 +30,16 @@ public sealed class M365RunStats
     public int DeletedAtSource { get; set; }
     public int HashMismatches { get; set; }
     public int RangeRetries { get; set; }
+    public int Columns { get; set; }
+    public int Items { get; set; }
+    /// <summary>List items with attachments (not readable through Graph, reported).</summary>
+    public int Attachments { get; set; }
 
     public void Add(M365RunStats o)
     {
         Folders += o.Folders; Files += o.Files; Bytes += o.Bytes; Versions += o.Versions; Unchanged += o.Unchanged; Updated += o.Updated;
         Renamed += o.Renamed; Failed += o.Failed; DeletedAtSource += o.DeletedAtSource; HashMismatches += o.HashMismatches; RangeRetries += o.RangeRetries;
+        Columns += o.Columns; Items += o.Items; Attachments += o.Attachments;
     }
 }
 
@@ -74,7 +79,7 @@ public sealed class StartM365RunHandler(IAppDbContext db, ICurrentUser me, IPerm
 /// </summary>
 public sealed class RunM365TransferHandler(IAppDbContext db, IM365Graph graph, ISensitiveDataProtector protector, ISettingsService settings, SiteProvisioner sites,
     IFileContentService content, IFileTypeInspector types, QuotaService quota, Libraries.Libraries libraries, IBackgroundJobs jobs, IMalwareScanPolicy scan,
-    IAuditLogger audit, TimeProvider clock, ILogger<RunM365TransferHandler> logger)
+    IAuditLogger audit, M365Lists lists, TimeProvider clock, ILogger<RunM365TransferHandler> logger)
     : IRequestHandler<RunM365TransferCommand, Unit>
 {
     private const int ProblemsShown = 200;
@@ -105,6 +110,7 @@ public sealed class RunM365TransferHandler(IAppDbContext db, IM365Graph graph, I
                 protector.Unprotect(connection.ProtectedSecret) ?? throw new AppException("Kết nối chưa có client secret (đã xoá hoặc chưa nhập)."));
 
             var work = new List<(M365Source Source, Guid Workspace, Guid? Root, string Target)>();
+            var siteTargets = new List<(M365SiteRef Source, Site? Target)>();
             for (var i = 0; i < scope.Sites.Count; i++)
             {
                 var site = scope.Sites[i];
@@ -115,6 +121,7 @@ public sealed class RunM365TransferHandler(IAppDbContext db, IM365Graph graph, I
                     _m.ScopeJson = JsonSerializer.Serialize(scope, M365Handlers.Json);
                     await db.SaveChangesAsync(ct);
                 }
+                siteTargets.Add((scope.Sites[i], target));
                 await foreach (var page in graph.PagesAsync(_session, $"/sites/{Uri.EscapeDataString(site.Id)}/drives?$select=id,name", ct))
                     foreach (var d in Values(page))
                     {
@@ -157,7 +164,15 @@ public sealed class RunM365TransferHandler(IAppDbContext db, IM365Graph graph, I
                 var (source, workspace, root, target) = work[i];
                 var (driveStats, problems) = await DriveAsync(source, workspace, root, ct);
                 results.Add(new M365RunSource("drive", source.Name, target, driveStats, problems));
-                _m.Progress = Math.Min(99, (i + 1) * 100 / work.Count);
+                _m.Progress = Math.Min(99, (i + 1) * 100 / (work.Count + siteTargets.Count));
+                _m.UpdatedAt = clock.GetUtcNow().UtcDateTime;
+                await db.SaveChangesAsync(ct);
+            }
+            var run = new M365RunContext(_m, _session, _dry, _actor, _actorName);
+            for (var i = 0; i < siteTargets.Count; i++)
+            {
+                results.AddRange(await lists.MoveAsync(run, siteTargets[i].Source, siteTargets[i].Target, ct));
+                _m.Progress = Math.Min(99, (work.Count + i + 1) * 100 / (work.Count + siteTargets.Count));
                 _m.UpdatedAt = clock.GetUtcNow().UtcDateTime;
                 await db.SaveChangesAsync(ct);
             }

@@ -1,3 +1,4 @@
+using System.Text.Json.Nodes;
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
@@ -304,6 +305,120 @@ public class M365MigrationTests(BlueIdApiFactory factory)
             var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
             var target = await db.Sites.AsNoTracking().SingleAsync(x => x.UrlAlias == "ke-toan");
             (await db.Files.CountAsync(f => f.WorkspaceId == target.SpaceId && f.Name == "so-cai.xlsx")).Should().Be(1);
+        }
+    }
+
+    [Fact]
+    public async Task Lists_move_with_typed_columns_people_lookups_in_any_order_and_reruns()
+    {
+        var (admin, t, connection) = await SetUpAsync();
+        var (_, userId, upn) = await factory.CreateUserClientAsync("chi_xem");
+        var site = t.AddSite("/sites/ban-hang", "Bán hàng");
+        var people = site.AddList("User Information List", hidden: true);
+        people.AddItem(new JsonObject { ["Title"] = "Người thử", ["EMail"] = upn });
+        people.AddItem(new JsonObject { ["Title"] = "Người lạ", ["EMail"] = "ghost@contoso.test" });
+        // Orders come first and look up customers, which come later.
+        var orders = site.AddList("Đơn hàng");
+        var customers = site.AddList("Khách hàng");
+        customers.AddColumn("City", "text", displayName: "Thành phố");
+        var acme = customers.AddItem(new JsonObject { ["Title"] = "ACME", ["City"] = "Hà Nội" });
+        customers.AddItem(new JsonObject { ["Title"] = "Contoso", ["City"] = "Huế" });
+        orders.AddColumn("Code", "text", displayName: "Mã", required: true, unique: true);
+        orders.AddColumn("Amount", "number", displayName: "Số tiền");
+        orders.AddColumn("Due", "dateTime", displayName: "Hạn");
+        orders.AddColumn("Paid", "boolean", displayName: "Đã trả");
+        orders.AddColumn("Owner", "personOrGroup", displayName: "Phụ trách");
+        orders.AddColumn("Reviewers", "personOrGroup", new JsonObject { ["allowMultipleSelection"] = true }, "Người duyệt");
+        orders.AddColumn("Tags", "choice", new JsonObject { ["displayAs"] = "checkBoxes", ["choices"] = new JsonArray("A", "B", "C") }, "Nhãn");
+        orders.AddColumn("Site", "hyperlinkOrPicture", displayName: "Trang");
+        orders.AddColumn("Customer", "lookup", new JsonObject { ["listId"] = customers.Id, ["columnName"] = "Title" }, "Khách");
+        orders.AddColumn("Total", "calculated", new JsonObject { ["formula"] = "=[Amount]*2", ["outputType"] = "number" }, "Tổng");
+        orders.AddColumn("Region", "term", displayName: "Vùng");
+        orders.AddColumn("Where", "geolocation", displayName: "Vị trí");
+        orders.AddColumn("Secret", "text", hidden: true);
+        var first = orders.AddItem(new JsonObject
+        {
+            ["Title"] = "Đơn 1", ["Code"] = "D-1", ["Amount"] = 120.5, ["Due"] = "2026-03-01T00:00:00Z", ["Paid"] = true, ["OwnerLookupId"] = "1",
+            ["Reviewers"] = new JsonArray(new JsonObject { ["LookupId"] = 1, ["LookupValue"] = "Người thử", ["Email"] = upn }),
+            ["Tags"] = new JsonArray("A", "B"), ["Site"] = new JsonObject { ["Url"] = "https://example.test/a", ["Description"] = "A" },
+            ["CustomerLookupId"] = acme["id"]!.GetValue<string>(), ["Total"] = 241, ["Region"] = new JsonObject { ["Label"] = "Miền Bắc", ["TermGuid"] = Guid.NewGuid().ToString() },
+        }, new DateTime(2024, 5, 6, 7, 8, 9, DateTimeKind.Utc), upn);
+        var second = orders.AddItem(new JsonObject { ["Title"] = "Đơn 2", ["Code"] = "D-2", ["OwnerLookupId"] = "2", ["Attachments"] = true });
+        var id = await MigrationAsync(admin, connection, [$"https://{t.Host}/sites/ban-hang"]);
+
+        var dry = await RunAsync(admin, id, dry: true);
+        dry.GetProperty("totals").GetProperty("items").GetInt32().Should().Be(4);
+        await using (var scope = factory.Services.CreateAsyncScope())
+            (await scope.ServiceProvider.GetRequiredService<AppDbContext>().Sites.AnyAsync(x => x.UrlAlias == "ban-hang")).Should().BeFalse();
+
+        var run = await RunAsync(admin, id);
+        var totals = run.GetProperty("totals");
+        totals.GetProperty("items").GetInt32().Should().Be(4);
+        totals.GetProperty("attachments").GetInt32().Should().Be(1);
+        totals.GetProperty("failed").GetInt32().Should().Be(0);
+        var problems = run.GetProperty("sources").EnumerateArray().SelectMany(x => x.GetProperty("problems").EnumerateArray()).Select(p => p.GetString()!).ToList();
+        problems.Should().Contain(p => p.Contains("Vị trí") && p.Contains("vị trí địa lý"));
+        problems.Should().Contain(p => p.Contains("Tổng") && p.Contains("=[Amount]*2"));
+        problems.Should().Contain(p => p.Contains("Phụ trách") && p.Contains("không ghép được"));
+        problems.Should().Contain(p => p.Contains("tệp đính kèm"));
+
+        await using (var scope = factory.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            var target = await db.Sites.AsNoTracking().SingleAsync(x => x.UrlAlias == "ban-hang");
+            var list = await db.Lists.AsNoTracking().SingleAsync(l => l.SiteId == target.Id && l.Title == "Đơn hàng");
+            list.ItemCount.Should().Be(2);
+            var columns = await db.LibraryColumns.AsNoTracking().Where(c => c.LibraryId == list.Id).ToDictionaryAsync(c => c.Name);
+            columns.Keys.Should().NotContain(["Vị trí", "Secret", "Content Type", "ID", "Modified"]);
+            columns["Mã"].Required.Should().BeTrue();
+            columns["Mã"].Unique.Should().BeTrue();
+            columns["Mã"].IsIndexed.Should().BeTrue();
+            columns["Số tiền"].Type.Should().Be(Domain.Enums.ColumnType.Number);
+            columns["Nhãn"].Type.Should().Be(Domain.Enums.ColumnType.MultiChoice);
+            columns["Nhãn"].Choices.Should().Equal("A", "B", "C");
+            columns["Người duyệt"].Multi.Should().BeTrue();
+            columns["Khách"].Type.Should().Be(Domain.Enums.ColumnType.Lookup);
+            var customerList = await db.Lists.AsNoTracking().SingleAsync(l => l.SiteId == target.Id && l.Title == "Khách hàng");
+            columns["Khách"].LookupListId.Should().Be(customerList.Id);
+            var item = (await db.ListItems.AsNoTracking().Where(i => i.ListId == list.Id).ToListAsync()).Single(i => i.Values.Contains("D-1"));
+            item.CreatedAt.Should().Be(new DateTime(2024, 5, 6, 7, 8, 9, DateTimeKind.Utc));
+            item.CreatedBy.Should().Be(userId);
+            var v = JsonDocument.Parse(item.Values).RootElement;
+            v.GetProperty("title").GetString().Should().Be("Đơn 1");
+            v.GetProperty(columns["Số tiền"].Key).GetDecimal().Should().Be(120.5m);
+            v.GetProperty(columns["Đã trả"].Key).GetBoolean().Should().BeTrue();
+            v.GetProperty(columns["Phụ trách"].Key).GetString().Should().Be(userId.ToString());
+            v.GetProperty(columns["Người duyệt"].Key).EnumerateArray().Select(x => x.GetString()).Should().Equal(userId.ToString());
+            v.GetProperty(columns["Nhãn"].Key).EnumerateArray().Select(x => x.GetString()).Should().Equal("A", "B");
+            v.GetProperty(columns["Trang"].Key).GetString().Should().Be("https://example.test/a");
+            v.GetProperty(columns["Tổng"].Key).GetDecimal().Should().Be(241);
+            v.GetProperty(columns["Vùng"].Key).GetString().Should().Be("Miền Bắc");
+            var acmeItem = (await db.ListItems.AsNoTracking().Where(i => i.ListId == customerList.Id).ToListAsync()).Single(i => i.Values.Contains("ACME"));
+            v.GetProperty(columns["Khách"].Key).GetString().Should().Be(acmeItem.Id.ToString(), "a lookup to a list moved later");
+            var view = await db.LibraryViews.AsNoTracking().SingleAsync(x => x.LibraryId == list.Id && x.IsDefault);
+            view.Columns.Should().Contain(columns["Số tiền"].Key);
+        }
+
+        // Again: nothing changed. Then a change and a deletion at the source.
+        var again = (await RunAsync(admin, id)).GetProperty("totals");
+        again.GetProperty("items").GetInt32().Should().Be(0);
+        again.GetProperty("unchanged").GetInt32().Should().Be(4);
+        orders.Change(first, new JsonObject { ["Amount"] = 99 });
+        orders.Items.Remove(second);
+        var delta = (await RunAsync(admin, id)).GetProperty("totals");
+        delta.GetProperty("updated").GetInt32().Should().Be(1);
+        delta.GetProperty("deletedAtSource").GetInt32().Should().Be(1);
+        await using (var scope = factory.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            var siteId = (await db.Sites.AsNoTracking().SingleAsync(x => x.UrlAlias == "ban-hang")).Id;
+            var list = await db.Lists.AsNoTracking().SingleAsync(l => l.Title == "Đơn hàng" && l.SiteId == siteId);
+            var key = (await db.LibraryColumns.AsNoTracking().SingleAsync(c => c.LibraryId == list.Id && c.Name == "Số tiền")).Key;
+            var item = (await db.ListItems.AsNoTracking().Where(i => i.ListId == list.Id).ToListAsync()).Single(i => i.Values.Contains("D-1"));
+            var values = JsonDocument.Parse(item.Values).RootElement;
+            values.GetProperty(key).GetDecimal().Should().Be(99);
+            values.TryGetProperty((await db.LibraryColumns.AsNoTracking().SingleAsync(c => c.LibraryId == list.Id && c.Name == "Khách")).Key, out _).Should().BeTrue("an update keeps the lookup");
+            (await db.ListItems.CountAsync(i => i.ListId == list.Id && i.DeletedAt == null)).Should().Be(2, "deleted at the source, kept here");
         }
     }
 

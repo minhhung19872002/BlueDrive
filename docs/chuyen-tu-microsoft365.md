@@ -217,7 +217,7 @@ quy trình của kiểu nội dung, mẫu tài liệu; lịch sử bình luận 
 
 1. Kết nối + client Graph (thẻ, 429, phân trang, User-Agent) + QuickXorHash + máy chủ Graph giả; kiểm kê.
 2. Thư viện và OneDrive: thư mục, tệp (đoạn, tiếp tục), phiên bản, chạy lại không trùng, chạy thử, lượt delta.
-3. Danh sách: cột, mục, thứ tự lookup; cột và kiểu nội dung của thư viện (dùng chung bảng ánh xạ kiểu cột).
+3. Danh sách: cột, mục, thứ tự lookup (xong). Cột và kiểu nội dung của thư viện (dùng chung bảng ánh xạ kiểu cột) làm cùng bước 5.
 4. Trang và tin; điều hướng dựng lại.
 5. Quyền.
 6. Delta, báo cáo đối chiếu, giao diện quản trị, bảng đối chiếu SharePoint (S-X07).

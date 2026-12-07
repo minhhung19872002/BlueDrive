@@ -124,12 +124,51 @@ public sealed class FakeGraph
     public sealed record GraphList(string Id, string Name, string Template, bool Hidden, bool System)
     {
         public List<JsonObject> Items { get; } = [];
+        /// <summary>Column definitions as Graph returns them; Title and a few built-ins are there from the start.</summary>
+        public List<JsonObject> Columns { get; } =
+        [
+            new() { ["id"] = "fa564e0f-0c70-4ab9-b863-0177e6ddd247", ["name"] = "Title", ["displayName"] = "Title", ["required"] = true, ["text"] = new JsonObject() },
+            new() { ["id"] = "1d22ea11-1e32-424e-89ab-9fedbadb6ce1", ["name"] = "ID", ["displayName"] = "ID", ["readOnly"] = true, ["number"] = new JsonObject() },
+            new() { ["id"] = "c042a256-787d-4a6f-8a8a-cf6ab767f12d", ["name"] = "ContentType", ["displayName"] = "Content Type", ["text"] = new JsonObject() },
+            new() { ["id"] = "28cf69c5-fa48-462a-b5cd-27b6f9d2bd5f", ["name"] = "Modified", ["displayName"] = "Modified", ["readOnly"] = true, ["dateTime"] = new JsonObject() },
+            new() { ["id"] = "67df98f4-9dec-48ff-a553-29bece9c5bf4", ["name"] = "Attachments", ["displayName"] = "Attachments", ["boolean"] = new JsonObject() },
+            new() { ["id"] = "82642ec8-ef9b-478f-acf9-31f7d45fbc31", ["name"] = "LinkTitle", ["displayName"] = "Title", ["readOnly"] = true, ["text"] = new JsonObject() },
+        ];
+        private int _next;
 
-        public JsonObject AddItem(JsonObject fields)
+        /// <summary>A column; <paramref name="facet"/> is the type facet (e.g. "number", "choice") with its settings.</summary>
+        public JsonObject AddColumn(string name, string facet, JsonObject? settings = null, string? displayName = null, bool required = false, bool unique = false, bool hidden = false)
         {
-            var item = new JsonObject { ["id"] = (Items.Count + 1).ToString(), ["fields"] = fields };
+            var c = new JsonObject
+            {
+                ["id"] = Guid.NewGuid().ToString(), ["name"] = name, ["displayName"] = displayName ?? name, ["required"] = required, ["enforceUniqueValues"] = unique,
+                ["indexed"] = unique, ["hidden"] = hidden, [facet] = settings ?? new JsonObject(),
+            };
+            Columns.Add(c);
+            return c;
+        }
+
+        public JsonObject AddItem(JsonObject fields, DateTime? created = null, string? createdByEmail = null)
+        {
+            var id = (++_next).ToString();
+            var at = (created ?? new DateTime(2025, 1, 2, 3, 4, 5, DateTimeKind.Utc)).ToString("O");
+            fields["id"] = id;
+            var item = new JsonObject
+            {
+                ["id"] = id, ["eTag"] = $"\"{Id},1\"", ["createdDateTime"] = at, ["lastModifiedDateTime"] = at, ["fields"] = fields,
+                ["createdBy"] = new JsonObject { ["user"] = new JsonObject { ["displayName"] = "Someone", ["email"] = createdByEmail } },
+            };
             Items.Add(item);
             return item;
+        }
+
+        /// <summary>Changes some fields of an item (its eTag moves on).</summary>
+        public void Change(JsonObject item, JsonObject fields)
+        {
+            foreach (var (k, v) in fields) item["fields"]![k] = v?.DeepClone();
+            var version = int.Parse(item["eTag"]!.GetValue<string>().Split(',')[1].TrimEnd('"')) + 1;
+            item["eTag"] = $"\"{Id},{version}\"";
+            item["lastModifiedDateTime"] = DateTime.UtcNow.ToString("O");
         }
     }
 
@@ -302,14 +341,15 @@ public sealed class FakeGraph
                         var lists = site.Drives.Select(d => new JsonObject { ["id"] = $"lib-{d.Id}", ["displayName"] = d.Name, ["list"] = new JsonObject { ["template"] = "documentLibrary", ["hidden"] = false } })
                             .Concat(site.Lists.Select(l =>
                             {
-                                var o = new JsonObject { ["id"] = l.Id, ["displayName"] = l.Name, ["list"] = new JsonObject { ["template"] = l.Template, ["hidden"] = l.Hidden } };
+                                var o = new JsonObject { ["id"] = l.Id, ["displayName"] = l.Name, ["description"] = "", ["list"] = new JsonObject { ["template"] = l.Template, ["hidden"] = l.Hidden } };
                                 if (l.System) o["system"] = new JsonObject();
                                 return o;
                             }));
                         return Page(url, lists, skip);
-                    case "lists" when seg.Length == 5 && seg[4] == "items":
-                        var list = site.Lists.FirstOrDefault(l => l.Id == seg[3]);
-                        return list is null ? Error(HttpStatusCode.NotFound, "itemNotFound", "List not found.") : Page(url, list.Items.Select(i => (JsonObject)i.DeepClone()), skip);
+                    case "lists" when seg.Length == 5 && seg[4] is "items" or "columns":
+                        var list = site.Lists.FirstOrDefault(l => l.Id == seg[3] || l.Name.Equals(seg[3], StringComparison.OrdinalIgnoreCase));
+                        if (list is null) return Error(HttpStatusCode.NotFound, "itemNotFound", "List not found.");
+                        return Page(url, (seg[4] == "items" ? list.Items : list.Columns).Select(i => (JsonObject)i.DeepClone()), skip);
                     case "pages" when seg.Length == 4 && seg[3] == "microsoft.graph.sitePage":
                         return Page(url, site.Pages.Select(p => new JsonObject { ["id"] = p["id"]!.GetValue<string>(), ["promotionKind"] = p["promotionKind"]!.GetValue<string>() }), skip);
                 }

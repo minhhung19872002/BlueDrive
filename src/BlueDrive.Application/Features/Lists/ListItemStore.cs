@@ -256,9 +256,11 @@ public sealed class ListItemStore(IAppDbContext db, AclEditor acl, ListRuleEngin
             finally { col.Required = required; }
         }
         // References must exist: people, lookups (live items of the target list), images (files).
-        foreach (var col in c.Columns.Where(x => input.ContainsKey(x.Key) && values[x.Key] is not null))
+        // Only reference columns: multiple choices and tags are arrays of text.
+        foreach (var col in c.Columns.Where(x => input.ContainsKey(x.Key) && values[x.Key] is not null
+                     && x.Type is ColumnType.Person or ColumnType.Lookup or ColumnType.Image or ColumnType.Term or ColumnType.Catalog))
         {
-            var ids = values[col.Key] is JsonArray a ? a.Select(x => Guid.Parse(x!.ToString())).ToList() : col.Type is ColumnType.Person or ColumnType.Lookup or ColumnType.Image or ColumnType.Term or ColumnType.Catalog ? [Guid.Parse(values[col.Key]!.ToString())] : [];
+            var ids = values[col.Key] is JsonArray a ? a.Select(x => Guid.Parse(x!.ToString())).ToList() : [Guid.Parse(values[col.Key]!.ToString())];
             if (ids.Count == 0) continue;
             var found = col.Type switch
             {

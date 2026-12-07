@@ -95,6 +95,18 @@ public class ListTests(ApiFactory factory)
     }
 
     [Fact]
+    public async Task Multiple_choices_and_tags_are_saved_as_text_not_as_references()
+    {
+        var c = await SiteAsync();
+        var listId = await CreateListAsync(c.Owner, c.SiteId, "Nhiều lựa chọn");
+        await AddColumnAsync(c.Owner, listId, new { name = "Kinds", type = "multiChoice", choices = new[] { "A", "B", "C" } });
+        await AddColumnAsync(c.Owner, listId, new { name = "Labels", type = "tags" });
+        var item = await AddItemAsync(c.Member, listId, new { title = "X", kinds = new[] { "A", "C" }, labels = new[] { "đỏ", "xanh" } });
+        item.GetProperty("values").GetProperty("kinds").EnumerateArray().Select(x => x.GetString()).Should().Equal("A", "C");
+        item.GetProperty("values").GetProperty("labels").EnumerateArray().Select(x => x.GetString()).Should().Equal("đỏ", "xanh");
+    }
+
+    [Fact]
     public async Task Formulas_validation_and_uniqueness_are_checked_on_the_server()
     {
         var c = await SiteAsync();

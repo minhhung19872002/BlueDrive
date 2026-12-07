@@ -1137,3 +1137,14 @@ Mã ở `src/BlueDrive.Api/BlueAdmin/`, phép thử `BlueAdminContractTests`.
   chạy lượt chuyển). Site đích tạo bằng `SiteProvisioner` (site nhóm, riêng tư, alias theo địa chỉ, trùng thì `-2`), chủ sở hữu là người chạy
   (Graph không đọc được thành viên nhóm SharePoint); mỗi drive → thư viện cùng tên. Việc Hangfire `TransferAsync` không tự thử lại
   (`AutomaticRetry 0`): chạy lại là tiếp tục.
+- Bước 3 (danh sách, `M365Lists`): mọi danh sách của site (bỏ hệ thống, ẩn, thư viện) → danh sách Custom; cột tạo trước ở mọi danh sách,
+  rồi cột tra cứu (cần danh sách đích và cột của nó), rồi mục; giá trị tra cứu trỏ tới mục chưa chuyển được điền ở cuối lượt → thứ tự danh
+  sách và vòng tra cứu không quan trọng. Ánh xạ kiểu: text/nhiều dòng, number, currency, dateTime, boolean, choice (`displayAs=checkBoxes`
+  → nhiều lựa chọn — Graph không có dấu hiệu nào khác), personOrGroup → Person (id trong "User Information List" ẩn → email → người dùng
+  BlueID; không ghép được → để trống, báo cáo), hyperlinkOrPicture → Link, lookup → Lookup, calculated → giá trị tĩnh theo `outputType` (cú
+  pháp công thức SharePoint không chuyển thẳng được; công thức ghi trong mô tả cột và báo cáo), term → chữ (nhãn); geolocation/thumbnail →
+  bỏ, báo cáo. Bắt buộc/không trùng/chỉ mục áp **sau** khi có mục (SharePoint cho mục cũ phạm luật thêm sau); trùng → không bật, báo cáo.
+  Ngày tạo/sửa và người tạo (khớp email) giữ theo nguồn. Chạy lại: so `eTag` của mục; mục mất ở nguồn → giữ, báo cáo. Tệp đính kèm: Graph
+  không đọc được → đếm, báo cáo (Q1).
+- Sửa lỗi có sẵn: `ListItemStore` kiểm "tham chiếu còn tồn tại" cho mọi giá trị mảng → mục có cột nhiều lựa chọn/nhãn lỗi 500
+  (`Guid.Parse`); giờ chỉ kiểm các kiểu tham chiếu (phép thử `ListTests.Multiple_choices_and_tags…`).
