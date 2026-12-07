@@ -10,7 +10,7 @@ import { expect, request, type APIRequestContext, type Browser, type BrowserCont
  */
 export const ADMIN = process.env.E2E_BLUEID_USER ?? 'admin@acme.test'
 export const MEMBERS = (process.env.E2E_BLUEID_MEMBERS ?? 'ana.nguyen@acme.test,ana.wang@acme.test,bjorn.sato@acme.test,chloe.le@acme.test').split(',').map((s) => s.trim())
-const PASSWORD = process.env.E2E_BLUEID_PASSWORD ?? ''
+export const PASSWORD = process.env.E2E_BLUEID_PASSWORD ?? ''
 export const ADMIN_STATE = 'e2e/.auth/admin.json'
 export const BLUEID_HOST = process.env.E2E_BLUEID_HOST ?? 'id.blue.test'
 /** True while the browser is on BlueID (its sign-in pages), not on BlueDrive. */
