@@ -20,6 +20,7 @@ public static class ErrorCodes
     public const string FileTypeBlocked = "file_type_blocked";
     public const string NotLicensed = "not_licensed";
     public const string ProductNotLicensed = "product_not_licensed";
+    public const string InsufficientScope = "insufficient_scope";
 }
 
 public sealed class NotFoundException(string message = "Không tìm thấy dữ liệu yêu cầu.") : AppException(message, 404);

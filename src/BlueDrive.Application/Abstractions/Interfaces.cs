@@ -138,6 +138,8 @@ public interface ICurrentUser
     string? Username { get; }
     /// <summary>Desktop sync device of the session (claim "did"); null for web/mobile sessions and jobs.</summary>
     Guid? DeviceId => null;
+    /// <summary>The product acting for the person (BlueID Token Exchange, claim <c>act.client_id</c>), e.g. <c>bluemail</c>; null otherwise.</summary>
+    string? ActingClient => null;
     string? Ip { get; }
     string? UserAgent { get; }
     bool IsAuthenticated { get; }

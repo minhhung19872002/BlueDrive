@@ -246,6 +246,19 @@ public static class BlueIdSetup
                 await Problem(ctx, 403, "Tài khoản chưa được cấp giấy phép BlueDrive / BlueSite.", ErrorCodes.NotLicensed);
                 return;
             }
+            // Another product acting for the person (BlueID contract 9, Token Exchange: act.client_id): what BlueID's exchange rule granted
+            // decides — drive.write to change anything, drive.read or drive.write to read. The person's own tokens are not limited here.
+            if (ActingClient(user) is not null)
+            {
+                var scopes = user.FindAll("scp").Concat(user.FindAll("scope")).SelectMany(c => c.Value.Split(' ', StringSplitOptions.RemoveEmptyEntries)).ToHashSet(StringComparer.Ordinal);
+                var reads = HttpMethods.IsGet(ctx.Request.Method) || HttpMethods.IsHead(ctx.Request.Method) || HttpMethods.IsOptions(ctx.Request.Method);
+                if (!scopes.Contains("drive.write") && !(reads && scopes.Contains("drive.read")))
+                {
+                    await Problem(ctx, 403, reads ? "Thẻ của ứng dụng gọi thay người dùng thiếu phạm vi drive.read." : "Thẻ của ứng dụng gọi thay người dùng thiếu phạm vi drive.write.",
+                        ErrorCodes.InsufficientScope);
+                    return;
+                }
+            }
             // A tenant is created the first time it is met (docs/chuyen-sang-blueid.md 3.7, lazy provisioning).
             await ctx.RequestServices.GetRequiredService<ITenantStore>().EnsureAsync(Tenancy.FromBlueId(who.TenantId)!.Value, null, ctx.RequestAborted);
             // Its reference data (system roles…) before anything maps BlueID's roles onto them (step B8b).
@@ -460,6 +473,27 @@ public static class BlueIdSetup
 
     private static string LocalUrl(string? url) =>
         url is { Length: > 0 } && url.StartsWith('/') && !url.StartsWith("//", StringComparison.Ordinal) && !url.StartsWith("/\\", StringComparison.Ordinal) ? url : "/";
+
+    /// <summary>
+    /// The product acting for the person after a BlueID Token Exchange (contract 5.3/9: <c>act = { sub, client_id }</c>); null for the person's
+    /// own token and for a support session of the platform operator (<c>act.bid_support</c>, which acts as the person).
+    /// </summary>
+    public static string? ActingClient(ClaimsPrincipal? user)
+    {
+        if (user?.FindFirstValue("act") is not { Length: > 0 } act) return null;
+        try
+        {
+            using var doc = JsonDocument.Parse(act);
+            var root = doc.RootElement;
+            if (root.ValueKind != JsonValueKind.Object || (root.TryGetProperty("bid_support", out var support) && support.ValueKind == JsonValueKind.True)) return null;
+            return root.TryGetProperty("client_id", out var id) && id.ValueKind == JsonValueKind.String ? id.GetString()
+                : root.TryGetProperty("sub", out var sub) && sub.ValueKind == JsonValueKind.String ? sub.GetString() : "unknown";
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
+    }
 
     private static Task Problem(HttpContext ctx, int status, string detail, string? code = null)
     {

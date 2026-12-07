@@ -1233,3 +1233,10 @@ Mã ở `src/BlueDrive.Api/BlueAdmin/`, phép thử `BlueAdminContractTests`.
 - Không thông báo, không gửi thư (kể cả thư mời khách: `GrantItemPermissionCommand.SkipGuestInvitation`, không nhận từ JSON) — thư của
   BlueMail là lời mời. Mọi lần cấp vẫn qua `GrantItemPermissionCommand` (chính sách, audit).
 - `GET /api/v1/files/{id}/content` → 302 tới URL ký ngắn hạn của `download-url` (Range ở đó).
+
+## Thẻ trao đổi của sản phẩm khác (BlueID hợp đồng mục 9, 07/12/2026)
+
+- Thẻ có `act` (không phải phiên hỗ trợ `act.bid_support`) là sản phẩm khác gọi thay người dùng (BlueMail: luật đổi thẻ BlueMail →
+  BlueDrive ở BlueID). Cổng BlueID của BlueDrive giữ nó trong phạm vi luật cấp: ghi (mọi phương thức trừ GET/HEAD/OPTIONS) cần `drive.write`,
+  đọc cần `drive.read` hoặc `drive.write`; thiếu → 403 `code = insufficient_scope`. Thẻ của chính người dùng không bị giới hạn ở đây (như trước).
+- Audit: dòng do thẻ đó tạo có `actingClient` (= `act.client_id`) trong `detail` (`ICurrentUser.ActingClient`, cùng chỗ với `deviceId`).

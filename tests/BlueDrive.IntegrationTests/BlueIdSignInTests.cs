@@ -135,4 +135,36 @@ public class BlueIdSignInTests(BlueIdApiFactory factory)
         signOut.Headers.Location!.GetLeftPart(UriPartial.Path).Should().Be(FakeBlueId.Issuer + "connect/logout");
         (await browser.GetAsync("/api/v1/auth/me")).StatusCode.Should().Be(HttpStatusCode.Unauthorized);
     }
+
+    /// <summary>
+    /// BlueID contract 9: another product's exchanged token (<c>act.client_id</c>) is limited to the scopes BlueID's exchange rule granted —
+    /// drive.write to change, drive.read to read — and what it does is audited with the acting product.
+    /// </summary>
+    [Fact]
+    public async Task Another_products_exchanged_token_is_held_to_its_scopes_and_audited()
+    {
+        var who = FakeBlueId.Person.Member();
+        (await factory.BearerClient(who).GetAsync("/api/v1/auth/me")).EnsureSuccessStatusCode();
+        var reader = factory.BearerClient(who, BlueId.AccessToken(who, scope: "drive.read", act: new Dictionary<string, object> { ["sub"] = Guid.NewGuid().ToString(), ["client_id"] = "bluemail" }));
+        (await reader.GetAsync("/api/v1/auth/me")).StatusCode.Should().Be(HttpStatusCode.OK);
+        var refused = await reader.PostAsync("/api/v1/me/special-folders/email-attachments", null);
+        refused.StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        JsonDocument.Parse(await refused.Content.ReadAsStringAsync()).RootElement.GetProperty("code").GetString().Should().Be("insufficient_scope");
+        var nothing = factory.BearerClient(who, BlueId.AccessToken(who, scope: "mail.read", act: new Dictionary<string, object> { ["sub"] = Guid.NewGuid().ToString(), ["client_id"] = "bluemail" }));
+        (await nothing.GetAsync("/api/v1/auth/me")).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+
+        var writer = factory.BearerClient(who, BlueId.AccessToken(who, scope: "drive.write", act: new Dictionary<string, object> { ["sub"] = Guid.NewGuid().ToString(), ["client_id"] = "bluemail" }));
+        var folder = await (await writer.PostAsync("/api/v1/me/special-folders/email-attachments", null)).ReadJsonAsync();
+        var saved = await (await writer.PutAsync($"/api/v1/folders/{folder.GetProperty("id").GetGuid()}/content?name=dinh-kem.txt",
+            new ByteArrayContent("noi dung"u8.ToArray()))).ReadJsonAsync();
+        using var scope = factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var fileId = saved.GetProperty("fileId").GetGuid();
+        (await db.AuditLogs.AsNoTracking().Where(a => a.ResourceId == fileId && a.Action == BlueDrive.Domain.Enums.AuditAction.Upload).Select(a => a.Detail).SingleAsync())
+            .Should().MatchRegex(@"""actingClient"":\s*""bluemail""");
+
+        // A support session of the platform operator acts as the person: not limited to scopes.
+        var support = factory.BearerClient(who, BlueId.AccessToken(who, scope: "drive.read", act: new Dictionary<string, object> { ["sub"] = Guid.NewGuid().ToString(), ["bid_support"] = true }));
+        (await support.PostAsync("/api/v1/me/special-folders/email-attachments", null)).StatusCode.Should().Be(HttpStatusCode.OK);
+    }
 }

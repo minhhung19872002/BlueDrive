@@ -17,14 +17,23 @@ public sealed class AuditLogger(NpgsqlDataSource dataSource, ICurrentUser curren
 {
     internal static readonly JsonSerializerOptions JsonOpts = new(JsonSerializerDefaults.Web);
 
-    /// <summary>Operations from a BlueDrive Desktop session carry the device id and source = desktop_sync.</summary>
+    /// <summary>
+    /// Operations from a BlueDrive Desktop session carry the device id and source = desktop_sync; operations another product did for the
+    /// person (BlueID Token Exchange) carry <c>actingClient</c>.
+    /// </summary>
     private string? WithDevice(string? detail)
     {
-        if (currentUser.DeviceId is not { } deviceId) return detail;
+        var deviceId = currentUser.DeviceId;
+        var acting = currentUser.ActingClient;
+        if (deviceId is null && acting is null) return detail;
         var node = (detail is null ? null : System.Text.Json.Nodes.JsonNode.Parse(detail)) as System.Text.Json.Nodes.JsonObject ?? new System.Text.Json.Nodes.JsonObject();
         if (detail is not null && System.Text.Json.Nodes.JsonNode.Parse(detail) is not System.Text.Json.Nodes.JsonObject) node["value"] = System.Text.Json.Nodes.JsonNode.Parse(detail);
-        node["deviceId"] ??= deviceId.ToString();
-        node["source"] ??= "desktop_sync";
+        if (deviceId is { } d)
+        {
+            node["deviceId"] ??= d.ToString();
+            node["source"] ??= "desktop_sync";
+        }
+        if (acting is not null) node["actingClient"] ??= acting;
         return node.ToJsonString(JsonOpts);
     }
 
