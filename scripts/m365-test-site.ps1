@@ -13,7 +13,8 @@
     cleanup   Deletes the folder (it goes to the site's recycle bin; empty that from the site if wanted).
 
   Credentials come from the environment only, never from parameters or files in the repository:
-    M365_TEST_TENANT_ID, M365_TEST_CLIENT_ID, M365_TEST_CLIENT_SECRET
+    M365_TEST_TENANT_ID, M365_TEST_CLIENT_ID, and either M365_TEST_CERT_THUMBPRINT (preferred: a certificate whose private key
+    stays in Cert:\CurrentUser\My) or M365_TEST_CLIENT_SECRET
 
 .EXAMPLE
   pwsh scripts/m365-test-site.ps1 seed -SiteUrl https://<tenant>.sharepoint.com/sites/<site> -ShareWith someone@<tenant-domain>
@@ -37,16 +38,36 @@ $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
 [Console]::OutputEncoding = [Text.UTF8Encoding]::new($false)
 
-foreach ($name in 'M365_TEST_TENANT_ID', 'M365_TEST_CLIENT_ID', 'M365_TEST_CLIENT_SECRET') {
+foreach ($name in 'M365_TEST_TENANT_ID', 'M365_TEST_CLIENT_ID') {
     if (-not [Environment]::GetEnvironmentVariable($name)) { throw "Set the environment variable $name first (never in the repository)." }
 }
-
-$tokenReply = Invoke-RestMethod -Method Post -Uri "$LoginBase/$($env:M365_TEST_TENANT_ID)/oauth2/v2.0/token" -Body @{
-    client_id     = $env:M365_TEST_CLIENT_ID
-    client_secret = $env:M365_TEST_CLIENT_SECRET
-    scope         = "$(([Uri]$GraphBase).GetLeftPart([UriPartial]::Authority))/.default"
-    grant_type    = 'client_credentials'
+if (-not $env:M365_TEST_CERT_THUMBPRINT -and -not $env:M365_TEST_CLIENT_SECRET) {
+    throw 'Set M365_TEST_CERT_THUMBPRINT (a certificate in Cert:\CurrentUser\My, preferred) or M365_TEST_CLIENT_SECRET.'
 }
+
+function ConvertTo-Base64Url([byte[]]$Bytes) { [Convert]::ToBase64String($Bytes).TrimEnd('=').Replace('+', '-').Replace('/', '_') }
+
+$tokenUrl = "$LoginBase/$($env:M365_TEST_TENANT_ID)/oauth2/v2.0/token"
+$tokenBody = @{
+    client_id  = $env:M365_TEST_CLIENT_ID
+    scope      = "$(([Uri]$GraphBase).GetLeftPart([UriPartial]::Authority))/.default"
+    grant_type = 'client_credentials'
+}
+if ($env:M365_TEST_CERT_THUMBPRINT) {
+    # Client assertion signed with the certificate's private key, which stays in the user's certificate store (never exported).
+    $cert = Get-Item "Cert:\CurrentUser\My\$($env:M365_TEST_CERT_THUMBPRINT.Trim())" -ErrorAction SilentlyContinue
+    if (-not $cert -or -not $cert.HasPrivateKey) { throw 'M365_TEST_CERT_THUMBPRINT names no certificate with a private key in Cert:\CurrentUser\My.' }
+    $now = [DateTimeOffset]::UtcNow.ToUnixTimeSeconds()
+    $utf8 = [Text.UTF8Encoding]::new($false)
+    $header = @{ alg = 'RS256'; typ = 'JWT'; 'x5t#S256' = (ConvertTo-Base64Url ([Security.Cryptography.SHA256]::HashData($cert.RawData))) } | ConvertTo-Json -Compress
+    $claims = @{ aud = $tokenUrl; iss = $env:M365_TEST_CLIENT_ID; sub = $env:M365_TEST_CLIENT_ID; jti = [guid]::NewGuid().ToString(); nbf = $now; exp = $now + 600 } | ConvertTo-Json -Compress
+    $unsigned = "$(ConvertTo-Base64Url $utf8.GetBytes($header)).$(ConvertTo-Base64Url $utf8.GetBytes($claims))"
+    $signature = [Security.Cryptography.X509Certificates.RSACertificateExtensions]::GetRSAPrivateKey($cert).SignData($utf8.GetBytes($unsigned), [Security.Cryptography.HashAlgorithmName]::SHA256, [Security.Cryptography.RSASignaturePadding]::Pkcs1)
+    $tokenBody.client_assertion_type = 'urn:ietf:params:oauth:client-assertion-type:jwt-bearer'
+    $tokenBody.client_assertion = "$unsigned.$(ConvertTo-Base64Url $signature)"
+}
+else { $tokenBody.client_secret = $env:M365_TEST_CLIENT_SECRET }
+$tokenReply = Invoke-RestMethod -Method Post -Uri $tokenUrl -Body $tokenBody
 $headers = @{ Authorization = "Bearer $($tokenReply.access_token)" }
 $graph = $GraphBase.TrimEnd('/')
 
