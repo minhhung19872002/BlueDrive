@@ -134,12 +134,12 @@ BlueSite **bằng hoặc hơn** SharePoint; ngưỡng sinh ra từ giới hạn 
 | S-315 | Thuộc tính trang |  | Xong |  | `PageContentTests` (lược đồ + lọc), `docs/bluesite-khoi-noi-dung.md` |
 | S-316 | Tài liệu gần đây |  | Xong |  | `PageContentTests` (lược đồ + lọc), `docs/bluesite-khoi-noi-dung.md` |
 | S-317 | Bảng số liệu nhanh | [QC] | Xong | SharePoint có "Quick chart" (cột/tròn); BlueSite là số đếm chính xác + đếm theo giá trị một cột, đã cắt quyền — `Khác có chủ ý` | `NewsTests.Highlighted_content…` (`stats`) |
-| S-318 | Tin tức | [NW] | Xong | Nguồn site này / chọn site / mọi site / cho tôi; bố cục tin chính, danh sách, cạnh nhau, băng chuyền, ô. Chưa có: nguồn hub (Phase 5), băng phim, ghim vị trí, lọc theo thuộc tính trang, đối tượng (Phase 6) | `NewsTests.News_is_trimmed…` |
+| S-318 | Tin tức | [NW] | Xong | Nguồn site này / chọn site / mọi site / cho tôi; bố cục tin chính, danh sách, cạnh nhau, băng chuyền, ô. Nguồn "Hub của site này" (gồm hub con). Chưa có: băng phim, ghim vị trí, lọc theo thuộc tính trang, đối tượng (Phase 6) | `NewsTests.News_is_trimmed…` |
 | S-319 | Nội dung nổi bật | [HC] | Xong | Trang, tin, tài liệu, video, mục danh sách; site/mọi site; lọc từ khoá, tác giả, khoảng ngày; sắp mới nhất/ngày tạo/tiêu đề; tối đa 50 (SharePoint 200); không có "xem nhiều/xu hướng" (Phase 8) | `NewsTests.Highlighted_content…` |
 | S-320 | Sự kiện | [EV] | Xong | Thêm `.ics` và đăng ký tham dự (trang SharePoint không nêu) | `NewsTests.Highlighted_content…` (events, ics, registration) |
 | S-321 | Liên kết nhanh | [QL] | Xong | 6 bố cục như SharePoint; tối đa 50 liên kết; đối tượng theo liên kết ở Phase 6 | lược đồ `quickLinks` (`PageContentTests`) |
 | S-322 | Liên kết (xem trước) | [NC] | Xong | Xem trước đọc ở máy chủ có chặn SSRF; không tải ảnh trang ngoài | `LinkPreviewTests` |
-| S-323 | Site | [SW] | Xong | Theo dõi / hay vào / chọn; nguồn hub ở Phase 5 | khối `sites` |
+| S-323 | Site | [SW] | Xong | Theo dõi / hay vào / chọn / hub của site này (site là hub → chính nó, không → hub đã gắn) | khối `sites` |
 | S-324 | Hoạt động site | [SA] | Xong | Chỉ hiện đối tượng người xem mở được | `NewsTests.Highlighted_content…` (activity) |
 | S-325 | Lưu để đọc sau | [SL] | Xong | Trang và tin (như bản trình duyệt của SharePoint); tối đa 30 | `PageTests` (saved for later) |
 | S-326 | Đếm ngược | [CD] | Xong | Đếm xuống (không đếm lên), không ảnh nền | khối `countdown` |

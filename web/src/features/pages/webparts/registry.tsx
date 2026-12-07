@@ -252,7 +252,7 @@ export const webParts: Record<string, WebPartDefinition> = {
     group: 'news', icon: <GlobalOutlined />, label: 'pages.webParts.sites', defaults: () => ({ source: 'following', count: 6, layout: 'cards' }), View: V4.SitesView,
     fields: [
       { key: 'title', label: 'pages.pane.title', kind: 'text', max: 255 },
-      { key: 'source', label: 'pages.pane.sitesSource', kind: 'select', options: ['following', 'frequent', 'selected'] },
+      { key: 'source', label: 'pages.pane.sitesSource', kind: 'select', options: ['following', 'frequent', 'selected', 'hub'] },
       { key: 'siteIds', label: 'pages.pane.sites', kind: 'sites' },
       { key: 'layout', label: 'pages.pane.layout', kind: 'select', options: ['cards', 'compact'] },
       { key: 'count', label: 'pages.pane.itemCount', kind: 'number', min: 1, max: 30 },

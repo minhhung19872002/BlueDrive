@@ -131,7 +131,7 @@ public static class WebPartRegistry
             }),
         new("link", 1, "news", Obj(("url", Str(2000), true), ("title", Str(255), false), ("description", Str(500), false)),
             (p, s, _) => { CleanLink(p, s, "url"); CleanText(p, s, "title", 255); CleanText(p, s, "description", 500); }),
-        new("sites", 1, "news", Obj(("source", Str(10, "following", "frequent", "selected"), true), ("siteIds", Arr(Id(), 50), false), ("count", Int(1, 30), true),
+        new("sites", 1, "news", Obj(("source", Str(10, "following", "frequent", "selected", "hub"), true), ("siteIds", Arr(Id(), 50), false), ("count", Int(1, 30), true),
                 ("layout", Str(10, "cards", "compact"), true), ("title", Str(255), false)),
             (p, s, _) => CleanText(p, s, "title", 255)),
         new("siteActivity", 1, "news", Obj(("count", Int(1, 50), true), ("title", Str(255), false)), (p, s, _) => CleanText(p, s, "title", 255)),

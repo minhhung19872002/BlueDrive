@@ -239,9 +239,16 @@ export function LinkView({ props }: { props: Props }) {
 
 /** Sites: followed, frequent, or chosen. */
 export function SitesView({ props }: { props: Props }) {
+  const { site } = useWebPartEnv()
   const { t } = useTranslation()
   const source = str(props.source) || 'following'
-  const q = useQuery({ queryKey: ['sites', 'webpart', source], queryFn: () => listSites(source === 'frequent' ? 'frequent' : source === 'following' ? 'followed' : 'all') })
+  const hubId = source === 'hub' ? hubOf(site) : null
+  const q = useQuery({
+    queryKey: ['sites', 'webpart', source, hubId],
+    queryFn: () => (hubId ? listSites('all', undefined, { hubId }) : listSites(source === 'frequent' ? 'frequent' : source === 'following' ? 'followed' : 'all')),
+    enabled: source !== 'hub' || !!hubId,
+  })
+  if (source === 'hub' && !hubId) return <Empty description={t('news.noHub')} />
   const chosen = ids(props.siteIds)
   const items = (q.data ?? []).filter((s) => source !== 'selected' || chosen.includes(s.id)).slice(0, num(props.count, 6))
   return (

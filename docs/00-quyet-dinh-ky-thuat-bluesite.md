@@ -1284,7 +1284,7 @@ Mã ở `src/BlueDrive.Api/BlueAdmin/`, phép thử `BlueAdminContractTests`.
   SQL) ở các site của hub và hub con (`HubSitesAsync`), mỗi danh sách qua chính truy vấn của nó (`EventsQuery` → `ListItemsQuery`: cắt quyền
   mục, duyệt, "chỉ mục của mình"), gộp rồi sắp theo giờ bắt đầu. Tối đa 20 danh sách (`MaxHubEventLists`) — mỗi danh sách một truy vấn, không
   gộp SQL chung vì luật cắt quyền của danh sách nằm ở `ListItemsQuery`. Khối Sự kiện có `source` `list` (mặc định, trang cũ giữ nguyên) |
-  `hub`; khối Tin tức thêm nguồn `hub`. Hub được xác định khi trang hiển thị (site là hub → chính nó, không → hub đã gắn), không lưu trong
+  `hub`; khối Tin tức và khối Site thêm nguồn `hub` (khối Site đọc danh bạ site lọc `hubId`). Hub được xác định khi trang hiển thị (site là hub → chính nó, không → hub đã gắn), không lưu trong
   thuộc tính khối, nên đổi hub không phải sửa trang.
 - Bí mật nằm trong đường dẫn (link chia sẻ `/s/{token}`, form công khai `/forms/{token}`, vé tải `/api/v1/content/{ticket}`,
   `public/s`, `list-forms`, `office/public-config`): log yêu cầu của API (`LogRedaction`, Serilog `GetMessageTemplateProperties`) và access

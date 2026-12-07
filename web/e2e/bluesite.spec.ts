@@ -241,7 +241,7 @@ test('BlueSite: two editors write the same page together (Phase 11)', async ({ p
   await other.close()
 })
 
-test('BlueSite: an events part rolls up the events of the site hub', async ({ page }) => {
+test('BlueSite: events and sites parts roll up the site hub', async ({ page }) => {
   test.setTimeout(120_000)
   const { request, headers } = await api(page)
   expect((await request.put('/api/v1/settings', { headers, data: { 'bluesite.enabled': true } })).ok()).toBeTruthy()
@@ -271,7 +271,10 @@ test('BlueSite: an events part rolls up the events of the site hub', async ({ pa
   const content = {
     schemaVersion: 1,
     titleArea: { style: 'plain', showAuthor: false, showPublishedDate: false },
-    sections: [{ id: 's1', layout: 'one', columns: [{ webParts: [{ id: 'w1', type: 'events', props: { source: 'hub', layout: 'cards', count: 4, title: `Sự kiện ${marker}` } }] }] }],
+    sections: [{ id: 's1', layout: 'one', columns: [{ webParts: [
+      { id: 'w1', type: 'events', props: { source: 'hub', layout: 'cards', count: 4, title: `Sự kiện ${marker}` } },
+      { id: 'w2', type: 'sites', props: { source: 'hub', layout: 'cards', count: 6, title: `Site trong hub ${marker}` } },
+    ] }] }],
   }
   const saved = await request.put(`/api/v1/pages/${pageId}/content`, { headers, data: { content } })
   expect(saved.ok(), await saved.text()).toBeTruthy()
@@ -282,5 +285,7 @@ test('BlueSite: an events part rolls up the events of the site hub', async ({ pa
   const link = page.getByRole('link', { name: `Hội thảo ${marker}` })
   await expect(link).toBeVisible()
   await expect(link).toHaveAttribute('href', new RegExp(`/sites/${member.alias}/lists/${listId}[?]item=`))
+  // The sites part lists the hub's sites.
+  await expect(page.getByRole('link', { name: new RegExp(`E2E member ${marker}`) })).toHaveAttribute('href', `/sites/${member.alias}`)
   await controlsHaveNames(page)
 })
