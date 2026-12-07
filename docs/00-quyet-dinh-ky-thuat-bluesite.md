@@ -1157,3 +1157,12 @@ Mã ở `src/BlueDrive.Api/BlueAdmin/`, phép thử `BlueAdminContractTests`.
 - Thư viện mặc định của site SharePoint (`/sites/{id}/drive`, "Documents") → thư viện mặc định của site BlueSite (gốc không gian), các
   thư viện khác → thư viện cùng tên. Điều hướng (Graph không đọc được, Q1): thêm một liên kết cho mỗi thư viện khác và mỗi danh sách đã
   chuyển, không trùng khi chạy lại.
+- Bước 5 (quyền, `M365Permissions`, chỉ khi bật `options.permissions`): Graph trên SharePoint không trả `inheritedFrom` → mục có **tập quyền
+  khác thư mục cha** coi là quyền riêng: ngắt kế thừa (chỉ giữ người quản lý quyền) rồi cấp theo vai trò (read → Người xem, write → Biên
+  tập, owner/full control → Chủ sở hữu; limited access bỏ). Người → BlueID theo email; nhóm Entra → nhóm BlueID cùng tên; nhóm SharePoint
+  "… Owners/Members/Visitors" → nhóm của không gian; nhóm SharePoint khác không ghép (Graph không đọc được thành viên; nhóm tuỳ biến của
+  không gian bị bộ chiếu dựng lại) — báo cáo. Liên kết chia sẻ không chuyển, đếm. Thiếu vai trò `fullcontrol` (Q2): 403 → báo một lần, lượt
+  chạy tiếp không quyền. Quyền của danh sách/mục danh sách: Graph v1.0 không có API → không chuyển.
+- Cột của thư viện: `/drives/{id}/list/columns`, cùng bảng ánh xạ kiểu và chuyển giá trị với danh sách (`M365Lists.ValueAsync`); Title và
+  `_ExtendedDescription` → tiêu đề, mô tả của tệp; giá trị đọc từ `listItem?expand=fields` của từng tệp. Tra cứu trong thư viện và kiểu
+  nội dung không chuyển (báo cáo).

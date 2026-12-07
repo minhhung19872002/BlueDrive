@@ -1,6 +1,7 @@
 using System.Text.Json;
 using BlueDrive.Application.Abstractions;
 using BlueDrive.Application.Common;
+using BlueDrive.Application.Features.Libraries;
 using BlueDrive.Application.Features.Sites;
 using BlueDrive.Application.Features.Storage;
 using BlueDrive.Application.Features.Workspaces;
@@ -81,7 +82,7 @@ public sealed class StartM365RunHandler(IAppDbContext db, ICurrentUser me, IPerm
 /// </summary>
 public sealed class RunM365TransferHandler(IAppDbContext db, IM365Graph graph, ISensitiveDataProtector protector, ISettingsService settings, SiteProvisioner sites,
     IFileContentService content, IFileTypeInspector types, QuotaService quota, Libraries.Libraries libraries, IBackgroundJobs jobs, IMalwareScanPolicy scan,
-    IAuditLogger audit, M365Lists lists, M365Pages sitePages, Lists.ListSchema listSchema, TimeProvider clock, ILogger<RunM365TransferHandler> logger)
+    IAuditLogger audit, M365Lists lists, M365Pages sitePages, M365Permissions permissions, Lists.ListSchema listSchema, TimeProvider clock, ILogger<RunM365TransferHandler> logger)
     : IRequestHandler<RunM365TransferCommand, Unit>
 {
     private const int ProblemsShown = 200;
@@ -89,6 +90,7 @@ public sealed class RunM365TransferHandler(IAppDbContext db, IM365Graph graph, I
 
     private M365Migration _m = null!;
     private M365Session _session = null!;
+    private M365RunContext _run = null!;
     private M365MigrationOptions _options = new();
     private bool _dry;
     private Guid _actor;
@@ -110,6 +112,8 @@ public sealed class RunM365TransferHandler(IAppDbContext db, IM365Graph graph, I
             var connection = await db.M365Connections.AsNoTracking().FirstAsync(c => c.Id == _m.ConnectionId, ct);
             _session = new M365Session(connection.DirectoryId, connection.ClientId,
                 protector.Unprotect(connection.ProtectedSecret) ?? throw new AppException("Kết nối chưa có client secret (đã xoá hoặc chưa nhập)."));
+            _run = new M365RunContext(_m, _session, _dry, _actor, _actorName);
+            lists.Begin(_run);
 
             var work = new List<(M365Source Source, Guid Workspace, Guid? Root, string Target)>();
             var siteTargets = new List<(M365SiteRef Source, Site? Target)>();
@@ -169,13 +173,15 @@ public sealed class RunM365TransferHandler(IAppDbContext db, IM365Graph graph, I
             for (var i = 0; i < work.Count; i++)
             {
                 var (source, workspace, root, target) = work[i];
+                var columnNotes = source.SiteId is not null ? await LibraryColumnsAsync(source, workspace, root, ct) : [];
                 var (driveStats, problems) = await DriveAsync(source, workspace, root, ct);
+                problems.InsertRange(0, columnNotes);
                 results.Add(new M365RunSource("drive", source.Name, target, driveStats, problems));
                 _m.Progress = Math.Min(99, (i + 1) * 100 / (work.Count + siteTargets.Count));
                 _m.UpdatedAt = clock.GetUtcNow().UtcDateTime;
                 await db.SaveChangesAsync(ct);
             }
-            var run = new M365RunContext(_m, _session, _dry, _actor, _actorName);
+            var run = _run;
             for (var i = 0; i < siteTargets.Count; i++)
             {
                 var (siteSource, siteTarget) = siteTargets[i];
@@ -240,6 +246,117 @@ public sealed class RunM365TransferHandler(IAppDbContext db, IM365Graph graph, I
         var alias = new string(plain.Select(c => char.IsAsciiLetterOrDigit(c) ? c : '-').ToArray()).Trim('-');
         while (alias.Contains("--")) alias = alias.Replace("--", "-");
         return alias.Length < 3 ? $"site-{alias}".TrimEnd('-') : alias.Length > 50 ? alias[..50].TrimEnd('-') : alias;
+    }
+
+    private sealed record LibraryField(string SourceName, LibraryColumn? Column, string Kind, bool Multi);
+
+    /// <summary>SharePoint library columns that do not move as columns: system ones, and Title / description that are the file's own.</summary>
+    private static readonly HashSet<string> LibrarySystemColumns = ["FileLeafRef", "LinkFilename", "LinkFilenameNoMenu", "FileSizeDisplay", "CheckoutUser", "_CheckinComment",
+        "SelectTitle", "ParentVersionString", "ParentLeafName", "_CopySource", "_ModerationStatus", "_ModerationComments", "MediaServiceImageTags"];
+
+    private readonly Dictionary<string, List<LibraryField>> _libraryColumns = [];
+
+    /// <summary>
+    /// The library's own columns (spec 4.2): each becomes a column of the BlueSite library (the same type mapping as lists); Title and the
+    /// description fill the file's title and description. Lookups in libraries are reported, not moved. Content types are not moved (their
+    /// columns are).
+    /// </summary>
+    private async Task<List<string>> LibraryColumnsAsync(M365Source source, Guid workspace, Guid? root, CancellationToken ct)
+    {
+        var notes = new List<string>();
+        var fields = new List<LibraryField>();
+        _libraryColumns[source.SourceId] = fields;
+        List<JsonElement> listed = [];
+        try
+        {
+            await foreach (var page in graph.PagesAsync(_session, $"/drives/{Uri.EscapeDataString(source.SourceId)}/list/columns", ct)) listed.AddRange(Values(page));
+        }
+        catch (M365GraphException e) when (e.IsNotFound || e.IsForbidden)
+        {
+            return notes;
+        }
+        var libraryId = _dry ? Guid.Empty : (await libraries.ForAsync(workspace, root, ct)).Id;
+        var existing = _dry ? [] : await db.LibraryColumns.Where(c => c.LibraryId == libraryId && c.OwnerKind == ColumnOwnerKind.Library).ToListAsync(ct);
+        foreach (var c in listed)
+        {
+            var name = Str(c, "name");
+            var display = Str(c, "displayName") is { Length: > 0 } d ? d : name;
+            if (name is "Title" or "_ExtendedDescription")
+            {
+                fields.Add(new LibraryField(name, null, name, false));
+                continue;
+            }
+            var hidden = c.TryGetProperty("hidden", out var h) && h.ValueKind == JsonValueKind.True;
+            var readOnly = c.TryGetProperty("readOnly", out var ro) && ro.ValueKind == JsonValueKind.True;
+            if (hidden || M365Lists.SkippedColumns.Contains(name) || LibrarySystemColumns.Contains(name) || Str(c, "columnGroup") == "_Hidden"
+                || readOnly && !c.TryGetProperty("calculated", out _)) continue;
+            var typed = M365Lists.TypeOf(c, out var skipped);
+            if (typed is null || typed.Value.Type == ColumnType.Lookup)
+            {
+                notes.Add($"Cột thư viện \"{display}\" không chuyển ({skipped ?? "tra cứu trong thư viện"}).");
+                continue;
+            }
+            var (type, kind, multi, note) = typed.Value;
+            if (note is not null) notes.Add($"Cột thư viện \"{display}\": {note}.");
+            var column = existing.FirstOrDefault(x => x.Name == display && x.Type == type);
+            if (column is null && !_dry)
+            {
+                var baseKey = ColumnValues.KeyOf(display) is { Length: > 0 } k ? k : "cot";
+                var key = baseKey;
+                for (var i = 2; existing.Any(x => x.Key == key); i++) key = $"{baseKey}_{i}";
+                column = new LibraryColumn
+                {
+                    LibraryId = libraryId, WorkspaceId = workspace, OwnerKind = ColumnOwnerKind.Library, Key = key, Name = display, Type = type, Multi = multi,
+                    SortOrder = existing.Count == 0 ? 1 : existing.Max(x => x.SortOrder) + 1, Description = note ?? (Str(c, "description") is { Length: > 0 } desc ? desc : null),
+                };
+                if (c.TryGetProperty("choice", out var ch) && ch.TryGetProperty("choices", out var choices))
+                    column.Choices = [.. choices.EnumerateArray().Select(x => x.GetString() ?? "").Where(x => x.Length > 0).Distinct()];
+                db.LibraryColumns.Add(column);
+                existing.Add(column);
+            }
+            fields.Add(new LibraryField(name, column, kind, multi));
+        }
+        if (!_dry) await db.SaveChangesAsync(ct);
+        return notes;
+    }
+
+    /// <summary>A file's values in the library's columns, from its list item.</summary>
+    private async Task ColumnValuesAsync(M365Source source, string itemId, StoredFile file, List<LibraryField> columns, Action<string> problem, CancellationToken ct)
+    {
+        var item = await graph.GetAsync(_session, $"/drives/{Uri.EscapeDataString(source.SourceId)}/items/{Uri.EscapeDataString(itemId)}/listItem?expand=fields", ct);
+        if (!item.TryGetProperty("fields", out var fields) || fields.ValueKind != JsonValueKind.Object) return;
+        var siteId = Uri.EscapeDataString(source.SiteId ?? "");
+        foreach (var f in columns)
+        {
+            if (f.Column is null)
+            {
+                var text = Str(fields, f.SourceName).Trim();
+                if (f.SourceName == "Title") file.Title = text.Length == 0 ? null : text.Length > 500 ? text[..500] : text;
+                else file.Description = text.Length == 0 ? null : text.Length > 4000 ? text[..4000] : text;
+                continue;
+            }
+            var value = await lists.ValueAsync(f.Kind, f.Multi, f.SourceName, f.Column.Name, fields, siteId, problem, ct);
+            var row = await db.FileColumnValues.FirstOrDefaultAsync(v => v.FileId == file.Id && v.ColumnId == f.Column.Id, ct);
+            if (value.ValueKind == JsonValueKind.Null)
+            {
+                if (row is not null) db.FileColumnValues.Remove(row);
+                continue;
+            }
+            try
+            {
+                var (json, text, number, date) = ColumnValues.Normalize(f.Column, value);
+                row ??= db.FileColumnValues.Add(new FileColumnValue { FileId = file.Id, ColumnId = f.Column.Id }).Entity;
+                row.Value = json;
+                row.TextValue = text;
+                row.NumberValue = number;
+                row.DateValue = date;
+            }
+            catch (AppException e)
+            {
+                problem($"Cột \"{f.Column.Name}\" của tệp \"{file.Name}\": {e.Message}");
+            }
+        }
+        await db.SaveChangesAsync(ct);
     }
 
     private async Task<string?> DefaultDriveAsync(string siteId, CancellationToken ct)
@@ -385,8 +502,12 @@ public sealed class RunM365TransferHandler(IAppDbContext db, IM365Graph graph, I
                     var parentPath = paths.GetValueOrDefault(parentId, "");
                     try
                     {
-                        if (item.TryGetProperty("folder", out _)) await FolderAsync(source, item, id, workspace, parentFolder, parentPath, known, folders, paths, stats, Problem, ct);
-                        else if (item.TryGetProperty("file", out _)) await FileAsync(source, item, id, workspace, parentFolder, parentPath, known, stats, Problem, ct);
+                        Guid? node = item.TryGetProperty("folder", out _) ? await FolderAsync(source, item, id, workspace, parentFolder, parentPath, known, folders, paths, stats, Problem, ct)
+                            : item.TryGetProperty("file", out _) ? await FileAsync(source, item, id, workspace, parentFolder, parentPath, known, stats, Problem, ct)
+                            : null;
+                        if (node is { } moved && _options.Permissions)
+                            foreach (var note in await permissions.ApplyAsync(_run, source.SourceId, id, parentId, moved, workspace, $"{parentPath}/{Str(item, "name")}", ct))
+                                Problem(note);
                     }
                     catch (Exception e) when (e is AppException or M365GraphException or IOException or HttpRequestException)
                     {
@@ -426,7 +547,8 @@ public sealed class RunM365TransferHandler(IAppDbContext db, IM365Graph graph, I
         return (stats, problems);
     }
 
-    private async Task FolderAsync(M365Source source, JsonElement item, string id, Guid workspace, Guid? parent, string parentPath, Dictionary<string, M365Item> known,
+    /// <summary>The folder's BlueDrive id when it was made now; null when an earlier run made it.</summary>
+    private async Task<Guid?> FolderAsync(M365Source source, JsonElement item, string id, Guid workspace, Guid? parent, string parentPath, Dictionary<string, M365Item> known,
         Dictionary<string, Guid?> folders, Dictionary<string, string> paths, M365RunStats stats, Action<string> problem, CancellationToken ct)
     {
         var sourceName = Str(item, "name");
@@ -435,7 +557,7 @@ public sealed class RunM365TransferHandler(IAppDbContext db, IM365Graph graph, I
         {
             folders[id] = done.TargetId;
             paths[id] = done.Path;
-            return;
+            return null;
         }
         var (clean, changed) = M365Names.Clean(sourceName);
         Guid? target = Guid.NewGuid();
@@ -457,9 +579,11 @@ public sealed class RunM365TransferHandler(IAppDbContext db, IM365Graph graph, I
         stats.Folders++;
         folders[id] = target;
         paths[id] = path;
+        return target;
     }
 
-    private async Task FileAsync(M365Source source, JsonElement item, string id, Guid workspace, Guid? parent, string parentPath, Dictionary<string, M365Item> known,
+    /// <summary>The file's BlueDrive id when it was moved or updated now (empty in a dry run); null when unchanged.</summary>
+    private async Task<Guid?> FileAsync(M365Source source, JsonElement item, string id, Guid workspace, Guid? parent, string parentPath, Dictionary<string, M365Item> known,
         M365RunStats stats, Action<string> problem, CancellationToken ct)
     {
         var sourceName = Str(item, "name");
@@ -471,7 +595,7 @@ public sealed class RunM365TransferHandler(IAppDbContext db, IM365Graph graph, I
         if (before is { Status: "done" or "renamed" } && before.Tag == tag)
         {
             stats.Unchanged++;
-            return;
+            return null;
         }
         var (clean, changed) = M365Names.Clean(sourceName);
         if (_dry)
@@ -483,7 +607,7 @@ public sealed class RunM365TransferHandler(IAppDbContext db, IM365Graph graph, I
                 stats.Renamed++;
                 problem($"Sẽ đổi tên: {path} → {clean}");
             }
-            return;
+            return Guid.Empty;
         }
         var modified = item.TryGetProperty("lastModifiedDateTime", out var lm) && lm.TryGetDateTime(out var at) ? at.ToUniversalTime() : clock.GetUtcNow().UtcDateTime;
         var by = item.TryGetProperty("lastModifiedBy", out var lb) && lb.TryGetProperty("user", out var lu) ? Str(lu, "displayName") : "";
@@ -545,6 +669,7 @@ public sealed class RunM365TransferHandler(IAppDbContext db, IM365Graph graph, I
         if (isNew) db.Files.Add(file);
         await db.SaveChangesAsync(ct);
         if (isNew) await libraries.ApplyDefaultsAsync(file, ct);
+        if (_libraryColumns.TryGetValue(source.SourceId, out var columns) && columns.Count > 0) await ColumnValuesAsync(source, id, file, columns, problem, ct);
         else await libraries.PruneAsync(file, ct);
         await quota.AddUsageAsync(workspace, added.Sum(v => v.SizeBytes), ct);
         jobs.EnqueueFileProcessing(file.Id, added[^1].Id);
@@ -564,6 +689,7 @@ public sealed class RunM365TransferHandler(IAppDbContext db, IM365Graph graph, I
         }
         else stats.Updated++;
         stats.Bytes += current.SizeBytes;
+        return file.Id;
     }
 
     /// <summary>

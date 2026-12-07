@@ -1,3 +1,4 @@
+using BlueDrive.Domain.Permissions;
 using System.Text.Json.Nodes;
 using System.Net;
 using System.Net.Http.Json;
@@ -160,10 +161,10 @@ public class M365MigrationTests(BlueIdApiFactory factory)
         return (admin, t, (await Ok(await Connect(admin, t))).GetProperty("id").GetGuid());
     }
 
-    private async Task<Guid> MigrationAsync(HttpClient admin, Guid connection, string[] sites, string[]? oneDrives = null, int versions = 0) =>
+    private async Task<Guid> MigrationAsync(HttpClient admin, Guid connection, string[] sites, string[]? oneDrives = null, int versions = 0, bool permissions = false) =>
         (await Ok(await admin.PostAsJsonAsync("/api/v1/migrations/m365", new
         {
-            connectionId = connection, name = $"Lượt {Guid.NewGuid():N}"[..14], siteUrls = sites, oneDrives = oneDrives ?? [], options = new { versions },
+            connectionId = connection, name = $"Lượt {Guid.NewGuid():N}"[..14], siteUrls = sites, oneDrives = oneDrives ?? [], options = new { versions, permissions },
         }))).GetProperty("id").GetGuid();
 
     /// <summary>Starts a run through the API and runs it here, in place of the Worker.</summary>
@@ -209,7 +210,17 @@ public class M365MigrationTests(BlueIdApiFactory factory)
         early.Parent = later;
         var bad = docs.File("hong.bin", Bytes(1000, 4), year);
         bad.WrongHash = true;
-        site.AddDrive("Hợp đồng").File("hd-01.pdf", Bytes(5000, 5));
+        var contracts = site.AddDrive("Hợp đồng");
+        contracts.AddColumn("Partner", "text", displayName: "Đối tác");
+        contracts.AddColumn("Value", "currency", displayName: "Giá trị");
+        contracts.AddColumn("Kind", "choice", new JsonObject { ["choices"] = new JsonArray("Mua", "Bán") }, "Loại");
+        contracts.AddColumn("Where", "geolocation", displayName: "Vị trí");
+        var hd = contracts.File("hd-01.pdf", Bytes(5000, 5));
+        hd.Fields["Title"] = "Hợp đồng mua máy";
+        hd.Fields["_ExtendedDescription"] = "Bản ký ngày 1/3";
+        hd.Fields["Partner"] = "ACME";
+        hd.Fields["Value"] = 1500000;
+        hd.Fields["Kind"] = "Mua";
         var id = await MigrationAsync(admin, connection, [$"https://{t.Host}/sites/ke-toan"], versions: 2);
 
         // The dry run changes nothing and says what will be renamed.
@@ -238,6 +249,8 @@ public class M365MigrationTests(BlueIdApiFactory factory)
         totals.GetProperty("rangeRetries").GetInt32().Should().BeGreaterThanOrEqualTo(2);
         totals.GetProperty("failed").GetInt32().Should().Be(0);
         run.GetProperty("throttled").GetInt32().Should().Be(2);
+        run.GetProperty("sources").EnumerateArray().SelectMany(x => x.GetProperty("problems").EnumerateArray()).Select(p => p.GetString())
+            .Should().Contain("Cột thư viện \"Vị trí\" không chuyển (vị trí địa lý).");
 
         await using (var scope = factory.Services.CreateAsyncScope())
         {
@@ -276,6 +289,16 @@ public class M365MigrationTests(BlueIdApiFactory factory)
             var moved = await db.Files.AsNoTracking().SingleAsync(f => f.WorkspaceId == target.SpaceId && f.Name == "truoc.txt");
             (await db.Folders.AsNoTracking().SingleAsync(f => f.Id == moved.FolderId)).Name.Should().Be("Làm sau");
             (await db.M365Items.AsNoTracking().SingleAsync(i => i.MigrationId == id && i.Path == "/2026/hong.bin")).Status.Should().Be("hash_mismatch");
+            var contractFile = await db.Files.AsNoTracking().SingleAsync(f => f.WorkspaceId == target.SpaceId && f.Name == "hd-01.pdf");
+            contractFile.Title.Should().Be("Hợp đồng mua máy");
+            contractFile.Description.Should().Be("Bản ký ngày 1/3");
+            var columns = await db.LibraryColumns.AsNoTracking().Where(c => c.LibraryId == contractFile.FolderId).ToDictionaryAsync(c => c.Name);
+            columns.Keys.Should().BeEquivalentTo(["Đối tác", "Giá trị", "Loại"]);
+            columns["Loại"].Choices.Should().Equal("Mua", "Bán");
+            var values = await db.FileColumnValues.AsNoTracking().Where(v => v.FileId == contractFile.Id).ToDictionaryAsync(v => v.ColumnId);
+            values[columns["Đối tác"].Id].TextValue.Should().Be("ACME");
+            values[columns["Giá trị"].Id].NumberValue.Should().Be(1500000);
+            values[columns["Loại"].Id].TextValue.Should().Be("Mua");
         }
 
         // Again, unchanged at the source: nothing moves twice.
@@ -516,6 +539,64 @@ public class M365MigrationTests(BlueIdApiFactory factory)
             (await db.Pages.AsNoTracking().CountAsync(p => p.SiteId == target.Id && p.Title.StartsWith("Giới thiệu"))).Should().Be(1);
             (await db.NavigationNodes.AsNoTracking().CountAsync(n => n.SiteId == target.Id && n.TargetKind == Domain.Enums.NavigationTargetKind.List)).Should().Be(1, "links are not added twice");
         }
+    }
+
+    [Fact]
+    public async Task Unique_permissions_move_to_BlueID_people_groups_and_the_site_s_groups()
+    {
+        var (admin, t, connection) = await SetUpAsync();
+        var (_, userId, upn) = await factory.CreateUserClientAsync("chi_xem");
+        var board = $"Ban giám đốc {Guid.NewGuid():N}"[..24];
+        var groupId = await factory.CreateGroupAsync(board, userId);
+        var site = t.AddSite("/sites/phap-che", "Pháp chế");
+        var docs = site.AddDrive("Documents");
+        var owners = FakeGraph.Permission("owner", "siteGroup", "Pháp chế Owners");
+        docs.Root.Permissions = [owners, FakeGraph.Permission("write", "siteGroup", "Pháp chế Members"), FakeGraph.Permission("read", "siteGroup", "Pháp chế Visitors")];
+        var secret = docs.Folder("Mật");
+        secret.Permissions =
+        [
+            owners, FakeGraph.Permission("read", "user", "Người thử", upn), FakeGraph.Permission("write", "group", board),
+            FakeGraph.Permission("read", "user", "Người lạ", "ghost@contoso.test"), FakeGraph.SharingLink(),
+        ];
+        docs.File("hop-dong.pdf", Bytes(500, 9), secret);
+        docs.Folder("Chung");
+        var id = await MigrationAsync(admin, connection, [$"https://{t.Host}/sites/phap-che"], permissions: true);
+
+        var dry = await RunAsync(admin, id, dry: true);
+        dry.GetProperty("sources").EnumerateArray().SelectMany(x => x.GetProperty("problems").EnumerateArray()).Select(p => p.GetString()!)
+            .Should().Contain(p => p.StartsWith("/Mật: sẽ có quyền riêng"));
+
+        var run = await RunAsync(admin, id);
+        var problems = run.GetProperty("sources").EnumerateArray().SelectMany(x => x.GetProperty("problems").EnumerateArray()).Select(p => p.GetString()!).ToList();
+        problems.Should().Contain("/Mật: 1 liên kết chia sẻ không được chuyển.");
+        problems.Should().Contain("/Mật: không ghép được Người lạ — không cấp quyền.");
+        await using (var scope = factory.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            var target = await db.Sites.AsNoTracking().SingleAsync(x => x.UrlAlias == "phap-che");
+            var folder = await db.Folders.AsNoTracking().SingleAsync(f => f.WorkspaceId == target.SpaceId && f.Name == "Mật");
+            (await db.Securables.AsNoTracking().SingleAsync(n => n.Id == folder.Id)).HasUniqueAcl.Should().BeTrue();
+            var entries = await db.AclEntries.AsNoTracking().Where(e => e.ScopeId == folder.Id).ToListAsync();
+            entries.Should().Contain(e => e.PrincipalKind == Domain.Enums.PrincipalKind.User && e.PrincipalId == userId && e.PermissionLevelId == SystemLevels.Viewer);
+            entries.Should().Contain(e => e.PrincipalKind == Domain.Enums.PrincipalKind.Group && e.PrincipalId == groupId && e.PermissionLevelId == SystemLevels.Editor);
+            entries.Should().Contain(e => e.PrincipalKind == Domain.Enums.PrincipalKind.SpaceGroup && e.PermissionLevelId == SystemLevels.Owner);
+            entries.Should().NotContain(e => e.PrincipalKind == Domain.Enums.PrincipalKind.SpaceGroup && e.PermissionLevelId == SystemLevels.Viewer, "Visitors are not on the secret folder");
+            var file = await db.Files.AsNoTracking().SingleAsync(f => f.WorkspaceId == target.SpaceId && f.Name == "hop-dong.pdf");
+            (await db.Securables.AsNoTracking().SingleAsync(n => n.Id == file.Id)).HasUniqueAcl.Should().BeFalse("the file inherits from its folder");
+            var common = await db.Folders.AsNoTracking().SingleAsync(f => f.WorkspaceId == target.SpaceId && f.Name == "Chung");
+            (await db.Securables.AsNoTracking().SingleAsync(n => n.Id == common.Id)).HasUniqueAcl.Should().BeFalse();
+        }
+
+        // Without the fullcontrol role: the run goes on and says so once.
+        var (_, t2, connection2) = await SetUpAsync();
+        t2.CanReadPermissions = false;
+        var other = t2.AddSite("/sites/phap-che-2", "Pháp chế 2").AddDrive("Documents");
+        other.Folder("A");
+        other.Folder("B");
+        var id2 = await MigrationAsync(admin, connection2, [$"https://{t2.Host}/sites/phap-che-2"], permissions: true);
+        var run2 = await RunAsync(admin, id2);
+        run2.GetProperty("totals").GetProperty("folders").GetInt32().Should().Be(2);
+        run2.GetProperty("sources").EnumerateArray().SelectMany(x => x.GetProperty("problems").EnumerateArray()).Count(p => p.GetString()!.Contains("fullcontrol")).Should().Be(1);
     }
 
     [Fact]

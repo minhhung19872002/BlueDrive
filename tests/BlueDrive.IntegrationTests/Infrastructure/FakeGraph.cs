@@ -51,6 +51,18 @@ public sealed class FakeGraph
 
     public HttpMessageHandler CreateHandler() => new Handler(this);
 
+    /// <summary>A permission as Graph returns it on SharePoint: <paramref name="kind"/> is user, siteUser, group or siteGroup.</summary>
+    public static JsonObject Permission(string role, string kind, string name, string? email = null) => new()
+    {
+        ["id"] = Guid.NewGuid().ToString("N"), ["roles"] = new JsonArray(role),
+        ["grantedToV2"] = new JsonObject { [kind] = new JsonObject { ["id"] = Guid.NewGuid().ToString(), ["displayName"] = name, ["email"] = email } },
+    };
+
+    public static JsonObject SharingLink() => new()
+    {
+        ["id"] = Guid.NewGuid().ToString("N"), ["roles"] = new JsonArray("read"), ["link"] = new JsonObject { ["scope"] = "anonymous", ["type"] = "view", ["webUrl"] = "https://contoso.test/:f:/x" },
+    };
+
     public sealed class Tenant(string directoryId, string clientId, string secret, string host, FakeGraph graph)
     {
         public string DirectoryId { get; } = directoryId;
@@ -63,6 +75,8 @@ public sealed class FakeGraph
         public bool UserReadAll { get; set; } = true;
         public bool FilesReadAll { get; set; } = true;
         public bool SitesReadAll { get; set; }
+        /// <summary>The app has the fullcontrol role on the sites (decision Q2): it can read who has access.</summary>
+        public bool CanReadPermissions { get; set; } = true;
         internal FakeGraph Graph { get; } = graph;
 
         public Site AddSite(string path, string title, bool granted = true)
@@ -198,6 +212,12 @@ public sealed class FakeGraph
         public string CTag => $"\"c:{{{Id}}},{Sequence}\"";
         /// <summary>Graph reports a wrong QuickXorHash for this file (a corrupted transfer, from BlueDrive's point of view).</summary>
         public bool WrongHash { get; set; }
+        /// <summary>The file's list item fields (library columns).</summary>
+        public JsonObject Fields { get; } = [];
+        /// <summary>Permissions as Graph lists them on SharePoint (inherited ones included, no inheritedFrom); null: the parent's.</summary>
+        public List<JsonObject>? Permissions { get; set; }
+
+        public List<JsonObject> EffectivePermissions => Permissions ?? Parent?.EffectivePermissions ?? [];
     }
 
     public sealed class Drive(string id, string name, Tenant tenant)
@@ -205,6 +225,22 @@ public sealed class FakeGraph
         public string Id { get; } = id;
         public string Name { get; } = name;
         public Item Root { get; } = new($"root-{Guid.NewGuid():N}", "root", null, true);
+        /// <summary>The library's columns (its list), built-ins included.</summary>
+        public List<JsonObject> Columns { get; } =
+        [
+            new() { ["id"] = "fa564e0f-0c70-4ab9-b863-0177e6ddd247", ["name"] = "Title", ["displayName"] = "Title", ["text"] = new JsonObject() },
+            new() { ["id"] = "8553196d-ec8d-4564-9861-3dbe931050c8", ["name"] = "FileLeafRef", ["displayName"] = "Name", ["text"] = new JsonObject() },
+            new() { ["id"] = "6a6a3b7b-3a5e-4b5b-9f64-4c1c3c1d2e7f", ["name"] = "_ExtendedDescription", ["displayName"] = "Description", ["text"] = new JsonObject { ["allowMultipleLines"] = true } },
+            new() { ["id"] = "8c06beca-0777-48f7-91c7-6da68bc07b69", ["name"] = "Created", ["displayName"] = "Created", ["readOnly"] = true, ["dateTime"] = new JsonObject() },
+            new() { ["id"] = "c042a256-787d-4a6f-8a8a-cf6ab767f12d", ["name"] = "ContentType", ["displayName"] = "Content Type", ["text"] = new JsonObject() },
+        ];
+
+        public JsonObject AddColumn(string name, string facet, JsonObject? settings = null, string? displayName = null)
+        {
+            var c = new JsonObject { ["id"] = Guid.NewGuid().ToString(), ["name"] = name, ["displayName"] = displayName ?? name, [facet] = settings ?? new JsonObject() };
+            Columns.Add(c);
+            return c;
+        }
         public List<Item> Items { get; } = [];
         /// <summary>Delta tokens older than this answer 410 (resync).</summary>
         public int ExpiredBefore { get; set; }
@@ -371,10 +407,19 @@ public sealed class FakeGraph
                 var drive = FindDrive(t, seg[1]);
                 if (drive is null) return Error(HttpStatusCode.NotFound, "itemNotFound", "Drive not found.");
                 if (seg.Length == 4 && seg[2] == "root" && seg[3] == "delta") return Delta(url, drive, query["token"], skip);
+                if (seg.Length == 4 && seg[2] == "list" && seg[3] == "columns") return Page(url, drive.Columns.Select(c => (JsonObject)c.DeepClone()), skip);
                 if (seg.Length >= 5 && seg[2] == "items")
                 {
-                    var item = drive.Items.FirstOrDefault(i => i.Id == seg[3] && !i.Deleted);
+                    var item = drive.Root.Id == seg[3] ? drive.Root : drive.Items.FirstOrDefault(i => i.Id == seg[3] && !i.Deleted);
                     if (item is null) return Error(HttpStatusCode.NotFound, "itemNotFound", "Item not found.");
+                    if (seg[4] == "listItem" && seg.Length == 5)
+                    {
+                        var fields = (JsonObject)item.Fields.DeepClone();
+                        fields["FileLeafRef"] = item.Name;
+                        return Json(HttpStatusCode.OK, new JsonObject { ["id"] = item.Id, ["fields"] = fields });
+                    }
+                    if (seg[4] == "permissions" && seg.Length == 5)
+                        return t.CanReadPermissions ? Page(url, item.EffectivePermissions.Select(x => (JsonObject)x.DeepClone()), skip) : Forbidden();
                     if (seg[4] == "content") return Redirect(t, item, null);
                     if (seg[4] == "versions" && seg.Length == 5)
                         return Page(url, Enumerable.Reverse(item.Versions.Append(new Version($"{item.Versions.Count + 1}.0", item.Content, item.Modified, item.ModifiedBy)))

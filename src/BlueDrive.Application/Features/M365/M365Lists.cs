@@ -22,12 +22,12 @@ public sealed record M365RunContext(M365Migration Migration, M365Session Session
 public sealed class M365Lists(IAppDbContext db, IM365Graph graph, ISensitiveDataProtector protector, ListSchema schema, ListItemStore store, TimeProvider clock)
 {
     private const int ProblemsShown = 200;
-    private static readonly HashSet<string> SkippedColumns = ["ContentType", "Attachments", "Edit", "LinkTitle", "LinkTitleNoMenu", "DocIcon", "ItemChildCount",
+    internal static readonly HashSet<string> SkippedColumns = ["ContentType", "Attachments", "Edit", "LinkTitle", "LinkTitleNoMenu", "DocIcon", "ItemChildCount",
         "FolderChildCount", "_ComplianceTag", "_ComplianceTagWrittenTime", "_ComplianceTagUserId", "AppAuthor", "AppEditor", "_UIVersionString", "Created", "Modified",
         "Author", "Editor", "ID", "_ColorTag", "ComplianceAssetId"];
 
     private M365RunContext _run = null!;
-    private Dictionary<int, string>? _siteUsers;
+    private readonly Dictionary<string, Dictionary<int, string>> _siteUsers = [];
     private readonly Dictionary<string, Guid?> _people = new(StringComparer.OrdinalIgnoreCase);
 
     private sealed record Mapped(string SourceName, LibraryColumn Column, string Kind, bool Multi);
@@ -50,11 +50,13 @@ public sealed class M365Lists(IAppDbContext db, IM365Graph graph, ISensitiveData
 
     private sealed record Deferred(ListWork List, ListItem Item, string Key, string TargetListSourceId, List<string> SourceIds, bool Multi);
 
+    /// <summary>The run the shared helpers (<see cref="ValueAsync"/>) work for.</summary>
+    public void Begin(M365RunContext run) => _run = run;
+
     /// <summary>Moves the site's lists; one result per list.</summary>
     public async Task<List<M365RunSource>> MoveAsync(M365RunContext run, M365SiteRef source, Site? target, CancellationToken ct)
     {
         _run = run;
-        _siteUsers = null;
         var siteId = Uri.EscapeDataString(source.Id);
         var work = new List<ListWork>();
         await foreach (var page in graph.PagesAsync(run.Session, $"/sites/{siteId}/lists?$select=id,displayName,description,list,system", ct))
@@ -114,7 +116,7 @@ public sealed class M365Lists(IAppDbContext db, IM365Graph graph, ISensitiveData
     }
 
     /// <summary>SharePoint column → BlueSite column type; null with a reason when it does not move.</summary>
-    private static (ColumnType Type, string Kind, bool Multi, string? Note)? TypeOf(JsonElement c, out string? skipped)
+    internal static (ColumnType Type, string Kind, bool Multi, string? Note)? TypeOf(JsonElement c, out string? skipped)
     {
         skipped = null;
         if (c.TryGetProperty("text", out var text)) return (text.TryGetProperty("allowMultipleLines", out var ml) && ml.ValueKind == JsonValueKind.True ? ColumnType.MultilineText : ColumnType.Text, "text", false, null);
@@ -330,82 +332,86 @@ public sealed class M365Lists(IAppDbContext db, IM365Graph graph, ISensitiveData
         await db.SaveChangesAsync(ct);
     }
 
+    private static readonly JsonElement None = JsonSerializer.SerializeToElement<object?>(null);
+
     /// <summary>An item's values for the BlueSite columns; lookups whose item is not moved yet are left for the end.</summary>
     private async Task<Dictionary<string, JsonElement>> InputAsync(ListWork w, JsonElement fields, string siteId, List<(string, string, List<string>, bool)> later, CancellationToken ct)
     {
         var input = new Dictionary<string, JsonElement>();
-        var none = JsonSerializer.SerializeToElement<object?>(null);
         foreach (var m in w.Columns)
         {
             var key = m.Column.Key;
-            input[key] = none;
-            if (fields.ValueKind != JsonValueKind.Object) continue;
-            var has = fields.TryGetProperty(m.SourceName, out var v) && v.ValueKind is not (JsonValueKind.Null or JsonValueKind.Undefined);
-            var lookupId = fields.TryGetProperty(m.SourceName + "LookupId", out var lid) && lid.ValueKind is JsonValueKind.String or JsonValueKind.Number ? lid.ToString() : null;
-            switch (m.Kind)
+            if (m.Kind.StartsWith("lookup:", StringComparison.Ordinal))
             {
-                case "person":
-                {
-                    var emails = new List<string>();
-                    var unknown = 0;
-                    if (has && v.ValueKind == JsonValueKind.Array)
-                        foreach (var p in v.EnumerateArray())
-                        {
-                            var email = Str(p, "Email");
-                            if (email.Length == 0 && p.TryGetProperty("LookupId", out var pl) && pl.TryGetInt32(out var n)) email = (await SiteUsersAsync(siteId, ct)).GetValueOrDefault(n, "");
-                            if (email.Length > 0) emails.Add(email);
-                            else unknown++;
-                        }
-                    else if (lookupId is not null && int.TryParse(lookupId, out var single))
+                if (fields.ValueKind != JsonValueKind.Object) continue;
+                var has = fields.TryGetProperty(m.SourceName, out var v) && v.ValueKind == JsonValueKind.Array;
+                var lookupId = fields.TryGetProperty(m.SourceName + "LookupId", out var lid) && lid.ValueKind is JsonValueKind.String or JsonValueKind.Number ? lid.ToString() : null;
+                var ids = has
+                    ? v.EnumerateArray().Select(x => x.TryGetProperty("LookupId", out var l) ? l.ToString() : "").Where(x => x.Length > 0).ToList()
+                    : lookupId is not null && lookupId != "0" ? [lookupId] : [];
+                if (ids.Count > 0) later.Add((key, m.Kind["lookup:".Length..], ids, m.Multi)); // filled in at the end
+                continue;
+            }
+            input[key] = await ValueAsync(m.Kind, m.Multi, m.SourceName, m.Column.Name, fields, siteId, w.Problem, ct);
+        }
+        return input;
+    }
+
+    /// <summary>
+    /// A SharePoint field's value for a BlueSite column of the given kind (see <see cref="TypeOf"/>); JSON null when empty. Shared by
+    /// lists and libraries.
+    /// </summary>
+    public async Task<JsonElement> ValueAsync(string kind, bool multi, string sourceName, string columnName, JsonElement fields, string siteId, Action<string> problem,
+        CancellationToken ct)
+    {
+        if (fields.ValueKind != JsonValueKind.Object) return None;
+        var has = fields.TryGetProperty(sourceName, out var v) && v.ValueKind is not (JsonValueKind.Null or JsonValueKind.Undefined);
+        var lookupId = fields.TryGetProperty(sourceName + "LookupId", out var lid) && lid.ValueKind is JsonValueKind.String or JsonValueKind.Number ? lid.ToString() : null;
+        switch (kind)
+        {
+            case "person":
+            {
+                var emails = new List<string>();
+                var unknown = 0;
+                if (has && v.ValueKind == JsonValueKind.Array)
+                    foreach (var p in v.EnumerateArray())
                     {
-                        var email = (await SiteUsersAsync(siteId, ct)).GetValueOrDefault(single, "");
+                        var email = Str(p, "Email");
+                        if (email.Length == 0 && p.TryGetProperty("LookupId", out var pl) && pl.TryGetInt32(out var n)) email = (await SiteUsersAsync(siteId, ct)).GetValueOrDefault(n, "");
                         if (email.Length > 0) emails.Add(email);
                         else unknown++;
                     }
-                    var ids = new List<string>();
-                    foreach (var e in emails)
-                        if (await PersonAsync(e, ct) is { } g) ids.Add(g.ToString());
-                        else unknown++;
-                    if (unknown > 0) w.Problem($"Cột \"{m.Column.Name}\": {unknown} người không ghép được với người dùng BlueID — để trống.");
-                    if (ids.Count > 0) input[key] = m.Multi ? JsonSerializer.SerializeToElement(ids) : JsonSerializer.SerializeToElement(ids[0]);
-                    break;
-                }
-                case var lookup when lookup.StartsWith("lookup:", StringComparison.Ordinal):
+                else if (lookupId is not null && int.TryParse(lookupId, out var single))
                 {
-                    var ids = has && v.ValueKind == JsonValueKind.Array
-                        ? v.EnumerateArray().Select(x => x.TryGetProperty("LookupId", out var l) ? l.ToString() : "").Where(x => x.Length > 0).ToList()
-                        : lookupId is not null && lookupId != "0" ? [lookupId] : [];
-                    if (ids.Count > 0) later.Add((key, lookup["lookup:".Length..], ids, m.Multi));
-                    input.Remove(key); // filled in at the end
-                    break;
+                    var email = (await SiteUsersAsync(siteId, ct)).GetValueOrDefault(single, "");
+                    if (email.Length > 0) emails.Add(email);
+                    else unknown++;
                 }
-                case "term":
-                    if (has) input[key] = JsonSerializer.SerializeToElement(v.ValueKind == JsonValueKind.Array
-                        ? string.Join("; ", v.EnumerateArray().Select(t => Str(t, "Label")).Where(t => t.Length > 0))
-                        : v.ValueKind == JsonValueKind.Object ? Str(v, "Label") : v.ToString());
-                    break;
-                case "link":
-                    if (has) input[key] = JsonSerializer.SerializeToElement(v.ValueKind == JsonValueKind.Object ? Str(v, "Url") : v.ToString());
-                    break;
-                case "number":
-                    if (has) input[key] = v.ValueKind == JsonValueKind.Number ? v : ListImportExportHandlers.ParseNumber(v.ToString()) is { } n ? JsonSerializer.SerializeToElement(n) : none;
-                    break;
-                case "bool":
-                    if (has) input[key] = v.ValueKind is JsonValueKind.True or JsonValueKind.False ? v : ListImportExportHandlers.ParseBool(v.ToString()) is { } b ? JsonSerializer.SerializeToElement(b) : none;
-                    break;
-                case "date":
-                    if (has && v.ValueKind == JsonValueKind.String && v.TryGetDateTime(out var d))
-                        input[key] = JsonSerializer.SerializeToElement(d.ToUniversalTime().ToString("O", System.Globalization.CultureInfo.InvariantCulture));
-                    break;
-                case "choices":
-                    if (has) input[key] = JsonSerializer.SerializeToElement(v.ValueKind == JsonValueKind.Array ? v.EnumerateArray().Select(x => x.ToString()).ToList() : [v.ToString()]);
-                    break;
-                default:
-                    if (has) input[key] = JsonSerializer.SerializeToElement(v.ValueKind == JsonValueKind.Array ? string.Join("; ", v.EnumerateArray().Select(x => x.ToString())) : v.ToString());
-                    break;
+                var ids = new List<string>();
+                foreach (var e in emails)
+                    if (await PersonAsync(e, ct) is { } g) ids.Add(g.ToString());
+                    else unknown++;
+                if (unknown > 0) problem($"Cột \"{columnName}\": {unknown} người không ghép được với người dùng BlueID — để trống.");
+                return ids.Count == 0 ? None : multi ? JsonSerializer.SerializeToElement(ids) : JsonSerializer.SerializeToElement(ids[0]);
             }
+            case "term":
+                return !has ? None : JsonSerializer.SerializeToElement(v.ValueKind == JsonValueKind.Array
+                    ? string.Join("; ", v.EnumerateArray().Select(t => Str(t, "Label")).Where(t => t.Length > 0))
+                    : v.ValueKind == JsonValueKind.Object ? Str(v, "Label") : v.ToString());
+            case "link":
+                return !has ? None : JsonSerializer.SerializeToElement(v.ValueKind == JsonValueKind.Object ? Str(v, "Url") : v.ToString());
+            case "number":
+                return !has ? None : v.ValueKind == JsonValueKind.Number ? v.Clone() : ListImportExportHandlers.ParseNumber(v.ToString()) is { } number ? JsonSerializer.SerializeToElement(number) : None;
+            case "bool":
+                return !has ? None : v.ValueKind is JsonValueKind.True or JsonValueKind.False ? v.Clone() : ListImportExportHandlers.ParseBool(v.ToString()) is { } b ? JsonSerializer.SerializeToElement(b) : None;
+            case "date":
+                return has && v.ValueKind == JsonValueKind.String && v.TryGetDateTime(out var d)
+                    ? JsonSerializer.SerializeToElement(d.ToUniversalTime().ToString("O", System.Globalization.CultureInfo.InvariantCulture)) : None;
+            case "choices":
+                return !has ? None : JsonSerializer.SerializeToElement(v.ValueKind == JsonValueKind.Array ? v.EnumerateArray().Select(x => x.ToString()).ToList() : [v.ToString()]);
+            default:
+                return !has ? None : JsonSerializer.SerializeToElement(v.ValueKind == JsonValueKind.Array ? string.Join("; ", v.EnumerateArray().Select(x => x.ToString())) : v.ToString());
         }
-        return input;
     }
 
     /// <summary>Lookups, once every list's items are in: source item ids → the BlueSite items made for them.</summary>
@@ -485,17 +491,17 @@ public sealed class M365Lists(IAppDbContext db, IM365Graph graph, ISensitiveData
     /// <summary>Id in the site's hidden user list → email (person columns give the id only).</summary>
     private async Task<Dictionary<int, string>> SiteUsersAsync(string siteId, CancellationToken ct)
     {
-        if (_siteUsers is not null) return _siteUsers;
-        _siteUsers = [];
+        if (_siteUsers.TryGetValue(siteId, out var known)) return known;
+        var users = _siteUsers[siteId] = [];
         try
         {
             await foreach (var page in graph.PagesAsync(_run.Session, $"/sites/{siteId}/lists/{Uri.EscapeDataString("User Information List")}/items?expand=fields", ct))
                 foreach (var u in Values(page))
                     if (int.TryParse(Str(u, "id"), out var n) && u.TryGetProperty("fields", out var f) && Str(f, "EMail") is { Length: > 0 } email)
-                        _siteUsers[n] = email;
+                        users[n] = email;
         }
         catch (M365GraphException e) when (e.IsForbidden || e.IsNotFound) { }
-        return _siteUsers;
+        return users;
     }
 
     private async Task<Guid?> PersonAsync(string email, CancellationToken ct)

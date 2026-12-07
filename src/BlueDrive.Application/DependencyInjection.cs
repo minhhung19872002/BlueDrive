@@ -51,6 +51,7 @@ public static class DependencyInjection
         services.AddScoped<Features.Lists.ListItemStore>();
         services.AddScoped<Features.M365.M365Lists>();
         services.AddScoped<Features.M365.M365Pages>();
+        services.AddScoped<Features.M365.M365Permissions>();
         services.AddScoped<Features.Lists.ListRuleEngine>();
         services.AddScoped<Features.Lists.ContentTypeSync>();
         services.AddScoped<Abstractions.IResourceAccessChecker, Security.ResourceAccessChecker>();
