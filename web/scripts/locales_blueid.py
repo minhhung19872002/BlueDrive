@@ -21,6 +21,21 @@ PLATFORM = {
                     "Giống nhau cho mọi tổ chức; chỉ người vận hành nền tảng sửa được."),
 }
 
+# Strings of the file picker other products open in a popup (BlueMail D2) — (English, Vietnamese). Used by sites-locales.py.
+PICKER = {
+    "title": ("Choose files from BlueDrive", "Chọn tệp từ BlueDrive"),
+    "myDrive": ("My drive", "Drive của tôi"),
+    "recent": ("Recent", "Gần đây"),
+    "shared": ("Shared with me", "Được chia sẻ với tôi"),
+    "root": ("My drive", "Drive của tôi"),
+    "empty": ("Nothing here.", "Không có gì ở đây."),
+    "select": ("Select", "Chọn"),
+    "selectCount": ("Select ({{count}})", "Chọn ({{count}})"),
+    "cancel": ("Cancel", "Huỷ"),
+    "originRefused": ("This page can only be opened from an allowed Blue application.", "Trang này chỉ mở được từ một ứng dụng Blue được phép."),
+    "noOpener": ("Open this page from the application that asks for a file.", "Hãy mở trang này từ ứng dụng cần chọn tệp."),
+}
+
 # Strings of the sign-in through BlueID (docs/chuyen-sang-blueid.md, step B1) — (English, Vietnamese). Used by sites-locales.py.
 BLUEID = {
     "signIn": ("Sign in with BlueID", "Đăng nhập bằng BlueID"),

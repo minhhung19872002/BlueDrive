@@ -1240,3 +1240,12 @@ Mã ở `src/BlueDrive.Api/BlueAdmin/`, phép thử `BlueAdminContractTests`.
   BlueDrive ở BlueID). Cổng BlueID của BlueDrive giữ nó trong phạm vi luật cấp: ghi (mọi phương thức trừ GET/HEAD/OPTIONS) cần `drive.write`,
   đọc cần `drive.read` hoặc `drive.write`; thiếu → 403 `code = insufficient_scope`. Thẻ của chính người dùng không bị giới hạn ở đây (như trước).
 - Audit: dòng do thẻ đó tạo có `actingClient` (= `act.client_id`) trong `detail` (`ICurrentUser.ActingClient`, cùng chỗ với `deviceId`).
+
+## Bộ chọn tệp cho sản phẩm khác (BlueMail D2, 07/12/2026)
+
+- Trang `/picker?origin=<origin của sản phẩm>&multiple=1` mở bằng popup (không nhúng: nginx `frame-ancestors 'self'`), cần đăng nhập
+  BlueDrive. Thẻ: Drive của tôi (duyệt thư mục), Gần đây, Được chia sẻ với tôi; chọn một hoặc nhiều tệp.
+- Kết quả gửi `window.opener.postMessage` **chỉ tới đúng origin** trong `?origin=` và chỉ khi origin đó có trong `Picker:AllowedOrigins`
+  (`GET /api/v1/picker/origins`; `.env` `PICKER_ALLOWED_ORIGINS`, dev `http://localhost:5173`): `{ type: "bluedrive.picker.picked", files:
+  [{ id, name, sizeBytes, mimeType, webUrl }] }` hoặc `{ type: "bluedrive.picker.cancelled" }` (nút Huỷ hoặc đóng cửa sổ). Origin không được
+  phép / không có opener → trang báo lỗi, không gửi gì. Phép thử E2E `web/e2e/picker.spec.ts`.

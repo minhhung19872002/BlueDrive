@@ -7,6 +7,8 @@ x-dotnet-env: &dotnet-env
   ASPNETCORE_ENVIRONMENT: ${ASPNETCORE_ENVIRONMENT:-Production}
   Logging__Directory: /app/logs
   App__PublicBaseUrl: ${PUBLIC_BASE_URL:-http://localhost}
+  # Origins the file picker (/picker) may postMessage to: the other Blue products' web addresses, comma separated.
+  Picker__AllowedOrigins: ${PICKER_ALLOWED_ORIGINS:-}
   App__OrganizationName: ${ORGANIZATION_NAME:-Trung tâm Thông tin, Chuyển đổi số và Dịch vụ dân số}
   # Key derivation of share links and signed addresses (not a sign-in: people sign in through BlueID).
   Jwt__Secret: ${JWT_SECRET:?Thiếu JWT_SECRET trong .env}

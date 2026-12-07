@@ -1682,5 +1682,18 @@
     "platformTenant": "Nền tảng",
     "settingTag": "Nền tảng",
     "settingHint": "Giống nhau cho mọi tổ chức; chỉ người vận hành nền tảng sửa được."
+  },
+  "picker": {
+    "title": "Chọn tệp từ BlueDrive",
+    "myDrive": "Drive của tôi",
+    "recent": "Gần đây",
+    "shared": "Được chia sẻ với tôi",
+    "root": "Drive của tôi",
+    "empty": "Không có gì ở đây.",
+    "select": "Chọn",
+    "selectCount": "Chọn ({{count}})",
+    "cancel": "Huỷ",
+    "originRefused": "Trang này chỉ mở được từ một ứng dụng Blue được phép.",
+    "noOpener": "Hãy mở trang này từ ứng dụng cần chọn tệp."
   }
 }

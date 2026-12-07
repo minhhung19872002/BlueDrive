@@ -442,6 +442,15 @@ public class DriveController : ApiControllerBase
         finally { if (System.IO.File.Exists(tmp)) System.IO.File.Delete(tmp); }
     }
 
+    /// <summary>
+    /// The origins the file picker (<c>/picker</c>, opened in a popup by another product: BlueMail D2) may send what was picked to with
+    /// <c>postMessage</c>; from configuration <c>Picker:AllowedOrigins</c> (comma separated).
+    /// </summary>
+    [HttpGet("picker/origins")]
+    public IReadOnlyList<string> PickerOrigins([FromServices] IConfiguration config) =>
+        (config["Picker:AllowedOrigins"] ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Select(o => o.TrimEnd('/')).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+
     /// <summary>A special folder of the caller's own Drive, made when missing (BlueMail: <c>email-attachments</c>).</summary>
     [HttpPost("me/special-folders/{kind}")]
     public Task<SpecialFolderDto> SpecialFolder(string kind) => Mediator.Send(new EnsureSpecialFolderCommand(kind));

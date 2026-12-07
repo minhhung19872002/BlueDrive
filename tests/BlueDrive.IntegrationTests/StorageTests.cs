@@ -315,4 +315,14 @@ public class StorageTests(ApiFactory factory)
         (await other.PutAsync($"/api/v1/folders/{id}/content?name=x.txt", new ByteArrayContent(body))).IsSuccessStatusCode.Should().BeFalse();
         (await c.PutAsync($"/api/v1/folders/{Guid.NewGuid()}/content?name=x.txt", new ByteArrayContent(body))).StatusCode.Should().Be(HttpStatusCode.NotFound);
     }
+
+    [Fact]
+    public async Task The_file_picker_lists_the_origins_it_may_send_to()
+    {
+        var (c, _, _) = await factory.CreateUserClientAsync("chi_xem");
+        (await (await c.GetAsync("/api/v1/picker/origins")).ReadJsonAsync()).EnumerateArray().Select(o => o.GetString())
+            .Should().Equal("https://mail.blue.test", "http://localhost:5173");
+        using var anonymous = factory.CreateClient();
+        (await anonymous.GetAsync("/api/v1/picker/origins")).StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+    }
 }

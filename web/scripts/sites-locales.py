@@ -152,7 +152,7 @@ from locales_taxonomy import TAXONOMY  # noqa: E402
 from locales_search import SEARCH  # noqa: E402
 from locales_analytics import ANALYTICS  # noqa: E402
 from locales_admin import PAGES_EXTRA_EXT, SITE_ADMIN  # noqa: E402
-from locales_blueid import BLUEID, PLATFORM  # noqa: E402
+from locales_blueid import BLUEID, PICKER, PLATFORM  # noqa: E402
 
 for extras in (PAGES_EXTRA, PAGES_EXTRA_NEWS, PAGES_EXTRA_EXT):
     for group, extra in extras.items():
@@ -167,6 +167,7 @@ L["analytics"] = ANALYTICS
 L["siteAdmin"] = SITE_ADMIN
 L["blueId"] = BLUEID
 L["platform"] = PLATFORM
+L["picker"] = PICKER
 
 
 def split(node, idx):

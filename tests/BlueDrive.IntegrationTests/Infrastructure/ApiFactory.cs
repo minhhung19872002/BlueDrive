@@ -35,6 +35,7 @@ public class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         builder.UseSetting("Logging:Database", "false");
         builder.UseSetting("Jwt:Secret", "integration_test_secret_integration_test_secret");
         builder.UseSetting("Seed:Demo", "false");
+        builder.UseSetting("Picker:AllowedOrigins", "https://mail.blue.test/, http://localhost:5173,https://mail.blue.test");
         builder.UseSetting("Storage:LocalRoot", Path.Combine(StorageRoot, "storage"));
         builder.UseSetting("Storage:MasterKey", Convert.ToBase64String(new byte[32]));
         builder.UseSetting("Backup:Root", Path.Combine(StorageRoot, "backups"));

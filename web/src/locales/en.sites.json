@@ -1682,5 +1682,18 @@
     "platformTenant": "Platform",
     "settingTag": "Platform",
     "settingHint": "The same for every organisation; only the platform's operators change it."
+  },
+  "picker": {
+    "title": "Choose files from BlueDrive",
+    "myDrive": "My drive",
+    "recent": "Recent",
+    "shared": "Shared with me",
+    "root": "My drive",
+    "empty": "Nothing here.",
+    "select": "Select",
+    "selectCount": "Select ({{count}})",
+    "cancel": "Cancel",
+    "originRefused": "This page can only be opened from an allowed Blue application.",
+    "noOpener": "Open this page from the application that asks for a file."
   }
 }
