@@ -1249,6 +1249,11 @@ Mã ở `src/BlueDrive.Api/BlueAdmin/`, phép thử `BlueAdminContractTests`.
   (`GET /api/v1/picker/origins`; `.env` `PICKER_ALLOWED_ORIGINS`, dev `http://localhost:5173`): `{ type: "bluedrive.picker.picked", files:
   [{ id, name, sizeBytes, mimeType, webUrl }] }` hoặc `{ type: "bluedrive.picker.cancelled" }` (nút Huỷ hoặc đóng cửa sổ). Origin không được
   phép / không có opener → trang báo lỗi, không gửi gì. Phép thử E2E `web/e2e/picker.spec.ts`.
+- Đăng nhập trong bộ chọn (thêm 08/12/2026, phát hiện khi BlueMail chạy e2e D2 với Drive thật): BlueID trả trang authorize với
+  `Cross-Origin-Opener-Policy: same-origin`, nên popup bộ chọn đi qua BlueID thì mất `window.opener` vĩnh viễn. Bộ chọn không bao giờ rời
+  origin của Drive: `PickerSession` tự xử lý 401 (`handleSignInHere` trong `api/identity.ts`), hiện nút "Đăng nhập" mở **cửa sổ riêng**
+  (`/api/v1/auth/signin?returnUrl=/auth/done`); trang `/auth/done` báo trên `BroadcastChannel("bluedrive.auth")` rồi tự đóng; bộ chọn tải lại
+  `/auth/me` và vẫn giữ opener. Không cần BlueID đổi COOP.
 
 ## BlueDrive làm máy chủ WOPI cho BlueOffice (07/12/2026)
 
