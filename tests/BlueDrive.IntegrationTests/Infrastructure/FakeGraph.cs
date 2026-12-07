@@ -1,5 +1,7 @@
 using System.Collections.Concurrent;
 using System.Net;
+using System.Security.Cryptography;
+using System.Security.Cryptography.X509Certificates;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
@@ -69,6 +71,8 @@ public sealed class FakeGraph
         public string ClientId { get; } = clientId;
         public string Secret { get; } = secret;
         public string Host { get; } = host;
+        /// <summary>Public certificates uploaded to the application (Certificates &amp; secrets): client assertions they sign are accepted.</summary>
+        public List<X509Certificate2> Certificates { get; } = [];
         public List<Site> Sites { get; } = [];
         public List<User> Users { get; } = [];
         /// <summary>Application permissions granted with admin consent.</summary>
@@ -304,9 +308,40 @@ public sealed class FakeGraph
             var form = HttpUtility.ParseQueryString(await request.Content!.ReadAsStringAsync(ct));
             if (!graph._tenants.TryGetValue(directory, out var t))
                 return Json(HttpStatusCode.BadRequest, new JsonObject { ["error"] = "invalid_request", ["error_description"] = $"AADSTS90002: Tenant '{directory}' not found.\r\nTrace ID: x" });
-            if (form["client_id"] != t.ClientId || form["client_secret"] != t.Secret || form["grant_type"] != "client_credentials" || form["scope"] != "https://graph.microsoft.com/.default")
+            if (form["client_id"] != t.ClientId || form["grant_type"] != "client_credentials" || form["scope"] != "https://graph.microsoft.com/.default")
+                return Json(HttpStatusCode.Unauthorized, new JsonObject { ["error"] = "invalid_client", ["error_description"] = "AADSTS700016: Application not found.\r\nTrace ID: x" });
+            if (form["client_assertion"] is { } assertion)
+            {
+                if (form["client_assertion_type"] != "urn:ietf:params:oauth:client-assertion-type:jwt-bearer" || form["client_secret"] is not null
+                    || !AssertionValid(t, assertion, request.RequestUri!.GetLeftPart(UriPartial.Path)))
+                    return Json(HttpStatusCode.Unauthorized, new JsonObject { ["error"] = "invalid_client", ["error_description"] = "AADSTS700027: Client assertion failed signature validation.\r\nTrace ID: x" });
+            }
+            else if (form["client_secret"] != t.Secret)
                 return Json(HttpStatusCode.Unauthorized, new JsonObject { ["error"] = "invalid_client", ["error_description"] = "AADSTS7000215: Invalid client secret provided.\r\nTrace ID: x" });
             return Json(HttpStatusCode.OK, new JsonObject { ["token_type"] = "Bearer", ["expires_in"] = 3599, ["access_token"] = $"{t.DirectoryId}:{t.ClientId}" });
+        }
+
+        /// <summary>
+        /// As Entra checks a client assertion: RS256 by an uploaded certificate named by <c>x5t#S256</c>, audience the token endpoint, issuer and
+        /// subject the client, in time, certificate not expired.
+        /// </summary>
+        private static bool AssertionValid(Tenant t, string assertion, string tokenEndpoint)
+        {
+            var parts = assertion.Split('.');
+            if (parts.Length != 3) return false;
+            static byte[] FromBase64Url(string v) => Convert.FromBase64String(v.Replace('-', '+').Replace('_', '/').PadRight(v.Length + (4 - v.Length % 4) % 4, '='));
+            static string Thumb(X509Certificate2 c) => Convert.ToBase64String(SHA256.HashData(c.RawData)).TrimEnd('=').Replace('+', '-').Replace('/', '_');
+            var header = JsonNode.Parse(FromBase64Url(parts[0]))!;
+            var claims = JsonNode.Parse(FromBase64Url(parts[1]))!;
+            if ((string?)header["alg"] != "RS256") return false;
+            var cert = t.Certificates.FirstOrDefault(c => Thumb(c) == (string?)header["x5t#S256"]);
+            if (cert is null || cert.NotAfter.ToUniversalTime() <= DateTime.UtcNow) return false;
+            using var key = cert.GetRSAPublicKey()!;
+            if (!key.VerifyData(Encoding.ASCII.GetBytes($"{parts[0]}.{parts[1]}"), FromBase64Url(parts[2]), HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1))
+                return false;
+            var now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+            return (string?)claims["aud"] == tokenEndpoint && (string?)claims["iss"] == t.ClientId && (string?)claims["sub"] == t.ClientId
+                && (long?)claims["nbf"] <= now + 300 && (long?)claims["exp"] > now;
         }
 
         private HttpResponseMessage Download(HttpRequestMessage request)

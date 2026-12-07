@@ -1,5 +1,6 @@
 using BlueDrive.Domain.Permissions;
 using System.Text.Json.Nodes;
+using System.Security.Cryptography.X509Certificates;
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
@@ -79,6 +80,62 @@ public class M365MigrationTests(BlueIdApiFactory factory)
         // BlueSite administrators only.
         var member = factory.BearerClient(FakeBlueId.Person.Member(["drive.standard", "site.standard"]));
         (await member.GetAsync("/api/v1/migrations/m365/connections")).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+    }
+
+    [Fact]
+    public async Task A_connection_can_sign_in_with_a_certificate_BlueDrive_makes_and_only_its_public_part_leaves()
+    {
+        var admin = await factory.AdminClientAsync();
+        var t = Graph.AddTenant();
+        var created = await Ok(await admin.PostAsJsonAsync("/api/v1/migrations/m365/connections", new { name = "Contoso, cert", directoryId = t.DirectoryId, clientId = t.ClientId }));
+        var id = created.GetProperty("id").GetGuid();
+        created.GetProperty("hasSecret").GetBoolean().Should().BeFalse();
+        created.GetProperty("hasCertificate").GetBoolean().Should().BeFalse();
+        (await Problem(await admin.PostAsync($"/api/v1/migrations/m365/connections/{id}/check", null), HttpStatusCode.BadRequest)).Should().Contain("chứng chỉ");
+        (await admin.GetAsync($"/api/v1/migrations/m365/connections/{id}/certificate.cer")).StatusCode.Should().Be(HttpStatusCode.NotFound);
+        (await Problem(await admin.PostAsync($"/api/v1/migrations/m365/connections/{id}/certificate?months=36", null), HttpStatusCode.BadRequest)).Should().Contain("tháng");
+
+        var withCert = await Ok(await admin.PostAsync($"/api/v1/migrations/m365/connections/{id}/certificate?months=3", null));
+        withCert.GetProperty("hasCertificate").GetBoolean().Should().BeTrue();
+        var thumbprint = withCert.GetProperty("certificateThumbprint").GetString();
+        withCert.GetProperty("certificateExpiresAt").GetDateTime().Should().BeCloseTo(DateTime.UtcNow.AddMonths(3), TimeSpan.FromDays(1));
+        withCert.ToString().Should().NotContain("protectedCertificate");
+
+        // The .cer is the public part only: what the administrator uploads in Entra → Certificates & secrets.
+        var download = await admin.GetAsync($"/api/v1/migrations/m365/connections/{id}/certificate.cer");
+        download.StatusCode.Should().Be(HttpStatusCode.OK);
+        download.Content.Headers.ContentType!.MediaType.Should().Be("application/pkix-cert");
+        using var cer = X509CertificateLoader.LoadCertificate(await download.Content.ReadAsByteArrayAsync());
+        cer.HasPrivateKey.Should().BeFalse();
+        cer.Thumbprint.Should().Be(thumbprint);
+        cer.GetNameInfo(X509NameType.SimpleName, false).Should().Be("BlueDrive migration - Contoso, cert");
+
+        // Not on the application yet: Entra refuses the assertion.
+        var refused = (await Ok(await admin.PostAsync($"/api/v1/migrations/m365/connections/{id}/check", null))).GetProperty("check");
+        refused.GetProperty("signedIn").GetBoolean().Should().BeFalse();
+        refused.GetProperty("signInError").GetString().Should().StartWith("AADSTS700027");
+
+        t.Certificates.Add(cer);
+        var check = (await Ok(await admin.PostAsync($"/api/v1/migrations/m365/connections/{id}/check", null))).GetProperty("check");
+        check.GetProperty("signedIn").GetBoolean().Should().BeTrue();
+        check.GetProperty("canReadUsers").GetBoolean().Should().BeTrue();
+
+        // A new certificate replaces the old one: until it is uploaded too, sign-in fails.
+        var renewed = await Ok(await admin.PostAsync($"/api/v1/migrations/m365/connections/{id}/certificate", null));
+        renewed.GetProperty("certificateThumbprint").GetString().Should().NotBe(thumbprint);
+        renewed.GetProperty("check").ValueKind.Should().Be(JsonValueKind.Null, "a new credential needs a new check");
+        (await Ok(await admin.PostAsync($"/api/v1/migrations/m365/connections/{id}/check", null))).GetProperty("check").GetProperty("signedIn").GetBoolean().Should().BeFalse();
+
+        // Forgetting the credentials removes the certificate as well; the connection stays.
+        var forgotten = await Ok(await admin.DeleteAsync($"/api/v1/migrations/m365/connections/{id}/secret"));
+        forgotten.GetProperty("hasCertificate").GetBoolean().Should().BeFalse();
+        forgotten.GetProperty("certificateThumbprint").ValueKind.Should().Be(JsonValueKind.Null);
+        await using (var scope = factory.Services.CreateAsyncScope())
+            (await scope.ServiceProvider.GetRequiredService<AppDbContext>().M365Connections.AsNoTracking().SingleAsync(c => c.Id == id)).ProtectedCertificate.Should().BeNull();
+
+        var member = factory.BearerClient(FakeBlueId.Person.Member(["drive.standard", "site.standard"]));
+        (await member.PostAsync($"/api/v1/migrations/m365/connections/{id}/certificate", null)).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        (await member.GetAsync($"/api/v1/migrations/m365/connections/{id}/certificate.cer")).StatusCode.Should().Be(HttpStatusCode.Forbidden);
     }
 
     [Fact]

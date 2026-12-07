@@ -2683,6 +2683,14 @@ namespace BlueDrive.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
+                    b.Property<DateTime?>("CertificateExpiresAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("certificate_expires_at");
+
+                    b.Property<string>("CertificateThumbprint")
+                        .HasColumnType("text")
+                        .HasColumnName("certificate_thumbprint");
+
                     b.Property<string>("CheckJson")
                         .HasColumnType("jsonb")
                         .HasColumnName("check_json");
@@ -2713,6 +2721,10 @@ namespace BlueDrive.Infrastructure.Persistence.Migrations
                         .IsRequired()
                         .HasColumnType("text")
                         .HasColumnName("name");
+
+                    b.Property<string>("ProtectedCertificate")
+                        .HasColumnType("text")
+                        .HasColumnName("protected_certificate");
 
                     b.Property<string>("ProtectedSecret")
                         .HasColumnType("text")

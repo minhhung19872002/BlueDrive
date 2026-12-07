@@ -31,6 +31,15 @@ test('BlueSite admin center: Microsoft 365 migration tab', async ({ page }) => {
   await expect(row.getByText(/đã có secret|secret stored/i)).toBeVisible()
   await expect(page.getByText(`secret-${marker}`)).toHaveCount(0)
 
+  // A certificate instead: BlueDrive keeps the private key, the browser gets only the public .cer to upload to Entra.
+  await row.getByRole('button', { name: /^(tạo chứng chỉ|create a certificate)$/i }).click()
+  const certificate = page.waitForEvent('download')
+  await confirm()
+  const cer = await certificate
+  expect(cer.suggestedFilename()).toMatch(/\.cer$/)
+  await expect(row.getByText(/chứng chỉ đến|certificate until/i)).toBeVisible()
+  await expect(row.getByRole('button', { name: /^(tải \.cer|download \.cer)$/i })).toBeVisible()
+
   // A migration of one OneDrive.
   await page.getByRole('button', { name: /tạo lượt chuyển|new migration/i }).click()
   const migration = page.getByRole('dialog')
@@ -49,10 +58,10 @@ test('BlueSite admin center: Microsoft 365 migration tab', async ({ page }) => {
   await expect(report.getByText(/không có gì cần xem lại|nothing to look at/i)).toBeVisible()
   await report.getByRole('button', { name: /close|đóng/i }).first().click()
 
-  // Forget the secret: the report stays, so the connection stays too.
-  await row.getByRole('button', { name: /xoá secret|forget the secret/i }).click()
+  // Forget the credentials: the report stays, so the connection stays too.
+  await row.getByRole('button', { name: /xoá thông tin đăng nhập|forget the credentials/i }).click()
   await confirm()
-  await expect(row.getByText(/chưa có secret|no secret/i)).toBeVisible()
+  await expect(row.getByText(/chưa có thông tin đăng nhập|no credential/i)).toBeVisible()
   await row.getByRole('button', { name: /^(xoá|delete)$/i }).click()
   await confirm()
   await expect(page.getByText(/kết nối đã dùng cho lượt chuyển/i)).toBeVisible()

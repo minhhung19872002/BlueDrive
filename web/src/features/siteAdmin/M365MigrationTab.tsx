@@ -5,7 +5,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import dayjs, { type Dayjs } from 'dayjs'
 import {
-  checkM365Connection, createM365Connection, createM365Migration, deleteM365Connection, dryRunM365Migration, exportM365Report, getM365Report,
+  checkM365Connection, createM365Certificate, createM365Connection, downloadM365Certificate, createM365Migration, deleteM365Connection, dryRunM365Migration, exportM365Report, getM365Report,
   listM365Connections, listM365Migrations, removeM365Secret, runM365Migration, scanM365Migration, updateM365Connection,
   type M365Connection, type M365Migration, type M365RunResult, type M365Status,
 } from '@/api/m365'
@@ -54,6 +54,10 @@ function Connections() {
   const check = useApiMutation((id: string) => checkM365Connection(id), { onSuccess: refresh })
   const forget = useApiMutation((id: string) => removeM365Secret(id), { successMessage: t('siteAdmin.m365.secretRemoved'), onSuccess: refresh })
   const remove = useApiMutation((id: string) => deleteM365Connection(id), { successMessage: t('siteAdmin.deleted'), onSuccess: refresh })
+  const makeCertificate = useApiMutation((id: string) => createM365Certificate(id, 6), {
+    successMessage: t('siteAdmin.m365.certificateCreated'),
+    onSuccess: (c) => { refresh(); void downloadM365Certificate(c.id) },
+  })
   const open = (c: M365Connection | 'new') => {
     setEditing(c)
     form.setFieldsValue(c === 'new'
@@ -73,12 +77,21 @@ function Connections() {
           { title: t('siteAdmin.m365.name'), dataIndex: 'name' },
           { title: t('siteAdmin.m365.directoryId'), dataIndex: 'directoryId', render: (v: string) => <Typography.Text code>{v}</Typography.Text> },
           {
-            title: t('siteAdmin.m365.secret'),
-            render: (_, c) => c.hasSecret
-              ? <Tag color={c.secretExpiresAt && dayjs(c.secretExpiresAt).isBefore(dayjs().add(14, 'day')) ? 'orange' : 'green'}>
-                  {c.secretExpiresAt ? t('siteAdmin.m365.secretUntil', { date: dayjs(c.secretExpiresAt).format('L') }) : t('siteAdmin.m365.secretSet')}
-                </Tag>
-              : <Tag>{t('siteAdmin.m365.noSecret')}</Tag>,
+            title: t('siteAdmin.m365.credential'),
+            render: (_, c) => c.hasCertificate
+              ? (
+                  <Space size={4} wrap>
+                    <Tag color={c.certificateExpiresAt && dayjs(c.certificateExpiresAt).isBefore(dayjs().add(14, 'day')) ? 'orange' : 'green'}>
+                      {t('siteAdmin.m365.certificateUntil', { date: dayjs(c.certificateExpiresAt).format('L') })}
+                    </Tag>
+                    <Typography.Text type="secondary" copyable={{ text: c.certificateThumbprint ?? '' }}>{c.certificateThumbprint?.slice(0, 8)}…</Typography.Text>
+                  </Space>
+                )
+              : c.hasSecret
+                ? <Tag color={c.secretExpiresAt && dayjs(c.secretExpiresAt).isBefore(dayjs().add(14, 'day')) ? 'orange' : 'green'}>
+                    {c.secretExpiresAt ? t('siteAdmin.m365.secretUntil', { date: dayjs(c.secretExpiresAt).format('L') }) : t('siteAdmin.m365.secretSet')}
+                  </Tag>
+                : <Tag>{t('siteAdmin.m365.noSecret')}</Tag>,
           },
           {
             title: t('siteAdmin.m365.check'),
@@ -95,9 +108,15 @@ function Connections() {
             title: '',
             render: (_, c) => (
               <Space size={0} wrap>
-                <Button type="link" loading={check.isPending && check.variables === c.id} disabled={!c.hasSecret} onClick={() => check.mutate(c.id)}>{t('siteAdmin.m365.checkNow')}</Button>
+                <Button type="link" loading={check.isPending && check.variables === c.id} disabled={!c.hasSecret && !c.hasCertificate} onClick={() => check.mutate(c.id)}>{t('siteAdmin.m365.checkNow')}</Button>
                 <Button type="link" onClick={() => open(c)}>{t('siteAdmin.m365.edit')}</Button>
-                {c.hasSecret && (
+                {c.hasCertificate && <Button type="link" onClick={() => void downloadM365Certificate(c.id)}>{t('siteAdmin.m365.downloadCertificate')}</Button>}
+                <Popconfirm title={t(c.hasCertificate ? 'siteAdmin.m365.renewCertificateConfirm' : 'siteAdmin.m365.createCertificateConfirm')} onConfirm={() => makeCertificate.mutate(c.id)}>
+                  <Button type="link" loading={makeCertificate.isPending && makeCertificate.variables === c.id}>
+                    {t(c.hasCertificate ? 'siteAdmin.m365.renewCertificate' : 'siteAdmin.m365.createCertificate')}
+                  </Button>
+                </Popconfirm>
+                {(c.hasSecret || c.hasCertificate) && (
                   <Popconfirm title={t('siteAdmin.m365.removeSecretConfirm')} onConfirm={() => forget.mutate(c.id)}>
                     <Button type="link">{t('siteAdmin.m365.removeSecret')}</Button>
                   </Popconfirm>
@@ -124,8 +143,7 @@ function Connections() {
           <Form.Item name="name" label={t('siteAdmin.m365.name')} rules={[{ required: true, max: 200 }]}><Input /></Form.Item>
           <Form.Item name="directoryId" label={t('siteAdmin.m365.directoryId')} rules={[{ required: true }]}><Input placeholder="00000000-0000-0000-0000-000000000000" /></Form.Item>
           <Form.Item name="clientId" label={t('siteAdmin.m365.clientId')} rules={[{ required: true }]}><Input placeholder="00000000-0000-0000-0000-000000000000" /></Form.Item>
-          <Form.Item name="secret" label={t('siteAdmin.m365.secret')} extra={editing !== 'new' ? t('siteAdmin.m365.secretKeep') : t('siteAdmin.m365.secretStored')}
-            rules={editing === 'new' ? [{ required: true }] : []}>
+          <Form.Item name="secret" label={t('siteAdmin.m365.secretOptional')} extra={editing !== 'new' ? t('siteAdmin.m365.secretKeep') : t('siteAdmin.m365.secretOrCertificate')}>
             <Input.Password autoComplete="new-password" />
           </Form.Item>
           <Form.Item name="secretExpiresAt" label={t('siteAdmin.m365.secretExpires')}><DatePicker format="L" /></Form.Item>
@@ -273,7 +291,7 @@ export default function M365MigrationTab() {
   const scan = useApiMutation((id: string) => scanM365Migration(id), { successMessage: t('siteAdmin.m365.queued'), onSuccess: refresh })
   const dry = useApiMutation((id: string) => dryRunM365Migration(id), { successMessage: t('siteAdmin.m365.queued'), onSuccess: refresh })
   const run = useApiMutation((id: string) => runM365Migration(id), { successMessage: t('siteAdmin.m365.queued'), onSuccess: refresh })
-  const usable = (connections.data ?? []).filter((c) => c.hasSecret)
+  const usable = (connections.data ?? []).filter((c) => c.hasSecret || c.hasCertificate)
   return (
     <Space orientation="vertical" size="middle" style={{ width: '100%' }}>
       <Alert type="info" showIcon title={t('siteAdmin.m365.intro')} description={t('siteAdmin.m365.notMoved')} />

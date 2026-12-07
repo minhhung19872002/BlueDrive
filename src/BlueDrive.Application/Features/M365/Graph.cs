@@ -1,3 +1,4 @@
+using System.Security.Cryptography.X509Certificates;
 using System.Text.Json;
 
 namespace BlueDrive.Application.Features.M365;
@@ -6,18 +7,20 @@ namespace BlueDrive.Application.Features.M365;
 /// One sign-in of the customer's Entra application to Microsoft Graph: its credentials, the access token while it lasts, and what the calls met
 /// (throttling). One per job run or check; never shared between tenants.
 /// </summary>
-public sealed class M365Session(string directoryId, string clientId, string secret)
+public sealed class M365Session(string directoryId, string clientId, string? secret, X509Certificate2? certificate = null)
 {
     public string DirectoryId { get; } = directoryId;
     public string ClientId { get; } = clientId;
-    internal string Secret { get; } = secret;
+    internal string? Secret { get; } = secret;
+    /// <summary>When set, the token request carries a client assertion signed with this certificate's private key instead of a secret.</summary>
+    public X509Certificate2? Certificate { get; } = certificate;
     public string? AccessToken { get; set; }
     public DateTimeOffset TokenExpiresAt { get; set; }
     private int _throttled;
     /// <summary>429/503 answers waited out.</summary>
     public int Throttled => _throttled;
     public void CountThrottle() => Interlocked.Increment(ref _throttled);
-    public string SecretForTokenRequest => Secret;
+    public string? SecretForTokenRequest => Secret;
 }
 
 /// <summary>A Graph error: HTTP status and Graph's <c>error.code</c> (e.g. <c>accessDenied</c>, <c>itemNotFound</c>, <c>resyncRequired</c>).</summary>

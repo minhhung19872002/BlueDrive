@@ -1185,3 +1185,16 @@ Mã ở `src/BlueDrive.Api/BlueAdmin/`, phép thử `BlueAdminContractTests`.
 - POST tạo site nhóm riêng tư, địa chỉ suy từ tên (thêm `-2`, `-3` khi trùng, kể cả site đã xoá), chủ sở hữu đúng như `owners` (người gọi
   không tự thành chủ). DELETE là xoá mềm, khôi phục ở trung tâm quản trị BlueSite. Ghi cần quản trị viên BlueDrive hoặc BlueSite, không
   nhận phiên hỗ trợ / thẻ ứng dụng. Phép thử `BlueAdminContractTests.Sites_are_listed_created_changed_and_deleted_P_DRIVE_12`.
+
+## Chuyển từ Microsoft 365: đăng nhập bằng chứng chỉ (07/12/2026)
+
+- Kết nối Microsoft 365 đăng nhập Graph bằng **chứng chỉ do BlueDrive tạo** (nên dùng) hoặc client secret. Chủ sản phẩm yêu cầu thử thật
+  không dùng secret (không bí mật nào hiện trên màn hình, đi qua chat hay transcript).
+- BlueDrive tự sinh cặp khoá thay vì để khách tải PFX lên: khoá riêng không bao giờ rời BlueDrive (PKCS#12 mã hoá bằng
+  `ISensitiveDataProtector` trong cột `protected_certificate`), khách chỉ tải `.cer` công khai lên Entra. Không đọc kho chứng chỉ của hệ điều
+  hành (API chạy trong Docker).
+- Thẻ: client assertion RS256 (`x5t#S256`, `aud` = endpoint token, `iss`/`sub` = client id, 10 phút) — `M365Credentials.ClientAssertion`, dùng
+  chung cho kiểm tra, quét và chuyển (`M365Credentials.Session`, ưu tiên chứng chỉ).
+- `FakeGraph` kiểm assertion như Entra (chữ ký bằng chứng chỉ đã tải lên, `aud`, `iss`/`sub`, hạn): phép thử
+  `A_connection_can_sign_in_with_a_certificate_BlueDrive_makes_and_only_its_public_part_leaves`. Script thử thật
+  `scripts/m365-test-site.ps1` dùng chứng chỉ trong `Cert:\CurrentUser\My` (`M365_TEST_CERT_THUMBPRINT`).

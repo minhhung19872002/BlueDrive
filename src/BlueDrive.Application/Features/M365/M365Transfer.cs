@@ -110,8 +110,7 @@ public sealed class RunM365TransferHandler(IAppDbContext db, IM365Graph graph, I
         try
         {
             var connection = await db.M365Connections.AsNoTracking().FirstAsync(c => c.Id == _m.ConnectionId, ct);
-            _session = new M365Session(connection.DirectoryId, connection.ClientId,
-                protector.Unprotect(connection.ProtectedSecret) ?? throw new AppException("Kết nối chưa có client secret (đã xoá hoặc chưa nhập)."));
+            _session = M365Credentials.Session(connection, protector);
             _run = new M365RunContext(_m, _session, _dry, _actor, _actorName);
             lists.Begin(_run);
 

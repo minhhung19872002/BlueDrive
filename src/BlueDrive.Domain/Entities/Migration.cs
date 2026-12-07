@@ -16,6 +16,13 @@ public class M365Connection : Entity
     public string? ProtectedSecret { get; set; }
     /// <summary>When the secret expires in Entra, as the administrator entered it (a reminder, not checked by Graph).</summary>
     public DateTime? SecretExpiresAt { get; set; }
+    /// <summary>
+    /// The certificate BlueDrive made for this connection (PKCS#12 with its private key, protected like the secret); the administrator puts its
+    /// public part (.cer) on the Entra application. Preferred to a secret: the private key never leaves BlueDrive. Null once removed.
+    /// </summary>
+    public string? ProtectedCertificate { get; set; }
+    public string? CertificateThumbprint { get; set; }
+    public DateTime? CertificateExpiresAt { get; set; }
     public Guid CreatedBy { get; set; }
     public DateTime CreatedAt { get; set; }
     public DateTime? CheckedAt { get; set; }

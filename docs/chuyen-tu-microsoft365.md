@@ -17,7 +17,7 @@
 ## 2. Ứng dụng Entra của khách và quyền
 
 Khách tự đăng ký một ứng dụng trong Entra ID của họ (hướng dẫn từng bước: mục 10) và nhập vào BlueDrive: Directory (tenant) ID, Application
-(client) ID, client secret.
+(client) ID, rồi chọn cách đăng nhập: **chứng chỉ** (nên dùng — BlueDrive tạo, khách chỉ tải tệp `.cer` lên ứng dụng) hoặc client secret.
 
 | Mục đích | Quyền ứng dụng | Ghi chú |
 |---|---|---|
@@ -30,7 +30,12 @@ Khách tự đăng ký một ứng dụng trong Entra ID của họ (hướng d�
 - Client secret mã hoá khi lưu bằng `ISensitiveDataProtector` (Data Protection, khoá trong CSDL). Không bao giờ trả lại cho trình duyệt (chỉ
   "đã có, hết hạn ngày …"). Có nút **Xoá thông tin kết nối**: xoá secret và thẻ đang đệm; lượt chuyển cũ vẫn xem báo cáo được.
 - Thẻ truy cập chỉ giữ trong bộ nhớ của tiến trình (hết hạn ~1 giờ, xin lại khi cần).
-- Client secret là đủ cho thẻ ứng dụng của Graph (chỉ SharePoint REST mới bắt chứng chỉ, mà BlueDrive không dùng).
+- Client secret là đủ cho thẻ ứng dụng của Graph (chỉ SharePoint REST mới bắt chứng chỉ, mà BlueDrive không dùng), nhưng **chứng chỉ được
+  khuyên dùng** (07/12/2026): nút **Tạo chứng chỉ** sinh RSA 2048 tự ký (1–24 tháng, mặc định 6), khoá riêng (PKCS#12) mã hoá như secret và
+  không rời BlueDrive; trình duyệt chỉ nhận phần công khai `.cer` để tải lên Entra → Certificates & secrets → Certificates. Lấy thẻ bằng
+  client assertion (JWT RS256, header `x5t#S256`, `aud` = endpoint token, 10 phút). Không ai phải gõ, dán hay chép bí mật. Có chứng chỉ thì
+  dùng chứng chỉ, không thì secret; "Xoá thông tin đăng nhập" xoá cả hai. Tạo chứng chỉ mới thay chứng chỉ cũ (tải `.cer` mới lên rồi xoá
+  cái cũ trong Entra).
 
 ## 3. Quy trình
 
@@ -194,8 +199,10 @@ quy trình của kiểu nội dung, mẫu tài liệu; lịch sử bình luận 
 1. entra.microsoft.com → **Identity → Applications → App registrations → New registration**. Tên: `BlueDrive migration (read)`;
    Supported account types: **Accounts in this organizational directory only**; không cần Redirect URI → **Register**.
 2. Ghi lại **Application (client) ID** và **Directory (tenant) ID** ở trang Overview.
-3. **Certificates & secrets → Client secrets → New client secret**: mô tả `BlueDrive`, hạn 3 tháng → **Add**; chép ngay **Value** (chỉ hiện một
-   lần).
+3. **Đăng nhập bằng chứng chỉ (nên dùng)**: ở BlueDrive thêm kết nối (chỉ tenant ID, client ID) → **Tạo chứng chỉ** → tệp `.cer` được tải
+   về; ở Entra **Certificates & secrets → Certificates → Upload certificate** → chọn tệp đó → **Add**. Không có bí mật nào cần chép.
+   Hoặc client secret: **Certificates & secrets → Client secrets → New client secret**: mô tả `BlueDrive`, hạn 3 tháng → **Add**; chép ngay
+   **Value** (chỉ hiện một lần).
 4. **API permissions → Add a permission → Microsoft Graph → Application permissions**: chọn `Sites.Selected` (và khi kiểm OneDrive:
    `Files.Read.All`, `User.Read.All`) → **Add permissions** → **Grant admin consent for …** (cần Global Administrator hoặc Privileged Role
    Administrator).

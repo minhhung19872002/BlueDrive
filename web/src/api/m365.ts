@@ -16,6 +16,9 @@ export interface M365Connection {
   directoryId: string
   clientId: string
   hasSecret: boolean
+  hasCertificate: boolean
+  certificateThumbprint: string | null
+  certificateExpiresAt: string | null
   secretExpiresAt?: string | null
   createdAt: string
   checkedAt?: string | null
@@ -114,6 +117,9 @@ const base = '/migrations/m365'
 export const listM365Connections = () => api.get<M365Connection[]>(`${base}/connections`).then((r) => r.data)
 export const createM365Connection = (input: M365ConnectionInput) => api.post<M365Connection>(`${base}/connections`, input).then((r) => r.data)
 export const updateM365Connection = (id: string, input: M365ConnectionInput) => api.put<M365Connection>(`${base}/connections/${id}`, input).then((r) => r.data)
+export const createM365Certificate = (id: string, months: number) =>
+  api.post<M365Connection>(`${base}/connections/${id}/certificate`, null, { params: { months } }).then((r) => r.data)
+export const downloadM365Certificate = (id: string) => downloadFile(`${base}/connections/${id}/certificate.cer`, {}, 'bluedrive-m365.cer')
 export const removeM365Secret = (id: string) => api.delete<M365Connection>(`${base}/connections/${id}/secret`).then((r) => r.data)
 export const deleteM365Connection = (id: string) => api.delete(`${base}/connections/${id}`)
 export const checkM365Connection = (id: string) => api.post<M365Connection>(`${base}/connections/${id}/check`).then((r) => r.data)

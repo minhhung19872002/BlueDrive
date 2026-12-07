@@ -44,16 +44,20 @@ public sealed class GraphClient(IHttpClientFactory http, IOptions<M365Options> o
     public async Task SignInAsync(M365Session session, CancellationToken ct)
     {
         if (session.AccessToken is not null && session.TokenExpiresAt > clock.GetUtcNow().AddMinutes(5)) return;
-        using var request = new HttpRequestMessage(HttpMethod.Post, $"{O.LoginBaseUrl.TrimEnd('/')}/{Uri.EscapeDataString(session.DirectoryId)}/oauth2/v2.0/token")
+        var tokenEndpoint = $"{O.LoginBaseUrl.TrimEnd('/')}/{Uri.EscapeDataString(session.DirectoryId)}/oauth2/v2.0/token";
+        var form = new Dictionary<string, string>
         {
-            Content = new FormUrlEncodedContent(new Dictionary<string, string>
-            {
-                ["client_id"] = session.ClientId,
-                ["client_secret"] = session.SecretForTokenRequest,
-                ["scope"] = "https://graph.microsoft.com/.default",
-                ["grant_type"] = "client_credentials",
-            }),
+            ["client_id"] = session.ClientId,
+            ["scope"] = "https://graph.microsoft.com/.default",
+            ["grant_type"] = "client_credentials",
         };
+        if (session.Certificate is { } certificate)
+        {
+            form["client_assertion_type"] = "urn:ietf:params:oauth:client-assertion-type:jwt-bearer";
+            form["client_assertion"] = M365Credentials.ClientAssertion(certificate, session.ClientId, tokenEndpoint, clock.GetUtcNow());
+        }
+        else form["client_secret"] = session.SecretForTokenRequest ?? throw new M365GraphException(0, "auth_failed", "Kết nối chưa có chứng chỉ hay client secret.");
+        using var request = new HttpRequestMessage(HttpMethod.Post, tokenEndpoint) { Content = new FormUrlEncodedContent(form) };
         HttpResponseMessage response;
         try
         {

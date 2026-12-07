@@ -27,6 +27,15 @@ public class M365MigrationController : ApiControllerBase
     public Task<M365ConnectionDto> UpdateConnection(Guid id, M365ConnectionBody b) =>
         Mediator.Send(new SaveM365ConnectionCommand(id, b.Name, b.DirectoryId, b.ClientId, b.Secret, b.SecretExpiresAt));
 
+    /// <summary>Makes a certificate for the connection (replacing one it had); its public part goes on the Entra application.</summary>
+    [HttpPost("connections/{id:guid}/certificate")]
+    public Task<M365ConnectionDto> CreateCertificate(Guid id, [FromQuery] int months = 6) => Mediator.Send(new CreateM365CertificateCommand(id, months));
+
+    /// <summary>The public part of the connection's certificate (.cer) to upload in Entra → Certificates &amp; secrets.</summary>
+    [HttpGet("connections/{id:guid}/certificate.cer")]
+    public async Task<IActionResult> Certificate(Guid id) =>
+        File(await Mediator.Send(new GetM365CertificateQuery(id)), "application/pkix-cert", $"bluedrive-m365-{id:N}.cer");
+
     [HttpDelete("connections/{id:guid}/secret")]
     public Task<M365ConnectionDto> RemoveSecret(Guid id) => Mediator.Send(new RemoveM365SecretCommand(id));
 

@@ -1,3 +1,4 @@
+using System.Security.Cryptography;
 using System.Text.Json;
 using BlueDrive.Application.Abstractions;
 using BlueDrive.Application.Common;
@@ -12,7 +13,7 @@ namespace BlueDrive.Application.Features.M365;
 // docs/chuyen-tu-microsoft365.md: connections (the customer's Entra application), migrations, scan (inventory).
 
 public sealed record M365ConnectionDto(Guid Id, string Name, string DirectoryId, string ClientId, bool HasSecret, DateTime? SecretExpiresAt, DateTime CreatedAt,
-    DateTime? CheckedAt, M365Check? Check);
+    DateTime? CheckedAt, M365Check? Check, bool HasCertificate = false, string? CertificateThumbprint = null, DateTime? CertificateExpiresAt = null);
 
 /// <summary>What the application could read at the last check.</summary>
 public sealed record M365Check(bool SignedIn, string? SignInError, bool CanReadUsers, bool CanListSites, string? Detail);
@@ -23,10 +24,16 @@ public sealed record ListM365ConnectionsQuery : IRequest<IReadOnlyList<M365Conne
 public sealed record SaveM365ConnectionCommand(Guid? Id, string Name, string DirectoryId, string ClientId, string? Secret, DateTime? SecretExpiresAt)
     : IRequest<M365ConnectionDto>;
 
-/// <summary>Forgets the client secret (after the migration, spec 2): the connection and the reports stay.</summary>
+/// <summary>Forgets the client secret and the certificate (after the migration, spec 2): the connection and the reports stay.</summary>
 public sealed record RemoveM365SecretCommand(Guid Id) : IRequest<M365ConnectionDto>;
 
 public sealed record DeleteM365ConnectionCommand(Guid Id) : IRequest<Unit>;
+
+/// <summary>Makes a new certificate for the connection (replacing one it had); the administrator uploads its public part to the Entra application.</summary>
+public sealed record CreateM365CertificateCommand(Guid Id, int Months = 6) : IRequest<M365ConnectionDto>;
+
+/// <summary>The public part (.cer, DER) of the connection's certificate.</summary>
+public sealed record GetM365CertificateQuery(Guid Id) : IRequest<byte[]>;
 
 public sealed record CheckM365ConnectionCommand(Guid Id) : IRequest<M365ConnectionDto>;
 
@@ -64,7 +71,8 @@ public sealed class M365Handlers(IAppDbContext db, ICurrentUser me, IPermissionS
     IM365Queue queue, IAuditLogger audit, TimeProvider clock)
     : IRequestHandler<ListM365ConnectionsQuery, IReadOnlyList<M365ConnectionDto>>, IRequestHandler<SaveM365ConnectionCommand, M365ConnectionDto>,
       IRequestHandler<RemoveM365SecretCommand, M365ConnectionDto>, IRequestHandler<DeleteM365ConnectionCommand, Unit>,
-      IRequestHandler<CheckM365ConnectionCommand, M365ConnectionDto>, IRequestHandler<ResolveM365SiteQuery, M365SiteRef>,
+      IRequestHandler<CheckM365ConnectionCommand, M365ConnectionDto>,
+      IRequestHandler<CreateM365CertificateCommand, M365ConnectionDto>, IRequestHandler<GetM365CertificateQuery, byte[]>, IRequestHandler<ResolveM365SiteQuery, M365SiteRef>,
       IRequestHandler<ListM365MigrationsQuery, IReadOnlyList<M365MigrationDto>>, IRequestHandler<GetM365MigrationQuery, M365MigrationDto>,
       IRequestHandler<CreateM365MigrationCommand, M365MigrationDto>, IRequestHandler<StartM365ScanCommand, M365MigrationDto>
 {
@@ -78,14 +86,14 @@ public sealed class M365Handlers(IAppDbContext db, ICurrentUser me, IPermissionS
     }
 
     private static M365ConnectionDto ToDto(M365Connection c) => new(c.Id, c.Name, c.DirectoryId, c.ClientId, c.ProtectedSecret is not null, c.SecretExpiresAt,
-        c.CreatedAt, c.CheckedAt, c.CheckJson is null ? null : JsonSerializer.Deserialize<M365Check>(c.CheckJson, Json));
+        c.CreatedAt, c.CheckedAt, c.CheckJson is null ? null : JsonSerializer.Deserialize<M365Check>(c.CheckJson, Json),
+        c.ProtectedCertificate is not null, c.CertificateThumbprint, c.CertificateExpiresAt);
 
     private async Task<M365Connection> ConnectionAsync(Guid id, CancellationToken ct) =>
         await db.M365Connections.FirstOrDefaultAsync(c => c.Id == id, ct) ?? throw new NotFoundException("Không tìm thấy kết nối Microsoft 365.");
 
-    /// <summary>A Graph session for the connection; fails when the secret was removed.</summary>
-    public M365Session Session(M365Connection c) =>
-        new(c.DirectoryId, c.ClientId, protector.Unprotect(c.ProtectedSecret) ?? throw new AppException("Kết nối chưa có client secret (đã xoá hoặc chưa nhập)."));
+    /// <summary>A Graph session for the connection (its certificate, else its secret); fails when it has neither.</summary>
+    public M365Session Session(M365Connection c) => M365Credentials.Session(c, protector);
 
     public async Task<IReadOnlyList<M365ConnectionDto>> Handle(ListM365ConnectionsQuery q, CancellationToken ct)
     {
@@ -110,7 +118,6 @@ public sealed class M365Handlers(IAppDbContext db, ICurrentUser me, IPermissionS
         }
         else
         {
-            if (secret is null) throw new AppException("Nhập client secret của ứng dụng.");
             c = new M365Connection { CreatedBy = uid, CreatedAt = now };
             db.M365Connections.Add(c);
         }
@@ -127,11 +134,38 @@ public sealed class M365Handlers(IAppDbContext db, ICurrentUser me, IPermissionS
         return ToDto(c);
     }
 
+    public async Task<M365ConnectionDto> Handle(CreateM365CertificateCommand cmd, CancellationToken ct)
+    {
+        await RequireAsync(ct);
+        var c = await ConnectionAsync(cmd.Id, ct);
+        var (pkcs12, thumbprint, expiresAt) = M365Credentials.Create(c.Name, cmd.Months, clock.GetUtcNow());
+        c.ProtectedCertificate = protector.Protect(Convert.ToBase64String(pkcs12));
+        CryptographicOperations.ZeroMemory(pkcs12);
+        c.CertificateThumbprint = thumbprint;
+        c.CertificateExpiresAt = expiresAt;
+        c.CheckedAt = null;
+        c.CheckJson = null;
+        await db.SaveChangesAsync(ct);
+        await audit.LogAsync(new AuditEntry(AuditAction.ConfigChange, ResourceId: c.Id, ResourceName: $"Kết nối Microsoft 365 \"{c.Name}\"",
+            Detail: new { entity = "m365_connection", certificateCreated = thumbprint, expiresAt }), ct);
+        return ToDto(c);
+    }
+
+    public async Task<byte[]> Handle(GetM365CertificateQuery q, CancellationToken ct)
+    {
+        await RequireAsync(ct);
+        var c = await ConnectionAsync(q.Id, ct);
+        return M365Credentials.PublicPart(c.ProtectedCertificate ?? throw new NotFoundException("Kết nối chưa có chứng chỉ."), protector);
+    }
+
     public async Task<M365ConnectionDto> Handle(RemoveM365SecretCommand cmd, CancellationToken ct)
     {
         await RequireAsync(ct);
         var c = await ConnectionAsync(cmd.Id, ct);
         c.ProtectedSecret = null;
+        c.ProtectedCertificate = null;
+        c.CertificateThumbprint = null;
+        c.CertificateExpiresAt = null;
         await db.SaveChangesAsync(ct);
         await audit.LogAsync(new AuditEntry(AuditAction.ConfigChange, ResourceId: c.Id, ResourceName: $"Kết nối Microsoft 365 \"{c.Name}\"",
             Detail: new { entity = "m365_connection", secretRemoved = true }), ct);

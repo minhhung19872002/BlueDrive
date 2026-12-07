@@ -47,8 +47,7 @@ public sealed class RunM365ScanHandler(IAppDbContext db, IM365Graph graph, ISens
         var scope = JsonSerializer.Deserialize<M365Scope>(m.ScopeJson, M365Handlers.Json) ?? new M365Scope([], []);
         try
         {
-            var secret = protector.Unprotect(connection.ProtectedSecret) ?? throw new AppException("Kết nối chưa có client secret (đã xoá hoặc chưa nhập).");
-            var session = new M365Session(connection.DirectoryId, connection.ClientId, secret);
+            var session = M365Credentials.Session(connection, protector);
             var total = Math.Max(1, scope.Sites.Count + scope.OneDrives.Count + 1);
             var done = 0;
             async Task StepAsync()
