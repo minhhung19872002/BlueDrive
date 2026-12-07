@@ -1296,6 +1296,9 @@ Mã ở `src/BlueDrive.Api/BlueAdmin/`, phép thử `BlueAdminContractTests`.
 - Tên site theo ngôn ngữ (S-208): `SiteLanguages.Titles` (ngôn ngữ → tên) nằm trong jsonb `sites.languages` sẵn có (không migration), chỉ cho
   ngôn ngữ dịch của site, ≤ 255 ký tự, bỏ ký tự điều khiển. Tên gốc vẫn là tên của Space (danh bạ, tìm kiếm, quản trị dùng tên gốc); bản dịch
   chỉ đổi phần hiển thị trong site (đầu trang, chân trang) theo ngôn ngữ giao diện — như tên site đa ngôn ngữ của SharePoint.
+- "Xem nhiều nhất" của khối Nội dung nổi bật (S-319): đếm lượt xem gốc 30 ngày (`page_views`/`file_views`, chỉ mục `(id, viewed_at)`) bằng truy vấn
+  con trong cùng câu SQL đã cắt quyền — không dùng bảng số liệu ngày (tính lại mỗi đêm, theo site chứ không theo mục). Mục danh sách không có
+  lượt xem nên xếp sau. "Xu hướng" (tăng nhanh) chưa làm.
 - Bí mật nằm trong đường dẫn (link chia sẻ `/s/{token}`, form công khai `/forms/{token}`, vé tải `/api/v1/content/{ticket}`,
   `public/s`, `list-forms`, `office/public-config`): log yêu cầu của API (`LogRedaction`, Serilog `GetMessageTemplateProperties`) và access
   log nginx (`map $request_uri $bd_log_uri`) ghi `/s/***` — hai danh sách tiền tố phải giữ khớp nhau (phép thử `LogRedactionTests`). Còn

@@ -33,6 +33,8 @@ export interface HighlightedItem {
   authorName?: string | null
   thumbnailFileId?: string | null
   extension?: string | null
+  /** Sorted by "most viewed": views of the last 30 days. */
+  views?: number | null
 }
 
 export interface EventItem {

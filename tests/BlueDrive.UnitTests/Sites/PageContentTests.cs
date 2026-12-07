@@ -141,6 +141,10 @@ public class PageContentTests
             ["source"] = "site", ["layout"] = "list", ["count"] = 4, ["pinnedIds"] = new JsonArray(Enumerable.Range(0, n).Select(_ => (JsonNode?)Guid.NewGuid().ToString()).ToArray()),
         }));
         PageContent.Validate(Pinned(10), S, Ctx);
+        PageContent.Validate(Page(PageContent.WebPart("highlightedContent", new JsonObject
+        {
+            ["scope"] = "site", ["kinds"] = new JsonArray("page", "file"), ["layout"] = "cards", ["count"] = 6, ["sort"] = "views",
+        })), S, Ctx);
         PageContent.Validate(Page(PageContent.WebPart("news", new JsonObject
         {
             ["source"] = "all", ["layout"] = "list", ["count"] = 4, ["search"] = "dân số", ["withinDays"] = 30, ["propertyKey"] = "chu_de", ["propertyValue"] = "Sức khỏe",

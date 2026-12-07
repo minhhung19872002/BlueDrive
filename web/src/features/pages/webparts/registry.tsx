@@ -215,7 +215,7 @@ export const webParts: Record<string, WebPartDefinition> = {
       { key: 'scope', label: 'pages.pane.scope', kind: 'select', options: ['site', 'all'] },
       { key: 'kinds', label: 'pages.pane.kinds', kind: 'select', options: ['page', 'news', 'file', 'video', 'listItem'], multiple: true },
       { key: 'layout', label: 'pages.pane.layout', kind: 'select', options: ['cards', 'list', 'carousel'] },
-      { key: 'sort', label: 'pages.pane.sort', kind: 'select', options: ['modified', 'created', 'title'] },
+      { key: 'sort', label: 'pages.pane.sort', kind: 'select', options: ['modified', 'created', 'title', 'views'] },
       { key: 'withinDays', label: 'pages.pane.withinDays', kind: 'number', min: 1, max: 3650 },
       { key: 'search', label: 'pages.pane.search', kind: 'text', max: 200 },
       { key: 'count', label: 'pages.pane.itemCount', kind: 'number', min: 1, max: 50 },

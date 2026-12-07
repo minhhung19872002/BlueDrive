@@ -75,6 +75,34 @@ public class NewsTests(ApiFactory factory)
     }
 
     [Fact]
+    public async Task Highlighted_content_sorts_by_views_of_the_last_30_days()
+    {
+        await SiteTests.EnableSitesAsync(factory);
+        var (owner, ownerId, _) = await factory.CreateUserClientAsync("bien_tap");
+        var site = await SiteTests.CreateSiteAsync(owner, "Xem nhiều");
+        var siteId = site.GetProperty("id").GetGuid();
+        var quiet = await PublishNewsAsync(owner, siteId, "Ít người xem");
+        var popular = await PublishNewsAsync(owner, siteId, "Nhiều người xem");
+        var once = await PublishNewsAsync(owner, siteId, "Xem một lần");
+        var file = (await StorageTests.UploadAsync(owner, site.GetProperty("spaceId").GetGuid(), null, "bao-cao.txt", "x"u8.ToArray())).GetProperty("fileId").GetGuid();
+        await using (var scope = factory.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            var now = DateTime.UtcNow;
+            void Page(Guid id, int n, int daysAgo) { for (var i = 0; i < n; i++) db.PageViews.Add(new() { PageId = id, SiteId = siteId, UserId = ownerId, ViewedAt = now.AddDays(-daysAgo) }); }
+            Page(popular, 5, 1);
+            Page(once, 1, 2);
+            Page(quiet, 9, 45); // older than 30 days: not counted
+            for (var i = 0; i < 3; i++) db.FileViews.Add(new() { FileId = file, SiteId = siteId, UserId = ownerId, ViewedAt = now.AddDays(-3) });
+            await db.SaveChangesAsync();
+        }
+
+        var items = await (await owner.PostAsJsonAsync("/api/v1/highlighted-content", new { scope = "site", siteId, kinds = new[] { "news", "file" }, sort = "views", take = 10 })).ReadJsonAsync();
+        items.EnumerateArray().Select(i => (i.GetProperty("title").GetString(), i.GetProperty("views").GetInt32())).Should()
+            .Equal(("Nhiều người xem", 5), ("bao-cao.txt", 3), ("Xem một lần", 1), ("Ít người xem", 0));
+    }
+
+    [Fact]
     public async Task Pinned_news_lead_in_their_order_from_any_site_and_stay_trimmed()
     {
         await SiteTests.EnableSitesAsync(factory);

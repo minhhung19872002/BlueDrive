@@ -133,7 +133,8 @@ export function HighlightedContentView({ props }: { props: Props }) {
         <div className="bs-news-tiles">
           {items.map((i) => (
             <Card key={i.id} size="small" cover={<Thumb fileId={i.thumbnailFileId} height={120} />}>
-              <Card.Meta title={link(i, i.title)} description={<Space size={6} wrap><Tag>{t(`news.kinds.${i.kind}`)}</Tag><Typography.Text type="secondary">{dayjs(i.modifiedAt).format('L')}</Typography.Text></Space>} />
+              <Card.Meta title={link(i, i.title)} description={<Space size={6} wrap><Tag>{t(`news.kinds.${i.kind}`)}</Tag><Typography.Text type="secondary">{dayjs(i.modifiedAt).format('L')}</Typography.Text>
+                {i.views != null && <Typography.Text type="secondary">{t('pages.views', { count: i.views })}</Typography.Text>}</Space>} />
             </Card>
           ))}
         </div>
