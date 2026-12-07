@@ -1694,7 +1694,11 @@
     "selectCount": "Select ({{count}})",
     "cancel": "Cancel",
     "originRefused": "This page can only be opened from an allowed Blue application.",
-    "noOpener": "Open this page from the application that asks for a file."
+    "noOpener": "Open this page from the application that asks for a file.",
+    "signInTitle": "Sign in to BlueDrive",
+    "signInHint": "Sign in to choose your files; this window stays open.",
+    "signIn": "Sign in",
+    "signedIn": "Signed in. You can close this window."
   },
   "blueOffice": {
     "open": "Open in BlueOffice",

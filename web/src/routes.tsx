@@ -12,6 +12,8 @@ const PrintStorageStatsPage = lazy(() => import('@/pages/print/PrintStorageStats
 const PrintAlertsPage = lazy(() => import('@/pages/print/PrintAlertsPage'))
 const NotFoundPage = lazy(() => import('@/pages/NotFoundPage'))
 const PickerPage = lazy(() => import('@/pages/picker/PickerPage'))
+const PickerSession = lazy(() => import('@/pages/picker/PickerSession'))
+const SignedInPage = lazy(() => import('@/pages/auth/SignedInPage'))
 const BlueOfficePage = lazy(() => import('@/pages/drive/BlueOfficePage'))
 const PublicSharePage = lazy(() => import('@/pages/public/PublicSharePage'))
 const OoDesktopEntryPage = lazy(() => import('@/pages/office/OoDesktopPages').then((m) => ({ default: m.OoDesktopEntryPage })))
@@ -127,7 +129,9 @@ export default function AppRoutes() {
         {/* BlueDrive Desktop sign-in: on to BlueID through the server (step B4). */}
         <Route path="/connect/authorize" element={<DesktopToBlueId />} />
         {/* The file picker other Blue products open in a popup (BlueMail D2). */}
-        <Route path="/picker" element={<RequireAuth><PickerPage /></RequireAuth>} />
+        {/* Signs in through a window of its own (BlueID's COOP would cut the popup from its opener); /auth/done ends that sign-in. */}
+        <Route path="/picker" element={<PickerSession><PickerPage /></PickerSession>} />
+        <Route path="/auth/done" element={<SignedInPage />} />
         {/* BlueOffice (WOPI): the editor in a full-page iframe. */}
         <Route path="/files/:id/office" element={<RequireAuth><BlueOfficePage /></RequireAuth>} />
         <Route

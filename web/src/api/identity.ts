@@ -30,9 +30,35 @@ export function claimsFromChallenge(header: string | null | undefined): string |
 }
 
 let leaving = false
+let signInHere: ((claims?: string) => void) | null = null
+
+/**
+ * A page that must not leave its origin (the file picker: BlueID's Cross-Origin-Opener-Policy would cut it from its opener) handles
+ * sign-in itself — in a window of its own. Returns the function that removes the handler.
+ */
+export function handleSignInHere(handler: (claims?: string) => void): () => void {
+  signInHere = handler
+  return () => {
+    if (signInHere === handler) signInHere = null
+  }
+}
+
+/** Channel on which the sign-in window tells the pages of this origin that the session exists (works across opener-less windows). */
+export const SIGNED_IN_CHANNEL = 'bluedrive.auth'
+
+/** The URL of a sign-in that ends on `/auth/done` (which announces itself on SIGNED_IN_CHANNEL and closes). */
+export const popupSignInUrl = (claims?: string) => {
+  const query = new URLSearchParams({ returnUrl: '/auth/done' })
+  if (claims) query.set('claims', claims)
+  return `/api/v1/auth/signin?${query.toString()}`
+}
 
 /** To BlueID (through the BFF), back to the current page afterwards. */
 export function bffSignIn(claims?: string): void {
+  if (signInHere) {
+    signInHere(claims)
+    return
+  }
   if (leaving) return
   leaving = true
   const returnUrl = `${window.location.pathname}${window.location.search}`

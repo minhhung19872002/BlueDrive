@@ -19,6 +19,10 @@ public static class SerilogSetup
             .Enrich.WithProperty("App", app)
             .WriteTo.Console(outputTemplate: "[{Timestamp:HH:mm:ss} {Level:u3}] {SourceContext}: {Message:lj}{NewLine}{Exception}")
             .WriteTo.File(Path.Combine(logDir, $"{app}-.log"), rollingInterval: RollingInterval.Day, retainedFileCountLimit: 30);
+        // Operations may raise a namespace while chasing a problem, without a rebuild: Logging:Override:<namespace> = Debug|Information|…
+        // (environment: Logging__Override__System.Net.Http.HttpClient=Information).
+        foreach (var level in config.GetSection("Logging:Override").GetChildren())
+            if (Enum.TryParse<LogEventLevel>(level.Value, ignoreCase: true, out var parsed)) cfg.MinimumLevel.Override(level.Key, parsed);
 
         var cs = config.GetConnectionString("Default");
         if (!string.IsNullOrEmpty(cs) && config.GetValue("Logging:Database", true))

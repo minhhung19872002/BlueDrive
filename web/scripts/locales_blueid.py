@@ -34,6 +34,10 @@ PICKER = {
     "cancel": ("Cancel", "Huỷ"),
     "originRefused": ("This page can only be opened from an allowed Blue application.", "Trang này chỉ mở được từ một ứng dụng Blue được phép."),
     "noOpener": ("Open this page from the application that asks for a file.", "Hãy mở trang này từ ứng dụng cần chọn tệp."),
+    "signInTitle": ("Sign in to BlueDrive", "Đăng nhập BlueDrive"),
+    "signInHint": ("Sign in to choose your files; this window stays open.", "Đăng nhập để chọn tệp của bạn; cửa sổ này vẫn giữ nguyên."),
+    "signIn": ("Sign in", "Đăng nhập"),
+    "signedIn": ("Signed in. You can close this window.", "Đã đăng nhập. Bạn có thể đóng cửa sổ này."),
 }
 
 # Strings of BlueOffice opened through WOPI (BlueOffice docs/wopi-bluedrive.md) — (English, Vietnamese). Used by sites-locales.py.

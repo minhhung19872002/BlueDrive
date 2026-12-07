@@ -1694,7 +1694,11 @@
     "selectCount": "Chọn ({{count}})",
     "cancel": "Huỷ",
     "originRefused": "Trang này chỉ mở được từ một ứng dụng Blue được phép.",
-    "noOpener": "Hãy mở trang này từ ứng dụng cần chọn tệp."
+    "noOpener": "Hãy mở trang này từ ứng dụng cần chọn tệp.",
+    "signInTitle": "Đăng nhập BlueDrive",
+    "signInHint": "Đăng nhập để chọn tệp của bạn; cửa sổ này vẫn giữ nguyên.",
+    "signIn": "Đăng nhập",
+    "signedIn": "Đã đăng nhập. Bạn có thể đóng cửa sổ này."
   },
   "blueOffice": {
     "open": "Mở bằng BlueOffice",
