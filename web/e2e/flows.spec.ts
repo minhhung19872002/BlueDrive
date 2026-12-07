@@ -55,6 +55,8 @@ test.describe.serial('Tư liệu cá nhân', () => {
     // A single click opens the folder.
     await page.getByRole('row', { name: new RegExp(folder) }).getByText(folder).click()
     await expect(page).toHaveURL(/folder=/)
+    // react-router 7 navigates in a transition: the URL changes while the parent listing (and its "Tải lên") is still shown.
+    await expect(page.getByText(/Thư mục trống/)).toBeVisible()
     await page.waitForLoadState('networkidle')
     const chooser = page.waitForEvent('filechooser')
     await page.getByRole('main').getByRole('button', { name: /Tải lên$/ }).first().click()
