@@ -92,6 +92,7 @@ Sinh khóa chủ: Linux `head -c 32 /dev/urandom | base64`; PowerShell `[Convert
 | Quét mã độc ClamAV | `CLAMAV_ENABLED=true` trong `.env`, khởi động: `docker compose --profile clamav up -d` |
 | Lưu tệp trên S3 | `STORAGE_PROVIDER=s3` và các biến `S3_*` |
 | Sao chép bản sao lưu lên S3 | `BACKUP_S3_ENABLED=true` (hoặc bật trong màn hình Sao lưu) |
+| Soạn bằng BlueOffice (WOPI) | `WOPI_DISCOVERY_URL` (discovery của BlueOffice), `BLUEOFFICE_ORIGIN` (origin của BlueOffice, thêm vào CSP của web) và khoá ký token: `openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -out deploy/wopi/signing.key.pem` + `WOPI_SIGNING_KEY_FILE=/app/wopi/signing.key.pem`. Phía BlueOffice khai host với `BaseUrl={địa chỉ}/api/v1/wopi/files`, `JwksUrl={địa chỉ}/api/v1/wopi/jwks.json`, `Issuer={địa chỉ}`, `AllowedOrigins={địa chỉ}`. ONLYOFFICE vẫn dùng song song |
 | Email (SMTP) | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_FROM` |
 | Dữ liệu mẫu | `scripts/seed.ps1` (`SEED_DEMO=true`): mỗi tổ chức BlueID có ≥ 3 người được cấp `drive.standard` nhận 2 Space, tệp mẫu các loại, một site BlueSite sau vòng đồng bộ danh bạ kế tiếp; không tạo tài khoản nào |
 

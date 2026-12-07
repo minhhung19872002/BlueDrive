@@ -93,6 +93,8 @@ services:
       - backups:/data/backups
       - logs:/app/logs
       - ${BLUEID_KEY_FILE:-./blueid/client.key.pem}:/app/blueid/client.key.pem:ro
+      # BlueOffice (WOPI): the token signing key, e.g. WOPI_SIGNING_KEY_FILE=/app/wopi/signing.key.pem (a folder: absent = empty).
+      - ${WOPI_KEY_DIR:-./wopi}:/app/wopi:ro
     depends_on:
       postgres: { condition: service_healthy }
     deploy:

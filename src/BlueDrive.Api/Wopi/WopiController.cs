@@ -15,6 +15,8 @@ using Microsoft.EntityFrameworkCore;
 namespace BlueDrive.Api.Wopi;
 
 /// <summary>Opening a file in BlueOffice (contract 3): the action URL and the access token the host page posts into the iframe.</summary>
+public sealed record WopiExtensionsDto(IReadOnlyList<string> Open, IReadOnlyList<string> Create);
+
 public sealed record OfficeLaunchDto(string App, string Action, string ActionUrl, string AccessToken, long AccessTokenTtl);
 
 /// <summary>The person's side: open a file in BlueOffice; and the keys BlueOffice checks the tokens with.</summary>
@@ -26,18 +28,23 @@ public sealed class WopiLaunchController(WopiOptions options, WopiKeys keys, Wop
     [HttpGet("wopi/jwks.json"), AllowAnonymous]
     public IActionResult Jwks() => options.Enabled ? Ok(keys.Jwks()) : NotFound();
 
-    /// <summary>The extensions BlueOffice opens (any action), for the "Open in BlueOffice" button; empty when it is off or unreachable.</summary>
+    /// <summary>
+    /// The extensions BlueOffice opens (any action) — the "Open in BlueOffice" button — and those it creates (<c>editnew</c>) — "New" makes a
+    /// 0-byte file and opens it there. Empty when BlueOffice is off or unreachable.
+    /// </summary>
     [HttpGet("wopi/extensions")]
-    public async Task<IReadOnlyList<string>> Extensions(CancellationToken ct)
+    public async Task<WopiExtensionsDto> Extensions(CancellationToken ct)
     {
-        if (!options.Enabled) return [];
+        if (!options.Enabled) return new WopiExtensionsDto([], []);
         try
         {
-            return (await discovery.GetAsync(ct)).Actions.Select(a => a.Extension).Distinct().Order().ToList();
+            var actions = (await discovery.GetAsync(ct)).Actions;
+            return new WopiExtensionsDto(actions.Select(a => a.Extension).Distinct().Order().ToList(),
+                actions.Where(a => a.Name == "editnew").Select(a => a.Extension).Distinct().Order().ToList());
         }
         catch (Exception e) when (e is HttpRequestException or TaskCanceledException or System.Xml.XmlException)
         {
-            return [];
+            return new WopiExtensionsDto([], []);
         }
     }
 
@@ -54,7 +61,9 @@ public sealed class WopiLaunchController(WopiOptions options, WopiKeys keys, Wop
         var file = await db.Files.AsNoTracking().FirstOrDefaultAsync(f => f.Id == id && !f.IsDeleted, ct) ?? throw new NotFoundException("Không tìm thấy tệp.");
         var mayEdit = WopiFiles.MayWrite(rights, file, uid);
         var wanted = action == "view" || !mayEdit ? "view" : "edit";
-        var chosen = await discovery.ActionAsync(file.Extension, wanted, ct)
+        // Contract 3: a 0-byte file opens as a blank document of its type (editnew), the first save writes it.
+        var chosen = (wanted == "edit" && file.SizeBytes == 0 ? await discovery.ActionAsync(file.Extension, "editnew", ct) : null)
+                     ?? await discovery.ActionAsync(file.Extension, wanted, ct)
                      ?? (wanted == "edit" ? await discovery.ActionAsync(file.Extension, "view", ct) : null)
                      ?? throw new NotFoundException("BlueOffice không mở được loại tệp này.") { Code = "office_not_supported" };
         var name = await db.Users.Where(u => u.Id == uid).Select(u => u.FullName).FirstOrDefaultAsync(ct) ?? "";

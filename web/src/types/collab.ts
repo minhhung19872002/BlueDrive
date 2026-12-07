@@ -21,6 +21,8 @@ export interface CreateDocumentRequest {
   folderId: string | null
   kind: OfficeKind
   name: string | null
+  /** A 0-byte file for BlueOffice's editnew (docx/xlsx/pptx only). */
+  empty?: boolean
 }
 
 // ---------- Comments ----------

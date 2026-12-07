@@ -57,8 +57,9 @@ public class WopiTests(ApiFactory factory)
         var original = Docx("ban dau");
         var file = (await StorageTests.UploadAsync(owner, ws, null, "hop-dong.docx", original)).GetProperty("fileId").GetGuid();
 
-        (await (await owner.GetAsync("/api/v1/wopi/extensions")).ReadJsonAsync()).EnumerateArray().Select(e => e.GetString())
-            .Should().Equal("docx", "odt", "xlsx");
+        var types = await (await owner.GetAsync("/api/v1/wopi/extensions")).ReadJsonAsync();
+        types.GetProperty("open").EnumerateArray().Select(e => e.GetString()).Should().Equal("docx", "odt", "xlsx");
+        types.GetProperty("create").EnumerateArray().Select(e => e.GetString()).Should().Equal("docx");
 
         // Opening: BlueDoc edits docx; the token goes in the form, WOPISrc in the URL.
         var launch = await (await owner.PostAsync($"/api/v1/files/{file}/office", null)).ReadJsonAsync();
@@ -193,5 +194,34 @@ public class WopiTests(ApiFactory factory)
         var refused = await owner.PostAsync($"/api/v1/files/{png}/office", null);
         refused.StatusCode.Should().Be(HttpStatusCode.NotFound);
         JsonDocument.Parse(await refused.Content.ReadAsStringAsync()).RootElement.GetProperty("code").GetString().Should().Be("office_not_supported");
+    }
+
+    [Fact]
+    public async Task New_creates_an_empty_file_that_BlueOffice_opens_with_editnew_and_writes_once_without_a_lock()
+    {
+        var (owner, _, _) = await factory.CreateUserClientAsync("bien_tap");
+        var ws = await StorageTests.PersonalWorkspaceAsync(owner);
+        var created = await (await owner.PostAsJsonAsync("/api/v1/office/new", new { workspaceId = ws, folderId = (Guid?)null, kind = "docx", name = "Bien ban", empty = true }))
+            .ReadJsonAsync();
+        var file = created.GetProperty("fileId").GetGuid();
+        (await owner.PostAsJsonAsync("/api/v1/office/new", new { workspaceId = ws, kind = "txt", empty = true })).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+
+        var launch = await (await owner.PostAsync($"/api/v1/files/{file}/office", null)).ReadJsonAsync();
+        launch.GetProperty("action").GetString().Should().Be("editnew");
+        launch.GetProperty("actionUrl").GetString().Should().StartWith("https://office.blue.test/edit?action=editnew&ui=vi-VN&WOPISrc=");
+        var token = launch.GetProperty("accessToken").GetString()!;
+        var info = await (await Wopi(HttpMethod.Get, file.ToString(), token)).ReadJsonAsync();
+        info.GetProperty("BaseFileName").GetString().Should().Be("Bien ban.docx");
+        info.GetProperty("Size").GetInt64().Should().Be(0);
+        (await (await Wopi(HttpMethod.Get, $"{file}/contents", token)).Content.ReadAsByteArrayAsync()).Should().BeEmpty();
+
+        // Contract 5: the empty file takes its first content without a lock; after that a write needs the lock.
+        var first = Docx("noi dung dau tien");
+        var put = await Wopi(HttpMethod.Post, $"{file}/contents", token, r => r.Headers.Add("X-WOPI-Override", "PUT"), new ByteArrayContent(first));
+        put.StatusCode.Should().Be(HttpStatusCode.OK, await put.Content.ReadAsStringAsync());
+        (await (await Wopi(HttpMethod.Get, $"{file}/contents", token)).Content.ReadAsByteArrayAsync()).Should().Equal(first);
+        (await Wopi(HttpMethod.Post, $"{file}/contents", token, r => r.Headers.Add("X-WOPI-Override", "PUT"), new ByteArrayContent(Docx("lan hai"))))
+            .StatusCode.Should().Be(HttpStatusCode.Conflict);
+        (await (await owner.PostAsync($"/api/v1/files/{file}/office", null)).ReadJsonAsync()).GetProperty("action").GetString().Should().Be("edit");
     }
 }

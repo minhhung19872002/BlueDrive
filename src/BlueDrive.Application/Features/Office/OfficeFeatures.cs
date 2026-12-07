@@ -118,8 +118,11 @@ public static class LinkEditor
         editor is not null && editor.StartsWith(Prefix, StringComparison.Ordinal) && Guid.TryParseExact(editor.AsSpan(Prefix.Length, 32), "N", out var id) ? id : null;
 }
 
-/// <summary>#21/#33/#41: "Mới" → blank Word/Excel/PowerPoint/text file created from a template, then opened in the editor.</summary>
-public sealed record CreateDocumentCommand(Guid WorkspaceId, Guid? FolderId, string Kind, string? Name) : IRequest<UploadResult>;
+/// <summary>
+/// #21/#33/#41: "Mới" → blank Word/Excel/PowerPoint/text file created from a template, then opened in the editor. <paramref name="Empty"/>:
+/// a 0-byte file instead, for BlueOffice's <c>editnew</c> (WOPI: the editor makes the blank document, its first save writes it).
+/// </summary>
+public sealed record CreateDocumentCommand(Guid WorkspaceId, Guid? FolderId, string Kind, string? Name, bool Empty = false) : IRequest<UploadResult>;
 
 public sealed class CreateDocumentValidator : AbstractValidator<CreateDocumentCommand>
 {
@@ -127,6 +130,7 @@ public sealed class CreateDocumentValidator : AbstractValidator<CreateDocumentCo
     {
         RuleFor(x => x.Kind).Must(k => k is "docx" or "xlsx" or "pptx" or "txt").WithMessage("Loại tài liệu phải là docx, xlsx, pptx hoặc txt.");
         RuleFor(x => x.Name).MaximumLength(180);
+        RuleFor(x => x.Kind).Must(k => k is "docx" or "xlsx" or "pptx").When(x => x.Empty).WithMessage("Chỉ tạo tệp trống cho docx, xlsx hoặc pptx.");
     }
 }
 
@@ -134,7 +138,7 @@ public sealed class CreateDocumentHandler(IOfficeEditorProvider office, ISender 
 {
     public async Task<UploadResult> Handle(CreateDocumentCommand cmd, CancellationToken ct)
     {
-        var bytes = office.BlankTemplate(cmd.Kind) ?? throw new AppException("Không có mẫu tài liệu trống cho định dạng này.");
+        var bytes = cmd.Empty ? [] : office.BlankTemplate(cmd.Kind) ?? throw new AppException("Không có mẫu tài liệu trống cho định dạng này.");
         var defaultName = cmd.Kind switch { "docx" => "Tài liệu mới", "xlsx" => "Bảng tính mới", "pptx" => "Bản trình chiếu mới", _ => "Văn bản mới" };
         var baseName = string.IsNullOrWhiteSpace(cmd.Name) ? defaultName : Path.GetFileNameWithoutExtension(cmd.Name.Trim());
         var path = await temp.WriteTempAsync(bytes, ct);

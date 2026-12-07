@@ -49,4 +49,5 @@ artifacts/perf-permissions-results.md
 # Python caches (web/scripts locale generator)
 __pycache__/
 deploy/blueid/
+deploy/wopi/
 deploy/perf/blueid-key-from-volume.pem

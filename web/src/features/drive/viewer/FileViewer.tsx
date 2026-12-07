@@ -127,7 +127,7 @@ export default function FileViewer({ fileId, onClose, prevId, nextId, onNavigate
   const openEditor = () => f && navigate(editorUrl(f.id, !officeEditable))
   // BlueOffice through WOPI, when the installation has it and it opens this type.
   const blueOfficeTypes = useQuery({ queryKey: ['blueoffice', 'extensions'], queryFn: listBlueOfficeExtensions, staleTime: 60 * 60 * 1000 })
-  const blueOffice = !!f && !f.contentBlocked && (blueOfficeTypes.data ?? []).includes((f.extension ?? '').toLowerCase().replace(/^\./, ''))
+  const blueOffice = !!f && !f.contentBlocked && (blueOfficeTypes.data?.open ?? []).includes((f.extension ?? '').toLowerCase().replace(/^\./, ''))
   const officeLabel = officeEditable ? t('collab.office.openInEditor') : t('collab.office.openInViewer')
 
   const side = (

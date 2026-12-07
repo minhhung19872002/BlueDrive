@@ -34,7 +34,13 @@ export interface BlueOfficeLaunch {
   accessTokenTtl: number
 }
 
-export const listBlueOfficeExtensions = () => api.get<string[]>('/wopi/extensions').then((r) => r.data)
+/** Extensions BlueOffice opens, and those it creates (editnew); both empty when BlueOffice is off. */
+export interface BlueOfficeExtensions {
+  open: string[]
+  create: string[]
+}
+
+export const listBlueOfficeExtensions = () => api.get<BlueOfficeExtensions>('/wopi/extensions').then((r) => r.data)
 
 export const launchBlueOffice = (fileId: string, action?: 'view') =>
   api.post<BlueOfficeLaunch>(`/files/${fileId}/office`, null, { params: action ? { action } : {} }).then((r) => r.data)

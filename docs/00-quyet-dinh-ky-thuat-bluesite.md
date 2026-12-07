@@ -1268,4 +1268,7 @@ Mã ở `src/BlueDrive.Api/BlueAdmin/`, phép thử `BlueAdminContractTests`.
 - Web: `POST /api/v1/files/{id}/office` trả `actionUrl` (urlsrc của discovery, `<ui=UI_LLCC&>` → ngôn ngữ, thêm `WOPISrc`) + token; trang
   `/files/:id/office` POST form (token không nằm trong URL) vào iframe. CSP của nginx là template: `BLUEOFFICE_ORIGIN` thêm vào `frame-src` và
   `form-action` (`NGINX_ENVSUBST_FILTER=^BLUEOFFICE_` để không đụng biến `$host`… của nginx).
+- `editnew` (hợp đồng mục 8.6): khi discovery có `editnew` cho loại đó, "Mới → Word/Excel/PowerPoint" tạo tệp **0 byte**
+  (`CreateDocumentCommand.Empty`) và mở `/files/:id/office`; mở một tệp 0 byte để sửa thì chọn `editnew`. Không có BlueOffice → mẫu trống
+  và ONLYOFFICE như trước. `GET /api/v1/wopi/extensions` → `{ open, create }`.
 - Phép thử `WopiTests` dùng `FakeBlueOffice` (discovery + ký proof, xoay khoá).
