@@ -28,7 +28,8 @@ public sealed class RequiresProductAttribute : TypeFilterAttribute
         {
             if (me.UserId is not { } uid) return;
             if (!await entitlements.HasAsync(product, uid, context.HttpContext.RequestAborted))
-                throw new NotFoundException("Không tìm thấy trang.");
+                // Still a 404 (the product's API is not shown to people without it); the code tells a calling product why.
+                throw new NotFoundException("Không tìm thấy trang.") { Code = ErrorCodes.ProductNotLicensed };
         }
     }
 }

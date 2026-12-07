@@ -5,6 +5,21 @@ public class AppException(string message, int statusCode = 400, IDictionary<stri
 {
     public int StatusCode { get; } = statusCode;
     public IDictionary<string, string[]>? Errors { get; } = errors;
+    /// <summary>
+    /// A stable machine-readable reason (<c>quota_exceeded</c>, <c>file_too_large</c>, <c>file_type_blocked</c>…), written as <c>code</c> in the
+    /// ProblemDetails: other products (BlueMail) branch on it instead of the HTTP status or the Vietnamese text.
+    /// </summary>
+    public string? Code { get; init; }
+}
+
+/// <summary>The <see cref="AppException.Code"/> values clients may rely on.</summary>
+public static class ErrorCodes
+{
+    public const string QuotaExceeded = "quota_exceeded";
+    public const string FileTooLarge = "file_too_large";
+    public const string FileTypeBlocked = "file_type_blocked";
+    public const string NotLicensed = "not_licensed";
+    public const string ProductNotLicensed = "product_not_licensed";
 }
 
 public sealed class NotFoundException(string message = "Không tìm thấy dữ liệu yêu cầu.") : AppException(message, 404);

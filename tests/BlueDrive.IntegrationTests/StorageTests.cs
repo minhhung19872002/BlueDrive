@@ -98,6 +98,8 @@ public class StorageTests(ApiFactory factory)
         var exe = await c.PostAsync("/api/v1/files/upload", form);
         exe.StatusCode.Should().Be(HttpStatusCode.UnsupportedMediaType);
         (await exe.Content.ReadAsStringAsync()).Should().Contain("thực thi");
+        // Other products (BlueMail) branch on this code, not on the status or the text.
+        JsonDocument.Parse(await exe.Content.ReadAsStringAsync()).RootElement.GetProperty("code").GetString().Should().Be("file_type_blocked");
 
         var fake = new MultipartFormDataContent { { new ByteArrayContent([0x4D, 0x5A, 0x90, 0, 1, 2, 3, 4]), "file", "anh.jpg" }, { new StringContent(ws.ToString()), "workspaceId" } };
         (await c.PostAsync("/api/v1/files/upload", fake)).StatusCode.Should().Be(HttpStatusCode.UnsupportedMediaType);
@@ -234,6 +236,7 @@ public class StorageTests(ApiFactory factory)
         var res = await c.PostAsync("/api/v1/files/upload", form);
         res.StatusCode.Should().Be(HttpStatusCode.RequestEntityTooLarge);
         (await res.Content.ReadAsStringAsync()).Should().Contain("Không đủ dung lượng");
+        JsonDocument.Parse(await res.Content.ReadAsStringAsync()).RootElement.GetProperty("code").GetString().Should().Be("quota_exceeded");
     }
 
     [Fact]

@@ -1198,3 +1198,11 @@ Mã ở `src/BlueDrive.Api/BlueAdmin/`, phép thử `BlueAdminContractTests`.
 - `FakeGraph` kiểm assertion như Entra (chữ ký bằng chứng chỉ đã tải lên, `aud`, `iss`/`sub`, hạn): phép thử
   `A_connection_can_sign_in_with_a_certificate_BlueDrive_makes_and_only_its_public_part_leaves`. Script thử thật
   `scripts/m365-test-site.ps1` dùng chứng chỉ trong `Cert:\CurrentUser\My` (`M365_TEST_CERT_THUMBPRINT`).
+
+## Mã lỗi máy đọc được trong ProblemDetails (07/12/2026)
+
+- `AppException.Code` → trường `code` của ProblemDetails (`GlobalExceptionHandler`, cả lỗi chặn ở `BlueIdSetup`). Sản phẩm khác (BlueMail,
+  docs/16 mục 3.1 của BlueMail) rẽ nhánh theo `code`, không theo mã HTTP hay chữ tiếng Việt. Giá trị cố định (`ErrorCodes`):
+  `quota_exceeded` (413, hết hạn mức nhóm/cá nhân/hệ thống), `file_too_large` (413, vượt `upload.max_size_mb`), `file_type_blocked` (415,
+  phần mở rộng bị chặn/không cho phép hoặc nội dung không khớp), `not_licensed` (403, thẻ không có giấy phép BlueDrive/BlueSite),
+  `product_not_licensed` (404 của API sản phẩm chưa có giấy phép, vd. BlueSite). Lỗi không có mã giữ nguyên như cũ; thêm mã mới không đổi mã cũ.

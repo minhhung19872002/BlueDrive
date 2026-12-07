@@ -1,3 +1,4 @@
+using System.Text.Json;
 using System.Net;
 using System.Net.Http.Json;
 using BlueDrive.Infrastructure.Persistence;
@@ -58,7 +59,9 @@ public class BlueIdSignInTests(BlueIdApiFactory factory)
             .StatusCode.Should().Be(HttpStatusCode.Unauthorized, "aud must be BlueDrive (contract 5.2)");
 
         var unlicensed = FakeBlueId.Person.Member(licenses: []);
-        (await factory.BearerClient(unlicensed).GetAsync("/api/v1/auth/me")).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        var refused = await factory.BearerClient(unlicensed).GetAsync("/api/v1/auth/me");
+        refused.StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        JsonDocument.Parse(await refused.Content.ReadAsStringAsync()).RootElement.GetProperty("code").GetString().Should().Be("not_licensed");
 
         using var anonymous = factory.CreateClient();
         (await anonymous.GetAsync("/api/v1/auth/me")).StatusCode.Should().Be(HttpStatusCode.Unauthorized);
@@ -68,7 +71,9 @@ public class BlueIdSignInTests(BlueIdApiFactory factory)
     public async Task BlueSite_follows_the_site_standard_licence()
     {
         var driveOnly = FakeBlueId.Person.Member();
-        (await factory.BearerClient(driveOnly).GetAsync("/api/v1/sites")).IsSuccessStatusCode.Should().BeFalse("no site.standard licence");
+        var closed = await factory.BearerClient(driveOnly).GetAsync("/api/v1/sites");
+        closed.IsSuccessStatusCode.Should().BeFalse("no site.standard licence");
+        JsonDocument.Parse(await closed.Content.ReadAsStringAsync()).RootElement.GetProperty("code").GetString().Should().Be("product_not_licensed");
 
         var withSites = FakeBlueId.Person.Member(licenses: ["drive.standard", "site.standard"]);
         var ok = await factory.BearerClient(withSites).GetAsync("/api/v1/sites");

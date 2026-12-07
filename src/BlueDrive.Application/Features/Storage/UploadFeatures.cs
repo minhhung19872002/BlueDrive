@@ -41,12 +41,12 @@ public static class UploadRules
         // Where it goes decides (EnsureCanUploadAsync / the file's edit right below), not the role alone: like Google Drive.
         var name = FileNameSanitizer.Sanitize(meta.FileName);
         var ext = Path.GetExtension(name).TrimStart('.').ToLowerInvariant();
-        if (types.IsBlockedExtension(ext)) throw new AppException($"Không cho phép tải lên tệp thực thi/kịch bản (.{ext}).", 415);
+        if (types.IsBlockedExtension(ext)) throw new AppException($"Không cho phép tải lên tệp thực thi/kịch bản (.{ext}).", 415) { Code = ErrorCodes.FileTypeBlocked };
         var allowed = await settings.GetAsync(SettingKeys.UploadAllowedExtensions, SettingKeys.DefaultAllowedExtensions, ct);
         if (!allowed.Contains(ext, StringComparer.OrdinalIgnoreCase))
-            throw new AppException($"Định dạng .{(ext.Length == 0 ? "(không có phần mở rộng)" : ext)} chưa được phép tải lên. Các định dạng cho phép: {string.Join(", ", allowed)}.", 415);
+            throw new AppException($"Định dạng .{(ext.Length == 0 ? "(không có phần mở rộng)" : ext)} chưa được phép tải lên. Các định dạng cho phép: {string.Join(", ", allowed)}.", 415) { Code = ErrorCodes.FileTypeBlocked };
         var maxMb = await settings.GetAsync(SettingKeys.UploadMaxSizeMb, 5120, ct);
-        if (maxMb > 0 && length > maxMb * 1024L * 1024L) throw new AppException($"Tệp vượt quá kích thước tối đa cho phép ({maxMb} MB).", 413);
+        if (maxMb > 0 && length > maxMb * 1024L * 1024L) throw new AppException($"Tệp vượt quá kích thước tối đa cho phép ({maxMb} MB).", 413) { Code = ErrorCodes.FileTooLarge };
 
         if (meta.TargetFileId is { } target)
         {
@@ -94,7 +94,7 @@ public sealed class CompleteUploadHandler(
         var header = new byte[64];
         int read;
         await using (var probe = File.OpenRead(cmd.TempFilePath)) read = await probe.ReadAsync(header, ct);
-        if (types.ValidateContent(name, header.AsSpan(0, read)) is { } error) throw new AppException(error, 415);
+        if (types.ValidateContent(name, header.AsSpan(0, read)) is { } error) throw new AppException(error, 415) { Code = ErrorCodes.FileTypeBlocked };
         var info = types.FromName(name);
         var now = clock.GetUtcNow().UtcDateTime;
 

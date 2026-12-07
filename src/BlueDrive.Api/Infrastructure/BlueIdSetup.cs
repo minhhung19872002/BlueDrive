@@ -1,3 +1,4 @@
+using BlueDrive.Application.Common;
 using System.Net;
 using System.Security.Claims;
 using System.Security.Cryptography;
@@ -242,7 +243,7 @@ public static class BlueIdSetup
             }
             if (!who.MayUseProduct)
             {
-                await Problem(ctx, 403, "Tài khoản chưa được cấp giấy phép BlueDrive / BlueSite.");
+                await Problem(ctx, 403, "Tài khoản chưa được cấp giấy phép BlueDrive / BlueSite.", ErrorCodes.NotLicensed);
                 return;
             }
             // A tenant is created the first time it is met (docs/chuyen-sang-blueid.md 3.7, lazy provisioning).
@@ -460,10 +461,12 @@ public static class BlueIdSetup
     private static string LocalUrl(string? url) =>
         url is { Length: > 0 } && url.StartsWith('/') && !url.StartsWith("//", StringComparison.Ordinal) && !url.StartsWith("/\\", StringComparison.Ordinal) ? url : "/";
 
-    private static Task Problem(HttpContext ctx, int status, string detail)
+    private static Task Problem(HttpContext ctx, int status, string detail, string? code = null)
     {
         ctx.Response.StatusCode = status;
-        return ctx.Response.WriteAsJsonAsync(ProblemFactory.Create(status, detail), (JsonSerializerOptions?)null, "application/problem+json");
+        var problem = ProblemFactory.Create(status, detail);
+        if (code is not null) problem.Extensions["code"] = code;
+        return ctx.Response.WriteAsJsonAsync(problem, problem.GetType(), (JsonSerializerOptions?)null, "application/problem+json");
     }
 
     private static HttpMessageHandler CreateHandler(BlueIdSettings s)

@@ -19,6 +19,7 @@ public sealed class GlobalExceptionHandler(ILogger<GlobalExceptionHandler> logge
                 break;
             case AppException app:
                 problem = ProblemFactory.Create(app.StatusCode, app.Message, app.Errors);
+                if (app.Code is { } code) problem.Extensions["code"] = code;
                 break;
             case OperationCanceledException when ctx.RequestAborted.IsCancellationRequested:
                 ctx.Response.StatusCode = 499;

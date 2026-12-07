@@ -20,7 +20,7 @@ public sealed class QuotaService(IAppDbContext db, ISettingsService settings, IA
             var free = Math.Max(0, ws.QuotaBytes - ws.UsedBytes);
             throw new AppException(
                 $"Không đủ dung lượng: {(ws.Type == WorkspaceType.Personal ? "dung lượng cá nhân" : $"nhóm \"{ws.Name}\"")} còn trống {TextUtil.FormatBytes(free)}, " +
-                $"cần {TextUtil.FormatBytes(additionalBytes)}. Vui lòng dọn thùng rác hoặc liên hệ quản trị viên để tăng hạn mức.", 413);
+                $"cần {TextUtil.FormatBytes(additionalBytes)}. Vui lòng dọn thùng rác hoặc liên hệ quản trị viên để tăng hạn mức.", 413) { Code = ErrorCodes.QuotaExceeded };
         }
         // Spec 8.2: the system's storage above every Space and Drive.
         var tenant = await TenantQuotaBytesAsync(ct);
@@ -28,7 +28,7 @@ public sealed class QuotaService(IAppDbContext db, ISettingsService settings, IA
         {
             var used = await db.Workspaces.SumAsync(w => w.UsedBytes, ct);
             if (used + additionalBytes > tenant)
-                throw new AppException($"Hệ thống đã dùng hết dung lượng chung ({TextUtil.FormatBytes(used)}/{TextUtil.FormatBytes(tenant)}). Vui lòng liên hệ quản trị viên.", 413);
+                throw new AppException($"Hệ thống đã dùng hết dung lượng chung ({TextUtil.FormatBytes(used)}/{TextUtil.FormatBytes(tenant)}). Vui lòng liên hệ quản trị viên.", 413) { Code = ErrorCodes.QuotaExceeded };
         }
     }
 
