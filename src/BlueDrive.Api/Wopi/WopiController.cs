@@ -62,10 +62,18 @@ public sealed class WopiLaunchController(WopiOptions options, WopiKeys keys, Wop
         var mayEdit = WopiFiles.MayWrite(rights, file, uid);
         var wanted = action == "view" || !mayEdit ? "view" : "edit";
         // Contract 3: a 0-byte file opens as a blank document of its type (editnew), the first save writes it.
-        var chosen = (wanted == "edit" && file.SizeBytes == 0 ? await discovery.ActionAsync(file.Extension, "editnew", ct) : null)
+        WopiAction? chosen;
+        try
+        {
+            chosen = (wanted == "edit" && file.SizeBytes == 0 ? await discovery.ActionAsync(file.Extension, "editnew", ct) : null)
                      ?? await discovery.ActionAsync(file.Extension, wanted, ct)
-                     ?? (wanted == "edit" ? await discovery.ActionAsync(file.Extension, "view", ct) : null)
-                     ?? throw new NotFoundException("BlueOffice không mở được loại tệp này.") { Code = "office_not_supported" };
+                     ?? (wanted == "edit" ? await discovery.ActionAsync(file.Extension, "view", ct) : null);
+        }
+        catch (Exception e) when (e is HttpRequestException or TaskCanceledException or System.Xml.XmlException)
+        {
+            throw new AppException("BlueOffice đang không phản hồi, vui lòng thử lại sau.", 503) { Code = "office_unavailable" };
+        }
+        if (chosen is null) throw new NotFoundException("BlueOffice không mở được loại tệp này.") { Code = "office_not_supported" };
         var name = await db.Users.Where(u => u.Id == uid).Select(u => u.FullName).FirstOrDefaultAsync(ct) ?? "";
         var tenant = User.FindFirstValue("tid") ?? throw new UnauthorizedException();
         var (token, expires) = tokens.Issue(uid, name, tenant, id);
