@@ -75,8 +75,22 @@ Ký hiệu cột BlueSite/BlueDrive: **Có** / **Thiếu** / **Khác có chủ �
 
 ## 6. Settings, Migration, Reports, Advanced
 
-Chưa có tài liệu đọc được — điền khi xem trang thật. Đã biết trước: Migration tương ứng công cụ chuyển dữ liệu Microsoft 365 (S-X07, thẻ
-"Chuyển dữ liệu từ Microsoft 365"); Reports tương ứng báo cáo quản trị dữ liệu (S-1006) và lượt dùng (S-901).
+Nguồn thêm (đọc 07/12/2026): [SC] https://learn.microsoft.com/en-us/sharepoint/manage-site-creation, [NL]
+https://learn.microsoft.com/en-us/sharepoint/control-access-based-on-network-location, [MM] https://learn.microsoft.com/en-us/sharepointmigration/mm-get-started,
+[DAG] https://learn.microsoft.com/en-us/sharepoint/data-access-governance-reports, [API] https://learn.microsoft.com/en-us/sharepoint/api-access.
+Trả 404 (chờ trang thật): trang Settings tổng, giới hạn dung lượng site, hết phiên khi không hoạt động, báo cáo lượt dùng, quản lý hub.
+
+| SharePoint | BlueSite / BlueDrive | Trạng thái | Đặt ở đâu |
+|---|---|---|---|
+| Settings › Site creation: cho phép tạo từ các công cụ; chuyển người dùng sang trang yêu cầu riêng hoặc tắt tự tạo [SC] | `bluesite.site_creation` = everyone / approval (yêu cầu, quản trị duyệt) / admins | Có (duyệt nằm trong sản phẩm, không chuyển sang trang ngoài) | BlueSite; **đề xuất** đưa lên BlueAdmin |
+| Settings › Site creation: múi giờ mặc định, hạn mức mặc định của site mới [SC] | `bluesite.default_time_zone`, `bluesite.default_quota_gb` | Có | BlueSite |
+| Settings › Site creation: site nhóm ở `/sites` hay `/teams` [SC] | Đường dẫn site cố định `/sites/<alias>` | Khác có chủ ý | — |
+| Trang thiết đặt cổ điển: bật/tắt site con [SC] | Không có site con (site phẳng + hub) | Khác có chủ ý | — |
+| Access control › Network location: chỉ cho phép dải IP [NL] | — | Thiếu | Đề xuất BlueDrive (kiểm ở API, áp cho cả trang quản trị) hoặc yêu cầu BlueID |
+| Migration (Migration Manager): nguồn file share, Google Workspace, Box, Dropbox, Egnyte; agent, quét trước, loại tệp, báo cáo theo việc; tệp ≤ 250 GB [MM] | Thẻ "Chuyển dữ liệu từ Microsoft 365" (S-X07): kết nối, quét, chạy thử, chạy/chạy bù, báo cáo xlsx | Có một phần (nguồn chỉ Microsoft 365; chưa có file share/Google/Box/Dropbox) | BlueSite; nguồn mới theo yêu cầu thị trường |
+| Reports › Data access governance: quyền site toàn tổ chức, quyền theo người/nhóm, nhãn trên tệp; liên kết chia sẻ, "Everyone except external users" (28 ngày) [DAG] | Báo cáo quản trị dữ liệu + rà soát quyền (S-1006) | Có | BlueSite |
+| Reports › usage | Lượt dùng (S-901) | Có (kiểm lại trên trang thật) | BlueSite |
+| Advanced › API access: duyệt / từ chối / gỡ quyền API của ứng dụng [API] | Ứng dụng BlueID (B6): quyền là vai trò ứng dụng gán ở BlueID | Khác có chủ ý (duyệt quyền ứng dụng ở BlueID) | BlueID |
 
 ## 7. Đề xuất (theo thứ tự ưu tiên — chờ chủ sản phẩm duyệt trước khi code)
 
@@ -86,3 +100,5 @@ Chưa có tài liệu đọc được — điền khi xem trang thật. Đã bi�
 4. **Chỉ nhóm được chỉ định mới chia sẻ ra ngoài** — thiết đặt mới, kiểm trong luật chia sẻ.
 5. **Hạn chung cho quyền của khách** (tự hết hạn sau N ngày).
 6. Thiết bị không được quản lý / vị trí mạng — cần yêu cầu gửi BlueID trước (R-mới), không làm riêng ở BlueDrive.
+7. **BlueAdmin: thiết đặt tạo site** (`bluesite.site_creation`, hạn mức mặc định) — thêm trường vào hợp đồng.
+8. Nguồn chuyển dữ liệu ngoài Microsoft 365 (file share, Google Drive, Box, Dropbox) — chỉ khi có khách cần.
