@@ -378,6 +378,19 @@ public class BlueIdTenantTests(BlueIdApiFactory factory)
         (await StatusAsync()).Should().Be(TenantStatus.Active);
     }
 
+    /// <summary>
+    /// A person met for the first time is written by their first requests and by the directory round that meeting their tenant starts,
+    /// at the same moment: whichever insert loses must not turn the request into a 500 (CI, 2026-12-07).
+    /// </summary>
+    [Fact]
+    public async Task First_requests_of_a_new_person_in_parallel_all_succeed()
+    {
+        var person = FakeBlueId.Person.Member(licenses: ["drive.standard"], tenant: Guid.NewGuid().ToString());
+        var client = factory.BearerClient(person);
+        var replies = await Task.WhenAll(Enumerable.Range(0, 8).Select(_ => client.GetAsync("/api/v1/auth/me")));
+        replies.Select(r => r.StatusCode).Should().AllBeEquivalentTo(HttpStatusCode.OK);
+    }
+
     /// <summary>Step B8c: every tenant with a BlueDrive licence is served; each sees only its own people, sites and names.</summary>
     [Fact]
     public async Task Every_licensed_tenant_is_served_and_sees_only_its_own_data()

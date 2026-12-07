@@ -131,6 +131,15 @@ public class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
             var (stdout, stderr) = await _pg.GetLogsAsync();
             Directory.CreateDirectory(logDir);
             await File.WriteAllTextAsync(Path.Combine(logDir, $"postgres-{GetType().Name}-{Guid.NewGuid():N}.log"), stdout + stderr);
+            // And the API's own log: a 500 in a test shows only the status code; the exception is here (BlueIdTenantTests, 2026-12-07).
+            var appLogs = Path.Combine(StorageRoot, "logs");
+            if (Directory.Exists(appLogs))
+                foreach (var file in Directory.GetFiles(appLogs, "*.log"))
+                {
+                    await using var source = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+                    await using var target = File.Create(Path.Combine(logDir, $"app-{GetType().Name}-{Guid.NewGuid():N}.log"));
+                    await source.CopyToAsync(target);
+                }
         }
         await _pg.DisposeAsync();
         try { Directory.Delete(StorageRoot, true); } catch (IOException) { }

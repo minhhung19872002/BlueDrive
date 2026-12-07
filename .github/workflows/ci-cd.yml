@@ -52,7 +52,9 @@ jobs:
           sudo dmesg | grep -iE 'killed process|out of memory|oom' | tail -20 || true
           docker ps -a --format '{{.Names}} {{.Image}} {{.Status}}' || true
           # PostgreSQL's own log of each test database (written by ApiFactory): crashes, signals, "server process … was terminated".
-          for f in "$RUNNER_TEMP"/pg-logs/*.log; do [ -f "$f" ] || continue; echo "== $f"; grep -iE 'terminated by signal|was terminated|PANIC|FATAL|could not|shutting down|database system is ready' "$f" | tail -40; done
+          for f in "$RUNNER_TEMP"/pg-logs/postgres-*.log; do [ -f "$f" ] || continue; echo "== $f"; grep -iE 'terminated by signal|was terminated|PANIC|FATAL|could not|shutting down|database system is ready' "$f" | tail -40; done
+          # The API's errors with their stack traces (a test only sees "500").
+          for f in "$RUNNER_TEMP"/pg-logs/app-*.log; do [ -f "$f" ] || continue; grep -qE '\[(ERR|FTL)\]' "$f" || continue; echo "== $f"; grep -E -A25 '\[(ERR|FTL)\]' "$f" | tail -200; done
 
   web:
     name: Web (lint + build)

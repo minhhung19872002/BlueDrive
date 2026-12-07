@@ -48,6 +48,22 @@ public sealed class BlueIdUsers(IAppDbContext db, ISettingsService settings, ISe
         // The same token content seen a minute ago changes nothing: no write on every request (only a marker is cached, never the row).
         var key = ("blueid-user", who.Sub, Fingerprint(who));
         if (cache.TryGetValue(key, out _)) return;
+        try
+        {
+            await SyncOnceAsync(who, key, ct);
+        }
+        catch (DbUpdateException) when (db.ChangeTracker.Entries().Any(e => e.State == EntityState.Added && e.Entity is User u && u.Id == who.Sub))
+        {
+            // A person met for the first time is also written by the directory round that meeting their tenant starts (and by a parallel
+            // first request): the other insert won. Forget this one and read the row it made (a 500 on /auth/me in CI, 2026-12-07).
+            // Everything before this sync is saved already; the rows it added (the person, their drive) hang together, so all go.
+            db.ChangeTracker.Clear();
+            await SyncOnceAsync(who, key, ct);
+        }
+    }
+
+    private async Task SyncOnceAsync(BlueIdIdentity who, object key, CancellationToken ct)
+    {
 
         var user = await db.Users.Include(u => u.UserRoles).FirstOrDefaultAsync(u => u.Id == who.Sub, ct);
         var isNew = user is null;
