@@ -43,15 +43,7 @@ public sealed class BlueAdminOverviewController(IAppDbContext db, ISettingsServi
     public async Task<IActionResult> Summary(CancellationToken ct)
     {
         var now = clock.GetUtcNow().UtcDateTime;
-        var used = await db.Workspaces.SumAsync(w => (long?)w.UsedBytes, ct) ?? 0;
-        var tenantGb = await settings.GetAsync(SettingKeys.QuotaTenantGb, 0.0, ct);
-        long? limit = tenantGb > 0 ? (long)(tenantGb * WorkspaceGb) : null;
-        var people = await db.Users.CountAsync(u => u.IsActive && !u.IsGuest && u.BlueIdDeletedAt == null
-            && (u.Licenses.Contains(Application.Features.Identity.BlueIdIdentity.DriveLicense) || u.Licenses.Contains(Application.Features.Identity.BlueIdIdentity.SiteLicense)), ct);
-        var sites = await db.Sites.CountAsync(s => s.DeletedAt == null, ct);
-        var ownerless = await db.Sites.CountAsync(s => s.DeletedAt == null
-            && !db.WorkspaceMembers.Any(m => m.WorkspaceId == s.SpaceId && SiteOwners.Roles.Contains(m.MemberRole) && m.User!.IsActive), ct);
-        var anyone = await db.ShareLinks.CountAsync(l => l.Scope == ShareLinkScope.Anyone && !l.IsRevoked && (l.ExpiresAt == null || l.ExpiresAt > now), ct);
+        var (used, limit, people, sites, ownerless, anyone) = await CountsAsync(db, settings, now, ct);
 
         var metrics = new List<object>
         {
@@ -96,6 +88,22 @@ public sealed class BlueAdminOverviewController(IAppDbContext db, ISettingsServi
         return Envelope(new { status = worst, components, checkedAt });
 
         static int Rank(string s) => s switch { "INTERRUPTED" => 2, "DEGRADED" => 1, _ => 0 };
+    }
+
+    /// <summary>The figures of the summary card (also run at start-up by <c>StartupWarmup</c>, so the first call after a deploy is fast).</summary>
+    public static async Task<(long Used, long? Limit, int People, int Sites, int Ownerless, int Anyone)> CountsAsync(IAppDbContext db,
+        ISettingsService settings, DateTime now, CancellationToken ct)
+    {
+        var used = await db.Workspaces.SumAsync(w => (long?)w.UsedBytes, ct) ?? 0;
+        var tenantGb = await settings.GetAsync(SettingKeys.QuotaTenantGb, 0.0, ct);
+        long? limit = tenantGb > 0 ? (long)(tenantGb * WorkspaceGb) : null;
+        var people = await db.Users.CountAsync(u => u.IsActive && !u.IsGuest && u.BlueIdDeletedAt == null
+            && (u.Licenses.Contains(Application.Features.Identity.BlueIdIdentity.DriveLicense) || u.Licenses.Contains(Application.Features.Identity.BlueIdIdentity.SiteLicense)), ct);
+        var sites = await db.Sites.CountAsync(s => s.DeletedAt == null, ct);
+        var ownerless = await db.Sites.CountAsync(s => s.DeletedAt == null
+            && !db.WorkspaceMembers.Any(m => m.WorkspaceId == s.SpaceId && SiteOwners.Roles.Contains(m.MemberRole) && m.User!.IsActive), ct);
+        var anyone = await db.ShareLinks.CountAsync(l => l.Scope == ShareLinkScope.Anyone && !l.IsRevoked && (l.ExpiresAt == null || l.ExpiresAt > now), ct);
+        return (used, limit, people, sites, ownerless, anyone);
     }
 
     private const long WorkspaceGb = 1024L * 1024 * 1024;

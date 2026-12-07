@@ -40,6 +40,8 @@ public static class ApiSetup
         services.AddSingleton<BlueDrive.Api.BlueAdmin.BlueAdminLinks>();
         services.AddSingleton<BlueDrive.Api.BlueAdmin.BlueAdminHealth>();
         services.AddHostedService<BlueDrive.Api.Storage.TusCleanupService>();
+        // The first BlueAdmin call after a deploy must answer within its 3 s budget.
+        services.AddHostedService<StartupWarmup>();
         services.AddBlueDriveHangfire(config, runServer: false);
         services.AddProblemDetails();
         services.AddExceptionHandler<GlobalExceptionHandler>();

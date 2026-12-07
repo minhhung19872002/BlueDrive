@@ -1272,3 +1272,11 @@ Mã ở `src/BlueDrive.Api/BlueAdmin/`, phép thử `BlueAdminContractTests`.
   (`CreateDocumentCommand.Empty`) và mở `/files/:id/office`; mở một tệp 0 byte để sửa thì chọn `editnew`. Không có BlueOffice → mẫu trống
   và ONLYOFFICE như trước. `GET /api/v1/wopi/extensions` → `{ open, create }`.
 - Phép thử `WopiTests` dùng `FakeBlueOffice` (discovery + ký proof, xoay khoá).
+
+## Làm nóng API khi khởi động (07/12/2026)
+
+- BlueAdmin cho mỗi sản phẩm 3 giây để trả thẻ trang chủ (`/blueadmin/v1/summary`); quá hạn thì hiện "không phản hồi" và không tự thử lại.
+  Tiến trình vừa khởi động (dựng mô hình EF, biên dịch truy vấn, JIT, lần dùng đầu của bộ xác thực) từng mất hơn 3 giây ở lần gọi đầu.
+- `StartupWarmup` (hosted service) chạy sau `ApplicationStarted`: các truy vấn của thẻ tóm tắt (`BlueAdminOverviewController.CountsAsync`)
+  và báo cáo adoption với tenant rỗng (`Guid.Empty`, chỉ cần hình dạng câu truy vấn), rồi một yêu cầu không có thẻ hợp lệ qua cổng
+  loopback (401). Lỗi chỉ ghi log, không chặn API. Dev: ~0,8 giây; lần gọi đầu sau đó ~20 ms.
