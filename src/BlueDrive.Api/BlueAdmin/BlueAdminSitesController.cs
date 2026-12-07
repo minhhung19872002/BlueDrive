@@ -26,11 +26,35 @@ public sealed class BlueAdminSitesController(IAppDbContext db, ISender mediator,
     ];
 
     public sealed record SiteItem(
-        string Id, string Name, string Url, IReadOnlyList<string> Owners, long StorageUsedBytes, long StorageQuotaBytes, string ExternalSharing,
-        DateTime CreatedAt, DateTime? LastActivityAt, string Etag);
+        string Id, string Name, string Url, IReadOnlyList<string> Owners, long StorageUsedBytes, long StorageQuotaBytes, string? ExternalSharing,
+        string EffectiveExternalSharing, DateTime CreatedAt, DateTime? LastActivityAt, string Etag);
 
-    /// <summary>Changes; a key left out stays as it is.</summary>
-    public sealed record PatchSite(string? Name, long? StorageQuotaBytes, string? ExternalSharing, IReadOnlyList<string>? Owners);
+    /// <summary>Changes; a key left out stays as it is. <c>externalSharing: null</c> goes back to the organization's level.</summary>
+    private sealed record PatchSite(string? Name, long? StorageQuotaBytes, JsonElement? ExternalSharing, IReadOnlyList<string>? Owners);
+
+    /// <summary>The body read by hand: model binding turns a JSON <c>null</c> into "left out", and null means something for external sharing.</summary>
+    private static PatchSite Read(JsonElement raw, List<(string Code, string Field)> errors)
+    {
+        if (raw.ValueKind != JsonValueKind.Object) { errors.Add(("field_invalid", "body")); return new PatchSite(null, null, null, null); }
+        string? name = null;
+        long? quota = null;
+        JsonElement? sharing = null;
+        List<string>? owners = null;
+        foreach (var p in raw.EnumerateObject())
+        {
+            switch (p.Name)
+            {
+                case "name" when p.Value.ValueKind == JsonValueKind.String: name = p.Value.GetString(); break;
+                case "storageQuotaBytes" when p.Value.ValueKind == JsonValueKind.Number && p.Value.TryGetInt64(out var q): quota = q; break;
+                case "externalSharing": sharing = p.Value.Clone(); break;
+                case "owners" when p.Value.ValueKind == JsonValueKind.Array && p.Value.EnumerateArray().All(o => o.ValueKind == JsonValueKind.String):
+                    owners = p.Value.EnumerateArray().Select(o => o.GetString()!).ToList(); break;
+                case "name" or "storageQuotaBytes" or "owners": errors.Add(("field_invalid", p.Name)); break;
+                default: errors.Add(("field_unknown", p.Name)); break;
+            }
+        }
+        return new PatchSite(name, quota, sharing, owners);
+    }
 
     public sealed record CreateSite(string? Name, IReadOnlyList<string>? Owners);
 
@@ -56,28 +80,33 @@ public sealed class BlueAdminSitesController(IAppDbContext db, ISender mediator,
 
     /// <summary>Contract 3.4: <c>If-Match</c>, all or nothing (every value is checked before anything is written).</summary>
     [HttpPatch("sites/{id:guid}")]
-    public async Task<IActionResult> Patch(Guid id, [FromBody] PatchSite? body, CancellationToken ct)
+    public async Task<IActionResult> Patch(Guid id, [FromBody] JsonElement raw, CancellationToken ct)
     {
         DemandWrite();
         var current = await ItemAsync(id, ct);
         BlueAdminWrites.CheckIfMatch(Request, current.Etag);
-        body ??= new PatchSite(null, null, null, null);
         var errors = new List<(string Code, string Field)>();
+        var body = Read(raw, errors);
         var name = body.Name?.Trim();
         if (body.Name is not null && name!.Length is 0 or > 255) errors.Add(("field_invalid", "name"));
         if (body.StorageQuotaBytes is { } q && q is < Gb / 10 or > 100_000 * Gb) errors.Add(("field_invalid", "storageQuotaBytes"));
+        // Left out: no change; null: the organization's level; a value: the site's own (as strict or stricter than the organization's).
+        var changeSharing = body.ExternalSharing is not null;
         ExternalSharing? sharing = null;
-        if (body.ExternalSharing is not null)
+        string? sharingKey = null;
+        if (body.ExternalSharing is { ValueKind: JsonValueKind.String } v
+            && Sharing.FirstOrDefault(s => s.Contract == v.GetString()) is { Contract: not null } match)
         {
-            if (Sharing.FirstOrDefault(s => s.Contract == body.ExternalSharing) is { Contract: not null } s) sharing = s.Stored;
-            else errors.Add(("field_invalid", "externalSharing"));
+            sharing = match.Stored;
+            sharingKey = match.Contract;
         }
+        else if (body.ExternalSharing is { ValueKind: not JsonValueKind.Null }) errors.Add(("field_invalid", "externalSharing"));
         var owners = body.Owners is null ? null : Subs(body.Owners, errors);
         if (errors.Count > 0) throw BlueAdminException.Validation(errors);
 
         if (name is not null && name != current.Name) await mediator.Send(new RenameSiteCommand(id, name), ct);
         if (body.StorageQuotaBytes is { } bytes && bytes != current.StorageQuotaBytes) await mediator.Send(new SetSiteQuotaCommand(id, bytes / (double)Gb), ct);
-        if (sharing is { } level && body.ExternalSharing != current.ExternalSharing) await mediator.Send(new SetSiteSharingCommand(id, level), ct);
+        if (changeSharing && sharingKey != current.ExternalSharing) await mediator.Send(new SetSiteSharingCommand(id, sharing), ct);
         if (owners is not null && !owners.Select(o => o.ToString()).SequenceEqual(current.Owners)) await mediator.Send(new SetSiteOwnersCommand(id, owners[0], owners), ct);
 
         var item = await ItemAsync(id, ct);
@@ -165,13 +194,15 @@ public sealed class BlueAdminSitesController(IAppDbContext db, ISender mediator,
                 .Select(m => new { m.WorkspaceId, m.UserId, m.MemberRole }).ToListAsync(ct))
             .GroupBy(m => m.WorkspaceId)
             .ToDictionary(g => g.Key, g => g.OrderBy(m => m.MemberRole).ThenBy(m => m.UserId).Select(m => m.UserId.ToString()).ToList());
+        var own = await db.Workspaces.AsNoTracking().Where(w => spaces.Contains(w.Id)).ToDictionaryAsync(w => w.Id, w => w.ExternalSharing, ct);
         return rows.Select(r =>
         {
             var o = owners.GetValueOrDefault(r.SpaceId) ?? [];
-            var sharing = Sharing.First(s => s.Stored == r.ExternalSharing).Contract;
+            var effective = Sharing.First(s => s.Stored == r.ExternalSharing).Contract;
+            var sharing = own.GetValueOrDefault(r.SpaceId) is { } level ? Sharing.First(s => s.Stored == level).Contract : null;
             var etag = "\"" + Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(
                 JsonSerializer.Serialize(new { r.Title, r.QuotaBytes, sharing, o })))).Substring(0, 16) + "\"";
-            return new SiteItem(r.Id.ToString(), r.Title, links.Web("/sites/" + r.Alias), o, r.UsedBytes, r.QuotaBytes, sharing, r.CreatedAt,
+            return new SiteItem(r.Id.ToString(), r.Title, links.Web("/sites/" + r.Alias), o, r.UsedBytes, r.QuotaBytes, sharing, effective, r.CreatedAt,
                 r.LastActivityAt, etag);
         }).ToList();
     }

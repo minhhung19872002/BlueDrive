@@ -415,7 +415,9 @@ public class BlueAdminContractTests(BlueIdApiFactory factory)
         site.GetProperty("name").GetString().Should().Be(name);
         site.GetProperty("url").GetString().Should().Contain("/sites/phong-ke-toan");
         site.GetProperty("owners").EnumerateArray().Select(o => o.GetString()).Should().Equal(owner.Sub.ToString());
-        site.GetProperty("externalSharing").GetString().Should().BeOneOf("ONLY_ORG", "EXISTING_GUESTS", "NEW_AND_EXISTING_GUESTS", "ANYONE");
+        // A new site follows the organization: no level of its own, the effective one is the organization's.
+        site.GetProperty("externalSharing").ValueKind.Should().Be(JsonValueKind.Null);
+        site.GetProperty("effectiveExternalSharing").GetString().Should().BeOneOf("ONLY_ORG", "EXISTING_GUESTS", "NEW_AND_EXISTING_GUESTS", "ANYONE");
 
         // List and search.
         var list = (await Envelope(await admin.GetAsync($"/blueadmin/v1/sites?search={Uri.EscapeDataString(name)}&top=10"), HttpStatusCode.OK)).GetProperty("data");
@@ -441,6 +443,13 @@ public class BlueAdminContractTests(BlueIdApiFactory factory)
         patched.GetProperty("owners").EnumerateArray().Select(o => o.GetString()).Should().Equal(other.Sub.ToString(), owner.Sub.ToString());
         patched.GetProperty("etag").GetString().Should().NotBe(etag);
         Code(await Envelope(await Patch(admin, url, etag, new { name = "Cũ" }), HttpStatusCode.PreconditionFailed)).Should().Be("etag_mismatch");
+        patched.GetProperty("effectiveExternalSharing").GetString().Should().Be("ONLY_ORG");
+        // null: back to the organization's level; a key left out stays.
+        var reset = (await Envelope(await Patch(admin, url, patched.GetProperty("etag").GetString(), new { externalSharing = (string?)null }), HttpStatusCode.OK))
+            .GetProperty("data");
+        reset.GetProperty("externalSharing").ValueKind.Should().Be(JsonValueKind.Null);
+        reset.GetProperty("name").GetString().Should().Be(renamed);
+        reset.GetProperty("storageQuotaBytes").GetInt64().Should().Be(3L << 30);
 
         // A support session reads but does not write.
         var support = Admin(roles: ["Drive.Admin", "Site.Admin"], act: new Dictionary<string, object> { ["sub"] = Guid.NewGuid().ToString(), ["bid_support"] = true });

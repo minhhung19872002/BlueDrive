@@ -1175,9 +1175,10 @@ Mã ở `src/BlueDrive.Api/BlueAdmin/`, phép thử `BlueAdminContractTests`.
 
 - `GET /blueadmin/v1/sites?search=&cursor=&top=` (site đang hoạt động; `cursor` là số trang dạng chuỗi, `top` 1–200, mặc định 50),
   `GET|PATCH|DELETE /blueadmin/v1/sites/{id}`, `POST /blueadmin/v1/sites`. Mục: `id`, `name`, `url` (tuyệt đối), `owners[]` (`sub`, chủ chính
-  trước), `storageUsedBytes`, `storageQuotaBytes`, `externalSharing` (`ONLY_ORG|EXISTING_GUESTS|NEW_AND_EXISTING_GUESTS|ANYONE`, cùng giá trị
-  với khoá `externalSharing` của mục 9), `createdAt`, `lastActivityAt`, `etag` (cũng ở tiêu đề `ETag`).
-- PATCH nhận thẳng `{ name?, storageQuotaBytes?, externalSharing?, owners? }` (không bọc `values` như phiếu người/thiết đặt — mục của site không
+  trước), `storageUsedBytes`, `storageQuotaBytes`, `externalSharing` (mức riêng của site: `ONLY_ORG|EXISTING_GUESTS|NEW_AND_EXISTING_GUESTS|ANYONE`,
+  cùng giá trị với khoá `externalSharing` của mục 9; `null` = theo tổ chức), `effectiveExternalSharing` (mức đang áp dụng), `createdAt`, `lastActivityAt`, `etag` (cũng ở tiêu đề `ETag`).
+- PATCH nhận thẳng `{ name?, storageQuotaBytes?, externalSharing?, owners? }` (khoá vắng mặt = giữ nguyên, `externalSharing: null` = trở về
+  mức của tổ chức — thân đọc thủ công vì model binding coi `null` như vắng mặt; khoá lạ → `field_unknown`) (không bọc `values` như phiếu người/thiết đặt — mục của site không
   phải tài liệu trường), cần `If-Match`, kiểm mọi giá trị trước khi ghi. Mỗi thay đổi đi qua lệnh của trung tâm quản trị BlueSite (hạn mức,
   chia sẻ, chủ sở hữu) và để một dòng kiểm toán; đổi tên dùng `RenameSiteCommand` mới (quản trị viên không phải chủ site, còn
   `UpdateSiteInfoCommand` chỉ cho chủ site).
