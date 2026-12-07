@@ -250,7 +250,19 @@ public sealed class RestoreRunner(IOptions<BackupOptions> backupOptions, IOption
             {
                 var storageRoot = Path.GetFullPath(storageOptions.Value.LocalRoot);
                 Directory.CreateDirectory(storageRoot);
-                await TarFile.ExtractToDirectoryAsync(archive, storageRoot, overwriteFiles: true, ct);
+                // Windows: a file being overwritten can be held open for a moment by a scanner or indexer that read it just now
+                // (a sharing violation, "being used by another process"); extracting again overwrites from the start.
+                for (var attempt = 1; ; attempt++)
+                    try
+                    {
+                        await TarFile.ExtractToDirectoryAsync(archive, storageRoot, overwriteFiles: true, ct);
+                        break;
+                    }
+                    catch (IOException e) when (OperatingSystem.IsWindows() && attempt < 5 && e is not FileNotFoundException and not DirectoryNotFoundException)
+                    {
+                        logger.LogWarning(e, "Tệp đang bị tiến trình khác mở khi phục hồi, thử lại lần {Attempt}", attempt + 1);
+                        await Task.Delay(TimeSpan.FromMilliseconds(500 * attempt), ct);
+                    }
                 continue;
             }
             await using var fs = File.OpenRead(archive);
