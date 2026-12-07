@@ -1148,3 +1148,12 @@ Mã ở `src/BlueDrive.Api/BlueAdmin/`, phép thử `BlueAdminContractTests`.
   không đọc được → đếm, báo cáo (Q1).
 - Sửa lỗi có sẵn: `ListItemStore` kiểm "tham chiếu còn tồn tại" cho mọi giá trị mảng → mục có cột nhiều lựa chọn/nhãn lỗi 500
   (`Guid.Parse`); giờ chỉ kiểm các kiểu tham chiếu (phép thử `ListTests.Multiple_choices_and_tags…`).
+- Bước 4 (trang, `M365Pages`): danh sách trang qua `pages/microsoft.graph.sitePage`, từng trang đọc lại kèm `$expand=canvasLayout`. Phần
+  ngang giữ bố cục (oneColumn/twoColumns/threeColumns/oneThird*/fullWidth) và nền (`emphasis` none/neutral/soft/strong); thừa cột thì
+  gộp vào cột cuối; phần dọc đặt cuối trang (báo cáo). `textWebPart` → khối `text` (HTML qua bộ làm sạch như mọi trang); `standardWebPart`
+  → khối chữ gồm tiêu đề, `searchablePlainTexts`, `links` — **không ánh xạ theo GUID `webPartType`** (Graph không công bố, đổi được bất cứ
+  lúc nào), báo cáo từng phần. `Home.aspx` điền vào trang chủ có sẵn của site (giữ tiêu đề là tên site). Trang đã xuất bản → xuất bản ngay;
+  chưa → bản nháp. Chạy lại: so `eTag`; đổi → mở phiên sửa, lưu, xuất bản lại.
+- Thư viện mặc định của site SharePoint (`/sites/{id}/drive`, "Documents") → thư viện mặc định của site BlueSite (gốc không gian), các
+  thư viện khác → thư viện cùng tên. Điều hướng (Graph không đọc được, Q1): thêm một liên kết cho mỗi thư viện khác và mỗi danh sách đã
+  chuyển, không trùng khi chạy lại.

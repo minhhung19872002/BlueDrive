@@ -34,12 +34,14 @@ public sealed class M365RunStats
     public int Items { get; set; }
     /// <summary>List items with attachments (not readable through Graph, reported).</summary>
     public int Attachments { get; set; }
+    public int Pages { get; set; }
+    public int News { get; set; }
 
     public void Add(M365RunStats o)
     {
         Folders += o.Folders; Files += o.Files; Bytes += o.Bytes; Versions += o.Versions; Unchanged += o.Unchanged; Updated += o.Updated;
         Renamed += o.Renamed; Failed += o.Failed; DeletedAtSource += o.DeletedAtSource; HashMismatches += o.HashMismatches; RangeRetries += o.RangeRetries;
-        Columns += o.Columns; Items += o.Items; Attachments += o.Attachments;
+        Columns += o.Columns; Items += o.Items; Attachments += o.Attachments; Pages += o.Pages; News += o.News;
     }
 }
 
@@ -79,7 +81,7 @@ public sealed class StartM365RunHandler(IAppDbContext db, ICurrentUser me, IPerm
 /// </summary>
 public sealed class RunM365TransferHandler(IAppDbContext db, IM365Graph graph, ISensitiveDataProtector protector, ISettingsService settings, SiteProvisioner sites,
     IFileContentService content, IFileTypeInspector types, QuotaService quota, Libraries.Libraries libraries, IBackgroundJobs jobs, IMalwareScanPolicy scan,
-    IAuditLogger audit, M365Lists lists, TimeProvider clock, ILogger<RunM365TransferHandler> logger)
+    IAuditLogger audit, M365Lists lists, M365Pages sitePages, Lists.ListSchema listSchema, TimeProvider clock, ILogger<RunM365TransferHandler> logger)
     : IRequestHandler<RunM365TransferCommand, Unit>
 {
     private const int ProblemsShown = 200;
@@ -122,12 +124,17 @@ public sealed class RunM365TransferHandler(IAppDbContext db, IM365Graph graph, I
                     await db.SaveChangesAsync(ct);
                 }
                 siteTargets.Add((scope.Sites[i], target));
+                // The site's default library ("Documents") goes to the BlueSite site's default library; the others to libraries of the same name.
+                var defaultDrive = await DefaultDriveAsync(site.Id, ct);
                 await foreach (var page in graph.PagesAsync(_session, $"/sites/{Uri.EscapeDataString(site.Id)}/drives?$select=id,name", ct))
                     foreach (var d in Values(page))
                     {
                         var name = Str(d, "name");
-                        var source = await SourceAsync("drive", site.Id, d.GetProperty("id").GetString()!, $"{site.Name} / {name}", ct);
-                        if (target is null) work.Add((source, Guid.Empty, null, $"site mới \"{site.Name}\" / {name}"));
+                        var driveId = d.GetProperty("id").GetString()!;
+                        var isDefault = driveId == defaultDrive;
+                        var source = await SourceAsync("drive", site.Id, driveId, $"{site.Name} / {name}", ct);
+                        if (target is null) work.Add((source, Guid.Empty, null, $"site mới \"{site.Name}\" / {(isDefault ? "thư viện mặc định" : name)}"));
+                        else if (isDefault) work.Add((source, target.SpaceId, null, $"site /sites/{target.UrlAlias} / thư viện mặc định"));
                         else
                         {
                             var library = await LibraryAsync(target.SpaceId, name, ct);
@@ -171,7 +178,11 @@ public sealed class RunM365TransferHandler(IAppDbContext db, IM365Graph graph, I
             var run = new M365RunContext(_m, _session, _dry, _actor, _actorName);
             for (var i = 0; i < siteTargets.Count; i++)
             {
-                results.AddRange(await lists.MoveAsync(run, siteTargets[i].Source, siteTargets[i].Target, ct));
+                var (siteSource, siteTarget) = siteTargets[i];
+                var listResults = await lists.MoveAsync(run, siteSource, siteTarget, ct);
+                results.AddRange(listResults);
+                results.Add(await sitePages.MoveAsync(run, siteSource, siteTarget, ct));
+                if (siteTarget is not null && !_dry) await NavigationAsync(siteTarget, work.Where(w => w.Workspace == siteTarget.SpaceId).Select(w => w.Root), ct);
                 _m.Progress = Math.Min(99, (work.Count + i + 1) * 100 / (work.Count + siteTargets.Count));
                 _m.UpdatedAt = clock.GetUtcNow().UtcDateTime;
                 await db.SaveChangesAsync(ct);
@@ -229,6 +240,38 @@ public sealed class RunM365TransferHandler(IAppDbContext db, IM365Graph graph, I
         var alias = new string(plain.Select(c => char.IsAsciiLetterOrDigit(c) ? c : '-').ToArray()).Trim('-');
         while (alias.Contains("--")) alias = alias.Replace("--", "-");
         return alias.Length < 3 ? $"site-{alias}".TrimEnd('-') : alias.Length > 50 ? alias[..50].TrimEnd('-') : alias;
+    }
+
+    private async Task<string?> DefaultDriveAsync(string siteId, CancellationToken ct)
+    {
+        try
+        {
+            return Str(await graph.GetAsync(_session, $"/sites/{Uri.EscapeDataString(siteId)}/drive?$select=id", ct), "id");
+        }
+        catch (M365GraphException e) when (e.IsNotFound) { return null; }
+    }
+
+    /// <summary>
+    /// Graph does not read SharePoint navigation (decision Q1): the site's navigation gets a link to each library and list moved, once, after
+    /// what the site already has.
+    /// </summary>
+    private async Task NavigationAsync(Site site, IEnumerable<Guid?> libraries, CancellationToken ct)
+    {
+        var order = await db.NavigationNodes.Where(n => n.SiteId == site.Id && n.Area == NavigationArea.Site && n.ParentId == null && n.DeletedAt == null).MaxAsync(n => (int?)n.SortOrder, ct) ?? 0;
+        foreach (var library in libraries.OfType<Guid>().Distinct())
+        {
+            if (await db.NavigationNodes.AnyAsync(n => n.SiteId == site.Id && n.Area == NavigationArea.Site && n.TargetKind == NavigationTargetKind.Library && n.TargetId == library && n.DeletedAt == null, ct))
+                continue;
+            var name = await db.Folders.Where(f => f.Id == library).Select(f => f.Name).FirstAsync(ct);
+            db.NavigationNodes.Add(new NavigationNode
+            {
+                Area = NavigationArea.Site, SiteId = site.Id, Title = name, TargetKind = NavigationTargetKind.Library, TargetId = library, SortOrder = ++order, TenantId = site.TenantId,
+            });
+        }
+        await db.SaveChangesAsync(ct);
+        var moved = await db.M365Sources.Where(s => s.MigrationId == _m.Id && s.Kind == "list" && s.TargetId != null).Select(s => s.TargetId!.Value).ToListAsync(ct);
+        foreach (var list in await db.Lists.Where(l => l.SiteId == site.Id && moved.Contains(l.Id) && l.DeletedAt == null).ToListAsync(ct))
+            await listSchema.SetNavigationAsync(site, list, true, ct);
     }
 
     /// <summary>The library of the site with that name (the default "Documents" of a site made by an earlier run), or a new one.</summary>

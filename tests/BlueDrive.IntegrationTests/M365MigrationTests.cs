@@ -245,7 +245,11 @@ public class M365MigrationTests(BlueIdApiFactory factory)
             var content = scope.ServiceProvider.GetRequiredService<BlueDrive.Application.Abstractions.IFileContentService>();
             var target = await db.Sites.AsNoTracking().SingleAsync(x => x.UrlAlias == "ke-toan");
             var libraries = await db.Folders.AsNoTracking().Where(f => f.WorkspaceId == target.SpaceId && f.ParentId == null && f.IsLibrary).Select(f => f.Name).ToListAsync();
-            libraries.Should().Contain(["Documents", "Hợp đồng"]);
+            libraries.Should().Contain("Hợp đồng").And.NotContain("Documents", "the default library goes to the site's default library");
+            (await db.Folders.AsNoTracking().SingleAsync(f => f.WorkspaceId == target.SpaceId && f.Name == "2026")).ParentId.Should().BeNull();
+            var contract = await db.Folders.AsNoTracking().SingleAsync(f => f.WorkspaceId == target.SpaceId && f.Name == "Hợp đồng" && f.IsLibrary);
+            (await db.NavigationNodes.AsNoTracking().CountAsync(n => n.SiteId == target.Id && n.TargetKind == Domain.Enums.NavigationTargetKind.Library && n.TargetId == contract.Id))
+                .Should().Be(1, "Graph cannot read the navigation: a link to each library moved");
             var file = await db.Files.AsNoTracking().Include(f => f.Versions).SingleAsync(f => f.WorkspaceId == target.SpaceId && f.Name == "so-cai.xlsx");
             var folder = await db.Folders.AsNoTracking().SingleAsync(f => f.Id == file.FolderId);
             folder.Name.Should().Be("Quý 1");
@@ -419,6 +423,98 @@ public class M365MigrationTests(BlueIdApiFactory factory)
             values.GetProperty(key).GetDecimal().Should().Be(99);
             values.TryGetProperty((await db.LibraryColumns.AsNoTracking().SingleAsync(c => c.LibraryId == list.Id && c.Name == "Khách")).Key, out _).Should().BeTrue("an update keeps the lookup");
             (await db.ListItems.CountAsync(i => i.ListId == list.Id && i.DeletedAt == null)).Should().Be(2, "deleted at the source, kept here");
+        }
+    }
+
+    [Fact]
+    public async Task Pages_and_news_move_with_their_sections_and_the_home_page_is_filled()
+    {
+        var (admin, t, connection) = await SetUpAsync();
+        var site = t.AddSite("/sites/truyen-thong", "Truyền thông");
+        site.AddDrive("Documents");
+        site.AddList("Sự kiện").AddItem(new JsonObject { ["Title"] = "Hội nghị" });
+        JsonObject Text(string html) => new() { ["@odata.type"] = "#microsoft.graph.textWebPart", ["innerHtml"] = html };
+        site.AddPage("Home", name: "Home.aspx", canvasLayout: new JsonObject
+        {
+            ["horizontalSections"] = new JsonArray(new JsonObject
+            {
+                ["layout"] = "oneColumn", ["emphasis"] = "soft", ["columns"] = new JsonArray(new JsonObject { ["webparts"] = new JsonArray(Text("<p>Chào mừng</p>")) }),
+            }),
+        });
+        var about = site.AddPage("Giới thiệu", description: "Về chúng tôi", canvasLayout: new JsonObject
+        {
+            ["horizontalSections"] = new JsonArray(new JsonObject
+            {
+                ["layout"] = "twoColumns", ["emphasis"] = "none", ["columns"] = new JsonArray(
+                    new JsonObject { ["webparts"] = new JsonArray(Text("<h2>Sứ mệnh</h2><p>Phục vụ <script>alert(1)</script>tốt</p>")) },
+                    new JsonObject
+                    {
+                        ["webparts"] = new JsonArray(new JsonObject
+                        {
+                            ["@odata.type"] = "#microsoft.graph.standardWebPart", ["webPartType"] = "c70391ea-0b10-4ee9-b2b4-006d3fcad0cd",
+                            ["data"] = new JsonObject
+                            {
+                                ["title"] = "Liên kết nhanh",
+                                ["serverProcessedContent"] = new JsonObject
+                                {
+                                    ["searchablePlainTexts"] = new JsonArray(new JsonObject { ["key"] = "items[0].title", ["value"] = "Cổng thông tin" }),
+                                    ["links"] = new JsonArray(new JsonObject { ["key"] = "items[0].url", ["value"] = "https://example.test/portal" }),
+                                },
+                            },
+                        }),
+                    }),
+            }),
+            ["verticalSection"] = new JsonObject { ["emphasis"] = "strong", ["webparts"] = new JsonArray(Text("<p>Bên lề</p>")) },
+        });
+        site.AddPage("Tin mới", news: true, published: false, canvasLayout: new JsonObject
+        {
+            ["horizontalSections"] = new JsonArray(new JsonObject { ["layout"] = "oneColumn", ["columns"] = new JsonArray(new JsonObject { ["webparts"] = new JsonArray(Text("<p>Nháp</p>")) }) }),
+        });
+        var id = await MigrationAsync(admin, connection, [$"https://{t.Host}/sites/truyen-thong"]);
+
+        var dry = (await RunAsync(admin, id, dry: true)).GetProperty("totals");
+        dry.GetProperty("pages").GetInt32().Should().Be(2);
+        dry.GetProperty("news").GetInt32().Should().Be(1);
+
+        var run = await RunAsync(admin, id);
+        run.GetProperty("totals").GetProperty("failed").GetInt32().Should().Be(0);
+        var problems = run.GetProperty("sources").EnumerateArray().SelectMany(x => x.GetProperty("problems").EnumerateArray()).Select(p => p.GetString()!).ToList();
+        problems.Should().Contain("Trang \"Giới thiệu\": phần web \"Liên kết nhanh\" chuyển thành khối chữ.");
+        problems.Should().Contain(p => p.Contains("Tin mới") && p.Contains("bản nháp"));
+        await using (var scope = factory.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            var target = await db.Sites.AsNoTracking().SingleAsync(x => x.UrlAlias == "truyen-thong");
+            var home = await db.Pages.AsNoTracking().SingleAsync(p => p.Id == target.HomePageId);
+            home.Content.Should().Contain("Chào mừng");
+            home.Status.Should().Be(Domain.Enums.PageStatus.Published);
+            var page = await db.Pages.AsNoTracking().SingleAsync(p => p.SiteId == target.Id && p.Title == "Giới thiệu");
+            page.Status.Should().Be(Domain.Enums.PageStatus.Published);
+            page.Description.Should().Be("Về chúng tôi");
+            page.Content.Should().NotContain("<script").And.Contain("Sứ mệnh").And.Contain("https://example.test/portal");
+            var content = JsonDocument.Parse(page.Content).RootElement.GetProperty("sections");
+            content.GetArrayLength().Should().Be(2);
+            content[0].GetProperty("layout").GetString().Should().Be("two");
+            content[1].GetProperty("background").GetProperty("kind").GetString().Should().Be("strong");
+            var news = await db.Pages.AsNoTracking().SingleAsync(p => p.SiteId == target.Id && p.Title == "Tin mới");
+            news.IsNews.Should().BeTrue();
+            news.Status.Should().Be(Domain.Enums.PageStatus.Draft);
+            var list = await db.Lists.AsNoTracking().SingleAsync(l => l.SiteId == target.Id && l.Title == "Sự kiện");
+            (await db.NavigationNodes.AsNoTracking().CountAsync(n => n.SiteId == target.Id && n.TargetKind == Domain.Enums.NavigationTargetKind.List && n.TargetId == list.Id)).Should().Be(1);
+        }
+
+        var again = (await RunAsync(admin, id)).GetProperty("totals");
+        again.GetProperty("pages").GetInt32().Should().Be(0);
+        about["eTag"] = "\"2\"";
+        about["title"] = "Giới thiệu chung";
+        var changed = (await RunAsync(admin, id)).GetProperty("totals");
+        changed.GetProperty("updated").GetInt32().Should().Be(1);
+        await using (var scope = factory.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            var target = await db.Sites.AsNoTracking().SingleAsync(x => x.UrlAlias == "truyen-thong");
+            (await db.Pages.AsNoTracking().CountAsync(p => p.SiteId == target.Id && p.Title.StartsWith("Giới thiệu"))).Should().Be(1);
+            (await db.NavigationNodes.AsNoTracking().CountAsync(n => n.SiteId == target.Id && n.TargetKind == Domain.Enums.NavigationTargetKind.List)).Should().Be(1, "links are not added twice");
         }
     }
 

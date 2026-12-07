@@ -108,12 +108,13 @@ public sealed class FakeGraph
         }
 
         /// <summary>A modern page or news post (<paramref name="news"/>), with the canvasLayout Graph returns.</summary>
-        public JsonObject AddPage(string title, bool news = false, JsonObject? canvasLayout = null)
+        public JsonObject AddPage(string title, bool news = false, JsonObject? canvasLayout = null, string? name = null, bool published = true, string? description = null)
         {
             var p = new JsonObject
             {
-                ["@odata.type"] = "#microsoft.graph.sitePage", ["id"] = Guid.NewGuid().ToString(), ["name"] = $"{title}.aspx", ["title"] = title,
-                ["promotionKind"] = news ? "newsPost" : "page", ["publishingState"] = new JsonObject { ["level"] = "published" },
+                ["@odata.type"] = "#microsoft.graph.sitePage", ["id"] = Guid.NewGuid().ToString(), ["name"] = name ?? $"{title}.aspx", ["title"] = title,
+                ["description"] = description, ["eTag"] = "\"1\"", ["lastModifiedDateTime"] = "2025-06-01T00:00:00Z",
+                ["promotionKind"] = news ? "newsPost" : "page", ["publishingState"] = new JsonObject { ["level"] = published ? "published" : "checkout" },
                 ["canvasLayout"] = canvasLayout ?? new JsonObject { ["horizontalSections"] = new JsonArray() },
             };
             Pages.Add(p);
@@ -350,8 +351,19 @@ public sealed class FakeGraph
                         var list = site.Lists.FirstOrDefault(l => l.Id == seg[3] || l.Name.Equals(seg[3], StringComparison.OrdinalIgnoreCase));
                         if (list is null) return Error(HttpStatusCode.NotFound, "itemNotFound", "List not found.");
                         return Page(url, (seg[4] == "items" ? list.Items : list.Columns).Select(i => (JsonObject)i.DeepClone()), skip);
+                    case "drive" when seg.Length == 3:
+                        return site.Drives.Count == 0 ? Error(HttpStatusCode.NotFound, "itemNotFound", "No drive.") : Json(HttpStatusCode.OK, new JsonObject { ["id"] = site.Drives[0].Id, ["name"] = site.Drives[0].Name });
                     case "pages" when seg.Length == 4 && seg[3] == "microsoft.graph.sitePage":
-                        return Page(url, site.Pages.Select(p => new JsonObject { ["id"] = p["id"]!.GetValue<string>(), ["promotionKind"] = p["promotionKind"]!.GetValue<string>() }), skip);
+                        // Listed without their canvas, as Graph does.
+                        return Page(url, site.Pages.Select(p =>
+                        {
+                            var copy = (JsonObject)p.DeepClone();
+                            copy.Remove("canvasLayout");
+                            return copy;
+                        }), skip);
+                    case "pages" when seg.Length == 5 && seg[4] == "microsoft.graph.sitePage":
+                        var one = site.Pages.FirstOrDefault(p => p["id"]!.GetValue<string>() == seg[3]);
+                        return one is null ? Error(HttpStatusCode.NotFound, "itemNotFound", "Page not found.") : Json(HttpStatusCode.OK, (JsonObject)one.DeepClone());
                 }
             }
             if (seg.Length >= 2 && seg[0] == "drives")
