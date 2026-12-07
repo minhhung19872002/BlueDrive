@@ -249,6 +249,16 @@ public class ItemAccessController : ApiControllerBase
     public async Task<IActionResult> Grant(Guid id, Application.Features.Access.GrantItemPermissionCommand cmd) =>
         Ok(new { granted = await Mediator.Send(cmd with { ItemId = id }) });
 
+    /// <summary>
+    /// For another product's message (BlueMail): lets each recipient open the item (<c>view</c> or <c>edit</c>) without any BlueDrive email;
+    /// per recipient <c>granted</c>, <c>link_only</c> or <c>refused</c>.
+    /// </summary>
+    [HttpPost("grant")]
+    public Task<Application.Features.Access.GrantForMessageResult> GrantForMessage(Guid id, GrantForMessageBody body) =>
+        Mediator.Send(new Application.Features.Access.GrantForMessageCommand(id, body.Recipients ?? [], body.Role ?? ""));
+
+    public sealed record GrantForMessageBody(IReadOnlyList<string>? Recipients, string? Role);
+
     [HttpPatch("permissions/{entryId:guid}")]
     public async Task<IActionResult> UpdatePermission(Guid id, Guid entryId, Application.Features.Access.UpdateItemPermissionCommand cmd)
     {

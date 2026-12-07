@@ -179,8 +179,9 @@ public static class PrincipalDisplay
 
 /// <summary>Grants a level to people, groups or units on an item; optionally until a date, with a notification (spec 5.1).</summary>
 /// <param name="Emails">People by email: an internal user with that email, or a guest from outside (invited if new; spec 2, 5.4).</param>
+/// <param name="SkipGuestInvitation">Set by <see cref="GrantForMessageCommand"/> only (never from JSON): the other product's own message is the invitation.</param>
 public sealed record GrantItemPermissionCommand(Guid ItemId, IReadOnlyList<PrincipalTarget> Targets, Guid LevelId, DateTime? ExpiresAt, bool Notify = true, string? Message = null,
-    IReadOnlyList<string>? Emails = null) : IRequest<int>;
+    IReadOnlyList<string>? Emails = null, [property: System.Text.Json.Serialization.JsonIgnore] bool SkipGuestInvitation = false) : IRequest<int>;
 
 public sealed class GrantItemPermissionValidator : AbstractValidator<GrantItemPermissionCommand>
 {
@@ -278,7 +279,7 @@ public sealed class GrantItemPermissionHandler(IAppDbContext db, ICurrentUser me
                 await notify.NotifyUserAsync(r, "share", $"{sharer} đã chia sẻ \"{node.Name}\" với bạn ({level.Name})", cmd.Message, link, ct);
         }
         // A guest always gets the email: it is how they find the item and sign in.
-        foreach (var g in byEmail.Where(x => x.IsGuest)) await guests.SendInvitationAsync(g.Id, sharer, node.Name, link, cmd.Message, ct);
+        foreach (var g in byEmail.Where(x => x.IsGuest && !cmd.SkipGuestInvitation)) await guests.SendInvitationAsync(g.Id, sharer, node.Name, link, cmd.Message, ct);
         await audit.LogAsync(new AuditEntry(AuditAction.PermissionGranted, Kind(node.Kind), node.Id, node.Name, node.SpaceId ?? node.PersonalDriveId,
             new { targets, level = level.Code, cmd.ExpiresAt, guests = byEmail.Count(x => x.IsGuest) }), ct);
         return count;

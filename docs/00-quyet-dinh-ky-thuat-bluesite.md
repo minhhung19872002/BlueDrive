@@ -1224,3 +1224,12 @@ Mã ở `src/BlueDrive.Api/BlueAdmin/`, phép thử `BlueAdminContractTests`.
   hoặc thư mục; làm việc nhóm = mọi thao tác được audit trong không gian của một site; di động = mọi thao tác có User-Agent `BlueDriveMobile/`.
 - Phép thử gọi thẳng `BlueAdminReportsController.AdoptionAsync` với kỳ hôm nay: không dời được đồng hồ của ứng dụng (gói BlueID dùng chung
   `TimeProvider`, thẻ hết hạn) và không chèn dòng audit tay (chuỗi băm).
+
+## Cấp quyền khi gửi thư từ BlueMail (D3, 07/12/2026)
+
+- `POST /api/v1/items/{id}/grant` `{ recipients: [email ≤ 50], role: "view"|"edit" }` → `{ results: [{ email, outcome, reason? }] }`:
+  `view` = cấp "Chỉ xem", `edit` = "Chỉnh sửa". `granted` = đã cấp; `link_only` = người nhận đã mở được ở mức đó (không đổi gì); `refused` =
+  địa chỉ chưa có trong danh bạ/khách, chính sách khách/tên miền, … (kèm lý do). Người gửi phải được chia sẻ mục ở mức đó (403 nếu không).
+- Không thông báo, không gửi thư (kể cả thư mời khách: `GrantItemPermissionCommand.SkipGuestInvitation`, không nhận từ JSON) — thư của
+  BlueMail là lời mời. Mọi lần cấp vẫn qua `GrantItemPermissionCommand` (chính sách, audit).
+- `GET /api/v1/files/{id}/content` → 302 tới URL ký ngắn hạn của `download-url` (Range ở đó).

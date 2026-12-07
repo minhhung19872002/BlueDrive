@@ -495,4 +495,51 @@ public class SharingModelTests(ApiFactory factory)
             .Where(e => e.GetProperty("principalKind").GetString() == "space_group").Select(e => e.GetProperty("levelName").GetString()).ToList();
         spaceGroups.Should().BeEquivalentTo(["Chủ sở hữu / Quản lý", "Chỉnh sửa"]);
     }
+
+    /// <summary>
+    /// BlueMail D3: sending a link in a mail lets each recipient open the item without any BlueDrive notification; the outcome is per
+    /// recipient. The file's content is a redirect to its signed URL.
+    /// </summary>
+    [Fact]
+    public async Task Another_products_message_grants_access_per_recipient_without_notifying()
+    {
+        var (owner, _, _) = await factory.CreateUserClientAsync("bien_tap");
+        var colleague = FakeBlueId.Person.Member();
+        var colleagueClient = factory.BearerClient(colleague);
+        (await colleagueClient.GetAsync("/api/v1/auth/me")).EnsureSuccessStatusCode();
+        var guestPerson = FakeBlueId.Person.Member(["drive.standard"]) with { Guest = true };
+        (await factory.BearerClient(guestPerson).GetAsync("/api/v1/auth/me")).EnsureSuccessStatusCode();
+        var ws = await StorageTests.PersonalWorkspaceAsync(owner);
+        var file = (await StorageTests.UploadAsync(owner, ws, null, "gui-kem-thu.png", StorageTests.Png)).GetProperty("fileId").GetGuid();
+        (await colleagueClient.GetAsync($"/api/v1/files/{file}")).IsSuccessStatusCode.Should().BeFalse();
+
+        var stranger = $"nguoi-la-{Guid.NewGuid():N}@ngoai.test";
+        var results = (await (await owner.PostAsJsonAsync($"/api/v1/items/{file}/grant",
+                new { recipients = new[] { colleague.Upn, guestPerson.Upn.ToUpperInvariant(), stranger }, role = "view" })).ReadJsonAsync())
+            .GetProperty("results").EnumerateArray().ToDictionary(r => r.GetProperty("email").GetString()!, r => r.GetProperty("outcome").GetString());
+        results[colleague.Upn.ToLowerInvariant()].Should().Be("granted");
+        results[guestPerson.Upn.ToLowerInvariant()].Should().Be("granted");
+        results[stranger].Should().Be("refused");
+        (await colleagueClient.GetAsync($"/api/v1/files/{file}")).StatusCode.Should().Be(HttpStatusCode.OK);
+        (await (await colleagueClient.GetAsync("/api/v1/notifications")).ReadJsonAsync()).GetProperty("items").EnumerateArray()
+            .Should().NotContain(n => n.GetProperty("type").GetString() == "share", "the mail is the invitation");
+
+        // Asked again: they can already open it at that level, nothing changes; edit is more, so it is granted.
+        (await (await owner.PostAsJsonAsync($"/api/v1/items/{file}/grant", new { recipients = new[] { colleague.Upn }, role = "view" })).ReadJsonAsync())
+            .GetProperty("results")[0].GetProperty("outcome").GetString().Should().Be("link_only");
+        (await (await owner.PostAsJsonAsync($"/api/v1/items/{file}/grant", new { recipients = new[] { colleague.Upn }, role = "edit" })).ReadJsonAsync())
+            .GetProperty("results")[0].GetProperty("outcome").GetString().Should().Be("granted");
+        (await owner.PostAsJsonAsync($"/api/v1/items/{file}/grant", new { recipients = new[] { colleague.Upn }, role = "owner" })).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+
+        // Someone who may not share the item cannot grant through a mail either.
+        var (other, _, _) = await factory.CreateUserClientAsync("bien_tap");
+        (await other.PostAsJsonAsync($"/api/v1/items/{file}/grant", new { recipients = new[] { colleague.Upn }, role = "view" })).IsSuccessStatusCode.Should().BeFalse();
+
+        // The content: a redirect to the short-lived signed URL.
+        using var noRedirect = factory.CreateClient(new Microsoft.AspNetCore.Mvc.Testing.WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+        noRedirect.DefaultRequestHeaders.Authorization = owner.DefaultRequestHeaders.Authorization;
+        var content = await noRedirect.GetAsync($"/api/v1/files/{file}/content");
+        content.StatusCode.Should().Be(HttpStatusCode.Redirect);
+        content.Headers.Location!.ToString().Should().Contain("/content/");
+    }
 }

@@ -385,6 +385,11 @@ public class DriveController : ApiControllerBase
     public async Task<IActionResult> SetFavorite(SetFavoriteCommand cmd) { await Mediator.Send(cmd); return NoContent(); }
 
     /// <summary>URL ký ngắn hạn để xem (inline=true) hoặc tải xuống tệp; hỗ trợ HTTP Range.</summary>
+    /// <summary>The file's content: a 302 to a short-lived signed URL (the same as <c>download-url</c>; Range supported there).</summary>
+    [HttpGet("files/{id:guid}/content")]
+    public async Task<IActionResult> FileContent(Guid id, [FromQuery] bool inline = false) =>
+        Redirect((await Mediator.Send(new GetDownloadUrlQuery(id, null, inline))).Url);
+
     [HttpGet("files/{id:guid}/download-url")]
     public Task<DownloadUrlDto> DownloadUrl(Guid id, [FromQuery] Guid? versionId, [FromQuery] bool inline = false) => Mediator.Send(new GetDownloadUrlQuery(id, versionId, inline));
 
