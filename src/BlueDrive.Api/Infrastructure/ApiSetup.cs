@@ -30,6 +30,9 @@ public static class ApiSetup
         services.AddHostedService<BlueDrive.Api.Realtime.RealtimeRelay>();
         services.AddHostedService<BlueDrive.Api.Realtime.SyncChangeBroadcaster>();
         services.AddScoped<BlueDrive.Application.Features.Sync.ISyncNotifier, BlueDrive.Api.Realtime.HubSyncNotifier>();
+        // BlueAdmin administration contract (/blueadmin/v1).
+        services.AddSingleton<BlueDrive.Api.BlueAdmin.BlueAdminLinks>();
+        services.AddSingleton<BlueDrive.Api.BlueAdmin.BlueAdminHealth>();
         services.AddHostedService<BlueDrive.Api.Storage.TusCleanupService>();
         services.AddBlueDriveHangfire(config, runServer: false);
         services.AddProblemDetails();

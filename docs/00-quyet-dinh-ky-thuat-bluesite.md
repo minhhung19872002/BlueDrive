@@ -1070,3 +1070,27 @@ valueStyle→styles.content`, `Tag bordered={false}→variant="filled"`, `Divide
 - E2E bám lớp nội bộ đổi tên: `.ant-drawer-content`→`.ant-drawer-section`, `.ant-select-selection-item`→`.ant-select` + `hasText`.
 - `context-menu` "Cắt / Sao chép / Dán": URL đổi trước khi danh sách thư mục cha thay danh sách cũ (`ExplorerInner` dựng lại theo thư mục)
   → bấm phải trong khoảng đó mở menu ở danh sách sắp bị bỏ (chập chờn ~1/3 với AntD 6); phép thử chờ dòng của thư mục cha trước.
+
+## 60. Hợp đồng quản trị BlueAdmin `/blueadmin/v1` (2026-12-07)
+
+Yêu cầu `P-DRIVE-01…11` của BlueAdmin (`D:\Source\BlueAdmin\docs\yeu-cau\P-drive.md`, hợp đồng `docs/05-hop-dong-quan-tri.md` 1.0).
+Mã ở `src/BlueDrive.Api/BlueAdmin/`, phép thử `BlueAdminContractTests`.
+
+- **Thẻ** (P-DRIVE-01): `/blueadmin/v1` chỉ nhận thẻ BlueID bearer (không cookie BFF) — thẻ người có phạm vi `drive.admin` (BlueID 1.23 mục
+  3.5) và người đó là quản trị BlueDrive/BlueSite, hoặc thẻ ứng dụng `blueadmin` có vai trò `AdminCenter.Read` (chỉ `GET` health/summary/
+  reports). Bộ chặn riêng chạy **trước** bộ chặn BlueID thường (không cần giấy phép BlueDrive: người quản trị có thể không dùng BlueDrive);
+  mọi trả lời, kể cả 401/403/404, có `BlueAdmin-Contract: 1.0` và khuôn `{ success, data, message, errors }`. Ngược lại, thẻ có `drive.admin`
+  bị từ chối ở mọi đường khác (`/api/v1`, hub, tus): nó sinh ra để quản trị, không để đụng tệp của người đó.
+- **Quản trị viên toàn cục** (`bid_admin_roles` có `GLOBAL_ADMIN`, BlueID 1.22) được coi như có `Drive.Admin` + `Site.Admin` **ở mọi nơi** trong
+  BlueDrive (vai trò cục bộ "Quản trị hệ thống"/"Quản trị site"), như Global Admin của Microsoft 365 quản trị SharePoint. Chỉ áp ở
+  `/blueadmin/v1` thì vai trò cục bộ bật/tắt theo từng lần đăng nhập. Không phải leo thang: người đó tự gán được `Drive.Admin` ở BlueID.
+  Sự kiện `role.assignment_changed` gỡ `Drive.Admin` của một quản trị viên toàn cục bỏ vai trò cục bộ tới thẻ kế tiếp (≤ 15 phút).
+- Phiên hỗ trợ (`act.bid_support`) chỉ đọc (`403 support_session_read_only`).
+- Chuỗi hiển thị en/vi ở `BlueAdminText` (theo `Accept-Language`, thiếu → tiếng Anh) — không lẫn vào tệp dịch của web.
+- Thẻ người (mục 5): `users.id` chính là `sub`; người chưa có ở bản sao danh bạ hoặc thuộc tenant khác → `404 user_not_found`.
+  Hạn mức sửa được (bytes, 0 = không giới hạn), ghi cả `users.quota_bytes` lẫn ổ cá nhân, ETag theo giá trị sửa được, nhật ký `ConfigChange`
+  `{via: blueadmin}`. Liên kết `user_settings` = `/admin/users?user={sub}` (trang Người dùng lọc đúng một người).
+- Tình trạng (mục 13): thăm dò CSDL, kho tệp (ghi/xoá), ONLYOFFICE, Worker Hangfire; mỗi phép 1,5 s, đệm 30 s; không lộ máy/địa chỉ (chi tiết
+  chỉ ở log). BlueSite và đồng bộ máy tính chạy trên API + CSDL nên theo trạng thái CSDL.
+- Tóm tắt (mục 4): hạn mức tổ chức = cài đặt `quota.tenant_gb` (BlueDrive chưa có giới hạn theo gói/SKU); việc cần làm: sắp hết dung lượng
+  (ngưỡng `quota.warning_percent`), site không chủ, liên kết "bất kỳ ai" còn hiệu lực.

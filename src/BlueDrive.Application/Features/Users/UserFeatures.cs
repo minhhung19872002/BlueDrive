@@ -34,7 +34,8 @@ public static class UserStatusNames
 }
 
 // ---------- Queries ----------
-public sealed record ListUsersQuery(Guid? OrganizationId, bool IncludeSubOrganizations, Guid? RoleId, Guid? GroupId, string? Status)
+/// <param name="UserId">One person (the deep link BlueAdmin opens, <c>/admin/users?user={sub}</c>).</param>
+public sealed record ListUsersQuery(Guid? OrganizationId, bool IncludeSubOrganizations, Guid? RoleId, Guid? GroupId, string? Status, Guid? UserId = null)
     : PageQuery, IRequest<PagedResult<UserDto>>;
 
 public static class UserQueries
@@ -51,6 +52,7 @@ public static class UserQueries
             }
             else query = query.Where(u => u.OrganizationId == q.OrganizationId);
         }
+        if (q.UserId.HasValue) query = query.Where(u => u.Id == q.UserId);
         if (q.RoleId.HasValue) query = query.Where(u => u.UserRoles.Any(r => r.RoleId == q.RoleId));
         if (q.GroupId.HasValue) query = query.Where(u => u.GroupMemberships.Any(g => g.GroupId == q.GroupId));
         query = q.Status switch

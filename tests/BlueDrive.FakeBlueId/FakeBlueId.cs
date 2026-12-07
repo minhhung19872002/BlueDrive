@@ -56,18 +56,27 @@ public sealed class FakeBlueId
     public string ClientKeyPem() => ClientKey.ExportPkcs8PrivateKeyPem();
 
     /// <summary>An access token for BlueDrive as BlueID would issue it after sign-in (contract 5.3).</summary>
-    public string AccessToken(Person p, DateTime? issuedAt = null, string? audience = null, string? tenant = null, string? sid = null)
+    /// <paramref name="scope"/>: the granted scopes (<c>scp</c>), e.g. <c>drive.admin</c> for the token BlueAdmin gets (contract 1.23 section 3.5);
+    /// <paramref name="adminRoles"/>: <c>bid_admin_roles</c> (1.22); <paramref name="act"/>: the <c>act</c> claim of a support session (5.3).
+    public string AccessToken(Person p, DateTime? issuedAt = null, string? audience = null, string? tenant = null, string? sid = null,
+        string? scope = null, string[]? adminRoles = null, object? act = null)
     {
         // The served tenant's directory lists everyone who can sign in (the fake directory is that tenant's).
         if ((tenant ?? p.Tenant) == TenantA) Directory.EnsureUser(p);
         var now = issuedAt ?? DateTime.UtcNow;
-        return Sign("at+jwt", new Dictionary<string, object>
+        var claims = Claims();
+        if (scope is not null) claims["scp"] = scope;
+        if (adminRoles is not null) claims["bid_admin_roles"] = adminRoles;
+        if (act is not null) claims["act"] = act;
+        return Sign("at+jwt", claims);
+
+        Dictionary<string, object> Claims() => new()
         {
             ["iss"] = Issuer, ["aud"] = audience ?? Resource, ["sub"] = p.Sub.ToString(), ["tid"] = tenant ?? p.Tenant, ["acct"] = p.Guest ? "guest" : "member",
             ["idtyp"] = "user", ["sid"] = sid ?? p.Sid, ["jti"] = Guid.NewGuid().ToString("N"), ["client_id"] = ClientId, ["scp"] = "drive.read drive.write",
             ["roles"] = p.Roles, ["lic"] = p.Licenses, ["name"] = p.Name, ["preferred_username"] = p.Upn, ["email"] = p.Upn, ["ver"] = "1.0",
             ["iat"] = Epoch(now), ["nbf"] = Epoch(now), ["exp"] = Epoch(now.AddMinutes(15)), ["auth_time"] = Epoch(now),
-        });
+        };
     }
 
     /// <summary>

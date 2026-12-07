@@ -75,6 +75,8 @@ export interface UserLookupDto {
 
 export interface UserFilter {
   q?: string
+  /** One person: the BlueAdmin deep link /admin/users?user={sub}. */
+  userId?: string
   organizationId?: string
   includeSubOrganizations?: boolean
   roleId?: string

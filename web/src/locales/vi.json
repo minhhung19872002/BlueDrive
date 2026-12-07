@@ -231,6 +231,8 @@
   },
   "user": {
     "pageHint": "Người dùng của tổ chức (lấy từ BlueID): tra cứu, lọc theo đơn vị/vai trò/nhóm/trạng thái, xuất danh sách, gán vai trò BlueDrive.",
+    "onlyOnePerson": "Chỉ đang hiện một người (mở từ trung tâm quản trị BlueAdmin).",
+    "showAllPeople": "Hiện mọi người",
     "account": "Tài khoản",
     "username": "Tên đăng nhập",
     "fullName": "Họ và tên",

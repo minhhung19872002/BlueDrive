@@ -11,13 +11,20 @@ namespace BlueDrive.Application.Features.Identity;
 /// <summary>What a BlueID token says about its person (contract 1.18 section 5.3). Codes are opaque strings, compared whole.</summary>
 public sealed record BlueIdIdentity(
     Guid Sub, string TenantId, string? Name, string? Upn, string? Email, bool Guest, IReadOnlyList<string> Roles, IReadOnlyList<string> Licenses,
-    DateTimeOffset? IssuedAt = null)
+    DateTimeOffset? IssuedAt = null, IReadOnlyList<string>? AdminRoles = null)
 {
     /// <summary>BlueID app roles of the BlueDrive / BlueSite resource (contract 3.1).</summary>
     public const string DriveAdminRole = "Drive.Admin", SiteAdminRole = "Site.Admin";
     public const string DriveLicense = "drive.standard", SiteLicense = "site.standard";
+    /// <summary>The tenant-wide BlueID administrator role in <c>bid_admin_roles</c> (contract 1.22 section 5.3).</summary>
+    public const string GlobalAdminRole = "GLOBAL_ADMIN";
 
     public bool MayUseProduct => Licenses.Contains(DriveLicense, StringComparer.Ordinal) || Licenses.Contains(SiteLicense, StringComparer.Ordinal);
+
+    /// <summary>A global administrator of the tenant administers every Blue product (BlueAdmin contract 2.3), BlueDrive and BlueSite included.</summary>
+    public bool IsGlobalAdmin => AdminRoles?.Contains(GlobalAdminRole, StringComparer.Ordinal) == true;
+    public bool IsDriveAdmin => IsGlobalAdmin || Roles.Contains(DriveAdminRole, StringComparer.Ordinal);
+    public bool IsSiteAdmin => IsGlobalAdmin || Roles.Contains(SiteAdminRole, StringComparer.Ordinal);
 }
 
 /// <summary>A person of the BlueID directory (contract 8.3), as the directory sync needs them.</summary>
@@ -82,8 +89,8 @@ public sealed class BlueIdUsers(IAppDbContext db, ISettingsService settings, ISe
         var changedRoles = false;
         if (isNew && roles.TryGetValue(who.Guest ? Perm.Roles.Guest : Perm.Roles.Editor, out var baseRole))
             changedRoles |= Grant(user, baseRole, true);
-        if (roles.TryGetValue(Perm.Roles.Admin, out var admin)) changedRoles |= Grant(user, admin, who.Roles.Contains(BlueIdIdentity.DriveAdminRole, StringComparer.Ordinal));
-        if (roles.TryGetValue(Perm.Roles.SiteAdmin, out var siteAdmin)) changedRoles |= Grant(user, siteAdmin, who.Roles.Contains(BlueIdIdentity.SiteAdminRole, StringComparer.Ordinal));
+        if (roles.TryGetValue(Perm.Roles.Admin, out var admin)) changedRoles |= Grant(user, admin, who.IsDriveAdmin);
+        if (roles.TryGetValue(Perm.Roles.SiteAdmin, out var siteAdmin)) changedRoles |= Grant(user, siteAdmin, who.IsSiteAdmin);
 
         if (licenses.Contains(BlueIdIdentity.DriveLicense, StringComparer.Ordinal))
         {
@@ -243,7 +250,7 @@ public sealed class BlueIdUsers(IAppDbContext db, ISettingsService settings, ISe
     }
 
     private static string Fingerprint(BlueIdIdentity w) =>
-        string.Join('\u001f', w.TenantId, w.Name, w.Upn, w.Email, w.Guest, string.Join(',', w.Roles.Order(StringComparer.Ordinal)), string.Join(',', w.Licenses.Order(StringComparer.Ordinal)));
+        string.Join('\u001f', w.TenantId, w.Name, w.Upn, w.Email, w.Guest, string.Join(',', w.Roles.Order(StringComparer.Ordinal)), string.Join(',', w.Licenses.Order(StringComparer.Ordinal)), w.IsGlobalAdmin);
 }
 
 /// <summary>

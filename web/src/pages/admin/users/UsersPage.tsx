@@ -1,9 +1,10 @@
 import { useState } from 'react'
-import { Button, Card, Dropdown, Empty, Progress, Space, Table, Tag, Typography, type MenuProps } from 'antd'
+import { Alert, Button, Card, Dropdown, Empty, Progress, Space, Table, Tag, Typography, type MenuProps } from 'antd'
 import { MoreOutlined, SafetyCertificateOutlined } from '@ant-design/icons'
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import type { ColumnsType } from 'antd/es/table'
 import { useTranslation } from 'react-i18next'
+import { useSearchParams } from 'react-router-dom'
 import { qk } from '@/api/queryKeys'
 import { exportUsers, listUsers, setUserRoles } from '@/api/users'
 import BlueIdManagedNotice from '@/components/BlueIdManagedNotice'
@@ -24,8 +25,18 @@ const STATUS_COLOR: Record<UserStatus, string> = { active: 'green', locked: 'red
 export default function UsersPage() {
   const { t } = useTranslation()
   const can = useCan()
-  const table = useServerTable<UserFilter>(INITIAL_FILTER)
+  // ?user={id}: one person (BlueAdmin's deep link to a person's BlueDrive settings).
+  const [searchParams, setSearchParams] = useSearchParams()
+  const onlyUser = searchParams.get('user') ?? undefined
+  const table = useServerTable<UserFilter>(onlyUser ? { ...INITIAL_FILTER, userId: onlyUser } : INITIAL_FILTER)
   const { params, onTableChange, pagination, sortOrderOf } = table
+  const showAll = () => {
+    table.setFilter({ userId: undefined })
+    setSearchParams((p) => {
+      p.delete('user')
+      return p
+    })
+  }
 
   const [rolesOf, setRolesOf] = useState<UserDto | null>(null)
 
@@ -152,6 +163,19 @@ export default function UsersPage() {
       <Card size="small">
         <BlueIdManagedNotice what="users" />
         <UserFilters table={table} />
+        {table.filter.userId && (
+          <Alert
+            type="info"
+            showIcon
+            style={{ marginBottom: 12 }}
+            title={t('user.onlyOnePerson')}
+            action={
+              <Button size="small" onClick={showAll}>
+                {t('user.showAllPeople')}
+              </Button>
+            }
+          />
+        )}
         <Table<UserDto>
           rowKey="id"
           size="middle"

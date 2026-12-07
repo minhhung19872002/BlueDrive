@@ -1,0 +1,185 @@
+using System.Net;
+using System.Net.Http.Headers;
+using System.Net.Http.Json;
+using System.Text.Json;
+using BlueDrive.Domain.Entities;
+using BlueDrive.Infrastructure.Persistence;
+using BlueDrive.IntegrationTests.Infrastructure;
+using FluentAssertions;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace BlueDrive.IntegrationTests;
+
+/// <summary>
+/// The BlueAdmin administration contract 1.0 (BlueAdmin docs/05) served under <c>/blueadmin/v1</c>: who may call (section 2), the envelope and
+/// header (3.1, 1), the person card with ETag writes (5, 3.4), summary (4), links (12), health (13).
+/// </summary>
+[Collection(BlueIdApiCollection.Name)]
+public class BlueAdminContractTests(BlueIdApiFactory factory)
+{
+    private FakeBlueId BlueId => factory.BlueId;
+
+    private HttpClient Client(string? token, string language = "vi")
+    {
+        var c = factory.CreateClient();
+        if (token is not null) c.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        c.DefaultRequestHeaders.AcceptLanguage.ParseAdd(language);
+        return c;
+    }
+
+    private HttpClient Admin(string[]? roles = null, string[]? adminRoles = null, object? act = null, string language = "vi") =>
+        Client(BlueId.AccessToken(FakeBlueId.Person.Member(roles: roles ?? ["Drive.Admin"]), scope: "openid drive.admin", adminRoles: adminRoles, act: act), language);
+
+    private static async Task<JsonElement> Envelope(HttpResponseMessage r, HttpStatusCode status)
+    {
+        var text = await r.Content.ReadAsStringAsync();
+        r.StatusCode.Should().Be(status, text);
+        r.Headers.GetValues("BlueAdmin-Contract").Should().Equal("1.0");
+        using var doc = JsonDocument.Parse(text);
+        var root = doc.RootElement.Clone();
+        root.GetProperty("success").GetBoolean().Should().Be((int)status < 400);
+        return root;
+    }
+
+    private static string Code(JsonElement envelope) => envelope.GetProperty("errors")[0].GetProperty("code").GetString()!;
+
+    [Fact]
+    public async Task Only_an_administrator_s_drive_admin_token_or_BlueAdmin_s_reader_app_gets_in()
+    {
+        var anonymous = await Envelope(await Client(null).GetAsync("/blueadmin/v1/links"), HttpStatusCode.Unauthorized);
+        Code(anonymous).Should().Be("unauthorized");
+        anonymous.GetProperty("message").GetString().Should().NotBeNullOrEmpty();
+
+        // The ordinary token of the web, desktop and mobile apps (drive.read drive.write) is not an administration token, even an administrator's.
+        var ordinary = BlueId.AccessToken(FakeBlueId.Person.Member(roles: ["Drive.Admin"]));
+        Code(await Envelope(await Client(ordinary).GetAsync("/blueadmin/v1/links"), HttpStatusCode.Forbidden)).Should().Be("insufficient_scope");
+
+        // drive.admin for someone who administers nothing.
+        Code(await Envelope(await Admin(roles: []).GetAsync("/blueadmin/v1/links"), HttpStatusCode.Forbidden)).Should().Be("forbidden");
+
+        // BlueDrive, BlueSite and global administrators.
+        var drive = await Envelope(await Admin().GetAsync("/blueadmin/v1/links"), HttpStatusCode.OK);
+        drive.GetProperty("data").GetProperty("items").EnumerateArray().Select(i => i.GetProperty("key").GetString())
+            .Should().Contain(["admin_center", "user_settings", "security", "reports"]).And.NotContain("site_admin");
+        var site = await Envelope(await Admin(roles: ["Site.Admin"]).GetAsync("/blueadmin/v1/links"), HttpStatusCode.OK);
+        site.GetProperty("data").GetProperty("items").EnumerateArray().Select(i => i.GetProperty("key").GetString()).Should().BeEquivalentTo(["admin_center", "site_admin"]);
+        var global = await Envelope(await Admin(roles: [], adminRoles: ["GLOBAL_ADMIN"]).GetAsync("/blueadmin/v1/links"), HttpStatusCode.OK);
+        global.GetProperty("data").GetProperty("items").EnumerateArray().Select(i => i.GetProperty("key").GetString()).Should().Contain(["admin_center", "site_admin"]);
+
+        // The administration token is for the contract only, not for the person's files.
+        (await Admin().GetAsync("/api/v1/auth/me")).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+
+        // BlueAdmin's own application: AdminCenter.Read, GET of health, summary and reports only.
+        var reader = Client(BlueId.AppToken(Guid.NewGuid(), "blueadmin", ["AdminCenter.Read"]));
+        await Envelope(await reader.GetAsync("/blueadmin/v1/summary"), HttpStatusCode.OK);
+        await Envelope(await reader.GetAsync("/blueadmin/v1/health"), HttpStatusCode.OK);
+        Code(await Envelope(await reader.GetAsync("/blueadmin/v1/links"), HttpStatusCode.Forbidden)).Should().Be("insufficient_scope");
+        var other = Client(BlueId.AppToken(Guid.NewGuid(), "bao-cao", ["Site.Read.All"]));
+        Code(await Envelope(await other.GetAsync("/blueadmin/v1/summary"), HttpStatusCode.Forbidden)).Should().Be("insufficient_scope");
+
+        // A path the contract does not have: 404 without a contract code ("not supported", section 3.5), still with the header.
+        var missing = await Admin().GetAsync("/blueadmin/v1/no-such-thing");
+        missing.StatusCode.Should().Be(HttpStatusCode.NotFound);
+        missing.Headers.GetValues("BlueAdmin-Contract").Should().Equal("1.0");
+    }
+
+    [Fact]
+    public async Task Summary_and_health_speak_the_caller_s_language()
+    {
+        var vi = await Envelope(await Admin(language: "vi-VN").GetAsync("/blueadmin/v1/summary"), HttpStatusCode.OK);
+        var data = vi.GetProperty("data");
+        data.GetProperty("product").GetString().Should().Be("DRIVE");
+        var metrics = data.GetProperty("metrics").EnumerateArray().ToDictionary(m => m.GetProperty("key").GetString()!);
+        metrics.Keys.Should().Contain(["storageUsed", "licensedUsers", "sites", "anyoneLinks"]);
+        metrics["storageUsed"].GetProperty("unit").GetString().Should().Be("bytes");
+        metrics["storageUsed"].GetProperty("label").GetString().Should().Be("Dung lượng đã dùng");
+        var en = await Envelope(await Admin(language: "en").GetAsync("/blueadmin/v1/summary"), HttpStatusCode.OK);
+        en.GetProperty("data").GetProperty("metrics")[0].GetProperty("label").GetString().Should().Be("Storage used");
+
+        var health = (await Envelope(await Admin().GetAsync("/blueadmin/v1/health"), HttpStatusCode.OK)).GetProperty("data");
+        health.GetProperty("components").EnumerateArray().Select(c => c.GetProperty("key").GetString())
+            .Should().Contain(["files", "storage", "onlineEditing", "bluesite", "desktopSync"]);
+        health.GetProperty("status").GetString().Should().BeOneOf("OPERATIONAL", "DEGRADED", "INTERRUPTED");
+    }
+
+    [Fact]
+    public async Task The_person_card_shows_storage_and_changes_the_quota_with_an_ETag()
+    {
+        var person = FakeBlueId.Person.Member();
+        (await factory.BearerClient(person).GetAsync("/api/v1/auth/me")).EnsureSuccessStatusCode(); // first sign-in: the personal drive
+        var admin = Admin();
+        var url = $"/blueadmin/v1/users/{person.Sub}/card";
+
+        var get = await admin.GetAsync(url);
+        var card = (await Envelope(get, HttpStatusCode.OK)).GetProperty("data");
+        card.GetProperty("status").GetProperty("state").GetString().Should().Be("PROVISIONED");
+        var etag = card.GetProperty("etag").GetString()!;
+        get.Headers.ETag!.Tag.Should().Be(etag);
+        var fields = card.GetProperty("fields").EnumerateArray().ToDictionary(f => f.GetProperty("key").GetString()!);
+        fields["quotaBytes"].GetProperty("editable").GetBoolean().Should().BeTrue();
+        fields["usedBytes"].GetProperty("editable").GetBoolean().Should().BeFalse();
+        fields["ownedSites"].GetProperty("type").GetString().Should().Be("list");
+
+        // Section 3.4: If-Match required and checked; unknown and read-only keys refused, all or nothing.
+        Code(await Envelope(await Patch(admin, url, null, new { values = new { quotaBytes = 5L << 30 } }), HttpStatusCode.PreconditionFailed)).Should().Be("if_match_required");
+        Code(await Envelope(await Patch(admin, url, "\"nope\"", new { values = new { quotaBytes = 5L << 30 } }), HttpStatusCode.PreconditionFailed)).Should().Be("etag_mismatch");
+        var invalid = await Envelope(await Patch(admin, url, etag, new { values = new { quotaBytes = 5L << 30, usedBytes = 1, colour = "blue" } }), HttpStatusCode.BadRequest);
+        Code(invalid).Should().Be("validation_failed");
+        invalid.GetProperty("errors").EnumerateArray().Skip(1).Select(e => (e.GetProperty("code").GetString(), e.GetProperty("field").GetString()))
+            .Should().BeEquivalentTo([("field_read_only", "usedBytes"), ("field_unknown", "colour")]);
+        Code(await Envelope(await Patch(admin, url, etag, new { values = new { quotaBytes = -1 } }), HttpStatusCode.BadRequest)).Should().Be("validation_failed");
+
+        var patched = await Patch(admin, url, etag, new { values = new { quotaBytes = 5L << 30 } });
+        var updated = (await Envelope(patched, HttpStatusCode.OK)).GetProperty("data");
+        updated.GetProperty("fields").EnumerateArray().Single(f => f.GetProperty("key").GetString() == "quotaBytes").GetProperty("value").GetInt64().Should().Be(5L << 30);
+        updated.GetProperty("etag").GetString().Should().NotBe(etag);
+        await using (var scope = factory.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            (await db.Workspaces.AsNoTracking().SingleAsync(w => w.OwnerId == person.Sub && w.Type == Domain.Enums.WorkspaceType.Personal)).QuotaBytes.Should().Be(5L << 30);
+            (await db.AuditLogs.AsNoTracking().Where(a => a.ResourceId == person.Sub).Select(a => a.Detail).ToListAsync())
+                .Should().Contain(d => d != null && d.Contains("blueadmin"), "every write is audited");
+        }
+
+        // A support session reads but does not write; a BlueSite-only administrator does not change storage.
+        var support = Admin(act: new Dictionary<string, object> { ["sub"] = Guid.NewGuid().ToString(), ["bid_support"] = true });
+        var current = updated.GetProperty("etag").GetString();
+        Code(await Envelope(await Patch(support, url, current, new { values = new { quotaBytes = 1L << 30 } }), HttpStatusCode.Forbidden)).Should().Be("support_session_read_only");
+        var siteAdmin = (await Envelope(await Admin(roles: ["Site.Admin"]).GetAsync(url), HttpStatusCode.OK)).GetProperty("data");
+        siteAdmin.GetProperty("fields").EnumerateArray().Single(f => f.GetProperty("key").GetString() == "quotaBytes").GetProperty("editable").GetBoolean().Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task Unknown_or_foreign_people_are_not_found_and_unlicensed_people_are_reported()
+    {
+        var admin = Admin();
+        Code(await Envelope(await admin.GetAsync($"/blueadmin/v1/users/{Guid.NewGuid()}/card"), HttpStatusCode.NotFound)).Should().Be("user_not_found");
+        Code(await Envelope(await admin.GetAsync("/blueadmin/v1/users/not-a-sub/card"), HttpStatusCode.NotFound)).Should().Be("user_not_found");
+
+        // A person of another tenant does not exist for this tenant's administrator.
+        var foreign = FakeBlueId.Person.Member(tenant: Guid.NewGuid().ToString());
+        (await factory.BearerClient(foreign).GetAsync("/api/v1/auth/me")).EnsureSuccessStatusCode();
+        Code(await Envelope(await admin.GetAsync($"/blueadmin/v1/users/{foreign.Sub}/card"), HttpStatusCode.NotFound)).Should().Be("user_not_found");
+
+        // Known from the directory, without a BlueDrive or BlueSite licence.
+        var unlicensed = Guid.NewGuid();
+        await using (var scope = factory.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            db.Users.Add(new User { Id = unlicensed, Username = $"u{unlicensed:N}"[..13] + "@acme.test", FullName = "Chưa cấp phép", FromBlueId = true });
+            await db.SaveChangesAsync();
+        }
+        var prov = (await Envelope(await admin.GetAsync($"/blueadmin/v1/users/{unlicensed}/provisioning"), HttpStatusCode.OK)).GetProperty("data");
+        prov.GetProperty("state").GetString().Should().Be("NOT_LICENSED");
+        var card = (await Envelope(await admin.GetAsync($"/blueadmin/v1/users/{unlicensed}/card"), HttpStatusCode.OK)).GetProperty("data");
+        card.GetProperty("status").GetProperty("state").GetString().Should().Be("NOT_LICENSED");
+    }
+
+    private static Task<HttpResponseMessage> Patch(HttpClient c, string url, string? ifMatch, object body)
+    {
+        var req = new HttpRequestMessage(HttpMethod.Patch, url) { Content = JsonContent.Create(body) };
+        if (ifMatch is not null) req.Headers.TryAddWithoutValidation("If-Match", ifMatch);
+        return c.SendAsync(req);
+    }
+}

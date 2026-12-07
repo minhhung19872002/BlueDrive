@@ -173,7 +173,7 @@ public static class BlueIdSetup
                     if (ctx.TokenEndpointResponse?.AccessToken is { Length: > 0 } at)
                     {
                         var jwt = new JsonWebToken(at);
-                        foreach (var name in new[] { "lic", "roles" })
+                        foreach (var name in new[] { "lic", "roles", "bid_admin_roles" })
                             foreach (var v in StringList(jwt, name))
                                 if (!identity.HasClaim(name, v)) identity.AddClaim(new Claim(name, v));
                     }
@@ -209,6 +209,12 @@ public static class BlueIdSetup
     {
         app.Use(async (ctx, next) =>
         {
+            // The BlueAdmin administration contract has its own tokens, rules and answers.
+            if (BlueAdmin.BlueAdminContract.Applies(ctx))
+            {
+                await BlueAdmin.BlueAdminGate.HandleAsync(ctx, next);
+                return;
+            }
             var user = ctx.User;
             if (user.Identity?.IsAuthenticated != true)
             {
@@ -219,6 +225,12 @@ public static class BlueIdSetup
             if (user.FindFirstValue("idtyp") == "app")
             {
                 await ApplicationAsync(ctx, user, settings, next);
+                return;
+            }
+            // A token BlueAdmin got to administer BlueDrive (scope drive.admin) is for /blueadmin/v1 only, not for the person's files.
+            if (BlueAdmin.BlueAdminGate.IsAdminToken(user))
+            {
+                await Problem(ctx, 403, "Thẻ quản trị BlueAdmin chỉ dùng cho /blueadmin/v1.");
                 return;
             }
             var who = Identity(user);
@@ -400,11 +412,11 @@ public static class BlueIdSetup
         if (!BlueIdIds.TryParse(p.FindFirstValue("sub"), out var sub) || p.FindFirstValue("tid") is not { Length: > 0 } tid) return null;
         return new BlueIdIdentity(sub, tid, p.FindFirstValue("name"), p.FindFirstValue("preferred_username"), p.FindFirstValue("email"),
             p.FindFirstValue("acct") == "guest", Values(p, "roles"), Values(p, "lic"),
-            long.TryParse(p.FindFirstValue("iat"), out var iat) ? DateTimeOffset.FromUnixTimeSeconds(iat) : null);
+            long.TryParse(p.FindFirstValue("iat"), out var iat) ? DateTimeOffset.FromUnixTimeSeconds(iat) : null, Values(p, "bid_admin_roles"));
     }
 
     /// <summary>A claim given as several claims, one JSON array, or (before contract 1.18) a single string: all accepted (contract 5.3).</summary>
-    private static List<string> Values(ClaimsPrincipal p, string name) =>
+    internal static List<string> Values(ClaimsPrincipal p, string name) =>
         p.FindAll(name).SelectMany(c => c.Value.StartsWith('[') ? ParseArray(c.Value) : [c.Value]).Where(v => v.Length > 0).Distinct(StringComparer.Ordinal).ToList();
 
     private static IEnumerable<string> StringList(JsonWebToken jwt, string name)
