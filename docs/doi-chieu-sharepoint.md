@@ -239,7 +239,7 @@ BlueSite **bằng hoặc hơn** SharePoint; ngưỡng sinh ra từ giới hạn 
 | S-X04 | Site công khai Internet | Ngoài phạm vi |
 | S-X05 | Viva, Copilot/AI, Loop | Ngoài phạm vi |
 | S-X06 | Nhiều vùng địa lý (ngoài `data_region`) | Ngoài phạm vi |
-| S-X07 | Công cụ chuyển dữ liệu từ SharePoint / OneDrive (qua Microsoft Graph) | Đang làm — đặc tả `docs/chuyen-tu-microsoft365.md` (đưa vào phạm vi 07/12/2026) |
+| S-X07 | Công cụ chuyển dữ liệu từ SharePoint / OneDrive (qua Microsoft Graph) | Có, kiểm với Graph giả (07/12/2026): thư viện, OneDrive, danh sách, trang/tin, quyền riêng, chạy thử, delta, báo cáo đối chiếu QuickXorHash; thẻ trong trung tâm quản trị BlueSite. So với SPMT/Migration Manager: `docs/chuyen-tu-microsoft365.md` §9. Chưa kiểm thật trên tenant (chờ site thử nghiệm của Việc 1) |
 | S-X08 | Ứng dụng di động gốc cho site | Ngoài phạm vi (web chạy tốt trên điện thoại) |
 | S-X09 | Tích hợp BlueChat | Ngoài phạm vi (chờ BlueChat) |
 | S-X10 | Soạn trang đồng thời thời gian thực (Phase 11) | Đã làm (06/12/2026) — xem S-206 |

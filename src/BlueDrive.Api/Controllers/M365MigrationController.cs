@@ -61,4 +61,14 @@ public class M365MigrationController : ApiControllerBase
 
     [HttpPost("{id:guid}/run")]
     public Task<M365MigrationDto> Run(Guid id) => Mediator.Send(new StartM365RunCommand(id, false));
+
+    [HttpGet("{id:guid}/report")]
+    public Task<M365ReportDto> Report(Guid id) => Mediator.Send(new GetM365ReportQuery(id));
+
+    [HttpGet("{id:guid}/report/export")]
+    public async Task<IActionResult> ExportReport(Guid id, [FromQuery] string format = "xlsx")
+    {
+        var file = await Mediator.Send(new ExportM365ReportQuery(id, format));
+        return File(file.Content, file.ContentType, file.FileName);
+    }
 }

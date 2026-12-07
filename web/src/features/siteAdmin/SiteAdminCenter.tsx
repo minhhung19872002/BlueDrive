@@ -27,6 +27,7 @@ import {
 import { deleteSite, getSiteContents, listSites, restoreSite, setSiteLock, siteKeys, type SiteLockState } from '@/api/sites'
 import PageHeader from '@/components/PageHeader'
 import CustomWebPartsAdmin from './CustomWebPartsAdmin'
+import M365MigrationTab from './M365MigrationTab'
 import PrincipalSelect from '@/features/sharing/PrincipalSelect'
 import { splitPrincipal, type PrincipalValue } from '@/features/sharing/levels'
 import { useApiMutation } from '@/hooks/useApiMutation'
@@ -318,6 +319,7 @@ export default function SiteAdminCenter() {
           { key: 'reviews', label: t('siteAdmin.tabs.reviews'), children: <Reviews /> },
           { key: 'assets', label: t('siteAdmin.tabs.assets'), children: <AssetLibraries /> },
           { key: 'webparts', label: t('siteAdmin.tabs.webparts'), children: <CustomWebPartsAdmin /> },
+          { key: 'm365', label: t('siteAdmin.tabs.m365'), children: <M365MigrationTab /> },
         ]}
       />
     </>

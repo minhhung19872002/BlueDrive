@@ -301,6 +301,21 @@ public class M365MigrationTests(BlueIdApiFactory factory)
             values[columns["Loại"].Id].TextValue.Should().Be("Mua");
         }
 
+        // The reconciliation report: counts by kind and status, the objects to look at, the full table as a spreadsheet.
+        var report = await Ok(await admin.GetAsync($"/api/v1/migrations/m365/{id}/report"));
+        report.GetProperty("lastRun").GetProperty("totals").GetProperty("files").GetInt32().Should().Be(6);
+        report.GetProperty("dryRun").GetProperty("dryRun").GetBoolean().Should().BeTrue();
+        report.GetProperty("counts").EnumerateArray().Where(c => c.GetProperty("kind").GetString() == "file").Sum(c => c.GetProperty("count").GetInt32()).Should().Be(6);
+        var issues = report.GetProperty("issues").EnumerateArray().ToList();
+        issues.Should().Contain(i => i.GetProperty("status").GetString() == "hash_mismatch" && i.GetProperty("path").GetString() == "/2026/hong.bin"
+            && i.GetProperty("sourceHash").GetString() != i.GetProperty("targetHash").GetString());
+        issues.Count(i => i.GetProperty("status").GetString() == "renamed").Should().Be(2);
+        var export = await admin.GetAsync($"/api/v1/migrations/m365/{id}/report/export?format=xlsx");
+        export.StatusCode.Should().Be(HttpStatusCode.OK);
+        (await export.Content.ReadAsByteArrayAsync()).Take(2).Should().Equal((byte)'P', (byte)'K');
+        var (member, _, _) = await factory.CreateUserClientAsync("chi_xem");
+        (await member.GetAsync($"/api/v1/migrations/m365/{id}/report")).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+
         // Again, unchanged at the source: nothing moves twice.
         var again = await RunAsync(admin, id);
         again.GetProperty("totals").GetProperty("files").GetInt32().Should().Be(0);

@@ -73,7 +73,10 @@ public sealed class RunM365ScanHandler(IAppDbContext db, IM365Graph graph, ISens
                 await StepAsync();
             }
             var inventory = new M365Inventory(clock.GetUtcNow().UtcDateTime, sites, oneDrives, people.Summary, session.Throttled);
-            m.StatsJson = JsonSerializer.Serialize(new { inventory }, M365Handlers.Json);
+            // The runs' results stay: a new scan only replaces the inventory.
+            var stats = JsonSerializer.Deserialize<Dictionary<string, JsonElement>>(m.StatsJson, M365Handlers.Json) ?? [];
+            stats["inventory"] = JsonSerializer.SerializeToElement(inventory, M365Handlers.Json);
+            m.StatsJson = JsonSerializer.Serialize(stats, M365Handlers.Json);
             m.Status = "scanned";
             m.Progress = 100;
             m.Error = null;

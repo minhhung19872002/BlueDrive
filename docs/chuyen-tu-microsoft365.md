@@ -156,8 +156,11 @@ quy trình của kiểu nội dung, mẫu tài liệu; lịch sử bình luận 
 
 ## 7. Giao diện và BlueAdmin
 
-- Trung tâm quản trị BlueSite → thẻ **"Chuyển dữ liệu từ Microsoft 365"**: kết nối (nhập, kiểm tra, xoá); lượt chuyển (tạo, chọn site và
-  OneDrive, ánh xạ, chạy thử, chạy, tạm dừng, chạy bổ sung); tiến độ; báo cáo (xem, tải CSV/XLSX).
+- Trung tâm quản trị BlueSite → thẻ **"Chuyển dữ liệu từ Microsoft 365"** (`web/src/features/siteAdmin/M365MigrationTab.tsx`): kết nối
+  (nhập, kiểm tra, xoá secret, xoá); lượt chuyển (tạo với địa chỉ site, UPN OneDrive, số phiên bản, quyền riêng; quét, chạy thử, chạy, lấy
+  thay đổi); tiến độ; báo cáo (kiểm kê, chạy thử, lần chạy gần nhất, số lượng theo loại/kết quả, mục cần xem lại; tải XLSX đủ mọi mục).
+  Ánh xạ là tự động (site mới theo địa chỉ, thư viện/danh sách cùng tên); **tạm dừng** không có — lượt chạy dừng giữa chừng (Worker khởi
+  động lại) thì chạy lại là tiếp tục từ vị trí đã lưu.
 - BlueAdmin: lượt chuyển là một **thao tác dài** của hợp đồng `/blueadmin/v1` (mục 8 của hợp đồng). Chỉ thêm khi BlueAdmin cần (đề xuất
   `GET migrations`, `GET operations/{id}` cho lượt đang chạy), không làm trước.
 
@@ -177,11 +180,11 @@ quy trình của kiểu nội dung, mẫu tài liệu; lịch sử bình luận 
 |---|---|---|---|
 | Nguồn | SharePoint Server 2010–2019, file share | file share, Google, Box, Dropbox, Egnyte | SharePoint Online, OneDrive (qua Graph) |
 | Tệp, thư mục, phiên bản | có, chọn số phiên bản | có | có, N phiên bản gần nhất |
-| Danh sách, mục | có | không | có (không tệp đính kèm) |
-| Trang, web part | có (site OOTB) | không | trang hiện đại, khối ánh xạ được |
+| Danh sách, mục | có | không | có (không tệp đính kèm; cột tính toán thành giá trị tĩnh) |
+| Trang, web part | có (site OOTB) | không | trang hiện đại; phần chữ giữ HTML, phần web khác thành khối chữ (báo cáo) |
 | Điều hướng | có (OOTB) | không | dựng lại (Graph không đọc được) |
-| Quyền | có | có (file share) | quyền riêng, ghép người/nhóm |
-| Metadata được quản lý | có (mặc định tắt) | không | thành lựa chọn |
+| Quyền | có | có (file share) | quyền riêng của tệp/thư mục, ghép người/nhóm (cần fullcontrol); không quyền của danh sách |
+| Metadata được quản lý | có (mặc định tắt) | không | thành chữ (nhãn thuật ngữ) |
 | Chạy bổ sung | chạy lại tác vụ | chạy lại | delta query |
 | Quét trước, báo cáo | báo cáo tác vụ | quét trước, báo cáo | kiểm kê, chạy thử, báo cáo đối chiếu + hash |
 | Tuỳ biến (mã) | không | không | không (SPFx) |
@@ -220,7 +223,7 @@ quy trình của kiểu nội dung, mẫu tài liệu; lịch sử bình luận 
 3. Danh sách: cột, mục, thứ tự lookup (xong).
 4. Trang và tin; điều hướng dựng lại (xong).
 5. Quyền riêng của tệp, thư mục; cột của thư viện (xong; kiểu nội dung chỉ báo cáo).
-6. Delta, báo cáo đối chiếu, giao diện quản trị, bảng đối chiếu SharePoint (S-X07).
+6. Delta, báo cáo đối chiếu, giao diện quản trị, bảng đối chiếu SharePoint (S-X07) (xong; còn kiểm thật chỉ đọc ở Việc 1).
 
 ## Nguồn (đọc 07/12/2026)
 

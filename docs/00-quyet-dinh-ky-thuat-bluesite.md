@@ -1166,3 +1166,7 @@ Mã ở `src/BlueDrive.Api/BlueAdmin/`, phép thử `BlueAdminContractTests`.
 - Cột của thư viện: `/drives/{id}/list/columns`, cùng bảng ánh xạ kiểu và chuyển giá trị với danh sách (`M365Lists.ValueAsync`); Title và
   `_ExtendedDescription` → tiêu đề, mô tả của tệp; giá trị đọc từ `listItem?expand=fields` của từng tệp. Tra cứu trong thư viện và kiểu
   nội dung không chuyển (báo cáo).
+- Bước 6 (báo cáo, giao diện): `GET migrations/m365/{id}/report` gộp kiểm kê, kết quả chạy thử và lần chạy gần nhất (giữ trong `stats_json`;
+  quét lại chỉ thay phần kiểm kê), số lượng `m365_items` theo loại và kết quả, 500 mục cần xem lại (lỗi, mã băm khác, đổi tên, xoá ở nguồn);
+  `…/report/export` xuất mọi mục (XLSX/PDF, tối đa 100 000 dòng, ghi nhật ký kiểm toán) kèm QuickXorHash nguồn và của BlueDrive. Thẻ
+  "Chuyển dữ liệu từ Microsoft 365" trong trung tâm quản trị BlueSite; danh sách lượt chuyển tự làm mới 4 giây/lần khi có lượt đang chạy.
