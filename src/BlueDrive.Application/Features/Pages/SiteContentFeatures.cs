@@ -19,7 +19,7 @@ namespace BlueDrive.Application.Features.Pages;
 // always trimmed to what the viewer may open.
 
 public sealed record HighlightedItemDto(string Kind, Guid Id, string Title, string? Description, Guid SiteId, string SiteAlias, string Url, DateTime ModifiedAt,
-    string? AuthorName, Guid? ThumbnailFileId, string? Extension, int? Views = null);
+    string? AuthorName, Guid? ThumbnailFileId, string? Extension, int? Views = null, int? Trend = null);
 
 /// <param name="Scope">"site" (SiteId) or "all" (every site the person can read).</param>
 /// <param name="Kinds">page, news, file, video, listItem.</param>
@@ -97,8 +97,11 @@ public sealed class SiteContentHandlers(IAppDbContext db, ICurrentUser me, SiteA
         var liveSites = db.Sites.Where(s => s.DeletedAt == null && s.LockState != SiteLockState.NoAccess);
         var result = new List<HighlightedItemDto>();
         // "Most viewed" (SharePoint): views of the last 30 days, counted from the analytics' raw views (pages and files only).
-        var byViews = q.Sort == "views";
-        var viewsSince = Now.AddDays(-MostViewedDays);
+        // "Trending": views of the last 7 days minus those of the 7 days before (rising first), then the recent views.
+        var trending = q.Sort == "trending";
+        var byViews = q.Sort == "views" || trending;
+        var viewsSince = Now.AddDays(trending ? -TrendingDays : -MostViewedDays);
+        var priorSince = Now.AddDays(-2 * TrendingDays);
 
         if (kinds.Contains("page") || kinds.Contains("news"))
         {
@@ -114,13 +117,18 @@ public sealed class SiteContentHandlers(IAppDbContext db, ICurrentUser me, SiteA
             if (q.AuthorId is { } a) pages = pages.Where(x => x.p.CreatedBy == a);
             if (since is { } d) pages = pages.Where(x => (x.p.UpdatedAt ?? x.p.CreatedAt) >= d);
             if (term is not null) pages = pages.Where(x => DbFn.Unaccent(x.p.Title.ToLower()).Contains(DbFn.Unaccent(term)));
-            var counted = pages.Select(x => new { x.p, x.s, Views = byViews ? db.PageViews.Count(v => v.PageId == x.p.Id && v.ViewedAt >= viewsSince) : 0 });
-            var rows = await (byViews ? counted.OrderByDescending(x => x.Views).ThenByDescending(x => x.p.UpdatedAt ?? x.p.CreatedAt)
+            var counted = pages.Select(x => new
+            {
+                x.p, x.s,
+                Views = byViews ? db.PageViews.Count(v => v.PageId == x.p.Id && v.ViewedAt >= viewsSince) : 0,
+                Prior = trending ? db.PageViews.Count(v => v.PageId == x.p.Id && v.ViewedAt >= priorSince && v.ViewedAt < viewsSince) : 0,
+            });
+            var rows = await (byViews ? counted.OrderByDescending(x => x.Views - x.Prior).ThenByDescending(x => x.Views).ThenByDescending(x => x.p.UpdatedAt ?? x.p.CreatedAt)
                     : q.Sort == "title" ? counted.OrderBy(x => x.p.Title) : q.Sort == "created" ? counted.OrderByDescending(x => x.p.CreatedAt)
                     : counted.OrderByDescending(x => x.p.UpdatedAt ?? x.p.CreatedAt))
                 .Take(take).ToListAsync(ct);
             result.AddRange(rows.Select(x => new HighlightedItemDto(x.p.IsNews ? "news" : "page", x.p.Id, x.p.Title, x.p.Description, x.s.Id, x.s.UrlAlias,
-                $"/sites/{x.s.UrlAlias}/pages/{x.p.Id}", x.p.UpdatedAt ?? x.p.CreatedAt, null, x.p.ThumbnailFileId, null, byViews ? x.Views : null)));
+                $"/sites/{x.s.UrlAlias}/pages/{x.p.Id}", x.p.UpdatedAt ?? x.p.CreatedAt, null, x.p.ThumbnailFileId, null, byViews ? x.Views : null, trending ? x.Views - x.Prior : null)));
         }
         if (kinds.Contains("file") || kinds.Contains("video"))
         {
@@ -132,13 +140,19 @@ public sealed class SiteContentHandlers(IAppDbContext db, ICurrentUser me, SiteA
             if (q.AuthorId is { } a) files = files.Where(x => x.f.CreatedBy == a);
             if (since is { } d) files = files.Where(x => (x.f.UpdatedAt ?? x.f.CreatedAt) >= d);
             if (term is not null) files = files.Where(x => DbFn.Unaccent(x.f.Name.ToLower()).Contains(DbFn.Unaccent(term)));
-            var counted = files.Select(x => new { x.f, x.s, Views = byViews ? db.FileViews.Count(v => v.FileId == x.f.Id && v.ViewedAt >= viewsSince) : 0 });
-            var rows = await (byViews ? counted.OrderByDescending(x => x.Views).ThenByDescending(x => x.f.UpdatedAt ?? x.f.CreatedAt)
+            var counted = files.Select(x => new
+            {
+                x.f, x.s,
+                Views = byViews ? db.FileViews.Count(v => v.FileId == x.f.Id && v.ViewedAt >= viewsSince) : 0,
+                Prior = trending ? db.FileViews.Count(v => v.FileId == x.f.Id && v.ViewedAt >= priorSince && v.ViewedAt < viewsSince) : 0,
+            });
+            var rows = await (byViews ? counted.OrderByDescending(x => x.Views - x.Prior).ThenByDescending(x => x.Views).ThenByDescending(x => x.f.UpdatedAt ?? x.f.CreatedAt)
                     : q.Sort == "title" ? counted.OrderBy(x => x.f.Name) : q.Sort == "created" ? counted.OrderByDescending(x => x.f.CreatedAt)
                     : counted.OrderByDescending(x => x.f.UpdatedAt ?? x.f.CreatedAt))
                 .Take(take).ToListAsync(ct);
             result.AddRange(rows.Select(x => new HighlightedItemDto(x.f.MediaType == MediaType.Video ? "video" : "file", x.f.Id, x.f.Title ?? x.f.Name, x.f.Description, x.s.Id,
-                x.s.UrlAlias, $"/files/{x.f.Id}", x.f.UpdatedAt ?? x.f.CreatedAt, null, x.f.ThumbnailKey is null ? null : x.f.Id, x.f.Extension, byViews ? x.Views : null)));
+                x.s.UrlAlias, $"/files/{x.f.Id}", x.f.UpdatedAt ?? x.f.CreatedAt, null, x.f.ThumbnailKey is null ? null : x.f.Id, x.f.Extension, byViews ? x.Views : null,
+                trending ? x.Views - x.Prior : null)));
         }
         if (kinds.Contains("listitem"))
         {
@@ -163,11 +177,12 @@ public sealed class SiteContentHandlers(IAppDbContext db, ICurrentUser me, SiteA
             }
         }
         IEnumerable<HighlightedItemDto> ordered = q.Sort == "title" ? result.OrderBy(r => r.Title, StringComparer.CurrentCultureIgnoreCase)
-            : byViews ? result.OrderByDescending(r => r.Views ?? 0).ThenByDescending(r => r.ModifiedAt) : result.OrderByDescending(r => r.ModifiedAt);
+            : byViews ? result.OrderByDescending(r => r.Trend ?? r.Views ?? 0).ThenByDescending(r => r.Views ?? 0).ThenByDescending(r => r.ModifiedAt)
+            : result.OrderByDescending(r => r.ModifiedAt);
         return ordered.Take(take).ToList();
     }
 
-    public const int MostViewedDays = 30;
+    public const int MostViewedDays = 30, TrendingDays = 7;
 
     // ------------------------------------------------------------------ quick stats
 

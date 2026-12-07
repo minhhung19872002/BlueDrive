@@ -1298,7 +1298,8 @@ Mã ở `src/BlueDrive.Api/BlueAdmin/`, phép thử `BlueAdminContractTests`.
   chỉ đổi phần hiển thị trong site (đầu trang, chân trang) theo ngôn ngữ giao diện — như tên site đa ngôn ngữ của SharePoint.
 - "Xem nhiều nhất" của khối Nội dung nổi bật (S-319): đếm lượt xem gốc 30 ngày (`page_views`/`file_views`, chỉ mục `(id, viewed_at)`) bằng truy vấn
   con trong cùng câu SQL đã cắt quyền — không dùng bảng số liệu ngày (tính lại mỗi đêm, theo site chứ không theo mục). Mục danh sách không có
-  lượt xem nên xếp sau. "Xu hướng" (tăng nhanh) chưa làm.
+  lượt xem nên xếp sau. "Xu hướng": lượt xem 7 ngày gần nhất trừ 7 ngày trước đó (tăng nhiều lên đầu, rồi theo lượt xem gần đây) — đơn
+  giản, giải thích được cho người dùng; SharePoint không công bố công thức.
 - Bí mật nằm trong đường dẫn (link chia sẻ `/s/{token}`, form công khai `/forms/{token}`, vé tải `/api/v1/content/{ticket}`,
   `public/s`, `list-forms`, `office/public-config`): log yêu cầu của API (`LogRedaction`, Serilog `GetMessageTemplateProperties`) và access
   log nginx (`map $request_uri $bd_log_uri`) ghi `/s/***` — hai danh sách tiền tố phải giữ khớp nhau (phép thử `LogRedactionTests`). Còn

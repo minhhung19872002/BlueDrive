@@ -35,6 +35,8 @@ export interface HighlightedItem {
   extension?: string | null
   /** Sorted by "most viewed": views of the last 30 days. */
   views?: number | null
+  /** Sorted by "trending": this week's views minus the week before's. */
+  trend?: number | null
 }
 
 export interface EventItem {

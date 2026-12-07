@@ -41,7 +41,7 @@ PAGES_EXTRA_NEWS = {
              "zoneHint": ("IANA name, e.g. Asia/Ho_Chi_Minh", "Tên IANA, ví dụ Asia/Ho_Chi_Minh"), "links": ("Links", "Các liên kết"), "link": ("Link", "Liên kết")},
     "options": {"site": ("This site", "Site này"), "sites": ("Chosen sites", "Các site chọn"), "all": ("All sites", "Mọi site"), "forMe": ("Recommended for me", "Tin cho tôi"), "hub": ("This site's hub", "Hub của site này"),
                 "topStory": ("Top story", "Tin chính"), "list": ("List", "Danh sách"), "sideBySide": ("Side by side", "Cạnh nhau"), "cards": ("Cards", "Thẻ"),
-                "modified": ("Last modified", "Sửa gần nhất"), "views": ("Most viewed (30 days)", "Xem nhiều nhất (30 ngày)"), "created": ("Created", "Ngày tạo"), "title": ("Title", "Tiêu đề"), "page": ("Pages", "Trang"), "news": ("News", "Tin"),
+                "modified": ("Last modified", "Sửa gần nhất"), "views": ("Most viewed (30 days)", "Xem nhiều nhất (30 ngày)"), "trending": ("Trending (this week)", "Xu hướng (tuần này)"), "created": ("Created", "Ngày tạo"), "title": ("Title", "Tiêu đề"), "page": ("Pages", "Trang"), "news": ("News", "Tin"),
                 "file": ("Documents", "Tài liệu"), "video": ("Videos", "Video"), "listItem": ("List items", "Mục danh sách"), "following": ("Sites I follow", "Site tôi theo dõi"),
                 "frequent": ("Frequent sites", "Site hay vào"), "selected": ("Chosen sites", "Các site chọn"), "descriptive": ("Descriptive", "Mô tả đầy đủ"), "button": ("Buttons", "Nút")},
 }

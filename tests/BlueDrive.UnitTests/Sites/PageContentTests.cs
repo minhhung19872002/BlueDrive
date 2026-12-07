@@ -145,6 +145,10 @@ public class PageContentTests
         {
             ["scope"] = "site", ["kinds"] = new JsonArray("page", "file"), ["layout"] = "cards", ["count"] = 6, ["sort"] = "views",
         })), S, Ctx);
+        PageContent.Validate(Page(PageContent.WebPart("highlightedContent", new JsonObject
+        {
+            ["scope"] = "all", ["kinds"] = new JsonArray("news"), ["layout"] = "list", ["count"] = 6, ["sort"] = "trending",
+        })), S, Ctx);
         PageContent.Validate(Page(PageContent.WebPart("news", new JsonObject
         {
             ["source"] = "all", ["layout"] = "list", ["count"] = 4, ["search"] = "dân số", ["withinDays"] = 30, ["propertyKey"] = "chu_de", ["propertyValue"] = "Sức khỏe",

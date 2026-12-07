@@ -100,6 +100,20 @@ public class NewsTests(ApiFactory factory)
         var items = await (await owner.PostAsJsonAsync("/api/v1/highlighted-content", new { scope = "site", siteId, kinds = new[] { "news", "file" }, sort = "views", take = 10 })).ReadJsonAsync();
         items.EnumerateArray().Select(i => (i.GetProperty("title").GetString(), i.GetProperty("views").GetInt32())).Should()
             .Equal(("Nhiều người xem", 5), ("bao-cao.txt", 3), ("Xem một lần", 1), ("Ít người xem", 0));
+
+        // Trending: this week's views minus the week before's. "Xem một lần" rises (+1 → add 3 more this week), "Nhiều người xem" was busier
+        // the week before (10 views 8–13 days ago), so it falls behind despite its 5 recent views.
+        await using (var scope = factory.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            var now = DateTime.UtcNow;
+            for (var i = 0; i < 3; i++) db.PageViews.Add(new() { PageId = once, SiteId = siteId, UserId = ownerId, ViewedAt = now.AddDays(-1) });
+            for (var i = 0; i < 10; i++) db.PageViews.Add(new() { PageId = popular, SiteId = siteId, UserId = ownerId, ViewedAt = now.AddDays(-10) });
+            await db.SaveChangesAsync();
+        }
+        var trending = await (await owner.PostAsJsonAsync("/api/v1/highlighted-content", new { scope = "site", siteId, kinds = new[] { "news" }, sort = "trending", take = 10 })).ReadJsonAsync();
+        trending.EnumerateArray().Select(i => (i.GetProperty("title").GetString(), i.GetProperty("views").GetInt32(), i.GetProperty("trend").GetInt32())).Should()
+            .Equal(("Xem một lần", 4, 4), ("Ít người xem", 0, 0), ("Nhiều người xem", 5, -5));
     }
 
     [Fact]
