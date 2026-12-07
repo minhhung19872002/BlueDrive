@@ -49,6 +49,7 @@ public partial class AppDbContext : DbContext, IAppDbContext, IDataProtectionKey
     public DbSet<FileCatalogItem> FileCatalogItems => Set<FileCatalogItem>();
     public DbSet<UserFavorite> UserFavorites => Set<UserFavorite>();
     public DbSet<RecentItem> RecentItems => Set<RecentItem>();
+    public DbSet<WopiLock> WopiLocks => Set<WopiLock>();
     public DbSet<ResourcePermission> ResourcePermissions => Set<ResourcePermission>();
     public DbSet<Share> Shares => Set<Share>();
     public DbSet<ShareLink> ShareLinks => Set<ShareLink>();
@@ -295,6 +296,7 @@ public partial class AppDbContext : DbContext, IAppDbContext, IDataProtectionKey
         });
 
         b.Entity<UserFavorite>().HasIndex(x => new { x.UserId, x.ItemType, x.ItemId }).IsUnique();
+        b.Entity<WopiLock>(e => { e.HasIndex(x => x.FileId).IsUnique(); e.Property(x => x.Lock).HasMaxLength(1024); });
         b.Entity<RecentItem>(e => { e.HasIndex(x => new { x.UserId, x.ItemId }).IsUnique(); e.HasIndex(x => new { x.UserId, x.AccessedAt }); });
 
         b.Entity<ResourcePermission>(e =>

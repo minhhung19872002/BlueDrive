@@ -223,6 +223,14 @@ public class UserFavorite : Entity
     public DateTime CreatedAt { get; set; }
 }
 
+/// <summary>The WOPI lock of a file held by a WOPI client (BlueOffice, docs/wopi-bluedrive.md 5): one per file, 30 minutes unless refreshed.</summary>
+public class WopiLock : Entity
+{
+    public Guid FileId { get; set; }
+    public string Lock { get; set; } = "";
+    public DateTime ExpiresAt { get; set; }
+}
+
 public class RecentItem : Entity
 {
     public Guid UserId { get; set; }

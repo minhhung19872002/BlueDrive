@@ -23,3 +23,18 @@ export async function createDocument(body: CreateDocumentRequest): Promise<Uploa
   const { data } = await api.post<UploadResult>('/office/new', body)
   return data
 }
+
+/** Opening a file in BlueOffice through WOPI (BlueOffice docs/wopi-bluedrive.md). */
+export interface BlueOfficeLaunch {
+  app: string
+  action: string
+  actionUrl: string
+  accessToken: string
+  /** Milliseconds since 1970 (UTC) when the token ends. */
+  accessTokenTtl: number
+}
+
+export const listBlueOfficeExtensions = () => api.get<string[]>('/wopi/extensions').then((r) => r.data)
+
+export const launchBlueOffice = (fileId: string, action?: 'view') =>
+  api.post<BlueOfficeLaunch>(`/files/${fileId}/office`, null, { params: action ? { action } : {} }).then((r) => r.data)

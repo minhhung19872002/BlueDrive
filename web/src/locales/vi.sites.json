@@ -1695,5 +1695,9 @@
     "cancel": "Huỷ",
     "originRefused": "Trang này chỉ mở được từ một ứng dụng Blue được phép.",
     "noOpener": "Hãy mở trang này từ ứng dụng cần chọn tệp."
+  },
+  "blueOffice": {
+    "open": "Mở bằng BlueOffice",
+    "failed": "BlueOffice không mở được tệp này"
   }
 }

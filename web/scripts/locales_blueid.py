@@ -36,6 +36,12 @@ PICKER = {
     "noOpener": ("Open this page from the application that asks for a file.", "Hãy mở trang này từ ứng dụng cần chọn tệp."),
 }
 
+# Strings of BlueOffice opened through WOPI (BlueOffice docs/wopi-bluedrive.md) — (English, Vietnamese). Used by sites-locales.py.
+BLUE_OFFICE = {
+    "open": ("Open in BlueOffice", "Mở bằng BlueOffice"),
+    "failed": ("BlueOffice could not open this file", "BlueOffice không mở được tệp này"),
+}
+
 # Strings of the sign-in through BlueID (docs/chuyen-sang-blueid.md, step B1) — (English, Vietnamese). Used by sites-locales.py.
 BLUEID = {
     "signIn": ("Sign in with BlueID", "Đăng nhập bằng BlueID"),

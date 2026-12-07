@@ -12,6 +12,7 @@ const PrintStorageStatsPage = lazy(() => import('@/pages/print/PrintStorageStats
 const PrintAlertsPage = lazy(() => import('@/pages/print/PrintAlertsPage'))
 const NotFoundPage = lazy(() => import('@/pages/NotFoundPage'))
 const PickerPage = lazy(() => import('@/pages/picker/PickerPage'))
+const BlueOfficePage = lazy(() => import('@/pages/drive/BlueOfficePage'))
 const PublicSharePage = lazy(() => import('@/pages/public/PublicSharePage'))
 const OoDesktopEntryPage = lazy(() => import('@/pages/office/OoDesktopPages').then((m) => ({ default: m.OoDesktopEntryPage })))
 const OoDesktopLogoutPage = lazy(() => import('@/pages/office/OoDesktopPages').then((m) => ({ default: m.OoDesktopLogoutPage })))
@@ -127,6 +128,8 @@ export default function AppRoutes() {
         <Route path="/connect/authorize" element={<DesktopToBlueId />} />
         {/* The file picker other Blue products open in a popup (BlueMail D2). */}
         <Route path="/picker" element={<RequireAuth><PickerPage /></RequireAuth>} />
+        {/* BlueOffice (WOPI): the editor in a full-page iframe. */}
+        <Route path="/files/:id/office" element={<RequireAuth><BlueOfficePage /></RequireAuth>} />
         <Route
           path="/print/organizations"
           element={

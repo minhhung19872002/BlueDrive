@@ -1249,3 +1249,23 @@ Mã ở `src/BlueDrive.Api/BlueAdmin/`, phép thử `BlueAdminContractTests`.
   (`GET /api/v1/picker/origins`; `.env` `PICKER_ALLOWED_ORIGINS`, dev `http://localhost:5173`): `{ type: "bluedrive.picker.picked", files:
   [{ id, name, sizeBytes, mimeType, webUrl }] }` hoặc `{ type: "bluedrive.picker.cancelled" }` (nút Huỷ hoặc đóng cửa sổ). Origin không được
   phép / không có opener → trang báo lỗi, không gửi gì. Phép thử E2E `web/e2e/picker.spec.ts`.
+
+## BlueDrive làm máy chủ WOPI cho BlueOffice (07/12/2026)
+
+- Theo hợp đồng `BlueOffice docs/wopi-bluedrive.md` 1.0. Bật khi có `Wopi:DiscoveryUrl` (`.env` `WOPI_DISCOVERY_URL`); không có → mọi
+  đường WOPI là 404, nút "Mở bằng BlueOffice" không hiện. ONLYOFFICE giữ nguyên, hai trình soạn song song.
+- Token truy cập: JWT RS256 do BlueDrive ký (`iss` = `Wopi:Issuer`, mặc định `App:PublicBaseUrl`; `aud=blueoffice`; `sub`, `name`, `tid`,
+  `fid`; 10 giờ), khoá công khai ở `GET /api/v1/wopi/jwks.json`. Khoá riêng: `Wopi:SigningKeyFile` (PEM, ngoài kho mã, bắt buộc ở
+  Production); dev/phép thử sinh khoá trong bộ nhớ.
+- Đầu cuối tệp `/api/v1/wopi/files/{id}` (`Wopi:FilesBaseUrl`, đúng địa chỉ BlueOffice gọi — chữ ký proof tính trên URL đó): kiểm proof
+  (ba cách chấp nhận, ≤ 20 phút, sai → đọc lại discovery một lần rồi mới 500), rồi token khớp `fid`, rồi đóng vai người trong token
+  (`HttpContext.User`: quyền, tenant, audit). Quyền xét lại ở **mỗi** lời gọi: mất quyền xem → 404 (không 401).
+- CheckFileInfo: `UserCanWrite` = sửa được (hoặc "chỉ mục của mình" với tệp của mình), không bị người khác check-out, không bị khoá ghi;
+  `DisableExport`/`DisablePrint` theo quyền tải/in. GetFile trả bản hiện tại, hoặc bản đã xuất bản cho người không xem được bản nháp.
+- Khoá WOPI: bảng `wopi_locks` (một dòng mỗi tệp, 30 phút), mọi thay đổi khoá tuần tự qua `pg_advisory_xact_lock` theo tệp. PutFile cần đúng
+  khoá; tệp chưa khoá chỉ ghi được khi 0 byte (`editnew`). PutFile đi qua `ValidateUploadCommand` + `CompleteUploadCommand` (hạn mức, loại tệp,
+  quét, phiên bản mới, audit) → `X-WOPI-ItemVersion` = id phiên bản mới. PutRelativeFile/đổi tên: 501 (`UserCanNotWriteRelative`).
+- Web: `POST /api/v1/files/{id}/office` trả `actionUrl` (urlsrc của discovery, `<ui=UI_LLCC&>` → ngôn ngữ, thêm `WOPISrc`) + token; trang
+  `/files/:id/office` POST form (token không nằm trong URL) vào iframe. CSP của nginx là template: `BLUEOFFICE_ORIGIN` thêm vào `frame-src` và
+  `form-action` (`NGINX_ENVSUBST_FILTER=^BLUEOFFICE_` để không đụng biến `$host`… của nginx).
+- Phép thử `WopiTests` dùng `FakeBlueOffice` (discovery + ký proof, xoay khoá).

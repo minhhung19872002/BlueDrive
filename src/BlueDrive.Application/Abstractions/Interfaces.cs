@@ -79,6 +79,7 @@ public interface IAppDbContext
     DbSet<FileCatalogItem> FileCatalogItems { get; }
     DbSet<UserFavorite> UserFavorites { get; }
     DbSet<RecentItem> RecentItems { get; }
+    DbSet<WopiLock> WopiLocks { get; }
     DbSet<ResourcePermission> ResourcePermissions { get; }
     DbSet<Share> Shares { get; }
     DbSet<ShareLink> ShareLinks { get; }

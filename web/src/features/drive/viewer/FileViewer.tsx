@@ -13,10 +13,11 @@ import {
   StarOutlined,
 } from '@ant-design/icons'
 import { useTranslation } from 'react-i18next'
-import { useQueryClient } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from 'react-router-dom'
 import { getDownloadUrl, getFile, setFavorite, startDownload } from '@/api/drive'
 import { getErrorMessage } from '@/api/errors'
+import { listBlueOfficeExtensions } from '@/api/office'
 import { qk } from '@/api/queryKeys'
 import { editorUrl, isOfficeEditable, isOfficeFile } from '@/features/office/officeFiles'
 import AccessDialog, { type AccessTarget } from '@/features/sharing/AccessDialog'
@@ -124,6 +125,9 @@ export default function FileViewer({ fileId, onClose, prevId, nextId, onNavigate
   const office = !!f && isOfficeFile(f.extension) && !f.contentBlocked
   const officeEditable = office && isOfficeEditable(f.extension) && f.access.canEdit && !f.access.workspaceLocked
   const openEditor = () => f && navigate(editorUrl(f.id, !officeEditable))
+  // BlueOffice through WOPI, when the installation has it and it opens this type.
+  const blueOfficeTypes = useQuery({ queryKey: ['blueoffice', 'extensions'], queryFn: listBlueOfficeExtensions, staleTime: 60 * 60 * 1000 })
+  const blueOffice = !!f && !f.contentBlocked && (blueOfficeTypes.data ?? []).includes((f.extension ?? '').toLowerCase().replace(/^\./, ''))
   const officeLabel = officeEditable ? t('collab.office.openInEditor') : t('collab.office.openInViewer')
 
   const side = (
@@ -214,6 +218,13 @@ export default function FileViewer({ fileId, onClose, prevId, nextId, onNavigate
             <Tooltip title={officeLabel}>
               <Button type="primary" icon={<FormOutlined />} onClick={openEditor}>
                 {!isMobile && officeLabel}
+              </Button>
+            </Tooltip>
+          )}
+          {blueOffice && (
+            <Tooltip title={t('blueOffice.open')}>
+              <Button icon={<FormOutlined />} onClick={() => f && navigate(`/files/${f.id}/office`)}>
+                {!isMobile && t('blueOffice.open')}
               </Button>
             </Tooltip>
           )}

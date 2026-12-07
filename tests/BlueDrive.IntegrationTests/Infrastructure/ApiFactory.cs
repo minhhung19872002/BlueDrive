@@ -47,6 +47,10 @@ public class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         builder.UseSetting("Migration:M365:GraphBaseUrl", FakeGraph.GraphRoot);
         builder.UseSetting("Migration:M365:LoginBaseUrl", FakeGraph.LoginRoot);
         builder.UseSetting("Migration:M365:MaxBackoffSeconds", "1");
+        // BlueOffice through WOPI: its discovery is the in-memory fake, which also signs its calls with its proof key.
+        builder.UseSetting("Wopi:DiscoveryUrl", FakeBlueOffice.DiscoveryUrl);
+        builder.UseSetting("Wopi:Issuer", "http://localhost");
+        builder.UseSetting("Wopi:FilesBaseUrl", FakeBlueOffice.FilesBaseUrl);
         builder.UseSetting("Migration:M365:MaxAttempts", "4");
         builder.UseSetting("Migration:M365:ChunkBytes", "65536");
         builder.ConfigureServices(services =>
@@ -58,6 +62,7 @@ public class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
             // Microsoft 365 migration: Graph, its sign-in and its downloads are the in-memory fake.
             services.AddSingleton(Graph);
             services.AddHttpClient(BlueDrive.Infrastructure.M365.GraphClient.ClientName).ConfigurePrimaryHttpMessageHandler(() => Graph.CreateHandler());
+            services.AddHttpClient(BlueDrive.Api.Wopi.WopiDiscovery.ClientName).ConfigurePrimaryHttpMessageHandler(() => Office.CreateHandler());
             services.AddSingleton<FakeEmailSender>();
             // BlueSite webhooks: an in-memory receiver, and notifications kept for the test to deliver.
             services.AddSingleton<FakeWebhookReceiver>();
@@ -69,6 +74,9 @@ public class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         });
         ConfigureMore(builder);
     }
+
+    /// <summary>BlueOffice as a WOPI client (discovery and proof keys).</summary>
+    public FakeBlueOffice Office { get; } = new();
 
     /// <summary>Microsoft Graph for the Microsoft 365 migration tests.</summary>
     public FakeGraph Graph { get; } = new();

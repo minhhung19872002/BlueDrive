@@ -16,7 +16,10 @@ RUN npm run build
 FROM nginx:1.30-alpine
 RUN apk upgrade --no-cache
 
-COPY deploy/nginx.conf /etc/nginx/conf.d/default.conf
+# A template: the nginx image fills ${BLUEOFFICE_*} at start (only those: the filter keeps nginx's own $variables), so the CSP lets the
+# BlueOffice editor be framed and its form posted (BlueOffice docs/wopi-bluedrive.md 3). Empty = no BlueOffice.
+COPY deploy/nginx.conf /etc/nginx/templates/default.conf.template
+ENV NGINX_ENVSUBST_FILTER=^BLUEOFFICE_ BLUEOFFICE_ORIGIN=""
 COPY --from=build /app/dist /usr/share/nginx/html
 
 EXPOSE 80

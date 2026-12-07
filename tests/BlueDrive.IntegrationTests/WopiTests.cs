@@ -1,0 +1,197 @@
+using System.IO.Compression;
+using System.Net;
+using System.Net.Http.Json;
+using System.Text.Json;
+using BlueDrive.IntegrationTests.Infrastructure;
+using FluentAssertions;
+using Microsoft.IdentityModel.JsonWebTokens;
+using Microsoft.IdentityModel.Tokens;
+
+namespace BlueDrive.IntegrationTests;
+
+/// <summary>BlueDrive as the WOPI host of BlueOffice (BlueOffice docs/wopi-bluedrive.md, contract 1.0).</summary>
+[Collection(ApiCollection.Name)]
+public class WopiTests(ApiFactory factory)
+{
+    private FakeBlueOffice Office => factory.Office;
+
+    /// <summary>A small Word document (a zip with its content types).</summary>
+    private static byte[] Docx(string text)
+    {
+        using var ms = new MemoryStream();
+        using (var zip = new ZipArchive(ms, ZipArchiveMode.Create, leaveOpen: true))
+        {
+            using (var w = new StreamWriter(zip.CreateEntry("[Content_Types].xml").Open()))
+                w.Write("<?xml version=\"1.0\"?><Types xmlns=\"http://schemas.openxmlformats.org/package/2006/content-types\"/>");
+            using (var w = new StreamWriter(zip.CreateEntry("word/document.xml").Open())) w.Write($"<w:document><w:t>{text}</w:t></w:document>");
+        }
+        return ms.ToArray();
+    }
+
+    private async Task<HttpResponseMessage> Wopi(HttpMethod method, string path, string token, Action<HttpRequestMessage>? more = null, HttpContent? body = null)
+    {
+        using var client = factory.CreateClient();
+        var request = Office.Request(method, path, token);
+        request.Content = body;
+        more?.Invoke(request);
+        return await client.SendAsync(request);
+    }
+
+    private Task<HttpResponseMessage> Override(Guid file, string token, string what, string? lockId = null, string? oldLock = null) =>
+        Wopi(HttpMethod.Post, file.ToString(), token, r =>
+        {
+            r.Headers.Add("X-WOPI-Override", what);
+            if (lockId is not null) r.Headers.Add("X-WOPI-Lock", lockId);
+            if (oldLock is not null) r.Headers.Add("X-WOPI-OldLock", oldLock);
+        });
+
+    private static string LockOf(HttpResponseMessage r) => r.Headers.TryGetValues("X-WOPI-Lock", out var v) ? v.Single() : "(none)";
+
+    private static string ItemVersion(HttpResponseMessage r) => r.Headers.GetValues("X-WOPI-ItemVersion").Single();
+
+    [Fact]
+    public async Task BlueOffice_opens_reads_locks_and_saves_a_file_as_the_person_with_signed_calls()
+    {
+        var (owner, ownerId, _) = await factory.CreateUserClientAsync("bien_tap");
+        var ws = await StorageTests.PersonalWorkspaceAsync(owner);
+        var original = Docx("ban dau");
+        var file = (await StorageTests.UploadAsync(owner, ws, null, "hop-dong.docx", original)).GetProperty("fileId").GetGuid();
+
+        (await (await owner.GetAsync("/api/v1/wopi/extensions")).ReadJsonAsync()).EnumerateArray().Select(e => e.GetString())
+            .Should().Equal("docx", "odt", "xlsx");
+
+        // Opening: BlueDoc edits docx; the token goes in the form, WOPISrc in the URL.
+        var launch = await (await owner.PostAsync($"/api/v1/files/{file}/office", null)).ReadJsonAsync();
+        launch.GetProperty("app").GetString().Should().Be("BlueDoc");
+        launch.GetProperty("action").GetString().Should().Be("edit");
+        launch.GetProperty("actionUrl").GetString().Should()
+            .Be($"https://office.blue.test/edit?action=edit&ui=vi-VN&WOPISrc={Uri.EscapeDataString($"{FakeBlueOffice.FilesBaseUrl}/{file}")}");
+        launch.GetProperty("accessTokenTtl").GetInt64().Should().BeGreaterThan(DateTimeOffset.UtcNow.AddHours(9).ToUnixTimeMilliseconds());
+        var token = launch.GetProperty("accessToken").GetString()!;
+
+        // The token as BlueOffice checks it: the published key, aud blueoffice, the person, the tenant, the file.
+        using (var anonymous = factory.CreateClient())
+        {
+            var jwks = new JsonWebKeySet(await anonymous.GetStringAsync("/api/v1/wopi/jwks.json"));
+            var checkedToken = await new JsonWebTokenHandler { MapInboundClaims = false }.ValidateTokenAsync(token, new TokenValidationParameters
+            {
+                ValidIssuer = "http://localhost", ValidAudience = "blueoffice", IssuerSigningKeys = jwks.GetSigningKeys(),
+            });
+            checkedToken.IsValid.Should().BeTrue();
+            checkedToken.Claims["sub"].Should().Be(ownerId.ToString());
+            checkedToken.Claims["fid"].Should().Be(file.ToString());
+            checkedToken.Claims["tid"].ToString().Should().NotBeNullOrEmpty();
+        }
+
+        var info = await (await Wopi(HttpMethod.Get, file.ToString(), token)).ReadJsonAsync();
+        info.GetProperty("BaseFileName").GetString().Should().Be("hop-dong.docx");
+        info.GetProperty("Size").GetInt64().Should().Be(original.Length);
+        info.GetProperty("UserId").GetString().Should().Be(ownerId.ToString());
+        info.GetProperty("UserCanWrite").GetBoolean().Should().BeTrue();
+        info.GetProperty("SupportsLocks").GetBoolean().Should().BeTrue();
+        info.GetProperty("DisableExport").GetBoolean().Should().BeFalse();
+        var version = info.GetProperty("Version").GetString()!;
+
+        var got = await Wopi(HttpMethod.Get, $"{file}/contents", token);
+        got.StatusCode.Should().Be(HttpStatusCode.OK);
+        (await got.Content.ReadAsByteArrayAsync()).Should().Equal(original);
+        ItemVersion(got).Should().Be(version);
+
+        // Writing a file with content needs the lock (contract 5).
+        var edited = Docx("da sua");
+        var unlocked = await Wopi(HttpMethod.Post, $"{file}/contents", token, r => r.Headers.Add("X-WOPI-Override", "PUT"), new ByteArrayContent(edited));
+        unlocked.StatusCode.Should().Be(HttpStatusCode.Conflict);
+        LockOf(unlocked).Should().BeEmpty();
+
+        (await Override(file, token, "LOCK", "A")).StatusCode.Should().Be(HttpStatusCode.OK);
+        (await Override(file, token, "LOCK", "A")).StatusCode.Should().Be(HttpStatusCode.OK, "the same lock refreshes");
+        var other = await Override(file, token, "LOCK", "B");
+        other.StatusCode.Should().Be(HttpStatusCode.Conflict);
+        LockOf(other).Should().Be("A");
+        LockOf(await Override(file, token, "GET_LOCK")).Should().Be("A");
+        var wrongLock = await Wopi(HttpMethod.Post, $"{file}/contents", token, r => { r.Headers.Add("X-WOPI-Override", "PUT"); r.Headers.Add("X-WOPI-Lock", "B"); },
+            new ByteArrayContent(edited));
+        wrongLock.StatusCode.Should().Be(HttpStatusCode.Conflict);
+        LockOf(wrongLock).Should().Be("A");
+
+        var saved = await Wopi(HttpMethod.Post, $"{file}/contents", token, r => { r.Headers.Add("X-WOPI-Override", "PUT"); r.Headers.Add("X-WOPI-Lock", "A"); },
+            new ByteArrayContent(edited));
+        saved.StatusCode.Should().Be(HttpStatusCode.OK, await saved.Content.ReadAsStringAsync());
+        var newVersion = ItemVersion(saved);
+        newVersion.Should().NotBe(version);
+        (await (await Wopi(HttpMethod.Get, file.ToString(), token)).ReadJsonAsync()).GetProperty("Version").GetString().Should().Be(newVersion);
+        (await (await Wopi(HttpMethod.Get, $"{file}/contents", token)).Content.ReadAsByteArrayAsync()).Should().Equal(edited);
+        (await (await owner.GetAsync($"/api/v1/files/{file}/versions")).ReadJsonAsync()).GetArrayLength().Should().Be(2);
+
+        (await Override(file, token, "REFRESH_LOCK", "A")).StatusCode.Should().Be(HttpStatusCode.OK);
+        LockOf(await Override(file, token, "UNLOCK", "B")).Should().Be("A");
+        (await Override(file, token, "LOCK", "C", oldLock: "B")).StatusCode.Should().Be(HttpStatusCode.Conflict);
+        (await Override(file, token, "LOCK", "C", oldLock: "A")).StatusCode.Should().Be(HttpStatusCode.OK);
+        (await Override(file, token, "UNLOCK", "C")).StatusCode.Should().Be(HttpStatusCode.OK);
+        LockOf(await Override(file, token, "GET_LOCK")).Should().BeEmpty();
+        (await Override(file, token, "REFRESH_LOCK", "C")).StatusCode.Should().Be(HttpStatusCode.Conflict);
+        (await Override(file, token, "PUT_RELATIVE")).StatusCode.Should().Be(HttpStatusCode.NotImplemented);
+
+        // Tokens: another file's, or not BlueDrive's, are refused as expired (401).
+        var another = (await StorageTests.UploadAsync(owner, ws, null, "khac.docx", Docx("khac"))).GetProperty("fileId").GetGuid();
+        (await Wopi(HttpMethod.Get, another.ToString(), token)).StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+        (await Wopi(HttpMethod.Get, file.ToString(), "not-a-token")).StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+    }
+
+    [Fact]
+    public async Task Calls_without_BlueOffices_proof_are_refused_and_a_rotated_key_is_read_again()
+    {
+        var (owner, _, _) = await factory.CreateUserClientAsync("bien_tap");
+        var ws = await StorageTests.PersonalWorkspaceAsync(owner);
+        var file = (await StorageTests.UploadAsync(owner, ws, null, "chung-thuc.docx", Docx("x"))).GetProperty("fileId").GetGuid();
+        var token = (await (await owner.PostAsync($"/api/v1/files/{file}/office", null)).ReadJsonAsync()).GetProperty("accessToken").GetString()!;
+        using var client = factory.CreateClient();
+
+        (await client.SendAsync(Office.Request(HttpMethod.Get, file.ToString(), token, signWith: System.Security.Cryptography.RSA.Create(2048))))
+            .StatusCode.Should().Be(HttpStatusCode.InternalServerError, "a proof from another key (contract 6)");
+        (await client.SendAsync(Office.Request(HttpMethod.Get, file.ToString(), token, at: DateTime.UtcNow.AddMinutes(-25))))
+            .StatusCode.Should().Be(HttpStatusCode.InternalServerError, "older than 20 minutes");
+        var unsigned = new HttpRequestMessage(HttpMethod.Get, $"{FakeBlueOffice.FilesBaseUrl}/{file}?access_token={token}");
+        (await client.SendAsync(unsigned)).StatusCode.Should().Be(HttpStatusCode.InternalServerError);
+
+        // BlueOffice rotates its key: the cached discovery does not know it, BlueDrive reads it again; the old key still verifies.
+        var previous = Office.Proof;
+        Office.Rotate();
+        (await client.SendAsync(Office.Request(HttpMethod.Get, file.ToString(), token))).StatusCode.Should().Be(HttpStatusCode.OK);
+        (await client.SendAsync(Office.Request(HttpMethod.Get, file.ToString(), token, signWith: previous))).StatusCode.Should().Be(HttpStatusCode.OK);
+    }
+
+    [Fact]
+    public async Task A_viewer_opens_read_only_and_losing_access_closes_the_session()
+    {
+        var (owner, _, _) = await factory.CreateUserClientAsync("bien_tap");
+        var (viewer, viewerId, _) = await factory.CreateUserClientAsync("chi_xem");
+        var ws = await StorageTests.PersonalWorkspaceAsync(owner);
+        var file = (await StorageTests.UploadAsync(owner, ws, null, "bao-cao.docx", Docx("bao cao"))).GetProperty("fileId").GetGuid();
+        var levels = (await (await owner.GetAsync("/api/v1/permission-levels")).ReadJsonAsync()).EnumerateArray()
+            .ToDictionary(l => l.GetProperty("code").GetString()!, l => l.GetProperty("id").GetGuid());
+        (await owner.PostAsJsonAsync($"/api/v1/items/{file}/permissions",
+            new { targets = new[] { new { kind = "user", id = viewerId } }, levelId = levels["view_only"], notify = false })).EnsureSuccessStatusCode();
+
+        var launch = await (await viewer.PostAsync($"/api/v1/files/{file}/office", null)).ReadJsonAsync();
+        launch.GetProperty("action").GetString().Should().Be("view");
+        var token = launch.GetProperty("accessToken").GetString()!;
+        var info = await (await Wopi(HttpMethod.Get, file.ToString(), token)).ReadJsonAsync();
+        info.GetProperty("UserCanWrite").GetBoolean().Should().BeFalse();
+        info.GetProperty("DisableExport").GetBoolean().Should().BeTrue("view only, no download");
+        info.GetProperty("DisablePrint").GetBoolean().Should().BeTrue();
+        (await Override(file, token, "LOCK", "V")).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+
+        // The grant removed: the next call says the file is gone for them (404), not that the token expired.
+        var entries = (await (await owner.GetAsync($"/api/v1/items/{file}/permissions")).ReadJsonAsync()).GetProperty("entries").EnumerateArray();
+        var entry = entries.Single(e => e.GetProperty("principalId").GetGuid() == viewerId).GetProperty("id").GetGuid();
+        (await owner.DeleteAsync($"/api/v1/items/{file}/permissions/{entry}")).EnsureSuccessStatusCode();
+        (await Wopi(HttpMethod.Get, file.ToString(), token)).StatusCode.Should().Be(HttpStatusCode.NotFound);
+
+        // A type BlueOffice does not open.
+        var png = (await StorageTests.UploadAsync(owner, ws, null, "anh.png", StorageTests.Png)).GetProperty("fileId").GetGuid();
+        var refused = await owner.PostAsync($"/api/v1/files/{png}/office", null);
+        refused.StatusCode.Should().Be(HttpStatusCode.NotFound);
+        JsonDocument.Parse(await refused.Content.ReadAsStringAsync()).RootElement.GetProperty("code").GetString().Should().Be("office_not_supported");
+    }
+}

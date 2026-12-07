@@ -9,6 +9,9 @@ x-dotnet-env: &dotnet-env
   App__PublicBaseUrl: ${PUBLIC_BASE_URL:-http://localhost}
   # Origins the file picker (/picker) may postMessage to: the other Blue products' web addresses, comma separated.
   Picker__AllowedOrigins: ${PICKER_ALLOWED_ORIGINS:-}
+  # BlueOffice through WOPI (off when empty). The signing key is a PEM file mounted into the container.
+  Wopi__DiscoveryUrl: ${WOPI_DISCOVERY_URL:-}
+  Wopi__SigningKeyFile: ${WOPI_SIGNING_KEY_FILE:-}
   App__OrganizationName: ${ORGANIZATION_NAME:-Trung tâm Thông tin, Chuyển đổi số và Dịch vụ dân số}
   # Key derivation of share links and signed addresses (not a sign-in: people sign in through BlueID).
   Jwt__Secret: ${JWT_SECRET:?Thiếu JWT_SECRET trong .env}
@@ -129,6 +132,9 @@ services:
       dockerfile: web/Dockerfile
     restart: unless-stopped
     depends_on: [api]
+    environment:
+      # BlueOffice's origin (WOPI editor in an iframe): added to the CSP's frame-src and form-action. Empty = no BlueOffice.
+      BLUEOFFICE_ORIGIN: ${BLUEOFFICE_ORIGIN:-}
     volumes:
       # BlueDrive Desktop releases served under /downloads/desktop/ (see scripts/sync-desktop-downloads.sh).
       - ${DESKTOP_DOWNLOADS_DIR:-./downloads}:/usr/share/nginx/downloads:ro

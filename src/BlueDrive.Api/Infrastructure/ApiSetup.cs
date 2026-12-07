@@ -26,6 +26,12 @@ public static class ApiSetup
             })
             .ConfigureApiBehaviorOptions(o => o.InvalidModelStateResponseFactory = ctx => ProblemFactory.FromModelState(ctx));
         services.AddBlueDriveSecurity(config);
+        // BlueOffice through WOPI (BlueOffice docs/wopi-bluedrive.md): off unless Wopi:DiscoveryUrl is set.
+        services.AddSingleton(BlueDrive.Api.Wopi.WopiOptions.From(config));
+        services.AddSingleton<BlueDrive.Api.Wopi.WopiKeys>();
+        services.AddSingleton<BlueDrive.Api.Wopi.WopiTokens>();
+        services.AddSingleton<BlueDrive.Api.Wopi.WopiDiscovery>();
+        services.AddHttpClient(BlueDrive.Api.Wopi.WopiDiscovery.ClientName, c => c.Timeout = TimeSpan.FromSeconds(20));
         services.AddSignalR();
         services.AddHostedService<BlueDrive.Api.Realtime.RealtimeRelay>();
         services.AddHostedService<BlueDrive.Api.Realtime.SyncChangeBroadcaster>();
