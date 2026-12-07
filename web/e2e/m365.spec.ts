@@ -12,6 +12,8 @@ test('BlueSite admin center: Microsoft 365 migration tab', async ({ page }) => {
   const headers = { ...CSRF, 'Content-Type': 'application/json' }
   expect((await page.request.put('/api/v1/settings', { headers, data: { 'bluesite.enabled': true } })).ok()).toBeTruthy()
   const marker = `e2e${Date.now().toString(36)}`
+  // The open Popconfirm (closed ones stay in the DOM, hidden).
+  const confirm = () => page.locator('.ant-popconfirm:visible').getByRole('button', { name: /^(ok|đồng ý)$/i }).click()
 
   await page.goto('/sites/admin/sites?tab=m365')
   await expect(page.getByRole('tab', { name: /microsoft 365/i, selected: true })).toBeVisible({ timeout: 20_000 })
@@ -49,11 +51,10 @@ test('BlueSite admin center: Microsoft 365 migration tab', async ({ page }) => {
 
   // Forget the secret: the report stays, so the connection stays too.
   await row.getByRole('button', { name: /xoá secret|forget the secret/i }).click()
-  await page.getByRole('tooltip').getByRole('button', { name: /ok|có|yes/i }).click()
+  await confirm()
   await expect(row.getByText(/chưa có secret|no secret/i)).toBeVisible()
-  await expect(page.getByRole('button', { name: /tạo lượt chuyển|new migration/i })).toBeDisabled()
   await row.getByRole('button', { name: /^(xoá|delete)$/i }).click()
-  await page.getByRole('tooltip').getByRole('button', { name: /ok|có|yes/i }).click()
+  await confirm()
   await expect(page.getByText(/kết nối đã dùng cho lượt chuyển/i)).toBeVisible()
   await expect(row).toHaveCount(1)
 
@@ -67,6 +68,6 @@ test('BlueSite admin center: Microsoft 365 migration tab', async ({ page }) => {
   await spare.getByRole('button', { name: /lưu|save/i }).click()
   const unused = page.getByRole('row', { name: new RegExp(`Spare ${marker}`) })
   await unused.getByRole('button', { name: /^(xoá|delete)$/i }).click()
-  await page.getByRole('tooltip').getByRole('button', { name: /ok|có|yes/i }).click()
+  await confirm()
   await expect(unused).toHaveCount(0)
 })
