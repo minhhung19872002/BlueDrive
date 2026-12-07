@@ -412,6 +412,35 @@ public class DriveController : ApiControllerBase
         finally { if (System.IO.File.Exists(tmp)) System.IO.File.Delete(tmp); }
     }
 
+    /// <summary>
+    /// Saves the request body as a file in a folder (other products: BlueMail saves an attachment). <c>conflict=rename</c> (default) names a
+    /// second copy "Tên (1).ext", <c>fail</c> answers 409. Up to 512 MB; larger files go through tus.
+    /// </summary>
+    [HttpPut("folders/{id:guid}/content"), RequestSizeLimit(512L * 1024 * 1024)]
+    public async Task<UploadResult> PutContent(Guid id, [FromQuery] string? name, [FromQuery] string? conflict,
+        [FromServices] Microsoft.Extensions.Options.IOptions<BlueDrive.Infrastructure.Storage.StorageOptions> storage)
+    {
+        if (string.IsNullOrWhiteSpace(name)) throw new AppException("Thiếu tên tệp (name).");
+        if (conflict is not (null or "rename" or "fail")) throw new AppException("Giá trị conflict phải là rename hoặc fail.");
+        var length = Request.ContentLength ?? throw new AppException("Thiếu độ dài nội dung (Content-Length).", 411);
+        var workspace = await Mediator.Send(new FolderWorkspaceQuery(id));
+        var meta = new UploadMetadata(name, workspace, id, null, null, null, null, null, null, null, FailOnConflict: conflict == "fail");
+        await Mediator.Send(new ValidateUploadCommand(meta, length));
+        Directory.CreateDirectory(storage.Value.TempDirectory);
+        var tmp = Path.Combine(storage.Value.TempDirectory, "put-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            await using (var fs = System.IO.File.Create(tmp)) await Request.Body.CopyToAsync(fs, HttpContext.RequestAborted);
+            if (new FileInfo(tmp).Length != length) throw new AppException("Nội dung nhận được không đủ độ dài đã khai báo.");
+            return await Mediator.Send(new CompleteUploadCommand(tmp, meta));
+        }
+        finally { if (System.IO.File.Exists(tmp)) System.IO.File.Delete(tmp); }
+    }
+
+    /// <summary>A special folder of the caller's own Drive, made when missing (BlueMail: <c>email-attachments</c>).</summary>
+    [HttpPost("me/special-folders/{kind}")]
+    public Task<SpecialFolderDto> SpecialFolder(string kind) => Mediator.Send(new EnsureSpecialFolderCommand(kind));
+
     public sealed record NameBody(string Name);
 }
 

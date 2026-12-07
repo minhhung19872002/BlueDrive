@@ -1206,3 +1206,12 @@ Mã ở `src/BlueDrive.Api/BlueAdmin/`, phép thử `BlueAdminContractTests`.
   `quota_exceeded` (413, hết hạn mức nhóm/cá nhân/hệ thống), `file_too_large` (413, vượt `upload.max_size_mb`), `file_type_blocked` (415,
   phần mở rộng bị chặn/không cho phép hoặc nội dung không khớp), `not_licensed` (403, thẻ không có giấy phép BlueDrive/BlueSite),
   `product_not_licensed` (404 của API sản phẩm chưa có giấy phép, vd. BlueSite). Lỗi không có mã giữ nguyên như cũ; thêm mã mới không đổi mã cũ.
+
+## Lưu tệp đính kèm từ BlueMail (D1, 07/12/2026)
+
+- `POST /api/v1/me/special-folders/email-attachments` → `{ id, name, workspaceId, webUrl }`: thư mục "Email attachments" ở gốc Drive của
+  tôi, tạo khi chưa có (`FolderChain`, theo tên — người dùng đổi tên/xoá thì lần lưu sau tạo lại; không thêm cột chỉ để giữ id). Loại khác: 404.
+- `PUT /api/v1/folders/{id}/content?name=&conflict=rename|fail`: thân request là nội dung tệp (≤ 512 MB, lớn hơn dùng tus), đi đúng đường
+  tải lên multipart (`ValidateUploadCommand` → `CompleteUploadCommand`: quyền nơi đến, loại tệp, kích thước, hạn mức, mã `code`). Thiếu
+  `Content-Length` → 411; nhận thiếu byte → 400.
+- Thẻ trao đổi của BlueMail (scope `drive.write`, claim `act`) chưa kiểm: làm cùng D3, sau khi đọc docs/05 mục 9 của BlueID.

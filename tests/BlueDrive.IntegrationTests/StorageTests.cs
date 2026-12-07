@@ -279,4 +279,40 @@ public class StorageTests(ApiFactory factory)
         var form = new MultipartFormDataContent { { new ByteArrayContent([0x4D, 0x5A, 0x90, 0x00]), "file", "chay.exe" }, { new StringContent(ws.ToString()), "workspaceId" } };
         (await c.PostAsync("/api/v1/files/upload", form)).IsSuccessStatusCode.Should().BeFalse();
     }
+
+    [Fact]
+    public async Task Another_product_saves_attachments_in_a_special_folder_with_a_plain_put()
+    {
+        var (c, _, _) = await factory.CreateUserClientAsync("bien_tap");
+        var ws = await PersonalWorkspaceAsync(c);
+
+        // The folder is made once, at the root of the person's Drive, and found again.
+        var folder = await (await c.PostAsync("/api/v1/me/special-folders/email-attachments", null)).ReadJsonAsync();
+        var id = folder.GetProperty("id").GetGuid();
+        folder.GetProperty("name").GetString().Should().Be("Email attachments");
+        folder.GetProperty("workspaceId").GetGuid().Should().Be(ws);
+        folder.GetProperty("webUrl").GetString().Should().EndWith($"/my-drive?folder={id}");
+        (await (await c.PostAsync("/api/v1/me/special-folders/email-attachments", null)).ReadJsonAsync()).GetProperty("id").GetGuid().Should().Be(id);
+        (await c.PostAsync("/api/v1/me/special-folders/outbox", null)).StatusCode.Should().Be(HttpStatusCode.NotFound);
+
+        // The body is the file; a second copy gets " (1)" unless conflict=fail.
+        var body = Encoding.UTF8.GetBytes("bao gia thang 12");
+        var first = await (await c.PutAsync($"/api/v1/folders/{id}/content?name=bao-gia.txt", new ByteArrayContent(body))).ReadJsonAsync();
+        first.GetProperty("name").GetString().Should().Be("bao-gia.txt");
+        var second = await (await c.PutAsync($"/api/v1/folders/{id}/content?name=bao-gia.txt&conflict=rename", new ByteArrayContent(body))).ReadJsonAsync();
+        second.GetProperty("name").GetString().Should().Be("bao-gia (1).txt");
+        (await c.PutAsync($"/api/v1/folders/{id}/content?name=bao-gia.txt&conflict=fail", new ByteArrayContent(body))).StatusCode.Should().Be(HttpStatusCode.Conflict);
+        (await c.PutAsync($"/api/v1/folders/{id}/content?name=bao-gia.txt&conflict=overwrite", new ByteArrayContent(body))).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await c.PutAsync($"/api/v1/folders/{id}/content", new ByteArrayContent(body))).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        var listed = await (await c.GetAsync($"/api/v1/workspaces/{ws}/items?folderId={id}")).ReadJsonAsync();
+        listed.GetProperty("total").GetInt32().Should().Be(2);
+
+        // Blocked types carry the code BlueMail reads; another person cannot write into this folder.
+        var exe = await c.PutAsync($"/api/v1/folders/{id}/content?name=setup.exe", new ByteArrayContent([0x4D, 0x5A, 0x90, 0]));
+        exe.StatusCode.Should().Be(HttpStatusCode.UnsupportedMediaType);
+        JsonDocument.Parse(await exe.Content.ReadAsStringAsync()).RootElement.GetProperty("code").GetString().Should().Be("file_type_blocked");
+        var (other, _, _) = await factory.CreateUserClientAsync("bien_tap");
+        (await other.PutAsync($"/api/v1/folders/{id}/content?name=x.txt", new ByteArrayContent(body))).IsSuccessStatusCode.Should().BeFalse();
+        (await c.PutAsync($"/api/v1/folders/{Guid.NewGuid()}/content?name=x.txt", new ByteArrayContent(body))).StatusCode.Should().Be(HttpStatusCode.NotFound);
+    }
 }
