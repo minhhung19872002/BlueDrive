@@ -694,6 +694,8 @@
       "groupByHint": "Mã cột, ví dụ status",
       "kinds": "Loại nội dung",
       "newsSource": "Nguồn tin",
+      "pinnedNews": "Tin ghim",
+      "pinnedNewsHint": "Hiện trước tiên, theo thứ tự này, từ bất kỳ site nào; người đọc chỉ thấy tin họ mở được.",
       "people": "Người",
       "person": "Người",
       "scope": "Phạm vi",

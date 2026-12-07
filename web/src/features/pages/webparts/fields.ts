@@ -2,7 +2,7 @@
 export interface Field {
   key: string
   label: string
-  kind: 'text' | 'textarea' | 'number' | 'switch' | 'select' | 'image' | 'file' | 'library' | 'tags' | 'list' | 'siteList' | 'listView' | 'sites' | 'person' | 'people' | 'datetime' | 'customWebPart' | 'customProps'
+  kind: 'text' | 'textarea' | 'number' | 'switch' | 'select' | 'image' | 'file' | 'library' | 'tags' | 'list' | 'siteList' | 'listView' | 'sites' | 'person' | 'people' | 'datetime' | 'customWebPart' | 'customProps' | 'news'
   options?: string[]
   /** select: several values. */
   multiple?: boolean

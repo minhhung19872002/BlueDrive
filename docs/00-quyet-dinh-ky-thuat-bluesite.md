@@ -1286,6 +1286,10 @@ Mã ở `src/BlueDrive.Api/BlueAdmin/`, phép thử `BlueAdminContractTests`.
   gộp SQL chung vì luật cắt quyền của danh sách nằm ở `ListItemsQuery`. Khối Sự kiện có `source` `list` (mặc định, trang cũ giữ nguyên) |
   `hub`; khối Tin tức và khối Site thêm nguồn `hub` (khối Site đọc danh bạ site lọc `hubId`). Hub được xác định khi trang hiển thị (site là hub → chính nó, không → hub đã gắn), không lưu trong
   thuộc tính khối, nên đổi hub không phải sửa trang.
+- Ghim tin (S-318, thêm 08/12/2026): thuộc tính `pinnedIds` (≤ 10) của khối Tin tức, gửi kèm `GET /news?pinnedIds=`. Tin ghim đi qua cùng
+  luật cắt quyền/xuất bản/đối tượng nhưng bỏ qua nguồn (ghim được tin của site khác, như SharePoint), đứng đầu theo thứ tự chọn rồi mới tới
+  tin của nguồn (không lặp); phân trang trừ số tin ghim người đọc thực sự thấy. Tin ghim lưu trong nội dung trang, nên khi tin bị xoá hay mất
+  quyền nó tự biến mất khỏi khối mà không phải sửa trang.
 - Bí mật nằm trong đường dẫn (link chia sẻ `/s/{token}`, form công khai `/forms/{token}`, vé tải `/api/v1/content/{ticket}`,
   `public/s`, `list-forms`, `office/public-config`): log yêu cầu của API (`LogRedaction`, Serilog `GetMessageTemplateProperties`) và access
   log nginx (`map $request_uri $bd_log_uri`) ghi `/s/***` — hai danh sách tiền tố phải giữ khớp nhau (phép thử `LogRedactionTests`). Còn

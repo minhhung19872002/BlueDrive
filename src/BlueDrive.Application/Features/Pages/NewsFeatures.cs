@@ -28,8 +28,12 @@ public interface ILinkPreviewService
 public sealed record NewsItemDto(Guid PageId, Guid SiteId, string SiteAlias, string SiteTitle, string Title, string? Description, Guid? ThumbnailFileId, string? AuthorName,
     DateTime? PublishedAt, bool IsLink, string? LinkUrl, bool Boosted, bool OrgNews, string? TopicHeader, int Likes, int Comments);
 
-/// <param name="Source">"site" (SiteIds[0]), "sites" (SiteIds), "all" (every site the person can read), "forMe" (followed and visited sites, and the organisation's news sites).</param>
-public sealed record NewsQuery(string Source, IReadOnlyList<Guid>? SiteIds, Guid? AuthorId, string? Search, int Take = 10, int Skip = 0) : IRequest<IReadOnlyList<NewsItemDto>>;
+/// <param name="Source">"site" (SiteIds[0]), "sites" (SiteIds), "all" (every site the person can read), "forMe" (followed and visited sites, and the organisation's news sites),
+/// "hub" (the sites of the hub SiteIds[0], nested hubs included).</param>
+/// <param name="PinnedIds">News pinned to the first positions, in this order, from any site (SharePoint "Organize"); trimmed like the others, left out
+/// where the reader may not open them.</param>
+public sealed record NewsQuery(string Source, IReadOnlyList<Guid>? SiteIds, Guid? AuthorId, string? Search, int Take = 10, int Skip = 0, IReadOnlyList<Guid>? PinnedIds = null)
+    : IRequest<IReadOnlyList<NewsItemDto>>;
 
 public sealed record BoostNewsCommand(Guid PageId, int? Order, DateTime? Until) : IRequest<Unit>;
 
@@ -53,6 +57,8 @@ public sealed class NewsHandlers(IAppDbContext db, PageAccess access, SiteAccess
 {
     private DateTime Now => clock.GetUtcNow().UtcDateTime;
 
+    public const int MaxPinned = 10;
+
     public async Task<IReadOnlyList<NewsItemDto>> Handle(NewsQuery q, CancellationToken ct)
     {
         var uid = access.UserId;
@@ -62,6 +68,12 @@ public sealed class NewsHandlers(IAppDbContext db, PageAccess access, SiteAccess
         // Readers see published news only, trimmed in SQL (spec 0.2.3); sites deleted or with no access are left out.
         var rows = db.Pages.AsNoTracking().Where(p => p.IsNews && !p.IsTemplate && p.DeletedAt == null && p.PublishedVersionId != null && visible.Contains(p.Id))
             .Join(db.Sites.Where(s => s.DeletedAt == null && s.LockState != SiteLockState.NoAccess), p => p.SiteId, s => s.Id, (p, s) => new { p, s });
+        // Audience targeting (spec 6.2.9): a targeted page shows to its audiences (and its author), filtered here, not in the browser.
+        var principals = viewer.Principals;
+        rows = rows.Where(x => x.p.Audiences.Count == 0 || x.p.CreatedBy == uid || x.p.Audiences.Any(a => principals.Contains(a)));
+        var pinnedIds = (q.PinnedIds ?? []).Distinct().Take(MaxPinned).ToList();
+        var pinned = pinnedIds.Count == 0 ? [] : (await rows.Where(x => pinnedIds.Contains(x.p.Id)).ToListAsync(ct)).OrderBy(x => pinnedIds.IndexOf(x.p.Id)).ToList();
+        if (pinnedIds.Count > 0) rows = rows.Where(x => !pinnedIds.Contains(x.p.Id));
         var ids = (q.SiteIds ?? []).Distinct().Take(50).ToList();
         switch (q.Source)
         {
@@ -88,21 +100,23 @@ public sealed class NewsHandlers(IAppDbContext db, PageAccess access, SiteAccess
             default:
                 throw new AppException("Nguồn tin không hợp lệ.");
         }
-        // Audience targeting (spec 6.2.9): a targeted page shows to its audiences (and its author), filtered here, not in the browser.
-        var principals = viewer.Principals;
-        rows = rows.Where(x => x.p.Audiences.Count == 0 || x.p.CreatedBy == uid || x.p.Audiences.Any(a => principals.Contains(a)));
         if (q.AuthorId is { } author) rows = rows.Where(x => x.p.CreatedBy == author);
         if (!string.IsNullOrWhiteSpace(q.Search))
         {
             var term = q.Search.Trim().ToLower();
             rows = rows.Where(x => DbFn.Unaccent(x.p.Title.ToLower()).Contains(DbFn.Unaccent(term)));
         }
-        var page = await rows
+        // Pinned news take the first positions; paging goes on through the others.
+        var take = Math.Clamp(q.Take, 1, 50);
+        var skip = Math.Max(0, q.Skip);
+        var head = pinned.Skip(skip).Take(take).ToList();
+        var rest = head.Count >= take ? [] : await rows
             .OrderByDescending(x => x.p.BoostUntil != null && x.p.BoostUntil > now)
             .ThenBy(x => x.p.BoostUntil != null && x.p.BoostUntil > now ? x.p.BoostOrder ?? int.MaxValue : int.MaxValue)
             .ThenByDescending(x => x.s.IsOrgNewsSite && q.Source != "site")
             .ThenByDescending(x => x.p.PublishedAt).ThenBy(x => x.p.Id)
-            .Skip(Math.Max(0, q.Skip)).Take(Math.Clamp(q.Take, 1, 50)).ToListAsync(ct);
+            .Skip(Math.Max(0, skip - pinned.Count)).Take(take - head.Count).ToListAsync(ct);
+        var page = head.Concat(rest).ToList();
         var pageIds = page.Select(x => x.p.Id).ToList();
         var spaceIds = page.Select(x => x.s.SpaceId).Distinct().ToList();
         var titles = await db.Workspaces.AsNoTracking().Where(w => spaceIds.Contains(w.Id)).ToDictionaryAsync(w => w.Id, w => w.Name, ct);

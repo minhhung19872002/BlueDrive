@@ -200,6 +200,7 @@ export const webParts: Record<string, WebPartDefinition> = {
       { key: 'count', label: 'pages.pane.itemCount', kind: 'number', min: 1, max: 30 },
       { key: 'authorId', label: 'pages.pane.author', kind: 'person' },
       { key: 'showAddNews', label: 'pages.pane.showAddNews', kind: 'switch' },
+      { key: 'pinnedIds', label: 'pages.pane.pinnedNews', kind: 'news', max: 10, hint: 'pages.pane.pinnedNewsHint' },
     ],
   },
   highlightedContent: {

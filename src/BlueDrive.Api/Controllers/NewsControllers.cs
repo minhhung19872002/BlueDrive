@@ -30,8 +30,8 @@ public class NewsController : ApiControllerBase
 {
     [HttpGet("news")]
     public Task<IReadOnlyList<NewsItemDto>> News([FromQuery] string source = "all", [FromQuery] Guid[]? siteIds = null, [FromQuery] Guid? authorId = null,
-        [FromQuery] string? search = null, [FromQuery] int take = 10, [FromQuery] int skip = 0) =>
-        Mediator.Send(new NewsQuery(source, siteIds, authorId, search, take, skip));
+        [FromQuery] string? search = null, [FromQuery] int take = 10, [FromQuery] int skip = 0, [FromQuery] Guid[]? pinnedIds = null) =>
+        Mediator.Send(new NewsQuery(source, siteIds, authorId, search, take, skip, pinnedIds));
 
     [HttpPut("pages/{id:guid}/boost")]
     public async Task<IActionResult> Boost(Guid id, BoostBody body)

@@ -8,6 +8,7 @@ import { getSiteContents, siteKeys } from '@/api/sites'
 import { listUserGroups } from '@/api/users'
 import { listKeys, listViews, siteLists } from '@/api/lists'
 import { listSites } from '@/api/sites'
+import { getNews } from '@/api/news'
 import { lookupUsers } from '@/api/users'
 import dayjs from 'dayjs'
 import { useState } from 'react'
@@ -125,6 +126,20 @@ function SitesField({ value, onChange }: { value?: string[]; onChange: (v: strin
   return <Select mode="multiple" value={value ?? []} onChange={onChange} optionFilterProp="label" options={(sites.data ?? []).map((s) => ({ value: s.id, label: s.title }))} style={{ width: '100%' }} />
 }
 
+/** News to pin (SharePoint "Organize"): searched among every news the editor may read; the order chosen is the order shown. */
+function NewsField({ value, onChange, max }: { value?: string[]; onChange: (v: string[]) => void; max?: number }) {
+  const [q, setQ] = useState('')
+  const selected = value ?? []
+  const found = useQuery({ queryKey: ['news', 'picker', q], queryFn: () => getNews({ source: 'all', search: q || undefined, take: 20 }) })
+  const chosen = useQuery({ queryKey: ['news', 'picker', 'chosen', selected], queryFn: () => getNews({ source: 'all', take: selected.length, pinnedIds: selected }), enabled: selected.length > 0 })
+  const options = new Map<string, string>(selected.map((id) => [id, id]))
+  ;[...(chosen.data ?? []), ...(found.data ?? [])].forEach((n) => options.set(n.pageId, `${n.title} — ${n.siteTitle}`))
+  return (
+    <Select mode="multiple" allowClear showSearch filterOption={false} onSearch={setQ} value={selected} maxCount={max}
+      onChange={(v: string[]) => onChange(v)} style={{ width: '100%' }} options={[...options].map(([v, l]) => ({ value: v, label: l }))} />
+  )
+}
+
 function PeopleField({ value, onChange, multiple }: { value?: string | string[]; onChange: (v: unknown) => void; multiple: boolean }) {
   const [q, setQ] = useState('')
   const found = useQuery({ queryKey: ['users', 'lookup', q], queryFn: () => lookupUsers(q, 20) })
@@ -170,6 +185,8 @@ function FieldInput({ field, value, onChange, props }: { field: Field; value: un
       return <ListViewField listId={props?.listId as string | undefined} value={value as string | undefined} onChange={onChange} />
     case 'sites':
       return <SitesField value={value as string[] | undefined} onChange={onChange} />
+    case 'news':
+      return <NewsField value={value as string[] | undefined} onChange={onChange} max={field.max} />
     case 'person':
       return <PeopleField value={value as string | undefined} onChange={onChange} multiple={false} />
     case 'people':

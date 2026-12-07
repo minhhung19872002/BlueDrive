@@ -155,7 +155,9 @@ test('BlueSite: page editor by keyboard only, screen reader tree', async ({ page
   await expect.poll(() => page.evaluate(() => !!document.activeElement?.closest('.bs-pane'))).toBe(true)
   await page.keyboard.press('Escape')
   await expect(part).toBeFocused()
-  // Escape in the picker gives the focus back to its "+" button.
+  // Escape in the picker gives the focus back to its "+" button. (The first picker must be gone: closing is animated, and another "+" opens
+  // a picker of its own, so two search fields would match.)
+  await expect(page.getByRole('dialog', { name: /thêm khối|add a web part/i })).toHaveCount(0)
   await addBlock.focus()
   await page.keyboard.press('Enter')
   await expect(search).toBeFocused()
@@ -280,6 +282,7 @@ test('BlueSite: events, sites and news parts roll up the site hub', async ({ pag
       { id: 'w1', type: 'events', props: { source: 'hub', layout: 'cards', count: 4, title: `Sự kiện ${marker}` } },
       { id: 'w2', type: 'sites', props: { source: 'hub', layout: 'cards', count: 6, title: `Site trong hub ${marker}` } },
       { id: 'w3', type: 'news', props: { source: 'hub', layout: 'filmstrip', count: 8, title: `Tin khối ${marker}` } },
+      { id: 'w4', type: 'news', props: { source: 'site', layout: 'filmstrip', count: 4, title: `Tin ghim ${marker}`, pinnedIds: [newsId] } },
     ] }] }],
   }
   const saved = await request.put(`/api/v1/pages/${pageId}/content`, { headers, data: { content } })
@@ -298,5 +301,7 @@ test('BlueSite: events, sites and news parts roll up the site hub', async ({ pag
   await expect(strip.getByRole('heading', { name: `Tin thành viên ${marker}` })).toBeVisible()
   await strip.focus()
   await expect(strip).toBeFocused()
+  // A part of the hub site's own news shows the member site's post because it is pinned.
+  await expect(page.getByRole('region', { name: `Tin ghim ${marker}` }).getByRole('heading', { name: `Tin thành viên ${marker}` })).toBeVisible()
   await controlsHaveNames(page)
 })

@@ -74,9 +74,10 @@ export interface SiteActivity {
 
 export const newsKeys = { all: ['news'] as const }
 
-export async function getNews(p: { source: string; siteIds?: string[]; authorId?: string; search?: string; take?: number; skip?: number }) {
+export async function getNews(p: { source: string; siteIds?: string[]; authorId?: string; search?: string; take?: number; skip?: number; pinnedIds?: string[] }) {
   const params = new URLSearchParams({ source: p.source, take: String(p.take ?? 10), skip: String(p.skip ?? 0) })
   ;(p.siteIds ?? []).forEach((id) => params.append('siteIds', id))
+  ;(p.pinnedIds ?? []).forEach((id) => params.append('pinnedIds', id))
   if (p.authorId) params.set('authorId', p.authorId)
   if (p.search) params.set('search', p.search)
   return (await api.get<NewsItem[]>(`/news?${params.toString()}`)).data

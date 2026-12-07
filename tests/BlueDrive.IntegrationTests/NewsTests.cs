@@ -33,6 +33,29 @@ public class NewsTests(ApiFactory factory)
     private static List<string?> Titles(JsonElement news) => news.EnumerateArray().Select(n => n.GetProperty("title").GetString()).ToList();
 
     [Fact]
+    public async Task Pinned_news_lead_in_their_order_from_any_site_and_stay_trimmed()
+    {
+        await SiteTests.EnableSitesAsync(factory);
+        var (owner, _, _) = await factory.CreateUserClientAsync("bien_tap");
+        var (stranger, _, _) = await factory.CreateUserClientAsync("bien_tap");
+        var here = (await SiteTests.CreateSiteAsync(owner, "Tin ghim ở đây")).GetProperty("id").GetGuid();
+        var there = (await SiteTests.CreateSiteAsync(owner, "Tin ghim nơi khác")).GetProperty("id").GetGuid();
+        var hidden = (await SiteTests.CreateSiteAsync(stranger, "Tin ghim kín")).GetProperty("id").GetGuid();
+        var h1 = await PublishNewsAsync(owner, here, "Ghim H1");
+        await PublishNewsAsync(owner, here, "Ghim H2");
+        var h3 = await PublishNewsAsync(owner, here, "Ghim H3");
+        var t1 = await PublishNewsAsync(owner, there, "Ghim T1");
+        var secret = await PublishNewsAsync(stranger, hidden, "Ghim bí mật");
+
+        string Url(int take, int skip) => $"/api/v1/news?source=site&siteIds={here}&take={take}&skip={skip}&pinnedIds={t1}&pinnedIds={secret}&pinnedIds={h1}";
+        Titles(await (await owner.GetAsync(Url(10, 0))).ReadJsonAsync()).Should().Equal(["Ghim T1", "Ghim H1", "Ghim H3", "Ghim H2"],
+            "pinned news first in the chosen order (from another site too), the reader's hidden one left out, then the source's news newest first without repeats");
+        Titles(await (await owner.GetAsync(Url(1, 0))).ReadJsonAsync()).Should().Equal("Ghim T1");
+        Titles(await (await owner.GetAsync(Url(2, 1))).ReadJsonAsync()).Should().Equal(["Ghim H1", "Ghim H3"], "paging counts only the pinned news shown");
+        Titles(await (await owner.GetAsync(Url(10, 3))).ReadJsonAsync()).Should().Equal("Ghim H2");
+    }
+
+    [Fact]
     public async Task News_is_trimmed_boosted_and_org_news_comes_first_for_me()
     {
         await SiteTests.EnableSitesAsync(factory);
