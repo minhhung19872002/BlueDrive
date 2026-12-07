@@ -200,6 +200,9 @@ public sealed class HangfireM365Queue(IBackgroundJobClient client) : Application
 {
     public void EnqueueScan(Guid migrationId)
         => client.Create<M365JobRunner>(j => j.ScanAsync(migrationId, CancellationToken.None), new Hangfire.States.EnqueuedState(HangfireSetup.QueueMigration));
+
+    public void EnqueueTransfer(Guid migrationId, bool dryRun)
+        => client.Create<M365JobRunner>(j => j.TransferAsync(migrationId, dryRun, CancellationToken.None), new Hangfire.States.EnqueuedState(HangfireSetup.QueueMigration));
 }
 
 /// <summary>Microsoft 365 migration: scan and transfer run in their own queue, so a long transfer does not hold up reports.</summary>
@@ -208,6 +211,12 @@ public sealed class M365JobRunner(ISender mediator)
     [AutomaticRetry(Attempts = 1)]
     [Queue(HangfireSetup.QueueMigration)]
     public Task ScanAsync(Guid id, CancellationToken ct) => mediator.Send(new Application.Features.M365.RunM365ScanCommand(id), ct);
+
+    /// <summary>A run that stops (Worker restarted) is not retried here: started again, it resumes from the saved position.</summary>
+    [AutomaticRetry(Attempts = 0)]
+    [Queue(HangfireSetup.QueueMigration)]
+    [DisableConcurrentExecution(60 * 60 * 24)]
+    public Task TransferAsync(Guid id, bool dryRun, CancellationToken ct) => mediator.Send(new Application.Features.M365.RunM365TransferCommand(id, dryRun), ct);
 }
 
 public sealed class ReportJobRunner(ISender mediator)

@@ -21,6 +21,13 @@ public sealed class FakeGraph
     private readonly ConcurrentDictionary<string, (Tenant Tenant, Item Item, Version? Version)> _downloads = new();
     private readonly ConcurrentQueue<(int Status, int? RetryAfter)> _faults = new();
     private int _sequence;
+    private int _dropDownloads, _expireDownloads;
+
+    /// <summary>The next <paramref name="count"/> ranged downloads stop half way (the connection drops).</summary>
+    public void DropDownloads(int count) => Interlocked.Add(ref _dropDownloads, count);
+
+    /// <summary>The next <paramref name="count"/> downloads find their URL expired (401), as Graph's short-lived URLs do.</summary>
+    public void ExpireDownloads(int count) => Interlocked.Add(ref _expireDownloads, count);
 
     /// <summary>Items per page of every collection (small, so paging is exercised).</summary>
     public int PageSize { get; set; } = 3;
@@ -149,6 +156,8 @@ public sealed class FakeGraph
         public DateTime Modified { get; set; } = DateTime.UtcNow;
         public string ModifiedBy { get; set; } = "";
         public string CTag => $"\"c:{{{Id}}},{Sequence}\"";
+        /// <summary>Graph reports a wrong QuickXorHash for this file (a corrupted transfer, from BlueDrive's point of view).</summary>
+        public bool WrongHash { get; set; }
     }
 
     public sealed class Drive(string id, string name, Tenant tenant)
@@ -228,13 +237,23 @@ public sealed class FakeGraph
         {
             var key = request.RequestUri!.AbsolutePath.Trim('/');
             if (!graph._downloads.TryGetValue(key, out var d)) return new HttpResponseMessage(HttpStatusCode.NotFound);
+            if (request.Headers.Authorization is not null) return new HttpResponseMessage(HttpStatusCode.BadRequest); // the URL carries its own authorization
+            if (Interlocked.Decrement(ref graph._expireDownloads) >= 0)
+            {
+                graph._downloads.TryRemove(key, out _);
+                return new HttpResponseMessage(HttpStatusCode.Unauthorized);
+            }
+            Interlocked.Exchange(ref graph._expireDownloads, Math.Max(0, graph._expireDownloads));
             var bytes = d.Version?.Content ?? d.Item.Content;
             var range = request.Headers.Range?.Ranges.FirstOrDefault();
             if (range is null) return new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(bytes) };
             var from = range.From ?? 0;
             var to = Math.Min(range.To ?? bytes.Length - 1, bytes.Length - 1);
             if (from >= bytes.Length) return new HttpResponseMessage(HttpStatusCode.RequestedRangeNotSatisfiable);
-            var r = new HttpResponseMessage(HttpStatusCode.PartialContent) { Content = new ByteArrayContent(bytes[(int)from..(int)(to + 1)]) };
+            var slice = bytes[(int)from..(int)(to + 1)];
+            if (Interlocked.Decrement(ref graph._dropDownloads) >= 0) slice = slice[..(slice.Length / 2)]; // the connection drops half way
+            else Interlocked.Exchange(ref graph._dropDownloads, Math.Max(0, graph._dropDownloads));
+            var r = new HttpResponseMessage(HttpStatusCode.PartialContent) { Content = new ByteArrayContent(slice) };
             r.Content.Headers.ContentRange = new System.Net.Http.Headers.ContentRangeHeaderValue(from, to, bytes.Length);
             return r;
         }
@@ -259,6 +278,13 @@ public sealed class FakeGraph
                 if (!t.FilesReadAll) return Forbidden();
                 var u = t.Users.FirstOrDefault(x => x.Upn.Equals(seg[1], StringComparison.OrdinalIgnoreCase) || x.Id == seg[1]);
                 return u is null ? Error(HttpStatusCode.NotFound, "itemNotFound", "User not found.") : Json(HttpStatusCode.OK, new JsonObject { ["id"] = u.Drive.Id, ["name"] = "OneDrive" });
+            }
+            if (seg.Length == 2 && seg[0] == "users")
+            {
+                if (!t.UserReadAll) return Forbidden();
+                var u = t.Users.FirstOrDefault(x => x.Upn.Equals(seg[1], StringComparison.OrdinalIgnoreCase) || x.Id == seg[1]);
+                return u is null ? Error(HttpStatusCode.NotFound, "Request_ResourceNotFound", "User not found.")
+                    : Json(HttpStatusCode.OK, new JsonObject { ["id"] = u.Id, ["userPrincipalName"] = u.Upn, ["mail"] = u.Mail });
             }
             if (path == "/sites/getAllSites")
                 return t.SitesReadAll ? Page(url, t.Sites.Select(x => new JsonObject { ["id"] = x.Id, ["webUrl"] = x.WebUrl, ["displayName"] = x.Title }), skip) : Forbidden();
@@ -354,7 +380,8 @@ public sealed class FakeGraph
             else
             {
                 o["size"] = i.Content.Length;
-                o["file"] = new JsonObject { ["hashes"] = new JsonObject { ["quickXorHash"] = BlueDrive.Application.Features.M365.QuickXorHash.Of(i.Content) } };
+                var hash = BlueDrive.Application.Features.M365.QuickXorHash.Of(i.Content);
+                o["file"] = new JsonObject { ["hashes"] = new JsonObject { ["quickXorHash"] = i.WrongHash ? Convert.ToBase64String(new byte[20]) : hash } };
             }
             return o;
         }

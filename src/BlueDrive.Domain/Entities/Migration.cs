@@ -28,7 +28,7 @@ public class M365Migration : Entity
 {
     public Guid ConnectionId { get; set; }
     public string Name { get; set; } = "";
-    /// <summary>created, scanning, scanned, dry_running, running, paused, completed, failed.</summary>
+    /// <summary>created, scanning, scanned, dry_running, dry_run_done, running, completed, failed.</summary>
     public string Status { get; set; } = "created";
     /// <summary>Sites and OneDrives chosen, each with its target (JSON).</summary>
     public string ScopeJson { get; set; } = "{}";

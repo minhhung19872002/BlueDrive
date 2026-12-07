@@ -17,6 +17,8 @@ public sealed class M365Options
     public int MaxAttempts { get; set; } = 8;
     /// <summary>Longest wait without a Retry-After (exponential back-off is capped here).</summary>
     public int MaxBackoffSeconds { get; set; } = 300;
+    /// <summary>Bytes per download range.</summary>
+    public int ChunkBytes { get; set; } = 10 * 1024 * 1024;
 }
 
 /// <summary>
@@ -28,6 +30,8 @@ public sealed class GraphClient(IHttpClientFactory http, IOptions<M365Options> o
     public const string ClientName = "m365graph";
     private static readonly string UserAgent = $"ISV|BlueStar|BlueDrive/{typeof(GraphClient).Assembly.GetName().Version?.ToString(3) ?? "1.0.0"}";
     private M365Options O => options.Value;
+
+    public int ChunkBytes => Math.Max(64 * 1024, O.ChunkBytes);
 
     private HttpClient Client()
     {

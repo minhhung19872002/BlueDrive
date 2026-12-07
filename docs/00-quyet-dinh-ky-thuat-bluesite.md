@@ -1128,3 +1128,12 @@ Mã ở `src/BlueDrive.Api/BlueAdmin/`, phép thử `BlueAdminContractTests`.
 - Bảng `m365_connections`, `m365_migrations`, `m365_sources`, `m365_items` (tenant hoá như mọi bảng nghiệp vụ).
 - Ghép người: tên đăng nhập BlueID = UPN, rồi email (băm, vì email lưu mã hoá).
 - Phép thử: `FakeGraph` (chỉ trong `tests/`) là `HttpMessageHandler` thay cho `m365graph`, dữ liệu trong bộ nhớ theo hình dạng tài liệu.
+- Bước 2 (thư viện, OneDrive): mỗi drive đọc bằng delta, `next_link` lưu sau mỗi trang (dừng giữa chừng → chạy lại tiếp từ trang đó),
+  `delta_link` lưu khi xong (lượt sau chỉ lấy thay đổi); 410 → đọc lại toàn bộ, nhận ra cái đã chuyển bằng id + cTag. Mục có cha chưa gặp
+  chờ trang sau (delta không hứa cha trước con). Tệp đổi ở nguồn → phiên bản mới; xoá ở nguồn → giữ, báo cáo; **di chuyển/đổi tên ở nguồn sau
+  lượt đầu không được áp** (ghi rõ trong báo cáo sau này). Tải theo đoạn (`Migration:M365:ChunkBytes`, 10 MiB) vào thẳng kho của BlueDrive
+  (mã hoá, chống trùng như tải lên); đoạn lỗi tải lại từ byte đang dừng bằng URL mới. QuickXorHash khác → tải lại một lần, vẫn khác → giữ và
+  báo `hash_mismatch`. Phiên bản cũ: N bản gần nhất trước bản hiện tại, giữ ngày; người sửa ghi trong ghi chú phiên bản (người tạo là người
+  chạy lượt chuyển). Site đích tạo bằng `SiteProvisioner` (site nhóm, riêng tư, alias theo địa chỉ, trùng thì `-2`), chủ sở hữu là người chạy
+  (Graph không đọc được thành viên nhóm SharePoint); mỗi drive → thư viện cùng tên. Việc Hangfire `TransferAsync` không tự thử lại
+  (`AutomaticRetry 0`): chạy lại là tiếp tục.

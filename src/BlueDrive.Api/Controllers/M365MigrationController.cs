@@ -55,4 +55,10 @@ public class M365MigrationController : ApiControllerBase
 
     [HttpPost("{id:guid}/scan")]
     public Task<M365MigrationDto> Scan(Guid id) => Mediator.Send(new StartM365ScanCommand(id));
+
+    [HttpPost("{id:guid}/dry-run")]
+    public Task<M365MigrationDto> DryRun(Guid id) => Mediator.Send(new StartM365RunCommand(id, true));
+
+    [HttpPost("{id:guid}/run")]
+    public Task<M365MigrationDto> Run(Guid id) => Mediator.Send(new StartM365RunCommand(id, false));
 }

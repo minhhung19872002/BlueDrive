@@ -152,6 +152,181 @@ public class M365MigrationTests(BlueIdApiFactory factory)
         people.GetProperty("unmatched").EnumerateArray().Select(u => u.GetString()).Should().Equal("nobody@contoso.test");
     }
 
+    private async Task<(HttpClient Admin, FakeGraph.Tenant Tenant, Guid Connection)> SetUpAsync()
+    {
+        var admin = await factory.AdminClientAsync();
+        var t = Graph.AddTenant();
+        return (admin, t, (await Ok(await Connect(admin, t))).GetProperty("id").GetGuid());
+    }
+
+    private async Task<Guid> MigrationAsync(HttpClient admin, Guid connection, string[] sites, string[]? oneDrives = null, int versions = 0) =>
+        (await Ok(await admin.PostAsJsonAsync("/api/v1/migrations/m365", new
+        {
+            connectionId = connection, name = $"Lượt {Guid.NewGuid():N}"[..14], siteUrls = sites, oneDrives = oneDrives ?? [], options = new { versions },
+        }))).GetProperty("id").GetGuid();
+
+    /// <summary>Starts a run through the API and runs it here, in place of the Worker.</summary>
+    private async Task<JsonElement> RunAsync(HttpClient admin, Guid id, bool dry = false)
+    {
+        (await Ok(await admin.PostAsync($"/api/v1/migrations/m365/{id}/{(dry ? "dry-run" : "run")}", null))).GetProperty("status").GetString()
+            .Should().Be(dry ? "dry_running" : "running");
+        await using (var scope = factory.Services.CreateAsyncScope())
+            await scope.ServiceProvider.GetRequiredService<ISender>().Send(new RunM365TransferCommand(id, dry));
+        var m = await Ok(await admin.GetAsync($"/api/v1/migrations/m365/{id}"));
+        m.GetProperty("status").GetString().Should().Be(dry ? "dry_run_done" : "completed", m.GetProperty("error").ToString());
+        await using (var scope = factory.Services.CreateAsyncScope())
+        {
+            var stats = (await scope.ServiceProvider.GetRequiredService<AppDbContext>().M365Migrations.AsNoTracking().SingleAsync(x => x.Id == id)).StatsJson;
+            return JsonDocument.Parse(stats).RootElement.GetProperty(dry ? "dryRun" : "lastRun").Clone();
+        }
+    }
+
+    private static byte[] Bytes(int size, int seed)
+    {
+        var b = new byte[size];
+        new Random(seed).NextBytes(b);
+        return b;
+    }
+
+    [Fact]
+    public async Task A_site_s_libraries_move_with_folders_versions_and_checked_content()
+    {
+        var (admin, t, connection) = await SetUpAsync();
+        var site = t.AddSite("/sites/ke-toan", "Kế toán");
+        var docs = site.Drives[0];
+        var year = docs.Folder("2026");
+        var q1 = docs.Folder("Quý 1", year);
+        var big = docs.File("so-cai.xlsx", Bytes(300_000, 1), q1, new DateTime(2026, 3, 1, 8, 0, 0, DateTimeKind.Utc), "Lan Anh");
+        docs.Change(big, Bytes(310_000, 2));
+        docs.Change(big, Bytes(320_000, 3));
+        docs.File("bao:cao?.txt", "nội dung"u8.ToArray(), year);
+        var longName = new string('a', 240) + ".txt";
+        docs.File(longName, "dài"u8.ToArray(), year);
+        // Delta lists this file before its folder (moved into a folder made later).
+        var early = docs.File("truoc.txt", "sớm"u8.ToArray());
+        var later = docs.Folder("Làm sau");
+        early.Parent = later;
+        var bad = docs.File("hong.bin", Bytes(1000, 4), year);
+        bad.WrongHash = true;
+        site.AddDrive("Hợp đồng").File("hd-01.pdf", Bytes(5000, 5));
+        var id = await MigrationAsync(admin, connection, [$"https://{t.Host}/sites/ke-toan"], versions: 2);
+
+        // The dry run changes nothing and says what will be renamed.
+        var dry = await RunAsync(admin, id, dry: true);
+        dry.GetProperty("totals").GetProperty("files").GetInt32().Should().Be(6);
+        dry.GetProperty("notes").EnumerateArray().Select(n => n.GetString()).Should().Contain(n => n!.StartsWith("Sẽ tạo site \"Kế toán\" ở /sites/ke-toan"));
+        dry.GetProperty("sources").EnumerateArray().SelectMany(x => x.GetProperty("problems").EnumerateArray()).Select(p => p.GetString())
+            .Should().Contain("Sẽ đổi tên: /2026/bao:cao?.txt → bao_cao_.txt");
+        await using (var scope = factory.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            (await db.Sites.AnyAsync(x => x.UrlAlias == "ke-toan")).Should().BeFalse();
+            (await db.M365Items.AnyAsync(i => i.MigrationId == id)).Should().BeFalse();
+        }
+
+        Graph.Throttle(2, retryAfterSeconds: 1);
+        Graph.DropDownloads(1);
+        Graph.ExpireDownloads(1);
+        var run = await RunAsync(admin, id);
+        var totals = run.GetProperty("totals");
+        totals.GetProperty("files").GetInt32().Should().Be(6);
+        totals.GetProperty("folders").GetInt32().Should().Be(3);
+        totals.GetProperty("versions").GetInt32().Should().Be(2);
+        totals.GetProperty("renamed").GetInt32().Should().Be(2);
+        totals.GetProperty("hashMismatches").GetInt32().Should().Be(1);
+        totals.GetProperty("rangeRetries").GetInt32().Should().BeGreaterThanOrEqualTo(2);
+        totals.GetProperty("failed").GetInt32().Should().Be(0);
+        run.GetProperty("throttled").GetInt32().Should().Be(2);
+
+        await using (var scope = factory.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            var content = scope.ServiceProvider.GetRequiredService<BlueDrive.Application.Abstractions.IFileContentService>();
+            var target = await db.Sites.AsNoTracking().SingleAsync(x => x.UrlAlias == "ke-toan");
+            var libraries = await db.Folders.AsNoTracking().Where(f => f.WorkspaceId == target.SpaceId && f.ParentId == null && f.IsLibrary).Select(f => f.Name).ToListAsync();
+            libraries.Should().Contain(["Documents", "Hợp đồng"]);
+            var file = await db.Files.AsNoTracking().Include(f => f.Versions).SingleAsync(f => f.WorkspaceId == target.SpaceId && f.Name == "so-cai.xlsx");
+            var folder = await db.Folders.AsNoTracking().SingleAsync(f => f.Id == file.FolderId);
+            folder.Name.Should().Be("Quý 1");
+            (await db.Folders.AsNoTracking().SingleAsync(f => f.Id == folder.ParentId)).Name.Should().Be("2026");
+            var versions = file.Versions.OrderBy(v => v.VersionNo).ToList();
+            versions.Should().HaveCount(3);
+            versions[0].CreatedAt.Should().Be(new DateTime(2026, 3, 1, 8, 0, 0, DateTimeKind.Utc), "the oldest version keeps its date");
+            versions[0].ChangeNote.Should().Contain("Lan Anh");
+            await using (var stream = await content.OpenReadAsync(versions[^1]))
+            {
+                var ms = new MemoryStream();
+                await stream.CopyToAsync(ms);
+                ms.ToArray().Should().Equal(Bytes(320_000, 3), "the current content, assembled from ranges despite a dropped connection");
+            }
+            await using (var stream = await content.OpenReadAsync(versions[0]))
+            {
+                var ms = new MemoryStream();
+                await stream.CopyToAsync(ms);
+                ms.ToArray().Should().Equal(Bytes(300_000, 1));
+            }
+            (await db.Files.AsNoTracking().AnyAsync(f => f.WorkspaceId == target.SpaceId && f.Name == "bao_cao_.txt")).Should().BeTrue();
+            (await db.Files.AsNoTracking().Where(f => f.WorkspaceId == target.SpaceId && f.Name.StartsWith("aaaa")).Select(f => f.Name).SingleAsync())
+                .Should().HaveLength(M365Names.MaxLength).And.EndWith(".txt");
+            var moved = await db.Files.AsNoTracking().SingleAsync(f => f.WorkspaceId == target.SpaceId && f.Name == "truoc.txt");
+            (await db.Folders.AsNoTracking().SingleAsync(f => f.Id == moved.FolderId)).Name.Should().Be("Làm sau");
+            (await db.M365Items.AsNoTracking().SingleAsync(i => i.MigrationId == id && i.Path == "/2026/hong.bin")).Status.Should().Be("hash_mismatch");
+        }
+
+        // Again, unchanged at the source: nothing moves twice.
+        var again = await RunAsync(admin, id);
+        again.GetProperty("totals").GetProperty("files").GetInt32().Should().Be(0);
+        again.GetProperty("totals").GetProperty("unchanged").GetInt32().Should().Be(0, "the delta pass from the saved link brings no change");
+
+        // A delta pass brings the changes: a new version, a new file, a deletion kept and reported.
+        docs.Change(big, Bytes(330_000, 6));
+        docs.File("moi.txt", "mới"u8.ToArray(), q1);
+        docs.Delete(early);
+        var delta = (await RunAsync(admin, id)).GetProperty("totals");
+        delta.GetProperty("updated").GetInt32().Should().Be(1);
+        delta.GetProperty("files").GetInt32().Should().Be(1);
+        delta.GetProperty("deletedAtSource").GetInt32().Should().Be(1);
+        await using (var scope = factory.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            var target = await db.Sites.AsNoTracking().SingleAsync(x => x.UrlAlias == "ke-toan");
+            (await db.FileVersions.CountAsync(v => v.File!.WorkspaceId == target.SpaceId && v.File.Name == "so-cai.xlsx")).Should().Be(4);
+            (await db.Files.AnyAsync(f => f.WorkspaceId == target.SpaceId && f.Name == "truoc.txt" && !f.IsDeleted)).Should().BeTrue("deleted at the source, kept here");
+        }
+
+        // The saved position expired: a full pass again, without duplicates.
+        docs.ExpiredBefore = int.MaxValue;
+        var resync = (await RunAsync(admin, id)).GetProperty("totals");
+        resync.GetProperty("files").GetInt32().Should().Be(0);
+        resync.GetProperty("unchanged").GetInt32().Should().BeGreaterThan(0);
+        await using (var scope = factory.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            var target = await db.Sites.AsNoTracking().SingleAsync(x => x.UrlAlias == "ke-toan");
+            (await db.Files.CountAsync(f => f.WorkspaceId == target.SpaceId && f.Name == "so-cai.xlsx")).Should().Be(1);
+        }
+    }
+
+    [Fact]
+    public async Task A_OneDrive_goes_to_the_person_s_drive_and_unmatched_people_are_reported()
+    {
+        var (admin, t, connection) = await SetUpAsync();
+        var (_, userId, upn) = await factory.CreateUserClientAsync("chi_xem");
+        var owner = t.AddUser(upn);
+        var folder = owner.Drive.Folder("Cá nhân");
+        owner.Drive.File("ke-hoach.docx", Bytes(2000, 7), folder);
+        t.AddUser("ghost@contoso.test").Drive.File("x.txt", [1]);
+        var id = await MigrationAsync(admin, connection, [], [upn, "ghost@contoso.test"]);
+        var run = await RunAsync(admin, id);
+        run.GetProperty("totals").GetProperty("files").GetInt32().Should().Be(1);
+        run.GetProperty("notes").EnumerateArray().Select(n => n.GetString()).Should().Contain(n => n!.Contains("ghost@contoso.test") && n.Contains("không ghép được"));
+        await using var scope = factory.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var drive = await db.Workspaces.AsNoTracking().SingleAsync(w => w.OwnerId == userId && w.Type == Domain.Enums.WorkspaceType.Personal);
+        var file = await db.Files.AsNoTracking().SingleAsync(f => f.WorkspaceId == drive.Id && f.Name == "ke-hoach.docx");
+        (await db.Folders.AsNoTracking().SingleAsync(f => f.Id == file.FolderId)).Name.Should().Be("Cá nhân");
+    }
+
     [Fact]
     public async Task Without_people_or_OneDrive_rights_the_scan_says_so_instead_of_failing()
     {

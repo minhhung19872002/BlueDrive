@@ -30,7 +30,8 @@ public sealed record DeleteM365ConnectionCommand(Guid Id) : IRequest<Unit>;
 
 public sealed record CheckM365ConnectionCommand(Guid Id) : IRequest<M365ConnectionDto>;
 
-public sealed record M365SiteRef(string Id, string Url, string Name);
+/// <summary>A SharePoint site; <c>TargetSiteId</c> is the BlueSite site a run made for it.</summary>
+public sealed record M365SiteRef(string Id, string Url, string Name, Guid? TargetSiteId = null);
 
 /// <summary>A site by its address (<c>https://contoso.sharepoint.com/sites/x</c>): proves the application can read it (Sites.Selected).</summary>
 public sealed record ResolveM365SiteQuery(Guid ConnectionId, string Url) : IRequest<M365SiteRef>;
@@ -56,6 +57,7 @@ public sealed record StartM365ScanCommand(Guid Id) : IRequest<M365MigrationDto>;
 public interface IM365Queue
 {
     void EnqueueScan(Guid migrationId);
+    void EnqueueTransfer(Guid migrationId, bool dryRun);
 }
 
 public sealed class M365Handlers(IAppDbContext db, ICurrentUser me, IPermissionService perms, ISensitiveDataProtector protector, IM365Graph graph,

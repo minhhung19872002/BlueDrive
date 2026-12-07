@@ -1,0 +1,594 @@
+using System.Text.Json;
+using BlueDrive.Application.Abstractions;
+using BlueDrive.Application.Common;
+using BlueDrive.Application.Features.Sites;
+using BlueDrive.Application.Features.Storage;
+using BlueDrive.Application.Features.Workspaces;
+using BlueDrive.Application.Settings;
+using BlueDrive.Domain.Entities;
+using BlueDrive.Domain.Enums;
+using MediatR;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
+
+namespace BlueDrive.Application.Features.M365;
+
+/// <summary>Figures of a run (dry or real), per source and in total.</summary>
+public sealed class M365RunStats
+{
+    public int Folders { get; set; }
+    public int Files { get; set; }
+    public long Bytes { get; set; }
+    public int Versions { get; set; }
+    /// <summary>Already moved and unchanged at the source.</summary>
+    public int Unchanged { get; set; }
+    /// <summary>Changed at the source since the last run: a new version.</summary>
+    public int Updated { get; set; }
+    public int Renamed { get; set; }
+    public int Failed { get; set; }
+    /// <summary>Deleted at the source after a run: kept in BlueDrive, reported.</summary>
+    public int DeletedAtSource { get; set; }
+    public int HashMismatches { get; set; }
+    public int RangeRetries { get; set; }
+
+    public void Add(M365RunStats o)
+    {
+        Folders += o.Folders; Files += o.Files; Bytes += o.Bytes; Versions += o.Versions; Unchanged += o.Unchanged; Updated += o.Updated;
+        Renamed += o.Renamed; Failed += o.Failed; DeletedAtSource += o.DeletedAtSource; HashMismatches += o.HashMismatches; RangeRetries += o.RangeRetries;
+    }
+}
+
+/// <summary>Where a run left things: the totals, the sites created, the problems (renames, failures) — the start of the report.</summary>
+public sealed record M365RunResult(bool DryRun, DateTime StartedAt, DateTime FinishedAt, M365RunStats Totals, List<M365RunSource> Sources, List<string> Notes, int Throttled);
+
+public sealed record M365RunSource(string Kind, string Name, string Target, M365RunStats Stats, List<string> Problems);
+
+/// <summary>Queues a dry run or a run (spec 3, steps 3 and 4).</summary>
+public sealed record StartM365RunCommand(Guid Id, bool DryRun) : IRequest<M365MigrationDto>;
+
+/// <summary>The run itself, in the Worker.</summary>
+public sealed record RunM365TransferCommand(Guid MigrationId, bool DryRun) : IRequest<Unit>;
+
+public sealed class StartM365RunHandler(IAppDbContext db, ICurrentUser me, IPermissionService perms, IM365Queue queue, TimeProvider clock)
+    : IRequestHandler<StartM365RunCommand, M365MigrationDto>
+{
+    public async Task<M365MigrationDto> Handle(StartM365RunCommand cmd, CancellationToken ct)
+    {
+        if (!await perms.HasAsync(me.RequireUserId(), Security.Perm.SiteAdmin, ct)) throw new ForbiddenException("Chỉ quản trị BlueSite được chuyển dữ liệu từ Microsoft 365.");
+        var m = await db.M365Migrations.FirstOrDefaultAsync(x => x.Id == cmd.Id, ct) ?? throw new NotFoundException("Không tìm thấy lượt chuyển.");
+        if (m.Status is "scanning" or "dry_running" or "running") throw new ConflictException("Lượt chuyển đang chạy.");
+        m.Status = cmd.DryRun ? "dry_running" : "running";
+        m.Progress = 0;
+        m.Error = null;
+        m.UpdatedAt = clock.GetUtcNow().UtcDateTime;
+        await db.SaveChangesAsync(ct);
+        queue.EnqueueTransfer(m.Id, cmd.DryRun);
+        return M365Handlers.ToDto(m);
+    }
+}
+
+/// <summary>
+/// Moves the libraries of the chosen sites and the chosen OneDrives (spec 3, step 4; 4.2). Each drive is read by a delta pass, its position
+/// saved after every page; each object moved has an <see cref="M365Item"/> row, so a second run skips what is unchanged and a failed one
+/// resumes. A dry run walks the same pages and writes nothing to BlueDrive.
+/// </summary>
+public sealed class RunM365TransferHandler(IAppDbContext db, IM365Graph graph, ISensitiveDataProtector protector, ISettingsService settings, SiteProvisioner sites,
+    IFileContentService content, IFileTypeInspector types, QuotaService quota, Libraries.Libraries libraries, IBackgroundJobs jobs, IMalwareScanPolicy scan,
+    IAuditLogger audit, TimeProvider clock, ILogger<RunM365TransferHandler> logger)
+    : IRequestHandler<RunM365TransferCommand, Unit>
+{
+    private const int ProblemsShown = 200;
+    private const string Select = "$select=id,name,folder,file,size,deleted,root,parentReference,cTag,lastModifiedDateTime,lastModifiedBy";
+
+    private M365Migration _m = null!;
+    private M365Session _session = null!;
+    private M365MigrationOptions _options = new();
+    private bool _dry;
+    private Guid _actor;
+    private string _actorName = "";
+
+    public async Task<Unit> Handle(RunM365TransferCommand cmd, CancellationToken ct)
+    {
+        _m = await db.M365Migrations.FirstOrDefaultAsync(x => x.Id == cmd.MigrationId, ct) ?? throw new NotFoundException("Không tìm thấy lượt chuyển.");
+        _dry = cmd.DryRun;
+        _actor = _m.CreatedBy;
+        _actorName = await db.Users.AsNoTracking().Where(u => u.Id == _actor).Select(u => u.FullName).FirstOrDefaultAsync(ct) ?? "";
+        _options = JsonSerializer.Deserialize<M365MigrationOptions>(_m.OptionsJson, M365Handlers.Json) ?? new M365MigrationOptions();
+        var scope = JsonSerializer.Deserialize<M365Scope>(_m.ScopeJson, M365Handlers.Json) ?? new M365Scope([], []);
+        var started = clock.GetUtcNow().UtcDateTime;
+        var notes = new List<string>();
+        var results = new List<M365RunSource>();
+        try
+        {
+            var connection = await db.M365Connections.AsNoTracking().FirstAsync(c => c.Id == _m.ConnectionId, ct);
+            _session = new M365Session(connection.DirectoryId, connection.ClientId,
+                protector.Unprotect(connection.ProtectedSecret) ?? throw new AppException("Kết nối chưa có client secret (đã xoá hoặc chưa nhập)."));
+
+            var work = new List<(M365Source Source, Guid Workspace, Guid? Root, string Target)>();
+            for (var i = 0; i < scope.Sites.Count; i++)
+            {
+                var site = scope.Sites[i];
+                var target = await TargetSiteAsync(site, notes, ct);
+                if (!_dry && target is not null && site.TargetSiteId != target.Id)
+                {
+                    scope.Sites[i] = site with { TargetSiteId = target.Id };
+                    _m.ScopeJson = JsonSerializer.Serialize(scope, M365Handlers.Json);
+                    await db.SaveChangesAsync(ct);
+                }
+                await foreach (var page in graph.PagesAsync(_session, $"/sites/{Uri.EscapeDataString(site.Id)}/drives?$select=id,name", ct))
+                    foreach (var d in Values(page))
+                    {
+                        var name = Str(d, "name");
+                        var source = await SourceAsync("drive", site.Id, d.GetProperty("id").GetString()!, $"{site.Name} / {name}", ct);
+                        if (target is null) work.Add((source, Guid.Empty, null, $"site mới \"{site.Name}\" / {name}"));
+                        else
+                        {
+                            var library = await LibraryAsync(target.SpaceId, name, ct);
+                            work.Add((source, target.SpaceId, library, $"site /sites/{target.UrlAlias} / {name}"));
+                        }
+                    }
+            }
+            foreach (var upn in scope.OneDrives)
+            {
+                var person = await PersonAsync(upn, ct);
+                if (person is null)
+                {
+                    notes.Add($"OneDrive {upn}: không ghép được với người dùng BlueID nào — không chuyển.");
+                    continue;
+                }
+                string driveId;
+                try
+                {
+                    driveId = (await graph.GetAsync(_session, $"/users/{Uri.EscapeDataString(upn)}/drive?$select=id", ct)).GetProperty("id").GetString()!;
+                }
+                catch (M365GraphException e) when (e.IsNotFound || e.IsForbidden)
+                {
+                    notes.Add($"OneDrive {upn}: {(e.IsNotFound ? "không có OneDrive." : "ứng dụng không có quyền đọc OneDrive (Files.Read.All).")}");
+                    continue;
+                }
+                var source = await SourceAsync("drive", null, driveId, $"OneDrive {upn}", ct);
+                var drive = _dry ? null : await WorkspaceProvisioning.EnsurePersonalWorkspaceAsync(db, settings, person, ct);
+                if (drive is not null) await db.SaveChangesAsync(ct);
+                work.Add((source, drive?.Id ?? Guid.Empty, null, $"Drive của tôi — {person.FullName}"));
+            }
+
+            for (var i = 0; i < work.Count; i++)
+            {
+                var (source, workspace, root, target) = work[i];
+                var (driveStats, problems) = await DriveAsync(source, workspace, root, ct);
+                results.Add(new M365RunSource("drive", source.Name, target, driveStats, problems));
+                _m.Progress = Math.Min(99, (i + 1) * 100 / work.Count);
+                _m.UpdatedAt = clock.GetUtcNow().UtcDateTime;
+                await db.SaveChangesAsync(ct);
+            }
+            _m.Status = _dry ? "dry_run_done" : "completed";
+            _m.Error = null;
+        }
+        catch (Exception e) when (e is AppException or M365GraphException)
+        {
+            logger.LogWarning("Chuyển Microsoft 365 {Migration} dừng: {Message}", _m.Id, e.Message);
+            _m.Status = "failed";
+            _m.Error = e.Message;
+        }
+        var totals = new M365RunStats();
+        foreach (var r in results) totals.Add(r.Stats);
+        var result = new M365RunResult(_dry, started, clock.GetUtcNow().UtcDateTime, totals, results, notes, _session?.Throttled ?? 0);
+        var stats = JsonSerializer.Deserialize<Dictionary<string, JsonElement>>(_m.StatsJson, M365Handlers.Json) ?? [];
+        stats[_dry ? "dryRun" : "lastRun"] = JsonSerializer.SerializeToElement(result, M365Handlers.Json);
+        _m.StatsJson = JsonSerializer.Serialize(stats, M365Handlers.Json);
+        _m.Progress = 100;
+        _m.UpdatedAt = clock.GetUtcNow().UtcDateTime;
+        if (!_dry && _m.Status == "completed") _m.FinishedAt = _m.UpdatedAt;
+        await db.SaveChangesAsync(ct);
+        if (!_dry)
+            await audit.LogAsync(new AuditEntry(AuditAction.Upload, ResourceId: _m.Id, ResourceName: $"Chuyển dữ liệu Microsoft 365 \"{_m.Name}\"",
+                Detail: new { entity = "m365_migration", totals.Files, totals.Folders, totals.Bytes, totals.Failed, status = _m.Status }, UserId: _actor), ct);
+        return Unit.Value;
+    }
+
+    /// <summary>The BlueSite site a SharePoint site goes to: the one made by an earlier run, or a new one (alias from the address).</summary>
+    private async Task<Site?> TargetSiteAsync(M365SiteRef source, List<string> notes, CancellationToken ct)
+    {
+        if (source.TargetSiteId is { } existing && await db.Sites.FirstOrDefaultAsync(s => s.Id == existing, ct) is { } site) return site;
+        var segments = new Uri(source.Url).AbsolutePath.Split('/', StringSplitOptions.RemoveEmptyEntries);
+        var wanted = Alias(segments.LastOrDefault() ?? source.Name);
+        var alias = wanted;
+        for (var n = 2; await sites.TakenAsync(alias, null, ct); n++) alias = $"{wanted}-{n}";
+        if (alias != wanted) notes.Add($"Site \"{source.Name}\": địa chỉ \"{wanted}\" đã có, dùng \"{alias}\".");
+        if (_dry)
+        {
+            notes.Add($"Sẽ tạo site \"{source.Name}\" ở /sites/{alias}.");
+            return null;
+        }
+        var language = (await settings.GetAsync("bluesite.default_language", "vi")) is { Length: > 0 } l ? l : "vi";
+        var created = await sites.CreateAsync(new SiteProvisioner.Input(SiteType.Team, source.Name.Length > 0 ? source.Name : alias, alias,
+            $"Chuyển từ SharePoint: {source.Url}", SitePrivacy.Private, null, language, "SE Asia Standard Time", null, _actor, [], [], null), ct);
+        notes.Add($"Đã tạo site \"{source.Name}\" ở /sites/{created.UrlAlias}; chủ sở hữu: {_actorName} (thành viên nhóm SharePoint không đọc được qua Graph).");
+        return created;
+    }
+
+    private static string Alias(string text)
+    {
+        var plain = new string(text.Normalize(System.Text.NormalizationForm.FormD).Where(c => System.Globalization.CharUnicodeInfo.GetUnicodeCategory(c) != System.Globalization.UnicodeCategory.NonSpacingMark).ToArray())
+            .Replace('đ', 'd').Replace('Đ', 'D').ToLowerInvariant();
+        var alias = new string(plain.Select(c => char.IsAsciiLetterOrDigit(c) ? c : '-').ToArray()).Trim('-');
+        while (alias.Contains("--")) alias = alias.Replace("--", "-");
+        return alias.Length < 3 ? $"site-{alias}".TrimEnd('-') : alias.Length > 50 ? alias[..50].TrimEnd('-') : alias;
+    }
+
+    /// <summary>The library of the site with that name (the default "Documents" of a site made by an earlier run), or a new one.</summary>
+    private async Task<Guid?> LibraryAsync(Guid workspaceId, string name, CancellationToken ct)
+    {
+        var clean = M365Names.Clean(name).Name;
+        if (await db.Folders.Where(f => f.WorkspaceId == workspaceId && f.ParentId == null && f.IsLibrary && !f.IsDeleted && f.Name == clean).Select(f => (Guid?)f.Id).FirstOrDefaultAsync(ct)
+            is { } found) return found;
+        var library = await Libraries.Libraries.CreateFolderLibraryAsync(db, workspaceId, clean, clock, ct);
+        await db.SaveChangesAsync(ct);
+        return library.Id;
+    }
+
+    private async Task<M365Source> SourceAsync(string kind, string? siteId, string sourceId, string name, CancellationToken ct)
+    {
+        var s = await db.M365Sources.FirstOrDefaultAsync(x => x.MigrationId == _m.Id && x.Kind == kind && x.SourceId == sourceId, ct);
+        if (s is not null || _dry) return s ?? new M365Source { MigrationId = _m.Id, Kind = kind, SiteId = siteId, SourceId = sourceId, Name = name };
+        s = new M365Source { MigrationId = _m.Id, Kind = kind, SiteId = siteId, SourceId = sourceId, Name = name };
+        db.M365Sources.Add(s);
+        await db.SaveChangesAsync(ct);
+        return s;
+    }
+
+    /// <summary>The BlueID person of a UPN: by sign-in name, then by email (the OneDrive owner's mail at Entra).</summary>
+    private async Task<User?> PersonAsync(string upn, CancellationToken ct)
+    {
+        var lower = upn.ToLowerInvariant();
+        var user = await db.Users.FirstOrDefaultAsync(u => u.Username.ToLower() == lower && !u.IsGuest && !u.IsApp, ct);
+        if (user is not null) return user;
+        var hash = protector.Hash(lower);
+        user = await db.Users.FirstOrDefaultAsync(u => u.EmailHash == hash && !u.IsGuest && !u.IsApp, ct);
+        if (user is not null) return user;
+        try
+        {
+            var entra = await graph.GetAsync(_session, $"/users/{Uri.EscapeDataString(upn)}?$select=mail", ct);
+            var mail = Str(entra, "mail").Trim().ToLowerInvariant();
+            if (mail.Length == 0) return null;
+            var mailHash = protector.Hash(mail);
+            return await db.Users.FirstOrDefaultAsync(u => (u.Username.ToLower() == mail || u.EmailHash == mailHash) && !u.IsGuest && !u.IsApp, ct);
+        }
+        catch (M365GraphException) { return null; }
+    }
+
+    /// <summary>One drive: a delta pass from where the last run stopped (or the last complete pass), page by page.</summary>
+    private async Task<(M365RunStats, List<string>)> DriveAsync(M365Source source, Guid workspace, Guid? root, CancellationToken ct)
+    {
+        var stats = new M365RunStats();
+        var problems = new List<string>();
+        void Problem(string text)
+        {
+            if (problems.Count < ProblemsShown) problems.Add(text);
+        }
+        var known = _dry ? [] : await db.M365Items.Where(i => i.MigrationId == _m.Id && i.SourceRowId == source.Id).ToDictionaryAsync(i => i.SourceKey, ct);
+        // Source folder id → BlueDrive folder (null: the drive's top, i.e. the library or the personal drive's root).
+        var folders = known.Values.Where(i => i.Kind == "folder" && i.Status != "failed").ToDictionary(i => i.SourceKey, i => i.TargetId);
+        var paths = known.Values.Where(i => i.Kind == "folder").ToDictionary(i => i.SourceKey, i => i.Path);
+        string? rootKey = known.Values.FirstOrDefault(i => i.Kind == "root")?.SourceKey;
+        var driveId = Uri.EscapeDataString(source.SourceId);
+        var url = (_dry ? null : source.NextLink ?? source.DeltaLink) ?? $"/drives/{driveId}/root/delta?{Select}";
+        var waiting = new List<JsonElement>();
+        while (true)
+        {
+            JsonElement page;
+            try
+            {
+                page = await graph.GetAsync(_session, url, ct);
+            }
+            catch (M365GraphException e) when (e.Status == 410)
+            {
+                // The saved position expired: everything again; what was moved is recognised by its id and cTag.
+                url = e.Location ?? $"/drives/{driveId}/root/delta?{Select}";
+                source.NextLink = null;
+                source.DeltaLink = null;
+                continue;
+            }
+            waiting.AddRange(Values(page));
+            // Delta does not promise parents before children: whatever's parent is not known yet waits for a later page.
+            bool progress;
+            do
+            {
+                progress = false;
+                foreach (var item in waiting.ToList())
+                {
+                    var id = item.GetProperty("id").GetString()!;
+                    if (item.TryGetProperty("root", out _))
+                    {
+                        rootKey = id;
+                        folders[id] = root;
+                        paths[id] = "";
+                        if (!_dry && !known.ContainsKey(id)) known[id] = await RecordAsync(source, id, "root", "", root, null, 0, "done", null, ct);
+                        waiting.Remove(item);
+                        progress = true;
+                        continue;
+                    }
+                    if (item.TryGetProperty("deleted", out _))
+                    {
+                        if (known.TryGetValue(id, out var gone) && gone.Status != "deleted_at_source")
+                        {
+                            stats.DeletedAtSource++;
+                            Problem($"Đã xoá ở nguồn (giữ trong BlueDrive): {gone.Path}");
+                            gone.Status = "deleted_at_source";
+                            gone.UpdatedAt = clock.GetUtcNow().UtcDateTime;
+                            await db.SaveChangesAsync(ct);
+                        }
+                        waiting.Remove(item);
+                        progress = true;
+                        continue;
+                    }
+                    var parentId = item.TryGetProperty("parentReference", out var pr) && pr.TryGetProperty("id", out var pid) ? pid.GetString() : null;
+                    if (parentId is null || !folders.TryGetValue(parentId, out var parentFolder)) continue;
+                    var parentPath = paths.GetValueOrDefault(parentId, "");
+                    try
+                    {
+                        if (item.TryGetProperty("folder", out _)) await FolderAsync(source, item, id, workspace, parentFolder, parentPath, known, folders, paths, stats, Problem, ct);
+                        else if (item.TryGetProperty("file", out _)) await FileAsync(source, item, id, workspace, parentFolder, parentPath, known, stats, Problem, ct);
+                    }
+                    catch (Exception e) when (e is AppException or M365GraphException or IOException or HttpRequestException)
+                    {
+                        stats.Failed++;
+                        var path = $"{parentPath}/{Str(item, "name")}";
+                        Problem($"Lỗi: {path} — {e.Message}");
+                        if (!_dry) await FailAsync(source, id, item.TryGetProperty("folder", out _) ? "folder" : "file", path, e.Message, known, ct);
+                    }
+                    waiting.Remove(item);
+                    progress = true;
+                }
+            } while (progress && waiting.Count > 0);
+
+            var next = page.TryGetProperty("@odata.nextLink", out var n) ? n.GetString() : null;
+            var delta = page.TryGetProperty("@odata.deltaLink", out var d) ? d.GetString() : null;
+            if (!_dry)
+            {
+                source.NextLink = next;
+                if (delta is not null) source.DeltaLink = delta;
+                source.Status = next is null ? "done" : "running";
+                await db.SaveChangesAsync(ct);
+            }
+            if (next is null) break;
+            url = next;
+        }
+        foreach (var orphan in waiting)
+        {
+            stats.Failed++;
+            Problem($"Không tìm thấy thư mục cha của \"{Str(orphan, "name")}\" ở nguồn — bỏ qua.");
+        }
+        if (!_dry)
+        {
+            source.TargetId = root ?? (workspace == Guid.Empty ? null : workspace);
+            source.StatsJson = JsonSerializer.Serialize(stats, M365Handlers.Json);
+            await db.SaveChangesAsync(ct);
+        }
+        return (stats, problems);
+    }
+
+    private async Task FolderAsync(M365Source source, JsonElement item, string id, Guid workspace, Guid? parent, string parentPath, Dictionary<string, M365Item> known,
+        Dictionary<string, Guid?> folders, Dictionary<string, string> paths, M365RunStats stats, Action<string> problem, CancellationToken ct)
+    {
+        var sourceName = Str(item, "name");
+        var path = $"{parentPath}/{sourceName}";
+        if (known.TryGetValue(id, out var done) && done.Status != "failed")
+        {
+            folders[id] = done.TargetId;
+            paths[id] = done.Path;
+            return;
+        }
+        var (clean, changed) = M365Names.Clean(sourceName);
+        Guid? target = Guid.NewGuid();
+        if (!_dry)
+        {
+            var folder = new Folder { WorkspaceId = workspace, ParentId = parent };
+            folder.Name = await StorageNames.UniqueFolderNameAsync(db, workspace, parent, clean, folder.Id, ct);
+            changed |= folder.Name != sourceName;
+            folder.Path = StorageNames.FolderPath(parent is { } p ? await db.Folders.FirstAsync(f => f.Id == p, ct) : null, folder.Id);
+            db.Folders.Add(folder);
+            await db.SaveChangesAsync(ct);
+            target = folder.Id;
+            if (changed) problem($"Đổi tên: {path} → {folder.Name}");
+            var row = await RecordAsync(source, id, "folder", path, target, null, 0, changed ? "renamed" : "done", changed ? folder.Name : null, ct, done);
+            known[id] = row;
+        }
+        else if (changed) problem($"Sẽ đổi tên: {path} → {clean}");
+        if (changed) stats.Renamed++;
+        stats.Folders++;
+        folders[id] = target;
+        paths[id] = path;
+    }
+
+    private async Task FileAsync(M365Source source, JsonElement item, string id, Guid workspace, Guid? parent, string parentPath, Dictionary<string, M365Item> known,
+        M365RunStats stats, Action<string> problem, CancellationToken ct)
+    {
+        var sourceName = Str(item, "name");
+        var path = $"{parentPath}/{sourceName}";
+        var tag = Str(item, "cTag");
+        var size = item.TryGetProperty("size", out var sz) && sz.TryGetInt64(out var s) ? s : 0;
+        var hash = item.GetProperty("file").TryGetProperty("hashes", out var hs) && hs.TryGetProperty("quickXorHash", out var q) ? q.GetString() : null;
+        known.TryGetValue(id, out var before);
+        if (before is { Status: "done" or "renamed" } && before.Tag == tag)
+        {
+            stats.Unchanged++;
+            return;
+        }
+        var (clean, changed) = M365Names.Clean(sourceName);
+        if (_dry)
+        {
+            stats.Files++;
+            stats.Bytes += size;
+            if (changed)
+            {
+                stats.Renamed++;
+                problem($"Sẽ đổi tên: {path} → {clean}");
+            }
+            return;
+        }
+        var modified = item.TryGetProperty("lastModifiedDateTime", out var lm) && lm.TryGetDateTime(out var at) ? at.ToUniversalTime() : clock.GetUtcNow().UtcDateTime;
+        var by = item.TryGetProperty("lastModifiedBy", out var lb) && lb.TryGetProperty("user", out var lu) ? Str(lu, "displayName") : "";
+        var contentPath = $"/drives/{Uri.EscapeDataString(source.SourceId)}/items/{Uri.EscapeDataString(id)}/content";
+        await quota.EnsureAvailableAsync(workspace, size, ct);
+
+        StoredFile? file = before?.TargetId is { } existing && before.Status != "failed" ? await db.Files.FirstOrDefaultAsync(f => f.Id == existing && !f.IsDeleted, ct) : null;
+        var isNew = file is null;
+        if (file is null)
+        {
+            var info = types.FromName(clean);
+            file = new StoredFile
+            {
+                WorkspaceId = workspace, FolderId = parent, Name = await StorageNames.UniqueFileNameAsync(db, workspace, parent, clean, null, ct),
+                Extension = info.Extension, MimeType = info.MimeType, MediaType = info.MediaType, ApprovalStatus = ApprovalStatus.Approved,
+                UploaderOrganizationId = await db.Users.Where(u => u.Id == _actor).Select(u => u.OrganizationId).FirstOrDefaultAsync(ct),
+            };
+            changed |= file.Name != sourceName;
+        }
+
+        var next = isNew ? 1 : (await db.FileVersions.Where(v => v.FileId == file.Id).MaxAsync(v => (int?)v.VersionNo, ct) ?? 0) + 1;
+        var added = new List<FileVersion>();
+        // Older versions first (spec 4.2: the N most recent before the current one), each with its own date and author.
+        if (isNew && _options.Versions > 0)
+        {
+            var listed = new List<JsonElement>();
+            await foreach (var page in graph.PagesAsync(_session, $"/drives/{Uri.EscapeDataString(source.SourceId)}/items/{Uri.EscapeDataString(id)}/versions", ct))
+                listed.AddRange(Values(page));
+            // Newest first; the first is the current version, fetched below from /content.
+            foreach (var v in listed.Skip(1).Take(_options.Versions).Reverse())
+            {
+                var vid = v.GetProperty("id").GetString()!;
+                var vsize = v.TryGetProperty("size", out var vs) && vs.TryGetInt64(out var vl) ? vl : 0;
+                var vpath = $"/drives/{Uri.EscapeDataString(source.SourceId)}/items/{Uri.EscapeDataString(id)}/versions/{Uri.EscapeDataString(vid)}/content";
+                var (stored, _, retries) = await DownloadAsync(vpath, vsize, null, ct);
+                stats.RangeRetries += retries;
+                var vat = v.TryGetProperty("lastModifiedDateTime", out var vm) && vm.TryGetDateTime(out var vd) ? vd.ToUniversalTime() : modified;
+                var vby = v.TryGetProperty("lastModifiedBy", out var vb) && vb.TryGetProperty("user", out var vu) ? Str(vu, "displayName") : "";
+                added.Add(Version(file.Id, next++, stored, vat, $"Phiên bản {vid} từ Microsoft 365{(vby.Length > 0 ? $", sửa bởi {vby}" : "")}"));
+                stats.Versions++;
+            }
+        }
+        var (current, quickXor, currentRetries) = await DownloadAsync(contentPath, size, hash, ct);
+        stats.RangeRetries += currentRetries;
+        var mismatch = hash is not null && quickXor != hash;
+        added.Add(Version(file.Id, next, current, modified, $"Chuyển từ Microsoft 365{(by.Length > 0 ? $", sửa bởi {by}" : "")}"));
+
+        file.SizeBytes = current.SizeBytes;
+        file.ChecksumSha256 = current.Sha256;
+        file.ThumbnailKey = null;
+        file.PreviewKey = null;
+        file.ScanStatus = scan.InitialStatus(current.SizeBytes);
+        foreach (var v in added)
+        {
+            await libraries.StampAsync(file, v, publish: true, ct);
+            if (isNew) file.Versions.Add(v);
+            else db.FileVersions.Add(v);
+        }
+        if (isNew) db.Files.Add(file);
+        await db.SaveChangesAsync(ct);
+        if (isNew) await libraries.ApplyDefaultsAsync(file, ct);
+        else await libraries.PruneAsync(file, ct);
+        await quota.AddUsageAsync(workspace, added.Sum(v => v.SizeBytes), ct);
+        jobs.EnqueueFileProcessing(file.Id, added[^1].Id);
+
+        if (changed) problem($"Đổi tên: {path} → {file.Name}");
+        if (mismatch)
+        {
+            stats.HashMismatches++;
+            problem($"Mã băm khác nguồn (QuickXorHash): {path}");
+        }
+        var status = mismatch ? "hash_mismatch" : changed ? "renamed" : "done";
+        known[id] = await RecordAsync(source, id, "file", path, file.Id, tag, current.SizeBytes, status, changed ? file.Name : null, ct, before, hash, quickXor);
+        if (isNew)
+        {
+            stats.Files++;
+            if (changed) stats.Renamed++;
+        }
+        else stats.Updated++;
+        stats.Bytes += current.SizeBytes;
+    }
+
+    /// <summary>
+    /// Downloads into BlueDrive's store (encrypted, deduplicated like an upload). A content whose QuickXorHash differs from Graph's is fetched
+    /// once more (spec 3, step 6); still different, it is kept and reported.
+    /// </summary>
+    private async Task<(StoredContent Stored, string QuickXor, int Retries)> DownloadAsync(string contentPath, long size, string? expected, CancellationToken ct)
+    {
+        var retries = 0;
+        for (var attempt = 1; ; attempt++)
+        {
+            await using var stream = new M365Download(graph, _session, c => graph.DownloadUrlAsync(_session, contentPath, c), size, graph.ChunkBytes);
+            var stored = await content.SaveAsync(stream, "files", ct);
+            retries += stream.Retries;
+            if (stream.Position != size)
+                throw new IOException($"Tải được {stream.Position} trên {size} byte.");
+            var got = stream.QuickXorHash;
+            if (expected is null || got == expected || attempt == 2) return (stored, got, retries);
+            if (!await db.FileVersions.AnyAsync(v => v.StorageKey == stored.StorageKey, ct)) await content.DeleteAsync(stored.StorageKey, ct);
+        }
+    }
+
+    private FileVersion Version(Guid fileId, int no, StoredContent s, DateTime at, string note) => new()
+    {
+        FileId = fileId, VersionNo = no, StorageKey = s.StorageKey, SizeBytes = s.SizeBytes, Checksum = s.Sha256, CreatedBy = _actor, CreatedAt = at,
+        ChangeNote = note.Length > 500 ? note[..500] : note, IsEncrypted = s.IsEncrypted, WrappedKey = s.WrappedKey,
+    };
+
+    private async Task<M365Item> RecordAsync(M365Source source, string key, string kind, string path, Guid? target, string? tag, long size, string status, string? note,
+        CancellationToken ct, M365Item? row = null, string? sourceHash = null, string? targetHash = null)
+    {
+        row ??= await db.M365Items.FirstOrDefaultAsync(i => i.MigrationId == _m.Id && i.SourceRowId == source.Id && i.SourceKey == key, ct);
+        if (row is null)
+        {
+            row = new M365Item { MigrationId = _m.Id, SourceRowId = source.Id, SourceKey = key };
+            db.M365Items.Add(row);
+        }
+        row.Kind = kind;
+        row.Path = path.Length > 2000 ? path[..2000] : path;
+        row.TargetId = target;
+        row.Tag = tag;
+        row.Size = size;
+        row.Status = status;
+        row.Note = note;
+        row.SourceHash = sourceHash;
+        row.TargetHash = targetHash;
+        row.UpdatedAt = clock.GetUtcNow().UtcDateTime;
+        await db.SaveChangesAsync(ct);
+        return row;
+    }
+
+    private async Task FailAsync(M365Source source, string key, string kind, string path, string message, Dictionary<string, M365Item> known, CancellationToken ct)
+    {
+        // A change half made (a folder added before the error) is not kept as done: the next run tries again.
+        foreach (var entry in db.ChangeTracker.Entries().Where(e => e.State is EntityState.Added or EntityState.Modified).ToList())
+            if (entry.Entity is not M365Source and not M365Migration) entry.State = entry.State == EntityState.Added ? EntityState.Detached : EntityState.Unchanged;
+        known.TryGetValue(key, out var row);
+        known[key] = await RecordAsync(source, key, kind, path, row?.TargetId, null, 0, "failed", message.Length > 1000 ? message[..1000] : message, ct, row);
+    }
+
+    private static IEnumerable<JsonElement> Values(JsonElement page) =>
+        page.TryGetProperty("value", out var v) && v.ValueKind == JsonValueKind.Array ? v.EnumerateArray() : [];
+
+    private static string Str(JsonElement e, string property) =>
+        e.TryGetProperty(property, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() ?? "" : "";
+}
+
+/// <summary>SharePoint names in BlueDrive (spec 4.2): characters BlueDrive refuses become "_", at most 200 characters keeping the extension.</summary>
+public static class M365Names
+{
+    public const int MaxLength = 200;
+    private static readonly char[] Refused = ['/', '\\', ':', '*', '?', '"', '<', '>', '|'];
+
+    public static (string Name, bool Changed) Clean(string source)
+    {
+        var name = new string(source.Select(c => char.IsControl(c) || Refused.Contains(c) ? '_' : c).ToArray()).Trim().TrimEnd('.');
+        if (name.Length == 0 || name is "." or "..") name = "_";
+        if (name.Length > MaxLength)
+        {
+            var ext = Path.GetExtension(name);
+            if (ext.Length > 20) ext = "";
+            name = name[..(MaxLength - ext.Length)].TrimEnd() + ext;
+        }
+        return (name, name != source);
+    }
+}

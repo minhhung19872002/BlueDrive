@@ -48,6 +48,9 @@ public interface IM365Graph
     /// <summary>The short-lived pre-authenticated URL a <c>…/content</c> path redirects to.</summary>
     Task<Uri> DownloadUrlAsync(M365Session session, string contentPath, CancellationToken ct);
 
+    /// <summary>Bytes asked per range when downloading a file (10 MiB unless configured).</summary>
+    int ChunkBytes { get; }
+
     /// <summary>Bytes <paramref name="from"/>..<paramref name="to"/> (inclusive) of a download URL (no token: the URL carries its own).</summary>
     Task<Stream> DownloadRangeAsync(M365Session session, Uri url, long from, long to, CancellationToken ct);
 }

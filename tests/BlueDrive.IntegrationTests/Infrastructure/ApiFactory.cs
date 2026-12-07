@@ -47,6 +47,7 @@ public class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         builder.UseSetting("Migration:M365:LoginBaseUrl", FakeGraph.LoginRoot);
         builder.UseSetting("Migration:M365:MaxBackoffSeconds", "1");
         builder.UseSetting("Migration:M365:MaxAttempts", "4");
+        builder.UseSetting("Migration:M365:ChunkBytes", "65536");
         builder.ConfigureServices(services =>
         {
             services.AddSingleton(this);
