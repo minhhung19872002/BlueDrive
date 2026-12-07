@@ -11,6 +11,8 @@ const dir = process.env.CAPTURE_DIR
 test.skip(!dir, 'set CAPTURE_DIR to capture')
 
 async function shot(page: Page, name: string, step: () => Promise<void>) {
+  // A control that is not there fails the shot quickly, not the whole capture.
+  page.setDefaultTimeout(8_000)
   try {
     await step()
     await page.waitForTimeout(400)
@@ -129,4 +131,56 @@ test('Việc 1 wave 2: BlueSite web parts', async ({ page }) => {
       await page.waitForTimeout(800)
     })
   }
+})
+
+/** Wave 3: lists (S-401…S-408) — the create choices, a list from the "Issues" template, its views, columns, item form and settings. */
+test('Việc 1 wave 3: BlueSite lists', async ({ page }) => {
+  test.setTimeout(240_000)
+  await page.goto('/')
+  const headers = { ...CSRF, 'Content-Type': 'application/json' }
+  const request = page.request
+  expect((await request.put('/api/v1/settings', { headers, data: { 'bluesite.enabled': true } })).ok()).toBeTruthy()
+  const marker = Date.now().toString(36)
+  const alias = `viec1w3-${marker}`
+  expect((await request.post('/api/v1/sites', {
+    headers, data: { type: 'team', title: `Danh sách ${marker}`, alias, privacy: 'private', language: 'vi', timeZone: 'Asia/Ho_Chi_Minh' },
+  })).ok()).toBeTruthy()
+  const site = (await (await request.get(`/api/v1/sites/by-alias/${alias}`, { headers })).json()).site as { id: string }
+
+  await shot(page, 'S-401-bs-1-site-contents', async () => {
+    await page.goto(`/sites/${alias}/contents`)
+    await expect(page.getByRole('heading').first()).toBeVisible({ timeout: 20_000 })
+  })
+  await shot(page, 'S-401-bs-2-create-choices', async () => {
+    await page.getByRole('button', { name: /danh sách mới|new list/i }).first().click()
+    await expect(page.getByRole('dialog')).toBeVisible()
+  })
+  await page.keyboard.press('Escape')
+
+  const created = await request.post(`/api/v1/sites/${site.id}/lists`, {
+    headers, data: { title: 'Theo dõi vấn đề', description: null, template: 'issues', copyFromListId: null, showInNavigation: true },
+  })
+  expect(created.ok(), await created.text()).toBeTruthy()
+  const listId = ((await created.json()) as { id: string }).id
+  await shot(page, 'S-403-bs-1-list-view', async () => {
+    await page.goto(`/sites/${alias}/lists/${listId}`)
+    await expect(page.getByText('Theo dõi vấn đề').first()).toBeVisible({ timeout: 20_000 })
+  })
+  await shot(page, 'S-405-bs-1-new-item-form', async () => {
+    await page.getByRole('button', { name: /^(mục mới|new item)$/i }).first().click()
+    await expect(page.locator('.ant-drawer-section, .ant-modal-section, [role=dialog]').first()).toBeVisible()
+  })
+  await page.keyboard.press('Escape')
+  await shot(page, 'S-403-bs-2-view-switcher', async () => {
+    await page.getByRole('button', { name: /dạng xem|view|tất cả mục|all items/i }).first().click()
+  })
+  await page.keyboard.press('Escape')
+  await shot(page, 'S-408-bs-1-export', async () => {
+    await page.getByRole('button', { name: /xuất|export/i }).first().click()
+  })
+  await page.keyboard.press('Escape')
+  await shot(page, 'S-402-bs-2-list-settings', async () => {
+    await page.goto(`/sites/${alias}/lists/${listId}/settings`)
+    await expect(page.getByText(/cột|columns/i).first()).toBeVisible({ timeout: 20_000 })
+  })
 })

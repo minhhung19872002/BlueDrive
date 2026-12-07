@@ -107,6 +107,20 @@ public class ListTests(ApiFactory factory)
     }
 
     [Fact]
+    public async Task A_list_created_on_the_navigation_says_so_in_its_settings()
+    {
+        // The settings page reads the list's own setting: unset, saving that page took the list off the navigation.
+        var c = await SiteAsync();
+        var r = await c.Owner.PostAsJsonAsync($"/api/v1/sites/{c.SiteId}/lists", new { title = "Trên điều hướng", template = "issues", showInNavigation = true });
+        r.StatusCode.Should().Be(HttpStatusCode.OK, await r.Content.ReadAsStringAsync());
+        var listId = (await r.ReadJsonAsync()).GetProperty("id").GetGuid();
+        var list = await (await c.Owner.GetAsync($"/api/v1/lists/{listId}")).ReadJsonAsync();
+        list.GetProperty("settings").GetProperty("showInNavigation").GetBoolean().Should().BeTrue();
+        (await (await c.Owner.GetAsync($"/api/v1/sites/{c.SiteId}/lists")).ReadJsonAsync()).EnumerateArray()
+            .Single(l => l.GetProperty("id").GetGuid() == listId).GetProperty("showInNavigation").GetBoolean().Should().BeTrue();
+    }
+
+    [Fact]
     public async Task Formulas_validation_and_uniqueness_are_checked_on_the_server()
     {
         var c = await SiteAsync();

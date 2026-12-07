@@ -14,6 +14,18 @@ thật ghi thêm cột Bằng chứng: `đối chiếu thật, ngày …` + tên
 - Mọi thứ tạo ra trong site ghi vào sổ dọn dẹp (mục 6) và xoá hết khi xong (kể cả trong thùng rác cấp site, nếu người dùng có quyền).
 - Phần cần người thứ hai: không tự đăng nhập bằng tài khoản khác; viết kịch bản (mục 4) để người thật làm, rồi ghi kết quả họ báo lại.
 
+## 1b. Đã làm trước (phía BlueSite, chưa cần site thử nghiệm)
+
+Ảnh phía BlueSite của đợt 1–3 chụp bằng `web/e2e/viec1-capture.spec.ts` (`CAPTURE_DIR=<thư mục> npx playwright test e2e/viec1-capture.spec.ts
+--project=desktop`); ảnh nằm ngoài kho tới khi có ảnh SharePoint tương ứng. Lỗi tìm được và đã sửa (07/12/2026):
+
+| Dòng | Lỗi | Commit |
+|---|---|---|
+| S-204 | Thanh trạng thái trình soạn in khoá `pages.editor.status.idle` | `95c669f` |
+| S-205 | Lịch sử phiên bản: nhãn "Đã xuất bản" đè tên người, ngày ngắt giữa số năm; phiên bản 0.1 không có người tạo | `95c669f` |
+| S-321, S-322, S-326, S-501 | Ô địa chỉ in khoá `pages.pane.url`; `npm run lint` giờ bắt mọi khoá viết thẳng trong mã mà thiếu chuỗi | `15291bc` |
+| S-401, S-402 | Danh sách tạo kèm "hiện trên điều hướng" nhưng trang Cài đặt đọc ra tắt — lưu trang Cài đặt là danh sách mất khỏi điều hướng | commit kế tiếp |
+
 ## 2. Thứ tự ưu tiên
 
 Ưu tiên những gì người dùng chạm hằng ngày và khác biệt dễ lộ, rồi đến phần ít dùng. Dòng cần trung tâm quản trị **không kiểm thật**

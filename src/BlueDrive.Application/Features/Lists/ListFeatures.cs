@@ -295,6 +295,14 @@ public sealed class ListSchema(IAppDbContext db, AclEditor acl, ICurrentUser me)
             await db.SaveChangesAsync(ct);
             return;
         }
+        // The list's own setting follows (its settings page reads it; saving that page with it unset took the list off the navigation).
+        // Taking a list off leaves the setting alone: a deleted list keeps it, to come back to the navigation when restored.
+        var settings = ListSettings.Parse(list.Settings);
+        if (!settings.ShowInNavigation)
+        {
+            list.Settings = (settings with { ShowInNavigation = true }).ToJson();
+            await db.SaveChangesAsync(ct);
+        }
         if (existing.Count > 0) return;
         var last = await db.NavigationNodes.Where(n => n.SiteId == site.Id && n.Area == NavigationArea.Site && n.ParentId == null).MaxAsync(n => (int?)n.SortOrder, ct) ?? 0;
         db.NavigationNodes.Add(new NavigationNode
