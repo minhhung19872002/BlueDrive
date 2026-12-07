@@ -25,6 +25,7 @@ export default defineConfig({
       '/signin-oidc': { target: backend, changeOrigin: true, xfwd: true },
       '/signout-callback-oidc': { target: backend, changeOrigin: true, xfwd: true },
       '/blueid': { target: backend, changeOrigin: true, xfwd: true },
+      '/blueadmin': { target: backend, changeOrigin: true, xfwd: true },
     },
   },
 })
