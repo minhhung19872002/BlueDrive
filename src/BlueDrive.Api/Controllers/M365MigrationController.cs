@@ -1,0 +1,58 @@
+using BlueDrive.Api.Infrastructure;
+using BlueDrive.Application.Abstractions;
+using BlueDrive.Application.Features.M365;
+using Microsoft.AspNetCore.Mvc;
+
+namespace BlueDrive.Api.Controllers;
+
+public sealed record M365ConnectionBody(string Name, string DirectoryId, string ClientId, string? Secret, DateTime? SecretExpiresAt);
+
+public sealed record M365ResolveBody(string Url);
+
+public sealed record M365MigrationBody(Guid ConnectionId, string Name, IReadOnlyList<string>? SiteUrls, IReadOnlyList<string>? OneDrives, M365MigrationOptions? Options);
+
+/// <summary>BlueSite admin center → "Chuyển dữ liệu từ Microsoft 365" (docs/chuyen-tu-microsoft365.md). The handlers check <c>site.admin</c>.</summary>
+[Route("api/v1/migrations/m365")]
+[RequiresProduct(Products.Sites)]
+public class M365MigrationController : ApiControllerBase
+{
+    [HttpGet("connections")]
+    public Task<IReadOnlyList<M365ConnectionDto>> Connections() => Mediator.Send(new ListM365ConnectionsQuery());
+
+    [HttpPost("connections")]
+    public Task<M365ConnectionDto> AddConnection(M365ConnectionBody b) =>
+        Mediator.Send(new SaveM365ConnectionCommand(null, b.Name, b.DirectoryId, b.ClientId, b.Secret, b.SecretExpiresAt));
+
+    [HttpPut("connections/{id:guid}")]
+    public Task<M365ConnectionDto> UpdateConnection(Guid id, M365ConnectionBody b) =>
+        Mediator.Send(new SaveM365ConnectionCommand(id, b.Name, b.DirectoryId, b.ClientId, b.Secret, b.SecretExpiresAt));
+
+    [HttpDelete("connections/{id:guid}/secret")]
+    public Task<M365ConnectionDto> RemoveSecret(Guid id) => Mediator.Send(new RemoveM365SecretCommand(id));
+
+    [HttpDelete("connections/{id:guid}")]
+    public async Task<IActionResult> DeleteConnection(Guid id)
+    {
+        await Mediator.Send(new DeleteM365ConnectionCommand(id));
+        return NoContent();
+    }
+
+    [HttpPost("connections/{id:guid}/check")]
+    public Task<M365ConnectionDto> Check(Guid id) => Mediator.Send(new CheckM365ConnectionCommand(id));
+
+    [HttpPost("connections/{id:guid}/resolve-site")]
+    public Task<M365SiteRef> ResolveSite(Guid id, M365ResolveBody b) => Mediator.Send(new ResolveM365SiteQuery(id, b.Url));
+
+    [HttpGet]
+    public Task<IReadOnlyList<M365MigrationDto>> Migrations() => Mediator.Send(new ListM365MigrationsQuery());
+
+    [HttpPost]
+    public Task<M365MigrationDto> Create(M365MigrationBody b) =>
+        Mediator.Send(new CreateM365MigrationCommand(b.ConnectionId, b.Name, b.SiteUrls ?? [], b.OneDrives ?? [], b.Options));
+
+    [HttpGet("{id:guid}")]
+    public Task<M365MigrationDto> Get(Guid id) => Mediator.Send(new GetM365MigrationQuery(id));
+
+    [HttpPost("{id:guid}/scan")]
+    public Task<M365MigrationDto> Scan(Guid id) => Mediator.Send(new StartM365ScanCommand(id));
+}

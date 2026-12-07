@@ -196,6 +196,20 @@ public sealed class AdminOperationRunner(ISender mediator)
     public Task RunAsync(Guid id, CancellationToken ct) => mediator.Send(new Application.Features.Users.RunAdminOperationCommand(id), ct);
 }
 
+public sealed class HangfireM365Queue(IBackgroundJobClient client) : Application.Features.M365.IM365Queue
+{
+    public void EnqueueScan(Guid migrationId)
+        => client.Create<M365JobRunner>(j => j.ScanAsync(migrationId, CancellationToken.None), new Hangfire.States.EnqueuedState(HangfireSetup.QueueMigration));
+}
+
+/// <summary>Microsoft 365 migration: scan and transfer run in their own queue, so a long transfer does not hold up reports.</summary>
+public sealed class M365JobRunner(ISender mediator)
+{
+    [AutomaticRetry(Attempts = 1)]
+    [Queue(HangfireSetup.QueueMigration)]
+    public Task ScanAsync(Guid id, CancellationToken ct) => mediator.Send(new Application.Features.M365.RunM365ScanCommand(id), ct);
+}
+
 public sealed class ReportJobRunner(ISender mediator)
 {
     [AutomaticRetry(Attempts = 1)]

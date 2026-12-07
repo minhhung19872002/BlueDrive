@@ -1112,3 +1112,19 @@ Mã ở `src/BlueDrive.Api/BlueAdmin/`, phép thử `BlueAdminContractTests`.
   (bản ghi idempotent theo `request_id`, duy nhất trong tenant, không xoá — giữ quá 7 ngày, gửi lại `requestId` bao lâu cũng nhận lại kết quả cũ):
   có `transferFiles` → `202` + thao tác, Worker chạy (hàng đợi `reports`), không có → chạy ngay, `200`. Kết quả lưu khoá thông điệp + tham số,
   dịch khi đọc. Không vô hiệu hoá tài khoản: khoá đăng nhập là việc của BlueID/BlueAdmin.
+
+## 61. Chuyển dữ liệu từ Microsoft 365 (S-X07, 2026-12-07)
+
+Đặc tả: `docs/chuyen-tu-microsoft365.md`. Quyết định khi làm:
+- Gọi Graph bằng `HttpClient` + OAuth client credentials tự viết (`GraphClient`), không MSAL/Graph SDK: chỉ cần một POST lấy thẻ và GET,
+  không thêm phụ thuộc. `HttpClient` tên `m365graph` tắt tự chuyển hướng: địa chỉ tải lấy từ 302 rồi gọi không kèm thẻ (theo tài liệu).
+- 429/503/504: chờ `Retry-After` (giây hoặc ngày), không có thì luỹ thừa có nhiễu, tối đa `Migration:M365:MaxBackoffSeconds`; 401 một lần →
+  đăng nhập lại. User-Agent `ISV|BlueStar|BlueDrive/<phiên bản>`. Số lần bị điều tiết ghi vào kiểm kê/báo cáo.
+- QuickXorHash tự viết theo mô tả (xoay 11 bit trong khối 160 bit), phép thử so với mã tham chiếu của Microsoft chép nguyên văn trong
+  `tests/` (Microsoft không công bố vectơ thử).
+- Client secret: `ISensitiveDataProtector` (Data Protection, khoá trong CSDL), không bao giờ trả về; xoá được, kết nối đã dùng thì không xoá
+  được (báo cáo của lượt chuyển cần nó).
+- Việc nền: hàng đợi Hangfire riêng `migration` (Worker), không chung `reports`.
+- Bảng `m365_connections`, `m365_migrations`, `m365_sources`, `m365_items` (tenant hoá như mọi bảng nghiệp vụ).
+- Ghép người: tên đăng nhập BlueID = UPN, rồi email (băm, vì email lưu mã hoá).
+- Phép thử: `FakeGraph` (chỉ trong `tests/`) là `HttpMessageHandler` thay cho `m365graph`, dữ liệu trong bộ nhớ theo hình dạng tài liệu.

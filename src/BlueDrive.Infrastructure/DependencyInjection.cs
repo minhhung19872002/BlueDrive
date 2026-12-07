@@ -96,6 +96,11 @@ public static class DependencyInjection
         services.Configure<Office.OnlyOfficeOptions>(config.GetSection("OnlyOffice"));
         services.Configure<Media.ClamAvOptions>(config.GetSection("ClamAv"));
         services.AddHttpClient("onlyoffice", c => c.Timeout = TimeSpan.FromMinutes(5));
+        // Microsoft 365 migration: Graph without automatic redirects (the download URL is read from the 302, then fetched without the token).
+        services.Configure<M365.M365Options>(config.GetSection(M365.M365Options.Section));
+        services.AddHttpClient(M365.GraphClient.ClientName, c => c.Timeout = TimeSpan.FromMinutes(10))
+            .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
+        services.AddSingleton<Application.Features.M365.IM365Graph, M365.GraphClient>();
         services.AddSingleton<IOfficeEditorProvider, Office.OnlyOfficeProvider>();
         services.AddSingleton<Application.Features.Office.IFileStorageTemp, Storage.FileStorageTemp>();
         services.AddScoped<Media.PlainCopy>();
@@ -114,6 +119,7 @@ public static class DependencyInjection
         services.AddSingleton<Application.Features.Monitoring.IDiskInfo, DiskInfo>();
         services.AddScoped<Application.Features.Monitoring.IReportQueue, Jobs.HangfireReportQueue>();
         services.AddScoped<Application.Features.Users.IAdminOperationQueue, Jobs.HangfireAdminOperationQueue>();
+        services.AddScoped<Application.Features.M365.IM365Queue, Jobs.HangfireM365Queue>();
         services.AddScoped<Jobs.ReportJobRunner>();
         services.Configure<Operations.BackupOptions>(config.GetSection("Backup"));
         services.AddScoped<Application.Features.Operations.IBackupRunner, Operations.BackupRunner>();

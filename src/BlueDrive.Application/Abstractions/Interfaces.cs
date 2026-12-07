@@ -113,6 +113,10 @@ public interface IAppDbContext
     DbSet<SystemAnnouncement> SystemAnnouncements { get; }
     DbSet<ReportJob> ReportJobs { get; }
     DbSet<AdminOperation> AdminOperations { get; }
+    DbSet<M365Connection> M365Connections { get; }
+    DbSet<M365Migration> M365Migrations { get; }
+    DbSet<M365Source> M365Sources { get; }
+    DbSet<M365Item> M365Items { get; }
     DbSet<SystemLog> SystemLogs { get; }
     DbSet<ChangeJournalEntry> ChangeJournal { get; }
     DbSet<SyncDevice> Devices { get; }

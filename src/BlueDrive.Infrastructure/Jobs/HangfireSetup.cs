@@ -7,7 +7,7 @@ namespace BlueDrive.Infrastructure.Jobs;
 
 public static class HangfireSetup
 {
-    public const string QueueDefault = "default", QueueScan = "scan", QueueMedia = "media", QueueReports = "reports", QueueMaintenance = "maintenance";
+    public const string QueueDefault = "default", QueueScan = "scan", QueueMedia = "media", QueueReports = "reports", QueueMaintenance = "maintenance", QueueMigration = "migration";
 
     /// <summary>Registers Hangfire with PostgreSQL storage. API enqueues only; the Worker runs the server.</summary>
     public static IServiceCollection AddBlueDriveHangfire(this IServiceCollection services, IConfiguration config, bool runServer)
@@ -40,7 +40,7 @@ public static class HangfireSetup
             services.AddHangfireServer(o =>
             {
                 o.ServerName = $"worker-{Environment.MachineName}";
-                o.Queues = [QueueDefault, QueueMedia, QueueReports, QueueMaintenance];
+                o.Queues = [QueueDefault, QueueMedia, QueueReports, QueueMaintenance, QueueMigration];
                 o.WorkerCount = config.GetValue("Worker:Concurrency", Math.Max(2, Environment.ProcessorCount / 2));
             });
             // Malware scans get their own workers: they gate downloads by other users, and are quick next to thumbnails.

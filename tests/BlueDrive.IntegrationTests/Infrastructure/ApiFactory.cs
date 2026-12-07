@@ -43,12 +43,19 @@ public class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         builder.UseSetting("OnlyOffice:InternalUrl", "http://localhost");
         builder.UseSetting("OnlyOffice:CallbackBaseUrl", "http://localhost");
         builder.UseSetting("RateLimit:Disabled", "true");
+        builder.UseSetting("Migration:M365:GraphBaseUrl", FakeGraph.GraphRoot);
+        builder.UseSetting("Migration:M365:LoginBaseUrl", FakeGraph.LoginRoot);
+        builder.UseSetting("Migration:M365:MaxBackoffSeconds", "1");
+        builder.UseSetting("Migration:M365:MaxAttempts", "4");
         builder.ConfigureServices(services =>
         {
             services.AddSingleton(this);
             services.AddSingleton<BlueDrive.Infrastructure.Operations.IPgTools>(PgTools);
             // Document Server downloads are routed back into the in-memory test server.
             services.AddHttpClient("onlyoffice").ConfigurePrimaryHttpMessageHandler(() => Server.CreateHandler());
+            // Microsoft 365 migration: Graph, its sign-in and its downloads are the in-memory fake.
+            services.AddSingleton(Graph);
+            services.AddHttpClient(BlueDrive.Infrastructure.M365.GraphClient.ClientName).ConfigurePrimaryHttpMessageHandler(() => Graph.CreateHandler());
             services.AddSingleton<FakeEmailSender>();
             // BlueSite webhooks: an in-memory receiver, and notifications kept for the test to deliver.
             services.AddSingleton<FakeWebhookReceiver>();
@@ -60,6 +67,9 @@ public class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         });
         ConfigureMore(builder);
     }
+
+    /// <summary>Microsoft Graph for the Microsoft 365 migration tests.</summary>
+    public FakeGraph Graph { get; } = new();
 
     /// <summary>The fake BlueID people sign in through (step B9a: BlueID is the only sign-in).</summary>
     public FakeBlueId BlueId { get; } = new();

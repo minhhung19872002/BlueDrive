@@ -99,6 +99,10 @@ public partial class AppDbContext : DbContext, IAppDbContext, IDataProtectionKey
     public DbSet<SystemAnnouncement> SystemAnnouncements => Set<SystemAnnouncement>();
     public DbSet<ReportJob> ReportJobs => Set<ReportJob>();
     public DbSet<AdminOperation> AdminOperations => Set<AdminOperation>();
+    public DbSet<M365Connection> M365Connections => Set<M365Connection>();
+    public DbSet<M365Migration> M365Migrations => Set<M365Migration>();
+    public DbSet<M365Source> M365Sources => Set<M365Source>();
+    public DbSet<M365Item> M365Items => Set<M365Item>();
     public DbSet<SystemLog> SystemLogs => Set<SystemLog>();
     public DbSet<ChangeJournalEntry> ChangeJournal => Set<ChangeJournalEntry>();
     public DbSet<SyncDevice> Devices => Set<SyncDevice>();
@@ -443,6 +447,22 @@ public partial class AppDbContext : DbContext, IAppDbContext, IDataProtectionKey
         });
         b.Entity<SystemAnnouncement>().HasIndex(x => new { x.IsActive, x.StartsAt });
         b.Entity<ReportJob>().HasIndex(x => new { x.RequestedBy, x.CreatedAt });
+        b.Entity<M365Connection>(e => { e.ToTable("m365_connections"); e.Property(x => x.CheckJson).HasColumnType("jsonb"); });
+        b.Entity<M365Migration>(e =>
+        {
+            e.ToTable("m365_migrations");
+            e.Property(x => x.ScopeJson).HasColumnType("jsonb");
+            e.Property(x => x.OptionsJson).HasColumnType("jsonb");
+            e.Property(x => x.StatsJson).HasColumnType("jsonb");
+            e.HasIndex(x => x.CreatedAt);
+        });
+        b.Entity<M365Source>(e =>
+        {
+            e.ToTable("m365_sources");
+            e.Property(x => x.StatsJson).HasColumnType("jsonb");
+            e.HasIndex(x => new { x.MigrationId, x.Kind, x.SourceId }).IsUnique();
+        });
+        b.Entity<M365Item>(e => { e.ToTable("m365_items"); e.HasIndex(x => new { x.MigrationId, x.SourceRowId, x.SourceKey }).IsUnique(); });
         b.Entity<AdminOperation>(e =>
         {
             e.HasIndex(x => x.RequestId).IsUnique();
