@@ -1280,6 +1280,12 @@ Mã ở `src/BlueDrive.Api/BlueAdmin/`, phép thử `BlueAdminContractTests`.
   referer — cả URL tải về có chữ ký cũng thôi bị ghi); `location /api/v1/wopi/` chỉ ghi error log mức `crit` vì error log của nginx in
   nguyên dòng yêu cầu. Log yêu cầu của API (Serilog `RequestPath`) không có chuỗi truy vấn. Caddy dùng chung trên VM (`~/proxy`, ngoài kho)
   không được bật access log cho site này.
+- Sự kiện gộp theo hub (S-701, thêm 08/12/2026): `GET /api/v1/hubs/{id}/events` đọc các danh sách Sự kiện người đọc thấy (lọc `Visible` trong
+  SQL) ở các site của hub và hub con (`HubSitesAsync`), mỗi danh sách qua chính truy vấn của nó (`EventsQuery` → `ListItemsQuery`: cắt quyền
+  mục, duyệt, "chỉ mục của mình"), gộp rồi sắp theo giờ bắt đầu. Tối đa 20 danh sách (`MaxHubEventLists`) — mỗi danh sách một truy vấn, không
+  gộp SQL chung vì luật cắt quyền của danh sách nằm ở `ListItemsQuery`. Khối Sự kiện có `source` `list` (mặc định, trang cũ giữ nguyên) |
+  `hub`; khối Tin tức thêm nguồn `hub`. Hub được xác định khi trang hiển thị (site là hub → chính nó, không → hub đã gắn), không lưu trong
+  thuộc tính khối, nên đổi hub không phải sửa trang.
 - Bí mật nằm trong đường dẫn (link chia sẻ `/s/{token}`, form công khai `/forms/{token}`, vé tải `/api/v1/content/{ticket}`,
   `public/s`, `list-forms`, `office/public-config`): log yêu cầu của API (`LogRedaction`, Serilog `GetMessageTemplateProperties`) và access
   log nginx (`map $request_uri $bd_log_uri`) ghi `/s/***` — hai danh sách tiền tố phải giữ khớp nhau (phép thử `LogRedactionTests`). Còn

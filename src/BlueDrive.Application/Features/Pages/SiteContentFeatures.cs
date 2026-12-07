@@ -33,9 +33,12 @@ public sealed record ListStatsDto(long Count, IReadOnlyList<ListGroupDto> Groups
 public sealed record ListStatsQuery(Guid ListId, IReadOnlyList<ListFilter>? Filters, string? GroupBy) : IRequest<ListStatsDto>;
 
 public sealed record EventDto(Guid Id, Guid ListId, string Title, DateTime? Start, DateTime? End, bool AllDay, string? Location, string? Category, string? OnlineLink,
-    int Registrations, bool Registered);
+    int Registrations, bool Registered, string? SiteAlias = null);
 
 public sealed record EventsQuery(Guid ListId, DateTime? From, int Take = 10) : IRequest<IReadOnlyList<EventDto>>;
+
+/// <summary>Upcoming events of every Events list the reader may see in a hub's sites (nested hubs included), like the hub's news (spec 6.7.1).</summary>
+public sealed record HubEventsQuery(Guid HubId, DateTime? From, int Take = 10) : IRequest<IReadOnlyList<EventDto>>;
 
 public sealed record RegisterEventCommand(Guid ItemId, bool Register) : IRequest<int>;
 
@@ -58,7 +61,7 @@ public sealed record SiteActivityQuery(Guid SiteId, int Take = 20) : IRequest<IR
 public sealed class SiteContentHandlers(IAppDbContext db, ICurrentUser me, SiteAccess sites, AccessFilter filter, IItemPermissionService engine, ListAccess lists,
     IPermissionService rbac, ISensitiveDataProtector pii, ISender mediator, TimeProvider clock)
     : IRequestHandler<HighlightedContentQuery, IReadOnlyList<HighlightedItemDto>>, IRequestHandler<ListStatsQuery, ListStatsDto>,
-      IRequestHandler<EventsQuery, IReadOnlyList<EventDto>>, IRequestHandler<RegisterEventCommand, int>, IRequestHandler<EventIcsQuery, (string, byte[])>,
+      IRequestHandler<EventsQuery, IReadOnlyList<EventDto>>, IRequestHandler<HubEventsQuery, IReadOnlyList<EventDto>>, IRequestHandler<RegisterEventCommand, int>, IRequestHandler<EventIcsQuery, (string, byte[])>,
       IRequestHandler<PeopleQuery, IReadOnlyList<PersonCardDto>>, IRequestHandler<OrgChartQuery, OrgChartDto>, IRequestHandler<SetManagerCommand, Unit>,
       IRequestHandler<SiteActivityQuery, IReadOnlyList<SiteActivityDto>>
 {
@@ -200,6 +203,26 @@ public sealed class SiteContentHandlers(IAppDbContext db, ICurrentUser me, SiteA
         return page.Items.Select(i => new EventDto(i.Id, list.Id, Text(i.Values, ListTemplates.TitleKey) ?? $"#{i.Number}", Date(i.Values, "start"), Date(i.Values, "end"),
             i.Values.TryGetProperty("all_day", out var ad) && ad.ValueKind == JsonValueKind.True, Text(i.Values, "location"), Text(i.Values, "category"), Text(i.Values, "online_link"),
             counts.GetValueOrDefault(i.Id), mine.Contains(i.Id))).ToList();
+    }
+
+    /// <summary>Events lists read for one hub: each goes through the list's own query (trimming, approval, own-items rules).</summary>
+    public const int MaxHubEventLists = 20;
+
+    public async Task<IReadOnlyList<EventDto>> Handle(HubEventsQuery q, CancellationToken ct)
+    {
+        if (!await db.Sites.AnyAsync(s => s.Id == q.HubId && s.IsHub && s.DeletedAt == null, ct)) throw new NotFoundException("Không tìm thấy hub.");
+        var hubSites = await HubHandlers.HubSitesAsync(db, q.HubId, ct);
+        var viewer = await filter.ForAsync(me.RequireUserId(), ct);
+        var visible = filter.Visible(viewer);
+        var eventLists = await db.Lists.AsNoTracking()
+            .Where(l => hubSites.Contains(l.SiteId) && l.Template == ListTemplate.Events && l.DeletedAt == null && visible.Contains(l.Id))
+            .Join(db.Sites.Where(s => s.DeletedAt == null && s.LockState != SiteLockState.NoAccess), l => l.SiteId, s => s.Id, (l, s) => new { l.Id, s.UrlAlias })
+            .OrderBy(x => x.Id).Take(MaxHubEventLists).ToListAsync(ct);
+        var take = Math.Clamp(q.Take, 1, 50);
+        var all = new List<EventDto>();
+        foreach (var list in eventLists)
+            all.AddRange((await Handle(new EventsQuery(list.Id, q.From, take), ct)).Select(e => e with { SiteAlias = list.UrlAlias }));
+        return all.OrderBy(e => e.Start ?? DateTime.MaxValue).ThenBy(e => e.Id).Take(take).ToList();
     }
 
     public async Task<int> Handle(RegisterEventCommand cmd, CancellationToken ct)

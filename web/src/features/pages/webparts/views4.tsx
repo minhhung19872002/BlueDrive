@@ -6,7 +6,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
 import dayjs from 'dayjs'
-import { downloadIcs, getNews, getPeople, highlighted, listEvents, listStats, orgChart, registerEvent, siteActivity, type NewsItem, type PersonCard } from '@/api/news'
+import { downloadIcs, getNews, getPeople, highlighted, listEvents, listHubEvents, listStats, orgChart, registerEvent, siteActivity, type NewsItem, type PersonCard } from '@/api/news'
 import { listSavedForLater } from '@/api/pages'
 import { listSites } from '@/api/sites'
 import { useApiMutation } from '@/hooks/useApiMutation'
@@ -45,10 +45,12 @@ export function NewsView({ props }: { props: Props }) {
   const { site, editing } = useWebPartEnv()
   const { t } = useTranslation()
   const source = str(props.source) || 'site'
-  const siteIds = source === 'site' ? [site.id] : ids(props.siteIds)
+  const hubId = hubOf(site)
+  const siteIds = source === 'site' ? [site.id] : source === 'hub' ? (hubId ? [hubId] : []) : ids(props.siteIds)
   const count = num(props.count, 4)
   const layout = str(props.layout) || 'topStory'
-  const q = useQuery({ queryKey: ['news', source, siteIds, count, str(props.authorId)], queryFn: () => getNews({ source, siteIds, take: count, authorId: str(props.authorId) || undefined }) })
+  const q = useQuery({ queryKey: ['news', source, siteIds, count, str(props.authorId)], queryFn: () => getNews({ source, siteIds, take: count, authorId: str(props.authorId) || undefined }),
+    enabled: source !== 'hub' || !!hubId })
   const items = q.data ?? []
   const header = (
     <Space style={{ justifyContent: 'space-between', width: '100%' }}>
@@ -125,22 +127,35 @@ export function HighlightedContentView({ props }: { props: Props }) {
   )
 }
 
-/** Events (spec 6.5.6): upcoming items of an Events list; add to calendar (.ics), register. */
+/** The hub a site's page rolls up: the site itself when it is a hub, else the hub it joined. */
+function hubOf(site: { id: string; isHub: boolean; hubId?: string | null }): string | null {
+  return site.isHub ? site.id : site.hubId ?? null
+}
+
+/** Events (spec 6.5.6): upcoming items of an Events list, or of every Events list of the site's hub; add to calendar (.ics), register. */
 export function EventsView({ props }: { props: Props }) {
   const { site } = useWebPartEnv()
   const { t } = useTranslation()
   const qc = useQueryClient()
+  const fromHub = str(props.source) === 'hub'
+  const hubId = hubOf(site)
   const listId = str(props.listId)
-  const q = useQuery({ queryKey: ['events', listId, num(props.count, 5)], queryFn: () => listEvents(listId, num(props.count, 5)), enabled: !!listId, retry: 0 })
-  const reg = useApiMutation(({ id, on }: { id: string; on: boolean }) => registerEvent(id, on), { onSuccess: () => void qc.invalidateQueries({ queryKey: ['events', listId] }) })
-  if (!listId) return <Empty description={t('pages.pane.chooseList')} />
+  const key = fromHub ? `hub:${hubId ?? ''}` : listId
+  const q = useQuery({
+    queryKey: ['events', key, num(props.count, 5)],
+    queryFn: () => (fromHub ? listHubEvents(hubId!, num(props.count, 5)) : listEvents(listId, num(props.count, 5))),
+    enabled: fromHub ? !!hubId : !!listId, retry: 0,
+  })
+  const reg = useApiMutation(({ id, on }: { id: string; on: boolean }) => registerEvent(id, on), { onSuccess: () => void qc.invalidateQueries({ queryKey: ['events', key] }) })
+  if (fromHub && !hubId) return <Empty description={t('news.noHub')} />
+  if (!fromHub && !listId) return <Empty description={t('pages.pane.chooseList')} />
   if (q.isError) return null
   const compact = str(props.layout) === 'compact'
   return (
     <div>
       <Space style={{ justifyContent: 'space-between', width: '100%' }}>
         <Typography.Title level={4} style={{ margin: 0 }}>{str(props.title) || t('pages.webParts.events')}</Typography.Title>
-        <Link to={`/sites/${site.alias}/lists/${listId}`}>{t('pages.seeAll')}</Link>
+        {!fromHub && <Link to={`/sites/${site.alias}/lists/${listId}`}>{t('pages.seeAll')}</Link>}
       </Space>
       {(q.data ?? []).length === 0 && !q.isLoading && <Empty description={t('news.noEvents')} />}
       <div className={compact ? undefined : 'bs-news-tiles'}>
@@ -151,7 +166,7 @@ export function EventsView({ props }: { props: Props }) {
               <Space align="start">
                 {start && <div className="bs-event-date" aria-hidden><span>{start.format('MMM')}</span><b>{start.format('D')}</b></div>}
                 <div>
-                  <Link to={`/sites/${site.alias}/lists/${listId}?item=${e.id}`}><b>{e.title}</b></Link>
+                  <Link to={`/sites/${e.siteAlias ?? site.alias}/lists/${e.listId}?item=${e.id}`}><b>{e.title}</b></Link>
                   <div><Typography.Text type="secondary"><CalendarOutlined /> {start ? (e.allDay ? start.format('L') : start.format('L LT')) : ''}{e.end ? ` – ${dayjs(e.end).format(e.allDay ? 'L' : 'LT')}` : ''}</Typography.Text></div>
                   {e.location && <div><Typography.Text type="secondary"><EnvironmentOutlined /> {e.location}</Typography.Text></div>}
                   {!compact && (

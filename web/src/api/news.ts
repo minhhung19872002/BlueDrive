@@ -47,6 +47,8 @@ export interface EventItem {
   onlineLink?: string | null
   registrations: number
   registered: boolean
+  /** Hub events: the site the event belongs to. */
+  siteAlias?: string | null
 }
 
 export interface PersonCard {
@@ -105,6 +107,7 @@ export const highlighted = async (body: { scope: 'site' | 'all'; siteId?: string
 export const listStats = async (listId: string, filters: ListFilter[], groupBy?: string) =>
   (await api.post<{ count: number; groups: ListGroup[] }>(`/lists/${listId}/stats`, { filters, groupBy })).data
 export const listEvents = async (listId: string, take: number) => (await api.get<EventItem[]>(`/lists/${listId}/events`, { params: { take } })).data
+export const listHubEvents = async (hubId: string, take: number) => (await api.get<EventItem[]>(`/hubs/${hubId}/events`, { params: { take } })).data
 export const registerEvent = async (itemId: string, register: boolean) => (await api.put<{ count: number }>(`/list-items/${itemId}/registration`, { register })).data.count
 export const downloadIcs = (itemId: string) => downloadFile(`/list-items/${itemId}/ics`, undefined, 'event.ics')
 export async function getPeople(ids: string[]) {

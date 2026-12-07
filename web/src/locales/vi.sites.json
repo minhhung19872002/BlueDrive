@@ -443,6 +443,7 @@
       "sites": "Các site chọn",
       "all": "Mọi site",
       "forMe": "Tin cho tôi",
+      "hub": "Hub của site này",
       "topStory": "Tin chính",
       "list": "Danh sách",
       "sideBySide": "Cạnh nhau",
@@ -688,6 +689,7 @@
       "author": "Tác giả",
       "completedText": "Chữ khi đã đến",
       "eventList": "Danh sách sự kiện",
+      "eventSource": "Lấy sự kiện từ",
       "groupBy": "Đếm theo giá trị của cột",
       "groupByHint": "Mã cột, ví dụ status",
       "kinds": "Loại nội dung",
@@ -1115,6 +1117,7 @@
       "listItem": "Mục danh sách"
     },
     "noEvents": "Không có sự kiện sắp tới.",
+    "noHub": "Site này chưa thuộc hub nào.",
     "addToCalendar": "Thêm vào lịch",
     "register": "Đăng ký",
     "unregister": "Huỷ đăng ký",

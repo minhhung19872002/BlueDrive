@@ -194,7 +194,7 @@ export const webParts: Record<string, WebPartDefinition> = {
     group: 'news', icon: <ReadOutlined />, label: 'pages.webParts.news', defaults: () => ({ source: 'site', layout: 'topStory', count: 4, showAddNews: true }), View: V4.NewsView,
     fields: [
       { key: 'title', label: 'pages.pane.title', kind: 'text', max: 255 },
-      { key: 'source', label: 'pages.pane.newsSource', kind: 'select', options: ['site', 'sites', 'all', 'forMe'] },
+      { key: 'source', label: 'pages.pane.newsSource', kind: 'select', options: ['site', 'sites', 'hub', 'all', 'forMe'] },
       { key: 'siteIds', label: 'pages.pane.sites', kind: 'sites' },
       { key: 'layout', label: 'pages.pane.layout', kind: 'select', options: ['topStory', 'list', 'sideBySide', 'carousel', 'tiles'] },
       { key: 'count', label: 'pages.pane.itemCount', kind: 'number', min: 1, max: 30 },
@@ -217,9 +217,10 @@ export const webParts: Record<string, WebPartDefinition> = {
     ],
   },
   events: {
-    group: 'news', icon: <CalendarOutlined />, label: 'pages.webParts.events', defaults: () => ({ layout: 'cards', count: 4 }), View: V4.EventsView,
+    group: 'news', icon: <CalendarOutlined />, label: 'pages.webParts.events', defaults: () => ({ source: 'list', layout: 'cards', count: 4 }), View: V4.EventsView,
     fields: [
       { key: 'title', label: 'pages.pane.title', kind: 'text', max: 255 },
+      { key: 'source', label: 'pages.pane.eventSource', kind: 'select', options: ['list', 'hub'] },
       { key: 'listId', label: 'pages.pane.eventList', kind: 'siteList' },
       { key: 'layout', label: 'pages.pane.layout', kind: 'select', options: ['cards', 'compact'] },
       { key: 'count', label: 'pages.pane.itemCount', kind: 'number', min: 1, max: 30 },

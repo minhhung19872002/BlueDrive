@@ -240,3 +240,47 @@ test('BlueSite: two editors write the same page together (Phase 11)', async ({ p
   await expect(textOf(second)).toContainText('Mở đầu.')
   await other.close()
 })
+
+test('BlueSite: an events part rolls up the events of the site hub', async ({ page }) => {
+  test.setTimeout(120_000)
+  const { request, headers } = await api(page)
+  expect((await request.put('/api/v1/settings', { headers, data: { 'bluesite.enabled': true } })).ok()).toBeTruthy()
+  const marker = `e2e${Date.now().toString(36)}`
+  async function site(kind: string) {
+    const alias = `e2e-${kind}-${marker}`
+    const created = await request.post('/api/v1/sites', {
+      headers, data: { type: 'team', title: `E2E ${kind} ${marker}`, alias, privacy: 'private', language: 'vi', timeZone: 'Asia/Ho_Chi_Minh' },
+    })
+    expect(created.ok(), await created.text()).toBeTruthy()
+    return { alias, id: ((await (await request.get(`/api/v1/sites/by-alias/${alias}`, { headers })).json()).site as { id: string }).id }
+  }
+  const hub = await site('hub')
+  const member = await site('member')
+  expect((await request.put(`/api/v1/sites/${hub.id}/hub-registration`, { headers, data: { on: true } })).status()).toBe(204)
+  expect((await request.put(`/api/v1/sites/${member.id}/hub`, { headers, data: { hubId: hub.id } })).status()).toBe(204)
+  const listId = ((await (await request.post(`/api/v1/sites/${member.id}/lists`, { headers, data: { title: 'Lịch', template: 'events' } })).json()) as { id: string }).id
+  const start = new Date(Date.now() + 3 * 86_400_000)
+  const item = await request.post(`/api/v1/lists/${listId}/items`, {
+    headers, data: { values: { title: `Hội thảo ${marker}`, start: start.toISOString(), end: new Date(start.getTime() + 3_600_000).toISOString() } },
+  })
+  expect(item.ok(), await item.text()).toBeTruthy()
+
+  // A page of the hub site with an events part reading the hub, not a list.
+  const pageId = ((await (await request.post(`/api/v1/sites/${hub.id}/pages`, { headers, data: { title: `Lịch khối ${marker}`, layout: 'article' } })).json()) as { id: string }).id
+  expect((await request.post(`/api/v1/pages/${pageId}/checkout`, { headers })).ok()).toBeTruthy()
+  const content = {
+    schemaVersion: 1,
+    titleArea: { style: 'plain', showAuthor: false, showPublishedDate: false },
+    sections: [{ id: 's1', layout: 'one', columns: [{ webParts: [{ id: 'w1', type: 'events', props: { source: 'hub', layout: 'cards', count: 4, title: `Sự kiện ${marker}` } }] }] }],
+  }
+  const saved = await request.put(`/api/v1/pages/${pageId}/content`, { headers, data: { content } })
+  expect(saved.ok(), await saved.text()).toBeTruthy()
+  expect((await request.post(`/api/v1/pages/${pageId}/publish`, { headers, data: { comment: 'e2e' } })).ok()).toBeTruthy()
+
+  await page.goto(`/sites/${hub.alias}/pages/${pageId}`)
+  await expect(page.getByRole('heading', { name: `Sự kiện ${marker}` })).toBeVisible({ timeout: 20_000 })
+  const link = page.getByRole('link', { name: `Hội thảo ${marker}` })
+  await expect(link).toBeVisible()
+  await expect(link).toHaveAttribute('href', new RegExp(`/sites/${member.alias}/lists/${listId}[?]item=`))
+  await controlsHaveNames(page)
+})

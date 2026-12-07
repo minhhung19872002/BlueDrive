@@ -70,6 +70,9 @@ public class NewsController : ApiControllerBase
     [HttpGet("lists/{id:guid}/events")]
     public Task<IReadOnlyList<EventDto>> Events(Guid id, [FromQuery] DateTime? from = null, [FromQuery] int take = 10) => Mediator.Send(new EventsQuery(id, from, take));
 
+    [HttpGet("hubs/{id:guid}/events")]
+    public Task<IReadOnlyList<EventDto>> HubEvents(Guid id, [FromQuery] DateTime? from = null, [FromQuery] int take = 10) => Mediator.Send(new HubEventsQuery(id, from, take));
+
     [HttpPut("list-items/{id:guid}/registration")]
     public async Task<IActionResult> Register(Guid id, RegisterBody body) => Ok(new { count = await Mediator.Send(new RegisterEventCommand(id, body.Register)) });
 

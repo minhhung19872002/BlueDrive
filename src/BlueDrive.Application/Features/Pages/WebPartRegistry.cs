@@ -106,7 +106,7 @@ public static class WebPartRegistry
         new("list", 1, "data", Obj(("listId", Id(), true), ("viewId", Id(), false), ("title", Str(255), false), ("itemCount", Int(5, 100), false)),
             (p, s, _) => CleanText(p, s, "title", 255)),
         // Phase 4: news, events, links, people (spec 6.3, 6.5). Data comes from trimmed endpoints, never from the page content.
-        new("news", 1, "news", Obj(("source", Str(10, "site", "sites", "all", "forMe"), true), ("siteIds", Arr(Id(), 50), false),
+        new("news", 1, "news", Obj(("source", Str(10, "site", "sites", "all", "forMe", "hub"), true), ("siteIds", Arr(Id(), 50), false),
                 ("layout", Str(12, "topStory", "list", "sideBySide", "carousel", "tiles"), true), ("count", Int(1, 30), true), ("title", Str(255), false),
                 ("authorId", Id(), false), ("showAddNews", Bool(), false)),
             (p, s, _) => CleanText(p, s, "title", 255)),
@@ -114,8 +114,14 @@ public static class WebPartRegistry
                 ("layout", Str(10, "cards", "list", "carousel"), true), ("count", Int(1, 50), true), ("sort", Str(10, "modified", "created", "title"), false),
                 ("withinDays", Int(1, 3650), false), ("search", Str(200), false), ("title", Str(255), false)),
             (p, s, _) => { CleanText(p, s, "title", 255); CleanText(p, s, "search", 200); }),
-        new("events", 1, "news", Obj(("listId", Id(), true), ("layout", Str(10, "cards", "compact"), true), ("count", Int(1, 30), true), ("title", Str(255), false)),
-            (p, s, _) => CleanText(p, s, "title", 255)),
+        // source "hub": the events of the page's hub (the site's own hub, read when the page shows), no list chosen.
+        new("events", 1, "news", Obj(("source", Str(10, "list", "hub"), false), ("listId", Id(), false), ("layout", Str(10, "cards", "compact"), true), ("count", Int(1, 30), true),
+                ("title", Str(255), false)),
+            (p, s, _) =>
+            {
+                CleanText(p, s, "title", 255);
+                if (p["source"]?.GetValue<string>() != "hub" && p["listId"] is null) throw new AppException("Khối Sự kiện cần một danh sách Sự kiện.");
+            }),
         new("quickLinks", 1, "news", Obj(("layout", Str(12, "compact", "filmstrip", "grid", "button", "list", "tiles"), true), ("title", Str(255), false),
                 ("items", Arr(Obj(("title", Str(100), true), ("url", Str(2000), true), ("description", Str(300), false), ("icon", Str(30), false), ("fileId", Id(), false)), 50, 1), true)),
             (p, s, _) =>

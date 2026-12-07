@@ -56,6 +56,54 @@ public class HubTests(ApiFactory factory)
     }
 
     [Fact]
+    public async Task The_hub_events_roll_up_the_events_its_reader_may_see_in_every_hub_site()
+    {
+        const string readerLevel = "0193f000-0000-7000-8000-000000000006";
+        await SiteTests.EnableSitesAsync(factory);
+        var admin = await factory.AdminClientAsync();
+        var (owner, _, _) = await factory.CreateUserClientAsync("bien_tap");
+        var (reader, readerId, _) = await factory.CreateUserClientAsync("chi_xem");
+        var hub = await SiteTests.CreateSiteAsync(owner, "Hub sự kiện");
+        var hubId = hub.GetProperty("id").GetGuid();
+        var open = await SiteTests.CreateSiteAsync(owner, "Phòng mở");
+        var closed = await SiteTests.CreateSiteAsync(owner, "Phòng kín");
+        (await admin.PutAsJsonAsync($"/api/v1/sites/{hubId}/hub-registration", new { on = true })).StatusCode.Should().Be(HttpStatusCode.NoContent);
+        foreach (var site in new[] { open, closed })
+            (await owner.PutAsJsonAsync($"/api/v1/sites/{site.GetProperty("id").GetGuid()}/hub", new { hubId })).StatusCode.Should().Be(HttpStatusCode.NoContent);
+        foreach (var site in new[] { hub, open })
+            (await owner.PostAsJsonAsync($"/api/v1/items/{site.GetProperty("spaceId").GetGuid()}/permissions",
+                new { targets = new[] { new { kind = "user", id = readerId } }, levelId = readerLevel, notify = false })).IsSuccessStatusCode.Should().BeTrue();
+
+        var day = DateTime.UtcNow.Date.AddHours(2);
+        async Task<Guid> EventAsync(JsonElement site, string title, int inDays)
+        {
+            var siteId = site.GetProperty("id").GetGuid();
+            var lists = await (await owner.GetAsync($"/api/v1/sites/{siteId}/lists")).ReadJsonAsync();
+            var list = lists.EnumerateArray().Where(l => l.GetProperty("title").GetString() == "Lịch").Select(l => l.GetProperty("id").GetGuid()).FirstOrDefault();
+            if (list == Guid.Empty)
+                list = (await (await owner.PostAsJsonAsync($"/api/v1/sites/{siteId}/lists", new { title = "Lịch", template = "events" })).ReadJsonAsync()).GetProperty("id").GetGuid();
+            var start = day.AddDays(inDays);
+            return (await (await owner.PostAsJsonAsync($"/api/v1/lists/{list}/items", new
+            {
+                values = new { title, start = start.ToString("O"), end = start.AddHours(1).ToString("O") },
+            })).ReadJsonAsync()).GetProperty("id").GetGuid();
+        }
+        await EventAsync(hub, "Hội nghị toàn khối", 5);
+        await EventAsync(open, "Tập huấn phòng mở", 2);
+        await EventAsync(open, "Đã qua", -3);
+        var hidden = await EventAsync(open, "Họp riêng", 1);
+        (await owner.PostAsync($"/api/v1/items/{hidden}/inheritance?copy=false", null)).IsSuccessStatusCode.Should().BeTrue();
+        await EventAsync(closed, "Việc của phòng kín", 1);
+
+        var events = await (await reader.GetAsync($"/api/v1/hubs/{hubId}/events?take=10")).ReadJsonAsync();
+        events.EnumerateArray().Select(e => e.GetProperty("title").GetString()).Should().Equal(["Tập huấn phòng mở", "Hội nghị toàn khối"],
+            "upcoming events of the hub's sites in start order, without the reader's hidden item, past events or the site they cannot open");
+        events.EnumerateArray().Select(e => e.GetProperty("siteAlias").GetString()).Should().Equal(open.GetProperty("alias").GetString(), hub.GetProperty("alias").GetString());
+        (await (await owner.GetAsync($"/api/v1/hubs/{hubId}/events?take=1")).ReadJsonAsync()).GetArrayLength().Should().Be(1);
+        (await reader.GetAsync($"/api/v1/hubs/{open.GetProperty("id").GetGuid()}/events")).StatusCode.Should().Be(HttpStatusCode.NotFound, "a site that is not a hub");
+    }
+
+    [Fact]
     public async Task Hubs_nest_at_most_three_levels_without_cycles()
     {
         await SiteTests.EnableSitesAsync(factory);

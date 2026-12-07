@@ -125,6 +125,19 @@ public class PageContentTests
     }
 
     [Fact]
+    public void An_events_part_reads_a_list_or_the_site_hub()
+    {
+        JsonObject Events(JsonObject props) { props["layout"] = "cards"; props["count"] = 4; return Page(PageContent.WebPart("events", props)); }
+        PageContent.Validate(Events(new JsonObject { ["source"] = "hub" }), S, Ctx);
+        PageContent.Validate(Events(new JsonObject { ["listId"] = Guid.NewGuid().ToString() }), S, Ctx);
+        PageContent.Validate(Events(new JsonObject { ["source"] = "list", ["listId"] = Guid.NewGuid().ToString() }), S, Ctx);
+        FluentActions.Invoking(() => PageContent.Validate(Events(new JsonObject()), S, Ctx)).Should().Throw<AppException>().WithMessage("*danh sách Sự kiện*");
+        FluentActions.Invoking(() => PageContent.Validate(Events(new JsonObject { ["source"] = "list" }), S, Ctx)).Should().Throw<AppException>();
+        FluentActions.Invoking(() => PageContent.Validate(Events(new JsonObject { ["source"] = "site" }), S, Ctx)).Should().Throw<AppException>();
+        PageContent.Validate(Page(PageContent.WebPart("news", new JsonObject { ["source"] = "hub", ["layout"] = "list", ["count"] = 4 })), S, Ctx);
+    }
+
+    [Fact]
     public void Every_layout_has_valid_default_content()
     {
         foreach (var layout in Enum.GetValues<PageLayout>())

@@ -443,6 +443,7 @@
       "sites": "Chosen sites",
       "all": "All sites",
       "forMe": "Recommended for me",
+      "hub": "This site's hub",
       "topStory": "Top story",
       "list": "List",
       "sideBySide": "Side by side",
@@ -688,6 +689,7 @@
       "author": "Author",
       "completedText": "Text when done",
       "eventList": "Events list",
+      "eventSource": "Events from",
       "groupBy": "Count per value of the column",
       "groupByHint": "Column key, e.g. status",
       "kinds": "Content types",
@@ -1115,6 +1117,7 @@
       "listItem": "List item"
     },
     "noEvents": "No upcoming event.",
+    "noHub": "This site is not part of a hub.",
     "addToCalendar": "Add to calendar",
     "register": "Register",
     "unregister": "Cancel registration",
