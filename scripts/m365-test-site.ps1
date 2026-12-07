@@ -28,29 +28,34 @@ param(
     [string]$ShareWith,
     [int]$LargeFileMb = 300,
     [int]$Versions = 4,
-    [string]$Out
+    [string]$Out,
+    # Other clouds (GCC High, 21Vianet) or a local stand-in for trying the script.
+    [string]$GraphBase = 'https://graph.microsoft.com/v1.0',
+    [string]$LoginBase = 'https://login.microsoftonline.com'
 )
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
+[Console]::OutputEncoding = [Text.UTF8Encoding]::new($false)
 
 foreach ($name in 'M365_TEST_TENANT_ID', 'M365_TEST_CLIENT_ID', 'M365_TEST_CLIENT_SECRET') {
     if (-not [Environment]::GetEnvironmentVariable($name)) { throw "Set the environment variable $name first (never in the repository)." }
 }
 
-$tokenReply = Invoke-RestMethod -Method Post -Uri "https://login.microsoftonline.com/$($env:M365_TEST_TENANT_ID)/oauth2/v2.0/token" -Body @{
+$tokenReply = Invoke-RestMethod -Method Post -Uri "$LoginBase/$($env:M365_TEST_TENANT_ID)/oauth2/v2.0/token" -Body @{
     client_id     = $env:M365_TEST_CLIENT_ID
     client_secret = $env:M365_TEST_CLIENT_SECRET
-    scope         = 'https://graph.microsoft.com/.default'
+    scope         = "$(([Uri]$GraphBase).GetLeftPart([UriPartial]::Authority))/.default"
     grant_type    = 'client_credentials'
 }
 $headers = @{ Authorization = "Bearer $($tokenReply.access_token)" }
-$graph = 'https://graph.microsoft.com/v1.0'
+$graph = $GraphBase.TrimEnd('/')
 
 function Invoke-Graph([string]$Method, [string]$Path, $Body, [string]$ContentType = 'application/json') {
-    $uri = if ($Path.StartsWith('https://')) { $Path } else { "$graph$Path" }
+    $uri = if ($Path -match '^https?://') { $Path } else { "$graph$Path" }
     $params = @{ Method = $Method; Uri = $uri; Headers = $headers }
     if ($null -ne $Body) {
-        $params.Body = if ($Body -is [byte[]] -or $Body -is [string]) { $Body } else { $Body | ConvertTo-Json -Depth 10 }
+        # Assigned in each branch: an if-expression would unroll a byte[] into object[] and send it as text.
+        if ($Body -is [byte[]] -or $Body -is [string]) { $params.Body = $Body } else { $params.Body = $Body | ConvertTo-Json -Depth 10 }
         $params.ContentType = $ContentType
     }
     for ($attempt = 1; ; $attempt++) {
@@ -92,7 +97,8 @@ function Send-Large([string]$Path, [long]$Size) {
     for ($offset = 0L; $offset -lt $Size; $offset += $chunk) {
         $length = [int][Math]::Min($chunk, $Size - $offset)
         $random.NextBytes($buffer)
-        $part = if ($length -eq $chunk) { $buffer } else { [byte[]]$buffer[0..($length - 1)] }
+        # Assigned in each branch: an if-expression would unroll the byte[] into object[] and send it as text.
+        if ($length -eq $chunk) { $part = $buffer } else { $part = [byte[]]::new($length); [Array]::Copy($buffer, $part, $length) }
         Invoke-RestMethod -Method Put -Uri $session.uploadUrl -Body $part -ContentType 'application/octet-stream' `
             -Headers @{ 'Content-Range' = "bytes $offset-$($offset + $length - 1)/$Size" } | Out-Null
         Write-Progress -Activity "Uploading $Path" -PercentComplete ([int](100 * ($offset + $length) / $Size))
