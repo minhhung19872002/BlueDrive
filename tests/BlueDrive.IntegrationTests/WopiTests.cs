@@ -182,6 +182,14 @@ public class WopiTests(ApiFactory factory)
         info.GetProperty("DisableExport").GetBoolean().Should().BeTrue("view only, no download");
         info.GetProperty("DisablePrint").GetBoolean().Should().BeTrue();
         (await Override(file, token, "LOCK", "V")).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        // The owner's editor holds the lock; the viewer reads it but cannot release, refresh or replace it.
+        var ownerToken = (await (await owner.PostAsync($"/api/v1/files/{file}/office", null)).ReadJsonAsync()).GetProperty("accessToken").GetString()!;
+        (await Override(file, ownerToken, "LOCK", "O")).StatusCode.Should().Be(HttpStatusCode.OK);
+        LockOf(await Override(file, token, "GET_LOCK")).Should().Be("O");
+        (await Override(file, token, "UNLOCK", "O")).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        (await Override(file, token, "REFRESH_LOCK", "O")).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        (await Override(file, token, "LOCK", "V", oldLock: "O")).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        LockOf(await Override(file, ownerToken, "GET_LOCK")).Should().Be("O");
 
         // The grant removed: the next call says the file is gone for them (404), not that the token expired.
         var entries = (await (await owner.GetAsync($"/api/v1/items/{file}/permissions")).ReadJsonAsync()).GetProperty("entries").EnumerateArray();

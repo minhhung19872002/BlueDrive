@@ -149,12 +149,14 @@ public sealed class WopiFilesController(WopiOptions options, WopiTokens tokens, 
         if (fail is not null) return fail;
         var (file, rights, uid, locked) = ctx!.Value;
         var requested = Request.Headers[LockHeader].ToString();
-        switch (Request.Headers["X-WOPI-Override"].ToString())
+        var what = Request.Headers["X-WOPI-Override"].ToString();
+        // Changing a lock is writing: a reader sees the lock (GET_LOCK) but may not take, refresh or release it.
+        if (what is "LOCK" or "REFRESH_LOCK" or "UNLOCK" && (!WopiFiles.MayWrite(rights, file, uid) || locked)) return StatusCode(403);
+        switch (what)
         {
             case "LOCK" when Request.Headers.ContainsKey("X-WOPI-OldLock"):
                 return await LockedAsync(id, current => current == Request.Headers["X-WOPI-OldLock"].ToString() ? requested : null, ct);
             case "LOCK":
-                if (!WopiFiles.MayWrite(rights, file, uid) || locked) return StatusCode(403);
                 return await LockedAsync(id, current => current is null || current == requested ? requested : null, ct);
             case "GET_LOCK":
                 return await LockedAsync(id, current => current ?? "", ct, report: true);
