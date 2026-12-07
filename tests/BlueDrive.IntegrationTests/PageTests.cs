@@ -182,6 +182,8 @@ public class PageTests(ApiFactory factory)
         await (await owner.PostAsJsonAsync($"/api/v1/pages/{id}/publish", new { })).ReadJsonAsync();
         var versions = (await (await owner.GetAsync($"/api/v1/pages/{id}/versions")).ReadJsonAsync()).EnumerateArray().ToList();
         versions.Select(v => v.GetProperty("version").GetString()).Should().Equal("2.0", "1.0", "0.1");
+        // Every version names its author, the first one ("page created") too.
+        versions.Should().OnlyContain(v => v.GetProperty("createdByName").ValueKind == System.Text.Json.JsonValueKind.String);
         var v1 = versions.Single(v => v.GetProperty("version").GetString() == "1.0").GetProperty("id").GetGuid();
         var v2 = versions[0].GetProperty("id").GetGuid();
         var diff = await (await owner.GetAsync($"/api/v1/pages/{id}/compare?from={v1}&to={v2}")).ReadJsonAsync();

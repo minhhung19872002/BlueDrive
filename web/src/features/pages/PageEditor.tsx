@@ -422,7 +422,8 @@ export default function PageEditor({ site, page, onExit }: { site: Site; page: P
               <Button icon={<RedoOutlined />} disabled={!canRedo} onClick={redo} aria-label={t('pages.editor.redo')} />
             </Tooltip>
             <Typography.Text type={status === 'error' ? 'danger' : 'secondary'} aria-live="polite">
-              {t(`pages.editor.status.${dirty && status !== 'saving' ? 'dirty' : status}`)}
+              {/* idle shows nothing: i18next returns the key for an empty string */}
+              {dirty && status !== 'saving' ? t('pages.editor.status.dirty') : status === 'idle' ? null : t(`pages.editor.status.${status}`)}
             </Typography.Text>
             {people.length > 0 && (
               <Space size={4} aria-label={t('pages.live.together', { names: people.map((p) => p.name).join(', ') })} role="status">

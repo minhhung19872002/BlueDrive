@@ -69,7 +69,7 @@ function VersionsDrawer({ page, open, onClose }: { page: Page; open: boolean; on
     setDiff(await comparePageVersions(page.summary.id, older, older === a ? b! : a!))
   }
   return (
-    <Drawer open={open} onClose={onClose} size={560} title={t('pages.versions.title')}>
+    <Drawer open={open} onClose={onClose} size={640} title={t('pages.versions.title')}>
       <Space style={{ marginBottom: 8 }}>
         <Button disabled={picked.length !== 2} onClick={() => void compare()}>
           {t('pages.versions.compare')}
@@ -84,9 +84,9 @@ function VersionsDrawer({ page, open, onClose }: { page: Page; open: boolean; on
         pagination={false}
         rowSelection={{ selectedRowKeys: picked, onChange: (k) => setPicked((k as string[]).slice(-2)) }}
         columns={[
-          { title: t('pages.versions.version'), dataIndex: 'version', render: (v: string, r) => <Space>{v}{r.isPublished && <Tag color="green">{t('pages.status.published')}</Tag>}</Space> },
+          { title: t('pages.versions.version'), dataIndex: 'version', width: 120, render: (v: string, r) => <Space size={4} wrap>{v}{r.isPublished && <Tag color="green">{t('pages.status.published')}</Tag>}</Space> },
           { title: t('pages.versions.by'), dataIndex: 'createdByName' },
-          { title: t('pages.versions.when'), dataIndex: 'createdAt', render: (v: string) => formatDateTime(v) },
+          { title: t('pages.versions.when'), dataIndex: 'createdAt', width: 150, render: (v: string) => <span style={{ whiteSpace: 'nowrap' }}>{formatDateTime(v)}</span> },
           { title: t('pages.versions.comment'), dataIndex: 'comment', ellipsis: true },
           {
             key: 'restore',

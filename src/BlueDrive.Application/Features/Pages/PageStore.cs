@@ -71,7 +71,7 @@ public interface IPageStore
 }
 
 public sealed class PageStore(IAppDbContext db, AclEditor acl, IContentSanitizer sanitizer, ISettingsService settings, IUserNotifier notifier, IAuditLogger audit,
-    TimeProvider clock, Search.ISearchIndexer search, PageLiveSessions live) : IPageStore
+    TimeProvider clock, Search.ISearchIndexer search, PageLiveSessions live, ICurrentUser user) : IPageStore
 {
     private DateTime Now => clock.GetUtcNow().UtcDateTime;
 
@@ -115,7 +115,7 @@ public sealed class PageStore(IAppDbContext db, AclEditor acl, IContentSanitizer
         {
             page.Slug = await UniqueSlugAsync(site.Id, title, lang, null, ct);
             db.Pages.Add(page);
-            db.PageVersions.Add(new PageVersion { PageId = page.Id, Major = 0, Minor = 1, Title = title, Content = page.Content, CreatedAt = Now, Comment = "Tạo trang" });
+            db.PageVersions.Add(new PageVersion { PageId = page.Id, Major = 0, Minor = 1, Title = title, Content = page.Content, CreatedBy = user.UserId, CreatedAt = Now, Comment = "Tạo trang" });
             try
             {
                 await db.SaveChangesAsync(ct);
