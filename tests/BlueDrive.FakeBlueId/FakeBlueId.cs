@@ -53,6 +53,21 @@ public sealed class FakeBlueId
     /// <summary>Client credentials tokens handed to BlueDrive (resource, scope, token).</summary>
     public List<(string Resource, string Scope, string Token)> ClientTokens { get; } = [];
 
+    /// <summary>The tenant each client token was asked for (contract 3.4, <c>tenant=</c>); none = the served tenant.</summary>
+    private readonly Dictionary<string, string> _tokenTenants = [];
+
+    /// <summary>
+    /// The directories of the other tenants: each lists the people given a token in it, nothing else (units and groups are
+    /// <see cref="TenantA"/>'s, in <see cref="Directory"/>).
+    /// </summary>
+    private readonly Dictionary<string, FakeBlueIdDirectory> _otherDirectories = new(StringComparer.OrdinalIgnoreCase);
+
+    private FakeBlueIdDirectory DirectoryOf(string? tenant)
+    {
+        if (tenant is null || string.Equals(tenant, TenantA, StringComparison.OrdinalIgnoreCase)) return Directory;
+        lock (_gate) return _otherDirectories.TryGetValue(tenant, out var d) ? d : _otherDirectories[tenant] = new FakeBlueIdDirectory();
+    }
+
     public string ClientKeyPem() => ClientKey.ExportPkcs8PrivateKeyPem();
 
     /// <summary>An access token for BlueDrive as BlueID would issue it after sign-in (contract 5.3).</summary>
@@ -61,8 +76,8 @@ public sealed class FakeBlueId
     public string AccessToken(Person p, DateTime? issuedAt = null, string? audience = null, string? tenant = null, string? sid = null,
         string? scope = null, string[]? adminRoles = null, object? act = null)
     {
-        // The served tenant's directory lists everyone who can sign in (the fake directory is that tenant's).
-        if ((tenant ?? p.Tenant) == TenantA) Directory.EnsureUser(p);
+        // Each tenant's directory lists everyone given a token in it (a full round would otherwise disable the people of other tests).
+        DirectoryOf(tenant ?? p.Tenant).EnsureUser(p);
         var now = issuedAt ?? DateTime.UtcNow;
         var claims = Claims();
         if (scope is not null) claims["scp"] = scope;
@@ -206,7 +221,11 @@ public sealed class FakeBlueId
             ["iss"] = Issuer, ["aud"] = resource, ["sub"] = ClientId, ["client_id"] = ClientId, ["idtyp"] = "app", ["scp"] = scope,
             ["iat"] = Epoch(now), ["exp"] = Epoch(now.AddMinutes(5)), ["jti"] = Guid.NewGuid().ToString("N"),
         });
-        lock (_gate) ClientTokens.Add((resource, scope, token));
+        lock (_gate)
+        {
+            ClientTokens.Add((resource, scope, token));
+            if (form.GetValueOrDefault("tenant") is { Length: > 0 } tenant) _tokenTenants[token] = tenant;
+        }
         return JsonSerializer.Serialize(new { access_token = token, token_type = "Bearer", expires_in = 300 });
     }
 
@@ -304,8 +323,12 @@ public sealed class FakeBlueId
                 return new HttpResponseMessage(HttpStatusCode.Unauthorized);
             var parts = path["/directory/v1/".Length..].Split('/');
             var query = System.Web.HttpUtility.ParseQueryString(request.RequestUri!.Query);
-            if (parts is [var kind, "delta"]) return id.Directory.Delta(kind, query["deltaToken"]);
-            if (parts is ["users", var user]) return id.Directory.User(Uri.UnescapeDataString(user));
+            // Another tenant's directory is not TenantA's: two tenants holding the same unit ids collide on the rows' keys (found in CI).
+            string? asked;
+            lock (id._gate) asked = id._tokenTenants.GetValueOrDefault(request.Headers.Authorization!.Parameter!);
+            var directory = id.DirectoryOf(asked);
+            if (parts is [var kind, "delta"]) return directory.Delta(kind, query["deltaToken"]);
+            if (parts is ["users", var user]) return directory.User(Uri.UnescapeDataString(user));
             return new HttpResponseMessage(HttpStatusCode.NotFound);
         }
 
