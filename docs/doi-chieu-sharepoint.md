@@ -101,7 +101,7 @@ BlueSite **bằng hoặc hơn** SharePoint; ngưỡng sinh ra từ giới hạn 
 
 | Mã | Chức năng | Hành vi của SharePoint (tóm tắt) | Nguồn | BlueSite | Khác biệt | Bằng chứng |
 |---|---|---|---|---|---|---|
-| S-201 | Tạo trang từ trống / mẫu; bố cục Bài viết, Trang chủ, Trống, Ứng dụng |  |  | Xong | Bản nháp riêng tư (private draft) chưa làm: dùng quyền riêng của trang thay thế | `PageTests`.`A_new_site_has_a_published_home_page…`, `PageContentTests`.`Every_layout_has_valid_default_content` |
+| S-201 | Tạo trang từ trống / mẫu; bố cục Bài viết, Trang chủ, Trống, Ứng dụng |  |  | Xong | Bản nháp riêng tư: chỉ người tạo thấy tới lần xuất bản đầu (kể cả chủ site); gửi duyệt thì người duyệt thấy; gỡ xuất bản không riêng tư lại | `PageTests`.`A_new_site_has_a_published_home_page…`, `PageTests`.`A_private_draft_is_its_authors_until_published`, e2e `a private draft page…`, `PageContentTests`.`Every_layout_has_valid_default_content` |
 | S-202 | Vùng tiêu đề |  |  | Xong | Bốn kiểu: ảnh, đơn giản, khối màu, chồng lên | `PageContentTests`, trình soạn |
 | S-203 | Phần (section) và bố cục cột, nền, thu gọn, sắp xếp |  |  | Xong |  | `PageContentTests`.`Unknown_types_unsafe_links_bad_layouts…` |
 | S-204 | Trình soạn: thêm/sao chép/di chuyển/xoá khối, hoàn tác, tự lưu, xem trước, kiểm tra truy cập |  |  | Xong | Kéo thả bằng nút và bàn phím (Alt+mũi tên); tự lưu sau 2,5 s | `PageTests`.`Editors_edit_a_page_together…`, `PageContentTests` |

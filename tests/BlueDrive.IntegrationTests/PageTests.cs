@@ -81,6 +81,40 @@ public class PageTests(ApiFactory factory)
         (await (await visitor.GetAsync($"/api/v1/pages/{id}/versions")).ReadJsonAsync()).EnumerateArray().Select(v => v.GetProperty("version").GetString()).Should().Equal("1.0");
     }
 
+    /// <summary>S-201: a private draft is seen by its author only — not by the site's owner or other editors — until it is first published.</summary>
+    [Fact]
+    public async Task A_private_draft_is_its_authors_until_published()
+    {
+        var (owner, member, _, visitor, _, site) = await SiteAsync(factory);
+        var siteId = site.GetProperty("id").GetGuid();
+        var page = await (await member.PostAsJsonAsync($"/api/v1/sites/{siteId}/pages", new { title = "Ý tưởng riêng", layout = "article", privateDraft = true })).ReadJsonAsync();
+        var id = page.GetProperty("id").GetGuid();
+        page.GetProperty("privateDraft").GetBoolean().Should().BeTrue();
+        var shared = await (await member.PostAsJsonAsync($"/api/v1/sites/{siteId}/pages", new { title = "Nháp chung", layout = "article" })).ReadJsonAsync();
+
+        async Task<List<Guid>> ListAsync(HttpClient c) =>
+            (await (await c.GetAsync($"/api/v1/sites/{siteId}/pages")).ReadJsonAsync()).EnumerateArray().Select(p => p.GetProperty("id").GetGuid()).ToList();
+        (await ListAsync(member)).Should().Contain(id);
+        (await member.GetAsync($"/api/v1/pages/{id}?mode=edit")).IsSuccessStatusCode.Should().BeTrue();
+        foreach (var other in new[] { owner, _approver!, visitor })
+        {
+            (await ListAsync(other)).Should().NotContain(id, "a private draft is not listed for anyone else");
+            (await other.GetAsync($"/api/v1/pages/{id}")).StatusCode.Should().Be(HttpStatusCode.NotFound);
+            (await other.PostAsync($"/api/v1/pages/{id}/checkout", null)).StatusCode.Should().Be(HttpStatusCode.NotFound);
+        }
+        (await ListAsync(owner)).Should().Contain(shared.GetProperty("id").GetGuid(), "an ordinary draft stays visible to the site's editors");
+
+        (await member.PostAsync($"/api/v1/pages/{id}/checkout", null)).IsSuccessStatusCode.Should().BeTrue();
+        var published = await (await member.PostAsJsonAsync($"/api/v1/pages/{id}/publish", new { comment = "Xong" })).ReadJsonAsync();
+        published.GetProperty("privateDraft").GetBoolean().Should().BeFalse();
+        (await visitor.GetAsync($"/api/v1/pages/{id}")).IsSuccessStatusCode.Should().BeTrue();
+        (await ListAsync(owner)).Should().Contain(id);
+        // Unpublished again: an ordinary draft, the site's editors keep seeing it.
+        (await owner.PostAsync($"/api/v1/pages/{id}/unpublish", null)).IsSuccessStatusCode.Should().BeTrue();
+        (await owner.GetAsync($"/api/v1/pages/{id}")).IsSuccessStatusCode.Should().BeTrue();
+        (await visitor.GetAsync($"/api/v1/pages/{id}")).StatusCode.Should().Be(HttpStatusCode.NotFound);
+    }
+
     /// <summary>Phase 11 (Z7 changed on 2026-12-06): several editors work on a page at once through the live session's update log.</summary>
     [Fact]
     public async Task Editors_edit_a_page_together_through_the_live_session()

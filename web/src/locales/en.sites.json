@@ -493,7 +493,9 @@
       "template": "Start from",
       "blank": "Blank page",
       "layout": "Layout",
-      "asNews": "Post as news"
+      "asNews": "Post as news",
+      "privateDraft": "Private draft",
+      "privateDraftHint": "Only you see it until it is first published."
     },
     "details": {
       "title": "Page details",

@@ -8,7 +8,7 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace BlueDrive.Api.Controllers;
 
-public sealed record CreatePageBody(string Title, PageLayout Layout, Guid? TemplateId, bool IsNews = false);
+public sealed record CreatePageBody(string Title, PageLayout Layout, Guid? TemplateId, bool IsNews = false, bool PrivateDraft = false);
 
 public sealed record AutosaveBody(string? Title, string? Description, JsonElement Content, int? LiveEpoch = null, int? LiveSeq = null);
 public sealed record LiveUpdateBody(int Epoch, string Data, string? Origin);
@@ -42,7 +42,7 @@ public class SitePagesController : ApiControllerBase
         [FromQuery] bool deleted = false) => Mediator.Send(new ListPagesQuery(siteId, query, news, templates, deleted));
 
     [HttpPost("pages")]
-    public Task<PageSummaryDto> Create(Guid siteId, CreatePageBody body) => Mediator.Send(new CreatePageCommand(siteId, body.Title, body.Layout, body.TemplateId, body.IsNews));
+    public Task<PageSummaryDto> Create(Guid siteId, CreatePageBody body) => Mediator.Send(new CreatePageCommand(siteId, body.Title, body.Layout, body.TemplateId, body.IsNews, body.PrivateDraft));
 
     [HttpGet("pages/by-slug/{slug}")]
     public Task<PageDto> BySlug(Guid siteId, string slug, [FromQuery] string? language = null) => Mediator.Send(new GetPageBySlugQuery(siteId, slug, language));

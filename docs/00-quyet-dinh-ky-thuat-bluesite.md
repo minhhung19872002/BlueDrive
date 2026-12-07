@@ -1296,6 +1296,10 @@ Mã ở `src/BlueDrive.Api/BlueAdmin/`, phép thử `BlueAdminContractTests`.
 - Tên site theo ngôn ngữ (S-208): `SiteLanguages.Titles` (ngôn ngữ → tên) nằm trong jsonb `sites.languages` sẵn có (không migration), chỉ cho
   ngôn ngữ dịch của site, ≤ 255 ký tự, bỏ ký tự điều khiển. Tên gốc vẫn là tên của Space (danh bạ, tìm kiếm, quản trị dùng tên gốc); bản dịch
   chỉ đổi phần hiển thị trong site (đầu trang, chân trang) theo ngôn ngữ giao diện — như tên site đa ngôn ngữ của SharePoint.
+- Bản nháp riêng tư của trang (S-201): cờ `pages.is_private_draft`, không phải ACL riêng — dữ kiện `FileFacts.PrivateDraft` trong
+  `Restrictions.Apply` cắt mọi quyền (kể cả quyền Chỉnh sửa/Duyệt/Xem nháp của site) trừ người tạo; câu liệt kê trang lặp lại luật trong SQL.
+  Cờ tắt khi xuất bản lần đầu và khi gửi duyệt (người duyệt phải xem được); gỡ xuất bản sau đó là bản nháp thường. Như SharePoint, quản trị
+  hệ thống (`doc.admin`) cũng không thấy — chỉ thấy khi người tạo xuất bản/gửi duyệt hoặc trang bị xoá theo site.
 - "Xem nhiều nhất" của khối Nội dung nổi bật (S-319): đếm lượt xem gốc 30 ngày (`page_views`/`file_views`, chỉ mục `(id, viewed_at)`) bằng truy vấn
   con trong cùng câu SQL đã cắt quyền — không dùng bảng số liệu ngày (tính lại mỗi đêm, theo site chứ không theo mục). Mục danh sách không có
   lượt xem nên xếp sau. "Xu hướng": lượt xem 7 ngày gần nhất trừ 7 ngày trước đó (tăng nhiều lên đầu, rồi theo lượt xem gần đây) — đơn

@@ -3526,6 +3526,10 @@ namespace BlueDrive.Infrastructure.Persistence.Migrations
                         .HasColumnType("boolean")
                         .HasColumnName("is_news");
 
+                    b.Property<bool>("IsPrivateDraft")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_private_draft");
+
                     b.Property<bool>("IsTemplate")
                         .HasColumnType("boolean")
                         .HasColumnName("is_template");

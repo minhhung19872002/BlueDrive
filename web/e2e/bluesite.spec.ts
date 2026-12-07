@@ -340,3 +340,31 @@ test('BlueSite: the site title in a translation language (S-208)', async ({ page
   await expect.poll(async () => ((await (await request.get(`/api/v1/sites/by-alias/${alias}`, { headers })).json()).site.languages.titles?.vi as string | undefined))
     .toBe(`Tên mới ${marker}`)
 })
+
+test('BlueSite: a private draft page is marked and its own (S-201)', async ({ page }) => {
+  test.setTimeout(90_000)
+  const { request, headers } = await api(page)
+  expect((await request.put('/api/v1/settings', { headers, data: { 'bluesite.enabled': true } })).ok()).toBeTruthy()
+  const marker = `e2e${Date.now().toString(36)}`
+  const alias = `e2e-private-${marker}`
+  const created = await request.post('/api/v1/sites', {
+    headers, data: { type: 'team', title: `Private ${marker}`, alias, privacy: 'private', language: 'en', timeZone: 'Asia/Ho_Chi_Minh' },
+  })
+  expect(created.ok(), await created.text()).toBeTruthy()
+
+  await page.goto(`/sites/${alias}/pages`)
+  await page.getByRole('button', { name: /^(trang mới|new page)$/i }).click()
+  const dialog = page.getByRole('dialog')
+  await dialog.getByRole('textbox', { name: /tiêu đề trang|page title/i }).fill(`Idea ${marker}`)
+  const toggle = dialog.getByRole('switch', { name: /bản nháp riêng tư|private draft/i })
+  await expect(toggle).not.toBeChecked()
+  await toggle.click()
+  await dialog.getByRole('button', { name: /^(ok|đồng ý|tạo|create)$/i }).click()
+  await expect(page).toHaveURL(/\/pages\/[0-9a-f-]+\?edit=1/, { timeout: 20_000 })
+  const id = /\/pages\/([0-9a-f-]+)/.exec(page.url())![1]
+  expect((await (await request.get(`/api/v1/pages/${id}?mode=edit`, { headers })).json()).summary.privateDraft).toBe(true)
+
+  await page.goto(`/sites/${alias}/pages`)
+  const row = page.getByRole('row', { name: new RegExp(`Idea ${marker}`) })
+  await expect(row.getByText(/bản nháp riêng tư|private draft/i)).toBeVisible({ timeout: 20_000 })
+})

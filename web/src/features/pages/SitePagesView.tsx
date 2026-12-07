@@ -9,6 +9,8 @@ import type { Site } from '@/api/sites'
 import { useApiMutation } from '@/hooks/useApiMutation'
 import { formatDateTime } from '@/utils/format'
 
+type NewPage = { title: string; layout: PageLayout; templateId?: string; isNews?: boolean; privateDraft?: boolean }
+
 /** "Trang của site" (S-201, S-207): pages, page templates, deleted pages; "Trang mới" from blank or a template. */
 export default function SitePagesView({ site }: { site: Site }) {
   const { t } = useTranslation()
@@ -16,13 +18,13 @@ export default function SitePagesView({ site }: { site: Site }) {
   const [kind, setKind] = useState<'pages' | 'templates' | 'deleted'>('pages')
   const [query, setQuery] = useState('')
   const [creating, setCreating] = useState(false)
-  const [form] = Form.useForm<{ title: string; layout: PageLayout; templateId?: string; isNews?: boolean }>()
+  const [form] = Form.useForm<NewPage>()
   const pages = useQuery({
     queryKey: pageKeys.list(site.id, kind, query),
     queryFn: () => listPages(site.id, { query: query || undefined, templates: kind === 'templates', deleted: kind === 'deleted' }),
   })
   const templates = useQuery({ queryKey: pageKeys.list(site.id, 'templates', ''), queryFn: () => listPages(site.id, { templates: true }), enabled: creating })
-  const create = useApiMutation((v: { title: string; layout: PageLayout; templateId?: string; isNews?: boolean }) => createPage(site.id, v), {
+  const create = useApiMutation((v: NewPage) => createPage(site.id, v), {
     invalidate: [pageKeys.all],
     onSuccess: (p) => navigate(`/sites/${site.alias}/pages/${p.id}?edit=1`),
   })
@@ -67,6 +69,7 @@ export default function SitePagesView({ site }: { site: Site }) {
                   <Link to={`/sites/${site.alias}/pages/${r.id}`}>{v}</Link>
                   {r.isHome && <Tag color="blue">{t('pages.home')}</Tag>}
                   {r.isNews && <Tag color="purple">{t('pages.news')}</Tag>}
+                  {r.privateDraft && <Tag color="gold">{t('pages.list.privateDraft')}</Tag>}
                 </Space>
               ),
           },
@@ -92,6 +95,9 @@ export default function SitePagesView({ site }: { site: Site }) {
             <Radio.Group options={(['article', 'home', 'blank', 'app'] as const).map((l) => ({ value: l, label: t(`pages.pageLayouts.${l}`) }))} />
           </Form.Item>
           <Form.Item name="isNews" valuePropName="checked" label={t('pages.list.asNews')}>
+            <Switch />
+          </Form.Item>
+          <Form.Item name="privateDraft" valuePropName="checked" label={t('pages.list.privateDraft')} extra={t('pages.list.privateDraftHint')}>
             <Switch />
           </Form.Item>
         </Form>

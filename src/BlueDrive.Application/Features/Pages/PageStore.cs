@@ -43,7 +43,8 @@ public interface IPageStore
     /// <summary>A live editing session without a sign of life for this long is quiet (SharePoint: 5 minutes of inactivity).</summary>
     static readonly TimeSpan LockLifetime = TimeSpan.FromMinutes(5);
 
-    Task<Page> CreateAsync(Site site, string title, PageLayout layout, JsonObject? content, string? language, bool isNews, CancellationToken ct, Guid? translationOf = null);
+    Task<Page> CreateAsync(Site site, string title, PageLayout layout, JsonObject? content, string? language, bool isNews, CancellationToken ct, Guid? translationOf = null,
+        bool privateDraft = false);
     Task<string> UniqueSlugAsync(Guid siteId, string title, string language, Guid? except, CancellationToken ct);
     /// <summary>Joins (or keeps alive) the page's editing session. Several people edit together (Phase 11), so it always succeeds.</summary>
     Task<(bool Ok, Guid? Holder)> CheckOutAsync(Page page, Guid userId, CancellationToken ct);
@@ -98,14 +99,15 @@ public sealed class PageStore(IAppDbContext db, AclEditor acl, IContentSanitizer
         return slug;
     }
 
-    public async Task<Page> CreateAsync(Site site, string title, PageLayout layout, JsonObject? content, string? language, bool isNews, CancellationToken ct, Guid? translationOf = null)
+    public async Task<Page> CreateAsync(Site site, string title, PageLayout layout, JsonObject? content, string? language, bool isNews, CancellationToken ct, Guid? translationOf = null,
+        bool privateDraft = false)
     {
         title = CheckTitle(title);
         var lang = language ?? SiteJson.Read<SiteLanguages>(site.Languages).Default;
         var page = new Page
         {
             SiteId = site.Id, TenantId = site.TenantId, LibraryId = site.PagesLibraryId, Title = title, Layout = layout, Language = lang, IsNews = isNews,
-            Status = PageStatus.Draft, Minor = 1, TranslationOfId = translationOf,
+            Status = PageStatus.Draft, Minor = 1, TranslationOfId = translationOf, IsPrivateDraft = privateDraft,
             Content = (await CleanAsync(content ?? PageContent.Default(layout, title), ct)).ToJsonString(),
             CommentsEnabled = layout != PageLayout.Home,
         };
@@ -211,6 +213,7 @@ public sealed class PageStore(IAppDbContext db, AclEditor acl, IContentSanitizer
             };
             db.PageApprovals.Add(approval);
             page.Status = PageStatus.PendingApproval;
+            page.IsPrivateDraft = false; // the approvers must see it (S-201: sent for approval = shared with them)
             page.ScheduledAt = at;
             page.CheckedOutBy = null;
             page.CheckedOutAt = null;
@@ -241,6 +244,7 @@ public sealed class PageStore(IAppDbContext db, AclEditor acl, IContentSanitizer
         db.PageVersions.Add(v);
         page.PublishedVersionId = v.Id;
         page.PublishedAt = Now;
+        page.IsPrivateDraft = false; // published: an ordinary page from now on (unpublishing does not make it private again)
         page.Status = PageStatus.Published;
         page.ScheduledAt = null;
         page.CheckedOutBy = null;

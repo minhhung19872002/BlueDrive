@@ -17,7 +17,8 @@ namespace BlueDrive.Application.Features.Pages;
 // S-201 … S-207, S-210 (spec 6.2 steps 1–7, 10).
 
 public sealed record PageSummaryDto(Guid Id, Guid SiteId, string Slug, string Title, string? Description, PageLayout Layout, PageStatus Status, bool IsNews, bool IsTemplate,
-    bool IsHome, string Language, DateTime? PublishedAt, DateTime ModifiedAt, string? AuthorName, string Version, string? EditingBy, DateTime? ScheduledAt);
+    bool IsHome, string Language, DateTime? PublishedAt, DateTime ModifiedAt, string? AuthorName, string Version, string? EditingBy, DateTime? ScheduledAt,
+    bool PrivateDraft = false);
 
 public sealed record PageLockDto(Guid UserId, string Name, DateTime Since, bool Mine);
 
@@ -45,7 +46,8 @@ public sealed record WebPartDiff(string WebPartId, string Type, string Kind, str
 
 public sealed record ListPagesQuery(Guid SiteId, string? Query = null, bool? News = null, bool Templates = false, bool Deleted = false) : IRequest<IReadOnlyList<PageSummaryDto>>;
 
-public sealed record CreatePageCommand(Guid SiteId, string Title, PageLayout Layout, Guid? TemplateId, bool IsNews = false) : IRequest<PageSummaryDto>;
+/// <param name="PrivateDraft">Only its author sees it until it is first published (S-201).</param>
+public sealed record CreatePageCommand(Guid SiteId, string Title, PageLayout Layout, Guid? TemplateId, bool IsNews = false, bool PrivateDraft = false) : IRequest<PageSummaryDto>;
 
 /// <param name="Mode">"view": what readers see (the published version, or the draft for who may see drafts when never published); "edit": the working copy.</param>
 public sealed record GetPageQuery(Guid Id, string Mode = "view") : IRequest<PageDto>;
@@ -125,7 +127,8 @@ public sealed class PageHandlers(IAppDbContext db, PageAccess access, SiteAccess
     private PageSummaryDto Summary(Page p, Site site, IReadOnlyDictionary<Guid, string> names) => new(p.Id, p.SiteId, p.Slug, p.Title, p.Description, p.Layout, p.Status,
         p.IsNews, p.IsTemplate, site.HomePageId == p.Id, p.Language, p.PublishedAt, p.UpdatedAt ?? p.CreatedAt,
         p.CreatedBy is { } c ? names.GetValueOrDefault(c) : null, Ver(p.Major, p.Minor),
-        p.CheckedOutBy is { } h && p.CheckedOutAt > clock.GetUtcNow().UtcDateTime - IPageStore.LockLifetime ? names.GetValueOrDefault(h) : null, p.ScheduledAt);
+        p.CheckedOutBy is { } h && p.CheckedOutAt > clock.GetUtcNow().UtcDateTime - IPageStore.LockLifetime ? names.GetValueOrDefault(h) : null, p.ScheduledAt,
+        p.IsPrivateDraft && p.PublishedVersionId == null);
 
     // ------------------------------------------------------------------------------------------------ listing
 
@@ -144,13 +147,14 @@ public sealed class PageHandlers(IAppDbContext db, PageAccess access, SiteAccess
         }
         else
         {
-            // Trimmed in SQL (spec 0.2.3): visible nodes, and drafts only for their author and who may edit, approve or see drafts.
+            // Trimmed in SQL (spec 0.2.3): visible nodes, and drafts only for their author and who may edit, approve or see drafts; a private
+            // draft only for its author (the engine's rule, Restrictions.Apply).
             var visible = filter.Visible(viewer);
             var reviewing = filter.Scopes(viewer, AccessRight.AddAndCustomizePages | AccessRight.EditItems | AccessRight.ApproveItems | AccessRight.ApprovePages | AccessRight.ViewDrafts);
             var reviewable = db.Securables.Where(s => reviewing.Contains(s.AclScopeId)).Select(s => s.Id);
             var uid = access.UserId;
             rows = db.Pages.AsNoTracking().Where(p => p.SiteId == site.Id && p.DeletedAt == null && visible.Contains(p.Id)
-                                                      && (p.PublishedVersionId != null || p.CreatedBy == uid || reviewable.Contains(p.Id)));
+                                                      && (p.PublishedVersionId != null || p.CreatedBy == uid || (reviewable.Contains(p.Id) && !p.IsPrivateDraft)));
         }
         rows = rows.Where(p => p.IsTemplate == q.Templates);
         if (q.News is { } news) rows = rows.Where(p => p.IsNews == news);
@@ -188,8 +192,9 @@ public sealed class PageHandlers(IAppDbContext db, PageAccess access, SiteAccess
             content = PageContent.Parse(template.Content);
             layout = template.Layout;
         }
-        var page = await store.CreateAsync(site, cmd.Title, layout, content, null, cmd.IsNews, ct);
-        await audit.LogAsync(new AuditEntry(AuditAction.Create, ResourceType.Page, page.Id, page.Title, site.SpaceId, new { site = site.Id, page.Layout, template = cmd.TemplateId }), ct);
+        var page = await store.CreateAsync(site, cmd.Title, layout, content, null, cmd.IsNews, ct, privateDraft: cmd.PrivateDraft);
+        await audit.LogAsync(new AuditEntry(AuditAction.Create, ResourceType.Page, page.Id, page.Title, site.SpaceId,
+            new { site = site.Id, page.Layout, template = cmd.TemplateId, privateDraft = cmd.PrivateDraft }), ct);
         return Summary(page, site, await NamesAsync([page.CreatedBy], ct));
     }
 

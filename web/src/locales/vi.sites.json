@@ -493,7 +493,9 @@
       "template": "Bắt đầu từ",
       "blank": "Trang trống",
       "layout": "Bố cục",
-      "asNews": "Đăng thành tin"
+      "asNews": "Đăng thành tin",
+      "privateDraft": "Bản nháp riêng tư",
+      "privateDraftHint": "Chỉ bạn thấy trang cho tới lần xuất bản đầu tiên."
     },
     "details": {
       "title": "Chi tiết trang",

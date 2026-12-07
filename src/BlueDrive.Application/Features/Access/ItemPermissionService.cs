@@ -258,7 +258,9 @@ public static class Restrictions
     /// <param name="Published">Spec 1.4: a file with only drafts (minor versions) is seen by its author and by who may edit, approve or see drafts.</param>
     /// <param name="ReadOwnOnly">A list set to "người dùng chỉ đọc mục của mình": other people's items need ManageLists (spec 6.4.6, like SharePoint's item-level permissions).</param>
     /// <param name="EditOwnOnly">A list set to "chỉ sửa mục của mình".</param>
-    public sealed record FileFacts(Guid? CreatedBy, bool Approved, Guid? CheckedOutBy = null, bool Published = true, bool ReadOwnOnly = false, bool EditOwnOnly = false);
+    /// <param name="PrivateDraft">A BlueSite page created as a private draft and not published yet: its author only (S-201).</param>
+    public sealed record FileFacts(Guid? CreatedBy, bool Approved, Guid? CheckedOutBy = null, bool Published = true, bool ReadOwnOnly = false, bool EditOwnOnly = false,
+        bool PrivateDraft = false);
 
     /// <summary>
     /// Facts of a file — and of a BlueSite page, under the same rule: a page never published (or unpublished) is seen only by its author and
@@ -269,7 +271,8 @@ public static class Restrictions
         SecurableKind.File => await db.Files.AsNoTracking().Where(f => f.Id == id)
             .Select(f => new FileFacts(f.CreatedBy, f.ApprovalStatus == ApprovalStatus.Approved, f.CheckedOutBy, f.PublishedVersionId != null)).FirstOrDefaultAsync(ct),
         SecurableKind.Page => await db.Pages.AsNoTracking().Where(p => p.Id == id)
-            .Select(p => new FileFacts(p.CreatedBy, true, null, p.PublishedVersionId != null)).FirstOrDefaultAsync(ct),
+            .Select(p => new FileFacts(p.CreatedBy, true, null, p.PublishedVersionId != null, false, false, p.IsPrivateDraft && p.PublishedVersionId == null))
+            .FirstOrDefaultAsync(ct),
         SecurableKind.ListItem => await ListItemFactsAsync(db, id, ct),
         _ => null,
     };
@@ -295,6 +298,8 @@ public static class Restrictions
             if ((!file.Approved || !file.Published) && file.CreatedBy != user.UserId && !owner
                 && !rights.Has(AccessRight.EditItems) && !rights.Has(AccessRight.ApproveItems) && !rights.Has(AccessRight.ViewDrafts))
                 return AccessRight.None;
+            // A private draft: no right of the site reaches it, only its author (and the owner of a personal drive's node).
+            if (file.PrivateDraft && file.CreatedBy != user.UserId && !owner) return AccessRight.None;
             var mine = file.CreatedBy == user.UserId;
             if (file.ReadOwnOnly && !mine && !owner && !rights.Has(AccessRight.ManageLists)) return AccessRight.None;
             if (file.EditOwnOnly && !mine && !owner && !rights.Has(AccessRight.ManageLists))

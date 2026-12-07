@@ -61,6 +61,8 @@ export interface PageSummary {
   version: string
   editingBy?: string | null
   scheduledAt?: string | null
+  /** S-201: only its author sees it until it is first published. */
+  privateDraft?: boolean
 }
 
 export interface PageRights {
@@ -166,7 +168,7 @@ export async function listPages(siteId: string, opts: { query?: string; news?: b
   return data
 }
 
-export async function createPage(siteId: string, body: { title: string; layout: PageLayout; templateId?: string; isNews?: boolean }): Promise<PageSummary> {
+export async function createPage(siteId: string, body: { title: string; layout: PageLayout; templateId?: string; isNews?: boolean; privateDraft?: boolean }): Promise<PageSummary> {
   const { data } = await api.post<PageSummary>(`/sites/${siteId}/pages`, body)
   return data
 }

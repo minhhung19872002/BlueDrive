@@ -24,6 +24,8 @@ public class Page : TenantEntity
     public DateTime? PublishedAt { get; set; }
     public DateTime? ScheduledAt { get; set; }
     public bool IsNews { get; set; }
+    /// <summary>Private draft (S-201, like SharePoint): until first published only its author sees it, whatever others' rights on the site.</summary>
+    public bool IsPrivateDraft { get; set; }
     public NewsKind NewsKind { get; set; }
     public string? NewsLinkUrl { get; set; }
     public int? BoostOrder { get; set; }
