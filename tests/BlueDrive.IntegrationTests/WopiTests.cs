@@ -152,6 +152,8 @@ public class WopiTests(ApiFactory factory)
             .StatusCode.Should().Be(HttpStatusCode.InternalServerError, "a proof from another key (contract 6)");
         (await client.SendAsync(Office.Request(HttpMethod.Get, file.ToString(), token, at: DateTime.UtcNow.AddMinutes(-25))))
             .StatusCode.Should().Be(HttpStatusCode.InternalServerError, "older than 20 minutes");
+        (await client.SendAsync(Office.Request(HttpMethod.Get, file.ToString(), token, at: DateTime.UtcNow.AddMinutes(25))))
+            .StatusCode.Should().Be(HttpStatusCode.InternalServerError, "more than 20 minutes ahead");
         var unsigned = new HttpRequestMessage(HttpMethod.Get, $"{FakeBlueOffice.FilesBaseUrl}/{file}?access_token={token}");
         (await client.SendAsync(unsigned)).StatusCode.Should().Be(HttpStatusCode.InternalServerError);
 

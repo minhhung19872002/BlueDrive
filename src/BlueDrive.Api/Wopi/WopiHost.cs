@@ -170,9 +170,11 @@ public sealed class WopiDiscovery(WopiOptions options, IHttpClientFactory http, 
     /// </summary>
     public async Task<bool> VerifyProofAsync(string token, string url, string? timestamp, string? proof, string? proofOld, CancellationToken ct)
     {
-        if (!long.TryParse(timestamp, out var ticks) || proof is null) return false;
-        var when = new DateTime(ticks, DateTimeKind.Utc);
-        if (clock.GetUtcNow().UtcDateTime - when > TimeSpan.FromMinutes(20)) return false;
+        if (!long.TryParse(timestamp, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var ticks)
+            || ticks > DateTime.MaxValue.Ticks || proof is null) return false;
+        // At most 20 minutes old — or ahead, for clocks that drift (as BlueOffice's own check).
+        var age = clock.GetUtcNow().UtcDateTime - new DateTime(ticks, DateTimeKind.Utc);
+        if (age.Duration() > TimeSpan.FromMinutes(20)) return false;
         var data = ProofData(token, url, ticks);
         if (Check(await GetAsync(ct), data, proof, proofOld)) return true;
         logger.LogInformation("WOPI proof did not verify with the cached discovery; reading it again");
