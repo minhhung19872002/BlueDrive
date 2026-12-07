@@ -114,10 +114,21 @@ public static class ApiSetup
     {
         app.UseForwardedHeaders();
         app.UseBlueDriveSecurityHeaders();
-        app.UseSerilogRequestLogging(o => o.GetLevel = (ctx, _, ex) =>
-            ex is not null || ctx.Response.StatusCode >= 500 ? Serilog.Events.LogEventLevel.Error
-            : ctx.Request.Path.StartsWithSegments("/health") ? Serilog.Events.LogEventLevel.Verbose
-            : Serilog.Events.LogEventLevel.Information);
+        app.UseSerilogRequestLogging(o =>
+        {
+            o.GetLevel = (ctx, _, ex) =>
+                ex is not null || ctx.Response.StatusCode >= 500 ? Serilog.Events.LogEventLevel.Error
+                : ctx.Request.Path.StartsWithSegments("/health") ? Serilog.Events.LogEventLevel.Verbose
+                : Serilog.Events.LogEventLevel.Information;
+            // Share-link tokens and signed download tickets travel in the path: log the route, not the secret.
+            o.GetMessageTemplateProperties = (ctx, path, elapsed, status) =>
+            [
+                new("RequestMethod", new Serilog.Events.ScalarValue(ctx.Request.Method)),
+                new("RequestPath", new Serilog.Events.ScalarValue(LogRedaction.Path(path))),
+                new("StatusCode", new Serilog.Events.ScalarValue(status)),
+                new("Elapsed", new Serilog.Events.ScalarValue(elapsed)),
+            ];
+        });
         // Inside request logging so handled exceptions (4xx ProblemDetails) are logged with their real status, not as 500.
         app.UseExceptionHandler();
 

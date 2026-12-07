@@ -1280,6 +1280,10 @@ Mã ở `src/BlueDrive.Api/BlueAdmin/`, phép thử `BlueAdminContractTests`.
   referer — cả URL tải về có chữ ký cũng thôi bị ghi); `location /api/v1/wopi/` chỉ ghi error log mức `crit` vì error log của nginx in
   nguyên dòng yêu cầu. Log yêu cầu của API (Serilog `RequestPath`) không có chuỗi truy vấn. Caddy dùng chung trên VM (`~/proxy`, ngoài kho)
   không được bật access log cho site này.
+- Bí mật nằm trong đường dẫn (link chia sẻ `/s/{token}`, form công khai `/forms/{token}`, vé tải `/api/v1/content/{ticket}`,
+  `public/s`, `list-forms`, `office/public-config`): log yêu cầu của API (`LogRedaction`, Serilog `GetMessageTemplateProperties`) và access
+  log nginx (`map $request_uri $bd_log_uri`) ghi `/s/***` — hai danh sách tiền tố phải giữ khớp nhau (phép thử `LogRedactionTests`). Còn
+  lại: error log của nginx khi API không phản hồi in nguyên dòng yêu cầu (chỉ khi lỗi upstream; đường WOPI đã ở mức `crit`).
 - Phép thử `WopiTests` dùng `FakeBlueOffice` (discovery + ký proof, xoay khoá).
 
 ## Làm nóng API khi khởi động (07/12/2026)
