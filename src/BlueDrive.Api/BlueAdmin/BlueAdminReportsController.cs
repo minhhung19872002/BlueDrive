@@ -25,7 +25,16 @@ public sealed partial class BlueAdminReportsController(IAppDbContext db, BlueAdm
 
     private sealed record Column(string Key, string Type, bool Chart = false);
 
-    private sealed record Report(string Name, string Kind, Column[] Columns);
+    private sealed record Report(string Name, string Kind, Column[] Columns, string[]? OnlyPeriods = null)
+    {
+        public string[] Periods => OnlyPeriods ?? BlueAdminReportsController.Periods;
+    }
+
+    /// <summary>Adoption (contract 10.3): share, edit or comment on a file or folder.</summary>
+    private static readonly AuditAction[] Collaborated = [.. Shared, .. Edited, AuditAction.Comment];
+
+    /// <summary>The User-Agent of BlueDrive's mobile app (mobile/src/api/client.ts).</summary>
+    private const string MobileAgent = "BlueDriveMobile/";
 
     private static readonly Report[] Reports =
     [
@@ -33,6 +42,8 @@ public sealed partial class BlueAdminReportsController(IAppDbContext db, BlueAdm
         new("fileActivity", "DAILY", [new("date", "date"), new("viewed", "int", true), new("edited", "int", true), new("uploaded", "int", true), new("shared", "int", true)]),
         new("storagePerUser", "PER_USER", [new("user", "user"), new("storageUsed", "bytes", true), new("quota", "bytes"), new("files", "int")]),
         new("storagePerSite", "PER_SITE", [new("site", "site"), new("storageUsed", "bytes", true), new("quota", "bytes"), new("lastActivity", "date")]),
+        // Contract 10.3: days in the period with that activity; only people with a value > 0 get a row.
+        new("adoption", "PER_USER", [new("user", "user"), new("contentCollaboration", "int", true), new("teamwork", "int", true), new("mobility", "int", true)], ["D7", "D30"]),
     ];
 
     [HttpGet("reports")]
@@ -45,7 +56,7 @@ public sealed partial class BlueAdminReportsController(IAppDbContext db, BlueAdm
         // Reports are about files and sites: BlueDrive administrators, or BlueAdmin's reader application.
         if (!Caller.IsApp) Caller.DemandDriveAdmin();
         period ??= "D30";
-        if (!Periods.Contains(period)) throw BlueAdminException.BadRequest("period_unsupported");
+        if (!report.Periods.Contains(period)) throw BlueAdminException.BadRequest("period_unsupported");
         var days = int.Parse(period[1..], CultureInfo.InvariantCulture);
         var today = clock.GetUtcNow().UtcDateTime.Date;
         var from = today.AddDays(-days);
@@ -82,6 +93,17 @@ public sealed partial class BlueAdminReportsController(IAppDbContext db, BlueAdm
                     .Select(p => Row(("user", new UserRef(p.Id.ToString(), p.FullName, p.Username)), ("storageUsed", p.UsedBytes), ("quota", p.QuotaBytes), ("files", p.Files)))
                     .ToList();
                 break;
+            case "adoption":
+                var ranked = await AdoptionAsync(db, from, today, ct);
+                total = ranked.Count;
+                var pageOf = ranked.Skip(skip).Take(take).ToList();
+                var ids = pageOf.Select(r => r.User).ToList();
+                var names = await db.Users.AsNoTracking().Where(u => ids.Contains(u.Id)).ToDictionaryAsync(u => u.Id, u => new { u.FullName, u.Username }, ct);
+                rows = pageOf.Select(r => Row(
+                        ("user", new UserRef(r.User.ToString(), names.GetValueOrDefault(r.User)?.FullName, names.GetValueOrDefault(r.User)?.Username)),
+                        ("contentCollaboration", r.ContentCollaboration), ("teamwork", r.Teamwork), ("mobility", r.Mobility)))
+                    .ToList();
+                break;
             default: // storagePerSite
                 var sites = db.Sites.AsNoTracking().Where(s => s.DeletedAt == null)
                     .Join(db.Workspaces.AsNoTracking(), s => s.SpaceId, w => w.Id, (s, w) => new { s.Id, s.UrlAlias, s.LastActivityAt, w.Name, w.UsedBytes, w.QuotaBytes });
@@ -102,6 +124,30 @@ public sealed partial class BlueAdminReportsController(IAppDbContext db, BlueAdm
         });
     }
 
+    public sealed record AdoptionRow(Guid User, int ContentCollaboration, int Teamwork, int Mobility);
+
+    /// <summary>
+    /// Contract 10.3, per person: the UTC days in [<paramref name="from"/>, <paramref name="toExclusive"/>) with content collaboration (share,
+    /// edit or comment on a file or folder), teamwork (anything audited in a site's space) and mobility (anything from the mobile app). Only
+    /// people with a value &gt; 0, most active first.
+    /// </summary>
+    public static async Task<List<AdoptionRow>> AdoptionAsync(IAppDbContext db, DateTime from, DateTime toExclusive, CancellationToken ct)
+    {
+        var audited = db.AuditLogs.AsNoTracking().Where(a => a.OccurredAt >= from && a.OccurredAt < toExclusive && a.UserId != null);
+        var siteSpaces = db.Sites.Select(x => x.SpaceId);
+        var collaboration = await DaysPerPerson(audited.Where(a => Collaborated.Contains(a.Action)
+            && (a.ResourceType == ResourceType.File || a.ResourceType == ResourceType.Folder)));
+        var teamwork = await DaysPerPerson(audited.Where(a => a.WorkspaceId != null && siteSpaces.Contains(a.WorkspaceId.Value)));
+        var mobility = await DaysPerPerson(audited.Where(a => a.UserAgent != null && a.UserAgent.StartsWith(MobileAgent)));
+        return collaboration.Keys.Union(teamwork.Keys).Union(mobility.Keys)
+            .Select(u => new AdoptionRow(u, collaboration.GetValueOrDefault(u), teamwork.GetValueOrDefault(u), mobility.GetValueOrDefault(u)))
+            .OrderByDescending(r => r.ContentCollaboration + r.Teamwork + r.Mobility).ThenBy(r => r.User).ToList();
+
+        async Task<Dictionary<Guid, int>> DaysPerPerson(IQueryable<AuditLog> q) =>
+            (await q.GroupBy(a => a.UserId!.Value).Select(g => new { User = g.Key, Days = g.Select(a => a.OccurredAt.Date).Distinct().Count() }).ToListAsync(ct))
+            .ToDictionary(x => x.User, x => x.Days);
+    }
+
     /// <summary>Section 7: BlueDrive needs no DNS record of the organization's domains (sites live under BlueDrive's own address).</summary>
     [HttpGet("domains/{domain}/records")]
     public IActionResult Records(string domain)
@@ -114,7 +160,7 @@ public sealed partial class BlueAdminReportsController(IAppDbContext db, BlueAdm
     {
         name = r.Name, titleKey = $"drive.rep.{r.Name}", title = T($"drive.rep.{r.Name}"),
         descriptionKey = $"drive.rep.{r.Name}.help", description = T($"drive.rep.{r.Name}.help"),
-        kind = r.Kind, periods = Periods, columns = Columns(r),
+        kind = r.Kind, periods = r.Periods, columns = Columns(r),
     };
 
     private List<object> Columns(Report r) =>

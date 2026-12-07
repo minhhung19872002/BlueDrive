@@ -1215,3 +1215,12 @@ Mã ở `src/BlueDrive.Api/BlueAdmin/`, phép thử `BlueAdminContractTests`.
   tải lên multipart (`ValidateUploadCommand` → `CompleteUploadCommand`: quyền nơi đến, loại tệp, kích thước, hạn mức, mã `code`). Thiếu
   `Content-Length` → 411; nhận thiếu byte → 400.
 - Thẻ trao đổi của BlueMail (scope `drive.write`, claim `act`) chưa kiểm: làm cùng D3, sau khi đọc docs/05 mục 9 của BlueID.
+
+## Báo cáo adoption cho BlueAdmin (P-DRIVE-13, hợp đồng BlueAdmin 10.3, 07/12/2026)
+
+- `GET /blueadmin/v1/reports/adoption?period=D7|D30` (PER_USER), cột `user`, `contentCollaboration`, `teamwork`, `mobility` = số ngày UTC
+  trong kỳ (đến hôm qua, như các báo cáo khác) có hoạt động; chỉ người có giá trị > 0, sắp theo tổng giảm dần.
+- Đếm từ nhật ký audit: cộng tác nội dung = chia sẻ/tạo liên kết/cấp quyền/mời khách, sửa/đổi tên/khôi phục phiên bản, bình luận trên tệp
+  hoặc thư mục; làm việc nhóm = mọi thao tác được audit trong không gian của một site; di động = mọi thao tác có User-Agent `BlueDriveMobile/`.
+- Phép thử gọi thẳng `BlueAdminReportsController.AdoptionAsync` với kỳ hôm nay: không dời được đồng hồ của ứng dụng (gói BlueID dùng chung
+  `TimeProvider`, thẻ hết hạn) và không chèn dòng audit tay (chuỗi băm).

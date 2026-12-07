@@ -249,7 +249,7 @@ public class BlueAdminContractTests(BlueIdApiFactory factory)
     {
         var admin = Admin(language: "en");
         var list = (await Envelope(await admin.GetAsync("/blueadmin/v1/reports"), HttpStatusCode.OK)).GetProperty("data").GetProperty("items");
-        list.EnumerateArray().Select(r => r.GetProperty("name").GetString()).Should().BeEquivalentTo(["activeUsers", "fileActivity", "storagePerUser", "storagePerSite"]);
+        list.EnumerateArray().Select(r => r.GetProperty("name").GetString()).Should().BeEquivalentTo(["activeUsers", "fileActivity", "storagePerUser", "storagePerSite", "adoption"]);
 
         var active = (await Envelope(await admin.GetAsync("/blueadmin/v1/reports/activeUsers?period=D7"), HttpStatusCode.OK)).GetProperty("data");
         active.GetProperty("rows").GetArrayLength().Should().Be(7);
@@ -469,5 +469,41 @@ public class BlueAdminContractTests(BlueIdApiFactory factory)
         var req = new HttpRequestMessage(HttpMethod.Patch, url) { Content = JsonContent.Create(body) };
         if (ifMatch is not null) req.Headers.TryAddWithoutValidation("If-Match", ifMatch);
         return c.SendAsync(req);
+    }
+
+    [Fact]
+    public async Task Adoption_counts_days_of_collaboration_teamwork_and_mobile_use_per_person()
+    {
+        var admin = Admin(language: "en");
+        var described = (await Envelope(await admin.GetAsync("/blueadmin/v1/reports"), HttpStatusCode.OK)).GetProperty("data").GetProperty("items")
+            .EnumerateArray().Single(r => r.GetProperty("name").GetString() == "adoption");
+        described.GetProperty("kind").GetString().Should().Be("PER_USER");
+        described.GetProperty("periods").EnumerateArray().Select(p => p.GetString()).Should().Equal("D7", "D30");
+        described.GetProperty("columns").EnumerateArray().Select(c => c.GetProperty("key").GetString())
+            .Should().Equal("user", "contentCollaboration", "teamwork", "mobility");
+        Code(await Envelope(await admin.GetAsync("/blueadmin/v1/reports/adoption?period=D90"), HttpStatusCode.BadRequest)).Should().Be("period_unsupported");
+        var report = (await Envelope(await admin.GetAsync("/blueadmin/v1/reports/adoption?period=D7"), HttpStatusCode.OK)).GetProperty("data");
+        foreach (var row in report.GetProperty("rows").EnumerateArray())
+            (row.GetProperty("contentCollaboration").GetInt32() + row.GetProperty("teamwork").GetInt32() + row.GetProperty("mobility").GetInt32()).Should().BePositive();
+
+        // Reports end yesterday, so today's activity is counted through the same query over today.
+        var phone = FakeBlueId.Person.Member();
+        var mobile = factory.BearerClient(phone);
+        mobile.DefaultRequestHeaders.UserAgent.ParseAdd("BlueDriveMobile/1.4.0 (Android 14)");
+        var me = await (await mobile.GetAsync("/api/v1/auth/me")).ReadJsonAsync();
+        var uploaded = await StorageTests.UploadAsync(mobile, me.GetProperty("personalWorkspaceId").GetGuid(), null, "adoption.txt", "x"u8.ToArray());
+        (await mobile.PutAsJsonAsync($"/api/v1/files/{uploaded.GetProperty("fileId").GetGuid()}/name", new { name = "adoption-2.txt" })).EnsureSuccessStatusCode();
+        var idle = FakeBlueId.Person.Member();
+        var idleMe = await (await factory.BearerClient(idle).GetAsync("/api/v1/auth/me")).ReadJsonAsync();
+
+        using var scope = factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<BlueDrive.Application.Abstractions.IAppDbContext>();
+        var today = DateTime.UtcNow.Date;
+        var rows = await BlueDrive.Api.BlueAdmin.BlueAdminReportsController.AdoptionAsync(db, today, today.AddDays(1), CancellationToken.None);
+        var mine = rows.Single(r => r.User == me.GetProperty("id").GetGuid());
+        mine.ContentCollaboration.Should().Be(1, "a rename is an edit of a file");
+        mine.Teamwork.Should().Be(0);
+        mine.Mobility.Should().Be(1);
+        rows.Should().NotContain(r => r.User == idleMe.GetProperty("id").GetGuid(), "only people with a value > 0 get a row");
     }
 }
