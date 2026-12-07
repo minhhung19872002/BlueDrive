@@ -43,8 +43,8 @@ public sealed record ChangeUserUnitCommand(Guid UserId, Guid? OrganizationId) : 
 
 public sealed record UnitChangeReportDto(string FromUnit, string ToUnit, IReadOnlyList<string> Lost, IReadOnlyList<string> Gained);
 
-public sealed class OffboardingHandlers(IAppDbContext db, ICurrentUser me, IPermissionService perms, IAuditLogger audit, TimeProvider clock, ISettingsService settings,
-    MoveItemsHandler mover, LinkModel links, PermissionProjection projection, ITableExporter exporter, IItemPermissionService engine)
+public sealed class OffboardingHandlers(IAppDbContext db, ICurrentUser me, IPermissionService perms, IAuditLogger audit, TimeProvider clock,
+    OffboardingSteps steps, PermissionProjection projection, ITableExporter exporter, IItemPermissionService engine)
     : IRequestHandler<GetOffboardingPreviewQuery, OffboardingPreviewDto>, IRequestHandler<OffboardUserCommand, OffboardingReportDto>,
       IRequestHandler<ListOffboardingsQuery, IReadOnlyList<OffboardingReportDto>>, IRequestHandler<ExportOffboardingQuery, ExportedFile>,
       IRequestHandler<ChangeUserUnitCommand, UnitChangeReportDto>
@@ -104,36 +104,14 @@ public sealed class OffboardingHandlers(IAppDbContext db, ICurrentUser me, IPerm
         var lines = new List<OffboardingLine>();
 
         // 1. The Drive goes into "Dữ liệu từ <tên>" in the recipient's Drive, every share kept (the move keeps own permissions).
-        var source = await db.Workspaces.FirstOrDefaultAsync(w => w.OwnerId == user.Id && w.Type == WorkspaceType.Personal, ct);
-        var target = await WorkspaceProvisioning.EnsurePersonalWorkspaceAsync(db, settings, recipient, ct);
-        await db.SaveChangesAsync(ct);
-        if (source is not null)
-        {
-            // Two queries: EF cannot translate Concat after projecting into a record constructor.
-            var top = (await db.Folders.Where(f => f.WorkspaceId == source.Id && f.ParentId == null && !f.IsDeleted).Select(f => f.Id).ToListAsync(ct)).Select(id => new ItemRef("folder", id))
-                .Concat((await db.Files.Where(f => f.WorkspaceId == source.Id && f.FolderId == null && !f.IsDeleted).Select(f => f.Id).ToListAsync(ct)).Select(id => new ItemRef("file", id))).ToList();
-            var files = await db.Files.CountAsync(f => f.WorkspaceId == source.Id && !f.IsDeleted, ct);
-            var folder = new Folder { WorkspaceId = target.Id, Name = await StorageNames.UniqueFolderNameAsync(db, target.Id, null, $"Dữ liệu từ {user.FullName}", null, ct) };
-            folder.Path = StorageNames.FolderPath(null, folder.Id);
-            db.Folders.Add(folder);
-            await db.SaveChangesAsync(ct);
-            if (top.Count > 0) await mover.MoveAsync(adminId, new MoveItemsCommand(top, target.Id, folder.Id), trusted: true, ct);
-            lines.Add(new("Drive của tôi", $"{files} tệp chuyển vào thư mục \"{folder.Name}\" trong Drive của {recipient.FullName}; quyền chia sẻ giữ nguyên."));
-        }
+        var move = await steps.MoveDriveAsync(adminId, user, recipient, ct);
+        if (move.SourceId is not null)
+            lines.Add(new("Drive của tôi", $"{move.Files} tệp chuyển vào thư mục \"{move.FolderName}\" trong Drive của {recipient.FullName}; quyền chia sẻ giữ nguyên."));
 
         // 2. The links the user made: kept or revoked.
-        var userLinks = await db.ShareLinks.Where(l => l.CreatedBy == user.Id && !l.IsRevoked && (l.ExpiresAt == null || l.ExpiresAt > now)).ToListAsync(ct);
-        if (cmd.RevokeLinks)
-        {
-            foreach (var l in userLinks)
-            {
-                l.IsRevoked = true;
-                await links.RevokeAsync(l, ct);
-            }
-            await db.SaveChangesAsync(ct);
-        }
-        lines.Add(new("Liên kết chia sẻ", userLinks.Count == 0 ? "Không có liên kết đang hiệu lực."
-            : cmd.RevokeLinks ? $"Đã thu hồi {userLinks.Count} liên kết." : $"Giữ {userLinks.Count} liên kết (vẫn hoạt động)."));
+        var activeLinks = cmd.RevokeLinks ? await steps.RevokeLinksAsync(user.Id, ct) : await steps.ActiveLinksAsync(user.Id, ct);
+        lines.Add(new("Liên kết chia sẻ", activeLinks == 0 ? "Không có liên kết đang hiệu lực."
+            : cmd.RevokeLinks ? $"Đã thu hồi {activeLinks} liên kết." : $"Giữ {activeLinks} liên kết (vẫn hoạt động)."));
 
         // 3. Out of every group and Space; Spaces they own alone go to the recipient.
         var spaces = await SpacesAsync(user.Id, ct);
@@ -165,7 +143,7 @@ public sealed class OffboardingHandlers(IAppDbContext db, ICurrentUser me, IPerm
             await db.SaveChangesAsync(ct);
             lines.Add(new("Tài khoản", "Đã vô hiệu hóa trong BlueDrive. Khoá tài khoản ở BlueID để chặn đăng nhập và đăng xuất khỏi mọi thiết bị."));
         }
-        await projection.ProjectAsync(memberSpaces.Concat(spaces.Select(s => s.Id)).Append(target.Id).Concat(source is null ? [] : [source.Id]).Distinct().ToList(),
+        await projection.ProjectAsync(memberSpaces.Concat(spaces.Select(s => s.Id)).Append(move.TargetId).Concat(move.SourceId is { } source ? [source] : []).Distinct().ToList(),
             [user.Id, recipient.Id], ct);
 
         var record = new OffboardingRecord

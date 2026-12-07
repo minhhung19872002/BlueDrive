@@ -1104,3 +1104,11 @@ Mã ở `src/BlueDrive.Api/BlueAdmin/`, phép thử `BlueAdminContractTests`.
   = có hành động được kiểm toán); `storagePerUser`/`storagePerSite` là số hiện tại. Tên miền (mục 7): BlueDrive không cần bản ghi DNS →
   `items: []` (site chỉ có địa chỉ `/sites/{alias}` dưới tên miền BlueDrive); BlueDrive không biết tên miền của tenant nên không trả
   `domain_not_found` trừ khi tên sai cú pháp.
+- Nghỉ việc (mục 6) và thao tác dài (mục 8): các bước là các bước của trang Nghỉ việc của BlueDrive, tách ra `OffboardingSteps` dùng chung
+  (trang cũ vẫn chạy tất cả một lần): `transferFiles` (cả ổ vào "Dữ liệu từ …" của người nhận), `grantDriveAccess` (người nhận được quyền
+  Quản lý nội dung trên ổ và mọi chỗ có quyền riêng bên dưới, `acl_entries.expires_at` sau N ngày — 1–365, mặc định 30 — hết hạn tự hết như truy
+  cập khẩn cấp), `transferSiteOwnership` (chủ sở hữu/Quản lý của site và Space), `revokeSharingLinks`. Người nhận mặc định là `users.manager_id`
+  (chưa có thì bắt chọn). `transferFiles` và `grantDriveAccess` xung đột (chuyển đi rồi thì ổ trống). Một lần chạy là một dòng `admin_operations`
+  (bản ghi idempotent theo `request_id`, duy nhất trong tenant, không xoá — giữ quá 7 ngày, gửi lại `requestId` bao lâu cũng nhận lại kết quả cũ):
+  có `transferFiles` → `202` + thao tác, Worker chạy (hàng đợi `reports`), không có → chạy ngay, `200`. Kết quả lưu khoá thông điệp + tham số,
+  dịch khi đọc. Không vô hiệu hoá tài khoản: khoá đăng nhập là việc của BlueID/BlueAdmin.

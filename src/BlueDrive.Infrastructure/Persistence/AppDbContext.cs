@@ -98,6 +98,7 @@ public partial class AppDbContext : DbContext, IAppDbContext, IDataProtectionKey
     public DbSet<IncidentEvent> IncidentEvents => Set<IncidentEvent>();
     public DbSet<SystemAnnouncement> SystemAnnouncements => Set<SystemAnnouncement>();
     public DbSet<ReportJob> ReportJobs => Set<ReportJob>();
+    public DbSet<AdminOperation> AdminOperations => Set<AdminOperation>();
     public DbSet<SystemLog> SystemLogs => Set<SystemLog>();
     public DbSet<ChangeJournalEntry> ChangeJournal => Set<ChangeJournalEntry>();
     public DbSet<SyncDevice> Devices => Set<SyncDevice>();
@@ -442,6 +443,15 @@ public partial class AppDbContext : DbContext, IAppDbContext, IDataProtectionKey
         });
         b.Entity<SystemAnnouncement>().HasIndex(x => new { x.IsActive, x.StartsAt });
         b.Entity<ReportJob>().HasIndex(x => new { x.RequestedBy, x.CreatedAt });
+        b.Entity<AdminOperation>(e =>
+        {
+            e.HasIndex(x => x.RequestId).IsUnique();
+            e.HasIndex(x => x.CreatedAt);
+            e.Property(x => x.RequestJson).HasColumnType("jsonb");
+            e.Property(x => x.ResultsJson).HasColumnType("jsonb");
+            e.Property(x => x.Kind).HasMaxLength(40);
+            e.Property(x => x.Status).HasMaxLength(20);
+        });
         b.Entity<SystemLog>(e => { e.HasIndex(x => x.Timestamp); e.Property(x => x.Properties).HasColumnType("jsonb"); });
         // Last: it reads every entity type and index configured above.
         ConfigureTenancy(b);

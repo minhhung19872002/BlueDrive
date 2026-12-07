@@ -288,6 +288,113 @@ public class BlueAdminContractTests(BlueIdApiFactory factory)
         Code(await Envelope(await admin.GetAsync("/blueadmin/v1/domains/Not_A_Domain/records"), HttpStatusCode.NotFound)).Should().Be("domain_not_found");
     }
 
+    [Fact]
+    public async Task Offboarding_moves_the_drive_in_a_long_operation_once_per_request()
+    {
+        var leaver = FakeBlueId.Person.Member();
+        var manager = FakeBlueId.Person.Member();
+        var leaverClient = factory.BearerClient(leaver);
+        (await leaverClient.GetAsync("/api/v1/auth/me")).EnsureSuccessStatusCode();
+        (await factory.BearerClient(manager).GetAsync("/api/v1/auth/me")).EnsureSuccessStatusCode();
+        Guid drive;
+        await using (var scope = factory.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            drive = await db.Workspaces.Where(w => w.OwnerId == leaver.Sub && w.Type == Domain.Enums.WorkspaceType.Personal).Select(w => w.Id).SingleAsync();
+            await db.Users.Where(u => u.Id == leaver.Sub).ExecuteUpdateAsync(u => u.SetProperty(x => x.ManagerId, manager.Sub));
+        }
+        await StorageTests.UploadAsync(leaverClient, drive, null, "bao-cao.txt", "nội dung"u8.ToArray());
+        var admin = Admin();
+        var url = $"/blueadmin/v1/users/{leaver.Sub}/offboarding";
+
+        // 6.1: the steps, the manager proposed as the recipient.
+        var declared = (await Envelope(await admin.GetAsync(url), HttpStatusCode.OK)).GetProperty("data").GetProperty("steps").EnumerateArray()
+            .ToDictionary(s => s.GetProperty("id").GetString()!);
+        declared.Keys.Should().Equal("transferFiles", "grantDriveAccess", "transferSiteOwnership", "revokeSharingLinks");
+        declared["transferFiles"].GetProperty("parameters")[0].GetProperty("value").GetProperty("id").GetString().Should().Be(manager.Sub.ToString());
+        declared["transferFiles"].GetProperty("conflicts").EnumerateArray().Select(c => c.GetString()).Should().Equal("grantDriveAccess");
+        declared["transferFiles"].GetProperty("title").GetString().Should().Be("Bàn giao tệp cho người khác");
+
+        // 6.2: refused requests change nothing.
+        Code(await Envelope(await admin.PostAsJsonAsync(url, new { steps = new[] { new { id = "deleteMailbox" } }, dryRun = true }), HttpStatusCode.NotFound))
+            .Should().Be("step_not_found");
+        Code(await Envelope(await admin.PostAsJsonAsync(url, new { steps = new[] { new { id = "transferFiles" }, new { id = "grantDriveAccess" } }, dryRun = true }),
+            HttpStatusCode.Conflict)).Should().Be("step_conflict");
+        Code(await Envelope(await admin.PostAsJsonAsync(url, new { steps = new[] { new { id = "transferFiles" } }, dryRun = false }), HttpStatusCode.BadRequest))
+            .Should().Be("validation_failed");
+        var badUser = await Envelope(await admin.PostAsJsonAsync(url, new { steps = new[] { new { id = "transferFiles", parameters = new { user = leaver.Sub.ToString() } } }, dryRun = true }),
+            HttpStatusCode.BadRequest);
+        badUser.GetProperty("errors")[1].GetProperty("field").GetString().Should().Be("steps[0].parameters.user");
+
+        // The dry run tells what would happen.
+        var dry = (await Envelope(await admin.PostAsJsonAsync(url, new { steps = new[] { new { id = "transferFiles" } }, dryRun = true }), HttpStatusCode.OK))
+            .GetProperty("data").GetProperty("results")[0];
+        dry.GetProperty("status").GetString().Should().Be("WOULD_SUCCEED");
+        dry.GetProperty("message").GetString().Should().StartWith("1 tệp sẽ chuyển cho");
+
+        // The run: 202 and an operation; the Worker moves the drive (run here in place of Hangfire).
+        var requestId = Guid.NewGuid();
+        var body = new { steps = new object[] { new { id = "transferFiles" }, new { id = "revokeSharingLinks" } }, dryRun = false, requestId };
+        var accepted = (await Envelope(await admin.PostAsJsonAsync(url, body), HttpStatusCode.Accepted)).GetProperty("data");
+        var operation = accepted.GetProperty("operation");
+        var opId = operation.GetProperty("id").GetString()!;
+        operation.GetProperty("status").GetString().Should().Be("RUNNING");
+        accepted.GetProperty("results").EnumerateArray().Select(r => r.GetProperty("status").GetString()).Should().AllBe("RUNNING");
+        await using (var scope = factory.Services.CreateAsyncScope())
+            await scope.ServiceProvider.GetRequiredService<MediatR.ISender>().Send(new Application.Features.Users.RunAdminOperationCommand(Guid.ParseExact(opId[3..], "N")));
+
+        var done = (await Envelope(await admin.GetAsync($"/blueadmin/v1/operations/{opId}"), HttpStatusCode.OK)).GetProperty("data");
+        done.GetProperty("status").GetString().Should().Be("SUCCEEDED");
+        done.GetProperty("progress").GetInt32().Should().Be(100);
+        var results = done.GetProperty("results").EnumerateArray().ToDictionary(r => r.GetProperty("id").GetString()!);
+        results["transferFiles"].GetProperty("status").GetString().Should().Be("SUCCEEDED");
+        results["revokeSharingLinks"].GetProperty("status").GetString().Should().Be("SKIPPED");
+        await using (var scope = factory.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            var file = await db.Files.AsNoTracking().SingleAsync(f => f.Name == "bao-cao.txt" && f.Workspace!.OwnerId == manager.Sub);
+            file.FolderId.Should().NotBeNull("it lands in \"Dữ liệu từ …\"");
+            (await db.Files.CountAsync(f => f.WorkspaceId == drive && !f.IsDeleted)).Should().Be(0);
+        }
+
+        // The same request again: the same operation, nothing runs again.
+        var again = (await Envelope(await admin.PostAsJsonAsync(url, body), HttpStatusCode.Accepted)).GetProperty("data").GetProperty("operation");
+        again.GetProperty("id").GetString().Should().Be(opId);
+        again.GetProperty("status").GetString().Should().Be("SUCCEEDED");
+        await using (var scope = factory.Services.CreateAsyncScope())
+            (await scope.ServiceProvider.GetRequiredService<AppDbContext>().AdminOperations.CountAsync(o => o.RequestId == requestId)).Should().Be(1);
+
+        Code(await Envelope(await admin.GetAsync($"/blueadmin/v1/operations/op_{Guid.NewGuid():N}"), HttpStatusCode.NotFound)).Should().Be("operation_not_found");
+        Code(await Envelope(await Admin(roles: ["Site.Admin"]).GetAsync($"/blueadmin/v1/operations/{opId}"), HttpStatusCode.Forbidden)).Should().Be("forbidden");
+    }
+
+    [Fact]
+    public async Task Offboarding_lets_the_manager_into_the_drive_for_some_days()
+    {
+        var leaver = FakeBlueId.Person.Member();
+        var manager = FakeBlueId.Person.Member();
+        (await factory.BearerClient(leaver).GetAsync("/api/v1/auth/me")).EnsureSuccessStatusCode();
+        (await factory.BearerClient(manager).GetAsync("/api/v1/auth/me")).EnsureSuccessStatusCode();
+        var admin = Admin(language: "en");
+        var answer = (await Envelope(await admin.PostAsJsonAsync($"/blueadmin/v1/users/{leaver.Sub}/offboarding", new
+        {
+            steps = new[] { new { id = "grantDriveAccess", parameters = new Dictionary<string, object> { ["user"] = new { id = manager.Sub.ToString() }, ["days"] = 14 } } },
+            dryRun = false, requestId = Guid.NewGuid(),
+        }), HttpStatusCode.OK)).GetProperty("data");
+        answer.GetProperty("operation").ValueKind.Should().Be(JsonValueKind.Null);
+        var result = answer.GetProperty("results")[0];
+        result.GetProperty("status").GetString().Should().Be("SUCCEEDED");
+        result.GetProperty("message").GetString().Should().EndWith("manages the drive for 14 days.");
+
+        await using var scope = factory.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var drive = await db.Workspaces.Where(w => w.OwnerId == leaver.Sub && w.Type == Domain.Enums.WorkspaceType.Personal).Select(w => w.Id).SingleAsync();
+        var entry = await db.AclEntries.AsNoTracking().SingleAsync(e => e.ScopeId == drive && e.PrincipalId == manager.Sub);
+        entry.ExpiresAt.Should().BeCloseTo(DateTime.UtcNow.AddDays(14), TimeSpan.FromMinutes(5));
+        // The access is real: the manager lists the drive.
+        (await factory.BearerClient(manager).GetAsync($"/api/v1/workspaces/{drive}/libraries")).StatusCode.Should().Be(HttpStatusCode.OK);
+    }
+
     private static Task<HttpResponseMessage> Patch(HttpClient c, string url, string? ifMatch, object body)
     {
         var req = new HttpRequestMessage(HttpMethod.Patch, url) { Content = JsonContent.Create(body) };

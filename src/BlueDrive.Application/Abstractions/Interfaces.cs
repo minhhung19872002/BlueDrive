@@ -112,6 +112,7 @@ public interface IAppDbContext
     DbSet<IncidentEvent> IncidentEvents { get; }
     DbSet<SystemAnnouncement> SystemAnnouncements { get; }
     DbSet<ReportJob> ReportJobs { get; }
+    DbSet<AdminOperation> AdminOperations { get; }
     DbSet<SystemLog> SystemLogs { get; }
     DbSet<ChangeJournalEntry> ChangeJournal { get; }
     DbSet<SyncDevice> Devices { get; }

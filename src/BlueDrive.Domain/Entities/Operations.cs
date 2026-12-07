@@ -107,6 +107,32 @@ public class ChangeLog : Entity
     public DateTime AppliedAt { get; set; }
 }
 
+/// <summary>
+/// A request of the BlueAdmin administration contract (section 6 offboarding, section 8 long operations): what was asked, each step's
+/// result, progress. Also the idempotency record of the request (<see cref="RequestId"/> answered again for 24 hours).
+/// </summary>
+public class AdminOperation : Entity
+{
+    /// <summary>"offboarding".</summary>
+    public string Kind { get; set; } = "";
+    /// <summary>The UUID BlueAdmin sent with the request.</summary>
+    public Guid RequestId { get; set; }
+    /// <summary>The person the operation is about (the leaver).</summary>
+    public Guid SubjectId { get; set; }
+    public Guid RequestedBy { get; set; }
+    /// <summary>The steps and their parameters (JSON).</summary>
+    public string RequestJson { get; set; } = "[]";
+    /// <summary>Each step's <c>{ id, status, messageKey, args }</c> (JSON).</summary>
+    public string ResultsJson { get; set; } = "[]";
+    /// <summary>RUNNING, SUCCEEDED, FAILED, PARTIAL.</summary>
+    public string Status { get; set; } = "RUNNING";
+    public int Progress { get; set; }
+    /// <summary>Answered with 202 and this operation (a long step), or 200 with the results.</summary>
+    public bool Background { get; set; }
+    public DateTime CreatedAt { get; set; }
+    public DateTime UpdatedAt { get; set; }
+}
+
 /// <summary>Background report/export job (#5 non-functional: large exports run async).</summary>
 public class ReportJob : Entity
 {

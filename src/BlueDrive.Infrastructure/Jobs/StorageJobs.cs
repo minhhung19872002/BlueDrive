@@ -182,6 +182,20 @@ public sealed class HangfireReportQueue(IBackgroundJobClient client) : Applicati
         => client.Create<ReportJobRunner>(j => j.RunAsync(reportJobId, CancellationToken.None), new Hangfire.States.EnqueuedState(HangfireSetup.QueueReports));
 }
 
+public sealed class HangfireAdminOperationQueue(IBackgroundJobClient client) : Application.Features.Users.IAdminOperationQueue
+{
+    public void Enqueue(Guid operationId)
+        => client.Create<AdminOperationRunner>(j => j.RunAsync(operationId, CancellationToken.None), new Hangfire.States.EnqueuedState(HangfireSetup.QueueReports));
+}
+
+/// <summary>BlueAdmin: a long offboarding step (moving a whole drive) runs here; BlueAdmin polls the operation.</summary>
+public sealed class AdminOperationRunner(ISender mediator)
+{
+    [AutomaticRetry(Attempts = 2)]
+    [Queue(HangfireSetup.QueueReports)]
+    public Task RunAsync(Guid id, CancellationToken ct) => mediator.Send(new Application.Features.Users.RunAdminOperationCommand(id), ct);
+}
+
 public sealed class ReportJobRunner(ISender mediator)
 {
     [AutomaticRetry(Attempts = 1)]

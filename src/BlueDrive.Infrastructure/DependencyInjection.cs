@@ -113,6 +113,7 @@ public static class DependencyInjection
         services.AddScoped<Application.Features.Monitoring.IAuditChainVerifier, AuditChainVerifier>();
         services.AddSingleton<Application.Features.Monitoring.IDiskInfo, DiskInfo>();
         services.AddScoped<Application.Features.Monitoring.IReportQueue, Jobs.HangfireReportQueue>();
+        services.AddScoped<Application.Features.Users.IAdminOperationQueue, Jobs.HangfireAdminOperationQueue>();
         services.AddScoped<Jobs.ReportJobRunner>();
         services.Configure<Operations.BackupOptions>(config.GetSection("Backup"));
         services.AddScoped<Application.Features.Operations.IBackupRunner, Operations.BackupRunner>();
