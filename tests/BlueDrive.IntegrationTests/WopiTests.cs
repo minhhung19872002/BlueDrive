@@ -6,6 +6,7 @@ using BlueDrive.IntegrationTests.Infrastructure;
 using FluentAssertions;
 using Microsoft.IdentityModel.JsonWebTokens;
 using Microsoft.IdentityModel.Tokens;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace BlueDrive.IntegrationTests;
 
@@ -233,5 +234,79 @@ public class WopiTests(ApiFactory factory)
         (await Wopi(HttpMethod.Post, $"{file}/contents", token, r => r.Headers.Add("X-WOPI-Override", "PUT"), new ByteArrayContent(Docx("lan hai"))))
             .StatusCode.Should().Be(HttpStatusCode.Conflict);
         (await (await owner.PostAsync($"/api/v1/files/{file}/office", null)).ReadJsonAsync()).GetProperty("action").GetString().Should().Be("edit");
+    }
+
+    [Fact]
+    public async Task BlueOffice_saves_a_document_larger_than_the_servers_default_body_limit()
+    {
+        var (owner, _, _) = await factory.CreateUserClientAsync("bien_tap");
+        var ws = await StorageTests.PersonalWorkspaceAsync(owner);
+        var file = (await StorageTests.UploadAsync(owner, ws, null, "lon.docx", Docx("nho"))).GetProperty("fileId").GetGuid();
+
+        // On Kestrel itself: the in-memory test server does not enforce Kestrel's 30 MB body limit. That host signs with its own key, so
+        // the whole flow goes through it; the proof is over the configured files URL, so calls keep their path and only change port.
+        await using var kestrel = factory.WithWebHostBuilder(_ => { });
+        kestrel.UseKestrel(0);
+        kestrel.StartServer();
+        using var real = kestrel.CreateClient();
+        real.Timeout = TimeSpan.FromMinutes(2);
+        real.DefaultRequestHeaders.Authorization = owner.DefaultRequestHeaders.Authorization;
+        var token = (await (await real.PostAsync($"/api/v1/files/{file}/office", null)).ReadJsonAsync()).GetProperty("accessToken").GetString()!;
+        HttpRequestMessage Call(HttpMethod method, string path, string? overrideOp)
+        {
+            var r = Office.Request(method, path, token);
+            r.RequestUri = new UriBuilder(r.RequestUri!) { Host = real.BaseAddress!.Host, Port = real.BaseAddress.Port }.Uri;
+            if (overrideOp is not null) r.Headers.Add("X-WOPI-Override", overrideOp);
+            r.Headers.Add("X-WOPI-Lock", "L");
+            return r;
+        }
+        (await real.SendAsync(Call(HttpMethod.Post, file.ToString(), "LOCK"))).StatusCode.Should().Be(HttpStatusCode.OK);
+
+        // Over 30 MB: a document with a large embedded picture.
+        byte[] big;
+        using (var ms = new MemoryStream())
+        {
+            using (var zip = new ZipArchive(ms, ZipArchiveMode.Create, leaveOpen: true))
+            {
+                using (var w = new StreamWriter(zip.CreateEntry("[Content_Types].xml").Open()))
+                    w.Write("<?xml version=\"1.0\"?><Types xmlns=\"http://schemas.openxmlformats.org/package/2006/content-types\"/>");
+                var noise = new byte[31 * 1024 * 1024];
+                new Random(7).NextBytes(noise);
+                using var pic = zip.CreateEntry("word/media/image1.bin", CompressionLevel.NoCompression).Open();
+                pic.Write(noise);
+            }
+            big = ms.ToArray();
+        }
+        var put = Call(HttpMethod.Post, $"{file}/contents", "PUT");
+        put.Content = new ByteArrayContent(big);
+        var saved = await real.SendAsync(put);
+        saved.StatusCode.Should().Be(HttpStatusCode.OK, await saved.Content.ReadAsStringAsync());
+        (await (await real.SendAsync(Call(HttpMethod.Get, file.ToString(), null))).ReadJsonAsync()).GetProperty("Size").GetInt64().Should().Be(big.Length);
+    }
+
+    [Fact]
+    public async Task Opening_a_file_while_BlueOffice_does_not_answer_says_so()
+    {
+        var (owner, _, _) = await factory.CreateUserClientAsync("bien_tap");
+        var ws = await StorageTests.PersonalWorkspaceAsync(owner);
+        var file = (await StorageTests.UploadAsync(owner, ws, null, "khi-sap.docx", Docx("x"))).GetProperty("fileId").GetGuid();
+
+        // A host of its own (same database), whose discovery cache is empty and whose BlueOffice never answers.
+        await using var down = factory.WithWebHostBuilder(b => b.ConfigureServices(s =>
+            s.AddHttpClient(BlueDrive.Api.Wopi.WopiDiscovery.ClientName).ConfigurePrimaryHttpMessageHandler(() => new Unreachable())));
+        using var client = down.CreateClient();
+        client.DefaultRequestHeaders.Authorization = owner.DefaultRequestHeaders.Authorization;
+
+        var res = await client.PostAsync($"/api/v1/files/{file}/office", null);
+        res.StatusCode.Should().Be(HttpStatusCode.ServiceUnavailable);
+        JsonDocument.Parse(await res.Content.ReadAsStringAsync()).RootElement.GetProperty("code").GetString().Should().Be("office_unavailable");
+        var types = await (await client.GetAsync("/api/v1/wopi/extensions")).ReadJsonAsync();
+        types.GetProperty("open").GetArrayLength().Should().Be(0, "the button hides while BlueOffice does not answer");
+    }
+
+    private sealed class Unreachable : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct) =>
+            throw new HttpRequestException("Connection refused");
     }
 }
