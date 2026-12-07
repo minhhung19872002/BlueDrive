@@ -19,6 +19,11 @@ export function nodeHref(site: Pick<Site, 'alias'>, n: NavigationNode): string |
   }
 }
 
+/** The site's title in the viewer's language when the site has a translation of it (S-208). */
+export function siteTitle(site: { title: string; languages: { titles?: Record<string, string> } }, lang: string): string {
+  return site.languages.titles?.[lang.split('-')[0]] || site.title
+}
+
 /** A link's title in the viewer's language when the site has a translation of it. */
 export function nodeTitle(n: NavigationNode, lang: string): string {
   return n.titleTranslations?.[lang] || n.title

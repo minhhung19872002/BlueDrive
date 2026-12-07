@@ -127,6 +127,8 @@ public sealed class SiteLanguages
     public static readonly string[] Supported = ["en", "vi", "fr", "de", "es", "it", "pt", "ja", "ko", "zh", "th", "id", "ms", "ar", "he", "ru"];
     public string Default { get; set; } = "en";
     public List<string> Translations { get; set; } = [];
+    /// <summary>The site's title in its translation languages (S-208, like SharePoint's multilingual site title); the site's own title otherwise.</summary>
+    public Dictionary<string, string> Titles { get; set; } = [];
 
     public void Validate()
     {
@@ -134,6 +136,16 @@ public sealed class SiteLanguages
         var bad = Translations.FirstOrDefault(l => !Supported.Contains(l));
         if (bad is not null) throw new AppException($"Ngôn ngữ \"{bad}\" chưa được hỗ trợ.");
         Translations = Translations.Where(l => l != Default).Distinct().ToList();
+        var titles = new Dictionary<string, string>();
+        foreach (var (language, raw) in Titles ?? [])
+        {
+            var title = new string((raw ?? "").Where(c => !char.IsControl(c)).ToArray()).Trim();
+            if (title.Length == 0) continue;
+            if (!Translations.Contains(language)) throw new AppException($"Tên site bằng \"{language}\" cần ngôn ngữ đó trong các ngôn ngữ dịch của site.");
+            if (title.Length > 255) throw new AppException("Tên site tối đa 255 ký tự.");
+            titles[language] = title;
+        }
+        Titles = titles;
     }
 
     public static bool IsRightToLeft(string language) => language is "ar" or "he";

@@ -7,7 +7,7 @@ import { Link } from 'react-router-dom'
 import { followSite, siteKeys, type Site } from '@/api/sites'
 import { useApiMutation } from '@/hooks/useApiMutation'
 import SiteNavMenu from './SiteNavMenu'
-import { nodeHref, nodeTitle } from './siteLinks'
+import { nodeHref, nodeTitle, siteTitle } from './siteLinks'
 import SiteThemeScope from './SiteThemeScope'
 
 const RTL = ['ar', 'he']
@@ -52,7 +52,7 @@ export default function SiteChrome({ site, children, selected }: Props) {
     <img src={site.logoUrl} alt="" className="bs-logo-img" />
   ) : (
     <Avatar shape="square" size={header.layout === 'minimal' ? 32 : 48} className="bs-logo-fallback">
-      {initials(site.title)}
+      {initials(siteTitle(site, i18n.language))}
     </Avatar>
   )
   const rtl = RTL.includes(site.languages.default)
@@ -73,12 +73,12 @@ export default function SiteChrome({ site, children, selected }: Props) {
           <Link to={`/sites/${site.alias}`} className="bs-logo" {...(header.hideTitle ? {} : { tabIndex: -1, 'aria-hidden': true })}>
             {/* The initials are decoration: the link is named by the site's title (WCAG 2.5.3 label in name). */}
             <span aria-hidden="true">{logo}</span>
-            <span className="bs-sr-only">{site.title}</span>
+            <span className="bs-sr-only">{siteTitle(site, i18n.language)}</span>
           </Link>
           {!header.hideTitle && (
             <div className="bs-title-block">
               <Link to={`/sites/${site.alias}`} className="bs-title">
-                {site.title}
+                {siteTitle(site, i18n.language)}
               </Link>
               {header.layout === 'extended' && site.description && <div className="bs-subtitle">{site.description}</div>}
             </div>
@@ -136,7 +136,7 @@ export default function SiteChrome({ site, children, selected }: Props) {
           <div className="bs-footer-brand">
             {site.footerLogoUrl && <img src={site.footerLogoUrl} alt="" className="bs-footer-logo" />}
             <Typography.Text strong style={{ color: 'inherit' }}>
-              {site.footer.displayName || site.title}
+              {site.footer.displayName || siteTitle(site, i18n.language)}
             </Typography.Text>
           </div>
           <div className="bs-footer-links">

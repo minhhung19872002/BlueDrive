@@ -308,3 +308,35 @@ test('BlueSite: events, sites and news parts roll up the site hub', async ({ pag
   await expect(page.getByRole('region', { name: `Tin lọc ${marker}` }).getByRole('heading', { name: `Tin thành viên ${marker}` })).toBeVisible()
   await controlsHaveNames(page)
 })
+
+test('BlueSite: the site title in a translation language (S-208)', async ({ page }) => {
+  test.setTimeout(90_000)
+  const { request, headers } = await api(page)
+  expect((await request.put('/api/v1/settings', { headers, data: { 'bluesite.enabled': true } })).ok()).toBeTruthy()
+  const marker = `e2e${Date.now().toString(36)}`
+  const alias = `e2e-title-${marker}`
+  const created = await request.post('/api/v1/sites', {
+    headers, data: { type: 'team', title: `Title ${marker}`, alias, privacy: 'private', language: 'en', timeZone: 'Asia/Ho_Chi_Minh' },
+  })
+  expect(created.ok(), await created.text()).toBeTruthy()
+  const site = (await (await request.get(`/api/v1/sites/by-alias/${alias}`, { headers })).json()).site as { id: string; regional: unknown }
+  const set = await request.put(`/api/v1/sites/${site.id}/regional`, {
+    headers, data: { regional: site.regional, languages: { default: 'en', translations: ['vi'], titles: { vi: `Tên ${marker}` } } },
+  })
+  expect(set.ok(), await set.text()).toBeTruthy()
+
+  // The interface is in Vietnamese (playwright.config locale vi-VN): the header shows the Vietnamese title.
+  const vi = (await page.evaluate(() => document.documentElement.lang)).startsWith('vi')
+  await page.goto(`/sites/${alias}`)
+  const own = vi ? `Tên ${marker}` : `Title ${marker}`
+  await expect(page.locator('.bs-title')).toHaveText(own, { timeout: 20_000 })
+
+  // The owner changes it on the regional settings tab.
+  await page.goto(`/sites/${alias}/settings?tab=regional`)
+  const field = page.getByLabel(vi ? /tên site bằng/i : /site title in/i)
+  await expect(field).toHaveValue(`Tên ${marker}`)
+  await field.fill(`Tên mới ${marker}`)
+  await page.getByRole('button', { name: /^(lưu|save)$/i }).click()
+  await expect.poll(async () => ((await (await request.get(`/api/v1/sites/by-alias/${alias}`, { headers })).json()).site.languages.titles?.vi as string | undefined))
+    .toBe(`Tên mới ${marker}`)
+})

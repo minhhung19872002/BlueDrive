@@ -228,14 +228,20 @@ const DAYS = [0, 1, 2, 3, 4, 5, 6]
 /** Regional settings and languages (S-115, 6.2.8). */
 export function SiteRegionalTab({ site }: { site: Site }) {
   const { t } = useTranslation()
-  const [form] = Form.useForm<SiteRegional & { defaultLanguage: string; translations: string[] }>()
+  const [form] = Form.useForm<SiteRegional & { defaultLanguage: string; translations: string[]; titles?: Record<string, string> }>()
+  const chosen = (Form.useWatch('translations', form) as string[] | undefined) ?? site.languages.translations
+  const defaultLanguage = (Form.useWatch('defaultLanguage', form) as string | undefined) ?? site.languages.default
   const intl = Intl as unknown as { supportedValuesOf?: (k: string) => string[] }
   const zones = intl.supportedValuesOf?.('timeZone') ?? [site.regional.timeZone]
   const save = useApiMutation(
-    (v: SiteRegional & { defaultLanguage: string; translations: string[] }) =>
+    (v: SiteRegional & { defaultLanguage: string; translations: string[]; titles?: Record<string, string> }) =>
       updateSiteRegional(site.id, {
         regional: { timeZone: v.timeZone, locale: v.locale, firstDayOfWeek: v.firstDayOfWeek, workDays: v.workDays, workStart: v.workStart, workEnd: v.workEnd, time24: v.time24 },
-        languages: { default: v.defaultLanguage, translations: v.translations ?? [] },
+        languages: {
+          default: v.defaultLanguage, translations: v.translations ?? [],
+          // Titles only for the languages still chosen (the server refuses the others).
+          titles: Object.fromEntries(Object.entries(v.titles ?? {}).filter(([l, title]) => (v.translations ?? []).includes(l) && l !== v.defaultLanguage && !!title?.trim())),
+        },
       }),
     { successMessage: t('sites.settings.saved'), invalidate: [siteKeys.all] },
   )
@@ -245,7 +251,7 @@ export function SiteRegionalTab({ site }: { site: Site }) {
       layout="vertical"
       style={{ maxWidth: 640 }}
       disabled={!site.rights.manage}
-      initialValues={{ ...site.regional, defaultLanguage: site.languages.default, translations: site.languages.translations }}
+      initialValues={{ ...site.regional, defaultLanguage: site.languages.default, translations: site.languages.translations, titles: site.languages.titles ?? {} }}
       onFinish={save.mutate}
     >
       <Row gutter={16}>
@@ -287,6 +293,11 @@ export function SiteRegionalTab({ site }: { site: Site }) {
       <Form.Item name="translations" label={t('sites.regional.translations')} extra={t('sites.regional.translationsHint')}>
         <Select mode="multiple" options={LANGS.map((l) => ({ value: l, label: t(`sites.languages.${l}`) }))} />
       </Form.Item>
+      {chosen.filter((l) => l !== defaultLanguage).map((l) => (
+        <Form.Item key={l} name={['titles', l]} label={t('sites.regional.titleIn', { language: t(`sites.languages.${l}`) })} rules={[{ max: 255 }]}>
+          <Input placeholder={site.title} maxLength={255} />
+        </Form.Item>
+      ))}
       <Button type="primary" htmlType="submit" loading={save.isPending}>
         {t('common.save')}
       </Button>

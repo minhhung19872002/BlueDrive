@@ -203,6 +203,7 @@
       "defaultLanguage": "Ngôn ngữ mặc định",
       "translations": "Ngôn ngữ dịch trang",
       "translationsHint": "Trang, điều hướng và tên site dịch được sang các ngôn ngữ này.",
+      "titleIn": "Tên site bằng {{language}}",
       "days": {
         "0": "Chủ nhật",
         "1": "Thứ hai",

@@ -111,6 +111,15 @@ public class TaxonomyTests(ApiFactory factory)
         var siteId = site.GetProperty("id").GetGuid();
         var regional = site.GetProperty("regional");
         (await owner.PutAsJsonAsync($"/api/v1/sites/{siteId}/regional", new { regional, languages = new { @default = "en", translations = new[] { "vi" } } })).IsSuccessStatusCode.Should().BeTrue();
+        // The site's title in a translation language (S-208): only for a language the site is translated into, at most 255 characters.
+        (await owner.PutAsJsonAsync($"/api/v1/sites/{siteId}/regional", new { regional, languages = new { @default = "en", translations = new[] { "vi" }, titles = new { fr = "Multilingue" } } }))
+            .StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await owner.PutAsJsonAsync($"/api/v1/sites/{siteId}/regional", new { regional, languages = new { @default = "en", translations = new[] { "vi" }, titles = new { vi = new string('a', 256) } } }))
+            .StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await owner.PutAsJsonAsync($"/api/v1/sites/{siteId}/regional", new { regional, languages = new { @default = "en", translations = new[] { "vi" }, titles = new { vi = "  Đa ngôn ngữ (VI) " } } }))
+            .IsSuccessStatusCode.Should().BeTrue();
+        var titled = await (await reader.GetAsync($"/api/v1/sites/by-alias/{site.GetProperty("alias").GetString()}")).ReadJsonAsync();
+        titled.GetProperty("site").GetProperty("languages").GetProperty("titles").GetProperty("vi").GetString().Should().Be("Đa ngôn ngữ (VI)");
         var source = await NewsTests.PublishNewsAsync(owner, siteId, "Annual report");
         (await owner.PostAsJsonAsync($"/api/v1/pages/{source}/translations", new { language = "fr" })).StatusCode.Should().Be(HttpStatusCode.BadRequest, "French is not enabled");
         var vi = await IdAsync(await owner.PostAsJsonAsync($"/api/v1/pages/{source}/translations", new { language = "vi", translatorId = ownerId }));

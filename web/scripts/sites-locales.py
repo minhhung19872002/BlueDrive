@@ -83,6 +83,7 @@ L = {
       "workDays": ("Work week", "Ngày làm việc"), "workStart": ("Work day starts", "Giờ bắt đầu"), "workEnd": ("Work day ends", "Giờ kết thúc"),
       "defaultLanguage": ("Default language", "Ngôn ngữ mặc định"), "translations": ("Languages pages can be translated into", "Ngôn ngữ dịch trang"),
       "translationsHint": ("Pages, navigation and the site title can then be translated.", "Trang, điều hướng và tên site dịch được sang các ngôn ngữ này."),
+      "titleIn": ("Site title in {{language}}", "Tên site bằng {{language}}"),
       "days": {"0": ("Sunday", "Chủ nhật"), "1": ("Monday", "Thứ hai"), "2": ("Tuesday", "Thứ ba"), "3": ("Wednesday", "Thứ tư"), "4": ("Thursday", "Thứ năm"),
                "5": ("Friday", "Thứ sáu"), "6": ("Saturday", "Thứ bảy")},
     },

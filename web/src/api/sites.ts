@@ -71,6 +71,8 @@ export interface SiteRegional {
 export interface SiteLanguages {
   default: string
   translations: string[]
+  /** The site's title in its translation languages (language → title). */
+  titles?: Record<string, string>
 }
 
 export interface NavigationNode {

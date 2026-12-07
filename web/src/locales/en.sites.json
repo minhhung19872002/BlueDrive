@@ -203,6 +203,7 @@
       "defaultLanguage": "Default language",
       "translations": "Languages pages can be translated into",
       "translationsHint": "Pages, navigation and the site title can then be translated.",
+      "titleIn": "Site title in {{language}}",
       "days": {
         "0": "Sunday",
         "1": "Monday",
