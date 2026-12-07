@@ -96,6 +96,8 @@
 .bs-news-top { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 16px; }
 .bs-news-side { display: flex; flex-direction: column; gap: 12px; }
 .bs-news-tiles, .bs-news-side-by-side { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; }
+.bs-news-filmstrip { display: flex; gap: 12px; overflow-x: auto; scroll-snap-type: x mandatory; padding-bottom: 6px; }
+.bs-news-filmstrip > .bs-news-card { flex: 0 0 240px; scroll-snap-align: start; }
 .bs-news-card { min-width: 0; }
 .bs-quicklinks { display: flex; flex-wrap: wrap; gap: 12px; }
 .bs-quicklinks-list { flex-direction: column; }

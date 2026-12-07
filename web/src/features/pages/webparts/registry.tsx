@@ -196,7 +196,7 @@ export const webParts: Record<string, WebPartDefinition> = {
       { key: 'title', label: 'pages.pane.title', kind: 'text', max: 255 },
       { key: 'source', label: 'pages.pane.newsSource', kind: 'select', options: ['site', 'sites', 'hub', 'all', 'forMe'] },
       { key: 'siteIds', label: 'pages.pane.sites', kind: 'sites' },
-      { key: 'layout', label: 'pages.pane.layout', kind: 'select', options: ['topStory', 'list', 'sideBySide', 'carousel', 'tiles'] },
+      { key: 'layout', label: 'pages.pane.layout', kind: 'select', options: ['topStory', 'list', 'sideBySide', 'carousel', 'tiles', 'filmstrip'] },
       { key: 'count', label: 'pages.pane.itemCount', kind: 'number', min: 1, max: 30 },
       { key: 'authorId', label: 'pages.pane.author', kind: 'person' },
       { key: 'showAddNews', label: 'pages.pane.showAddNews', kind: 'switch' },

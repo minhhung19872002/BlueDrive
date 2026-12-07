@@ -23,8 +23,13 @@ function Thumb({ fileId, height = 140 }: { fileId?: string | null; height?: numb
   return url ? <img src={url} alt="" className="bs-news-thumb" style={{ height }} /> : <div className="bs-news-thumb bs-news-thumb-empty" style={{ height }} aria-hidden />
 }
 
-function NewsLink({ n, children }: { n: NewsItem; children: React.ReactNode }) {
-  return n.isLink && n.linkUrl ? <a href={n.linkUrl} target="_blank" rel="noopener noreferrer">{children}</a> : <Link to={`/sites/${n.siteAlias}/pages/${n.pageId}`}>{children}</Link>
+/** A link to the news item. `duplicate`: a second link to the same place (the thumbnail next to the title) — kept for the mouse, left out of
+ *  the tab order and the accessibility tree so keyboard and screen reader users meet one named link per item (WCAG 2.4.4). */
+function NewsLink({ n, children, duplicate }: { n: NewsItem; children: React.ReactNode; duplicate?: boolean }) {
+  const hidden = duplicate ? { tabIndex: -1, 'aria-hidden': true } : {}
+  return n.isLink && n.linkUrl
+    ? <a href={n.linkUrl} target="_blank" rel="noopener noreferrer" {...hidden}>{children}</a>
+    : <Link to={`/sites/${n.siteAlias}/pages/${n.pageId}`} {...hidden}>{children}</Link>
 }
 
 function NewsMeta({ n }: { n: NewsItem }) {
@@ -64,7 +69,7 @@ export function NewsView({ props }: { props: Props }) {
   if (!q.isLoading && items.length === 0) return <div>{header}<Empty description={t('news.empty')} /></div>
   const card = (n: NewsItem, big = false) => (
     <article key={n.pageId} className={`bs-news-card ${big ? 'bs-news-big' : ''}`}>
-      <NewsLink n={n}><Thumb fileId={n.thumbnailFileId} height={big ? 260 : 140} /></NewsLink>
+      <NewsLink n={n} duplicate><Thumb fileId={n.thumbnailFileId} height={big ? 260 : 140} /></NewsLink>
       {n.topicHeader && <span className="bs-topic">{n.topicHeader}</span>}
       <NewsLink n={n}><Typography.Title level={big ? 3 : 5} style={{ margin: '6px 0' }}>{n.title}{n.isLink && <LinkOutlined style={{ marginInlineStart: 6, fontSize: 14 }} />}</Typography.Title></NewsLink>
       {n.description && <Typography.Paragraph type="secondary" ellipsis={{ rows: big ? 3 : 2 }} style={{ marginBottom: 4 }}>{n.description}</Typography.Paragraph>}
@@ -89,6 +94,10 @@ export function NewsView({ props }: { props: Props }) {
       )}
       {(layout === 'sideBySide' || layout === 'tiles') && <div className={layout === 'tiles' ? 'bs-news-tiles' : 'bs-news-side-by-side'}>{items.map((n) => card(n))}</div>}
       {layout === 'carousel' && items.length > 0 && <Carousel autoplay arrows dots>{items.map((n) => <div key={n.pageId}>{card(n, true)}</div>)}</Carousel>}
+      {/* Filmstrip: one row scrolled sideways; focusable so the keyboard scrolls it too (WCAG 2.1.1). */}
+      {layout === 'filmstrip' && (
+        <div className="bs-news-filmstrip" role="region" aria-label={str(props.title) || t('pages.webParts.news')} tabIndex={0}>{items.map((n) => card(n))}</div>
+      )}
     </div>
   )
 }

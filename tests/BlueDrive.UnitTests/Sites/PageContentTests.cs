@@ -135,6 +135,7 @@ public class PageContentTests
         FluentActions.Invoking(() => PageContent.Validate(Events(new JsonObject { ["source"] = "list" }), S, Ctx)).Should().Throw<AppException>();
         FluentActions.Invoking(() => PageContent.Validate(Events(new JsonObject { ["source"] = "site" }), S, Ctx)).Should().Throw<AppException>();
         PageContent.Validate(Page(PageContent.WebPart("news", new JsonObject { ["source"] = "hub", ["layout"] = "list", ["count"] = 4 })), S, Ctx);
+        PageContent.Validate(Page(PageContent.WebPart("news", new JsonObject { ["source"] = "site", ["layout"] = "filmstrip", ["count"] = 8 })), S, Ctx);
         PageContent.Validate(Page(PageContent.WebPart("sites", new JsonObject { ["source"] = "hub", ["layout"] = "cards", ["count"] = 6 })), S, Ctx);
     }
 

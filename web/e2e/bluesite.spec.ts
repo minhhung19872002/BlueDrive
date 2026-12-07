@@ -241,7 +241,7 @@ test('BlueSite: two editors write the same page together (Phase 11)', async ({ p
   await other.close()
 })
 
-test('BlueSite: events and sites parts roll up the site hub', async ({ page }) => {
+test('BlueSite: events, sites and news parts roll up the site hub', async ({ page }) => {
   test.setTimeout(120_000)
   const { request, headers } = await api(page)
   expect((await request.put('/api/v1/settings', { headers, data: { 'bluesite.enabled': true } })).ok()).toBeTruthy()
@@ -265,7 +265,12 @@ test('BlueSite: events and sites parts roll up the site hub', async ({ page }) =
   })
   expect(item.ok(), await item.text()).toBeTruthy()
 
-  // A page of the hub site with an events part reading the hub, not a list.
+  // A news post of the member site.
+  const newsId = ((await (await request.post(`/api/v1/sites/${member.id}/pages`, { headers, data: { title: `Tin thành viên ${marker}`, layout: 'article', isNews: true } })).json()) as { id: string }).id
+  expect((await request.post(`/api/v1/pages/${newsId}/checkout`, { headers })).ok()).toBeTruthy()
+  expect((await request.post(`/api/v1/pages/${newsId}/publish`, { headers, data: { comment: 'e2e' } })).ok()).toBeTruthy()
+
+  // A page of the hub site with events, sites and news parts reading the hub.
   const pageId = ((await (await request.post(`/api/v1/sites/${hub.id}/pages`, { headers, data: { title: `Lịch khối ${marker}`, layout: 'article' } })).json()) as { id: string }).id
   expect((await request.post(`/api/v1/pages/${pageId}/checkout`, { headers })).ok()).toBeTruthy()
   const content = {
@@ -274,6 +279,7 @@ test('BlueSite: events and sites parts roll up the site hub', async ({ page }) =
     sections: [{ id: 's1', layout: 'one', columns: [{ webParts: [
       { id: 'w1', type: 'events', props: { source: 'hub', layout: 'cards', count: 4, title: `Sự kiện ${marker}` } },
       { id: 'w2', type: 'sites', props: { source: 'hub', layout: 'cards', count: 6, title: `Site trong hub ${marker}` } },
+      { id: 'w3', type: 'news', props: { source: 'hub', layout: 'filmstrip', count: 8, title: `Tin khối ${marker}` } },
     ] }] }],
   }
   const saved = await request.put(`/api/v1/pages/${pageId}/content`, { headers, data: { content } })
@@ -287,5 +293,10 @@ test('BlueSite: events and sites parts roll up the site hub', async ({ page }) =
   await expect(link).toHaveAttribute('href', new RegExp(`/sites/${member.alias}/lists/${listId}[?]item=`))
   // The sites part lists the hub's sites.
   await expect(page.getByRole('link', { name: new RegExp(`E2E member ${marker}`) })).toHaveAttribute('href', `/sites/${member.alias}`)
+  // The news part as a filmstrip: a named region the keyboard reaches, holding the member site's post.
+  const strip = page.getByRole('region', { name: `Tin khối ${marker}` })
+  await expect(strip.getByRole('heading', { name: `Tin thành viên ${marker}` })).toBeVisible()
+  await strip.focus()
+  await expect(strip).toBeFocused()
   await controlsHaveNames(page)
 })
