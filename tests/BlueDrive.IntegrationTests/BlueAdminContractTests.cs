@@ -176,6 +176,118 @@ public class BlueAdminContractTests(BlueIdApiFactory factory)
         card.GetProperty("status").GetProperty("state").GetString().Should().Be("NOT_LICENSED");
     }
 
+    [Fact]
+    public async Task Settings_are_BlueDrive_s_own_and_changes_are_audited()
+    {
+        var admin = Admin();
+        var get = await admin.GetAsync("/blueadmin/v1/settings");
+        var doc = (await Envelope(get, HttpStatusCode.OK)).GetProperty("data");
+        get.Headers.ETag!.Tag.Should().Be(doc.GetProperty("etag").GetString());
+        var fields = doc.GetProperty("fields").EnumerateArray().ToDictionary(f => f.GetProperty("key").GetString()!);
+        fields.Keys.Should().Contain(["externalSharing", "anyoneLinkMaxDays", "guestsEnabled", "defaultQuotaBytes", "siteCreation", "organizationName", "logoUrl"]);
+        fields["externalSharing"].GetProperty("tags").EnumerateArray().Select(t => t.GetString()).Should().Equal("security");
+        fields["logoUrl"].GetProperty("tags").EnumerateArray().Select(t => t.GetString()).Should().Equal("branding");
+        fields["externalSharing"].GetProperty("constraints").GetProperty("options").EnumerateArray().Select(o => o.GetProperty("value").GetString())
+            .Should().Equal("ONLY_ORG", "EXISTING_GUESTS", "NEW_AND_EXISTING_GUESTS", "ANYONE");
+        var original = fields["siteCreation"].GetProperty("value").GetString()!;
+        var etag = doc.GetProperty("etag").GetString();
+
+        // A BlueSite administrator changes BlueSite's settings only.
+        var siteAdmin = Admin(roles: ["Site.Admin"]);
+        var seen = (await Envelope(await siteAdmin.GetAsync("/blueadmin/v1/settings"), HttpStatusCode.OK)).GetProperty("data")
+            .GetProperty("fields").EnumerateArray().ToDictionary(f => f.GetProperty("key").GetString()!, f => f.GetProperty("editable").GetBoolean());
+        seen["siteCreation"].Should().BeTrue();
+        seen["externalSharing"].Should().BeFalse();
+        Code(await Envelope(await Patch(admin, "/blueadmin/v1/settings", etag, new { values = new { siteCreation = "SOMETIMES" } }), HttpStatusCode.BadRequest))
+            .Should().Be("validation_failed");
+        Code(await Envelope(await Patch(admin, "/blueadmin/v1/settings", etag, new { values = new { logoUrl = "http://insecure.example/logo.png" } }), HttpStatusCode.BadRequest))
+            .Should().Be("validation_failed");
+
+        var target = original == "APPROVAL" ? "ADMINS" : "APPROVAL";
+        var changed = (await Envelope(await Patch(siteAdmin, "/blueadmin/v1/settings", etag, new { values = new { siteCreation = target } }), HttpStatusCode.OK))
+            .GetProperty("data");
+        try
+        {
+            changed.GetProperty("fields").EnumerateArray().Single(f => f.GetProperty("key").GetString() == "siteCreation").GetProperty("value").GetString().Should().Be(target);
+            // The value is the one BlueSite obeys.
+            await using (var scope = factory.Services.CreateAsyncScope())
+                (await scope.ServiceProvider.GetRequiredService<Application.Abstractions.ISettingsService>().GetAsync("bluesite.site_creation", "")).Should().Be(target.ToLowerInvariant());
+
+            // Section 11: the write is in the audit trail, found by action and by paging.
+            var now = DateTime.UtcNow;
+            var range = $"from={now.AddHours(-1):O}&to={now.AddMinutes(1):O}";
+            var audit = (await Envelope(await admin.GetAsync($"/blueadmin/v1/audit?{range}&action=drive.config_change"), HttpStatusCode.OK)).GetProperty("data");
+            var item = audit.GetProperty("items").EnumerateArray().First();
+            item.GetProperty("action").GetString().Should().Be("drive.config_change");
+            item.GetProperty("actionLabel").GetString().Should().Be("Thay đổi cài đặt");
+            item.GetProperty("actor").GetProperty("type").GetString().Should().Be("user");
+            item.GetProperty("result").GetString().Should().Be("SUCCESS");
+            // A second audited change, so there are two pages of one.
+            var again = changed.GetProperty("etag").GetString();
+            await Envelope(await Patch(admin, "/blueadmin/v1/settings", again, new { values = new { siteCreation = original } }), HttpStatusCode.OK);
+            var first = (await Envelope(await admin.GetAsync($"/blueadmin/v1/audit?{range}&top=1"), HttpStatusCode.OK)).GetProperty("data");
+            var cursor = first.GetProperty("nextCursor").GetString();
+            cursor.Should().NotBeNull();
+            var second = (await Envelope(await admin.GetAsync($"/blueadmin/v1/audit?{range}&top=1&cursor={cursor}"), HttpStatusCode.OK)).GetProperty("data");
+            second.GetProperty("items")[0].GetProperty("id").GetString().Should().NotBe(first.GetProperty("items")[0].GetProperty("id").GetString());
+        }
+        finally
+        {
+            var now = (await Envelope(await admin.GetAsync("/blueadmin/v1/settings"), HttpStatusCode.OK)).GetProperty("data").GetProperty("etag").GetString();
+            await Envelope(await Patch(admin, "/blueadmin/v1/settings", now, new { values = new { siteCreation = original } }), HttpStatusCode.OK);
+        }
+
+        Code(await Envelope(await admin.GetAsync("/blueadmin/v1/audit?from=2026-01-01T00:00:00Z&to=2026-06-01T00:00:00Z"), HttpStatusCode.BadRequest)).Should().Be("range_too_large");
+        Code(await Envelope(await admin.GetAsync("/blueadmin/v1/audit?to=2026-06-01T00:00:00Z"), HttpStatusCode.BadRequest)).Should().Be("validation_failed");
+        Code(await Envelope(await admin.GetAsync("/blueadmin/v1/audit?from=2026-05-01T00:00:00Z&to=2026-05-02T00:00:00Z&cursor=%25%25"), HttpStatusCode.BadRequest))
+            .Should().Be("cursor_invalid");
+        Code(await Envelope(await siteAdmin.GetAsync("/blueadmin/v1/audit?from=2026-05-01T00:00:00Z&to=2026-05-02T00:00:00Z"), HttpStatusCode.Forbidden)).Should().Be("forbidden");
+    }
+
+    [Fact]
+    public async Task Reports_count_activity_by_day_and_storage_per_person_and_site()
+    {
+        var admin = Admin(language: "en");
+        var list = (await Envelope(await admin.GetAsync("/blueadmin/v1/reports"), HttpStatusCode.OK)).GetProperty("data").GetProperty("items");
+        list.EnumerateArray().Select(r => r.GetProperty("name").GetString()).Should().BeEquivalentTo(["activeUsers", "fileActivity", "storagePerUser", "storagePerSite"]);
+
+        var active = (await Envelope(await admin.GetAsync("/blueadmin/v1/reports/activeUsers?period=D7"), HttpStatusCode.OK)).GetProperty("data");
+        active.GetProperty("rows").GetArrayLength().Should().Be(7);
+        active.GetProperty("to").GetString().Should().Be(DateTime.UtcNow.Date.AddDays(-1).ToString("yyyy-MM-dd"));
+        (await Envelope(await admin.GetAsync("/blueadmin/v1/reports/fileActivity?period=D30"), HttpStatusCode.OK)).GetProperty("data").GetProperty("rows")[0]
+            .EnumerateObject().Select(p => p.Name).Should().BeEquivalentTo(["date", "viewed", "edited", "uploaded", "shared"]);
+
+        (await factory.BearerClient(FakeBlueId.Person.Member()).GetAsync("/api/v1/auth/me")).EnsureSuccessStatusCode();
+        (await factory.BearerClient(FakeBlueId.Person.Member()).GetAsync("/api/v1/auth/me")).EnsureSuccessStatusCode();
+        var page = (await Envelope(await admin.GetAsync("/blueadmin/v1/reports/storagePerUser?top=1"), HttpStatusCode.OK)).GetProperty("data");
+        page.GetProperty("rows").GetArrayLength().Should().Be(1);
+        page.GetProperty("rows")[0].GetProperty("user").GetProperty("id").GetString().Should().NotBeNullOrEmpty();
+        var next = page.GetProperty("nextCursor").GetString();
+        next.Should().NotBeNull();
+        (await Envelope(await admin.GetAsync($"/blueadmin/v1/reports/storagePerUser?top=1&cursor={next}"), HttpStatusCode.OK)).GetProperty("data")
+            .GetProperty("rows")[0].GetProperty("user").GetProperty("id").GetString().Should().NotBe(page.GetProperty("rows")[0].GetProperty("user").GetProperty("id").GetString());
+        await Envelope(await admin.GetAsync("/blueadmin/v1/reports/storagePerSite"), HttpStatusCode.OK);
+
+        var csvRequest = new HttpRequestMessage(HttpMethod.Get, "/blueadmin/v1/reports/storagePerUser");
+        csvRequest.Headers.Accept.ParseAdd("text/csv");
+        var csv = await admin.SendAsync(csvRequest);
+        csv.StatusCode.Should().Be(HttpStatusCode.OK);
+        csv.Content.Headers.ContentType!.MediaType.Should().Be("text/csv");
+        var bytes = await csv.Content.ReadAsByteArrayAsync();
+        bytes.Take(3).Should().Equal(0xEF, 0xBB, 0xBF);
+        System.Text.Encoding.UTF8.GetString(bytes, 3, bytes.Length - 3).Should().StartWith("Person,Storage used,Limit,Files");
+
+        Code(await Envelope(await admin.GetAsync("/blueadmin/v1/reports/activeUsers?period=D3"), HttpStatusCode.BadRequest)).Should().Be("period_unsupported");
+        Code(await Envelope(await admin.GetAsync("/blueadmin/v1/reports/mailActivity"), HttpStatusCode.NotFound)).Should().Be("report_not_found");
+        // BlueAdmin's reader application runs reports on a schedule.
+        await Envelope(await Client(BlueId.AppToken(Guid.NewGuid(), "blueadmin", ["AdminCenter.Read"])).GetAsync("/blueadmin/v1/reports/activeUsers?period=D30"), HttpStatusCode.OK);
+
+        // Section 7: BlueDrive needs no DNS record.
+        (await Envelope(await admin.GetAsync("/blueadmin/v1/domains/acme.vn/records?check=true"), HttpStatusCode.OK)).GetProperty("data").GetProperty("items")
+            .GetArrayLength().Should().Be(0);
+        Code(await Envelope(await admin.GetAsync("/blueadmin/v1/domains/Not_A_Domain/records"), HttpStatusCode.NotFound)).Should().Be("domain_not_found");
+    }
+
     private static Task<HttpResponseMessage> Patch(HttpClient c, string url, string? ifMatch, object body)
     {
         var req = new HttpRequestMessage(HttpMethod.Patch, url) { Content = JsonContent.Create(body) };

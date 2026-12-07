@@ -1,4 +1,3 @@
-using System.Text.Json.Serialization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Filters;
 
@@ -11,10 +10,7 @@ public sealed record Label(string Key, string Text);
 public sealed record FieldDescriptor(
     string Key, string Type, string LabelKey, string Label, object? Value, bool Editable,
     string? DescriptionKey = null, string? Description = null, bool? Required = null, string? Group = null,
-    FieldConstraints? Constraints = null, string? DeepLink = null, bool? Sensitive = null, IReadOnlyList<string>? Tags = null)
-{
-    [JsonIgnore(Condition = JsonIgnoreCondition.Never)] public object? Value { get; init; } = Value;
-}
+    FieldConstraints? Constraints = null, string? DeepLink = null, bool? Sensitive = null, IReadOnlyList<string>? Tags = null);
 
 public sealed record FieldConstraints(long? Min = null, long? Max = null, int? MaxLength = null, int? MinLength = null, string? Pattern = null,
     IReadOnlyList<FieldOption>? Options = null, int? MaxItems = null);

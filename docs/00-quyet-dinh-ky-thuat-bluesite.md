@@ -1094,3 +1094,13 @@ Mã ở `src/BlueDrive.Api/BlueAdmin/`, phép thử `BlueAdminContractTests`.
   chỉ ở log). BlueSite và đồng bộ máy tính chạy trên API + CSDL nên theo trạng thái CSDL.
 - Tóm tắt (mục 4): hạn mức tổ chức = cài đặt `quota.tenant_gb` (BlueDrive chưa có giới hạn theo gói/SKU); việc cần làm: sắp hết dung lượng
   (ngưỡng `quota.warning_percent`), site không chủ, liên kết "bất kỳ ai" còn hiệu lực.
+- Cài đặt (mục 9): mỗi trường là một cài đặt BlueDrive có sẵn (`share.external`, `share.anyone_link_max_days`, `share.link_allow_edit`,
+  `guest.enabled`, `quota.personal_default_gb`, `bluesite.site_creation`, `branding.org_name`, `branding.logo_url`) — ghi qua
+  `UpdateSettingsCommand` (kiểm, nhật ký thay đổi, nhật ký kiểm toán) như trang Cài đặt. Quản trị BlueSite chỉ sửa `siteCreation`.
+  **Không có**: "loại liên kết mặc định" (BlueDrive chưa có cài đặt này; thêm công tắc không ai đọc là trái mục 3.4) và màu nhấn thương hiệu
+  (chỉ có màu theo từng site).
+- Nhật ký (mục 11): `audit_logs` của tenant, hành động `drive.<tên_snake>`; chỉ quản trị BlueDrive (BlueDrive chưa có vai trò "đọc tuân thủ").
+- Báo cáo (mục 10): `activeUsers`/`fileActivity` đếm nhật ký kiểm toán theo ngày UTC (BlueDrive không có bảng hoạt động theo ngày; "hoạt động"
+  = có hành động được kiểm toán); `storagePerUser`/`storagePerSite` là số hiện tại. Tên miền (mục 7): BlueDrive không cần bản ghi DNS →
+  `items: []` (site chỉ có địa chỉ `/sites/{alias}` dưới tên miền BlueDrive); BlueDrive không biết tên miền của tenant nên không trả
+  `domain_not_found` trừ khi tên sai cú pháp.

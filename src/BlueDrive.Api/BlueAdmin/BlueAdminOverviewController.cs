@@ -63,7 +63,7 @@ public sealed class BlueAdminOverviewController(IAppDbContext db, ISettingsServi
         var actions = new List<object>();
         if (limit is { } max)
         {
-            var warnAt = await settings.GetAsync(SettingKeys.QuotaWarningPercent, 90, ct);
+            var warnAt = await settings.GetAsync(SettingKeys.QuotaWarningPercent, 80, ct);
             var percent = used * 100.0 / max;
             if (percent >= warnAt)
                 actions.Add(Action("DRIVE_TENANT_STORAGE_NEAR_LIMIT", percent >= 100 ? "CRITICAL" : "WARNING", "drive.action.storageNearLimit", 1,

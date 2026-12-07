@@ -1,6 +1,5 @@
 using System.Security.Claims;
 using System.Text.Json;
-using System.Text.Json.Serialization;
 using BlueDrive.Api.Infrastructure;
 using BlueDrive.Application.Abstractions;
 using BlueDrive.Application.Features.Identity;
@@ -22,10 +21,8 @@ public static class BlueAdminContract
     /// <summary>App role of the BlueAdmin application's own token (read-only background calls).</summary>
     public const string ReaderRole = "AdminCenter.Read";
 
-    internal static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web)
-    {
-        DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
-    };
+    /// <summary>camelCase; null values are written (<c>nextCursor: null</c>, a field's <c>value: null</c>).</summary>
+    internal static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
     public static bool Applies(HttpContext ctx) => ctx.Request.Path.StartsWithSegments(Prefix);
 
@@ -45,16 +42,9 @@ public static class BlueAdminContract
         return WriteAsync(ctx, error.Status, error.Body(BlueAdminText.Language(ctx)));
     }
 
-    public sealed record Envelope(bool Success, object? Data, string? Message, IReadOnlyList<ErrorItem> Errors)
-    {
-        [JsonIgnore(Condition = JsonIgnoreCondition.Never)] public object? Data { get; init; } = Data;
-        [JsonIgnore(Condition = JsonIgnoreCondition.Never)] public string? Message { get; init; } = Message;
-    }
+    public sealed record Envelope(bool Success, object? Data, string? Message, IReadOnlyList<ErrorItem> Errors);
 
-    public sealed record ErrorItem(string Code, string? Field)
-    {
-        [JsonIgnore(Condition = JsonIgnoreCondition.Never)] public string? Field { get; init; } = Field;
-    }
+    public sealed record ErrorItem(string Code, string? Field);
 }
 
 /// <summary>An error answer of the contract (section 14): HTTP status, stable code, translated message, field errors.</summary>

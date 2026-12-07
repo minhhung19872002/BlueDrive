@@ -1,0 +1,174 @@
+using System.Globalization;
+using System.Text;
+using System.Text.RegularExpressions;
+using BlueDrive.Application.Abstractions;
+using BlueDrive.Domain.Entities;
+using BlueDrive.Domain.Enums;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
+
+namespace BlueDrive.Api.BlueAdmin;
+
+/// <summary>
+/// Contract sections 10 (usage reports) and 7 (DNS records). Daily reports count BlueDrive's audit trail by UTC day (<c>to</c> = yesterday):
+/// <c>activeUsers</c> = people who did something audited that day (open, upload, edit, share…), <c>fileActivity</c> = views, edits, uploads,
+/// shares. Storage reports are the current figures.
+/// </summary>
+public sealed partial class BlueAdminReportsController(IAppDbContext db, BlueAdminLinks links, TimeProvider clock) : BlueAdminControllerBase
+{
+    private static readonly string[] Periods = ["D7", "D30", "D90", "D180"];
+
+    private static readonly AuditAction[] Viewed = [AuditAction.View, AuditAction.Download, AuditAction.ShareLinkAccess, AuditAction.LinkUsed];
+    private static readonly AuditAction[] Edited = [AuditAction.Edit, AuditAction.Rename, AuditAction.VersionRestore];
+    private static readonly AuditAction[] Uploaded = [AuditAction.Upload, AuditAction.Create];
+    private static readonly AuditAction[] Shared = [AuditAction.Share, AuditAction.LinkCreated, AuditAction.PermissionGranted, AuditAction.GuestInvited];
+
+    private sealed record Column(string Key, string Type, bool Chart = false);
+
+    private sealed record Report(string Name, string Kind, Column[] Columns);
+
+    private static readonly Report[] Reports =
+    [
+        new("activeUsers", "DAILY", [new("date", "date"), new("activeUsers", "int", true)]),
+        new("fileActivity", "DAILY", [new("date", "date"), new("viewed", "int", true), new("edited", "int", true), new("uploaded", "int", true), new("shared", "int", true)]),
+        new("storagePerUser", "PER_USER", [new("user", "user"), new("storageUsed", "bytes", true), new("quota", "bytes"), new("files", "int")]),
+        new("storagePerSite", "PER_SITE", [new("site", "site"), new("storageUsed", "bytes", true), new("quota", "bytes"), new("lastActivity", "date")]),
+    ];
+
+    [HttpGet("reports")]
+    public IActionResult List() => Envelope(new { items = Reports.Select(Describe).ToList() });
+
+    [HttpGet("reports/{name}")]
+    public async Task<IActionResult> Get(string name, [FromQuery] string? period, [FromQuery] int? top, [FromQuery] string? cursor, CancellationToken ct)
+    {
+        var report = Reports.FirstOrDefault(r => r.Name == name) ?? throw BlueAdminException.NotFound("report_not_found");
+        // Reports are about files and sites: BlueDrive administrators, or BlueAdmin's reader application.
+        if (!Caller.IsApp) Caller.DemandDriveAdmin();
+        period ??= "D30";
+        if (!Periods.Contains(period)) throw BlueAdminException.BadRequest("period_unsupported");
+        var days = int.Parse(period[1..], CultureInfo.InvariantCulture);
+        var today = clock.GetUtcNow().UtcDateTime.Date;
+        var from = today.AddDays(-days);
+        var to = today.AddDays(-1);
+        var csv = Request.Headers.Accept.ToString().Contains("text/csv", StringComparison.OrdinalIgnoreCase);
+        var take = csv ? 1_000_000 : Math.Clamp(top ?? 100, 1, 500);
+        var skip = csv ? 0 : DecodeOffset(cursor);
+
+        List<Dictionary<string, object?>> rows;
+        var total = 0;
+        switch (report.Name)
+        {
+            case "activeUsers":
+                var people = (await db.AuditLogs.AsNoTracking().Where(a => a.OccurredAt >= from && a.OccurredAt < today && a.UserId != null)
+                        .GroupBy(a => a.OccurredAt.Date).Select(g => new { Day = g.Key, People = g.Select(a => a.UserId).Distinct().Count() }).ToListAsync(ct))
+                    .ToDictionary(d => d.Day, d => d.People);
+                rows = EachDay(from, to).Select(d => Row(("date", Day(d)), ("activeUsers", people.GetValueOrDefault(d)))).ToList();
+                break;
+            case "fileActivity":
+                var counted = Viewed.Concat(Edited).Concat(Uploaded).Concat(Shared).ToArray();
+                var counts = await db.AuditLogs.AsNoTracking().Where(a => a.OccurredAt >= from && a.OccurredAt < today && counted.Contains(a.Action))
+                    .GroupBy(a => new { Day = a.OccurredAt.Date, a.Action }).Select(g => new { g.Key.Day, g.Key.Action, Count = g.Count() }).ToListAsync(ct);
+                rows = EachDay(from, to).Select(d => Row(("date", Day(d)),
+                    ("viewed", Sum(d, Viewed)), ("edited", Sum(d, Edited)), ("uploaded", Sum(d, Uploaded)), ("shared", Sum(d, Shared)))).ToList();
+                int Sum(DateTime day, AuditAction[] actions) => counts.Where(c => c.Day == day && actions.Contains(c.Action)).Sum(c => c.Count);
+                break;
+            case "storagePerUser":
+                var personal = db.Workspaces.AsNoTracking().Where(w => w.Type == WorkspaceType.Personal)
+                    .Join(db.Users.AsNoTracking().Where(u => !u.IsApp), w => w.OwnerId, u => u.Id, (w, u) => new { w.Id, w.UsedBytes, w.QuotaBytes, User = u });
+                total = await personal.CountAsync(ct);
+                rows = (await personal.OrderByDescending(p => p.UsedBytes).ThenBy(p => p.User.Id).Skip(skip).Take(take)
+                        .Select(p => new { p.User.Id, p.User.FullName, p.User.Username, p.UsedBytes, p.QuotaBytes, Files = db.Files.Count(f => f.WorkspaceId == p.Id && !f.IsDeleted) })
+                        .ToListAsync(ct))
+                    .Select(p => Row(("user", new UserRef(p.Id.ToString(), p.FullName, p.Username)), ("storageUsed", p.UsedBytes), ("quota", p.QuotaBytes), ("files", p.Files)))
+                    .ToList();
+                break;
+            default: // storagePerSite
+                var sites = db.Sites.AsNoTracking().Where(s => s.DeletedAt == null)
+                    .Join(db.Workspaces.AsNoTracking(), s => s.SpaceId, w => w.Id, (s, w) => new { s.Id, s.UrlAlias, s.LastActivityAt, w.Name, w.UsedBytes, w.QuotaBytes });
+                total = await sites.CountAsync(ct);
+                rows = (await sites.OrderByDescending(s => s.UsedBytes).ThenBy(s => s.Id).Skip(skip).Take(take).ToListAsync(ct))
+                    .Select(s => Row(("site", new { id = s.Id.ToString(), displayName = s.Name, url = links.Web("/sites/" + s.UrlAlias) }),
+                        ("storageUsed", s.UsedBytes), ("quota", s.QuotaBytes), ("lastActivity", s.LastActivityAt is { } a ? Day(a) : null)))
+                    .ToList();
+                break;
+        }
+
+        if (csv) return Csv(report, rows);
+        var next = report.Kind is "PER_USER" or "PER_SITE" && skip + rows.Count < total ? EncodeOffset(skip + rows.Count) : null;
+        return Envelope(new
+        {
+            name = report.Name, period, from = Day(from), to = Day(to), generatedAt = clock.GetUtcNow().UtcDateTime,
+            columns = Columns(report), rows, nextCursor = next,
+        });
+    }
+
+    /// <summary>Section 7: BlueDrive needs no DNS record of the organization's domains (sites live under BlueDrive's own address).</summary>
+    [HttpGet("domains/{domain}/records")]
+    public IActionResult Records(string domain)
+    {
+        if (!DomainRegex().IsMatch(domain)) throw BlueAdminException.NotFound("domain_not_found");
+        return Envelope(new { items = Array.Empty<object>() });
+    }
+
+    private object Describe(Report r) => new
+    {
+        name = r.Name, titleKey = $"drive.rep.{r.Name}", title = T($"drive.rep.{r.Name}"),
+        descriptionKey = $"drive.rep.{r.Name}.help", description = T($"drive.rep.{r.Name}.help"),
+        kind = r.Kind, periods = Periods, columns = Columns(r),
+    };
+
+    private List<object> Columns(Report r) =>
+        r.Columns.Select(c => (object)new { key = c.Key, type = c.Type, labelKey = $"drive.rep.col.{c.Key}", label = T($"drive.rep.col.{c.Key}"), chart = c.Chart ? true : (bool?)null })
+            .ToList();
+
+    /// <summary>Section 10.2: UTF-8 with BOM, labels on the first line, the <c>user</c> column as userPrincipalName.</summary>
+    private FileContentResult Csv(Report report, List<Dictionary<string, object?>> rows)
+    {
+        var sb = new StringBuilder();
+        sb.AppendLine(string.Join(',', report.Columns.Select(c => Escape(T($"drive.rep.col.{c.Key}")))));
+        foreach (var row in rows)
+            sb.AppendLine(string.Join(',', report.Columns.Select(c => Escape(row[c.Key] switch
+            {
+                UserRef u => u.UserPrincipalName ?? u.Id,
+                null => "",
+                IFormattable f => f.ToString(null, CultureInfo.InvariantCulture),
+                var o when c.Type == "site" => o.GetType().GetProperty("url")?.GetValue(o)?.ToString() ?? "",
+                var o => o.ToString() ?? "",
+            }))));
+        var bytes = Encoding.UTF8.GetPreamble().Concat(Encoding.UTF8.GetBytes(sb.ToString())).ToArray();
+        return File(bytes, "text/csv; charset=utf-8", $"{report.Name}.csv");
+
+        static string Escape(string s) => s.IndexOfAny([',', '"', '\n', '\r']) >= 0 ? "\"" + s.Replace("\"", "\"\"") + "\"" : s;
+    }
+
+    private static Dictionary<string, object?> Row(params (string Key, object? Value)[] cells) => cells.ToDictionary(c => c.Key, c => c.Value);
+
+    private static IEnumerable<DateTime> EachDay(DateTime from, DateTime to)
+    {
+        for (var d = from; d <= to; d = d.AddDays(1)) yield return d;
+    }
+
+    private static string Day(DateTime d) => d.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+
+    private static string EncodeOffset(int offset) => Convert.ToBase64String(Encoding.UTF8.GetBytes("o:" + offset)).TrimEnd('=');
+
+    private static int DecodeOffset(string? cursor)
+    {
+        if (string.IsNullOrEmpty(cursor)) return 0;
+        try
+        {
+            var text = Encoding.UTF8.GetString(Convert.FromBase64String(cursor.PadRight(cursor.Length + (4 - cursor.Length % 4) % 4, '=')));
+            if (text.StartsWith("o:", StringComparison.Ordinal) && int.TryParse(text[2..], out var n) && n >= 0) return n;
+        }
+        catch (FormatException)
+        {
+        }
+        throw BlueAdminException.BadRequest("cursor_invalid");
+    }
+
+    private string T(string key) => BlueAdminText.Get(key, Lang);
+
+    /// <summary>A-label, lower case (contract 7).</summary>
+    [GeneratedRegex("^(?=.{1,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\\.)+[a-z][a-z0-9-]{0,61}[a-z0-9]$")]
+    private static partial Regex DomainRegex();
+}
