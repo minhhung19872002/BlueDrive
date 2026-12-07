@@ -1276,6 +1276,10 @@ Mã ở `src/BlueDrive.Api/BlueAdmin/`, phép thử `BlueAdminContractTests`.
 - `editnew` (hợp đồng mục 8.6): khi discovery có `editnew` cho loại đó, "Mới → Word/Excel/PowerPoint" tạo tệp **0 byte**
   (`CreateDocumentCommand.Empty`) và mở `/files/:id/office`; mở một tệp 0 byte để sửa thì chọn `editnew`. Không có BlueOffice → mẫu trống
   và ONLYOFFICE như trước. `GET /api/v1/wopi/extensions` → `{ open, create }`.
+- Token WOPI nằm trên URL (`?access_token=`, giao thức WOPI): access log của nginx dùng định dạng `bd_noquery` (không chuỗi truy vấn, không
+  referer — cả URL tải về có chữ ký cũng thôi bị ghi); `location /api/v1/wopi/` chỉ ghi error log mức `crit` vì error log của nginx in
+  nguyên dòng yêu cầu. Log yêu cầu của API (Serilog `RequestPath`) không có chuỗi truy vấn. Caddy dùng chung trên VM (`~/proxy`, ngoài kho)
+  không được bật access log cho site này.
 - Phép thử `WopiTests` dùng `FakeBlueOffice` (discovery + ký proof, xoay khoá).
 
 ## Làm nóng API khi khởi động (07/12/2026)
