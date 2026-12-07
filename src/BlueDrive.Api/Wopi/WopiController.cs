@@ -169,7 +169,8 @@ public sealed class WopiFilesController(WopiOptions options, WopiTokens tokens, 
         }
     }
 
-    [HttpPost("contents")]
+    // The same ceiling as the other upload endpoints (Kestrel's default is 30 MB); the upload rules still apply the file size limit.
+    [HttpPost("contents"), RequestSizeLimit(512L * 1024 * 1024)]
     public async Task<IActionResult> PutFile(Guid id, CancellationToken ct)
     {
         var (fail, ctx) = await EnterAsync(id, ct);
