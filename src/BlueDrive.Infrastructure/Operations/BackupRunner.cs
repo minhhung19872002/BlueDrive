@@ -250,19 +250,7 @@ public sealed class RestoreRunner(IOptions<BackupOptions> backupOptions, IOption
             {
                 var storageRoot = Path.GetFullPath(storageOptions.Value.LocalRoot);
                 Directory.CreateDirectory(storageRoot);
-                // Windows: a file being overwritten can be held open for a moment by a scanner or indexer that read it just now
-                // (a sharing violation, "being used by another process"); extracting again overwrites from the start.
-                for (var attempt = 1; ; attempt++)
-                    try
-                    {
-                        await TarFile.ExtractToDirectoryAsync(archive, storageRoot, overwriteFiles: true, ct);
-                        break;
-                    }
-                    catch (IOException e) when (OperatingSystem.IsWindows() && attempt < 5 && e is not FileNotFoundException and not DirectoryNotFoundException)
-                    {
-                        logger.LogWarning(e, "Tệp đang bị tiến trình khác mở khi phục hồi, thử lại lần {Attempt}", attempt + 1);
-                        await Task.Delay(TimeSpan.FromMilliseconds(500 * attempt), ct);
-                    }
+                await ExtractLocalAsync(archive, storageRoot, ct);
                 continue;
             }
             await using var fs = File.OpenRead(archive);
@@ -273,6 +261,27 @@ public sealed class RestoreRunner(IOptions<BackupOptions> backupOptions, IOption
         }
         logger.LogInformation("Phục hồi hoàn tất từ chuỗi {Count} bản sao lưu.", chain.Count);
         return 0;
+    }
+
+    /// <summary>
+    /// Extracts a files archive into the local volume. A chunk already on the disk is left alone: chunks are named by an HMAC of their
+    /// content and written once, so the file there is the same chunk, and on Windows overwriting it fails while a download still holds it
+    /// open ("being used by another process", BackupRestoreTests in a full run, 2026-12-07). Everything else is overwritten.
+    /// </summary>
+    private static async Task ExtractLocalAsync(string archive, string storageRoot, CancellationToken ct)
+    {
+        var root = Path.GetFullPath(storageRoot).TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar;
+        await using var fs = File.OpenRead(archive);
+        await using var tar = new TarReader(fs);
+        while (await tar.GetNextEntryAsync(copyData: false, ct) is { } entry)
+        {
+            if (entry.EntryType is not (TarEntryType.RegularFile or TarEntryType.V7RegularFile)) continue;
+            var target = Path.GetFullPath(Path.Combine(root, entry.Name));
+            if (!target.StartsWith(root, StringComparison.Ordinal)) throw new InvalidDataException($"Mục ngoài thư mục lưu trữ trong bản sao lưu: {entry.Name}");
+            if (entry.Name.Replace('\\', '/').Contains("chunks/", StringComparison.Ordinal) && File.Exists(target)) continue;
+            Directory.CreateDirectory(Path.GetDirectoryName(target)!);
+            await entry.ExtractToFileAsync(target, overwrite: true, ct);
+        }
     }
 
     private static BackupManifest ReadManifest(string dir) =>
