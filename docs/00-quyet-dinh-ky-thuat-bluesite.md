@@ -1170,3 +1170,17 @@ Mã ở `src/BlueDrive.Api/BlueAdmin/`, phép thử `BlueAdminContractTests`.
   quét lại chỉ thay phần kiểm kê), số lượng `m365_items` theo loại và kết quả, 500 mục cần xem lại (lỗi, mã băm khác, đổi tên, xoá ở nguồn);
   `…/report/export` xuất mọi mục (XLSX/PDF, tối đa 100 000 dòng, ghi nhật ký kiểm toán) kèm QuickXorHash nguồn và của BlueDrive. Thẻ
   "Chuyển dữ liệu từ Microsoft 365" trong trung tâm quản trị BlueSite; danh sách lượt chuyển tự làm mới 4 giây/lần khi có lượt đang chạy.
+
+## P-DRIVE-12 — site cho BlueAdmin (07/12/2026)
+
+- `GET /blueadmin/v1/sites?search=&cursor=&top=` (site đang hoạt động; `cursor` là số trang dạng chuỗi, `top` 1–200, mặc định 50),
+  `GET|PATCH|DELETE /blueadmin/v1/sites/{id}`, `POST /blueadmin/v1/sites`. Mục: `id`, `name`, `url` (tuyệt đối), `owners[]` (`sub`, chủ chính
+  trước), `storageUsedBytes`, `storageQuotaBytes`, `externalSharing` (`ONLY_ORG|EXISTING_GUESTS|NEW_AND_EXISTING_GUESTS|ANYONE`, cùng giá trị
+  với khoá `externalSharing` của mục 9), `createdAt`, `lastActivityAt`, `etag` (cũng ở tiêu đề `ETag`).
+- PATCH nhận thẳng `{ name?, storageQuotaBytes?, externalSharing?, owners? }` (không bọc `values` như phiếu người/thiết đặt — mục của site không
+  phải tài liệu trường), cần `If-Match`, kiểm mọi giá trị trước khi ghi. Mỗi thay đổi đi qua lệnh của trung tâm quản trị BlueSite (hạn mức,
+  chia sẻ, chủ sở hữu) và để một dòng kiểm toán; đổi tên dùng `RenameSiteCommand` mới (quản trị viên không phải chủ site, còn
+  `UpdateSiteInfoCommand` chỉ cho chủ site).
+- POST tạo site nhóm riêng tư, địa chỉ suy từ tên (thêm `-2`, `-3` khi trùng, kể cả site đã xoá), chủ sở hữu đúng như `owners` (người gọi
+  không tự thành chủ). DELETE là xoá mềm, khôi phục ở trung tâm quản trị BlueSite. Ghi cần quản trị viên BlueDrive hoặc BlueSite, không
+  nhận phiên hỗ trợ / thẻ ứng dụng. Phép thử `BlueAdminContractTests.Sites_are_listed_created_changed_and_deleted_P_DRIVE_12`.

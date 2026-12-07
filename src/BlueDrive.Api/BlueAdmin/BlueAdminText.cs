@@ -30,6 +30,7 @@ public static class BlueAdminText
         ["error.etag_mismatch"] = ("Someone changed this in the meantime. Reload and try again.", "Dữ liệu vừa được người khác thay đổi. Vui lòng tải lại rồi thử lại."),
         ["error.not_found"] = ("Not found.", "Không tìm thấy."),
         ["error.user_not_found"] = ("This person was not found.", "Không tìm thấy người dùng."),
+        ["error.site_not_found"] = ("This site was not found.", "Không tìm thấy site."),
         ["error.domain_not_found"] = ("This domain was not found.", "Không tìm thấy tên miền."),
         ["error.report_not_found"] = ("This report does not exist.", "Không có báo cáo này."),
         ["error.operation_not_found"] = ("This operation was not found.", "Không tìm thấy thao tác."),

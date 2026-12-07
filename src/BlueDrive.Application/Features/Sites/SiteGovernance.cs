@@ -27,6 +27,9 @@ public sealed record ExportAdminSitesQuery(AdminSitesQuery Filter, string Format
 
 public sealed record SetSiteOwnersCommand(Guid SiteId, Guid PrimaryOwnerId, IReadOnlyList<Guid> OwnerIds) : IRequest<Unit>;
 
+/// <summary>An administrator renames a site without being one of its owners (BlueAdmin P-DRIVE-12; the owners' path is <c>UpdateSiteInfoCommand</c>).</summary>
+public sealed record RenameSiteCommand(Guid SiteId, string Title) : IRequest<Unit>;
+
 public sealed record SetSiteQuotaCommand(Guid SiteId, double QuotaGb) : IRequest<Unit>;
 
 /// <summary>Null = as the organisation allows; a value can only be as strict or stricter (multi-level sharing policy).</summary>
@@ -60,7 +63,7 @@ public static class SiteOwners
 public sealed class SiteGovernanceHandlers(IAppDbContext db, ICurrentUser me, SiteAccess sites, ISettingsService settings, ITableExporter exporter, IAuditLogger audit,
     IUserNotifier notifier, TimeProvider clock)
     : IRequestHandler<AdminSitesQuery, PagedResult<AdminSiteRow>>, IRequestHandler<ExportAdminSitesQuery, ExportedFile>, IRequestHandler<SetSiteOwnersCommand, Unit>,
-      IRequestHandler<SetSiteQuotaCommand, Unit>, IRequestHandler<SetSiteSharingCommand, Unit>, IRequestHandler<GovernanceReportQuery, IReadOnlyList<GovernanceRow>>,
+      IRequestHandler<SetSiteQuotaCommand, Unit>, IRequestHandler<RenameSiteCommand, Unit>, IRequestHandler<SetSiteSharingCommand, Unit>, IRequestHandler<GovernanceReportQuery, IReadOnlyList<GovernanceRow>>,
       IRequestHandler<GetSiteAccessListQuery, SiteAccessListDto>, IRequestHandler<StartAccessReviewsCommand, int>,
       IRequestHandler<ListAccessReviewsQuery, IReadOnlyList<AccessReviewDto>>, IRequestHandler<CompleteAccessReviewCommand, Unit>
 {
@@ -192,6 +195,19 @@ public sealed class SiteGovernanceHandlers(IAppDbContext db, ICurrentUser me, Si
         site.OwnerlessNotifiedAt = null;
         await db.SaveChangesAsync(ct);
         await audit.LogAsync(new AuditEntry(AuditAction.PermissionChange, ResourceType.Site, site.Id, space.Name, site.SpaceId, new { action = "set_owners", primary = cmd.PrimaryOwnerId, owners = valid }), ct);
+        return Unit.Value;
+    }
+
+    public async Task<Unit> Handle(RenameSiteCommand cmd, CancellationToken ct)
+    {
+        var title = cmd.Title.Trim();
+        if (title.Length is 0 or > 255) throw new AppException("Tên site từ 1 đến 255 ký tự.");
+        var (site, space) = await AdminSiteAsync(cmd.SiteId, ct);
+        if (space.Name == title) return Unit.Value;
+        var before = space.Name;
+        space.Name = title;
+        await db.SaveChangesAsync(ct);
+        await audit.LogAsync(new AuditEntry(AuditAction.Edit, ResourceType.Site, site.Id, title, site.SpaceId, new { renamedFrom = before }), ct);
         return Unit.Value;
     }
 

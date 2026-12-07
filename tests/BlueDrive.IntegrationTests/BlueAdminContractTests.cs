@@ -395,6 +395,66 @@ public class BlueAdminContractTests(BlueIdApiFactory factory)
         (await factory.BearerClient(manager).GetAsync($"/api/v1/workspaces/{drive}/libraries")).StatusCode.Should().Be(HttpStatusCode.OK);
     }
 
+    [Fact]
+    public async Task Sites_are_listed_created_changed_and_deleted_P_DRIVE_12()
+    {
+        var owner = FakeBlueId.Person.Member();
+        var other = FakeBlueId.Person.Member();
+        (await factory.BearerClient(owner).GetAsync("/api/v1/auth/me")).EnsureSuccessStatusCode();
+        (await factory.BearerClient(other).GetAsync("/api/v1/auth/me")).EnsureSuccessStatusCode();
+        var admin = Admin(roles: ["Drive.Admin", "Site.Admin"]);
+        var name = "Phòng Kế toán " + Guid.NewGuid().ToString("N")[..6];
+
+        // Create: a private team site, the owners exactly the ones asked for (the primary first).
+        Code(await Envelope(await admin.PostAsJsonAsync("/blueadmin/v1/sites", new { name, owners = Array.Empty<string>() }), HttpStatusCode.BadRequest))
+            .Should().Be("validation_failed");
+        var created = await admin.PostAsJsonAsync("/blueadmin/v1/sites", new { name, owners = new[] { owner.Sub.ToString() } });
+        var site = (await Envelope(created, HttpStatusCode.Created)).GetProperty("data");
+        var id = site.GetProperty("id").GetString()!;
+        created.Headers.Location!.ToString().Should().Be($"/blueadmin/v1/sites/{id}");
+        site.GetProperty("name").GetString().Should().Be(name);
+        site.GetProperty("url").GetString().Should().Contain("/sites/phong-ke-toan");
+        site.GetProperty("owners").EnumerateArray().Select(o => o.GetString()).Should().Equal(owner.Sub.ToString());
+        site.GetProperty("externalSharing").GetString().Should().BeOneOf("ONLY_ORG", "EXISTING_GUESTS", "NEW_AND_EXISTING_GUESTS", "ANYONE");
+
+        // List and search.
+        var list = (await Envelope(await admin.GetAsync($"/blueadmin/v1/sites?search={Uri.EscapeDataString(name)}&top=10"), HttpStatusCode.OK)).GetProperty("data");
+        list.GetProperty("items").EnumerateArray().Select(i => i.GetProperty("id").GetString()).Should().Contain(id);
+        Code(await Envelope(await admin.GetAsync("/blueadmin/v1/sites?cursor=x"), HttpStatusCode.BadRequest)).Should().Be("cursor_invalid");
+
+        // Change: If-Match, all or nothing, audited.
+        var url = $"/blueadmin/v1/sites/{id}";
+        var get = await admin.GetAsync(url);
+        var etag = (await Envelope(get, HttpStatusCode.OK)).GetProperty("data").GetProperty("etag").GetString()!;
+        get.Headers.ETag!.Tag.Should().Be(etag);
+        Code(await Envelope(await Patch(admin, url, null, new { name = "X" }), HttpStatusCode.PreconditionFailed)).Should().Be("if_match_required");
+        var invalid = await Envelope(await Patch(admin, url, etag, new { name = "Mới", externalSharing = "EVERYONE", storageQuotaBytes = 1 }), HttpStatusCode.BadRequest);
+        invalid.GetProperty("errors").EnumerateArray().Skip(1).Select(e => e.GetProperty("field").GetString()).Should().BeEquivalentTo(["externalSharing", "storageQuotaBytes"]);
+        var renamed = name + " (mới)";
+        var patched = (await Envelope(await Patch(admin, url, etag, new
+        {
+            name = renamed, storageQuotaBytes = 3L << 30, externalSharing = "ONLY_ORG", owners = new[] { other.Sub.ToString(), owner.Sub.ToString() },
+        }), HttpStatusCode.OK)).GetProperty("data");
+        patched.GetProperty("name").GetString().Should().Be(renamed);
+        patched.GetProperty("storageQuotaBytes").GetInt64().Should().Be(3L << 30);
+        patched.GetProperty("externalSharing").GetString().Should().Be("ONLY_ORG");
+        patched.GetProperty("owners").EnumerateArray().Select(o => o.GetString()).Should().Equal(other.Sub.ToString(), owner.Sub.ToString());
+        patched.GetProperty("etag").GetString().Should().NotBe(etag);
+        Code(await Envelope(await Patch(admin, url, etag, new { name = "Cũ" }), HttpStatusCode.PreconditionFailed)).Should().Be("etag_mismatch");
+
+        // A support session reads but does not write.
+        var support = Admin(roles: ["Drive.Admin", "Site.Admin"], act: new Dictionary<string, object> { ["sub"] = Guid.NewGuid().ToString(), ["bid_support"] = true });
+        Code(await Envelope(await support.DeleteAsync(url), HttpStatusCode.Forbidden)).Should().Be("support_session_read_only");
+
+        // Delete (soft): gone from the list, still in BlueSite's deleted sites.
+        await Envelope(await admin.DeleteAsync(url), HttpStatusCode.OK);
+        Code(await Envelope(await admin.GetAsync(url), HttpStatusCode.NotFound)).Should().Be("site_not_found");
+        await using var scope = factory.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        (await db.Sites.IgnoreQueryFilters().AsNoTracking().SingleAsync(s => s.Id == Guid.Parse(id))).DeletedAt.Should().NotBeNull();
+        (await db.AuditLogs.AsNoTracking().CountAsync(a => a.ResourceId == Guid.Parse(id))).Should().BeGreaterThanOrEqualTo(4, "create, rename, quota, sharing, owners, delete");
+    }
+
     private static Task<HttpResponseMessage> Patch(HttpClient c, string url, string? ifMatch, object body)
     {
         var req = new HttpRequestMessage(HttpMethod.Patch, url) { Content = JsonContent.Create(body) };
