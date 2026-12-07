@@ -207,6 +207,37 @@ quy trình của kiểu nội dung, mẫu tài liệu; lịch sử bình luận 
      (`fullcontrol` để đọc được quyền riêng; chỉ kiểm tệp/trang/danh sách thì `read`).
 6. Nhập tenant ID, client ID, secret vào BlueDrive → **Kiểm tra kết nối**. Xong việc: xoá secret trong Entra (bước 3) và trong BlueDrive.
 
+## 10b. Kiểm thật trên site thử (P-DRIVE-13)
+
+Rào chắn (chủ sản phẩm giao, 07/12/2026): chỉ ghi trong **một** site thử; không đổi gì ở trung tâm quản trị SharePoint/M365 hay chính sách
+chia sẻ của tenant; ứng dụng chỉ có `Sites.Selected` + quyền riêng trên site đó; bí mật chỉ ở biến môi trường; không chép dữ liệu công ty
+vào kho, ảnh chụp che tên/email/tenant (`scripts/redact-screenshot.py`).
+
+Chủ sản phẩm làm (một lần): mục 10 bước 1–5 với site thử. Vai trò `fullcontrol` cần cho cả hai việc: script tạo dữ liệu mẫu (ghi) và
+công cụ chuyển đọc quyền riêng. Đặt ba biến môi trường người dùng trên máy chạy thử (không dán vào chat):
+`M365_TEST_TENANT_ID`, `M365_TEST_CLIENT_ID`, `M365_TEST_CLIENT_SECRET`.
+
+Chạy thử (`scripts/m365-test-site.ps1`, chỉ làm việc trong thư mục `BlueDrive migration test` của thư viện mặc định):
+1. `pwsh scripts/m365-test-site.ps1 seed -SiteUrl <url site> -ShareWith <một người trong tenant>` — thư mục lồng nhau tên tiếng Việt,
+   tên có ký tự đặc biệt, một tệp 4 phiên bản, một tệp 300 MB (phiên tải lên nhiều phần), một tệp có quyền riêng.
+2. BlueDrive dev → Trung tâm quản trị site → **Chuyển dữ liệu từ Microsoft 365**: kết nối bằng cùng ứng dụng, quét, chạy thử, chạy.
+3. `pwsh scripts/m365-test-site.ps1 manifest -SiteUrl <url site> -Out <tệp ngoài kho>` rồi đối chiếu với báo cáo xlsx của lần chạy:
+   - số tệp và thư mục khớp;
+   - QuickXorHash nguồn = QuickXorHash BlueDrive từng tệp (báo cáo đã so; `HashMismatches` = 0);
+   - số phiên bản của tệp nhiều phiên bản;
+   - tệp có quyền riêng mang đúng người được cấp ở BlueDrive.
+   Ghi kết quả (chỉ số đếm, không tên thật) vào mục 8.
+4. Chạy bù (delta): sửa một tệp, thêm một tệp ở site → chạy lại → chỉ hai tệp đó được chuyển.
+
+Dọn dẹp khi xong:
+1. `pwsh scripts/m365-test-site.ps1 cleanup -SiteUrl <url site>`, rồi làm trống thùng rác của site (cả thùng rác cấp hai).
+2. BlueDrive: xoá đợt chuyển và kết nối (hoặc **Quên bí mật**).
+3. Chủ sản phẩm gỡ quyền của ứng dụng:
+   - Graph Explorer `GET /sites/<id>/permissions` → `DELETE /sites/<id>/permissions/<permission id>`;
+   - Entra: xoá client secret (hoặc cả app registration);
+   - gỡ quyền `Sites.FullControl.All` đã cấp cho Graph Explorer (Entra → Enterprise applications → Graph Explorer → Permissions).
+4. Xoá ba biến môi trường trên máy chạy thử.
+
 ## 11. Điểm cần quyết
 
 - **Q1. Ba thứ Graph không đọc được**: tệp đính kèm của mục danh sách, thành viên nhóm SharePoint, điều hướng. Mặc định (đang làm): không
