@@ -1,7 +1,9 @@
 import { useCallback, useMemo, type ReactNode } from 'react'
 import type { MenuProps } from 'antd'
 import { FileExcelOutlined, FilePptOutlined, FileTextOutlined, FileWordOutlined } from '@ant-design/icons'
+import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
+import { listBlueOfficeExtensions } from '@/api/office'
 import type { NewMenuExtension } from '@/features/drive/explorer/types'
 import { useAuthStore } from '@/stores/auth'
 import { useDriveUi } from '@/stores/driveUi'
@@ -19,6 +21,17 @@ const KINDS: { kind: OfficeKind; icon: ReactNode }[] = [
 
 const KEY_PREFIX = 'office:'
 
+/** Kinds BlueOffice creates (WOPI editnew): "New" makes them there, under BlueOffice's names. Empty when BlueOffice is off. */
+export function useBlueOfficeCreates(enabled = true): ReadonlySet<string> {
+  const q = useQuery({ queryKey: ['blueoffice', 'extensions'], queryFn: listBlueOfficeExtensions, staleTime: 60 * 60 * 1000, enabled })
+  return useMemo(() => new Set(q.data?.create ?? []), [q.data])
+}
+
+/** Menu label of a kind: BlueOffice's name when it creates the kind, else the built-in editor's. */
+export function newDocLabel(t: (key: string) => string, kind: OfficeKind, blueOffice: ReadonlySet<string>): string {
+  return blueOffice.has(kind) ? t(`blueOffice.menu_${kind}`) : t(`collab.newDoc.menu.${kind}`)
+}
+
 /** Name shown in the dialog title: the explorer's folder when it is the target, else a generic label. */
 function targetName(target: DriveTarget, fallback: string): string {
   const ex = useDriveUi.getState().explorer
@@ -28,16 +41,17 @@ function targetName(target: DriveTarget, fallback: string): string {
 /** "Mới" entries of FileExplorer (extraNewMenuItems): Word / Excel / PowerPoint / .txt from blank templates. */
 export function useOfficeNewExtensions(): NewMenuExtension[] {
   const { t } = useTranslation()
+  const blueOffice = useBlueOfficeCreates()
   return useMemo(
     () =>
       KINDS.map(({ kind, icon }) => ({
         key: `${KEY_PREFIX}${kind}`,
         icon,
-        label: t(`collab.newDoc.menu.${kind}`),
+        label: newDocLabel(t, kind, blueOffice),
         onClick: (target: DriveTarget) =>
           useOfficeNew.getState().open({ kind, target, targetName: targetName(target, t('collab.newDoc.thisFolder')) }),
       })),
-    [t],
+    [t, blueOffice],
   )
 }
 
@@ -47,9 +61,10 @@ export function useOfficeNewExtensions(): NewMenuExtension[] {
  */
 export function useOfficeHeaderMenu() {
   const { t } = useTranslation()
+  const blueOffice = useBlueOfficeCreates()
   const items = useMemo<NonNullable<MenuProps['items']>>(
-    () => KINDS.map(({ kind, icon }) => ({ key: `${KEY_PREFIX}${kind}`, icon, label: t(`collab.newDoc.menu.${kind}`) })),
-    [t],
+    () => KINDS.map(({ kind, icon }) => ({ key: `${KEY_PREFIX}${kind}`, icon, label: newDocLabel(t, kind, blueOffice) })),
+    [t, blueOffice],
   )
 
   /** Handle a header menu key; returns false when the key is not an office entry. */

@@ -1698,6 +1698,12 @@
   },
   "blueOffice": {
     "open": "Open in BlueOffice",
-    "failed": "BlueOffice could not open this file"
+    "failed": "BlueOffice could not open this file",
+    "menu_docx": "BlueDoc document (.docx)",
+    "menu_xlsx": "BlueSheet spreadsheet (.xlsx)",
+    "menu_pptx": "BlueSlide presentation (.pptx)",
+    "title_docx": "New BlueDoc document in \"{{name}}\"",
+    "title_xlsx": "New BlueSheet spreadsheet in \"{{name}}\"",
+    "title_pptx": "New BlueSlide presentation in \"{{name}}\""
   }
 }

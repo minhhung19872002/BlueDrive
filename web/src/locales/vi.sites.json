@@ -1698,6 +1698,12 @@
   },
   "blueOffice": {
     "open": "Mở bằng BlueOffice",
-    "failed": "BlueOffice không mở được tệp này"
+    "failed": "BlueOffice không mở được tệp này",
+    "menu_docx": "Tài liệu BlueDoc (.docx)",
+    "menu_xlsx": "Bảng tính BlueSheet (.xlsx)",
+    "menu_pptx": "Bản trình chiếu BlueSlide (.pptx)",
+    "title_docx": "Tài liệu BlueDoc mới trong \"{{name}}\"",
+    "title_xlsx": "Bảng tính BlueSheet mới trong \"{{name}}\"",
+    "title_pptx": "Bản trình chiếu BlueSlide mới trong \"{{name}}\""
   }
 }

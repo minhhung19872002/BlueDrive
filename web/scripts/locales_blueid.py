@@ -40,6 +40,13 @@ PICKER = {
 BLUE_OFFICE = {
     "open": ("Open in BlueOffice", "Mở bằng BlueOffice"),
     "failed": ("BlueOffice could not open this file", "BlueOffice không mở được tệp này"),
+    # "New" entries when BlueOffice creates the type (Blue naming: no Microsoft product names as labels).
+    "menu_docx": ("BlueDoc document (.docx)", "Tài liệu BlueDoc (.docx)"),
+    "menu_xlsx": ("BlueSheet spreadsheet (.xlsx)", "Bảng tính BlueSheet (.xlsx)"),
+    "menu_pptx": ("BlueSlide presentation (.pptx)", "Bản trình chiếu BlueSlide (.pptx)"),
+    "title_docx": ("New BlueDoc document in \"{{name}}\"", "Tài liệu BlueDoc mới trong \"{{name}}\""),
+    "title_xlsx": ("New BlueSheet spreadsheet in \"{{name}}\"", "Bảng tính BlueSheet mới trong \"{{name}}\""),
+    "title_pptx": ("New BlueSlide presentation in \"{{name}}\"", "Bản trình chiếu BlueSlide mới trong \"{{name}}\""),
 }
 
 # Strings of the sign-in through BlueID (docs/chuyen-sang-blueid.md, step B1) — (English, Vietnamese). Used by sites-locales.py.
