@@ -141,6 +141,14 @@ public class PageContentTests
             ["source"] = "site", ["layout"] = "list", ["count"] = 4, ["pinnedIds"] = new JsonArray(Enumerable.Range(0, n).Select(_ => (JsonNode?)Guid.NewGuid().ToString()).ToArray()),
         }));
         PageContent.Validate(Pinned(10), S, Ctx);
+        PageContent.Validate(Page(PageContent.WebPart("news", new JsonObject
+        {
+            ["source"] = "all", ["layout"] = "list", ["count"] = 4, ["search"] = "dân số", ["withinDays"] = 30, ["propertyKey"] = "chu_de", ["propertyValue"] = "Sức khỏe",
+        })), S, Ctx);
+        FluentActions.Invoking(() => PageContent.Validate(Page(PageContent.WebPart("news", new JsonObject
+        {
+            ["source"] = "all", ["layout"] = "list", ["count"] = 4, ["withinDays"] = 0,
+        })), S, Ctx)).Should().Throw<AppException>();
         FluentActions.Invoking(() => PageContent.Validate(Pinned(11), S, Ctx)).Should().Throw<AppException>("at most 10 pinned news");
         PageContent.Validate(Page(PageContent.WebPart("sites", new JsonObject { ["source"] = "hub", ["layout"] = "cards", ["count"] = 6 })), S, Ctx);
     }

@@ -54,10 +54,13 @@ export function NewsView({ props }: { props: Props }) {
   const siteIds = source === 'site' ? [site.id] : source === 'hub' ? (hubId ? [hubId] : []) : ids(props.siteIds)
   const count = num(props.count, 4)
   const layout = str(props.layout) || 'topStory'
-  const pinnedIds = ids(props.pinnedIds)
+  const filters = {
+    authorId: str(props.authorId) || undefined, pinnedIds: ids(props.pinnedIds), search: str(props.search) || undefined, withinDays: num(props.withinDays, 0) || undefined,
+    propertyKey: str(props.propertyKey) || undefined, propertyValue: str(props.propertyKey) ? str(props.propertyValue) : undefined,
+  }
   const q = useQuery({
-    queryKey: ['news', source, siteIds, count, str(props.authorId), pinnedIds],
-    queryFn: () => getNews({ source, siteIds, take: count, authorId: str(props.authorId) || undefined, pinnedIds }),
+    queryKey: ['news', source, siteIds, count, filters],
+    queryFn: () => getNews({ source, siteIds, take: count, ...filters }),
     enabled: source !== 'hub' || !!hubId })
   const items = q.data ?? []
   const header = (

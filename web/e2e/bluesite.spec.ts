@@ -283,6 +283,7 @@ test('BlueSite: events, sites and news parts roll up the site hub', async ({ pag
       { id: 'w2', type: 'sites', props: { source: 'hub', layout: 'cards', count: 6, title: `Site trong hub ${marker}` } },
       { id: 'w3', type: 'news', props: { source: 'hub', layout: 'filmstrip', count: 8, title: `Tin khối ${marker}` } },
       { id: 'w4', type: 'news', props: { source: 'site', layout: 'filmstrip', count: 4, title: `Tin ghim ${marker}`, pinnedIds: [newsId] } },
+      { id: 'w5', type: 'news', props: { source: 'hub', layout: 'filmstrip', count: 4, title: `Tin lọc ${marker}`, search: `thanh vien ${marker}`, withinDays: 7 } },
     ] }] }],
   }
   const saved = await request.put(`/api/v1/pages/${pageId}/content`, { headers, data: { content } })
@@ -303,5 +304,7 @@ test('BlueSite: events, sites and news parts roll up the site hub', async ({ pag
   await expect(strip).toBeFocused()
   // A part of the hub site's own news shows the member site's post because it is pinned.
   await expect(page.getByRole('region', { name: `Tin ghim ${marker}` }).getByRole('heading', { name: `Tin thành viên ${marker}` })).toBeVisible()
+  // Filtered by title words typed without accents, published this week.
+  await expect(page.getByRole('region', { name: `Tin lọc ${marker}` }).getByRole('heading', { name: `Tin thành viên ${marker}` })).toBeVisible()
   await controlsHaveNames(page)
 })

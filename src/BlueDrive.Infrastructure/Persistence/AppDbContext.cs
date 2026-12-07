@@ -136,6 +136,7 @@ public partial class AppDbContext : DbContext, IAppDbContext, IDataProtectionKey
         b.HasPostgresExtension("ltree");
         b.HasPostgresExtension("pg_trgm");
         b.HasDbFunction(typeof(Application.Common.DbFn).GetMethod(nameof(Application.Common.DbFn.Unaccent))!).HasName("f_unaccent").HasSchema(null);
+        b.HasDbFunction(typeof(Application.Common.DbFn).GetMethod(nameof(Application.Common.DbFn.JsonText))!).HasName("jsonb_extract_path_text").HasSchema(null);
 
         b.Entity<Organization>(e =>
         {

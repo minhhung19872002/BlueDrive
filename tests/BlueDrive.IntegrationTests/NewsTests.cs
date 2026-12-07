@@ -3,6 +3,8 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using BlueDrive.IntegrationTests.Infrastructure;
 using FluentAssertions;
+using BlueDrive.Infrastructure.Persistence;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace BlueDrive.IntegrationTests;
@@ -31,6 +33,46 @@ public class NewsTests(ApiFactory factory)
     }
 
     private static List<string?> Titles(JsonElement news) => news.EnumerateArray().Select(n => n.GetProperty("title").GetString()).ToList();
+
+    [Fact]
+    public async Task News_filter_by_title_words_recent_publishing_and_a_page_property()
+    {
+        await SiteTests.EnableSitesAsync(factory);
+        var (owner, _, _) = await factory.CreateUserClientAsync("bien_tap");
+        var site = await SiteTests.CreateSiteAsync(owner, "Tin có thuộc tính");
+        var siteId = site.GetProperty("id").GetGuid();
+        var lookup = await (await owner.GetAsync($"/api/v1/sites/by-alias/{site.GetProperty("alias").GetString()}")).ReadJsonAsync();
+        var library = lookup.GetProperty("site").GetProperty("pagesLibraryId").GetGuid();
+        var cols = $"/api/v1/workspaces/{site.GetProperty("spaceId").GetGuid()}/libraries/{library}/columns";
+        (await owner.PostAsJsonAsync(cols, new { name = "Chủ đề", type = "choice", choices = new[] { "Dân số", "Sức khỏe" } })).IsSuccessStatusCode.Should().BeTrue();
+
+        var health = await PublishNewsAsync(owner, siteId, "Tiêm chủng mùa thu");
+        var people = await PublishNewsAsync(owner, siteId, "Điều tra dân số");
+        await PublishNewsAsync(owner, siteId, "Tin chưa gắn chủ đề");
+        async Task Tag(Guid page, string title, string topic)
+        {
+            var current = await (await owner.GetAsync($"/api/v1/pages/{page}?mode=edit")).ReadJsonAsync();
+            var slug = current.GetProperty("summary").GetProperty("slug").GetString();
+            (await owner.PutAsJsonAsync($"/api/v1/pages/{page}/details", new { title, slug, commentsEnabled = true, properties = new { chu_de = topic } }))
+                .StatusCode.Should().Be(HttpStatusCode.NoContent);
+        }
+        await Tag(health, "Tiêm chủng mùa thu", "Sức khỏe");
+        await Tag(people, "Điều tra dân số", "Dân số");
+        await using (var scope = factory.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            var old = await db.Pages.SingleAsync(p => p.Id == people);
+            old.PublishedAt = DateTime.UtcNow.AddDays(-40);
+            await db.SaveChangesAsync();
+        }
+
+        async Task<List<string?>> Get(string filter) => Titles(await (await owner.GetAsync($"/api/v1/news?source=site&siteIds={siteId}&take=20&{filter}")).ReadJsonAsync());
+        (await Get($"propertyKey=chu_de&propertyValue={Uri.EscapeDataString("Sức khỏe")}")).Should().Equal("Tiêm chủng mùa thu");
+        (await Get($"propertyKey=chu_de&propertyValue={Uri.EscapeDataString("Dân số")}")).Should().Equal("Điều tra dân số");
+        (await Get("withinDays=30")).Should().BeEquivalentTo(["Tiêm chủng mùa thu", "Tin chưa gắn chủ đề"], "published within 30 days");
+        (await Get("search=tiem chung")).Should().Equal(["Tiêm chủng mùa thu"], "title words without accents");
+        (await owner.GetAsync($"/api/v1/news?source=site&siteIds={siteId}&propertyKey={new string('k', 65)}&propertyValue=x")).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+    }
 
     [Fact]
     public async Task Pinned_news_lead_in_their_order_from_any_site_and_stay_trimmed()

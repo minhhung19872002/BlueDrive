@@ -32,7 +32,10 @@ public sealed record NewsItemDto(Guid PageId, Guid SiteId, string SiteAlias, str
 /// "hub" (the sites of the hub SiteIds[0], nested hubs included).</param>
 /// <param name="PinnedIds">News pinned to the first positions, in this order, from any site (SharePoint "Organize"); trimmed like the others, left out
 /// where the reader may not open them.</param>
-public sealed record NewsQuery(string Source, IReadOnlyList<Guid>? SiteIds, Guid? AuthorId, string? Search, int Take = 10, int Skip = 0, IReadOnlyList<Guid>? PinnedIds = null)
+/// <param name="WithinDays">Published in the last so many days (SharePoint "Recently added").</param>
+/// <param name="PropertyKey">With <paramref name="PropertyValue"/>: news whose page property (a column of the pages library) has this value.</param>
+public sealed record NewsQuery(string Source, IReadOnlyList<Guid>? SiteIds, Guid? AuthorId, string? Search, int Take = 10, int Skip = 0, IReadOnlyList<Guid>? PinnedIds = null,
+    int? WithinDays = null, string? PropertyKey = null, string? PropertyValue = null)
     : IRequest<IReadOnlyList<NewsItemDto>>;
 
 public sealed record BoostNewsCommand(Guid PageId, int? Order, DateTime? Until) : IRequest<Unit>;
@@ -105,6 +108,17 @@ public sealed class NewsHandlers(IAppDbContext db, PageAccess access, SiteAccess
         {
             var term = q.Search.Trim().ToLower();
             rows = rows.Where(x => DbFn.Unaccent(x.p.Title.ToLower()).Contains(DbFn.Unaccent(term)));
+        }
+        if (q.WithinDays is > 0 and <= 3650)
+        {
+            var since = now.AddDays(-q.WithinDays.Value);
+            rows = rows.Where(x => x.p.PublishedAt >= since);
+        }
+        if (!string.IsNullOrWhiteSpace(q.PropertyKey) && q.PropertyValue is { } wanted)
+        {
+            if (q.PropertyKey.Length > 64 || wanted.Length > 255) throw new AppException("Bộ lọc thuộc tính trang không hợp lệ.");
+            var key = q.PropertyKey.Trim();
+            rows = rows.Where(x => DbFn.JsonText(x.p.Properties, key) == wanted);
         }
         // Pinned news take the first positions; paging goes on through the others.
         var take = Math.Clamp(q.Take, 1, 50);
