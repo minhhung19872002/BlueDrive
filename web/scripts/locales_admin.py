@@ -45,7 +45,7 @@ SITE_ADMIN = {
         "check": ("Last check", "Lần kiểm tra gần nhất"), "checkNow": ("Check", "Kiểm tra"), "signedIn": ("Signed in", "Đăng nhập được"), "signInFailed": ("Sign-in failed", "Không đăng nhập được"),
         "usersYes": ("Reads people", "Đọc được người dùng"), "usersNo": ("Cannot read people", "Không đọc được người dùng"),
         "sitesYes": ("Lists every site", "Liệt kê được mọi site"), "sitesNo": ("Selected sites only", "Chỉ site được cấp"),
-        "edit": ("Edit", "Sửa"), "delete": ("Delete", "Xoá"), "deleteConnectionConfirm": ("Delete this connection and its migrations' reports?", "Xoá kết nối này cùng báo cáo của các lượt chuyển?"),
+        "edit": ("Edit", "Sửa"), "delete": ("Delete", "Xoá"), "deleteConnectionConfirm": ("Delete this connection? One used by a migration stays (its report needs it): forget its secret instead.", "Xoá kết nối này? Kết nối đã dùng cho lượt chuyển không xoá được (báo cáo cần nó): hãy xoá secret."),
         "migrations": ("Migrations", "Lượt chuyển"), "newMigration": ("New migration", "Tạo lượt chuyển"), "noMigration": ("No migration yet.", "Chưa có lượt chuyển."),
         "create": ("Create", "Tạo"), "created": ("Migration created", "Đã tạo lượt chuyển"), "connection": ("Connection", "Kết nối"),
         "siteUrls": ("SharePoint sites", "Site SharePoint"), "siteUrlsHint": ("One address per line.", "Mỗi dòng một địa chỉ."),

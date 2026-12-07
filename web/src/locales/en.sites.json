@@ -1445,7 +1445,7 @@
       "sitesNo": "Selected sites only",
       "edit": "Edit",
       "delete": "Delete",
-      "deleteConnectionConfirm": "Delete this connection and its migrations' reports?",
+      "deleteConnectionConfirm": "Delete this connection? One used by a migration stays (its report needs it): forget its secret instead.",
       "migrations": "Migrations",
       "newMigration": "New migration",
       "noMigration": "No migration yet.",

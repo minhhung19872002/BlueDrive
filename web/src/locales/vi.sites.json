@@ -1445,7 +1445,7 @@
       "sitesNo": "Chỉ site được cấp",
       "edit": "Sửa",
       "delete": "Xoá",
-      "deleteConnectionConfirm": "Xoá kết nối này cùng báo cáo của các lượt chuyển?",
+      "deleteConnectionConfirm": "Xoá kết nối này? Kết nối đã dùng cho lượt chuyển không xoá được (báo cáo cần nó): hãy xoá secret.",
       "migrations": "Lượt chuyển",
       "newMigration": "Tạo lượt chuyển",
       "noMigration": "Chưa có lượt chuyển.",
