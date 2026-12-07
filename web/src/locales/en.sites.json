@@ -648,6 +648,7 @@
       "alt": "Alternative text",
       "caption": "Caption",
       "link": "Link",
+      "url": "Address",
       "markdown": "Markdown",
       "language": "Language",
       "code": "Code",

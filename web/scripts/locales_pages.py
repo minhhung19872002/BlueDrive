@@ -100,7 +100,7 @@ PAGES = {
   "pane": {"inline": ("Edit the text on the page.", "Sửa nội dung trực tiếp trên trang."), "noOrgAssets": ("No approved image available to you.", "Chưa có ảnh được duyệt nào bạn xem được."), "uploadFile": ("Upload a file", "Tải tệp lên"),
            "fileId": ("…or a file id", "…hoặc mã tệp"), "item": ("Item", "Mục"), "addItem": ("Add", "Thêm"),
            "everyone": ("Everyone (no audience)", "Mọi người (không giới hạn)"), "image": ("Image", "Ảnh"), "alt": ("Alternative text", "Văn bản thay thế"),
-           "caption": ("Caption", "Chú thích"), "link": ("Link", "Liên kết"), "markdown": ("Markdown", "Markdown"), "language": ("Language", "Ngôn ngữ"),
+           "caption": ("Caption", "Chú thích"), "link": ("Link", "Liên kết"), "url": ("Address", "Địa chỉ"), "markdown": ("Markdown", "Markdown"), "language": ("Language", "Ngôn ngữ"),
            "code": ("Code", "Mã nguồn"), "lineNumbers": ("Line numbers", "Số dòng"), "wrap": ("Wrap lines", "Xuống dòng"), "widthPercent": ("Width (%)", "Độ rộng (%)"),
            "height": ("Height (px)", "Chiều cao (px)"), "title": ("Title", "Tiêu đề"), "levels": ("Heading levels", "Số cấp tiêu đề"), "subtitle": ("Subtitle", "Phụ đề"),
            "background": ("Background", "Nền"), "overlay": ("Overlay (%)", "Lớp phủ (%)"), "alignment": ("Alignment", "Căn lề"), "label": ("Button text", "Chữ trên nút"),

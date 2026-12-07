@@ -1,5 +1,6 @@
-// The English and Vietnamese files of each feature have exactly the same keys (BlueSite: spec 11 "phép thử đủ khoá ở cả hai").
-import { readFileSync } from 'node:fs'
+// The English and Vietnamese files of each feature have exactly the same keys (BlueSite: spec 11 "phép thử đủ khoá ở cả hai"),
+// and every key written literally in the code exists (a missing one shows the key itself on screen, e.g. "pages.pane.url").
+import { readFileSync, readdirSync, statSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { dirname, join } from 'node:path'
 
@@ -15,6 +16,26 @@ for (const pair of [['en.sites.json', 'vi.sites.json']]) {
     failed = true
     console.error(`${pair[0]} / ${pair[1]} differ:`, { [`only in ${pair[0]}`]: onlyA, [`only in ${pair[1]}`]: onlyB })
   }
+}
+
+// Literal keys in the code: t('a.b'), and the label/title/description/placeholder fields of tables such as the web part registry.
+const known = new Set(readdirSync(dir).filter((f) => f.startsWith('vi') && f.endsWith('.json'))
+  .flatMap((f) => keys(JSON.parse(readFileSync(join(dir, f), 'utf8')))).map((k) => k.replace(/_(zero|one|few|many|other)$/, '')))
+const src = join(dir, '..')
+const files = (d) => readdirSync(d).flatMap((n) => {
+  const p = join(d, n)
+  return statSync(p).isDirectory() ? files(p) : /\.tsx?$/.test(n) ? [p] : []
+})
+const literal = /(?:\bt\(|label:\s*|title:\s*|description:\s*|placeholder:\s*)['"]([a-zA-Z]\w*(?:\.\w+)+)['"]/g
+const missing = new Map()
+for (const file of files(src)) {
+  for (const m of readFileSync(file, 'utf8').matchAll(literal)) {
+    if (!known.has(m[1])) missing.set(m[1], file.slice(src.length + 1))
+  }
+}
+if (missing.size) {
+  failed = true
+  console.error('keys used in the code but missing from the Vietnamese files:', Object.fromEntries(missing))
 }
 if (failed) process.exit(1)
 console.log('locales OK')

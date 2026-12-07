@@ -92,3 +92,41 @@ test('Việc 1 wave 1: BlueSite pages', async ({ page }) => {
     await expect(page.getByText('Kế hoạch quý')).toBeVisible({ timeout: 20_000 })
   })
 })
+
+/** Wave 2: each web part of S-301…S-313, S-318, S-321 added through the picker as an author would, with its property pane open. */
+const WAVE2: [string, string][] = [
+  ['S-301', 'text'], ['S-302', 'markdown'], ['S-303', 'code'], ['S-304', 'divider'], ['S-304', 'spacer'], ['S-305', 'toc'],
+  ['S-306', 'banner'], ['S-306', 'button'], ['S-306', 'callToAction'], ['S-307', 'image'], ['S-308', 'imageGallery'], ['S-309', 'hero'],
+  ['S-310', 'video'], ['S-311', 'embed'], ['S-312', 'fileViewer'], ['S-313', 'documentLibrary'], ['S-318', 'news'], ['S-321', 'quickLinks'],
+]
+
+test('Việc 1 wave 2: BlueSite web parts', async ({ page }) => {
+  test.setTimeout(400_000)
+  await page.goto('/')
+  const headers = { ...CSRF, 'Content-Type': 'application/json' }
+  const request = page.request
+  expect((await request.put('/api/v1/settings', { headers, data: { 'bluesite.enabled': true } })).ok()).toBeTruthy()
+  const vi = (await page.evaluate(() => document.documentElement.lang)).startsWith('vi')
+  const labels = (await import(vi ? '../src/locales/vi.sites.json' : '../src/locales/en.sites.json', { with: { type: 'json' } })).default.pages.webParts as Record<string, string>
+  const marker = Date.now().toString(36)
+  const alias = `viec1w2-${marker}`
+  expect((await request.post('/api/v1/sites', {
+    headers, data: { type: 'team', title: `Khối ${marker}`, alias, privacy: 'private', language: 'vi', timeZone: 'Asia/Ho_Chi_Minh' },
+  })).ok()).toBeTruthy()
+  const site = (await (await request.get(`/api/v1/sites/by-alias/${alias}`, { headers })).json()).site as { id: string }
+  for (const [row, type] of WAVE2) {
+    // A fresh page per web part: the shot shows that web part alone with its pane.
+    const id = ((await (await request.post(`/api/v1/sites/${site.id}/pages`, { headers, data: { title: `${row} ${type}`, layout: 'article' } })).json()) as { id: string }).id
+    await page.goto(`/sites/${alias}/pages/${id}?edit=1`)
+    const add = page.getByRole('button', { name: /^(thêm khối|add a web part)$/i }).last()
+    await shot(page, `${row}-bs-${type}`, async () => {
+      await expect(add).toBeVisible({ timeout: 20_000 })
+      await add.click()
+      const picker = page.getByRole('dialog', { name: /thêm khối|add a web part/i })
+      await picker.getByRole('textbox').fill(labels[type])
+      await picker.getByRole('button', { name: labels[type], exact: true }).first().click()
+      await expect(picker).toBeHidden()
+      await page.waitForTimeout(800)
+    })
+  }
+})
