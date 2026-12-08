@@ -150,6 +150,10 @@ public class WopiTests(ApiFactory factory)
             if (lockId is not null) r.Headers.Add("X-WOPI-Lock", lockId);
         });
         (await Override(file, token, "LOCK", "R")).StatusCode.Should().Be(HttpStatusCode.OK);
+        // A second editor opening while BlueOffice holds the WOPI lock may still rename (the lock is checked on the rename itself).
+        var whileLocked = await (await Wopi(HttpMethod.Get, file.ToString(), token)).ReadJsonAsync();
+        whileLocked.GetProperty("UserCanRename").GetBoolean().Should().BeTrue();
+        whileLocked.GetProperty("UserCanWrite").GetBoolean().Should().BeTrue();
         var clash = await Rename("B+AOE-o c+AOE-o", "S");
         clash.StatusCode.Should().Be(HttpStatusCode.Conflict);
         LockOf(clash).Should().Be("R");
