@@ -13,6 +13,16 @@ export const authApi = {
   branding: () => api<Record<string, string>>('/auth/branding', { auth: false, timeoutMs: 10_000 }),
 };
 
+// ---------- Feedback (BlueAdmin contract 11.1) ----------
+export type FeedbackKind = 'praise' | 'problem' | 'suggestion';
+export const FEEDBACK_AREAS = ['files', 'sharing', 'office', 'sync', 'sites', 'search', 'mobile', 'admin', 'other'] as const;
+export type FeedbackArea = (typeof FEEDBACK_AREAS)[number];
+export const feedbackApi = {
+  /** The server keeps the sender only with contactAllowed. */
+  send: (body: { kind: FeedbackKind; rating: number | null; text: string; area: FeedbackArea; platform: 'android' | 'ios'; appVersion: string; contactAllowed: boolean }) =>
+    api<void>('/feedback', { method: 'POST', body, responseType: 'none' }),
+};
+
 // ---------- Drive ----------
 export const driveApi = {
   items: (workspaceId: string, folderId: string | null | undefined, page: number, sort?: string) =>
