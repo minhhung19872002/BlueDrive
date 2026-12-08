@@ -216,7 +216,8 @@ Thử chung với sản phẩm khác trên cùng máy (bộ chọn tệp, WOPI):
 BlueMail (5173) cộng cookie OIDC của Drive làm `/signin-oidc` trả **431** — chạy web với `NODE_OPTIONS=--max-http-header-size=65536` và API với
 `Kestrel__Limits__MaxRequestHeadersTotalSize=65536` (chỉ dev; máy thật mỗi sản phẩm một tên miền). `webUrl` trả cho sản phẩm khác lấy từ
 `App:PublicBaseUrl` (mặc định dev 5173 = cổng của BlueMail) → đặt `App__PublicBaseUrl=http://localhost:5200`. WOPI dev: `Wopi:FilesBaseUrl` và
-`Wopi:Issuer` = `http://localhost:5132` (`appsettings.Development.json`), khớp `BaseUrl` khai ở BlueOffice dev.
+`Wopi:Issuer` = `http://localhost:5132` (`appsettings.Development.json`), khớp `BaseUrl` khai ở BlueOffice dev. E2E `wopi.spec.ts` (mở .docx
+bằng BlueOffice để xem, rồi sửa + Ctrl+S → phiên bản mới; BlueOffice dev chạy ở 5310) chỉ chạy khi `E2E_BLUEOFFICE=1`, CI bỏ qua.
 
 ## 5. Phép thử bắt buộc (tổng hợp)
 
