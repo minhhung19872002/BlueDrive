@@ -30,6 +30,7 @@ public interface IAppDbContext
     DbSet<SavedForLater> SavedForLater { get; }
     DbSet<PageApproval> PageApprovals { get; }
     DbSet<PageView> PageViews { get; }
+    DbSet<ProductFeedback> ProductFeedback { get; }
     DbSet<FileView> FileViews { get; }
     DbSet<NewsDigest> NewsDigests { get; }
     DbSet<EventRegistration> EventRegistrations { get; }

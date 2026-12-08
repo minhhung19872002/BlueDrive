@@ -1744,5 +1744,35 @@
     "title_docx": "New BlueDoc document in \"{{name}}\"",
     "title_xlsx": "New BlueSheet spreadsheet in \"{{name}}\"",
     "title_pptx": "New BlueSlide presentation in \"{{name}}\""
+  },
+  "feedback": {
+    "menu": "Send feedback",
+    "title": "Send feedback about BlueDrive",
+    "kind": "What is it about?",
+    "kinds": {
+      "praise": "Something I like",
+      "problem": "A problem",
+      "suggestion": "An idea"
+    },
+    "rating": "How do you rate BlueDrive? (optional)",
+    "area": "Part of BlueDrive",
+    "areas": {
+      "files": "Files and folders",
+      "sharing": "Sharing",
+      "office": "Editing documents",
+      "sync": "Desktop sync",
+      "sites": "Sites and pages",
+      "search": "Search",
+      "mobile": "Mobile app",
+      "admin": "Administration",
+      "other": "Something else"
+    },
+    "text": "Your feedback",
+    "textPlaceholder": "Tell us what happened or what you would like. Do not include passwords or personal data.",
+    "textRequired": "Write your feedback.",
+    "contact": "Administrators may contact me about this feedback",
+    "contactHint": "Without this, your name is not kept with the feedback.",
+    "send": "Send",
+    "sent": "Thank you, your feedback was sent to your administrators."
   }
 }

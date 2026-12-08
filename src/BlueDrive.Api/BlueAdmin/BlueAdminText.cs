@@ -20,6 +20,16 @@ public static class BlueAdminText
 
     private static readonly Dictionary<string, (string En, string Vi)> Texts = new(StringComparer.Ordinal)
     {
+        // Product feedback areas (section 11.1).
+        ["drive.feedback.area.files"] = ("Files and folders", "Tệp và thư mục"),
+        ["drive.feedback.area.sharing"] = ("Sharing", "Chia sẻ"),
+        ["drive.feedback.area.office"] = ("Editing documents", "Soạn thảo tài liệu"),
+        ["drive.feedback.area.sync"] = ("Desktop sync", "Đồng bộ máy tính"),
+        ["drive.feedback.area.sites"] = ("Sites and pages", "Site và trang"),
+        ["drive.feedback.area.search"] = ("Search", "Tìm kiếm"),
+        ["drive.feedback.area.mobile"] = ("Mobile app", "Ứng dụng di động"),
+        ["drive.feedback.area.admin"] = ("Administration", "Quản trị"),
+        ["drive.feedback.area.other"] = ("Something else", "Khác"),
         // Errors (section 14).
         ["error.unauthorized"] = ("Sign in again: the access token is missing or not valid.", "Vui lòng đăng nhập lại: thiếu thẻ truy cập hoặc thẻ không hợp lệ."),
         ["error.insufficientScope"] = ("This token does not allow administering BlueDrive.", "Thẻ này không cho phép quản trị BlueDrive."),

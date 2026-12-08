@@ -24,6 +24,7 @@ import {
   DesktopOutlined,
   DownloadOutlined,
   LogoutOutlined,
+  MessageOutlined,
   MenuFoldOutlined,
   MenuOutlined,
   MenuUnfoldOutlined,
@@ -36,6 +37,7 @@ import {
 import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom'
+import FeedbackModal from '@/components/FeedbackModal'
 import IdleLogout from '@/components/IdleLogout'
 import NotificationBell from '@/components/NotificationBell'
 import { GlobalNavigationButton } from '@/features/sites/GlobalNavigation'
@@ -106,6 +108,7 @@ export default function MainLayout() {
 
   const [collapsed, setCollapsed] = useState(false)
   const [drawerOpen, setDrawerOpen] = useState(false)
+  const [feedbackOpen, setFeedbackOpen] = useState(false)
 
   const user = useAuthStore((s) => s.user)
   const logout = useLogout()
@@ -225,6 +228,7 @@ export default function MainLayout() {
       { key: '/devices', icon: <DesktopOutlined />, label: t('header.myDevices') },
       { key: '/desktop-app', icon: <DownloadOutlined />, label: t('header.desktopApp') },
       { key: '/support', icon: <CustomerServiceOutlined />, label: t('header.support') },
+      { key: 'feedback', icon: <MessageOutlined />, label: t('feedback.menu') },
       { key: '/reports', icon: <FileDoneOutlined />, label: t('ops.menu.reports') },
       {
         key: 'language',
@@ -240,6 +244,7 @@ export default function MainLayout() {
     ],
     onClick: ({ key }) => {
       if (key === 'logout') void logout()
+      else if (key === 'feedback') setFeedbackOpen(true)
       else if (key.startsWith('lang:')) {
         const lang = key.slice(5) as AppLanguage
         rememberLanguage(lang)
@@ -253,6 +258,7 @@ export default function MainLayout() {
   return (
     <Layout className="bd-root">
       <IdleLogout />
+      <FeedbackModal open={feedbackOpen} onClose={() => setFeedbackOpen(false)} />
       <DriveGlobalHost />
       <Header className="bd-header">
         <Button

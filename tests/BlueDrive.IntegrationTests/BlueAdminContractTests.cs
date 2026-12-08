@@ -103,6 +103,70 @@ public class BlueAdminContractTests(BlueIdApiFactory factory)
         health.GetProperty("status").GetString().Should().BeOneOf("OPERATIONAL", "DEGRADED", "INTERRUPTED");
     }
 
+    /// <summary>Section 11.1: feedback sent in the app, newest first; the sender only when they allowed contact (BlueDrive does not keep it otherwise).</summary>
+    [Fact]
+    public async Task Product_feedback_reaches_BlueAdmin_with_the_sender_only_when_they_allowed_contact()
+    {
+        var marker = Guid.NewGuid().ToString("N")[..8];
+        var open = FakeBlueId.Person.Member();
+        var quiet = FakeBlueId.Person.Member();
+        async Task Send(FakeBlueId.Person p, object body) =>
+            (await factory.BearerClient(p).PostAsJsonAsync("/api/v1/feedback", body)).EnsureSuccessStatusCode();
+        await Send(open, new { kind = "problem", rating = 2, text = $"Không mở được tệp lớn {marker}", area = "files", platform = "web", appVersion = "2026.12.1", contactAllowed = true });
+        await Send(quiet, new { kind = "praise", rating = (int?)null, text = $"Rất tiện {marker}", area = "sharing", platform = "android", appVersion = (string?)null, contactAllowed = false });
+        // The app's own checks: kind, rating, text length.
+        (await factory.BearerClient(open).PostAsJsonAsync("/api/v1/feedback", new { kind = "rant", text = "x", area = "files", platform = "web", contactAllowed = false }))
+            .StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await factory.BearerClient(open).PostAsJsonAsync("/api/v1/feedback", new { kind = "problem", rating = 6, text = new string('x', 4001), area = "files", platform = "web", contactAllowed = false }))
+            .StatusCode.Should().Be(HttpStatusCode.BadRequest);
+
+        var now = DateTime.UtcNow;
+        var range = $"from={now.AddHours(-1):O}&to={now.AddMinutes(1):O}";
+        var data = (await Envelope(await Admin().GetAsync($"/blueadmin/v1/feedback?{range}"), HttpStatusCode.OK)).GetProperty("data");
+        var mine = data.GetProperty("items").EnumerateArray().Where(i => i.GetProperty("text").GetString()!.EndsWith(marker, StringComparison.Ordinal)).ToList();
+        mine.Should().HaveCount(2);
+        // Newest first.
+        var praise = mine[0];
+        praise.GetProperty("kind").GetString().Should().Be("PRAISE");
+        praise.GetProperty("rating").ValueKind.Should().Be(JsonValueKind.Null);
+        praise.GetProperty("platform").GetString().Should().Be("android");
+        praise.GetProperty("contactAllowed").GetBoolean().Should().BeFalse();
+        praise.GetProperty("user").ValueKind.Should().Be(JsonValueKind.Null);
+        var problem = mine[1];
+        problem.GetProperty("kind").GetString().Should().Be("PROBLEM");
+        problem.GetProperty("rating").GetInt32().Should().Be(2);
+        problem.GetProperty("area").GetString().Should().Be("files");
+        problem.GetProperty("areaLabel").GetString().Should().Be("Tệp và thư mục");
+        problem.GetProperty("appVersion").GetString().Should().Be("2026.12.1");
+        problem.GetProperty("id").GetString().Should().StartWith("f_");
+        problem.GetProperty("user").GetProperty("id").GetString().Should().Be(open.Sub.ToString());
+        problem.GetProperty("user").GetProperty("displayName").GetString().Should().Be(open.Name);
+        // Without contact BlueDrive keeps no sender at all.
+        await using (var scope = factory.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<Application.Abstractions.IAppDbContext>();
+            (await db.ProductFeedback.AnyAsync(f => f.UserId == quiet.Sub)).Should().BeFalse();
+        }
+
+        // Filter, paging, English labels.
+        var kinds = (await Envelope(await Admin().GetAsync($"/blueadmin/v1/feedback?{range}&kind=PROBLEM"), HttpStatusCode.OK)).GetProperty("data");
+        kinds.GetProperty("items").EnumerateArray().Should().OnlyContain(i => i.GetProperty("kind").GetString() == "PROBLEM");
+        var first = (await Envelope(await Admin().GetAsync($"/blueadmin/v1/feedback?{range}&top=1"), HttpStatusCode.OK)).GetProperty("data");
+        var cursor = first.GetProperty("nextCursor").GetString();
+        cursor.Should().NotBeNull();
+        var second = (await Envelope(await Admin().GetAsync($"/blueadmin/v1/feedback?{range}&top=1&cursor={cursor}"), HttpStatusCode.OK)).GetProperty("data");
+        second.GetProperty("items")[0].GetProperty("id").GetString().Should().NotBe(first.GetProperty("items")[0].GetProperty("id").GetString());
+        var english = (await Envelope(await Admin(language: "en").GetAsync($"/blueadmin/v1/feedback?{range}&kind=problem"), HttpStatusCode.OK)).GetProperty("data");
+        english.GetProperty("items").EnumerateArray().First(i => i.GetProperty("text").GetString()!.EndsWith(marker, StringComparison.Ordinal))
+            .GetProperty("areaLabel").GetString().Should().Be("Files and folders");
+
+        Code(await Envelope(await Admin().GetAsync("/blueadmin/v1/feedback?from=2026-01-01T00:00:00Z&to=2026-06-01T00:00:00Z"), HttpStatusCode.BadRequest)).Should().Be("range_too_large");
+        Code(await Envelope(await Admin().GetAsync("/blueadmin/v1/feedback?to=2026-06-01T00:00:00Z"), HttpStatusCode.BadRequest)).Should().Be("validation_failed");
+        Code(await Envelope(await Admin().GetAsync($"/blueadmin/v1/feedback?{range}&top=500"), HttpStatusCode.BadRequest)).Should().Be("validation_failed");
+        Code(await Envelope(await Admin().GetAsync($"/blueadmin/v1/feedback?{range}&cursor=%25%25"), HttpStatusCode.BadRequest)).Should().Be("cursor_invalid");
+        Code(await Envelope(await Admin(roles: ["Site.Admin"]).GetAsync($"/blueadmin/v1/feedback?{range}"), HttpStatusCode.Forbidden)).Should().Be("forbidden");
+    }
+
     [Fact]
     public async Task The_person_card_shows_storage_and_changes_the_quota_with_an_ETag()
     {

@@ -1358,3 +1358,15 @@ Mã ở `src/BlueDrive.Api/BlueAdmin/`, phép thử `BlueAdminContractTests`.
   thư mục `deploy/wopi` do Docker tạo thuộc root nên user `hung` không ghi trực tiếp được. Chỉ tạo lại `api` và `web`.
   Đổi khoá: xoá tệp rồi sinh lại như trên và tạo lại `api` — token cũ hết hiệu lực, BlueOffice đọc khoá mới qua JWKS (`kid` mới).
 
+## Góp ý về sản phẩm cho BlueAdmin (P-DRIVE-14, hợp đồng BlueAdmin 11.1, 08/12/2026)
+
+- Người dùng gửi góp ý từ menu người dùng ("Gửi góp ý"): loại (khen / báo lỗi / đề xuất), điểm 1–5 tuỳ chọn, phần của sản phẩm (9 phần cố
+  định: tệp, chia sẻ, soạn thảo, đồng bộ, site, tìm kiếm, di động, quản trị, khác), nội dung ≤ 4.000 ký tự, đồng ý cho quản trị viên liên hệ.
+  `POST /api/v1/feedback`; nền tảng `web` (desktop/di động gửi `desktop`/`android`/`ios` khi có giao diện).
+- Bảng `analytics.product_feedback` theo tenant. **Người gửi chỉ được lưu khi họ đồng ý liên hệ** (`user_id` null nếu không) — hợp đồng chỉ
+  đòi không trả danh tính, BlueDrive không giữ luôn cho chắc. Không tệp đính kèm, ảnh chụp hay nhật ký máy.
+- `GET /blueadmin/v1/feedback` (quản trị viên BlueDrive, như `audit`): `from`/`to` bắt buộc tối đa 90 ngày, `kind` (PRAISE/PROBLEM/SUGGESTION,
+  sai → `validation_failed`), `top` 1–200 (mặc định 100), mới nhất trước, con trỏ `(submitted_at, id)`; `areaLabel` theo `Accept-Language`.
+  Web chưa có số phiên bản nên `appVersion` của web là null.
+- Phép thử: `BlueAdminContractTests.Product_feedback_reaches_BlueAdmin_with_the_sender_only_when_they_allowed_contact`, e2e `feedback.spec.ts`.
+

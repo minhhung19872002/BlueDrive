@@ -13,6 +13,7 @@ public partial class AppDbContext
     public DbSet<SavedForLater> SavedForLater => Set<SavedForLater>();
     public DbSet<PageApproval> PageApprovals => Set<PageApproval>();
     public DbSet<PageView> PageViews => Set<PageView>();
+    public DbSet<ProductFeedback> ProductFeedback => Set<ProductFeedback>();
     public DbSet<FileView> FileViews => Set<FileView>();
     public DbSet<NewsDigest> NewsDigests => Set<NewsDigest>();
     public DbSet<EventRegistration> EventRegistrations => Set<EventRegistration>();
@@ -107,6 +108,17 @@ public partial class AppDbContext
             e.HasIndex(x => new { x.PageId, x.ViewedAt });
             e.HasIndex(x => new { x.SiteId, x.ViewedAt });
             e.Property(x => x.ReferrerKind).HasMaxLength(20);
+        });
+        // Product feedback (BlueAdmin contract 11.1): read newest first by date range.
+        b.Entity<ProductFeedback>(e =>
+        {
+            e.ToTable("product_feedback", Schema("analytics"));
+            e.HasIndex(x => new { x.SubmittedAt, x.Id });
+            e.Property(x => x.Kind).HasMaxLength(12);
+            e.Property(x => x.Text).HasMaxLength(Domain.Entities.ProductFeedbackAreas.MaxText);
+            e.Property(x => x.Area).HasMaxLength(20);
+            e.Property(x => x.Platform).HasMaxLength(10);
+            e.Property(x => x.AppVersion).HasMaxLength(40);
         });
         b.Entity<FileView>(e =>
         {
