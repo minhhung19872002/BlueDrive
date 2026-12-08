@@ -3,10 +3,10 @@ import { CSRF } from './blueid'
 
 /**
  * BlueOffice through WOPI, end to end with a running BlueOffice dev (discovery http://localhost:5310/hosting/discovery, its bluedrive host
- * pointed at the API on 5132 — docs/chuyen-sang-blueid.md "Thử chung"). Skipped unless E2E_BLUEOFFICE=1: CI has no BlueOffice.
+ * pointed at the API on 5132 — docs/chuyen-sang-blueid.md "Thử chung"); that test is skipped unless E2E_BLUEOFFICE=1 (CI has no BlueOffice).
+ * The PostMessage test needs no BlueOffice: the launch and the editor page are stand-ins served by page.route.
  * The document signals (page rendered, word count, view banner) are BlueOffice's own test ids.
  */
-test.skip(!process.env.E2E_BLUEOFFICE, 'needs BlueOffice dev (E2E_BLUEOFFICE=1)')
 
 const stamp = Date.now().toString(36)
 
@@ -39,6 +39,7 @@ async function editor(page: Page): Promise<FrameLocator> {
 
 test('a Word document opens in BlueOffice to read, then to edit, and the save comes back as a new version', async ({ page }) => {
   test.setTimeout(180_000)
+  test.skip(!process.env.E2E_BLUEOFFICE, 'needs BlueOffice dev (E2E_BLUEOFFICE=1)')
   const { id, headers } = await newDocument(page)
   try {
     // The file page offers BlueOffice for .docx.
@@ -73,6 +74,51 @@ test('a Word document opens in BlueOffice to read, then to edit, and the save co
 
     // Closing goes back to the file.
     await page.getByRole('button', { name: /Đóng|Close/ }).first().click()
+    await expect(page).toHaveURL(new RegExp(`/files/${id}$`))
+  } finally {
+    const items = [{ type: 'file', id }]
+    await page.request.post('/api/v1/items/delete', { headers, data: { items } })
+    for (let i = 0; i < 2; i++) await page.request.post('/api/v1/trash/purge', { headers, data: items })
+  }
+})
+
+/** A stand-in editor page: notes Host_PostmessageReady and lets the test post messages to the host page. */
+const FAKE_EDITOR = 'http://blueoffice.test'
+const fakeEditorHtml = `<!doctype html><html><body><p>Fake editor</p><script>
+window.addEventListener('message', (e) => {
+  try { if (JSON.parse(e.data).MessageId === 'Host_PostmessageReady') document.body.dataset.ready = e.origin } catch {}
+})
+</script></body></html>`
+
+test('the host page answers the editor WOPI messages: share, close; other origins are ignored', async ({ page }) => {
+  const { id, headers } = await newDocument(page)
+  try {
+    await page.route(`**/api/v1/files/${id}/office**`, (route) => route.fulfill({
+      json: { app: 'BlueOffice', action: 'edit', actionUrl: `${FAKE_EDITOR}/edit?WOPISrc=x`, accessToken: 'stand-in', accessTokenTtl: Date.now() + 3_600_000 },
+    }))
+    await page.route(`${FAKE_EDITOR}/**`, (route) => route.fulfill({ contentType: 'text/html', body: fakeEditorHtml }))
+    await page.goto(`/files/${id}`)
+    await page.goto(`/files/${id}/office`)
+    const frame = page.frameLocator('iframe[name="blueoffice-frame"]')
+    // Host_PostmessageReady reached the editor, from the web's own origin.
+    await expect(frame.locator('body')).toHaveAttribute('data-ready', new URL(page.url()).origin)
+    const post = (messageId: string) => frame.locator('body').evaluate((_, m) =>
+      window.parent.postMessage(JSON.stringify({ MessageId: m, SendTime: Date.now(), Values: {} }), '*'), messageId)
+
+    // UI_Sharing opens BlueDrive's share dialog.
+    await post('UI_Sharing')
+    const share = page.getByRole('dialog').filter({ hasText: /Chia sẻ|Share/ })
+    await expect(share).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(share).toBeHidden()
+
+    // The same message from the host page itself (not the editor's frame and origin) does nothing.
+    await page.evaluate(() => window.postMessage(JSON.stringify({ MessageId: 'UI_Close' }), '*'))
+    await page.waitForTimeout(300)
+    await expect(page).toHaveURL(new RegExp(`/files/${id}/office$`))
+
+    // UI_Close from the editor goes back to the file.
+    await post('UI_Close')
     await expect(page).toHaveURL(new RegExp(`/files/${id}$`))
   } finally {
     const items = [{ type: 'file', id }]

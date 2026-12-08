@@ -20,6 +20,8 @@ public sealed class WopiOptions
     public string? SigningKeyFile { get; init; }
     public string Issuer { get; init; } = "";
     public string FilesBaseUrl { get; init; } = "";
+    /// <summary>The web app (<c>App:PublicBaseUrl</c>): the host page of the editor's iframe, BlueDrive's links in CheckFileInfo.</summary>
+    public string WebBaseUrl { get; init; } = "";
     /// <summary>Contract 5: a lock lasts 30 minutes unless refreshed.</summary>
     public static readonly TimeSpan LockDuration = TimeSpan.FromMinutes(30);
     /// <summary>Microsoft recommends access tokens of 10 hours.</summary>
@@ -37,6 +39,7 @@ public sealed class WopiOptions
             SigningKeyFile = config["Wopi:SigningKeyFile"],
             Issuer = (config["Wopi:Issuer"] ?? web).TrimEnd('/'),
             FilesBaseUrl = (config["Wopi:FilesBaseUrl"] ?? web + "/api/v1/wopi/files").TrimEnd('/'),
+            WebBaseUrl = web,
         };
     }
 }

@@ -114,7 +114,7 @@ public sealed class WopiFilesController(WopiOptions options, WopiTokens tokens, 
         var version = Served(file, rights);
         var size = version is null ? 0 : await db.FileVersions.Where(v => v.Id == version).Select(v => v.SizeBytes).FirstAsync(ct);
         var name = await db.Users.Where(u => u.Id == uid).Select(u => u.FullName).FirstOrDefaultAsync(ct) ?? "";
-        var web = options.Issuer;
+        var web = options.WebBaseUrl;
         return Ok(new Dictionary<string, object?>
         {
             ["BaseFileName"] = file.Name,
@@ -134,6 +134,12 @@ public sealed class WopiFilesController(WopiOptions options, WopiTokens tokens, 
             ["DisableExport"] = !rights.Has(AccessRight.Download),
             ["DisablePrint"] = !rights.Has(AccessRight.Print),
             ["FileSharingUrl"] = $"{web}/files/{file.Id}",
+            ["FileVersionUrl"] = $"{web}/files/{file.Id}?tab=versions",
+            // WOPI PostMessage: the editor talks to the host page (BlueOfficePage) — Close, Share and Version history open BlueDrive's own.
+            ["PostMessageOrigin"] = new Uri(web).GetLeftPart(UriPartial.Authority),
+            ["ClosePostMessage"] = true,
+            ["FileSharingPostMessage"] = true,
+            ["FileVersionPostMessage"] = true,
             ["LastModifiedTime"] = (file.UpdatedAt ?? file.CreatedAt).ToString("o"),
         });
     }

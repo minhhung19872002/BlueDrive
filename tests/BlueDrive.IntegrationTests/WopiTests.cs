@@ -92,6 +92,12 @@ public class WopiTests(ApiFactory factory)
         info.GetProperty("UserCanWrite").GetBoolean().Should().BeTrue();
         info.GetProperty("SupportsLocks").GetBoolean().Should().BeTrue();
         info.GetProperty("DisableExport").GetBoolean().Should().BeFalse();
+        // PostMessage: the host page is the web app; Close, Share and Versions go to BlueDrive's own screens.
+        info.GetProperty("PostMessageOrigin").GetString().Should().Be("http://localhost");
+        info.GetProperty("ClosePostMessage").GetBoolean().Should().BeTrue();
+        info.GetProperty("FileSharingPostMessage").GetBoolean().Should().BeTrue();
+        info.GetProperty("FileVersionPostMessage").GetBoolean().Should().BeTrue();
+        info.GetProperty("FileSharingUrl").GetString().Should().Be($"http://localhost/files/{file}");
         var version = info.GetProperty("Version").GetString()!;
 
         var got = await Wopi(HttpMethod.Get, $"{file}/contents", token);

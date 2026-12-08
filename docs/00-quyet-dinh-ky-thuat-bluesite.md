@@ -1357,6 +1357,11 @@ Mã ở `src/BlueDrive.Api/BlueAdmin/`, phép thử `BlueAdminContractTests`.
   `.env.bak-truoc-wopi-*`). Khoá RSA 3072 sinh trên VM trong container dùng một lần (image API, không mạng), chủ root, quyền 400 —
   thư mục `deploy/wopi` do Docker tạo thuộc root nên user `hung` không ghi trực tiếp được. Chỉ tạo lại `api` và `web`.
   Đổi khoá: xoá tệp rồi sinh lại như trên và tạo lại `api` — token cũ hết hiệu lực, BlueOffice đọc khoá mới qua JWKS (`kid` mới).
+- **WOPI PostMessage (08/12/2026)**: CheckFileInfo gửi `PostMessageOrigin` (origin của web, `App:PublicBaseUrl` — trang chứa iframe, không
+  phải `Wopi:Issuer`), `ClosePostMessage`, `FileSharingPostMessage`, `FileVersionPostMessage`, `FileVersionUrl`; `FileSharingUrl` cũng lấy
+  địa chỉ web (trước lấy `Issuer`, ở dev là cổng API). Trang `/files/:id/office` gửi `Host_PostmessageReady` mỗi lần khung tải, chỉ đọc
+  tin đến từ đúng origin của `actionUrl` **và** đúng `contentWindow` của iframe: `UI_Close` → đóng, `UI_Sharing` → hộp chia sẻ của
+  BlueDrive, `UI_FileVersions` → tab phiên bản. E2E `wopi.spec.ts` dùng trang soạn giả (`page.route`), không cần BlueOffice.
 
 ## Góp ý về sản phẩm cho BlueAdmin (P-DRIVE-14, hợp đồng BlueAdmin 11.1, 08/12/2026)
 
