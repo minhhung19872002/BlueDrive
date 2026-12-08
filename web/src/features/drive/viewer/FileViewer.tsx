@@ -253,7 +253,8 @@ export default function FileViewer({ fileId, onClose, prevId, nextId, onNavigate
             </Tooltip>
           )}
           <Tooltip title={t('actions.info')}>
-            <Button type={sideOpen ? 'primary' : 'text'} ghost={sideOpen} icon={<InfoCircleOutlined />} onClick={() => setSideOpen(!sideOpen)} />
+            <Button type={sideOpen ? 'primary' : 'text'} ghost={sideOpen} icon={<InfoCircleOutlined />} onClick={() => setSideOpen(!sideOpen)}
+              aria-label={t('actions.info')} aria-pressed={sideOpen} />
           </Tooltip>
           <Tooltip title={t('common.close')}>
             <Button type="text" icon={<CloseOutlined />} onClick={onClose} aria-label={t('common.close')} />

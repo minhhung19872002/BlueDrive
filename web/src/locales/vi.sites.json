@@ -1774,5 +1774,12 @@
     "contactHint": "Nếu không chọn, tên bạn không được lưu cùng góp ý.",
     "send": "Gửi",
     "sent": "Cảm ơn bạn, góp ý đã được gửi tới quản trị viên."
+  },
+  "fileViewers": {
+    "title": "Người đã mở tệp",
+    "hidden": "Tổ chức không hiện tên người đã mở tệp.",
+    "none": "Chưa ai mở tệp này.",
+    "more": "Xem tất cả ({{count}})",
+    "hint": "Chỉ người sửa được tệp mới thấy danh sách này."
   }
 }

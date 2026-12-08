@@ -298,7 +298,7 @@ public partial class AppDbContext : DbContext, IAppDbContext, IDataProtectionKey
 
         b.Entity<UserFavorite>().HasIndex(x => new { x.UserId, x.ItemType, x.ItemId }).IsUnique();
         b.Entity<WopiLock>(e => { e.HasIndex(x => x.FileId).IsUnique(); e.Property(x => x.Lock).HasMaxLength(1024); });
-        b.Entity<RecentItem>(e => { e.HasIndex(x => new { x.UserId, x.ItemId }).IsUnique(); e.HasIndex(x => new { x.UserId, x.AccessedAt }); });
+        b.Entity<RecentItem>(e => { e.HasIndex(x => new { x.UserId, x.ItemId }).IsUnique(); e.HasIndex(x => new { x.UserId, x.AccessedAt }); e.HasIndex(x => new { x.ItemId, x.AccessedAt }); });
 
         b.Entity<ResourcePermission>(e =>
         {

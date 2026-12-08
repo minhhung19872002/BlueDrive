@@ -50,8 +50,8 @@ Ký hiệu cột BlueSite/BlueDrive: **Có** / **Thiếu** / **Khác có chủ �
 | Khách được chia sẻ mục không phải của họ | — | Thiếu (kiểm lại hành vi hiện tại) | Đề xuất BlueDrive |
 | Quyền khách tự hết hạn sau N ngày | Hạn của quyền được cấp (theo từng lần chia sẻ) | Khác (không có hạn chung cho khách) | Đề xuất BlueDrive |
 | Mã xác minh phải xác thực lại sau N ngày | — (khách đăng nhập qua BlueID) | Khác có chủ ý | — |
-| Kiểu liên kết mặc định (người cụ thể / trong tổ chức / bất kỳ ai) | — | Thiếu | Đề xuất BlueDrive + BlueAdmin |
-| Cho chủ OneDrive xem tên người đã xem tệp | — | Thiếu | Đề xuất BlueDrive |
+| Kiểu liên kết mặc định (người cụ thể / trong tổ chức / bất kỳ ai) | Luôn "Hạn chế" | Khác có chủ ý | Liên kết "trong tổ chức"/"bất kỳ ai" của BlueDrive cấp quyền ngay khi tạo, và tab Liên kết tự tạo liên kết khi mở → mặc định khác "Hạn chế" thì chỉ cần mở hộp chia sẻ là đã cấp quyền cho cả tổ chức (08/12/2026) |
+| Cho chủ OneDrive xem tên người đã xem tệp | Ngăn thông tin tệp "Người đã mở tệp" (người sửa được tệp), tắt bằng `share.show_file_viewers`; tệp trong site còn theo `bluesite.track_viewers` | Có (08/12/2026) | BlueDrive; `FileViewersTests`, e2e `file-viewers.spec.ts` |
 | Cho chủ site hiện tên người xem trang | `bluesite.track_viewers` | Có | BlueSite |
 | Liên kết ngắn | — | Thiếu (ưu tiên thấp) | — |
 | Liên kết "bất kỳ ai": bắt buộc hết hạn, số ngày tối đa | `share.anyone_link_max_days` | Có | BlueDrive + BlueAdmin (`anyoneLinkMaxDays`) |

@@ -342,6 +342,10 @@ public class DriveController : ApiControllerBase
     [HttpGet("files/{id:guid}")]
     public Task<FileDetailDto> File(Guid id, [FromQuery] bool recordView = false) => Mediator.Send(new GetFileDetailQuery(id, recordView));
 
+    /// <summary>Người đã mở tệp (như "Người xem tệp" của OneDrive): chỉ người sửa được tệp, khi quản trị không tắt.</summary>
+    [HttpGet("files/{id:guid}/viewers")]
+    public Task<FileViewersDto> FileViewers(Guid id) => Mediator.Send(new GetFileViewersQuery(id));
+
     [HttpPut("files/{id:guid}/name"), SyncIfMatch]
     public async Task<IActionResult> RenameFile(Guid id, [FromBody] NameBody body) { await Mediator.Send(new RenameFileCommand(id, body.Name)); return NoContent(); }
 

@@ -1379,3 +1379,15 @@ Mã ở `src/BlueDrive.Api/BlueAdmin/`, phép thử `BlueAdminContractTests`.
   Web chưa có số phiên bản nên `appVersion` của web là null.
 - Phép thử: `BlueAdminContractTests.Product_feedback_reaches_BlueAdmin_with_the_sender_only_when_they_allowed_contact`, e2e `feedback.spec.ts`.
 
+## Người đã mở tệp (như "file viewers" của OneDrive, 08/12/2026)
+
+- Nguồn là `recent_items` (mỗi người một dòng mỗi tệp, lần mở gần nhất) chứ không phải `analytics.file_views`: bảng sau chỉ ghi tệp trong
+  site, chia theo tháng và chưa có hạn xoá — ghi mọi lần xem của cả Drive vào đó là phình không giới hạn. Hệ quả có chủ ý: người tự xoá tệp
+  khỏi "Gần đây" thì cũng không còn trong danh sách; lần tải lên/sửa cũng tính là "đã mở". Thêm chỉ mục `(item_id, accessed_at)`.
+- `GET /api/v1/files/{id}/viewers`: chỉ người có quyền sửa tệp (`EditItems`, người chỉ đọc nhận 403), tối đa 100 người mới nhất + tổng số.
+  Cài đặt `share.show_file_viewers` (mặc định bật, như SharePoint) tắt toàn bộ; tệp nằm trong thư viện của site còn phải theo
+  `bluesite.track_viewers` (site đã chọn không ghi tên người xem thì ở đây cũng không hiện).
+- **Không làm "kiểu liên kết mặc định"** của SharePoint: liên kết "trong tổ chức"/"bất kỳ ai" của BlueDrive cấp quyền ngay khi tạo và tab
+  Liên kết tự tạo liên kết lúc mở, nên mặc định rộng hơn "Hạn chế" biến việc mở hộp chia sẻ thành việc cấp quyền.
+- Nút ⓘ (thông tin) của trình xem tệp chỉ có biểu tượng, không có tên truy cập được → thêm `aria-label` + `aria-pressed`.
+

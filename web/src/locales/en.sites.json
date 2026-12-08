@@ -1774,5 +1774,12 @@
     "contactHint": "Without this, your name is not kept with the feedback.",
     "send": "Send",
     "sent": "Thank you, your feedback was sent to your administrators."
+  },
+  "fileViewers": {
+    "title": "People who opened this file",
+    "hidden": "Your organisation does not show who opened files.",
+    "none": "Nobody has opened it yet.",
+    "more": "Show all ({{count}})",
+    "hint": "Only people who can edit the file see this list."
   }
 }

@@ -17,6 +17,7 @@ import FileTypeIcon from '../components/FileTypeIcon'
 import { useFileDetail } from '../hooks'
 import { APPROVAL_COLORS, folderUrl } from '../utils'
 import AccessSummary from './AccessSummary'
+import FileViewersSection from './FileViewersSection'
 import MetadataEditor from './MetadataEditor'
 
 export type InfoSubject =
@@ -191,6 +192,7 @@ function FileInfo({ id, onManageAccess }: { id: string; onManageAccess?: InfoPan
         id={f.id}
         onManage={onManageAccess ? () => onManageAccess({ type: 'file', id: f.id, name: f.name, workspaceId: f.workspaceId }) : undefined}
       />
+      {f.access.canEdit && <FileViewersSection fileId={f.id} />}
     </>
   )
 }

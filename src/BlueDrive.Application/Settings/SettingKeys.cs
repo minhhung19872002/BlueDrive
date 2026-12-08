@@ -36,6 +36,7 @@ public static class SettingKeys
     public const string SyncJournalRetentionDays = "sync.journal_retention_days";
     public const string SyncPollSeconds = "sync.poll_seconds";
     public const string ShareLinkAllowEdit = "share.link_allow_edit";
+    public const string ShareShowFileViewers = "share.show_file_viewers";
     public const string ShareExternal = "share.external";
     public const string ShareAnyoneLinkMaxDays = "share.anyone_link_max_days";
     public const string GuestEnabled = "guest.enabled";
@@ -105,6 +106,7 @@ public static class SettingKeys
         new(GuestEnabled, true, "Khách bên ngoài", "Cho phép chia sẻ cho khách bên ngoài (khách mời BlueID)", "boolean"),
         new(GuestAllowedDomains, Array.Empty<string>(), "Khách bên ngoài", "Chỉ chia sẻ cho khách có email thuộc các tên miền (để trống = mọi tên miền)", "tags"),
         new(GuestBlockedDomains, Array.Empty<string>(), "Khách bên ngoài", "Không chia sẻ cho khách có email thuộc các tên miền", "tags"),
+        new(ShareShowFileViewers, true, "Chia sẻ", "Người sửa được tệp xem tên người đã mở tệp (tệp trong site còn theo cài đặt ghi tên người xem của BlueSite)", "boolean"),
         new(ShareLinkAllowEdit, true, "Chia sẻ", "Cho phép liên kết chia sẻ cho người không đăng nhập chỉnh sửa tài liệu (Word, Excel, PowerPoint)", "boolean"),
         new(DownloadUnusualPerHour, 200, "Giám sát", "Ngưỡng tải xuống bất thường (tệp/giờ)", "number"),
         new(AlertEmailAdmins, true, "Giám sát", "Gửi email cảnh báo cho quản trị viên", "boolean"),

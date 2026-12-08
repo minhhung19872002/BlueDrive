@@ -4220,6 +4220,9 @@ namespace BlueDrive.Infrastructure.Persistence.Migrations
                     b.HasKey("Id")
                         .HasName("pk_recent_items");
 
+                    b.HasIndex("ItemId", "AccessedAt")
+                        .HasDatabaseName("ix_recent_items_item_id_accessed_at");
+
                     b.HasIndex("UserId", "AccessedAt")
                         .HasDatabaseName("ix_recent_items_user_id_accessed_at");
 

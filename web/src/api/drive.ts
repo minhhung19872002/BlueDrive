@@ -58,6 +58,21 @@ export async function updateFolder(id: string, body: { name?: string | null }): 
 }
 
 /** `recordView` = the user actually opened the file (adds it to "Gần đây"); false for info panels. */
+export interface FileViewer {
+  userId: string
+  name: string
+  lastOpenedAt: string
+}
+
+/** OneDrive's "file viewers" (editors only); shown=false when the organisation hides names. */
+export interface FileViewers {
+  shown: boolean
+  total: number
+  viewers: FileViewer[]
+}
+
+export const getFileViewers = (id: string) => api.get<FileViewers>(`/files/${id}/viewers`).then((r) => r.data)
+
 export async function getFile(id: string, recordView = false): Promise<FileDetail> {
   const { data } = await api.get<FileDetail>(`/files/${id}`, { params: recordView ? { recordView: true } : undefined })
   return data
