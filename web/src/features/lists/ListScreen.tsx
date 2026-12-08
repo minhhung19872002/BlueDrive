@@ -126,7 +126,7 @@ export default function ListScreen({ site, listId }: { site: Site; listId: strin
     initialPageParam: { cursor: null as string | null, page: 1 },
     queryFn: ({ pageParam }) => queryItems(listId, { viewId: view!.id, filters, search: term || null, cursor: pageParam.cursor, page: pageParam.page, pageSize: 100 }),
     getNextPageParam: (last: ItemsPage, all) =>
-      last.nextCursor ? { cursor: last.nextCursor, page: all.length + 1 } : last.groups && last.items.length === last.pageSize ? { cursor: null, page: all.length + 1 } : undefined,
+      last.nextCursor ? { cursor: last.nextCursor, page: all.length + 1 } : (last.pagedByNumber || last.groups) && last.items.length === last.pageSize ? { cursor: null, page: all.length + 1 } : undefined,
   })
   const pages = items.data?.pages ?? []
   const merged: ItemsPage | undefined = pages.length

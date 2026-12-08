@@ -1296,6 +1296,10 @@ Mã ở `src/BlueDrive.Api/BlueAdmin/`, phép thử `BlueAdminContractTests`.
 - Tên site theo ngôn ngữ (S-208): `SiteLanguages.Titles` (ngôn ngữ → tên) nằm trong jsonb `sites.languages` sẵn có (không migration), chỉ cho
   ngôn ngữ dịch của site, ≤ 255 ký tự, bỏ ký tự điều khiển. Tên gốc vẫn là tên của Space (danh bạ, tìm kiếm, quản trị dùng tên gốc); bản dịch
   chỉ đổi phần hiển thị trong site (đầu trang, chân trang) theo ngôn ngữ giao diện — như tên site đa ngôn ngữ của SharePoint.
+- Cột sắp thứ hai của dạng xem danh sách (S-403): `library_views.sort_by2/sort_descending2`. Trang có hai cột sắp đọc bằng OFFSET (như dạng
+  xem nhóm, `pagedByNumber`), không con trỏ: con trỏ trên hai cột có thể trống cần nhiều khoảng ghép `OR` — đúng thứ làm PostgreSQL đọc cả
+  danh sách (mục 14). Đường một cột (chỉ mục `(expr NULLS FIRST, id)` + con trỏ theo hàng) giữ nguyên, nên số đo 1 triệu mục không đổi; dạng
+  xem hai cột trên danh sách rất lớn nên kèm bộ lọc theo cột có chỉ mục.
 - "Chia sẻ với người ngoài" của lượt dùng site (S-901): đọc trực tiếp `share_links` (phạm vi `anyone`, chưa thu hồi, chưa hết hạn) và
   `acl_entries` của khách trên các nút của site — không qua số liệu đêm. Chỉ trả cho người có `ManagePermissions` trên site (với người khác
   trường là `null`): danh sách nêu tên mục mà người xem báo cáo có thể không mở được, như báo cáo quyền của chủ site.

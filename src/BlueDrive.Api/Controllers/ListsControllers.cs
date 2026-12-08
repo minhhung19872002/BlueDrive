@@ -25,7 +25,8 @@ public sealed record OrderBody(IReadOnlyList<Guid> Order);
 
 public sealed record ListViewBody(string Name, ViewKind Kind, bool Personal, bool IsDefault, IReadOnlyList<string> Columns, string? SortBy = null, bool SortDescending = false,
     IReadOnlyList<ListFilter>? Filters = null, string? GroupBy = null, string? GroupBy2 = null, bool GroupDescending = false, string? BoardColumn = null,
-    string? CalendarStart = null, string? CalendarEnd = null, JsonElement? Card = null, JsonElement? Totals = null, JsonElement? Format = null);
+    string? CalendarStart = null, string? CalendarEnd = null, JsonElement? Card = null, JsonElement? Totals = null, JsonElement? Format = null,
+    string? SortBy2 = null, bool SortDescending2 = false);
 
 public sealed record ListItemsBody(Guid? ViewId = null, IReadOnlyList<ListFilter>? Filters = null, string? SortBy = null, bool? SortDescending = null, string? Search = null,
     string? Cursor = null, int Page = 1, int PageSize = 100, bool IncludeTotal = true, bool IgnoreViewFilters = false, bool NoGroups = false);
@@ -164,7 +165,7 @@ public class ListsController : ApiControllerBase
     public async Task<IActionResult> UpdateView(Guid id, Guid viewId, ListViewBody b) => Ok(new { id = await Mediator.Send(View(id, viewId, b)) });
 
     private static SaveListViewCommand View(Guid id, Guid? viewId, ListViewBody b) => new(id, viewId, b.Name, b.Kind, b.Personal, b.IsDefault, b.Columns, b.SortBy, b.SortDescending,
-        b.Filters, b.GroupBy, b.GroupBy2, b.GroupDescending, b.BoardColumn, b.CalendarStart, b.CalendarEnd, b.Card, b.Totals, b.Format);
+        b.Filters, b.GroupBy, b.GroupBy2, b.GroupDescending, b.BoardColumn, b.CalendarStart, b.CalendarEnd, b.Card, b.Totals, b.Format, b.SortBy2, b.SortDescending2);
 
     [HttpDelete("views/{viewId:guid}")]
     public async Task<IActionResult> DeleteView(Guid id, Guid viewId)

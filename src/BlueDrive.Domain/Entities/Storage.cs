@@ -397,6 +397,9 @@ public class LibraryView : Entity
     public List<string> Columns { get; set; } = [];
     public string? SortBy { get; set; }
     public bool SortDescending { get; set; }
+    /// <summary>BlueSite lists (S-403): a second sort column, like SharePoint's "then by".</summary>
+    public string? SortBy2 { get; set; }
+    public bool SortDescending2 { get; set; }
     /// <summary>JSON list of { column, op, value } (op: eq, ne, contains, gt, lt, empty, notempty).</summary>
     public string Filters { get; set; } = "[]";
     public string? GroupBy { get; set; }

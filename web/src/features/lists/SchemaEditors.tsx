@@ -296,8 +296,16 @@ export function ViewEditor({ list, columns, view, onClose, onSaved }: { list: Si
           <Col xs={24} md={12}>
             <Form.Item label={t('lists.views.sortBy')}>
               <Space.Compact style={{ width: '100%' }}>
-                <Select allowClear style={{ width: '70%' }} value={v.sortBy ?? undefined} onChange={(x) => set({ sortBy: x ?? null })} options={fields} />
+                <Select allowClear style={{ width: '70%' }} value={v.sortBy ?? undefined} onChange={(x) => set({ sortBy: x ?? null, sortBy2: x ? v.sortBy2 : null })} options={fields} />
                 <Select style={{ width: '30%' }} value={v.sortDescending} onChange={(x) => set({ sortDescending: x })} options={[{ value: false, label: '↑' }, { value: true, label: '↓' }]} aria-label={t('lists.views.direction')} />
+              </Space.Compact>
+            </Form.Item>
+            <Form.Item label={t('lists.views.thenSortBy')}>
+              <Space.Compact style={{ width: '100%' }}>
+                <Select allowClear style={{ width: '70%' }} disabled={!v.sortBy} value={v.sortBy2 ?? undefined} onChange={(x) => set({ sortBy2: x ?? null })}
+                  options={fields.filter((f) => f.value !== v.sortBy)} aria-label={t('lists.views.thenSortBy')} />
+                <Select style={{ width: '30%' }} disabled={!v.sortBy2} value={v.sortDescending2 ?? false} onChange={(x) => set({ sortDescending2: x })}
+                  options={[{ value: false, label: '↑' }, { value: true, label: '↓' }]} aria-label={t('lists.views.direction2')} />
               </Space.Compact>
             </Form.Item>
           </Col>

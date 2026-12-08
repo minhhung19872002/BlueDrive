@@ -163,6 +163,55 @@ public class ListTests(ApiFactory factory)
         (await c.Owner.DeleteAsync($"/api/v1/lists/{listId}/columns/{qtyId}")).StatusCode.Should().Be(HttpStatusCode.Conflict);
     }
 
+    /// <summary>S-403: a view sorts by a second column ("then by"), paged by number; a column header click sorts by that column alone.</summary>
+    [Fact]
+    public async Task A_view_sorts_by_two_columns()
+    {
+        var c = await SiteAsync();
+        var listId = await CreateListAsync(c.Owner, c.SiteId, "Hai cột sắp");
+        await AddColumnAsync(c.Owner, listId, new { name = "Status", type = "choice", choices = new[] { "Open", "Done" } });
+        await AddColumnAsync(c.Owner, listId, new { name = "Points", type = "number" });
+        var data = new (string Title, string? Status, int Points)[] { ("A", "Open", 1), ("B", "Done", 5), ("C", "Open", 7), ("D", null, 2), ("E", "Done", 3), ("F", "Open", 4) };
+        foreach (var (title, status, points) in data) await AddItemAsync(c.Member, listId, new { title, status, points });
+
+        var viewResponse = await c.Owner.PostAsJsonAsync($"/api/v1/lists/{listId}/views", new
+        {
+            name = "Trạng thái rồi điểm", kind = "list", personal = false, isDefault = false, columns = new[] { "title", "status", "points" },
+            sortBy = "status", sortDescending = false, sortBy2 = "points", sortDescending2 = true,
+        });
+        viewResponse.StatusCode.Should().Be(HttpStatusCode.OK, await viewResponse.Content.ReadAsStringAsync());
+        var viewId = (await viewResponse.ReadJsonAsync()).GetProperty("id").GetGuid();
+        var view = (await (await c.Visitor.GetAsync($"/api/v1/lists/{listId}/views")).ReadJsonAsync()).EnumerateArray().Single(v => v.GetProperty("id").GetGuid() == viewId);
+        view.GetProperty("sortBy2").GetString().Should().Be("points");
+        view.GetProperty("sortDescending2").GetBoolean().Should().BeTrue();
+
+        // Blank status first (ascending), then Done by points down, then Open by points down; pages by number, no cursor.
+        var seen = new List<string?>();
+        for (var page = 1; ; page++)
+        {
+            var p = await QueryAsync(c.Visitor, listId, new { viewId, pageSize = 4, page });
+            p.GetProperty("nextCursor").ValueKind.Should().Be(JsonValueKind.Null);
+            seen.AddRange(Titles(p));
+            if (!p.GetProperty("pagedByNumber").GetBoolean()) break;
+        }
+        seen.Should().Equal("D", "B", "E", "C", "F", "A");
+        // A header click: that column alone, with a cursor again.
+        Titles(await QueryAsync(c.Visitor, listId, new { viewId, sortBy = "points" })).Should().Equal("A", "D", "E", "F", "B", "C");
+
+        // "Then by" needs a first sort and another column; a multi-value column cannot sort.
+        var bad = await c.Owner.PutAsJsonAsync($"/api/v1/lists/{listId}/views/{viewId}", new
+        {
+            name = "Trạng thái rồi điểm", kind = "list", personal = false, isDefault = false, columns = new[] { "title" }, sortBy2 = "points",
+        });
+        bad.StatusCode.Should().Be(HttpStatusCode.OK);
+        (await (await c.Visitor.GetAsync($"/api/v1/lists/{listId}/views")).ReadJsonAsync()).EnumerateArray().Single(v => v.GetProperty("id").GetGuid() == viewId)
+            .GetProperty("sortBy2").ValueKind.Should().Be(JsonValueKind.Null);
+        (await c.Owner.PutAsJsonAsync($"/api/v1/lists/{listId}/views/{viewId}", new
+        {
+            name = "Sai", kind = "list", personal = false, isDefault = false, columns = new[] { "title" }, sortBy = "status", sortBy2 = "khong_co",
+        })).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+    }
+
     [Fact]
     public async Task Views_filter_sort_group_total_and_page_with_a_cursor()
     {

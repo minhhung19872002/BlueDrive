@@ -58,7 +58,7 @@ public sealed record ListFilter(string Column, string Op, JsonElement? Value);
 
 public sealed record ListViewDto(Guid Id, string Name, ViewKind Kind, bool Personal, bool IsDefault, IReadOnlyList<string> Columns, string? SortBy, bool SortDescending,
     IReadOnlyList<ListFilter> Filters, string? GroupBy, string? GroupBy2, bool GroupDescending, string? BoardColumn, string? CalendarStart, string? CalendarEnd,
-    JsonElement? Card, JsonElement? Totals, JsonElement? Format, int SortOrder);
+    JsonElement? Card, JsonElement? Totals, JsonElement? Format, int SortOrder, string? SortBy2 = null, bool SortDescending2 = false);
 
 public sealed record PersonRef(Guid Id, string Name);
 
@@ -72,7 +72,7 @@ public sealed record ListGroupDto(JsonElement? Value, int Count, IReadOnlyList<L
 /// <param name="GroupsAreLowerBounds">Group counts read the first ListQuery.GroupScanLimit items only.</param>
 public sealed record ListItemsPage(IReadOnlyList<ListItemDto> Items, long Total, int Page, int PageSize, string? NextCursor, IReadOnlyList<ListGroupDto>? Groups,
     IReadOnlyDictionary<string, decimal?>? Totals, IReadOnlyDictionary<string, JsonElement> Lookups, IReadOnlyDictionary<Guid, string> People,
-    bool TotalIsLowerBound = false, bool GroupsAreLowerBounds = false, IReadOnlyDictionary<Guid, string>? Terms = null);
+    bool TotalIsLowerBound = false, bool GroupsAreLowerBounds = false, IReadOnlyDictionary<Guid, string>? Terms = null, bool PagedByNumber = false);
 
 public sealed record ListItemVersionDto(Guid Id, string Label, JsonElement Values, PersonRef? ModifiedBy, DateTime ModifiedAt, bool Current);
 

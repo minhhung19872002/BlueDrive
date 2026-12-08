@@ -2205,9 +2205,17 @@ namespace BlueDrive.Infrastructure.Persistence.Migrations
                         .HasColumnType("text")
                         .HasColumnName("sort_by");
 
+                    b.Property<string>("SortBy2")
+                        .HasColumnType("text")
+                        .HasColumnName("sort_by2");
+
                     b.Property<bool>("SortDescending")
                         .HasColumnType("boolean")
                         .HasColumnName("sort_descending");
+
+                    b.Property<bool>("SortDescending2")
+                        .HasColumnType("boolean")
+                        .HasColumnName("sort_descending2");
 
                     b.Property<int>("SortOrder")
                         .HasColumnType("integer")

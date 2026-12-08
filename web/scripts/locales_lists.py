@@ -64,6 +64,7 @@ LISTS = {
               "defaultTag": ("default", "mặc định"), "personalTag": ("personal", "cá nhân"), "deleteConfirm": ("Delete this view?", "Xoá dạng xem này?"),
               "boardColumn": ("Board lanes from", "Chia cột bảng theo"), "calendarStart": ("Start date", "Ngày bắt đầu"), "calendarEnd": ("End date", "Ngày kết thúc"),
               "columns": ("Columns", "Các cột"), "cardFields": ("Card", "Thẻ"), "cardImage": ("Image", "Ảnh"), "sortBy": ("Sort by", "Sắp xếp theo"), "direction": ("Direction", "Chiều"),
+              "thenSortBy": ("Then sort by", "Rồi sắp theo"), "direction2": ("Direction of the second sort", "Chiều của cột sắp thứ hai"),
               "groupBy": ("Group by", "Nhóm theo"), "thenBy": ("then by", "rồi theo"), "filters": ("Filters (all must match)", "Bộ lọc (khớp tất cả)"), "addFilter": ("Add a filter", "Thêm bộ lọc"),
               "column": ("Column", "Cột"), "operator": ("Operator", "Phép so"), "value": ("Value", "Giá trị"), "valueHint": ("value, [Me], [Today], 2026-11-30", "giá trị, [Me], [Today], 2026-11-30"),
               "totals": ("Totals", "Tổng"), "rowFormat": ("Row colours", "Màu dòng"), "rowFormatHint": ("The first matching rule colours the row.", "Quy tắc khớp đầu tiên tô màu dòng."),

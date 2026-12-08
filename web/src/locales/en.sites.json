@@ -994,6 +994,8 @@
       "cardImage": "Image",
       "sortBy": "Sort by",
       "direction": "Direction",
+      "thenSortBy": "Then sort by",
+      "direction2": "Direction of the second sort",
       "groupBy": "Group by",
       "thenBy": "then by",
       "filters": "Filters (all must match)",

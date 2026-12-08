@@ -265,7 +265,7 @@ public sealed class ListSchema(IAppDbContext db, AclEditor acl, ICurrentUser me)
             db.LibraryViews.Add(new LibraryView
             {
                 LibraryId = target.Id, WorkspaceId = site.SpaceId, Name = v.Name, Kind = v.Kind, Columns = [.. v.Columns], SortBy = v.SortBy, SortDescending = v.SortDescending,
-                Filters = v.Filters, GroupBy = v.GroupBy, GroupBy2 = v.GroupBy2, GroupDescending = v.GroupDescending, BoardColumn = v.BoardColumn, CalendarStart = v.CalendarStart,
+                SortBy2 = v.SortBy2, SortDescending2 = v.SortDescending2, Filters = v.Filters, GroupBy = v.GroupBy, GroupBy2 = v.GroupBy2, GroupDescending = v.GroupDescending, BoardColumn = v.BoardColumn, CalendarStart = v.CalendarStart,
                 CalendarEnd = v.CalendarEnd, Card = v.Card, Totals = v.Totals, Format = v.Format, IsDefault = v.IsDefault, SortOrder = v.SortOrder, CreatedAt = DateTime.UtcNow,
             });
         if (await db.ListForms.AsNoTracking().FirstOrDefaultAsync(f => f.ListId == source.Id && f.ContentTypeId == null && f.DeletedAt == null, ct) is { } form)

@@ -374,3 +374,43 @@ test('BlueSite: a private draft page is marked and its own (S-201)', async ({ pa
   const row = page.getByRole('row', { name: new RegExp(`Idea ${marker}`) })
   await expect(row.getByText(/bản nháp riêng tư|private draft/i)).toBeVisible({ timeout: 20_000 })
 })
+
+test('BlueSite: a list view sorts by a second column (S-403)', async ({ page }) => {
+  test.setTimeout(90_000)
+  const { request, headers } = await api(page)
+  expect((await request.put('/api/v1/settings', { headers, data: { 'bluesite.enabled': true } })).ok()).toBeTruthy()
+  const marker = `e2e${Date.now().toString(36)}`
+  const alias = `e2e-sort-${marker}`
+  const created = await request.post('/api/v1/sites', {
+    headers, data: { type: 'team', title: `Sort ${marker}`, alias, privacy: 'private', language: 'en', timeZone: 'Asia/Ho_Chi_Minh' },
+  })
+  expect(created.ok(), await created.text()).toBeTruthy()
+  const site = (await (await request.get(`/api/v1/sites/by-alias/${alias}`, { headers })).json()).site as { id: string }
+  const listId = ((await (await request.post(`/api/v1/sites/${site.id}/lists`, { headers, data: { title: 'Tasks', template: 'custom' } })).json()) as { id: string }).id
+  for (const column of [{ name: 'Status', type: 'choice', choices: ['Open', 'Done'] }, { name: 'Points', type: 'number' }])
+    expect((await request.post(`/api/v1/lists/${listId}/columns`, { headers, data: column })).ok()).toBeTruthy()
+  for (const [title, status, points] of [['A', 'Open', 1], ['B', 'Done', 5], ['C', 'Open', 7], ['E', 'Done', 3]] as const)
+    expect((await request.post(`/api/v1/lists/${listId}/items`, { headers, data: { values: { title: `${title}-${marker}`, status, points } } })).ok()).toBeTruthy()
+  const view = await request.post(`/api/v1/lists/${listId}/views`, {
+    headers, data: { name: 'By status', kind: 'list', personal: false, isDefault: true, columns: ['title', 'status', 'points'], sortBy: 'status', sortDescending: false },
+  })
+  expect(view.ok(), await view.text()).toBeTruthy()
+
+  const order = async () => (await page.locator('table.bs-grid tbody tr').allInnerTexts()).map((r) => /([A-Z])-e2e/.exec(r)?.[1]).filter(Boolean).join('')
+  await page.goto(`/sites/${alias}/lists/${listId}`)
+  await expect.poll(order, { timeout: 20_000 }).toMatch(/^[BE]{2}[AC]{2}$/)
+
+  // Then by points, descending.
+  await page.getByRole('button', { name: /sửa dạng xem|edit view/i }).click()
+  const dialog = page.getByRole('dialog')
+  await dialog.getByRole('combobox', { name: /rồi sắp theo|then sort by/i }).click()
+  await page.locator('.ant-select-dropdown:visible').getByText('Points', { exact: true }).click()
+  await dialog.getByRole('combobox', { name: /chiều của cột sắp thứ hai|direction of the second sort/i }).click()
+  await page.locator('.ant-select-dropdown:visible').getByText('↓', { exact: true }).click()
+  await dialog.getByRole('button', { name: /^(lưu|save)$/i }).click()
+  await expect(dialog).toHaveCount(0)
+  await expect.poll(order, { timeout: 20_000 }).toBe('BECA')
+  const saved = ((await (await request.get(`/api/v1/lists/${listId}/views`, { headers })).json()) as { name: string; sortBy2?: string; sortDescending2?: boolean }[])
+    .find((v) => v.name === 'By status')
+  expect(saved).toMatchObject({ sortBy2: 'points', sortDescending2: true })
+})

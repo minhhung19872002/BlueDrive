@@ -994,6 +994,8 @@
       "cardImage": "Ảnh",
       "sortBy": "Sắp xếp theo",
       "direction": "Chiều",
+      "thenSortBy": "Rồi sắp theo",
+      "direction2": "Chiều của cột sắp thứ hai",
       "groupBy": "Nhóm theo",
       "thenBy": "rồi theo",
       "filters": "Bộ lọc (khớp tất cả)",

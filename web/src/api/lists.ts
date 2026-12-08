@@ -121,6 +121,9 @@ export interface ListView {
   columns: string[]
   sortBy?: string | null
   sortDescending: boolean
+  /** S-403: "then by" — a second sort column. */
+  sortBy2?: string | null
+  sortDescending2?: boolean
   filters: ListFilter[]
   groupBy?: string | null
   groupBy2?: string | null
@@ -176,6 +179,8 @@ export interface ItemsPage {
   totalIsLowerBound: boolean
   groupsAreLowerBounds: boolean
   terms?: Record<string, string> | null
+  /** More rows follow, read by page number (grouped views, two sort columns) instead of a cursor. */
+  pagedByNumber?: boolean
 }
 
 export interface ItemsQuery {

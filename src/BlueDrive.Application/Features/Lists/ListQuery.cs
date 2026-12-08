@@ -239,7 +239,8 @@ public sealed class ListQuery
     // Result columns are snake_case: the naming convention of the context applies to SqlQuery types too.
     private const string Columns = "i.id, i.number, {V} AS values, i.approval_status, i.created_by, i.created_at, i.updated_by, i.updated_at, i.version_major";
 
-    public sealed record Order(string Expr, Kind Kind, bool Desc);
+    /// <param name="Then">A second sort column (S-403). Such a page is read by OFFSET, not by cursor (<see cref="PageSql"/>).</param>
+    public sealed record Order(string Expr, Kind Kind, bool Desc, Order? Then = null);
 
     public Order SortOrder(string? key, bool desc)
     {
@@ -253,10 +254,14 @@ public sealed class ListQuery
     /// Blanks come first ascending and last descending (like SharePoint), and the id follows the sort's direction: exactly the order of the
     /// column's index (expr NULLS FIRST, id) read forwards or backwards.
     /// </summary>
-    private static string OrderBy(Order o) => o.Expr == "i.number"
-        // The item number is unique and never blank: the (list_id, number) index alone.
-        ? (o.Desc ? "i.number DESC" : "i.number ASC")
-        : o.Desc ? $"{o.Expr} DESC NULLS LAST, i.id DESC" : $"{o.Expr} ASC NULLS FIRST, i.id ASC";
+    private static string OrderBy(Order o) => o.Then is { } then
+        ? $"{Key(o)}, {Key(then)}, i.id {(o.Desc ? "DESC" : "ASC")}"
+        : o.Expr == "i.number"
+            // The item number is unique and never blank: the (list_id, number) index alone.
+            ? (o.Desc ? "i.number DESC" : "i.number ASC")
+            : $"{Key(o)}, i.id {(o.Desc ? "DESC" : "ASC")}";
+
+    private static string Key(Order o) => o.Desc ? $"{o.Expr} DESC NULLS LAST" : $"{o.Expr} ASC NULLS FIRST";
 
     private string Select(string where, Order order, int take, int offset = 0) =>
         $"SELECT {Columns.Replace("{V}", V)}, ({order.Expr})::text AS sort_key FROM lists.list_items i WHERE {where} ORDER BY {OrderBy(order)} LIMIT {take}"
@@ -268,7 +273,8 @@ public sealed class ListQuery
     /// </summary>
     public IReadOnlyList<string> PageSql(Order order, Cursor? cursor, int offset, int take)
     {
-        if (cursor is null) return [Select(Where, order, take, offset)];
+        // Two sort columns: OFFSET pages (the view's filters keep them small; a cursor over two nullable columns would need OR-ed ranges).
+        if (cursor is null || order.Then is not null) return [Select(Where, order, take, offset)];
         var id = P(cursor.Id);
         var blank = $"{order.Expr} IS NULL";
         var filled = $"{order.Expr} IS NOT NULL";

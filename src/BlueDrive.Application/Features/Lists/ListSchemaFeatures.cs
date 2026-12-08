@@ -57,7 +57,7 @@ public sealed record ListViewsQuery(Guid ListId) : IRequest<IReadOnlyList<ListVi
 
 public sealed record SaveListViewCommand(Guid ListId, Guid? Id, string Name, ViewKind Kind, bool Personal, bool IsDefault, IReadOnlyList<string> Columns, string? SortBy,
     bool SortDescending, IReadOnlyList<ListFilter>? Filters, string? GroupBy, string? GroupBy2, bool GroupDescending, string? BoardColumn, string? CalendarStart,
-    string? CalendarEnd, JsonElement? Card, JsonElement? Totals, JsonElement? Format) : IRequest<Guid>;
+    string? CalendarEnd, JsonElement? Card, JsonElement? Totals, JsonElement? Format, string? SortBy2 = null, bool SortDescending2 = false) : IRequest<Guid>;
 
 public sealed class SaveListViewValidator : AbstractValidator<SaveListViewCommand>
 {
@@ -103,7 +103,8 @@ public sealed class ListSchemaHandlers(IAppDbContext db, ListAccess access, List
 
     public static ListViewDto ToDto(LibraryView v) => new(v.Id, v.Name, v.Kind, v.OwnerUserId is not null, v.IsDefault, v.Columns, v.SortBy, v.SortDescending,
         JsonSerializer.Deserialize<List<ListFilter>>(string.IsNullOrWhiteSpace(v.Filters) ? "[]" : v.Filters, ListFormat.Web) ?? [], v.GroupBy, v.GroupBy2, v.GroupDescending,
-        v.BoardColumn, v.CalendarStart, v.CalendarEnd, ColumnValues.Parse(v.Card), ColumnValues.Parse(v.Totals), ColumnValues.Parse(v.Format), v.SortOrder);
+        v.BoardColumn, v.CalendarStart, v.CalendarEnd, ColumnValues.Parse(v.Card), ColumnValues.Parse(v.Totals), ColumnValues.Parse(v.Format), v.SortOrder,
+        v.SortBy2, v.SortDescending2);
 
     // ------------------------------------------------------------------ columns
 
@@ -267,7 +268,7 @@ public sealed class ListSchemaHandlers(IAppDbContext db, ListAccess access, List
         if (locked) throw new AppException("Site đang ở chế độ chỉ đọc.", 423);
         var columns = (await access.ColumnsAsync(list.Id, ct)).ToDictionary(c => c.Key);
         bool Known(string? k) => k is null || ListValues.IsSystem(k) || columns.ContainsKey(k);
-        var unknown = cmd.Columns.Concat([cmd.SortBy, cmd.GroupBy, cmd.GroupBy2, cmd.BoardColumn, cmd.CalendarStart, cmd.CalendarEnd]).Concat((cmd.Filters ?? []).Select(f => f.Column))
+        var unknown = cmd.Columns.Concat([cmd.SortBy, cmd.SortBy2, cmd.GroupBy, cmd.GroupBy2, cmd.BoardColumn, cmd.CalendarStart, cmd.CalendarEnd]).Concat((cmd.Filters ?? []).Select(f => f.Column))
             .Where(k => !Known(k)).ToList();
         if (unknown.Count > 0) throw new AppException($"Dạng xem dùng cột không có: {string.Join(", ", unknown)}.");
         if (cmd.Kind == ViewKind.Board && (cmd.BoardColumn is null || columns.GetValueOrDefault(cmd.BoardColumn) is not { Type: ColumnType.Choice }))
@@ -290,6 +291,9 @@ public sealed class ListSchemaHandlers(IAppDbContext db, ListAccess access, List
         view.Columns = cmd.Columns.Distinct().ToList();
         view.SortBy = cmd.SortBy;
         view.SortDescending = cmd.SortDescending;
+        // "Then by" only after a first sort, on another column.
+        view.SortBy2 = cmd.SortBy is null || cmd.SortBy2 == cmd.SortBy ? null : cmd.SortBy2;
+        view.SortDescending2 = view.SortBy2 is not null && cmd.SortDescending2;
         view.Filters = JsonSerializer.Serialize(cmd.Filters ?? [], ListFormat.Web);
         view.GroupBy = cmd.GroupBy;
         view.GroupBy2 = cmd.GroupBy is null ? null : cmd.GroupBy2;
@@ -310,6 +314,7 @@ public sealed class ListSchemaHandlers(IAppDbContext db, ListAccess access, List
         var probe = new ListQuery(list, columns.Values, new ListQuery.Reader(access.UserId, [], false, false, true), await access.ClockAsync(site, ct));
         foreach (var f in cmd.Filters ?? []) probe.Filter(f);
         probe.SortOrder(cmd.SortBy, cmd.SortDescending);
+        if (view.SortBy2 is not null) probe.SortOrder(view.SortBy2, view.SortDescending2);
         if (cmd.GroupBy is not null) probe.GroupExpr(cmd.GroupBy);
         if (view.GroupBy2 is not null) probe.GroupExpr(view.GroupBy2);
         await db.SaveChangesAsync(ct);

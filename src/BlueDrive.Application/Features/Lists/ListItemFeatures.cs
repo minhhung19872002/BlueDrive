@@ -117,6 +117,8 @@ public sealed class ListItemHandlers(IAppDbContext db, ListAccess access, ListIt
             if (indexed is not null) sortKey = indexed.Column;
         }
         var order = query.SortOrder(sortKey, descending);
+        // The view's "then by" applies while the reader keeps the view's sort (a column header click sorts by that column alone).
+        if (q.SortBy is null && view?.SortBy2 is { } then && view.SortBy is not null) order = order with { Then = query.SortOrder(then, view.SortDescending2) };
         var groupBy = q.NoGroups ? null : view?.GroupBy;
         List<ListItemRow> rows;
         List<ListGroupDto>? groups = null;
@@ -149,10 +151,10 @@ public sealed class ListItemHandlers(IAppDbContext db, ListAccess access, ListIt
             var values = (await db.Database.SqlQueryRaw<decimal?[]>(totalsSql, [.. query.Parameters]).ToListAsync(ct))[0];
             totals = keys.Select((k, i) => (k, values[i])).ToDictionary(x => x.k, x => x.Item2);
         }
-        var next = more && groupBy is null && rows.Count > 0 ? new ListQuery.Cursor(rows[^1].SortKey, rows[^1].Id).Encode() : null;
+        var next = more && groupBy is null && order.Then is null && rows.Count > 0 ? new ListQuery.Cursor(rows[^1].SortKey, rows[^1].Id).Encode() : null;
         return await PageAsync(list, rights, locked, columns, rows, total, page, pageSize, next, groups, totals, ct) with
         {
-            TotalIsLowerBound = capped, GroupsAreLowerBounds = groupsCapped,
+            TotalIsLowerBound = capped, GroupsAreLowerBounds = groupsCapped, PagedByNumber = more && (groupBy is not null || order.Then is not null),
         };
     }
 
