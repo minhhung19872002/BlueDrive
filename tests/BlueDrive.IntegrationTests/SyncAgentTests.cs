@@ -269,13 +269,17 @@ public sealed class SyncAgentTests(ApiFactory factory) : IDisposable
         }, "120 tệp lên máy chủ", 60);
 
         // The user deletes them one by one (like Explorer), and halfway the web changes something: the pushed pass must wait.
+        // The web change runs alongside (not awaited in the loop): a slow request would otherwise pause the deleting longer than the quiet
+        // period, which the agent rightly takes as the user having stopped (CI: 44 of 120 seen).
         var files = Directory.GetFiles(folder);
+        Task<HttpResponseMessage>? webChange = null;
         for (var i = 0; i < files.Length; i++)
         {
             File.Delete(files[i]);
-            if (i == 40) await (await user.PostAsJsonAsync("/api/v1/folders", new { workspaceId = ws, name = "Từ trình duyệt" })).ReadJsonAsync();
+            if (i == 40) webChange = user.PostAsJsonAsync("/api/v1/folders", new { workspaceId = ws, name = "Từ trình duyệt" });
             await Task.Delay(5);
         }
+        (await webChange!).EnsureSuccessStatusCode();
         await Until(() => Task.FromResult(agent.Status.PendingMassDelete > 0), "câu hỏi xóa hàng loạt", 30);
         agent.Status.PendingMassDelete.Should().Be(120);
         (await NamesAsync(user, ws, folderId)).Should().HaveCount(120, "nothing is deleted on BlueDrive before the user answers");
