@@ -1343,3 +1343,13 @@ Mã ở `src/BlueDrive.Api/BlueAdmin/`, phép thử `BlueAdminContractTests`.
 - `recharts` (đã có trong gói) nạp lười: trang không có biểu đồ không tải thư viện.
 - Không làm: nhập số liệu tay như Quick chart của SharePoint — số liệu tay trên trang không cắt quyền và lỗi thời ngay; dùng danh sách.
 
+## Địa chỉ chạy thật của BlueMail và BlueOffice (2026-12-08)
+
+- BlueMail: `https://mail.bluestar.com.vn` (theo BlueMail `docs/14-chay-that.md`) → `PICKER_ALLOWED_ORIGINS`. Bản thử cũ
+  `bm.bluestar.com.vn` đã bỏ, không thêm.
+- BlueOffice: `https://office.bluestar.com.vn`; `WOPI_DISCOVERY_URL=https://office.bluestar.com.vn/hosting/discovery`,
+  `BLUEOFFICE_ORIGIN=https://office.bluestar.com.vn` (theo BlueOffice `docs/wopi-bluedrive.md` §2; `urlsrc` trả về dạng
+  `https://office.bluestar.com.vn/edit?action=…`). Dev giữ `http://localhost:5310/hosting/discovery`.
+- Hai tên miền chưa có bản ghi DNS (08/12/2026): ghi vào `deploy/.env.example` làm giá trị chạy thật; `.env` trên VM chỉ đổi khi chủ dự án
+  xác nhận trực tiếp, và BlueOffice chỉ bật được khi có DNS + khoá ký trong `deploy/wopi/`.
+
