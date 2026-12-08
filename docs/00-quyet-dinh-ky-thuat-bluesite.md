@@ -1362,6 +1362,10 @@ Mã ở `src/BlueDrive.Api/BlueAdmin/`, phép thử `BlueAdminContractTests`.
   địa chỉ web (trước lấy `Issuer`, ở dev là cổng API). Trang `/files/:id/office` gửi `Host_PostmessageReady` mỗi lần khung tải, chỉ đọc
   tin đến từ đúng origin của `actionUrl` **và** đúng `contentWindow` của iframe: `UI_Close` → đóng, `UI_Sharing` → hộp chia sẻ của
   BlueDrive, `UI_FileVersions` → tab phiên bản. E2E `wopi.spec.ts` dùng trang soạn giả (`page.route`), không cần BlueOffice.
+- **Đổi tên từ trình soạn (WOPI `RENAME_FILE`, 08/12/2026)**: `SupportsRename=true`, `UserCanRename` = quyền ghi và tệp không bị khoá.
+  `X-WOPI-RequestedName` là phần tên không đuôi, mã UTF-7 (tự giải mã — `Encoding.UTF7` của .NET bị khai tử); đi qua `RenameFileCommand`
+  (giữ đuôi, tên trùng thì tự đánh số như mọi lần đổi tên) và trả `{"Name": <phần tên đã dùng>}`. Khoá WOPI của người khác → 409; tên
+  bị từ chối → 400 + `X-WOPI-InvalidFileNameError` **tiếng Anh** (giá trị header phải ASCII). Trang chứa nhận `File_Rename` và làm mới dữ liệu.
 
 ## Góp ý về sản phẩm cho BlueAdmin (P-DRIVE-14, hợp đồng BlueAdmin 11.1, 08/12/2026)
 

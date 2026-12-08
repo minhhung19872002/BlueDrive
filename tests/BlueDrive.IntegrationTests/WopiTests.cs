@@ -140,6 +140,29 @@ public class WopiTests(ApiFactory factory)
         (await Override(file, token, "REFRESH_LOCK", "C")).StatusCode.Should().Be(HttpStatusCode.Conflict);
         (await Override(file, token, "PUT_RELATIVE")).StatusCode.Should().Be(HttpStatusCode.NotImplemented);
 
+        // RENAME_FILE: the stem in UTF-7, the extension kept; under someone else's lock 409; an empty name 400 with a message.
+        info.GetProperty("SupportsRename").GetBoolean().Should().BeTrue();
+        info.GetProperty("UserCanRename").GetBoolean().Should().BeTrue();
+        Task<HttpResponseMessage> Rename(string utf7, string? lockId = null) => Wopi(HttpMethod.Post, file.ToString(), token, r =>
+        {
+            r.Headers.Add("X-WOPI-Override", "RENAME_FILE");
+            r.Headers.Add("X-WOPI-RequestedName", utf7);
+            if (lockId is not null) r.Headers.Add("X-WOPI-Lock", lockId);
+        });
+        (await Override(file, token, "LOCK", "R")).StatusCode.Should().Be(HttpStatusCode.OK);
+        var clash = await Rename("B+AOE-o c+AOE-o", "S");
+        clash.StatusCode.Should().Be(HttpStatusCode.Conflict);
+        LockOf(clash).Should().Be("R");
+        var renamed = await Rename("B+AOE-o c+AOE-o", "R");
+        renamed.StatusCode.Should().Be(HttpStatusCode.OK);
+        (await renamed.ReadJsonAsync()).GetProperty("Name").GetString().Should().Be("Báo cáo");
+        (await (await owner.GetAsync($"/api/v1/files/{file}")).ReadJsonAsync()).GetProperty("name").GetString().Should().Be("Báo cáo.docx");
+        (await Override(file, token, "UNLOCK", "R")).StatusCode.Should().Be(HttpStatusCode.OK);
+        var empty = await Rename("  ");
+        empty.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        empty.Headers.GetValues("X-WOPI-InvalidFileNameError").Single().Should().NotBeNullOrWhiteSpace();
+        (await (await Rename("1+-1")).ReadJsonAsync()).GetProperty("Name").GetString().Should().Be("1+1");
+
         // Tokens: another file's, or not BlueDrive's, are refused as expired (401).
         var another = (await StorageTests.UploadAsync(owner, ws, null, "khac.docx", Docx("khac"))).GetProperty("fileId").GetGuid();
         (await Wopi(HttpMethod.Get, another.ToString(), token)).StatusCode.Should().Be(HttpStatusCode.Unauthorized);

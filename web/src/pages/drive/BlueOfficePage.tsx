@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Button, Flex, Result, Spin, Typography } from 'antd'
 import { CloseOutlined } from '@ant-design/icons'
-import { useQuery } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { getErrorMessage } from '@/api/errors'
@@ -49,6 +49,7 @@ export default function BlueOfficePage() {
   }, [launch.data])
 
   const close = () => (window.history.length > 1 ? navigate(-1) : navigate(`/files/${id}`))
+  const queryClient = useQueryClient()
   const file = useQuery({ queryKey: ['file', id], queryFn: () => getFile(id), enabled: sharing })
 
   // WOPI PostMessage (CheckFileInfo sends PostMessageOrigin): only messages of the editor's own frame and origin are read.
@@ -62,10 +63,12 @@ export default function BlueOfficePage() {
       if (m.MessageId === 'UI_Close') void (window.history.length > 1 ? navigate(-1) : navigate(`/files/${id}`))
       else if (m.MessageId === 'UI_Sharing') setSharing(true)
       else if (m.MessageId === 'UI_FileVersions') navigate(`/files/${id}?tab=versions`)
+      // Renamed in the editor (RENAME_FILE): the file's name and its folder list are stale.
+      else if (m.MessageId === 'File_Rename') void queryClient.invalidateQueries()
     }
     window.addEventListener('message', onMessage)
     return () => window.removeEventListener('message', onMessage)
-  }, [editorOrigin, id, navigate])
+  }, [editorOrigin, id, navigate, queryClient])
 
   /** The editor may talk to the host from now on (sent each time the frame loads a page). */
   const ready = () => {

@@ -129,8 +129,8 @@ public sealed class WopiFilesController(WopiOptions options, WopiTokens tokens, 
             ["SupportsGetLock"] = true,
             ["SupportsUpdate"] = true,
             ["UserCanNotWriteRelative"] = true,
-            ["SupportsRename"] = false,
-            ["UserCanRename"] = false,
+            ["SupportsRename"] = true,
+            ["UserCanRename"] = WopiFiles.MayWrite(rights, file, uid) && !locked,
             ["DisableExport"] = !rights.Has(AccessRight.Download),
             ["DisablePrint"] = !rights.Has(AccessRight.Print),
             ["FileSharingUrl"] = $"{web}/files/{file.Id}",
@@ -165,7 +165,7 @@ public sealed class WopiFilesController(WopiOptions options, WopiTokens tokens, 
         var requested = Request.Headers[LockHeader].ToString();
         var what = Request.Headers["X-WOPI-Override"].ToString();
         // Changing a lock is writing: a reader sees the lock (GET_LOCK) but may not take, refresh or release it.
-        if (what is "LOCK" or "REFRESH_LOCK" or "UNLOCK" && (!WopiFiles.MayWrite(rights, file, uid) || locked)) return StatusCode(403);
+        if (what is "LOCK" or "REFRESH_LOCK" or "UNLOCK" or "RENAME_FILE" && (!WopiFiles.MayWrite(rights, file, uid) || locked)) return StatusCode(403);
         switch (what)
         {
             case "LOCK" when Request.Headers.ContainsKey("X-WOPI-OldLock"):
@@ -178,7 +178,9 @@ public sealed class WopiFilesController(WopiOptions options, WopiTokens tokens, 
                 return await LockedAsync(id, current => current is not null && current == requested ? requested : null, ct);
             case "UNLOCK":
                 return await LockedAsync(id, current => current is not null && current == requested ? "" : null, ct);
-            default: // PUT_RELATIVE, RENAME_FILE, DELETE…: not offered (CheckFileInfo says so).
+            case "RENAME_FILE":
+                return await RenameAsync(file, requested, ct);
+            default: // PUT_RELATIVE, DELETE…: not offered (CheckFileInfo says so).
                 return StatusCode(501);
         }
     }
@@ -247,6 +249,39 @@ public sealed class WopiFilesController(WopiOptions options, WopiTokens tokens, 
     /// <summary>The version this person reads: the current one, or the published one for people who may not see drafts.</summary>
     private static Guid? Served(StoredFile file, AccessRight rights) =>
         rights.Has(AccessRight.ViewDrafts) || file.PublishedVersionId is null ? file.CurrentVersionId : file.PublishedVersionId;
+
+    /// <summary>
+    /// RENAME_FILE: the requested name is the stem (UTF-7); BlueDrive keeps the extension and, like any rename, makes the name unique in
+    /// its folder, so the reply carries the stem it chose. A refused name → 400 with X-WOPI-InvalidFileNameError, shown to the person as
+    /// is (in English: a header value must be ASCII).
+    /// </summary>
+    private async Task<IActionResult> RenameAsync(StoredFile file, string requestedLock, CancellationToken ct)
+    {
+        var current = await CurrentLockAsync(file.Id, ct);
+        if (current is not null && current != requestedLock) return Conflict(current);
+        var stem = WopiUtf7.Decode(Request.Headers["X-WOPI-RequestedName"].ToString()).Trim();
+        if (stem.Length == 0) return InvalidName("Please enter a name.");
+        try
+        {
+            await mediator.Send(new RenameFileCommand(file.Id, stem), ct);
+        }
+        catch (RequestValidationException)
+        {
+            return InvalidName("This name cannot be used: it is too long or has characters that are not allowed.");
+        }
+        catch (AppException e) when (e.StatusCode == 400)
+        {
+            return InvalidName("This name cannot be used: its extension is not allowed.");
+        }
+        var name = await db.Files.AsNoTracking().Where(f => f.Id == file.Id).Select(f => f.Name).FirstAsync(ct);
+        return Ok(new Dictionary<string, string> { ["Name"] = Path.GetFileNameWithoutExtension(name) });
+    }
+
+    private BadRequestResult InvalidName(string message)
+    {
+        Response.Headers["X-WOPI-InvalidFileNameError"] = message;
+        return new BadRequestResult();
+    }
 
     private ConflictResult Conflict(string current)
     {

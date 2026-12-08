@@ -44,6 +44,38 @@ public sealed class WopiOptions
     }
 }
 
+/// <summary>
+/// UTF-7 (RFC 2152) as WOPI sends <c>X-WOPI-RequestedName</c>: "+" starts base64 of UTF-16BE up to "-" or the first non-base64
+/// character, "+-" is "+". .NET's own <c>Encoding.UTF7</c> is obsolete (SYSLIB0001).
+/// </summary>
+public static class WopiUtf7
+{
+    private const string Alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+
+    public static string Decode(string value)
+    {
+        var sb = new System.Text.StringBuilder(value.Length);
+        for (var i = 0; i < value.Length; i++)
+        {
+            if (value[i] != '+') { sb.Append(value[i]); continue; }
+            if (i + 1 < value.Length && value[i + 1] == '-') { sb.Append('+'); i++; continue; }
+            int bits = 0, count = 0, j = i + 1;
+            for (; j < value.Length && Alphabet.IndexOf(value[j]) is var k and >= 0; j++)
+            {
+                bits = (bits << 6) | k;
+                count += 6;
+                if (count >= 16)
+                {
+                    count -= 16;
+                    sb.Append((char)((bits >> count) & 0xFFFF));
+                }
+            }
+            i = j < value.Length && value[j] == '-' ? j : j - 1;
+        }
+        return sb.ToString();
+    }
+}
+
 /// <summary>The key BlueDrive signs WOPI access tokens with (contract 4: RS256, published as JWKS).</summary>
 public sealed class WopiKeys
 {
