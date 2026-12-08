@@ -1,8 +1,9 @@
 import { useState } from 'react'
-import { Alert, Col, Row, Segmented, Space, Spin, Typography } from 'antd'
+import { Alert, Card, Col, Row, Segmented, Space, Spin, Table, Typography } from 'antd'
 import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
-import { siteAnalytics, type AnalyticsDays } from '@/api/analytics'
+import { Link } from 'react-router-dom'
+import { siteAnalytics, type AnalyticsDays, type SharedExternallyItem } from '@/api/analytics'
 import type { Site } from '@/api/sites'
 import { HoursGrid, PopularList, TotalsRow, TrendChart } from './AnalyticsCharts'
 
@@ -14,6 +15,28 @@ export function DaysPicker({ value, onChange }: { value: AnalyticsDays; onChange
       onChange={(v) => onChange(v as AnalyticsDays)}
       options={[7, 30, 90].map((d) => ({ value: d, label: t('analytics.lastDays', { count: d }) }))}
     />
+  )
+}
+
+/** S-901 "Shared with external users": for who manages the site's permissions. */
+function SharedExternally({ items }: { items: SharedExternallyItem[] }) {
+  const { t } = useTranslation()
+  return (
+    <Card title={t('analytics.sharedExternally')} size="small">
+      <Typography.Paragraph type="secondary">{t('analytics.sharedExternallyHint')}</Typography.Paragraph>
+      <Table<SharedExternallyItem>
+        rowKey="id"
+        size="small"
+        pagination={false}
+        dataSource={items}
+        locale={{ emptyText: t('analytics.sharedNone') }}
+        columns={[
+          { title: t('analytics.item'), dataIndex: 'name', render: (name: string, r) => (r.url ? <Link to={r.url}>{name}</Link> : name) },
+          { title: t('analytics.anyoneLinks'), dataIndex: 'anyoneLinks', align: 'right' },
+          { title: t('analytics.guests'), dataIndex: 'guests', align: 'right' },
+        ]}
+      />
+    </Card>
   )
 }
 
@@ -41,6 +64,7 @@ export default function SiteAnalyticsScreen({ site }: { site: Site }) {
             <Col xs={24} lg={8}><PopularList title={t('analytics.topNews')} items={data.data.topNews} /></Col>
             <Col xs={24} lg={8}><PopularList title={t('analytics.topFiles')} items={data.data.topFiles} /></Col>
           </Row>
+          {data.data.sharedExternally && <SharedExternally items={data.data.sharedExternally} />}
           <Typography.Text type="secondary">{t('analytics.dailyNote')}</Typography.Text>
         </>
       )}

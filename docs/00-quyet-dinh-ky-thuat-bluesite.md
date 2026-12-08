@@ -1296,6 +1296,9 @@ Mã ở `src/BlueDrive.Api/BlueAdmin/`, phép thử `BlueAdminContractTests`.
 - Tên site theo ngôn ngữ (S-208): `SiteLanguages.Titles` (ngôn ngữ → tên) nằm trong jsonb `sites.languages` sẵn có (không migration), chỉ cho
   ngôn ngữ dịch của site, ≤ 255 ký tự, bỏ ký tự điều khiển. Tên gốc vẫn là tên của Space (danh bạ, tìm kiếm, quản trị dùng tên gốc); bản dịch
   chỉ đổi phần hiển thị trong site (đầu trang, chân trang) theo ngôn ngữ giao diện — như tên site đa ngôn ngữ của SharePoint.
+- "Chia sẻ với người ngoài" của lượt dùng site (S-901): đọc trực tiếp `share_links` (phạm vi `anyone`, chưa thu hồi, chưa hết hạn) và
+  `acl_entries` của khách trên các nút của site — không qua số liệu đêm. Chỉ trả cho người có `ManagePermissions` trên site (với người khác
+  trường là `null`): danh sách nêu tên mục mà người xem báo cáo có thể không mở được, như báo cáo quyền của chủ site.
 - Bản nháp riêng tư của trang (S-201): cờ `pages.is_private_draft`, không phải ACL riêng — dữ kiện `FileFacts.PrivateDraft` trong
   `Restrictions.Apply` cắt mọi quyền (kể cả quyền Chỉnh sửa/Duyệt/Xem nháp của site) trừ người tạo; câu liệt kê trang lặp lại luật trong SQL.
   Cờ tắt khi xuất bản lần đầu và khi gửi duyệt (người duyệt phải xem được); gỡ xuất bản sau đó là bản nháp thường. Như SharePoint, quản trị

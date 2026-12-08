@@ -43,6 +43,17 @@ export interface SiteAnalytics {
   topPages: PopularItem[]
   topNews: PopularItem[]
   topFiles: PopularItem[]
+  /** Only for who manages the site's permissions. */
+  sharedExternally?: SharedExternallyItem[] | null
+}
+
+export interface SharedExternallyItem {
+  id: string
+  name: string
+  kind: string
+  url: string | null
+  anyoneLinks: number
+  guests: number
 }
 
 export interface PageAnalytics {

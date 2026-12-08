@@ -6,6 +6,7 @@ using BlueDrive.Application.Features.Pages;
 using BlueDrive.Application.Features.Sites;
 using BlueDrive.Application.Settings;
 using BlueDrive.Domain.Entities;
+using BlueDrive.Domain.Enums;
 using BlueDrive.Domain.Permissions;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
@@ -25,7 +26,14 @@ public sealed record UsageHour(int Weekday, int Hour, long Views);
 public sealed record PopularItem(Guid Id, string Title, string Kind, string Url, long Views, long? UniqueViewers);
 
 public sealed record SiteAnalyticsDto(int Days, bool ViewersTracked, string TimeZone, UsageTotals Totals, IReadOnlyList<UsageDay> Trend, IReadOnlyList<UsageHour> Hours,
-    IReadOnlyList<PopularItem> TopPages, IReadOnlyList<PopularItem> TopNews, IReadOnlyList<PopularItem> TopFiles);
+    IReadOnlyList<PopularItem> TopPages, IReadOnlyList<PopularItem> TopNews, IReadOnlyList<PopularItem> TopFiles,
+    IReadOnlyList<SharedExternallyItem>? SharedExternally = null);
+
+/// <summary>
+/// "Shared with external users" of SharePoint's site usage: items of the site with a live "anyone" link or granted to guests. Only for who
+/// manages the site's permissions (null for the others).
+/// </summary>
+public sealed record SharedExternallyItem(Guid Id, string Name, string Kind, string? Url, int AnyoneLinks, int Guests);
 
 public sealed record PageAnalyticsDto(int Days, bool ViewersTracked, UsageTotals Totals, IReadOnlyList<UsageDay> Trend);
 
@@ -126,7 +134,40 @@ public sealed class SiteAnalyticsHandlers(IAppDbContext db, ICurrentUser me, Sit
         var topNews = await PagesAsync(await store.TopPagesAsync(site.Id, zone, from, today, true, 30, ct), site.UrlAlias, ct);
         var topFiles = await FilesAsync(await store.TopFilesAsync(site.Id, zone, from, today, 30, ct), ct);
         var tracked = await settings.GetAsync(SettingKeys.SitesTrackViewers, true, ct);
-        return new SiteAnalyticsDto(days, tracked, zone, totals, trend, hours, topPages, topNews, topFiles);
+        var shared = rights.Has(AccessRight.ManagePermissions) ? await SharedExternallyAsync(site, ct) : null;
+        return new SiteAnalyticsDto(days, tracked, zone, totals, trend, hours, topPages, topNews, topFiles, shared);
+    }
+
+    public const int MaxSharedExternally = 50;
+
+    private async Task<List<SharedExternallyItem>> SharedExternallyAsync(Site site, CancellationToken ct)
+    {
+        var now = clock.GetUtcNow().UtcDateTime;
+        var nodes = db.Securables.AsNoTracking().Where(s => s.SpaceId == site.SpaceId && !s.IsDeleted);
+        var anyone = await db.ShareLinks.AsNoTracking()
+            .Where(l => l.Scope == ShareLinkScope.Anyone && !l.IsRevoked && (l.ExpiresAt == null || l.ExpiresAt > now))
+            .Join(nodes, l => l.ResourceId, s => s.Id, (l, s) => s.Id)
+            .GroupBy(id => id).Select(g => new { Id = g.Key, Count = g.Count() }).ToDictionaryAsync(x => x.Id, x => x.Count, ct);
+        var guests = await db.AclEntries.AsNoTracking()
+            .Where(e => (e.ExpiresAt == null || e.ExpiresAt > now) && (e.PrincipalKind == PrincipalKind.Guest || db.Users.Any(u => u.Id == e.PrincipalId && u.IsGuest)))
+            .Join(nodes, e => e.ScopeId, s => s.Id, (e, s) => new { s.Id, e.PrincipalId }).Distinct()
+            .GroupBy(x => x.Id).Select(g => new { Id = g.Key, Count = g.Count() }).ToDictionaryAsync(x => x.Id, x => x.Count, ct);
+        var ids = anyone.Keys.Union(guests.Keys)
+            .OrderByDescending(id => anyone.GetValueOrDefault(id) + guests.GetValueOrDefault(id)).ThenBy(id => id).Take(MaxSharedExternally).ToList();
+        var names = await nodes.Where(s => ids.Contains(s.Id)).Select(s => new { s.Id, s.Name, s.Kind }).ToDictionaryAsync(s => s.Id, ct);
+        return ids.Where(names.ContainsKey).Select(id =>
+        {
+            var n = names[id];
+            (string Kind, string? Url) link = n.Kind switch
+            {
+                SecurableKind.File => ("file", $"/files/{id}"),
+                SecurableKind.Page => ("page", $"/sites/{site.UrlAlias}/pages/{id}"),
+                SecurableKind.Space => ("site", $"/sites/{site.UrlAlias}"),
+                SecurableKind.Folder => ("folder", (string?)null),
+                _ => (n.Kind.ToString().ToLowerInvariant(), null),
+            };
+            return new SharedExternallyItem(id, n.Name, link.Kind, link.Url, anyone.GetValueOrDefault(id), guests.GetValueOrDefault(id));
+        }).ToList();
     }
 
     /// <summary>Popular content is trimmed: only what the reader of the report can open is named (at most 10).</summary>

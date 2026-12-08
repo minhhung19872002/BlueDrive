@@ -29,6 +29,8 @@ async function controlsHaveNames(page: Page) {
       const inner = [...e.querySelectorAll('[aria-label]')].map((x) => x.getAttribute('aria-label')).join('')
       const name = (e.getAttribute('aria-label') ?? '') + (e.getAttribute('aria-labelledby') ? 'x' : '') + (e.getAttribute('title') ?? '') + (e.textContent ?? '').trim()
         + inner + ((e as HTMLInputElement).placeholder ?? '') + (e.id && document.querySelector(`label[for="${e.id}"]`) ? 'x' : '')
+        // A control inside its <label> takes the label's text as its name (AntD Segmented, Radio, Checkbox).
+        + (e.tagName === 'INPUT' ? (e.closest('label')?.textContent ?? '').trim() : '')
       if (!name.trim()) bad.push(e.outerHTML.slice(0, 120))
     })
     document.querySelectorAll('main img').forEach((img) => {
@@ -77,6 +79,10 @@ test('BlueSite: site, published page, search, analytics, admin center', async ({
   // Analytics (the owner may see them) and the admin center.
   await page.goto(`/sites/${alias}/analytics`)
   await expect(page.getByRole('heading', { name: /lượt dùng site|site usage/i })).toBeVisible({ timeout: 20_000 })
+  // The owner manages permissions: the "shared with external users" table (S-901), empty for a new site.
+  await expect(page.getByText(/chia sẻ với người ngoài|shared with external users/i).first()).toBeVisible()
+  await expect(page.getByText(/không có gì của site được chia sẻ|nothing of this site is shared/i)).toBeVisible()
+  await controlsHaveNames(page)
   await page.goto(`/sites/admin/sites?status=active`)
   await page.getByPlaceholder(/tìm site|search sites/i).fill(marker)
   await page.getByPlaceholder(/tìm site|search sites/i).press('Enter')

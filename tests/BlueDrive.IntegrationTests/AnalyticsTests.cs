@@ -24,6 +24,41 @@ public class AnalyticsTests(ApiFactory factory)
         return (await r.ReadJsonAsync()).GetProperty("id").GetGuid();
     }
 
+    /// <summary>S-901 "Shared with external users": the site's items with a live "anyone" link or granted to guests, for who manages permissions.</summary>
+    [Fact]
+    public async Task Site_usage_lists_what_is_shared_outside_for_the_sites_managers()
+    {
+        await SiteTests.EnableSitesAsync(factory);
+        var (owner, _, _) = await factory.CreateUserClientAsync("bien_tap");
+        var (member, memberId, _) = await factory.CreateUserClientAsync("bien_tap");
+        var site = await SiteTests.CreateSiteAsync(owner, "Chia sẻ ra ngoài");
+        var siteId = site.GetProperty("id").GetGuid();
+        var spaceId = site.GetProperty("spaceId").GetGuid();
+        (await owner.PostAsJsonAsync($"/api/v1/workspaces/{spaceId}/members", new { userIds = new[] { memberId }, role = "editor" })).IsSuccessStatusCode.Should().BeTrue();
+        var levels = (await (await owner.GetAsync("/api/v1/permission-levels")).ReadJsonAsync()).EnumerateArray().ToDictionary(l => l.GetProperty("code").GetString()!, l => l.GetProperty("id").GetGuid());
+        var linked = (await StorageTests.UploadAsync(owner, spaceId, null, "cong-khai.png", StorageTests.Png)).GetProperty("fileId").GetGuid();
+        var guested = (await StorageTests.UploadAsync(owner, spaceId, null, "cho-khach.png", StorageTests.Png)).GetProperty("fileId").GetGuid();
+        var revoked = (await StorageTests.UploadAsync(owner, spaceId, null, "da-thu-hoi.png", StorageTests.Png)).GetProperty("fileId").GetGuid();
+        await StorageTests.UploadAsync(owner, spaceId, null, "noi-bo.png", StorageTests.Png);
+
+        for (var i = 0; i < 2; i++)
+            (await owner.PostAsJsonAsync("/api/v1/share-links", new { resourceType = "file", resourceId = linked, scope = "anyone", levelId = levels["viewer"], allowDownload = true }))
+                .IsSuccessStatusCode.Should().BeTrue();
+        var gone = await (await owner.PostAsJsonAsync("/api/v1/share-links", new { resourceType = "file", resourceId = revoked, scope = "anyone", levelId = levels["viewer"], allowDownload = true })).ReadJsonAsync();
+        (await owner.DeleteAsync($"/api/v1/share-links/{gone.GetProperty("id").GetGuid()}")).IsSuccessStatusCode.Should().BeTrue();
+        var guest = FakeBlueId.Person.Member(["drive.standard"]) with { Guest = true };
+        (await (await factory.BearerClient(guest).GetAsync("/api/v1/auth/me")).ReadJsonAsync()).GetProperty("isGuest").GetBoolean().Should().BeTrue();
+        (await owner.PostAsJsonAsync($"/api/v1/items/{guested}/permissions", new { targets = new[] { new { kind = "guest", id = guest.Sub } }, levelId = levels["viewer"], notify = false }))
+            .StatusCode.Should().Be(HttpStatusCode.OK);
+
+        var a = await (await owner.GetAsync($"/api/v1/sites/{siteId}/analytics?days=30")).ReadJsonAsync();
+        a.GetProperty("sharedExternally").EnumerateArray().Select(i => (i.GetProperty("name").GetString(), i.GetProperty("anyoneLinks").GetInt32(), i.GetProperty("guests").GetInt32()))
+            .Should().Equal(("cong-khai.png", 2, 0), ("cho-khach.png", 0, 1));
+        a.GetProperty("sharedExternally")[0].GetProperty("url").GetString().Should().Be($"/files/{linked}");
+        var m = await (await member.GetAsync($"/api/v1/sites/{siteId}/analytics?days=30")).ReadJsonAsync();
+        m.GetProperty("sharedExternally").ValueKind.Should().Be(JsonValueKind.Null, "only who manages the site's permissions sees it");
+    }
+
     [Fact]
     public async Task Site_and_page_usage_is_recomputed_from_raw_views_and_trimmed()
     {
