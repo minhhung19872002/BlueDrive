@@ -490,3 +490,45 @@ test('BlueSite: a site locked "no access" sends its visits to the organisation\'
     await request.post(`/api/v1/sites/${site.id}/lock`, { headers, data: { state: 'none' } })
   }
 })
+
+test('BlueSite: quick stats as a bar and a pie chart (S-317)', async ({ page }) => {
+  test.setTimeout(90_000)
+  const { request, headers } = await api(page)
+  expect((await request.put('/api/v1/settings', { headers, data: { 'bluesite.enabled': true } })).ok()).toBeTruthy()
+  const marker = `e2e${Date.now().toString(36)}`
+  const alias = `e2e-chart-${marker}`
+  const created = await request.post('/api/v1/sites', {
+    headers, data: { type: 'team', title: `Chart ${marker}`, alias, privacy: 'private', language: 'en', timeZone: 'Asia/Ho_Chi_Minh' },
+  })
+  expect(created.ok(), await created.text()).toBeTruthy()
+  const site = (await (await request.get(`/api/v1/sites/by-alias/${alias}`, { headers })).json()).site as { id: string }
+  const listId = ((await (await request.post(`/api/v1/sites/${site.id}/lists`, { headers, data: { title: 'Tasks', template: 'custom' } })).json()) as { id: string }).id
+  expect((await request.post(`/api/v1/lists/${listId}/columns`, { headers, data: { name: 'Status', type: 'choice', choices: ['Open', 'Done', 'Waiting'] } })).ok()).toBeTruthy()
+  for (const [i, status] of ['Open', 'Open', 'Open', 'Done', 'Done', 'Waiting'].entries())
+    expect((await request.post(`/api/v1/lists/${listId}/items`, { headers, data: { values: { title: `Task ${i}`, status } } })).ok()).toBeTruthy()
+
+  const pageId = ((await (await request.post(`/api/v1/sites/${site.id}/pages`, { headers, data: { title: `Charts ${marker}`, layout: 'article' } })).json()) as { id: string }).id
+  expect((await request.post(`/api/v1/pages/${pageId}/checkout`, { headers })).ok()).toBeTruthy()
+  const content = {
+    schemaVersion: 1,
+    titleArea: { style: 'plain', showAuthor: false, showPublishedDate: false },
+    sections: [{ id: 's1', layout: 'two', columns: [
+      { webParts: [{ id: 'w1', type: 'quickStats', props: { listId, groupBy: 'status', display: 'bar', title: `Bars ${marker}` } }] },
+      { webParts: [{ id: 'w2', type: 'quickStats', props: { listId, groupBy: 'status', display: 'pie', title: `Pie ${marker}` } }] },
+    ] }],
+  }
+  const saved = await request.put(`/api/v1/pages/${pageId}/content`, { headers, data: { content } })
+  expect(saved.ok(), await saved.text()).toBeTruthy()
+  expect((await request.post(`/api/v1/pages/${pageId}/publish`, { headers, data: { comment: 'e2e' } })).ok()).toBeTruthy()
+
+  await page.goto(`/sites/${alias}/pages/${pageId}`)
+  await expect(page.getByRole('heading', { name: `Bars ${marker}` })).toBeVisible({ timeout: 20_000 })
+  // Two charts (one per part), named for screen readers, with the counts still written out as numbers.
+  const charts = page.getByRole('img', { name: /số đếm theo giá trị|counts per value/i })
+  await expect(charts).toHaveCount(2, { timeout: 20_000 })
+  await expect(charts.nth(0).locator('.recharts-bar-rectangle')).toHaveCount(3)
+  await expect(charts.nth(1).locator('.recharts-pie-sector')).toHaveCount(3)
+  await expect(charts.nth(1).getByText('Waiting')).toBeVisible()
+  await expect(page.locator('.ant-statistic-content-value').filter({ hasText: /^3$/ }).first()).toBeVisible()
+  await page.screenshot({ path: test.info().outputPath('charts.png'), fullPage: true })
+})

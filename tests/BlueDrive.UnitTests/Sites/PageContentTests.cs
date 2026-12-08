@@ -155,6 +155,11 @@ public class PageContentTests
             ["scope"] = "site", ["kinds"] = new JsonArray("file"), ["layout"] = "cards", ["count"] = count,
         }));
         PageContent.Validate(Highlighted(200), S, Ctx);
+        // Quick stats as a chart (SharePoint's Quick chart): bar or pie, nothing else.
+        JsonObject Stats(string display) => Page(PageContent.WebPart("quickStats", new JsonObject { ["listId"] = Guid.NewGuid().ToString(), ["groupBy"] = "status", ["display"] = display }));
+        PageContent.Validate(Stats("pie"), S, Ctx);
+        PageContent.Validate(Stats("bar"), S, Ctx);
+        FluentActions.Invoking(() => PageContent.Validate(Stats("line"), S, Ctx)).Should().Throw<AppException>();
         FluentActions.Invoking(() => PageContent.Validate(Highlighted(201), S, Ctx)).Should().Throw<AppException>();
         PageContent.Validate(Page(PageContent.WebPart("news", new JsonObject
         {

@@ -315,6 +315,7 @@ export const webParts: Record<string, WebPartDefinition> = {
       { key: 'title', label: 'pages.pane.title', kind: 'text', max: 255 },
       { key: 'listId', label: 'pages.pane.list', kind: 'siteList' },
       { key: 'groupBy', label: 'pages.pane.groupBy', kind: 'text', max: 64, hint: 'pages.pane.groupByHint' },
+      { key: 'display', label: 'pages.pane.statsDisplay', kind: 'select', options: ['numbers', 'bar', 'pie'], hint: 'pages.pane.statsDisplayHint' },
       { key: 'label', label: 'pages.pane.label', kind: 'text', max: 100 },
     ],
   },

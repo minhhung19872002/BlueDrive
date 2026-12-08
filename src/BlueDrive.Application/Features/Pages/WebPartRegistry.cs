@@ -154,7 +154,9 @@ public static class WebPartRegistry
         new("people", 1, "people", Obj(("userIds", Arr(Id(), 50, 1), true), ("layout", Str(10, "compact", "descriptive"), true), ("title", Str(255), false)),
             (p, s, _) => CleanText(p, s, "title", 255)),
         new("orgChart", 1, "people", Obj(("userId", Id(), true), ("showReports", Bool(), false), ("title", Str(255), false)), (p, s, _) => CleanText(p, s, "title", 255)),
-        new("quickStats", 1, "data", Obj(("listId", Id(), true), ("groupBy", Str(64), false), ("label", Str(100), false), ("title", Str(255), false)),
+        // display "bar"/"pie": the counts per value as a chart (SharePoint's Quick chart over list data), the numbers stay below it.
+        new("quickStats", 1, "data", Obj(("listId", Id(), true), ("groupBy", Str(64), false), ("label", Str(100), false), ("title", Str(255), false),
+                ("display", Str(10, "numbers", "bar", "pie"), false)),
             (p, s, _) => { CleanText(p, s, "title", 255); CleanText(p, s, "label", 100); }),
         new("pageProperties", 1, "data", Obj(("columns", Arr(Str(64), 50), true), ("title", Str(255), false)), (p, s, _) => CleanText(p, s, "title", 255)),
         new("recentDocuments", 1, "data", Obj(("count", Int(1, 30), true), ("layout", Str(10, "compact", "filmstrip"), false), ("title", Str(255), false)),

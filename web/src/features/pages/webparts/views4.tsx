@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react'
-import { Avatar, Button, Card, Carousel, Empty, Space, Statistic, Tag, Typography } from 'antd'
+import { lazy, Suspense, useEffect, useState } from 'react'
+import { Avatar, Button, Card, Carousel, Empty, Skeleton, Space, Statistic, Tag, Typography } from 'antd'
 import SimpleList from '@/components/SimpleList'
 import { CalendarOutlined, EnvironmentOutlined, LinkOutlined, PlusOutlined, UserOutlined } from '@ant-design/icons'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
@@ -151,6 +151,9 @@ export function HighlightedContentView({ props }: { props: Props }) {
 }
 
 const HIGHLIGHTED_STEP = 12
+
+// recharts only loads for a page with a chart.
+const StatsChart = lazy(() => import('./StatsChart'))
 
 /** The hub a site's page rolls up: the site itself when it is a hub, else the hub it joined. */
 function hubOf(site: { id: string; isHub: boolean; hubId?: string | null }): string | null {
@@ -434,12 +437,20 @@ export function QuickStatsView({ props }: { props: Props }) {
   const q = useQuery({ queryKey: ['list-stats', listId, groupBy], queryFn: () => listStats(listId, [], groupBy), enabled: !!listId, retry: 0 })
   if (!listId) return <Empty description={t('pages.pane.chooseList')} />
   if (q.isError) return null
+  const groups = q.data?.groups ?? []
+  const display = str(props.display)
+  const chart = groupBy && (display === 'bar' || display === 'pie') ? display : null
   return (
     <Card size="small">
       {str(props.title) && <Typography.Title level={4}>{str(props.title)}</Typography.Title>}
+      {chart && groups.length > 0 && (
+        <Suspense fallback={<Skeleton active />}>
+          <StatsChart kind={chart} slices={groups.map((g) => ({ label: g.value ?? t('lists.grid.blank'), count: g.count }))} />
+        </Suspense>
+      )}
       <Space size={32} wrap>
         <Statistic title={str(props.label) || t('news.total')} value={q.data?.count ?? 0} />
-        {(q.data?.groups ?? []).slice(0, 8).map((g) => <Statistic key={String(g.value)} title={g.value ?? t('lists.grid.blank')} value={g.count} />)}
+        {groups.slice(0, 8).map((g) => <Statistic key={String(g.value)} title={g.value ?? t('lists.grid.blank')} value={g.count} />)}
       </Space>
     </Card>
   )

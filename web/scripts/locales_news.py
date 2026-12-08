@@ -1,7 +1,7 @@
 # Strings of BlueSite news, events, links and people (Phase 4) — (English, Vietnamese). Used by sites-locales.py.
 NEWS = {
     "add": ("Add news", "Thêm tin"), "addPage": ("News post", "Bài tin"), "addLink": ("News link", "Tin liên kết"), "untitled": ("Untitled news", "Tin chưa đặt tên"),
-    "empty": ("No news yet.", "Chưa có tin."), "nothing": ("Nothing to show.", "Không có nội dung."), "showMore": ("Show more ({{count}})", "Hiện thêm ({{count}})"), "boost": ("Boost", "Đẩy lên đầu"), "boosted": ("Boosted", "Đang đẩy lên đầu"),
+    "empty": ("No news yet.", "Chưa có tin."), "nothing": ("Nothing to show.", "Không có nội dung."), "other": ("Other", "Khác"), "countsChart": ("Counts per value", "Số đếm theo giá trị"), "showMore": ("Show more ({{count}})", "Hiện thêm ({{count}})"), "boost": ("Boost", "Đẩy lên đầu"), "boosted": ("Boosted", "Đang đẩy lên đầu"),
     "unboost": ("Stop boosting", "Thôi đẩy lên đầu"), "boostOrder": ("Order among boosted news", "Thứ tự trong các tin được đẩy"), "boostUntil": ("Boost until", "Đẩy lên đầu tới"),
     "orgNews": ("Organisation news", "Tin của tổ chức"), "post": ("Post", "Đăng"), "fetch": ("Read the page", "Đọc trang"), "linkPosted": ("News link posted", "Đã đăng tin liên kết"),
     "digest": ("News digest", "Thư tóm tắt tin"), "digestSubject": ("News from {{site}}", "Tin từ {{site}}"), "subject": ("Subject", "Tiêu đề thư"), "intro": ("Introduction", "Lời dẫn"),
@@ -29,6 +29,8 @@ PAGES_EXTRA_NEWS = {
                  "countdown": ("Countdown timer", "Đếm ngược"), "worldClock": ("World clock", "Đồng hồ thế giới"), "people": ("People", "Người"), "orgChart": ("Organisation chart", "Sơ đồ tổ chức"),
                  "quickStats": ("Quick stats", "Số liệu nhanh")},
     "pane": {"author": ("Author", "Tác giả"), "completedText": ("Text when done", "Chữ khi đã đến"), "eventList": ("Events list", "Danh sách sự kiện"), "eventSource": ("Events from", "Lấy sự kiện từ"), "groupBy": ("Count per value of the column", "Đếm theo giá trị của cột"),
+             "statsDisplay": ("Show the counts as", "Hiện số đếm dạng"),
+             "statsDisplayHint": ("A chart needs a column to count by; the numbers stay below it.", "Biểu đồ cần cột để đếm theo; các con số vẫn hiện bên dưới."),
              "groupByHint": ("Column key, e.g. status", "Mã cột, ví dụ status"), "kinds": ("Content types", "Loại nội dung"), "label": ("Label", "Nhãn"),
              "newsSource": ("News source", "Nguồn tin"), "pinnedNews": ("Pinned news", "Tin ghim"), "titleWords": ("Title includes the words", "Tiêu đề chứa từ"),
              "publishedWithinDays": ("Published in the last … days", "Đăng trong … ngày qua"), "pageProperty": ("Page property", "Thuộc tính trang"),
@@ -41,7 +43,7 @@ PAGES_EXTRA_NEWS = {
              "sites": ("Sites", "Các site"), "sitesSource": ("Sites to show", "Site hiển thị"), "sort": ("Sort by", "Sắp xếp theo"), "target": ("Count down to", "Đếm ngược tới"),
              "withinDays": ("Changed in the last … days", "Thay đổi trong … ngày qua"), "zone": ("Time zone", "Múi giờ"), "zones": ("Clocks", "Các đồng hồ"),
              "zoneHint": ("IANA name, e.g. Asia/Ho_Chi_Minh", "Tên IANA, ví dụ Asia/Ho_Chi_Minh"), "links": ("Links", "Các liên kết"), "link": ("Link", "Liên kết")},
-    "options": {"site": ("This site", "Site này"), "sites": ("Chosen sites", "Các site chọn"), "all": ("All sites", "Mọi site"), "forMe": ("Recommended for me", "Tin cho tôi"), "hub": ("This site's hub", "Hub của site này"),
+    "options": {"numbers": ("Numbers", "Con số"), "bar": ("Bar chart", "Biểu đồ cột"), "pie": ("Pie chart", "Biểu đồ tròn"), "site": ("This site", "Site này"), "sites": ("Chosen sites", "Các site chọn"), "all": ("All sites", "Mọi site"), "forMe": ("Recommended for me", "Tin cho tôi"), "hub": ("This site's hub", "Hub của site này"),
                 "topStory": ("Top story", "Tin chính"), "list": ("List", "Danh sách"), "sideBySide": ("Side by side", "Cạnh nhau"), "cards": ("Cards", "Thẻ"),
                 "modified": ("Last modified", "Sửa gần nhất"), "views": ("Most viewed (30 days)", "Xem nhiều nhất (30 ngày)"), "trending": ("Trending (this week)", "Xu hướng (tuần này)"), "created": ("Created", "Ngày tạo"), "title": ("Title", "Tiêu đề"), "page": ("Pages", "Trang"), "news": ("News", "Tin"),
                 "file": ("Documents", "Tài liệu"), "video": ("Videos", "Video"), "listItem": ("List items", "Mục danh sách"), "following": ("Sites I follow", "Site tôi theo dõi"),

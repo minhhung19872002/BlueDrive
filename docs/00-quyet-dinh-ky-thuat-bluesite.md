@@ -1332,3 +1332,14 @@ Mã ở `src/BlueDrive.Api/BlueAdmin/`, phép thử `BlueAdminContractTests`.
 - `StartupWarmup` (hosted service) chạy sau `ApplicationStarted`: các truy vấn của thẻ tóm tắt (`BlueAdminOverviewController.CountsAsync`)
   và báo cáo adoption với tenant rỗng (`Guid.Empty`, chỉ cần hình dạng câu truy vấn), rồi một yêu cầu không có thẻ hợp lệ qua cổng
   loopback (401). Lỗi chỉ ghi log, không chặn API. Dev: ~0,8 giây; lần gọi đầu sau đó ~20 ms.
+
+## Bảng số liệu nhanh dạng biểu đồ (S-317, 2026-12-08)
+
+- Khối `quickStats` thêm `display` = `numbers` | `bar` | `pie` (mặc định con số). Biểu đồ chỉ vẽ khi có cột đếm theo (`groupBy`); các con số
+  luôn hiện dưới biểu đồ — vừa là nhãn trực tiếp vừa là bảng thay cho người không phân biệt màu.
+- Biểu đồ cột: ngang, một màu (một chuỗi số liệu, không chú giải). Biểu đồ tròn: bảng 7 màu phân loại theo thứ tự cố định, kiểm bằng
+  `validate_palette.js` (dataviz) trên nền sáng `#ffffff` và nền tối `#141414` — đều đạt; giá trị thứ 8 trở đi gộp "Khác" (màu chữ mờ),
+  không sinh thêm màu. Nền tối của site (theme tối) dùng bộ màu tối riêng.
+- `recharts` (đã có trong gói) nạp lười: trang không có biểu đồ không tải thư viện.
+- Không làm: nhập số liệu tay như Quick chart của SharePoint — số liệu tay trên trang không cắt quyền và lỗi thời ngay; dùng danh sách.
+
