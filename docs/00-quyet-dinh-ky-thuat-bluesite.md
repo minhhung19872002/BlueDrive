@@ -1352,4 +1352,9 @@ Mã ở `src/BlueDrive.Api/BlueAdmin/`, phép thử `BlueAdminContractTests`.
   `https://office.bluestar.com.vn/edit?action=…`). Dev giữ `http://localhost:5310/hosting/discovery`.
 - Hai tên miền chưa có bản ghi DNS (08/12/2026): ghi vào `deploy/.env.example` làm giá trị chạy thật; `.env` trên VM chỉ đổi khi chủ dự án
   xác nhận trực tiếp, và BlueOffice chỉ bật được khi có DNS + khoá ký trong `deploy/wopi/`.
+- **Đã bật trên VM (08/12/2026, chủ dự án xác nhận)**: `.env` thêm `WOPI_DISCOVERY_URL`, `BLUEOFFICE_ORIGIN`,
+  `WOPI_SIGNING_KEY_FILE=/app/wopi/signing.key.pem`, `PICKER_ALLOWED_ORIGINS=https://mail.bluestar.com.vn` (bản sao lưu
+  `.env.bak-truoc-wopi-*`). Khoá RSA 3072 sinh trên VM trong container dùng một lần (image API, không mạng), chủ root, quyền 400 —
+  thư mục `deploy/wopi` do Docker tạo thuộc root nên user `hung` không ghi trực tiếp được. Chỉ tạo lại `api` và `web`.
+  Đổi khoá: xoá tệp rồi sinh lại như trên và tạo lại `api` — token cũ hết hiệu lực, BlueOffice đọc khoá mới qua JWKS (`kid` mới).
 
