@@ -205,6 +205,10 @@ export const webParts: Record<string, WebPartDefinition> = {
       { key: 'withinDays', label: 'pages.pane.publishedWithinDays', kind: 'number', min: 1, max: 3650 },
       { key: 'propertyKey', label: 'pages.pane.pageProperty', kind: 'text', max: 64, hint: 'pages.pane.pagePropertyHint' },
       { key: 'propertyValue', label: 'pages.pane.pagePropertyValue', kind: 'text', max: 255 },
+      { key: 'propertyKey2', label: 'pages.pane.pageProperty2', kind: 'text', max: 64 },
+      { key: 'propertyValue2', label: 'pages.pane.pagePropertyValue2', kind: 'text', max: 255 },
+      { key: 'propertyKey3', label: 'pages.pane.pageProperty3', kind: 'text', max: 64 },
+      { key: 'propertyValue3', label: 'pages.pane.pagePropertyValue3', kind: 'text', max: 255 },
     ],
   },
   highlightedContent: {

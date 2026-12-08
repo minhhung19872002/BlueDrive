@@ -151,7 +151,7 @@ public class PageContentTests
         })), S, Ctx);
         PageContent.Validate(Page(PageContent.WebPart("news", new JsonObject
         {
-            ["source"] = "all", ["layout"] = "list", ["count"] = 4, ["search"] = "dân số", ["withinDays"] = 30, ["propertyKey"] = "chu_de", ["propertyValue"] = "Sức khỏe",
+            ["source"] = "all", ["layout"] = "list", ["count"] = 4, ["search"] = "dân số", ["withinDays"] = 30, ["propertyKey"] = "chu_de", ["propertyValue"] = "Sức khỏe", ["propertyKey2"] = "khu_vuc", ["propertyValue2"] = "Bắc",
         })), S, Ctx);
         FluentActions.Invoking(() => PageContent.Validate(Page(PageContent.WebPart("news", new JsonObject
         {

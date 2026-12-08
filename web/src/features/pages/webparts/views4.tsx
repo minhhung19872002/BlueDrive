@@ -56,7 +56,8 @@ export function NewsView({ props }: { props: Props }) {
   const layout = str(props.layout) || 'topStory'
   const filters = {
     authorId: str(props.authorId) || undefined, pinnedIds: ids(props.pinnedIds), search: str(props.search) || undefined, withinDays: num(props.withinDays, 0) || undefined,
-    propertyKey: str(props.propertyKey) || undefined, propertyValue: str(props.propertyKey) ? str(props.propertyValue) : undefined,
+    // Up to three page property conditions, all at once (SharePoint's page property filters).
+    properties: ['', '2', '3'].filter((n) => str(props[`propertyKey${n}`])).map((n) => ({ key: str(props[`propertyKey${n}`]), value: str(props[`propertyValue${n}`]) })),
   }
   const q = useQuery({
     queryKey: ['news', source, siteIds, count, filters],

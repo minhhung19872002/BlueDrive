@@ -33,10 +33,14 @@ public sealed record NewsItemDto(Guid PageId, Guid SiteId, string SiteAlias, str
 /// <param name="PinnedIds">News pinned to the first positions, in this order, from any site (SharePoint "Organize"); trimmed like the others, left out
 /// where the reader may not open them.</param>
 /// <param name="WithinDays">Published in the last so many days (SharePoint "Recently added").</param>
-/// <param name="PropertyKey">With <paramref name="PropertyValue"/>: news whose page property (a column of the pages library) has this value.</param>
+/// <param name="PropertyKeys">With <paramref name="PropertyValues"/> (same count): news whose page properties (columns of the pages library) have these
+/// values, every condition at once (SharePoint's page property filters); at most <see cref="MaxPropertyFilters"/>.</param>
 public sealed record NewsQuery(string Source, IReadOnlyList<Guid>? SiteIds, Guid? AuthorId, string? Search, int Take = 10, int Skip = 0, IReadOnlyList<Guid>? PinnedIds = null,
-    int? WithinDays = null, string? PropertyKey = null, string? PropertyValue = null)
-    : IRequest<IReadOnlyList<NewsItemDto>>;
+    int? WithinDays = null, IReadOnlyList<string>? PropertyKeys = null, IReadOnlyList<string>? PropertyValues = null)
+    : IRequest<IReadOnlyList<NewsItemDto>>
+{
+    public const int MaxPropertyFilters = 5;
+}
 
 public sealed record BoostNewsCommand(Guid PageId, int? Order, DateTime? Until) : IRequest<Unit>;
 
@@ -114,10 +118,15 @@ public sealed class NewsHandlers(IAppDbContext db, PageAccess access, SiteAccess
             var since = now.AddDays(-q.WithinDays.Value);
             rows = rows.Where(x => x.p.PublishedAt >= since);
         }
-        if (!string.IsNullOrWhiteSpace(q.PropertyKey) && q.PropertyValue is { } wanted)
+        var keys = q.PropertyKeys ?? [];
+        var values = q.PropertyValues ?? [];
+        if (keys.Count != values.Count || keys.Count > NewsQuery.MaxPropertyFilters) throw new AppException("Bộ lọc thuộc tính trang không hợp lệ.");
+        for (var i = 0; i < keys.Count; i++)
         {
-            if (q.PropertyKey.Length > 64 || wanted.Length > 255) throw new AppException("Bộ lọc thuộc tính trang không hợp lệ.");
-            var key = q.PropertyKey.Trim();
+            if (string.IsNullOrWhiteSpace(keys[i])) continue;
+            if (keys[i].Length > 64 || values[i].Length > 255) throw new AppException("Bộ lọc thuộc tính trang không hợp lệ.");
+            var key = keys[i].Trim();
+            var wanted = values[i];
             rows = rows.Where(x => DbFn.JsonText(x.p.Properties, key) == wanted);
         }
         // Pinned news take the first positions; paging goes on through the others.

@@ -45,18 +45,19 @@ public class NewsTests(ApiFactory factory)
         var library = lookup.GetProperty("site").GetProperty("pagesLibraryId").GetGuid();
         var cols = $"/api/v1/workspaces/{site.GetProperty("spaceId").GetGuid()}/libraries/{library}/columns";
         (await owner.PostAsJsonAsync(cols, new { name = "Chủ đề", type = "choice", choices = new[] { "Dân số", "Sức khỏe" } })).IsSuccessStatusCode.Should().BeTrue();
+        (await owner.PostAsJsonAsync(cols, new { name = "Khu vực", type = "choice", choices = new[] { "Bắc", "Nam" } })).IsSuccessStatusCode.Should().BeTrue();
 
         var health = await PublishNewsAsync(owner, siteId, "Tiêm chủng mùa thu");
         var people = await PublishNewsAsync(owner, siteId, "Điều tra dân số");
         await PublishNewsAsync(owner, siteId, "Tin chưa gắn chủ đề");
-        async Task Tag(Guid page, string title, string topic)
+        async Task Tag(Guid page, string title, string topic, string region = "Nam")
         {
             var current = await (await owner.GetAsync($"/api/v1/pages/{page}?mode=edit")).ReadJsonAsync();
             var slug = current.GetProperty("summary").GetProperty("slug").GetString();
-            (await owner.PutAsJsonAsync($"/api/v1/pages/{page}/details", new { title, slug, commentsEnabled = true, properties = new { chu_de = topic } }))
+            (await owner.PutAsJsonAsync($"/api/v1/pages/{page}/details", new { title, slug, commentsEnabled = true, properties = new { chu_de = topic, khu_vuc = region } }))
                 .StatusCode.Should().Be(HttpStatusCode.NoContent);
         }
-        await Tag(health, "Tiêm chủng mùa thu", "Sức khỏe");
+        await Tag(health, "Tiêm chủng mùa thu", "Sức khỏe", "Bắc");
         await Tag(people, "Điều tra dân số", "Dân số");
         await using (var scope = factory.Services.CreateAsyncScope())
         {
@@ -68,6 +69,16 @@ public class NewsTests(ApiFactory factory)
 
         async Task<List<string?>> Get(string filter) => Titles(await (await owner.GetAsync($"/api/v1/news?source=site&siteIds={siteId}&take=20&{filter}")).ReadJsonAsync());
         (await Get($"propertyKey=chu_de&propertyValue={Uri.EscapeDataString("Sức khỏe")}")).Should().Equal("Tiêm chủng mùa thu");
+        // Several conditions: every one at once.
+        string Both(string topic, string region) =>
+            $"propertyKey=chu_de&propertyValue={Uri.EscapeDataString(topic)}&propertyKey=khu_vuc&propertyValue={Uri.EscapeDataString(region)}";
+        (await Get(Both("Sức khỏe", "Bắc"))).Should().Equal("Tiêm chủng mùa thu");
+        (await Get(Both("Sức khỏe", "Nam"))).Should().BeEmpty();
+        (await Get(Both("Dân số", "Nam"))).Should().Equal("Điều tra dân số");
+        (await owner.GetAsync($"/api/v1/news?source=site&siteIds={siteId}&propertyKey=chu_de&propertyKey=khu_vuc&propertyValue=x")).StatusCode
+            .Should().Be(HttpStatusCode.BadRequest, "a key without its value");
+        var six = string.Concat(Enumerable.Range(0, 6).Select(i => $"&propertyKey=k{i}&propertyValue=v"));
+        (await owner.GetAsync($"/api/v1/news?source=site&siteIds={siteId}{six}")).StatusCode.Should().Be(HttpStatusCode.BadRequest, "at most five conditions");
         (await Get($"propertyKey=chu_de&propertyValue={Uri.EscapeDataString("Dân số")}")).Should().Equal("Điều tra dân số");
         (await Get("withinDays=30")).Should().BeEquivalentTo(["Tiêm chủng mùa thu", "Tin chưa gắn chủ đề"], "published within 30 days");
         (await Get("search=tiem chung")).Should().Equal(["Tiêm chủng mùa thu"], "title words without accents");

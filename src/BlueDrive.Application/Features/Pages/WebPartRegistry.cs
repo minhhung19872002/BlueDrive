@@ -109,8 +109,14 @@ public static class WebPartRegistry
         new("news", 1, "news", Obj(("source", Str(10, "site", "sites", "all", "forMe", "hub"), true), ("siteIds", Arr(Id(), 50), false),
                 ("layout", Str(12, "topStory", "list", "sideBySide", "carousel", "tiles", "filmstrip"), true), ("count", Int(1, 30), true), ("title", Str(255), false),
                 ("authorId", Id(), false), ("showAddNews", Bool(), false), ("pinnedIds", Arr(Id(), 10), false), ("search", Str(200), false),
-                ("withinDays", Int(1, 3650), false), ("propertyKey", Str(64), false), ("propertyValue", Str(255), false)),
-            (p, s, _) => { CleanText(p, s, "title", 255); CleanText(p, s, "search", 200); CleanText(p, s, "propertyKey", 64); CleanText(p, s, "propertyValue", 255); }),
+                ("withinDays", Int(1, 3650), false), ("propertyKey", Str(64), false), ("propertyValue", Str(255), false),
+                ("propertyKey2", Str(64), false), ("propertyValue2", Str(255), false), ("propertyKey3", Str(64), false), ("propertyValue3", Str(255), false)),
+            (p, s, _) =>
+            {
+                CleanText(p, s, "title", 255);
+                CleanText(p, s, "search", 200);
+                foreach (var n in new[] { "", "2", "3" }) { CleanText(p, s, "propertyKey" + n, 64); CleanText(p, s, "propertyValue" + n, 255); }
+            }),
         new("highlightedContent", 1, "news", Obj(("scope", Str(10, "site", "all"), true), ("kinds", Arr(Str(10, "page", "news", "file", "video", "listItem"), 5, 1), true),
                 ("layout", Str(10, "cards", "list", "carousel"), true), ("count", Int(1, 50), true), ("sort", Str(10, "modified", "created", "title", "views", "trending"), false),
                 ("withinDays", Int(1, 3650), false), ("search", Str(200), false), ("title", Str(255), false)),

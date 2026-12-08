@@ -80,7 +80,7 @@ export const newsKeys = { all: ['news'] as const }
 
 export async function getNews(p: {
   source: string; siteIds?: string[]; authorId?: string; search?: string; take?: number; skip?: number; pinnedIds?: string[]
-  withinDays?: number; propertyKey?: string; propertyValue?: string
+  withinDays?: number; properties?: { key: string; value: string }[]
 }) {
   const params = new URLSearchParams({ source: p.source, take: String(p.take ?? 10), skip: String(p.skip ?? 0) })
   ;(p.siteIds ?? []).forEach((id) => params.append('siteIds', id))
@@ -88,9 +88,9 @@ export async function getNews(p: {
   if (p.authorId) params.set('authorId', p.authorId)
   if (p.search) params.set('search', p.search)
   if (p.withinDays) params.set('withinDays', String(p.withinDays))
-  if (p.propertyKey && p.propertyValue !== undefined) {
-    params.set('propertyKey', p.propertyKey)
-    params.set('propertyValue', p.propertyValue)
+  for (const { key, value } of p.properties ?? []) {
+    params.append('propertyKey', key)
+    params.append('propertyValue', value)
   }
   return (await api.get<NewsItem[]>(`/news?${params.toString()}`)).data
 }

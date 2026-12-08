@@ -34,6 +34,8 @@ PAGES_EXTRA_NEWS = {
              "publishedWithinDays": ("Published in the last … days", "Đăng trong … ngày qua"), "pageProperty": ("Page property", "Thuộc tính trang"),
              "pagePropertyHint": ("Column key of the site's pages library, e.g. topic", "Mã cột của thư viện trang của site, ví dụ chu_de"),
              "pagePropertyValue": ("Property equals", "Thuộc tính bằng"),
+             "pageProperty2": ("And page property", "Và thuộc tính trang"), "pagePropertyValue2": ("That property equals", "Thuộc tính đó bằng"),
+             "pageProperty3": ("And a third page property", "Và thuộc tính trang thứ ba"), "pagePropertyValue3": ("That property equals (3)", "Thuộc tính đó bằng (3)"),
              "pinnedNewsHint": ("Shown first, in this order, from any site; readers see only those they can open.", "Hiện trước tiên, theo thứ tự này, từ bất kỳ site nào; người đọc chỉ thấy tin họ mở được."), "people": ("People", "Người"), "person": ("Person", "Người"), "scope": ("Where", "Phạm vi"),
              "search": ("Containing the words", "Chứa từ khoá"), "showAddNews": ("Show \"Add news\"", "Hiện nút \"Thêm tin\""), "showReports": ("Show direct reports", "Hiện cấp dưới"),
              "sites": ("Sites", "Các site"), "sitesSource": ("Sites to show", "Site hiển thị"), "sort": ("Sort by", "Sắp xếp theo"), "target": ("Count down to", "Đếm ngược tới"),
