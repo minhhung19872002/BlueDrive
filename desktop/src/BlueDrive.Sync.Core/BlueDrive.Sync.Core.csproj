@@ -5,8 +5,8 @@
     <Description>BlueDrive Desktop sync engine (OS independent): state, reconciler, operation queue.</Description>
   </PropertyGroup>
   <ItemGroup>
-    <PackageReference Include="Dapper" Version="2.1.66" />
-    <PackageReference Include="Microsoft.Data.Sqlite" Version="10.0.14" />
+    <PackageReference Include="Dapper" Version="2.1.100" />
+    <PackageReference Include="Microsoft.Data.Sqlite" Version="10.0.15" />
   </ItemGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="BlueDrive.Sync.Tests" />

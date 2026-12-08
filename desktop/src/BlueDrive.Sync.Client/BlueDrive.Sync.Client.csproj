@@ -5,8 +5,8 @@
     <Description>BlueDrive Desktop ↔ BlueDrive API: OAuth PKCE login, /sync API, tus uploads, Range downloads, SignalR.</Description>
   </PropertyGroup>
   <ItemGroup>
-    <PackageReference Include="Microsoft.AspNetCore.SignalR.Client" Version="10.0.14" />
-    <PackageReference Include="Polly.Core" Version="8.6.4" />
+    <PackageReference Include="Microsoft.AspNetCore.SignalR.Client" Version="10.0.15" />
+    <PackageReference Include="Polly.Core" Version="8.6.6" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\BlueDrive.Sync.Core\BlueDrive.Sync.Core.csproj" />
