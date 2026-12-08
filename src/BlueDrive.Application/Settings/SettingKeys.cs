@@ -56,6 +56,8 @@ public static class SettingKeys
     public const string SitesDefaultTimeZone = "bluesite.default_time_zone";
     /// <summary>Hosts the Embed web part may frame (https only; sub-domains included).</summary>
     public const string SitesEmbedHosts = "bluesite.embed_hosts";
+    /// <summary>S-113: where people opening a site locked "no access" are sent (an https address; empty = the site's 403 page).</summary>
+    public const string SitesNoAccessRedirectUrl = "bluesite.no_access_redirect_url";
     /// <summary>Comments on pages and news, for the whole organisation (each page can still turn them off).</summary>
     public const string SitesPageComments = "bluesite.page_comments";
     /// <summary>Analytics keep who viewed a page (off = counts only, spec 6.9).</summary>
@@ -132,6 +134,7 @@ public static class SettingKeys
         new(SitesDefaultTimeZone, "Asia/Ho_Chi_Minh", "BlueSite", "Múi giờ mặc định của site mới (tên IANA)", "text"),
         new(SitesEmbedHosts, new[] { "youtube.com", "youtube-nocookie.com", "player.vimeo.com", "www.google.com", "docs.google.com", "forms.office.com", "app.powerbi.com", "www.openstreetmap.org" },
             "BlueSite", "Miền được nhúng vào trang (khối Nhúng, chỉ https, gồm miền con)", "tags"),
+        new(SitesNoAccessRedirectUrl, "", "BlueSite", "Địa chỉ chuyển người mở site bị khoá \"Không truy cập\" tới (https; để trống = trang báo khoá)", "https_url"),
         new(SitesPageComments, true, "BlueSite", "Cho phép bình luận trên trang và tin tức", "boolean"),
         new(SitesTrackViewers, true, "BlueSite", "Phân tích trang ghi tên người xem (tắt = chỉ đếm lượt xem)", "boolean"),
         new(SitesInactiveMonths, 6, "BlueSite", "Số tháng không hoạt động trước khi báo chủ site (0 = tắt)", "number"),

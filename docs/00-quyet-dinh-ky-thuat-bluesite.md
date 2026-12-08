@@ -1296,6 +1296,9 @@ Mã ở `src/BlueDrive.Api/BlueAdmin/`, phép thử `BlueAdminContractTests`.
 - Tên site theo ngôn ngữ (S-208): `SiteLanguages.Titles` (ngôn ngữ → tên) nằm trong jsonb `sites.languages` sẵn có (không migration), chỉ cho
   ngôn ngữ dịch của site, ≤ 255 ký tự, bỏ ký tự điều khiển. Tên gốc vẫn là tên của Space (danh bạ, tìm kiếm, quản trị dùng tên gốc); bản dịch
   chỉ đổi phần hiển thị trong site (đầu trang, chân trang) theo ngôn ngữ giao diện — như tên site đa ngôn ngữ của SharePoint.
+- Chuyển hướng site khoá "Không truy cập" (S-113): cài đặt tổ chức `bluesite.no_access_redirect_url` (kiểu `https_url`: rỗng hoặc https tuyệt
+  đối ≤ 2000 ký tự). Địa chỉ site vẫn trả 403 (mã `site_locked`) kèm `redirectUrl` trong ProblemDetails (`AppException.Extensions`), web chuyển
+  trang — không chuyển hướng HTTP ở máy chủ vì địa chỉ site là trang của SPA; API bên trong vẫn 404.
 - Nhiều điều kiện thuộc tính trang cho khối Tin (S-318): API `propertyKey`/`propertyValue` lặp (cặp theo thứ tự, tối đa 5, ghép AND, mỗi điều
   kiện một `jsonb_extract_path_text`); khối có 3 cặp ô cố định (`propertyKey`, `propertyKey2`, `propertyKey3`) — trang cũ giữ nguyên lược đồ.
 - Cột tính toán trong kiểu nội dung (S-601): `CtColumn.Formula/ResultType`; công thức kiểm khi lưu trên cột của kiểu (riêng + kế thừa + tiêu

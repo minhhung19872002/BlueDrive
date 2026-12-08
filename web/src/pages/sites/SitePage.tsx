@@ -223,11 +223,17 @@ export default function SitePage() {
   useEffect(() => {
     if (redirect) navigate(window.location.pathname.replace(`/sites/${alias}`, `/sites/${redirect}`) + window.location.search, { replace: true })
   }, [redirect, alias, navigate])
+  // S-113: a site locked "no access" sends its visits where the organisation chose (https, checked by the server).
+  const lockedTo = isAxiosError(lookup.error) && lookup.error.response?.status === 403 ? (lookup.error.response.data as { redirectUrl?: string } | undefined)?.redirectUrl : undefined
+  useEffect(() => {
+    if (lockedTo?.startsWith('https://')) window.location.replace(lockedTo)
+  }, [lockedTo])
 
   if (lookup.isLoading || redirect) return <Skeleton active />
   if (lookup.error) {
     const status = isAxiosError(lookup.error) ? lookup.error.response?.status : undefined
-    if (status === 403) return <Result icon={<LockOutlined />} status="403" title={t('sites.locked.title')} subTitle={t('sites.locked.hint')} />
+    if (status === 403) return <Result icon={<LockOutlined />} status="403" title={t('sites.locked.title')} subTitle={t('sites.locked.hint')}
+      extra={lockedTo ? <a href={lockedTo}>{lockedTo}</a> : undefined} />
     return <Result status="404" title={t('sites.notFound.title')} subTitle={t('sites.notFound.hint')} extra={<Link to="/sites">{t('sites.start.title')}</Link>} />
   }
   const site = lookup.data?.site

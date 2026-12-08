@@ -461,3 +461,32 @@ test('BlueSite: a content type with a calculated column (S-601)', async ({ page 
     return types.find((x) => x.name === `Order ${marker}`)?.columns.find((c) => c.key === 'double')
   }, { timeout: 15_000 }).toMatchObject({ formula: '=[qty]*2', resultType: 'number' })
 })
+
+test('BlueSite: a site locked "no access" sends its visits to the organisation\'s address (S-113)', async ({ page }) => {
+  test.setTimeout(90_000)
+  const { request, headers } = await api(page)
+  expect((await request.put('/api/v1/settings', { headers, data: { 'bluesite.enabled': true } })).ok()).toBeTruthy()
+  const marker = `e2e${Date.now().toString(36)}`
+  const alias = `e2e-lock-${marker}`
+  const created = await request.post('/api/v1/sites', {
+    headers, data: { type: 'team', title: `Locked ${marker}`, alias, privacy: 'private', language: 'en', timeZone: 'Asia/Ho_Chi_Minh' },
+  })
+  expect(created.ok(), await created.text()).toBeTruthy()
+  const site = (await (await request.get(`/api/v1/sites/by-alias/${alias}`, { headers })).json()).site as { id: string }
+  // The target page is answered here: nothing leaves the test machine.
+  const target = `https://locked.example.test/${marker}`
+  await page.route('https://locked.example.test/**', (r) => r.fulfill({ status: 200, contentType: 'text/html', body: '<title>Moved</title><h1>Site moved</h1>' }))
+  expect((await request.post(`/api/v1/sites/${site.id}/lock`, { headers, data: { state: 'no_access' } })).ok()).toBeTruthy()
+  try {
+    // Without an address: the lock page.
+    await page.goto(`/sites/${alias}`)
+    await expect(page.getByText(/site đang bị khoá|site is locked/i).first()).toBeVisible({ timeout: 20_000 })
+    expect((await request.put('/api/v1/settings', { headers, data: { 'bluesite.no_access_redirect_url': target } })).ok()).toBeTruthy()
+    await page.goto(`/sites/${alias}`)
+    await expect(page).toHaveURL(target, { timeout: 20_000 })
+    await expect(page.getByRole('heading', { name: 'Site moved' })).toBeVisible()
+  } finally {
+    await request.put('/api/v1/settings', { headers, data: { 'bluesite.no_access_redirect_url': '' } })
+    await request.post(`/api/v1/sites/${site.id}/lock`, { headers, data: { state: 'none' } })
+  }
+})

@@ -1,6 +1,7 @@
 using System.Text.Json;
 using BlueDrive.Application.Abstractions;
 using BlueDrive.Application.Common;
+using BlueDrive.Application.Settings;
 using BlueDrive.Application.Features.Access;
 using BlueDrive.Application.Features.Libraries;
 using BlueDrive.Application.Features.Storage;
@@ -64,7 +65,8 @@ public sealed record SiteContentsDto(IReadOnlyList<SiteLibraryDto> Libraries, in
 public sealed record GetSiteContentsQuery(Guid Id) : IRequest<SiteContentsDto>;
 
 public sealed class SiteHandlers(IAppDbContext db, SiteAccess access, AccessFilter filter, AclEditor acl, SiteProvisioner provisioner, SiteTemplateRunner runner,
-    Retention.RetentionService retention, IAuditLogger audit, ISender sender, TimeProvider clock, IItemPermissionService engine, IContentTicketService tickets)
+    Retention.RetentionService retention, IAuditLogger audit, ISender sender, TimeProvider clock, IItemPermissionService engine, IContentTicketService tickets,
+    ISettingsService settings)
     : IRequestHandler<GetSiteQuery, SiteDto>, IRequestHandler<GetSiteByAliasQuery, SiteLookupDto>, IRequestHandler<ListMySitesQuery, IReadOnlyList<SiteCardDto>>,
       IRequestHandler<UpdateSiteInfoCommand, Unit>, IRequestHandler<UpdateSiteLookCommand, Unit>, IRequestHandler<UpdateSiteRegionalCommand, Unit>,
       IRequestHandler<SaveSiteNavigationCommand, int>, IRequestHandler<GetSiteNavigationQuery, IReadOnlyList<NavigationNodeDto>>, IRequestHandler<FollowSiteCommand, Unit>,
@@ -94,7 +96,15 @@ public sealed class SiteHandlers(IAppDbContext db, SiteAccess access, AccessFilt
         }
         var (s, ws) = await access.LoadAsync(site.Id, ct);
         // "No access" (S-113, SharePoint answers 403): the address is known, the content is not shown to anyone.
-        if (s.LockState == SiteLockState.NoAccess) throw new ForbiddenException("Site đang bị khoá: không ai truy cập được.");
+        if (s.LockState == SiteLockState.NoAccess)
+        {
+            // The organisation may send such visits to an address of its own (SharePoint's NoAccessRedirectUrl).
+            var to = await settings.GetAsync(SettingKeys.SitesNoAccessRedirectUrl, "", ct);
+            throw new AppException("Site đang bị khoá: không ai truy cập được.", 403)
+            {
+                Code = ErrorCodes.SiteLocked, Extensions = string.IsNullOrEmpty(to) ? null : new Dictionary<string, object?> { ["redirectUrl"] = to },
+            };
+        }
         await access.DemandReadAsync(s, ct);
         await RecentTracker.TouchAsync(db, access.UserId, s.Id, SiteVisits.Action, clock.GetUtcNow().UtcDateTime, ct);
         return new SiteLookupDto(await DtoAsync(s, ws, ct), null);

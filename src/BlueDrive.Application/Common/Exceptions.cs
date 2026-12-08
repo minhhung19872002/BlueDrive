@@ -10,6 +10,8 @@ public class AppException(string message, int statusCode = 400, IDictionary<stri
     /// ProblemDetails: other products (BlueMail) branch on it instead of the HTTP status or the Vietnamese text.
     /// </summary>
     public string? Code { get; init; }
+    /// <summary>More members of the ProblemDetails (a redirect address, …).</summary>
+    public IReadOnlyDictionary<string, object?>? Extensions { get; init; }
 }
 
 /// <summary>The <see cref="AppException.Code"/> values clients may rely on.</summary>
@@ -21,6 +23,8 @@ public static class ErrorCodes
     public const string NotLicensed = "not_licensed";
     public const string ProductNotLicensed = "product_not_licensed";
     public const string InsufficientScope = "insufficient_scope";
+    /// <summary>A site locked "no access" (S-113); <c>redirectUrl</c> when the organisation sends such visits elsewhere.</summary>
+    public const string SiteLocked = "site_locked";
 }
 
 public sealed class NotFoundException(string message = "Không tìm thấy dữ liệu yêu cầu.") : AppException(message, 404);

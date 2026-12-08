@@ -143,7 +143,24 @@ public class SiteTests(ApiFactory factory)
         ro.GetProperty("rights").GetProperty("design").GetBoolean().Should().BeFalse();
         (await owner.PutAsJsonAsync($"/api/v1/sites/{id}", new { title = "Mới", privacy = "private" })).StatusCode.Should().Be((HttpStatusCode)423);
         (await admin.PostAsJsonAsync($"/api/v1/sites/{id}/lock", new { state = "no_access" })).IsSuccessStatusCode.Should().BeTrue();
-        (await owner.GetAsync($"/api/v1/sites/by-alias/{newAlias}")).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        var locked = await owner.GetAsync($"/api/v1/sites/by-alias/{newAlias}");
+        locked.StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        var problem = JsonDocument.Parse(await locked.Content.ReadAsStringAsync()).RootElement;
+        problem.GetProperty("code").GetString().Should().Be("site_locked");
+        problem.TryGetProperty("redirectUrl", out _).Should().BeFalse();
+        // S-113: the organisation's redirect address for such visits (https only).
+        (await admin.PutAsJsonAsync("/api/v1/settings", new Dictionary<string, object> { ["bluesite.no_access_redirect_url"] = "http://khong-an-toan.example" }))
+            .StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await admin.PutAsJsonAsync("/api/v1/settings", new Dictionary<string, object> { ["bluesite.no_access_redirect_url"] = "https://intranet.example/da-khoa" }))
+            .IsSuccessStatusCode.Should().BeTrue();
+        try
+        {
+            JsonDocument.Parse(await (await owner.GetAsync($"/api/v1/sites/by-alias/{newAlias}")).Content.ReadAsStringAsync()).RootElement.GetProperty("redirectUrl").GetString().Should().Be("https://intranet.example/da-khoa");
+        }
+        finally
+        {
+            (await admin.PutAsJsonAsync("/api/v1/settings", new Dictionary<string, object> { ["bluesite.no_access_redirect_url"] = "" })).IsSuccessStatusCode.Should().BeTrue();
+        }
         (await owner.GetAsync($"/api/v1/sites/{id}")).StatusCode.Should().Be(HttpStatusCode.NotFound);
         (await (await owner.GetAsync("/api/v1/sites")).ReadJsonAsync()).EnumerateArray().Should().NotContain(s => s.GetProperty("id").GetGuid() == id);
         (await admin.PostAsJsonAsync($"/api/v1/sites/{id}/lock", new { state = "none" })).IsSuccessStatusCode.Should().BeTrue();

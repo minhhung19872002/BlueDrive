@@ -89,6 +89,9 @@ public sealed class UpdateSettingsHandler(IAppDbContext db, ISettingsService set
         return changes.Count;
     }
 
+    private static bool IsHttpsOrEmpty(string s) =>
+        s.Length == 0 || (s.Length <= 2000 && Uri.TryCreate(s, UriKind.Absolute, out var u) && u.Scheme == Uri.UriSchemeHttps);
+
     private static string? Validate(SettingKeys.Definition def, JsonElement v) => def.Type switch
     {
         "number" when v.ValueKind != JsonValueKind.Number || v.GetDouble() < 0 => "Giá trị phải là số không âm.",
@@ -96,6 +99,7 @@ public sealed class UpdateSettingsHandler(IAppDbContext db, ISettingsService set
         "tags" when v.ValueKind != JsonValueKind.Array => "Giá trị phải là danh sách.",
         "cron" when v.ValueKind != JsonValueKind.String || !CronUtil.IsValid(v.GetString()) => "Biểu thức lịch (cron) không hợp lệ, ví dụ: 0 2 * * * (2 giờ sáng hằng ngày).",
         "text" when v.ValueKind != JsonValueKind.String => "Giá trị phải là chuỗi.",
+        "https_url" when v.ValueKind != JsonValueKind.String || !IsHttpsOrEmpty(v.GetString()!) => "Giá trị phải là địa chỉ https (hoặc để trống).",
         "external" when v.ValueKind != JsonValueKind.String || v.GetString() is not ("off" or "existing_guests" or "new_and_existing_guests" or "anyone")
             => "Mức chia sẻ ra ngoài không hợp lệ.",
         "site_creation" when v.ValueKind != JsonValueKind.String || v.GetString() is not ("everyone" or "approval" or "admins")
