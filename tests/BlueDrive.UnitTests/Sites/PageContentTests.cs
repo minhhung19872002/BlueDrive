@@ -149,6 +149,13 @@ public class PageContentTests
         {
             ["scope"] = "all", ["kinds"] = new JsonArray("news"), ["layout"] = "list", ["count"] = 6, ["sort"] = "trending",
         })), S, Ctx);
+        // Up to 200 items, like SharePoint.
+        JsonObject Highlighted(int count) => Page(PageContent.WebPart("highlightedContent", new JsonObject
+        {
+            ["scope"] = "site", ["kinds"] = new JsonArray("file"), ["layout"] = "cards", ["count"] = count,
+        }));
+        PageContent.Validate(Highlighted(200), S, Ctx);
+        FluentActions.Invoking(() => PageContent.Validate(Highlighted(201), S, Ctx)).Should().Throw<AppException>();
         PageContent.Validate(Page(PageContent.WebPart("news", new JsonObject
         {
             ["source"] = "all", ["layout"] = "list", ["count"] = 4, ["search"] = "dân số", ["withinDays"] = 30, ["propertyKey"] = "chu_de", ["propertyValue"] = "Sức khỏe", ["propertyKey2"] = "khu_vuc", ["propertyValue2"] = "Bắc",

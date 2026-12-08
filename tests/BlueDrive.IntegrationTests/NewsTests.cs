@@ -127,6 +127,21 @@ public class NewsTests(ApiFactory factory)
             .Equal(("Xem một lần", 4, 4), ("Ít người xem", 0, 0), ("Nhiều người xem", 5, -5));
     }
 
+    /// <summary>S-319: a Highlighted content part reads up to 200 items (SharePoint's limit), not 50.</summary>
+    [Fact]
+    public async Task Highlighted_content_reads_more_than_fifty_items()
+    {
+        await SiteTests.EnableSitesAsync(factory);
+        var (owner, _, _) = await factory.CreateUserClientAsync("bien_tap");
+        var site = await SiteTests.CreateSiteAsync(owner, "Nhiều tệp");
+        var siteId = site.GetProperty("id").GetGuid();
+        var space = site.GetProperty("spaceId").GetGuid();
+        for (var i = 0; i < 55; i++) await StorageTests.UploadAsync(owner, space, null, $"tep-{i:00}.txt", "x"u8.ToArray());
+        var items = await (await owner.PostAsJsonAsync("/api/v1/highlighted-content", new { scope = "site", siteId, kinds = new[] { "file" }, sort = "title", take = 500 })).ReadJsonAsync();
+        items.GetArrayLength().Should().Be(55);
+        items[54].GetProperty("title").GetString().Should().Be("tep-54.txt");
+    }
+
     [Fact]
     public async Task Pinned_news_lead_in_their_order_from_any_site_and_stay_trimmed()
     {

@@ -118,7 +118,7 @@ public static class WebPartRegistry
                 foreach (var n in new[] { "", "2", "3" }) { CleanText(p, s, "propertyKey" + n, 64); CleanText(p, s, "propertyValue" + n, 255); }
             }),
         new("highlightedContent", 1, "news", Obj(("scope", Str(10, "site", "all"), true), ("kinds", Arr(Str(10, "page", "news", "file", "video", "listItem"), 5, 1), true),
-                ("layout", Str(10, "cards", "list", "carousel"), true), ("count", Int(1, 50), true), ("sort", Str(10, "modified", "created", "title", "views", "trending"), false),
+                ("layout", Str(10, "cards", "list", "carousel"), true), ("count", Int(1, 200), true), ("sort", Str(10, "modified", "created", "title", "views", "trending"), false),
                 ("withinDays", Int(1, 3650), false), ("search", Str(200), false), ("title", Str(255), false)),
             (p, s, _) => { CleanText(p, s, "title", 255); CleanText(p, s, "search", 200); }),
         // source "hub": the events of the page's hub (the site's own hub, read when the page shows), no list chosen.

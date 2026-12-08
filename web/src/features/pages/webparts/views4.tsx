@@ -117,8 +117,11 @@ export function HighlightedContentView({ props }: { props: Props }) {
   const kinds = (Array.isArray(props.kinds) ? props.kinds : ['page']) as string[]
   const body = { scope, siteId: site.id, kinds, sort: str(props.sort) || 'modified', take: num(props.count, 6), withinDays: num(props.withinDays, 0) || undefined, search: str(props.search) || undefined }
   const q = useQuery({ queryKey: ['highlighted', body], queryFn: () => highlighted(body) })
-  const items = q.data ?? []
   const layout = str(props.layout) || 'cards'
+  // Up to 200 items (like SharePoint): a dozen at a time, "Show more" for the next (the carousel shows them all).
+  const [shown, setShown] = useState(HIGHLIGHTED_STEP)
+  const all = q.data ?? []
+  const items = layout === 'carousel' ? all : all.slice(0, shown)
   const link = (i: (typeof items)[number], text: React.ReactNode) => <Link to={i.url}>{text}</Link>
   return (
     <div>
@@ -140,9 +143,14 @@ export function HighlightedContentView({ props }: { props: Props }) {
           ))}
         </div>
       )}
+      {items.length < all.length && (
+        <Button type="link" onClick={() => setShown((n) => n + HIGHLIGHTED_STEP)}>{t('news.showMore', { count: all.length - items.length })}</Button>
+      )}
     </div>
   )
 }
+
+const HIGHLIGHTED_STEP = 12
 
 /** The hub a site's page rolls up: the site itself when it is a hub, else the hub it joined. */
 function hubOf(site: { id: string; isHub: boolean; hubId?: string | null }): string | null {

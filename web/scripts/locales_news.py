@@ -1,7 +1,7 @@
 # Strings of BlueSite news, events, links and people (Phase 4) — (English, Vietnamese). Used by sites-locales.py.
 NEWS = {
     "add": ("Add news", "Thêm tin"), "addPage": ("News post", "Bài tin"), "addLink": ("News link", "Tin liên kết"), "untitled": ("Untitled news", "Tin chưa đặt tên"),
-    "empty": ("No news yet.", "Chưa có tin."), "nothing": ("Nothing to show.", "Không có nội dung."), "boost": ("Boost", "Đẩy lên đầu"), "boosted": ("Boosted", "Đang đẩy lên đầu"),
+    "empty": ("No news yet.", "Chưa có tin."), "nothing": ("Nothing to show.", "Không có nội dung."), "showMore": ("Show more ({{count}})", "Hiện thêm ({{count}})"), "boost": ("Boost", "Đẩy lên đầu"), "boosted": ("Boosted", "Đang đẩy lên đầu"),
     "unboost": ("Stop boosting", "Thôi đẩy lên đầu"), "boostOrder": ("Order among boosted news", "Thứ tự trong các tin được đẩy"), "boostUntil": ("Boost until", "Đẩy lên đầu tới"),
     "orgNews": ("Organisation news", "Tin của tổ chức"), "post": ("Post", "Đăng"), "fetch": ("Read the page", "Đọc trang"), "linkPosted": ("News link posted", "Đã đăng tin liên kết"),
     "digest": ("News digest", "Thư tóm tắt tin"), "digestSubject": ("News from {{site}}", "Tin từ {{site}}"), "subject": ("Subject", "Tiêu đề thư"), "intro": ("Introduction", "Lời dẫn"),

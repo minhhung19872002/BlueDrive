@@ -1108,6 +1108,7 @@
     "untitled": "Tin chưa đặt tên",
     "empty": "Chưa có tin.",
     "nothing": "Không có nội dung.",
+    "showMore": "Hiện thêm ({{count}})",
     "boost": "Đẩy lên đầu",
     "boosted": "Đang đẩy lên đầu",
     "unboost": "Thôi đẩy lên đầu",

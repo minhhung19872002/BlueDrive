@@ -222,7 +222,7 @@ export const webParts: Record<string, WebPartDefinition> = {
       { key: 'sort', label: 'pages.pane.sort', kind: 'select', options: ['modified', 'created', 'title', 'views', 'trending'] },
       { key: 'withinDays', label: 'pages.pane.withinDays', kind: 'number', min: 1, max: 3650 },
       { key: 'search', label: 'pages.pane.search', kind: 'text', max: 200 },
-      { key: 'count', label: 'pages.pane.itemCount', kind: 'number', min: 1, max: 50 },
+      { key: 'count', label: 'pages.pane.itemCount', kind: 'number', min: 1, max: 200 },
     ],
   },
   events: {

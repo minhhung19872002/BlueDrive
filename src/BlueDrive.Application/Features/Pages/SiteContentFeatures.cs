@@ -72,7 +72,7 @@ public sealed class SiteContentHandlers(IAppDbContext db, ICurrentUser me, SiteA
     public async Task<IReadOnlyList<HighlightedItemDto>> Handle(HighlightedContentQuery q, CancellationToken ct)
     {
         var uid = me.RequireUserId();
-        var take = Math.Clamp(q.Take, 1, 50);
+        var take = Math.Clamp(q.Take, 1, MaxHighlighted);
         var kinds = q.Kinds.Select(k => k.ToLowerInvariant()).ToHashSet();
         Guid? spaceId = null;
         if (q.Scope == "site")
@@ -183,6 +183,8 @@ public sealed class SiteContentHandlers(IAppDbContext db, ICurrentUser me, SiteA
     }
 
     public const int MostViewedDays = 30, TrendingDays = 7;
+    /// <summary>Items of a Highlighted content part, like SharePoint (the part shows them a dozen at a time).</summary>
+    public const int MaxHighlighted = 200;
 
     // ------------------------------------------------------------------ quick stats
 
