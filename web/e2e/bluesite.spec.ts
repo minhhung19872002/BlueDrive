@@ -414,3 +414,50 @@ test('BlueSite: a list view sorts by a second column (S-403)', async ({ page }) 
     .find((v) => v.name === 'By status')
   expect(saved).toMatchObject({ sortBy2: 'points', sortDescending2: true })
 })
+
+test('BlueSite: a content type with a calculated column (S-601)', async ({ page }) => {
+  test.setTimeout(90_000)
+  const { request, headers } = await api(page)
+  expect((await request.put('/api/v1/settings', { headers, data: { 'bluesite.enabled': true } })).ok()).toBeTruthy()
+  const marker = `e2e${Date.now().toString(36)}`
+  const alias = `e2e-ct-${marker}`
+  const created = await request.post('/api/v1/sites', {
+    headers, data: { type: 'team', title: `Types ${marker}`, alias, privacy: 'private', language: 'en', timeZone: 'Asia/Ho_Chi_Minh' },
+  })
+  expect(created.ok(), await created.text()).toBeTruthy()
+  const site = (await (await request.get(`/api/v1/sites/by-alias/${alias}`, { headers })).json()).site as { id: string }
+
+  await page.goto(`/sites/${alias}/settings?tab=types`)
+  await page.getByRole('button', { name: /thêm kiểu nội dung|add a content type/i }).click()
+  const dialog = page.getByRole('dialog')
+  // The type's name first, then each column's name (same label).
+  const names = dialog.getByRole('textbox', { name: /^(tên|name)$/i })
+  await names.nth(0).fill(`Order ${marker}`)
+  // By keyboard (the option list is virtual: options far down are not rendered yet): arrow down to the option, then Enter.
+  // Positions in the column type list (ContentTypesScreen CT_TYPES): number 2, calculated 11; a new column starts on text (0).
+  const pick = async (index: number, name: RegExp, option: string, steps: number) => {
+    const box = dialog.getByRole('combobox', { name }).nth(index)
+    await box.click()
+    for (let i = 0; i < steps; i++) await box.press('ArrowDown')
+    await box.press('Enter')
+    await expect(box.locator('xpath=ancestor::*[contains(@class,"ant-select")][1]')).toContainText(option)
+  }
+  await dialog.getByRole('button', { name: /thêm cột|add column/i }).click()
+  await names.nth(1).fill('Qty')
+  await dialog.getByRole('textbox', { name: 'key' }).nth(0).fill('qty')
+  await pick(0, /^(kiểu|type)$/i, (await page.evaluate(() => document.documentElement.lang)).startsWith('vi') ? 'Số' : 'Number', 2)
+  await dialog.getByRole('button', { name: /thêm cột|add column/i }).click()
+  await names.nth(2).fill('Double')
+  await dialog.getByRole('textbox', { name: 'key' }).nth(1).fill('double')
+  await pick(1, /^(kiểu|type)$/i, (await page.evaluate(() => document.documentElement.lang)).startsWith('vi') ? 'Tính toán' : 'Calculated', 11)
+  await dialog.getByRole('textbox', { name: /công thức|formula/i }).fill('=[qty]*2')
+  await expect(dialog.getByRole('combobox', { name: /kiểu kết quả|result type/i })).toBeVisible()
+  await controlsHaveNames(page)
+  await dialog.getByRole('button', { name: /^(ok|đồng ý)$/i }).click()
+  await expect(dialog).toHaveCount(0)
+
+  await expect.poll(async () => {
+    const types = (await (await request.get(`/api/v1/content-types?siteId=${site.id}`, { headers })).json()) as { name: string; columns: { key: string; formula?: string; resultType?: string }[] }[]
+    return types.find((x) => x.name === `Order ${marker}`)?.columns.find((c) => c.key === 'double')
+  }, { timeout: 15_000 }).toMatchObject({ formula: '=[qty]*2', resultType: 'number' })
+})

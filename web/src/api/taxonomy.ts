@@ -54,6 +54,9 @@ export interface CtColumn {
   termSetId?: string | null
   multi?: boolean
   currency?: string | null
+  /** Calculated columns (S-601): a formula over the type's columns. */
+  formula?: string | null
+  resultType?: ColumnType | null
 }
 
 export interface ContentType {

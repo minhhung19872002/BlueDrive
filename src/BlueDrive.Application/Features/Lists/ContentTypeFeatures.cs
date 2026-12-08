@@ -16,7 +16,7 @@ namespace BlueDrive.Application.Features.Lists;
 // lists and libraries (several per container); publishing a new version reaches every container that uses it (Worker sync).
 
 public sealed record CtColumn(string Key, string Name, ColumnType Type, bool Required = false, IReadOnlyList<string>? Choices = null, Guid? TermSetId = null,
-    bool Multi = false, string? Currency = null);
+    bool Multi = false, string? Currency = null, string? Formula = null, ColumnType? ResultType = null);
 
 public sealed record ContentTypeDto(Guid Id, ContentTypeScope Scope, Guid? ScopeId, Guid? ParentId, string Name, string? Description, IReadOnlyList<CtColumn> Columns,
     IReadOnlyList<CtColumn> InheritedColumns, Guid? DocumentTemplateFileId, int Version, int PublishedVersion, bool CanEdit);
@@ -107,6 +107,20 @@ public sealed class ContentTypeHandlers(IAppDbContext db, ICurrentUser me, SiteA
         return result;
     }
 
+    /// <summary>Formulas use the type's own and inherited columns (and the title and item fields), like a list's; no cycles.</summary>
+    private static void CheckFormulas(IReadOnlyList<CtColumn> all)
+    {
+        var columns = all.Select(Stub).Prepend(new LibraryColumn { Key = ListTemplates.TitleKey, Name = "Title", Type = ColumnType.Text }).ToList();
+        foreach (var c in columns.Where(c => c.Formula is not null)) ListValues.CheckFormula(c.Formula!, columns, calculated: true, ownKey: c.Key);
+        ListValues.CalculationOrder(columns);
+    }
+
+    /// <summary>The list column a type's column becomes (what the sync writes).</summary>
+    public static LibraryColumn Stub(CtColumn c) => new()
+    {
+        Key = c.Key, Name = c.Name, Type = c.Type, Formula = c.Formula, ResultType = c.ResultType, Multi = c.Multi, Currency = c.Currency,
+    };
+
     private static List<CtColumn> CheckColumns(IReadOnlyList<CtColumn> columns)
     {
         if (columns.Count > 100) throw new AppException("Kiểu nội dung có tối đa 100 cột.");
@@ -116,11 +130,22 @@ public sealed class ContentTypeHandlers(IAppDbContext db, ICurrentUser me, SiteA
             var key = ListValues.SafeKey().IsMatch(c.Key ?? "") ? c.Key! : ColumnValues.KeyOf(c.Name ?? "");
             if (ListValues.IsSystem(key) || key == ListTemplates.TitleKey) throw new AppException($"Mã cột \"{key}\" là mã dành riêng.");
             if (string.IsNullOrWhiteSpace(c.Name) || c.Name.Length > 255) throw new AppException("Tên cột từ 1 đến 255 ký tự.");
-            if (c.Type == ColumnType.Calculated || c.Type == ColumnType.Lookup) throw new AppException("Kiểu nội dung chưa nhận cột tính toán hay tra cứu (tạo ở danh sách).");
+            // A lookup reads a list of one site: it is made on the list itself (a type serves many sites).
+            if (c.Type == ColumnType.Lookup) throw new AppException("Kiểu nội dung không nhận cột tra cứu (tạo ở danh sách: tra cứu đọc một danh sách của cùng site).");
+            if (c.Type == ColumnType.Calculated)
+            {
+                if (string.IsNullOrWhiteSpace(c.Formula)) throw new AppException($"Cột \"{c.Name}\" cần công thức.");
+                if (c.ResultType is not (ColumnType.Text or ColumnType.Number or ColumnType.Currency or ColumnType.DateTime or ColumnType.Boolean))
+                    throw new AppException($"Kiểu kết quả của cột \"{c.Name}\" không hợp lệ.");
+            }
             if (c.Type is ColumnType.Choice or ColumnType.MultiChoice && (c.Choices?.Count ?? 0) == 0) throw new AppException($"Cột \"{c.Name}\" cần lựa chọn.");
             if (c.Type == ColumnType.Term && c.TermSetId is null) throw new AppException($"Cột \"{c.Name}\" cần tập thuật ngữ.");
             if (result.Any(x => x.Key == key)) throw new AppException($"Trùng mã cột \"{key}\".");
-            result.Add(c with { Key = key, Name = c.Name.Trim() });
+            result.Add(c with
+            {
+                Key = key, Name = c.Name.Trim(), Required = c.Required && c.Type != ColumnType.Calculated,
+                Formula = c.Type == ColumnType.Calculated ? c.Formula!.Trim() : null, ResultType = c.Type == ColumnType.Calculated ? c.ResultType : null,
+            });
         }
         return result;
     }
@@ -156,7 +181,10 @@ public sealed class ContentTypeHandlers(IAppDbContext db, ICurrentUser me, SiteA
         type.ParentId = cmd.ParentId;
         type.Name = name;
         type.Description = string.IsNullOrWhiteSpace(cmd.Description) ? null : cmd.Description.Trim();
-        type.Columns = JsonSerializer.Serialize(CheckColumns(cmd.Columns), ListFormat.Web);
+        var own = CheckColumns(cmd.Columns);
+        var (inheritedColumns, _) = await EffectiveAsync(db, type, ct);
+        CheckFormulas([.. inheritedColumns, .. own.Where(c => inheritedColumns.All(i => i.Key != c.Key))]);
+        type.Columns = JsonSerializer.Serialize(own, ListFormat.Web);
         if (cmd.DocumentTemplateFileId is { } file && !await engine.HasAsync(me.RequireUserId(), file, AccessRight.OpenItems, ct)) throw new AppException("Không mở được tệp mẫu tài liệu.");
         type.DocumentTemplateFileId = cmd.DocumentTemplateFileId;
         type.Version++;
@@ -247,7 +275,7 @@ public sealed class ContentTypeHandlers(IAppDbContext db, ICurrentUser me, SiteA
 }
 
 /// <summary>Brings a container's columns to the published version of its content types: adds missing columns, updates names, choices and required.</summary>
-public sealed class ContentTypeSync(IAppDbContext db)
+public sealed class ContentTypeSync(IAppDbContext db, ListAccess lists, ListItemStore store)
 {
     public async Task SyncTypeAsync(Guid typeId, CancellationToken ct)
     {
@@ -270,9 +298,13 @@ public sealed class ContentTypeSync(IAppDbContext db)
         var (_, all) = await ContentTypeHandlers.EffectiveAsync(db, type, ct);
         var existing = await db.LibraryColumns.Where(c => c.LibraryId == link.ContainerId && c.OwnerKind == link.ContainerKind).ToListAsync(ct);
         var order = existing.Count == 0 ? 0 : existing.Max(c => c.SortOrder);
+        var recalculate = false;
         foreach (var c in all)
         {
+            // Document libraries do not compute calculated columns: a type's calculated column reaches lists only.
+            if (c.Type == ColumnType.Calculated && link.ContainerKind != ColumnOwnerKind.List) continue;
             var col = existing.FirstOrDefault(x => x.Key == c.Key);
+            var added = col is null;
             if (col is null)
             {
                 col = new LibraryColumn { LibraryId = link.ContainerId, WorkspaceId = link.WorkspaceId, OwnerKind = link.ContainerKind, Key = c.Key, Type = c.Type, SortOrder = ++order };
@@ -287,6 +319,12 @@ public sealed class ContentTypeSync(IAppDbContext db)
             col.CatalogId = c.Type is ColumnType.Catalog or ColumnType.Term ? c.TermSetId : col.CatalogId;
             col.Multi = c.Multi;
             col.Currency = c.Currency;
+            if (c.Type == ColumnType.Calculated && (col.Formula != c.Formula || col.ResultType != c.ResultType || added))
+            {
+                col.Formula = c.Formula;
+                col.ResultType = c.ResultType;
+                recalculate = true;
+            }
         }
         link.SyncedVersion = type.PublishedVersion;
         string? note = null;
@@ -298,6 +336,9 @@ public sealed class ContentTypeSync(IAppDbContext db)
             else if (!sameSpace) note = "Mẫu tài liệu của kiểu nội dung nằm ở Space khác: thêm mẫu vào thư viện này để dùng ở menu Mới.";
         }
         await db.SaveChangesAsync(ct);
+        if (recalculate && await db.Lists.FirstOrDefaultAsync(l => l.Id == link.ContainerId && l.DeletedAt == null, ct) is { } list
+            && await db.Sites.AsNoTracking().FirstOrDefaultAsync(s => s.Id == list.SiteId, ct) is { } site)
+            await store.RecalculateAllAsync(list, await lists.ColumnsAsync(list.Id, ct), await lists.ClockAsync(site, ct), ct);
         return note;
     }
 }

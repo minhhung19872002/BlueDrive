@@ -56,6 +56,41 @@ public class TaxonomyTests(ApiFactory factory)
         (await (await other.GetAsync($"/api/v1/term-sets/{set}/search?query=luong")).ReadJsonAsync()).GetArrayLength().Should().Be(0);
     }
 
+    /// <summary>S-601: a content type's calculated column (formula over the type's columns) reaches its lists and recomputes their items.</summary>
+    [Fact]
+    public async Task A_content_types_calculated_column_reaches_its_lists()
+    {
+        await SiteTests.EnableSitesAsync(factory);
+        var (owner, _, _) = await factory.CreateUserClientAsync("bien_tap");
+        var siteId = (await SiteTests.CreateSiteAsync(owner, "Đơn hàng")).GetProperty("id").GetGuid();
+        object[] Columns(string formula) =>
+        [
+            new { key = "qty", name = "Số lượng", type = "number" }, new { key = "price", name = "Đơn giá", type = "number" },
+            new { key = "amount", name = "Thành tiền", type = "calculated", formula, resultType = "number" },
+        ];
+        var type = await IdAsync(await owner.PostAsJsonAsync("/api/v1/content-types", new { scope = "site", scopeId = siteId, name = "Đơn hàng", columns = Columns("=[qty]*[price]") }));
+        var list = await IdAsync(await owner.PostAsJsonAsync($"/api/v1/sites/{siteId}/lists", new { title = "Đơn hàng" }));
+        (await owner.PostAsJsonAsync($"/api/v1/containers/{list}/content-types", new { contentTypeId = type, kind = "list", isDefault = true })).IsSuccessStatusCode.Should().BeTrue();
+        var item = await (await owner.PostAsJsonAsync($"/api/v1/lists/{list}/items", new { values = new { title = "Đơn 1", qty = 2, price = 5 } })).ReadJsonAsync();
+        item.GetProperty("values").GetProperty("amount").GetDecimal().Should().Be(10);
+
+        // A new formula reaches the list (a site's own type at once) and recomputes the items there.
+        (await owner.PutAsJsonAsync($"/api/v1/content-types/{type}", new { scope = "site", scopeId = siteId, name = "Đơn hàng", columns = Columns("=[qty]*[price]*2") }))
+            .IsSuccessStatusCode.Should().BeTrue();
+        var items = await (await owner.PostAsJsonAsync($"/api/v1/lists/{list}/items/query", new { })).ReadJsonAsync();
+        items.GetProperty("items")[0].GetProperty("values").GetProperty("amount").GetDecimal().Should().Be(20);
+
+        // Formulas use the type's columns only, without cycles; lookups stay on lists.
+        foreach (var bad in new object[][]
+        {
+            [new { key = "amount", name = "Thành tiền", type = "calculated", formula = "=[khong_co]*2", resultType = "number" }],
+            [new { key = "a", name = "A", type = "calculated", formula = "=[b]", resultType = "number" }, new { key = "b", name = "B", type = "calculated", formula = "=[a]", resultType = "number" }],
+            [new { key = "amount", name = "Thành tiền", type = "calculated", resultType = "number" }],
+            [new { key = "ref", name = "Tham chiếu", type = "lookup" }],
+        })
+            (await owner.PostAsJsonAsync("/api/v1/content-types", new { scope = "site", scopeId = siteId, name = "Sai", columns = bad })).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+    }
+
     [Fact]
     public async Task Content_types_inherit_attach_and_published_versions_reach_their_lists()
     {

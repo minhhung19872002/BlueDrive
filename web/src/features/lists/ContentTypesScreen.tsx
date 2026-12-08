@@ -10,7 +10,8 @@ import {
 } from '@/api/taxonomy'
 import { useApiMutation } from '@/hooks/useApiMutation'
 
-const CT_TYPES: ColumnType[] = ['text', 'multiline_text', 'number', 'currency', 'date_time', 'boolean', 'choice', 'multi_choice', 'person', 'link', 'term']
+const CT_TYPES: ColumnType[] = ['text', 'multiline_text', 'number', 'currency', 'date_time', 'boolean', 'choice', 'multi_choice', 'person', 'link', 'term', 'calculated']
+const RESULT_TYPES: ColumnType[] = ['text', 'number', 'currency', 'date_time', 'boolean']
 
 function ColumnRows({ value, onChange }: { value: CtColumn[]; onChange: (v: CtColumn[]) => void }) {
   const { t } = useTranslation()
@@ -23,10 +24,18 @@ function ColumnRows({ value, onChange }: { value: CtColumn[]; onChange: (v: CtCo
         <Space key={i} wrap>
           <Input style={{ width: 170 }} placeholder={t('lists.columns.name')} value={c.name} onChange={(e) => set(i, { name: e.target.value })} aria-label={t('lists.columns.name')} />
           <Input style={{ width: 120 }} placeholder="key" value={c.key} onChange={(e) => set(i, { key: e.target.value.toLowerCase() })} aria-label="key" />
-          <Select style={{ width: 170 }} value={c.type} onChange={(type: ColumnType) => set(i, { type })} options={CT_TYPES.map((x) => ({ value: x, label: t(`lists.types.${x}`) }))} />
+          <Select style={{ width: 170 }} aria-label={t('lists.columns.type')} value={c.type} onChange={(type: ColumnType) => set(i, { type, ...(type === 'calculated' ? { resultType: c.resultType ?? 'number', required: false } : {}) })}
+            options={CT_TYPES.map((x) => ({ value: x, label: t(`lists.types.${x}`) }))} />
+          {c.type === 'calculated' && (
+            <>
+              <Input style={{ width: 240 }} placeholder="=[qty]*[price]" value={c.formula ?? ''} onChange={(e) => set(i, { formula: e.target.value })} aria-label={t('lists.columns.formula')} />
+              <Select style={{ width: 150 }} value={c.resultType ?? 'number'} onChange={(resultType: ColumnType) => set(i, { resultType })} aria-label={t('lists.columns.resultType')}
+                options={RESULT_TYPES.map((x) => ({ value: x, label: t(`lists.types.${x}`) }))} />
+            </>
+          )}
           {(c.type === 'choice' || c.type === 'multi_choice') && <Select mode="tags" style={{ width: 220 }} placeholder={t('lists.columns.choices')} value={c.choices ?? []} onChange={(choices) => set(i, { choices })} />}
           {c.type === 'term' && <Select style={{ width: 220 }} placeholder={t('lists.columns.termSet')} value={c.termSetId ?? undefined} onChange={(termSetId) => set(i, { termSetId })} options={setOptions} />}
-          <Checkbox checked={!!c.required} onChange={(e) => set(i, { required: e.target.checked })}>{t('lists.columns.required')}</Checkbox>
+          {c.type !== 'calculated' && <Checkbox checked={!!c.required} onChange={(e) => set(i, { required: e.target.checked })}>{t('lists.columns.required')}</Checkbox>}
           <Button type="text" danger icon={<DeleteOutlined />} aria-label={t('common.delete')} onClick={() => onChange(value.filter((_, j) => j !== i))} />
         </Space>
       ))}
@@ -49,8 +58,8 @@ function TypeEditor({ type, scope, scopeId, all, onClose }: { type: ContentType 
   return (
     <Modal open width={900} title={type ? t('taxonomy.editType') : t('taxonomy.addType')} onCancel={onClose} onOk={() => save.mutate()} confirmLoading={save.isPending} okButtonProps={{ disabled: !name.trim() }}>
       <Form layout="vertical">
-        <Form.Item label={t('taxonomy.name')} required><Input value={name} maxLength={255} onChange={(e) => setName(e.target.value)} /></Form.Item>
-        <Form.Item label={t('lists.columns.description')}><Input.TextArea rows={2} value={description ?? ''} onChange={(e) => setDescription(e.target.value)} /></Form.Item>
+        <Form.Item label={t('taxonomy.name')} required><Input value={name} maxLength={255} onChange={(e) => setName(e.target.value)} aria-label={t('taxonomy.name')} /></Form.Item>
+        <Form.Item label={t('lists.columns.description')}><Input.TextArea rows={2} value={description ?? ''} onChange={(e) => setDescription(e.target.value)} aria-label={t('lists.columns.description')} /></Form.Item>
         <Form.Item label={t('taxonomy.parentType')} extra={t('taxonomy.parentTypeHint')}>
           <Select allowClear value={parentId ?? undefined} onChange={(v) => setParentId(v ?? null)} options={all.filter((x) => x.id !== type?.id).map((x) => ({ value: x.id, label: `${x.name} (${t(`taxonomy.scopes.${x.scope}`)})` }))} />
         </Form.Item>
