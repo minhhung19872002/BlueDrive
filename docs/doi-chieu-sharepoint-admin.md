@@ -47,7 +47,7 @@ Ký hiệu cột BlueSite/BlueDrive: **Có** / **Thiếu** / **Khác có chủ �
 | Mức chia sẻ ngoài: Anyone / New and existing guests / Existing guests / Only org | `share.external` (4 mức giống nhau) | Có | BlueDrive + BlueAdmin (mục 9 `externalSharing`) |
 | Giới hạn theo tên miền (cho phép / chặn) | `guest.allowed_domains`, `guest.blocked_domains` | Có | BlueDrive; **đề xuất** đưa lên BlueAdmin mục 9 |
 | Chỉ nhóm bảo mật chỉ định được chia sẻ ra ngoài | — | Thiếu | Đề xuất BlueDrive |
-| Khách được chia sẻ mục không phải của họ | — | Thiếu (kiểm lại hành vi hiện tại) | Đề xuất BlueDrive |
+| Khách được chia sẻ mục không phải của họ | `guest.can_share` (mặc định bật như SharePoint): tắt thì khách không chia sẻ, tạo liên kết, quản lý quyền trên mục không do họ tạo | Có (11/12/2026) | BlueDrive; **đề xuất** BlueAdmin mục 9; `SharingModelTests.Guests_share_on_only_while_the_organisation_lets_them`, `GuestResharingTests` |
 | Quyền khách tự hết hạn sau N ngày | Hạn của quyền được cấp (theo từng lần chia sẻ) | Khác (không có hạn chung cho khách) | Đề xuất BlueDrive |
 | Mã xác minh phải xác thực lại sau N ngày | — (khách đăng nhập qua BlueID) | Khác có chủ ý | — |
 | Kiểu liên kết mặc định (người cụ thể / trong tổ chức / bất kỳ ai) | Luôn "Hạn chế" | Khác có chủ ý | Liên kết "trong tổ chức"/"bất kỳ ai" của BlueDrive cấp quyền ngay khi tạo, và tab Liên kết tự tạo liên kết khi mở → mặc định khác "Hạn chế" thì chỉ cần mở hộp chia sẻ là đã cấp quyền cho cả tổ chức (08/12/2026) |

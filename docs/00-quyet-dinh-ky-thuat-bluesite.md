@@ -1391,3 +1391,19 @@ Mã ở `src/BlueDrive.Api/BlueAdmin/`, phép thử `BlueAdminContractTests`.
   Liên kết tự tạo liên kết lúc mở, nên mặc định rộng hơn "Hạn chế" biến việc mở hộp chia sẻ thành việc cấp quyền.
 - Nút ⓘ (thông tin) của trình xem tệp chỉ có biểu tượng, không có tên truy cập được → thêm `aria-label` + `aria-pressed`.
 
+## Khách chia sẻ tiếp mục không do họ tạo (như "Allow guests to share items they don't own" của SharePoint, 11/12/2026)
+
+- Kiểm lại hành vi cũ: vai trò "Khách" không có `doc.share`, nhưng vai trò chỉ giới hạn quyền có được nhờ là thành viên Space; quyền cấp thẳng
+  trên mục thì giữ nguyên → khách được chia sẻ "Chỉnh sửa" trở lên đã chia sẻ tiếp được (giống mặc định bật của SharePoint), chỉ là không tắt được.
+- Cài đặt `guest.can_share` (mặc định bật, giữ hành vi cũ). Tắt: bộ máy quyền bỏ `ShareInternal | ShareExternal | CreateLinks | ManagePermissions`
+  của khách trên mục không do họ tạo (`Restrictions.User.NoResharing`, áp trong `Restrictions.Apply`) → các lối chia sẻ đọc quyền từ bộ máy
+  (cấp quyền, tạo/sửa liên kết, quyền truy cập chung, nút Chia sẻ của giao diện) cùng theo, không phải sửa từng handler. Đọc, sửa, tải lên vẫn
+  như mức được cấp. Như SharePoint, tắt cài đặt không gỡ những gì khách đã chia sẻ; người tạo liên kết vẫn tự gia hạn được liên kết của mình
+  (`RenewalHandlers`, luật chung cho mọi người tạo liên kết) — chủ mục thu hồi ở tab Liên kết nếu cần.
+- "Của họ" = tệp/mục danh sách/trang có `CreatedBy` là khách (hoặc nút của Drive họ sở hữu). Thư mục không có người tạo trong facts → không bao giờ
+  là của khách; chấp nhận vì khách tạo thư mục trong thư mục được chia sẻ hiếm và chủ thư mục cha vẫn chia sẻ được.
+- Là khách hay không được đệm cùng danh sách principal theo `membership_versions` (đổi loại tài khoản chiếu lại membership nên tăng phiên bản),
+  không thêm truy vấn cho quyết định đã đệm. `tenant_settings` thêm vào `PermissionGeneration.Tables`: đổi cài đặt của tenant (cả `share.*`)
+  xoá quyết định quyền đệm L0 ngay trong tiến trình, trước đây chỉ `system_settings` được tính.
+- `ExplainAsync` ghi lý do ("Tổ chức không cho khách chia sẻ tiếp…"). `ReferencePermissionEvaluator.UserContext` có cờ cùng tên (mặc định tắt).
+- Chưa đưa lên BlueAdmin: hợp đồng mục 9 chưa có trường này (đề xuất `guestsCanShare`).

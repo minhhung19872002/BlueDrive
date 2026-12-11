@@ -33,7 +33,9 @@ public interface IItemPermissionService
     Task<(AccessRight Rights, bool Locked)> GetWithLockAsync(Guid userId, Guid itemId, CancellationToken ct = default);
 }
 
-public sealed class ItemPermissionService(IAppDbContext db, IPermissionService rbac, IMemoryCache cache, TimeProvider clock, Labels labels) : IItemPermissionService
+/// <param name="settings">Organisation settings read by a decision (<see cref="Application.Settings.SettingKeys.GuestCanShare"/>); none = their defaults.</param>
+public sealed class ItemPermissionService(IAppDbContext db, IPermissionService rbac, IMemoryCache cache, TimeProvider clock, Labels labels,
+    ISettingsService? settings = null) : IItemPermissionService
 {
     private static readonly TimeSpan CacheFor = TimeSpan.FromMinutes(5);
     /// <summary>
@@ -141,6 +143,8 @@ public sealed class ItemPermissionService(IAppDbContext db, IPermissionService r
         else if (facts is { Approved: false }) restrictions.Add("Tệp chưa được duyệt: chỉ người tải lên, người sửa và người duyệt thấy.");
         if (node.Kind == SecurableKind.File && facts is { Published: false }) restrictions.Add("Tệp mới có bản nháp: chỉ người tạo, người sửa và người được xem bản nháp thấy.");
         if (facts?.CheckedOutBy is { } holder && holder != userId) restrictions.Add("Tệp đang được người khác check-out: chỉ đọc.");
+        if (user.NoResharing && node.OwnerUserId != userId && facts?.CreatedBy != userId)
+            restrictions.Add("Tổ chức không cho khách chia sẻ tiếp mục không do họ tạo: không chia sẻ, tạo liên kết hay quản lý quyền.");
         return new PermissionExplanation(await GetEffectiveAsync(userId, itemId, ct), scope.Name, scope.Id != node.Id, sources, restrictions);
     }
 
@@ -166,12 +170,15 @@ public sealed class ItemPermissionService(IAppDbContext db, IPermissionService r
     {
         var version = await db.MembershipVersions.Where(v => v.UserId == userId).Select(v => (long?)v.Version).FirstOrDefaultAsync(ct) ?? 0;
         var codes = await rbac.GetPermissionsAsync(userId, ct); // cached by the RBAC service
-        var principals = await cache.GetOrCreateAsync(("perm-user", userId, version), async e =>
+        // Becoming (or no longer being) a guest projects the memberships again, so the version covers IsGuest too.
+        var (principals, guest) = await cache.GetOrCreateAsync(("perm-user", userId, version), async e =>
         {
             e.AbsoluteExpirationRelativeToNow = Spread();
-            return await db.PrincipalMemberships.Where(m => m.UserId == userId).Select(m => m.PrincipalId).ToListAsync(ct);
-        }) ?? [];
-        return Restrictions.User.From(userId, codes, principals);
+            var ids = await db.PrincipalMemberships.Where(m => m.UserId == userId).Select(m => m.PrincipalId).ToListAsync(ct);
+            return (ids, await db.Users.AnyAsync(u => u.Id == userId && u.IsGuest, ct));
+        });
+        var noResharing = guest && settings is not null && !await settings.GetAsync(Application.Settings.SettingKeys.GuestCanShare, true, ct);
+        return Restrictions.User.From(userId, codes, principals ?? [], noResharing);
     }
 
     /// <summary>OR of the live entries on a scope, apart: direct grants, and Space membership (the part capped by the role).</summary>
@@ -230,16 +237,20 @@ public sealed class ItemPermissionService(IAppDbContext db, IPermissionService r
 public static class Restrictions
 {
     /// <param name="RoleCap">What Space membership may give this account, from its system role's functions.</param>
-    public sealed record User(Guid UserId, bool CanViewDocs, AccessRight RoleCap, IReadOnlyList<Guid> Principals)
+    /// <param name="NoResharing">A guest while the organisation turned off <c>guest.can_share</c>: no sharing on items they did not create.</param>
+    public sealed record User(Guid UserId, bool CanViewDocs, AccessRight RoleCap, IReadOnlyList<Guid> Principals, bool NoResharing = false)
     {
+        /// <summary>Every right that gives other people access: sharing, links, managing permissions.</summary>
+        public const AccessRight Sharing = AccessRight.ShareInternal | AccessRight.ShareExternal | AccessRight.CreateLinks | AccessRight.ManagePermissions;
+
         /// <summary>Reading, drafts, activity and comments come with seeing documents at all; each write needs its function.</summary>
         private const AccessRight Always = AccessRights.Read | AccessRight.ViewDrafts | AccessRight.ViewActivity | AccessRight.Comment | AccessRight.ViewPageAnalytics;
 
         public bool CanEditDocs => RoleCap.Has(AccessRight.EditItems);
 
-        public static User From(Guid userId, IReadOnlySet<string> codes, IReadOnlyList<Guid> principals)
+        public static User From(Guid userId, IReadOnlySet<string> codes, IReadOnlyList<Guid> principals, bool noResharing = false)
         {
-            if (codes.Contains(Perm.DocAdmin)) return new User(userId, true, AccessRights.All, principals);
+            if (codes.Contains(Perm.DocAdmin)) return new User(userId, true, AccessRights.All, principals, noResharing);
             var cap = Always;
             if (codes.Contains(Perm.DocUpload)) cap |= AccessRight.AddItems | AccessRight.CreateFolders;
             if (codes.Contains(Perm.DocEdit))
@@ -250,7 +261,7 @@ public static class Restrictions
             if (codes.Contains(Perm.DocDelete)) cap |= AccessRight.DeleteItems;
             if (codes.Contains(Perm.DocShare)) cap |= AccessRight.ShareInternal | AccessRight.ShareExternal | AccessRight.CreateLinks | AccessRight.ManagePermissions;
             if (codes.Contains(Perm.DocApprove)) cap |= AccessRight.ApproveItems | AccessRight.ApprovePages;
-            return new User(userId, codes.Contains(Perm.DocView), cap, principals);
+            return new User(userId, codes.Contains(Perm.DocView), cap, principals, noResharing);
         }
     }
 
@@ -291,6 +302,8 @@ public static class Restrictions
         if (!user.CanViewDocs) return AccessRight.None;
         var rights = direct | (membership & user.RoleCap);
         if (owner) rights |= AccessRights.All;
+        // SharePoint "Allow guests to share items they don't own" turned off: what the guest created stays theirs to share.
+        if (user.NoResharing && !owner && file?.CreatedBy != user.UserId) rights &= ~User.Sharing;
         if (file is not null)
         {
             if (rights.Has(AccessRight.EditOwnItemsOnly) && file.CreatedBy == user.UserId)

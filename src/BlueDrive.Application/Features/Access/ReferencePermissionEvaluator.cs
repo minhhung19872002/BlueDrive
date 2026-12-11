@@ -15,7 +15,8 @@ namespace BlueDrive.Application.Features.Access;
 public sealed class ReferencePermissionEvaluator(IAppDbContext db, IPermissionService rbac, TimeProvider clock)
 {
     /// <summary>What is evaluated about the user (loaded once when many items are checked for the same user).</summary>
-    public sealed record UserContext(Guid UserId, IReadOnlySet<string> Codes, IReadOnlyList<Guid> Principals);
+    /// <param name="NoResharing">See <see cref="Restrictions.User.NoResharing"/> (the caller decides it from the user and the setting).</param>
+    public sealed record UserContext(Guid UserId, IReadOnlySet<string> Codes, IReadOnlyList<Guid> Principals, bool NoResharing = false);
 
     public async Task<UserContext> LoadUserAsync(Guid userId, CancellationToken ct) => new(userId, await rbac.GetPermissionsAsync(userId, ct),
         await db.PrincipalMemberships.Where(m => m.UserId == userId).Select(m => m.PrincipalId).ToListAsync(ct));
@@ -38,7 +39,7 @@ public sealed class ReferencePermissionEvaluator(IAppDbContext db, IPermissionSe
             _ => true,
         };
         if (!there) return AccessRight.None;
-        var who = Restrictions.User.From(user.UserId, user.Codes, user.Principals);
+        var who = Restrictions.User.From(user.UserId, user.Codes, user.Principals, user.NoResharing);
 
         // Nearest node with its own ACL, found by walking up (never through AclScopeId).
         var scope = node;

@@ -449,6 +449,53 @@ public class SharingModelTests(ApiFactory factory)
     }
 
     /// <summary>
+    /// SharePoint "Allow guests to share items they don't own" (<c>guest.can_share</c>, on by default): a guest given "Chỉnh sửa" shares on;
+    /// turned off, they no longer share, make links or see the share rights on items of others — what they created themselves stays theirs to share.
+    /// </summary>
+    [Fact]
+    public async Task Guests_share_on_only_while_the_organisation_lets_them()
+    {
+        var admin = await factory.AdminClientAsync();
+        var (owner, _, _) = await factory.CreateUserClientAsync("bien_tap");
+        var guestPerson = FakeBlueId.Person.Member(["drive.standard"]) with { Guest = true };
+        var guest = factory.BearerClient(guestPerson);
+        (await guest.GetAsync("/api/v1/auth/me")).EnsureSuccessStatusCode();
+        var (_, colleagueId, _) = await factory.CreateUserClientAsync("chi_xem");
+        var ws = await StorageTests.PersonalWorkspaceAsync(owner);
+        var folder = (await (await owner.PostAsJsonAsync("/api/v1/folders", new { workspaceId = ws, name = "Với khách" })).ReadJsonAsync()).GetProperty("id").GetGuid();
+        var theirs = (await StorageTests.UploadAsync(owner, ws, folder, "cua-chu.png", StorageTests.Png)).GetProperty("fileId").GetGuid();
+        var levels = (await (await owner.GetAsync("/api/v1/permission-levels")).ReadJsonAsync()).EnumerateArray().ToDictionary(l => l.GetProperty("code").GetString()!, l => l.GetProperty("id").GetGuid());
+        (await owner.PostAsJsonAsync($"/api/v1/items/{folder}/permissions", new { targets = new[] { new { kind = "guest", id = guestPerson.Sub } }, levelId = levels["editor"], notify = false }))
+            .StatusCode.Should().Be(HttpStatusCode.OK);
+        var mine = (await StorageTests.UploadAsync(guest, ws, folder, "cua-khach.png", StorageTests.Png)).GetProperty("fileId").GetGuid();
+        Task<HttpResponseMessage> Share(Guid item) => guest.PostAsJsonAsync($"/api/v1/items/{item}/permissions",
+            new { targets = new[] { new { kind = "user", id = colleagueId } }, levelId = levels["viewer"], notify = false });
+        Task<HttpResponseMessage> Link(Guid item) => guest.PostAsJsonAsync("/api/v1/share-links",
+            new { resourceType = "file", resourceId = item, scope = "specific", levelId = levels["viewer"], allowDownload = true, people = new[] { colleagueId } });
+
+        (await Share(theirs)).StatusCode.Should().Be(HttpStatusCode.OK, "SharePoint's default: guests share what they may edit");
+        try
+        {
+            (await admin.PutAsJsonAsync("/api/v1/settings", new Dictionary<string, object> { ["guest.can_share"] = false })).IsSuccessStatusCode.Should().BeTrue();
+            (await Share(theirs)).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+            (await Share(folder)).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+            (await Link(theirs)).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+            var effective = (await (await guest.GetAsync($"/api/v1/items/{theirs}/explain")).ReadJsonAsync());
+            effective.GetProperty("restrictions").EnumerateArray().Select(r => r.GetString()).Should().Contain(r => r!.Contains("không do họ tạo"));
+            (await guest.GetAsync($"/api/v1/files/{theirs}")).StatusCode.Should().Be(HttpStatusCode.OK, "reading and editing stay");
+            (await Share(mine)).StatusCode.Should().Be(HttpStatusCode.OK, "a file the guest created is theirs to share");
+            (await Link(mine)).IsSuccessStatusCode.Should().BeTrue();
+            (await owner.PostAsJsonAsync($"/api/v1/items/{theirs}/permissions", new { targets = new[] { new { kind = "user", id = colleagueId } }, levelId = levels["viewer"], notify = false }))
+                .StatusCode.Should().Be(HttpStatusCode.OK, "people of the organisation are not concerned");
+        }
+        finally
+        {
+            (await admin.PutAsJsonAsync("/api/v1/settings", new Dictionary<string, object> { ["guest.can_share"] = true })).IsSuccessStatusCode.Should().BeTrue();
+        }
+        (await Share(theirs)).StatusCode.Should().Be(HttpStatusCode.OK);
+    }
+
+    /// <summary>
     /// Sharing by email (step B9): the address finds a person or a BlueID guest of the tenant; BlueDrive invites nobody itself — an address
     /// unknown to the directory is refused with the way forward (invite them as a guest at BlueID first).
     /// </summary>

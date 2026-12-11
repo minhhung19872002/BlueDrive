@@ -42,6 +42,8 @@ public static class SettingKeys
     public const string GuestEnabled = "guest.enabled";
     public const string GuestAllowedDomains = "guest.allowed_domains";
     public const string GuestBlockedDomains = "guest.blocked_domains";
+    /// <summary>Guests given a level that shares (Chỉnh sửa and above) share on items they did not create (SharePoint "Allow guests to share items they don't own").</summary>
+    public const string GuestCanShare = "guest.can_share";
     // BlueSite (PROMPT_BlueSite_ClaudeCode.md): licence, site creation policy, content rules. Read through one place each.
     /// <summary>Spec 0.3: BlueSite is licensed for the organisation (until BlueID's "lic" claim replaces it).</summary>
     public const string SitesEnabled = "bluesite.enabled";
@@ -106,6 +108,7 @@ public static class SettingKeys
         new(GuestEnabled, true, "Khách bên ngoài", "Cho phép chia sẻ cho khách bên ngoài (khách mời BlueID)", "boolean"),
         new(GuestAllowedDomains, Array.Empty<string>(), "Khách bên ngoài", "Chỉ chia sẻ cho khách có email thuộc các tên miền (để trống = mọi tên miền)", "tags"),
         new(GuestBlockedDomains, Array.Empty<string>(), "Khách bên ngoài", "Không chia sẻ cho khách có email thuộc các tên miền", "tags"),
+        new(GuestCanShare, true, "Khách bên ngoài", "Khách được chia sẻ tiếp tệp, thư mục không do họ tạo (khi được cấp quyền Chỉnh sửa trở lên)", "boolean"),
         new(ShareShowFileViewers, true, "Chia sẻ", "Người sửa được tệp xem tên người đã mở tệp (tệp trong site còn theo cài đặt ghi tên người xem của BlueSite)", "boolean"),
         new(ShareLinkAllowEdit, true, "Chia sẻ", "Cho phép liên kết chia sẻ cho người không đăng nhập chỉnh sửa tài liệu (Word, Excel, PowerPoint)", "boolean"),
         new(DownloadUnusualPerHour, 200, "Giám sát", "Ngưỡng tải xuống bất thường (tệp/giờ)", "number"),

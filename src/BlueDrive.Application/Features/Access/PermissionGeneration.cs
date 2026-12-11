@@ -21,7 +21,7 @@ public static class PermissionGeneration
         "securables", "acl_entries", "acl_scopes", "scope_grants", "principals", "principal_memberships", "membership_versions", "permission_levels",
         "folders", "files", "workspaces", "workspace_members", "workspace_group_members", "space_groups", "space_group_members", "sensitivity_labels",
         "users", "user_roles", "roles", "role_permissions", "user_groups", "user_group_members", "group_nestings", "organizations", "guests",
-        "share_links", "share_link_members", "library_settings", "resource_permissions", "shares", "system_settings",
+        "share_links", "share_link_members", "library_settings", "resource_permissions", "shares", "system_settings", "tenant_settings",
         // BlueSite: a site's lock, a page's status, a list's item-level settings, an item's approval change who sees them.
         "sites", "pages", "lists", "list_items",
     };
