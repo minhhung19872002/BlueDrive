@@ -496,7 +496,7 @@ public class UploadsController : ApiControllerBase
 
     /// <summary>Failures a second attempt cannot change: the bytes are of no further use.</summary>
     private static bool IsFinal(Exception ex) =>
-        ex is FluentValidation.ValidationException || ex is AppException { StatusCode: 400 or 403 or 404 or 409 or 415 };
+        ex is FluentValidation.ValidationException || ex is AppException { StatusCode: 400 or 403 or 404 or 409 or 412 or 415 or 507 };
 
     private static async Task DiscardAsync(TusDiskStore store, string tusId, string ownerFile)
     {

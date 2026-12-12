@@ -145,6 +145,11 @@ public sealed class CompleteUploadHandler(
         FileVersion version;
         if (cmd.Meta.TargetFileId is { } targetId)
         {
+            // Review C2: the row is locked and the sync ETag checked again right before the write — two devices pushing from the same
+            // revision both passed the check made before encryption; the second now gets 412 and keeps its edit as a conflict copy.
+            await using var tx = await db.Database.BeginTransactionAsync(ct);
+            var revision = await db.Database.SqlQuery<long>($"SELECT revision AS \"Value\" FROM files WHERE id = {targetId} AND tenant_id = {db.TenantId} FOR UPDATE").FirstAsync(ct);
+            if (!string.IsNullOrWhiteSpace(cmd.Meta.BaseETag) && !Sync.SyncIds.Matches(cmd.Meta.BaseETag, revision)) throw new PreconditionFailedException(null);
             file = await db.Files.FirstAsync(f => f.Id == targetId, ct);
             version = NewVersion(file.Id, 0, stored, uid, now, cmd.Meta.ChangeNote);
             db.FileVersions.Add(version);
@@ -154,6 +159,7 @@ public sealed class CompleteUploadHandler(
             file.PreviewKey = null;
             file.ScanStatus = scan.InitialStatus(stored.SizeBytes);
             await libraries.SaveNewVersionAsync(file, version, publish: false, ct);
+            await tx.CommitAsync(ct);
             _saved = true;
             await libraries.PruneAsync(file, ct);
             await audit.LogAsync(new AuditEntry(AuditAction.Upload, ResourceType.File, file.Id, file.Name, file.WorkspaceId, new { version = Libraries.Libraries.Label(version), size = stored.SizeBytes, newVersion = true }), ct);

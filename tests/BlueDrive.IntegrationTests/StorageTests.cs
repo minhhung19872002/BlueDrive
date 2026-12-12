@@ -319,6 +319,31 @@ public class StorageTests(ApiFactory factory)
         numbers.Should().Equal(Enumerable.Range(1, 7));
     }
 
+    /// <summary>Review C2: devices pushing a new version from the same revision at once — one wins, the others get 412 (conflict copy).</summary>
+    [Fact]
+    public async Task Versions_pushed_from_the_same_revision_at_once_let_one_win()
+    {
+        var (c, _, _) = await factory.CreateUserClientAsync("bien_tap");
+        var ws = await PersonalWorkspaceAsync(c);
+        var first = new MultipartFormDataContent { { new ByteArrayContent(Encoding.UTF8.GetBytes("bản đầu")), "file", "dong-bo.txt" }, { new StringContent(ws.ToString()), "workspaceId" } };
+        var fileId = (await (await c.PostAsync("/api/v1/files/upload", first)).ReadJsonAsync()).GetProperty("fileId").GetGuid();
+        long revision;
+        using (var scope = factory.Services.CreateScope())
+            revision = await scope.ServiceProvider.GetRequiredService<AppDbContext>().Files.Where(f => f.Id == fileId).Select(f => f.Revision).SingleAsync();
+        async Task<HttpStatusCode> Push(int i)
+        {
+            var form = new MultipartFormDataContent
+            {
+                { new ByteArrayContent(Encoding.UTF8.GetBytes($"sửa trên máy {i}")), "file", "dong-bo.txt" }, { new StringContent(ws.ToString()), "workspaceId" },
+                { new StringContent(fileId.ToString()), "targetFileId" }, { new StringContent($"\"{revision}\""), "base_etag" },
+            };
+            return (await c.PostAsync("/api/v1/files/upload", form)).StatusCode;
+        }
+        var results = await Task.WhenAll(Enumerable.Range(0, 4).Select(Push));
+        results.Count(r => r == HttpStatusCode.OK).Should().Be(1);
+        results.Where(r => r != HttpStatusCode.OK).Should().OnlyContain(r => r == HttpStatusCode.PreconditionFailed);
+    }
+
     /// <summary>Review C1: siblings never share a name, however close together they are made.</summary>
     [Fact]
     public async Task Siblings_made_at_the_same_moment_get_distinct_names()
