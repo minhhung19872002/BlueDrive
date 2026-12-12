@@ -1445,3 +1445,11 @@ Mã ở `src/BlueDrive.Api/BlueAdmin/`, phép thử `BlueAdminContractTests`.
   quản trị BlueDrive (đường `deepLink`). Phép thử: `BlueAdminContractTests.Guest_settings_are_offered_to_BlueAdmin_and_written_back`.
 - Đề xuất 7: `siteDefaultQuotaBytes` (`bytes`, nhóm `site`, quản trị BlueSite sửa được như `siteCreation`) ↔ `bluesite.default_quota_gb`;
   0 bị từ chối (site mới phải có dung lượng). Múi giờ mặc định không đưa lên: hợp đồng chưa có kiểu múi giờ.
+
+## BlueAdmin: site đã xoá và khôi phục (mở rộng P-DRIVE-12, 13/12/2026)
+
+- `GET /blueadmin/v1/sites?status=active|deleted` (mặc định `active`, giá trị khác → `validation_failed`); mỗi mục thêm `deletedAt`
+  (null với site đang hoạt động). `POST /blueadmin/v1/sites/{id}/restore` → mục site đã khôi phục (+ `ETag`), site không ở thùng rác → 404
+  `site_not_found`; quyền ghi như các lệnh ghi khác (phiên hỗ trợ chỉ đọc). Đi qua `RestoreSiteCommand` như trung tâm quản trị BlueSite.
+- Chỉ thêm, không đổi gì cũ: GET/PATCH/DELETE một site đã xoá vẫn 404 như trước. Không đưa "xoá vĩnh viễn" lên BlueAdmin (việc không lấy lại
+  được; để ở trung tâm quản trị BlueSite). Cần BlueAdmin ghi vào hợp đồng mục 5 / yêu cầu P-DRIVE-12 khi dùng.

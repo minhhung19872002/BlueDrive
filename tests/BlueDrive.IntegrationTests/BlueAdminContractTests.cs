@@ -571,6 +571,20 @@ public class BlueAdminContractTests(BlueIdApiFactory factory)
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
         (await db.Sites.IgnoreQueryFilters().AsNoTracking().SingleAsync(s => s.Id == Guid.Parse(id))).DeletedAt.Should().NotBeNull();
         (await db.AuditLogs.AsNoTracking().CountAsync(a => a.ResourceId == Guid.Parse(id))).Should().BeGreaterThanOrEqualTo(4, "create, rename, quota, sharing, owners, delete");
+
+        // Proposal 1: the deleted sites are listed with when, and come back with "restore" (support sessions still read only).
+        Code(await Envelope(await admin.GetAsync("/blueadmin/v1/sites?status=archived"), HttpStatusCode.BadRequest)).Should().Be("validation_failed");
+        var deleted = (await Envelope(await admin.GetAsync($"/blueadmin/v1/sites?status=deleted&search={Uri.EscapeDataString(renamed)}"), HttpStatusCode.OK))
+            .GetProperty("data").GetProperty("items").EnumerateArray().Single(i => i.GetProperty("id").GetString() == id);
+        deleted.GetProperty("deletedAt").GetDateTime().Should().BeCloseTo(DateTime.UtcNow, TimeSpan.FromMinutes(5));
+        (await Envelope(await admin.GetAsync($"/blueadmin/v1/sites?search={Uri.EscapeDataString(renamed)}"), HttpStatusCode.OK))
+            .GetProperty("data").GetProperty("items").EnumerateArray().Should().NotContain(i => i.GetProperty("id").GetString() == id);
+        Code(await Envelope(await support.PostAsync($"{url}/restore", null), HttpStatusCode.Forbidden)).Should().Be("support_session_read_only");
+        var restored = (await Envelope(await admin.PostAsync($"{url}/restore", null), HttpStatusCode.OK)).GetProperty("data");
+        restored.GetProperty("name").GetString().Should().Be(renamed);
+        restored.GetProperty("deletedAt").ValueKind.Should().Be(JsonValueKind.Null);
+        Code(await Envelope(await admin.PostAsync($"{url}/restore", null), HttpStatusCode.NotFound)).Should().Be("site_not_found", "it is not deleted any more");
+        await Envelope(await admin.GetAsync(url), HttpStatusCode.OK);
     }
 
     private static Task<HttpResponseMessage> Patch(HttpClient c, string url, string? ifMatch, object body)

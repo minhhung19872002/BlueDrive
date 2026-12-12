@@ -37,7 +37,7 @@ Ký hiệu cột BlueSite/BlueDrive: **Có** / **Thiếu** / **Khác có chủ �
 | SharePoint | BlueSite / BlueDrive | Trạng thái | Đặt ở đâu |
 |---|---|---|---|
 | Danh sách site đã xoá, lọc theo thời điểm xoá | Bộ lọc "Đã xoá" của danh sách site | Có | BlueSite |
-| Khôi phục (giữ 93 ngày) | Khôi phục site (S-114) | Có | BlueSite; **đề xuất** thêm `POST /blueadmin/v1/sites/{id}/restore` + `GET …?status=deleted` |
+| Khôi phục (giữ 93 ngày) | Khôi phục site (S-114) | Có | BlueSite + BlueAdmin (`GET /blueadmin/v1/sites?status=deleted`, `POST …/sites/{id}/restore`, 13/12/2026) |
 | Xoá vĩnh viễn | Nút "Xoá vĩnh viễn" của site đã xoá (quản trị BlueSite, `DELETE /sites/{id}/purge`); không bấm thì tự xoá hẳn sau 93 ngày cùng thùng rác của Space | Có (13/12/2026) | BlueSite; `SiteTests.A_deleted_site_is_deleted_for_good_by_an_administrator` |
 
 ## 3. Policies › Sharing [SH]
@@ -94,7 +94,7 @@ Trả 404 (chờ trang thật): trang Settings tổng, giới hạn dung lượn
 
 ## 7. Đề xuất (theo thứ tự ưu tiên — chờ chủ sản phẩm duyệt trước khi code)
 
-1. **BlueAdmin: site đã xoá** — `GET /blueadmin/v1/sites?status=deleted`, `POST /blueadmin/v1/sites/{id}/restore` (nhỏ, cùng khuôn P-DRIVE-12).
+1. ~~**BlueAdmin: site đã xoá**~~ — đã làm (13/12/2026): `status=deleted` + `deletedAt`, `POST /sites/{id}/restore`.
 2. ~~**BlueAdmin mục 9: tên miền khách**~~ — đã khai (13/12/2026), cùng `guestAccessExpireDays`, `guestsCanShare`.
 3. **Kiểu liên kết mặc định** khi chia sẻ (người cụ thể / trong tổ chức / bất kỳ ai) — thiết đặt mới + BlueAdmin mục 9.
 4. ~~**Chỉ nhóm được chỉ định mới chia sẻ ra ngoài**~~ — đã làm (`share.external_groups`, 12/12/2026).

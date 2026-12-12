@@ -27,7 +27,7 @@ public sealed class BlueAdminSitesController(IAppDbContext db, ISender mediator,
 
     public sealed record SiteItem(
         string Id, string Name, string Url, IReadOnlyList<string> Owners, long StorageUsedBytes, long StorageQuotaBytes, string? ExternalSharing,
-        string EffectiveExternalSharing, DateTime CreatedAt, DateTime? LastActivityAt, string Etag);
+        string EffectiveExternalSharing, DateTime CreatedAt, DateTime? LastActivityAt, string Etag, DateTime? DeletedAt = null);
 
     /// <summary>Changes; a key left out stays as it is. <c>externalSharing: null</c> goes back to the organization's level.</summary>
     private sealed record PatchSite(string? Name, long? StorageQuotaBytes, JsonElement? ExternalSharing, IReadOnlyList<string>? Owners);
@@ -58,13 +58,18 @@ public sealed class BlueAdminSitesController(IAppDbContext db, ISender mediator,
 
     public sealed record CreateSite(string? Name, IReadOnlyList<string>? Owners);
 
+    /// <param name="status"><c>active</c> (default) or <c>deleted</c>: sites in BlueSite's trash, restorable until purged (proposal 1 of
+    /// docs/doi-chieu-sharepoint-admin.md; each item then carries <c>deletedAt</c>).</param>
     [HttpGet("sites")]
-    public async Task<IActionResult> List([FromQuery] string? search, [FromQuery] string? cursor, [FromQuery] int? top, CancellationToken ct)
+    public async Task<IActionResult> List([FromQuery] string? search, [FromQuery] string? cursor, [FromQuery] int? top, [FromQuery] string? status,
+        CancellationToken ct)
     {
         var take = Math.Clamp(top ?? 50, 1, 200);
         var page = 1;
         if (!string.IsNullOrEmpty(cursor) && (!int.TryParse(cursor, out page) || page < 2)) throw BlueAdminException.BadRequest("cursor_invalid");
-        var rows = await mediator.Send(new AdminSitesQuery(Q: string.IsNullOrWhiteSpace(search) ? null : search.Trim(), Page: page, PageSize: take), ct);
+        var state = (status ?? "active").Trim().ToLowerInvariant();
+        if (state is not ("active" or "deleted")) throw BlueAdminException.Validation([("field_invalid", "status")]);
+        var rows = await mediator.Send(new AdminSitesQuery(Q: string.IsNullOrWhiteSpace(search) ? null : search.Trim(), Status: state, Page: page, PageSize: take), ct);
         var items = await ItemsAsync(rows.Items, ct);
         var next = (long)page * take < rows.Total ? (page + 1).ToString() : null;
         return Envelope(new { items, nextCursor = next });
@@ -147,6 +152,19 @@ public sealed class BlueAdminSitesController(IAppDbContext db, ISender mediator,
         return Envelope(new { id = id.ToString(), deleted = true });
     }
 
+    /// <summary>Brings a deleted site back from BlueSite's trash (as "Restore" in its admin centre), with its owners, content and address.</summary>
+    [HttpPost("sites/{id:guid}/restore")]
+    public async Task<IActionResult> Restore(Guid id, CancellationToken ct)
+    {
+        DemandWrite();
+        if (!await db.Sites.IgnoreQueryFilters().AnyAsync(s => s.Id == id && s.TenantId == db.TenantId && s.DeletedAt != null, ct))
+            throw BlueAdminException.NotFound("site_not_found");
+        await mediator.Send(new RestoreSiteCommand(id), ct);
+        var item = await ItemAsync(id, ct);
+        Response.Headers.ETag = item.Etag;
+        return Envelope(item);
+    }
+
     private void DemandWrite()
     {
         Caller.DemandWrite();
@@ -203,7 +221,7 @@ public sealed class BlueAdminSitesController(IAppDbContext db, ISender mediator,
             var etag = "\"" + Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(
                 JsonSerializer.Serialize(new { r.Title, r.QuotaBytes, sharing, o })))).Substring(0, 16) + "\"";
             return new SiteItem(r.Id.ToString(), r.Title, links.Web("/sites/" + r.Alias), o, r.UsedBytes, r.QuotaBytes, sharing, effective, r.CreatedAt,
-                r.LastActivityAt, etag);
+                r.LastActivityAt, etag, r.DeletedAt);
         }).ToList();
     }
 }
