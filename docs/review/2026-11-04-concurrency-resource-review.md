@@ -23,7 +23,7 @@ Khi sửa, tuân theo `CLAUDE.md`: thông báo lỗi tiếng Việt (`AppExcepti
 | B2 | Cao | Đã sửa | Không kiểm tra dung lượng đĩa trống; mỗi tệp lớn chiếm 2–3 bản tạm |
 | B3 | Cao | Đã sửa | Sao lưu đầy đủ ghi `files.tar` lên cùng đĩa, không kiểm tra chỗ trống |
 | B4 | Cao | Đã sửa | Tạo ảnh thu nhỏ đọc cả tệp ảnh vào RAM, không giới hạn số điểm ảnh → Worker OOM |
-| C1 | Cao | Đã kiểm lại | Không có ràng buộc duy nhất tên tệp/thư mục → trùng tên khi thao tác đồng thời |
+| C1 | Cao | Đã sửa | Không có ràng buộc duy nhất tên tệp/thư mục → trùng tên khi thao tác đồng thời |
 | C2 | Cao | Đã kiểm lại | Kiểm tra `BaseETag` của sync là check-then-act → hai máy đẩy cùng lúc, bản sau ghi đè không tạo bản xung đột |
 | D1 | Cao | Đã kiểm lại | N+1 kiểm tra quyền trong tìm kiếm / gần đây / gắn sao |
 | D2 | Cao | Chưa kiểm lại | Sao chép thư mục đệ quy, `SaveChanges` từng nút, trong request |
@@ -131,12 +131,13 @@ Thứ tự sửa đề xuất: A1 → B2 → C1 (+C3) → B1 → C2 → B4 → B
 
 ## C. Tranh chấp khi thao tác đồng thời
 
-### C1. Không có ràng buộc duy nhất tên tệp/thư mục — Cao · Đã kiểm lại
+### C1. Không có ràng buộc duy nhất tên tệp/thư mục — Cao · Đã kiểm lại · **Đã sửa 13/12/2026**
 - `src/BlueDrive.Infrastructure/Persistence/AppDbContext.cs`: chỉ `(FileId, VersionNo)` và các mã danh mục là `IsUnique`; tên tệp/thư mục chỉ có index trigram để tìm kiếm.
 - Tạo thư mục: `src/BlueDrive.Application/Features/Storage/ItemOperations.cs:46-51` (`AnyAsync` rồi `Add`). Đặt tên tệp khi tải lên: `UniqueFileNameAsync` (`StorageCore.cs:56-80`) đọc tên anh em rồi chọn tên "(1)". Riêng tải lên thư mục có advisory lock theo workspace (`FolderChain.EnsureAsync`) — chỉ bảo vệ đường đó.
 - Kịch bản: hai người tải `Báo cáo.docx` vào cùng thư mục cùng lúc ⇒ hai tệp cùng tên; hai cú "Tạo thư mục" ⇒ hai thư mục "Tài liệu". Desktop sync ánh xạ theo tên ⇒ khó xử lý (xem `desktop/src/BlueDrive.Sync.Core/NameMapper.cs`).
 - Sửa: migration thêm partial unique index, ví dụ
   `files (workspace_id, folder_id, lower(name)) WHERE NOT is_deleted` với `NULLS NOT DISTINCT` (PG16 hỗ trợ; `folder_id` null = gốc), tương tự `folders (workspace_id, parent_id, lower(name)) WHERE NOT is_deleted`. **Trước khi thêm**, migration phải xử lý dữ liệu trùng sẵn có (đổi tên kèm hậu tố). Bắt `DbUpdateException` có `PostgresException.SqlState == "23505"`: với tải lên thì thử lại tên kế tiếp; với tạo/đổi tên thì trả 409 tiếng Việt. Kiểm tra lại quy tắc so sánh tên hiện có (`ToLower()`) để index khớp đúng ngữ nghĩa, và quy tắc tên trong thùng rác khi khôi phục.
+- **Đã sửa:** migration `UniqueSiblingNames`: đổi tên các mục đang trùng (giữ mục cũ nhất, mục khác thêm ` (<8 ký tự đầu id>)`), rồi `ux_files_sibling_name` / `ux_folders_sibling_name` trên `(workspace_id, folder_id|parent_id, lower(name)) NULLS NOT DISTINCT WHERE NOT is_deleted`. Tải lên trùng tên vừa lưu → chọn tên kế tiếp và thử lại (trễ ngẫu nhiên, tối đa 10 lần; `FailOnConflict` → 409); tạo/đổi tên/di chuyển đụng chỉ mục → 409 "Đã có mục cùng tên ở nơi này". `UniqueFileNameAsync`/`UniqueFolderNameAsync`, mẫu site và khôi phục thùng rác so tên không phân biệt hoa thường. Phép thử `StorageTests.Siblings_made_at_the_same_moment_get_distinct_names`.
 
 ### C2. Kiểm tra `BaseETag` của sync không nguyên tử — Cao · Đã kiểm lại
 - `src/BlueDrive.Application/Features/Storage/UploadFeatures.cs:55`: so `meta.BaseETag` với `f.Revision` trong `UploadRules.CheckAsync`, sau đó mới mã hóa (B1, có thể hàng chục giây) rồi ghi phiên bản. `Revision` được tăng trong bộ nhớ (`src/BlueDrive.Infrastructure/Persistence/ChangeJournalInterceptor.cs:61,90`) và **không** là concurrency token (không có `IsConcurrencyToken`/xmin trong `AppDbContext`).

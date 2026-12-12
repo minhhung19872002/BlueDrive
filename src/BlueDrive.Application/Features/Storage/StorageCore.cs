@@ -120,14 +120,16 @@ public static class StorageNames
     {
         var baseName = Path.GetFileNameWithoutExtension(name);
         var ext = Path.GetExtension(name);
-        var existing = (await db.Files.Where(f => f.WorkspaceId == workspaceId && f.FolderId == folderId && !f.IsDeleted && f.Id != exceptId && f.Name.StartsWith(baseName))
+        var lower = baseName.ToLower();
+        var existing = (await db.Files.Where(f => f.WorkspaceId == workspaceId && f.FolderId == folderId && !f.IsDeleted && f.Id != exceptId && f.Name.ToLower().StartsWith(lower))
             .Select(f => f.Name).ToListAsync(ct)).Select(n => n.ToLowerInvariant()).ToHashSet();
         return Next(name, baseName, ext, existing);
     }
 
     public static async Task<string> UniqueFolderNameAsync(IAppDbContext db, Guid workspaceId, Guid? parentId, string name, Guid? exceptId, CancellationToken ct)
     {
-        var existing = (await db.Folders.Where(f => f.WorkspaceId == workspaceId && f.ParentId == parentId && !f.IsDeleted && f.Id != exceptId && f.Name.StartsWith(name))
+        var lower = name.ToLower();
+        var existing = (await db.Folders.Where(f => f.WorkspaceId == workspaceId && f.ParentId == parentId && !f.IsDeleted && f.Id != exceptId && f.Name.ToLower().StartsWith(lower))
             .Select(f => f.Name).ToListAsync(ct)).Select(n => n.ToLowerInvariant()).ToHashSet();
         return Next(name, name, "", existing);
     }

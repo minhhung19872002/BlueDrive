@@ -184,7 +184,23 @@ public sealed class CompleteUploadHandler(
                 foreach (var ci in await db.CatalogItems.Where(i => cmd.Meta.CatalogItemIds.Contains(i.Id)).Select(i => i.Id).ToListAsync(ct))
                     file.CatalogItems.Add(new FileCatalogItem { FileId = file.Id, CatalogItemId = ci });
             db.Files.Add(file);
-            await db.SaveChangesAsync(ct);
+            // Review C1: a sibling of the same name saved meanwhile (unique index) → the next free name, or 409 when asked to fail.
+            for (var attempt = 1; ; attempt++)
+            {
+                try
+                {
+                    await db.SaveChangesAsync(ct);
+                    break;
+                }
+                catch (DbUpdateException) when (attempt < 10 && db.ChangeTracker.Entries<StoredFile>().Any(e => e.Entity == file && e.State == EntityState.Added))
+                {
+                    if (cmd.Meta.FailOnConflict && await UploadRules.NameTakenAsync(db, cmd.Meta.WorkspaceId, folder?.Id, name, ct))
+                        throw new ConflictException($"Đã có tệp \"{name}\" trong thư mục này.");
+                    // Uploads racing together would pick the same next name again: spread them out.
+                    await Task.Delay(Random.Shared.Next(5, 25 * attempt), ct);
+                    file.Name = await StorageNames.UniqueFileNameAsync(db, cmd.Meta.WorkspaceId, folder?.Id, name, file.Id, ct);
+                }
+            }
             _saved = true;
             await libraries.ApplyDefaultsAsync(file, ct);
             await audit.LogAsync(new AuditEntry(AuditAction.Upload, ResourceType.File, file.Id, file.Name, file.WorkspaceId,

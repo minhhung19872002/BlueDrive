@@ -28,6 +28,10 @@ public sealed class GlobalExceptionHandler(ILogger<GlobalExceptionHandler> logge
             case Microsoft.EntityFrameworkCore.DbUpdateConcurrencyException:
                 problem = ProblemFactory.Create(409, "Dữ liệu đã bị thay đổi bởi người khác. Vui lòng tải lại và thử lại.");
                 break;
+            // Review C1: a file or folder of the same name was saved in the same place meanwhile.
+            case Microsoft.EntityFrameworkCore.DbUpdateException { InnerException: Npgsql.PostgresException { SqlState: Npgsql.PostgresErrorCodes.UniqueViolation, ConstraintName: "ux_files_sibling_name" or "ux_folders_sibling_name" } }:
+                problem = ProblemFactory.Create(409, "Đã có mục cùng tên ở nơi này. Vui lòng đặt tên khác.");
+                break;
             // Review C3: two requests writing the same unique row at once — the loser is told to try again, not shown a server error.
             case Microsoft.EntityFrameworkCore.DbUpdateException { InnerException: Npgsql.PostgresException { SqlState: Npgsql.PostgresErrorCodes.UniqueViolation } }:
                 problem = ProblemFactory.Create(409, "Dữ liệu vừa được người khác ghi cùng lúc. Vui lòng thử lại.");

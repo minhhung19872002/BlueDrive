@@ -224,7 +224,7 @@ public sealed class RestoreItemsHandler(IAppDbContext db, ICurrentUser me, IReso
         foreach (var name in (originalPath ?? "").Split('/', StringSplitOptions.RemoveEmptyEntries))
         {
             var parentId = parent?.Id;
-            var existing = await db.Folders.FirstOrDefaultAsync(f => f.WorkspaceId == workspaceId && f.ParentId == parentId && !f.IsDeleted && f.Name == name, ct);
+            var existing = await db.Folders.FirstOrDefaultAsync(f => f.WorkspaceId == workspaceId && f.ParentId == parentId && !f.IsDeleted && f.Name.ToLower() == name.ToLower(), ct);
             if (existing is null)
             {
                 existing = new Folder { WorkspaceId = workspaceId, ParentId = parentId, Name = name };

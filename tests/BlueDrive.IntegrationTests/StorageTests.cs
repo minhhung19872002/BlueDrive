@@ -319,6 +319,28 @@ public class StorageTests(ApiFactory factory)
         numbers.Should().Equal(Enumerable.Range(1, 7));
     }
 
+    /// <summary>Review C1: siblings never share a name, however close together they are made.</summary>
+    [Fact]
+    public async Task Siblings_made_at_the_same_moment_get_distinct_names()
+    {
+        var (c, _, _) = await factory.CreateUserClientAsync("bien_tap");
+        var ws = await PersonalWorkspaceAsync(c);
+        async Task<HttpResponseMessage> Upload(int i)
+        {
+            var form = new MultipartFormDataContent { { new ByteArrayContent(Encoding.UTF8.GetBytes($"bản {i}")), "file", "Báo cáo.txt" }, { new StringContent(ws.ToString()), "workspaceId" } };
+            return await c.PostAsync("/api/v1/files/upload", form);
+        }
+        var uploads = await Task.WhenAll(Enumerable.Range(0, 6).Select(Upload));
+        uploads.Should().OnlyContain(r => r.StatusCode == HttpStatusCode.OK);
+        var names = new List<string>();
+        foreach (var r in uploads) names.Add((await r.ReadJsonAsync()).GetProperty("name").GetString()!.ToLowerInvariant());
+        names.Should().OnlyHaveUniqueItems();
+
+        var folders = await Task.WhenAll(Enumerable.Range(0, 6).Select(i => c.PostAsJsonAsync("/api/v1/folders", new { workspaceId = ws, name = i % 2 == 0 ? "Tài liệu" : "TÀI LIỆU" })));
+        folders.Count(r => r.IsSuccessStatusCode).Should().Be(1);
+        folders.Where(r => !r.IsSuccessStatusCode).Should().OnlyContain(r => r.StatusCode == HttpStatusCode.Conflict);
+    }
+
     /// <summary>Review C4: uploads finishing together cannot pass the quota between them — room for one, one is stored.</summary>
     [Fact]
     public async Task Uploads_finishing_together_stay_within_the_quota()

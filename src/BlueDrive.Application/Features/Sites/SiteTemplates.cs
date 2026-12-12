@@ -172,7 +172,7 @@ public sealed class SiteTemplateRunner(IAppDbContext db, TimeProvider clock, ISe
                 var name = Required(Text(a, "names", language), "name");
                 var parent = a["library"] is null ? (Guid?)null : await LibraryFolderAsync(site.SpaceId, Required(Text(a, "library", language), "library"), ct)
                                                           ?? throw new AppException("Không tìm thấy thư viện của thư mục.");
-                if (await db.Folders.AnyAsync(f => f.WorkspaceId == site.SpaceId && f.ParentId == parent && f.Name == name && !f.IsDeleted, ct))
+                if (await db.Folders.AnyAsync(f => f.WorkspaceId == site.SpaceId && f.ParentId == parent && f.Name.ToLower() == name.ToLower() && !f.IsDeleted, ct))
                     return new Entry(verb, name, "skipped", "exists");
                 var folder = new Folder { WorkspaceId = site.SpaceId, ParentId = parent, Name = name };
                 var parentFolder = parent is { } pid ? await db.Folders.AsNoTracking().FirstAsync(f => f.Id == pid, ct) : null;
