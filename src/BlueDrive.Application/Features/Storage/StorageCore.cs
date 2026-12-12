@@ -55,12 +55,36 @@ public sealed class QuotaService(IAppDbContext db, ISettingsService settings, IA
     private static int? Crossed(int[] thresholds, long before, long after, long quota) =>
         thresholds.Where(t => before * 100 < t * quota && after * 100 >= t * quota).Select(t => (int?)t).FirstOrDefault();
 
+    /// <summary>
+    /// Review C4: takes <paramref name="bytes"/> of the workspace's quota in one conditional update, so uploads finishing together cannot
+    /// pass the quota between them (each had only checked before its encryption). No room left → 413 as <see cref="EnsureAvailableAsync"/>.
+    /// Give the bytes back with <see cref="AddUsageAsync"/> (negative) when what they were taken for fails.
+    /// </summary>
+    public async Task ReserveAsync(Guid workspaceId, long bytes, CancellationToken ct)
+    {
+        if (bytes <= 0) return;
+        var taken = await db.Workspaces.Where(w => w.Id == workspaceId && (w.QuotaBytes <= 0 || w.UsedBytes + bytes <= w.QuotaBytes))
+            .ExecuteUpdateAsync(s => s.SetProperty(w => w.UsedBytes, w => w.UsedBytes + bytes), ct);
+        if (taken == 0)
+        {
+            await EnsureAvailableAsync(workspaceId, bytes, ct);
+            throw new AppException("Không đủ dung lượng: hạn mức vừa được dùng hết. Vui lòng dọn thùng rác hoặc liên hệ quản trị viên để tăng hạn mức.", 413)
+                { Code = ErrorCodes.QuotaExceeded };
+        }
+        await AfterChangeAsync(workspaceId, bytes, ct);
+    }
+
     /// <summary>Atomically adjusts usage of the workspace (and of the owner for personal workspaces), then checks thresholds.</summary>
     public async Task AddUsageAsync(Guid workspaceId, long delta, CancellationToken ct)
     {
         if (delta == 0) return;
         await db.Workspaces.Where(w => w.Id == workspaceId)
             .ExecuteUpdateAsync(s => s.SetProperty(w => w.UsedBytes, w => w.UsedBytes + delta < 0 ? 0 : w.UsedBytes + delta), ct);
+        await AfterChangeAsync(workspaceId, delta, ct);
+    }
+
+    private async Task AfterChangeAsync(Guid workspaceId, long delta, CancellationToken ct)
+    {
         var ws = await db.Workspaces.AsNoTracking().Where(w => w.Id == workspaceId).Select(w => new { w.Type, w.OwnerId, w.UsedBytes, w.QuotaBytes, w.Name }).FirstAsync(ct);
         if (ws.Type == WorkspaceType.Personal)
             await db.Users.Where(u => u.Id == ws.OwnerId).ExecuteUpdateAsync(s => s.SetProperty(u => u.UsedBytes, ws.UsedBytes), ct);

@@ -108,6 +108,35 @@ public sealed class CompleteUploadHandler(
             throw new AppException("Nội dung nhận được không khớp mã băm SHA-256 của tệp gửi lên. Vui lòng tải lên lại.", 422);
         }
 
+        // Review C4: the bytes are taken from the quota now (one conditional update), given back if the version is not saved.
+        var workspaceId = cmd.Meta.TargetFileId is { } tid ? await db.Files.Where(f => f.Id == tid).Select(f => f.WorkspaceId).FirstAsync(ct) : cmd.Meta.WorkspaceId;
+        try
+        {
+            await quota.ReserveAsync(workspaceId, stored.SizeBytes, ct);
+        }
+        catch (AppException)
+        {
+            if (!await db.FileVersions.AnyAsync(v => v.StorageKey == stored.StorageKey, ct)) await content.DeleteAsync(stored.StorageKey, ct);
+            throw;
+        }
+        try
+        {
+            return await SaveAsync(cmd, uid, name, info, now, stored, ct);
+        }
+        catch when (!_saved)
+        {
+            await quota.AddUsageAsync(workspaceId, -stored.SizeBytes, CancellationToken.None);
+            if (!await db.FileVersions.AsNoTracking().AnyAsync(v => v.StorageKey == stored.StorageKey, CancellationToken.None))
+                await content.DeleteAsync(stored.StorageKey, CancellationToken.None);
+            throw;
+        }
+    }
+
+    /// <summary>The version is in the database: a later failure keeps its bytes counted.</summary>
+    private bool _saved;
+
+    private async Task<UploadResult> SaveAsync(CompleteUploadCommand cmd, Guid uid, string name, FileTypeInfo info, DateTime now, StoredContent stored, CancellationToken ct)
+    {
         StoredFile file;
         FileVersion version;
         if (cmd.Meta.TargetFileId is { } targetId)
@@ -121,6 +150,7 @@ public sealed class CompleteUploadHandler(
             file.PreviewKey = null;
             file.ScanStatus = scan.InitialStatus(stored.SizeBytes);
             await libraries.SaveNewVersionAsync(file, version, publish: false, ct);
+            _saved = true;
             await libraries.PruneAsync(file, ct);
             await audit.LogAsync(new AuditEntry(AuditAction.Upload, ResourceType.File, file.Id, file.Name, file.WorkspaceId, new { version = Libraries.Libraries.Label(version), size = stored.SizeBytes, newVersion = true }), ct);
         }
@@ -151,12 +181,12 @@ public sealed class CompleteUploadHandler(
                     file.CatalogItems.Add(new FileCatalogItem { FileId = file.Id, CatalogItemId = ci });
             db.Files.Add(file);
             await db.SaveChangesAsync(ct);
+            _saved = true;
             await libraries.ApplyDefaultsAsync(file, ct);
             await audit.LogAsync(new AuditEntry(AuditAction.Upload, ResourceType.File, file.Id, file.Name, file.WorkspaceId,
                 new { size = stored.SizeBytes, folder = folder?.Id, relativePath = cmd.Meta.RelativePath, approval = file.ApprovalStatus }), ct);
             if (needsApproval) await notify.NotifyPermissionAsync(Perm.DocApprove, "approval", $"Tư liệu \"{file.Name}\" chờ phê duyệt", null, "/approvals", ct);
         }
-        await quota.AddUsageAsync(file.WorkspaceId, stored.SizeBytes, ct);
         await RecentTracker.TouchAsync(db, uid, file.Id, "upload", now, ct);
         jobs.EnqueueFileProcessing(file.Id, version.Id);
         return new UploadResult(file.Id, version.Id, version.VersionNo, file.Name, file.ApprovalStatus);

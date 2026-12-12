@@ -266,8 +266,7 @@ public class StorageTests(ApiFactory factory)
         var admin = await factory.AdminClientAsync();
         var (c, userId, _) = await factory.CreateUserClientAsync("bien_tap");
         var ws = await PersonalWorkspaceAsync(c);
-        var data = new byte[5_000];
-        Random.Shared.NextBytes(data);
+        var data = Encoding.UTF8.GetBytes(string.Concat(Enumerable.Range(0, 500).Select(i => $"dòng {i:D4}\n")));
         static string B64(string s) => Convert.ToBase64String(Encoding.UTF8.GetBytes(s));
         var create = new HttpRequestMessage(HttpMethod.Post, "/tus");
         create.Headers.Add("Tus-Resumable", "1.0.0");
@@ -318,6 +317,25 @@ public class StorageTests(ApiFactory factory)
         var numbers = (await (await c.GetAsync($"/api/v1/files/{file}/versions")).ReadJsonAsync()).EnumerateArray()
             .Select(v => v.GetProperty("versionNo").GetInt32()).OrderBy(n => n).ToList();
         numbers.Should().Equal(Enumerable.Range(1, 7));
+    }
+
+    /// <summary>Review C4: uploads finishing together cannot pass the quota between them — room for one, one is stored.</summary>
+    [Fact]
+    public async Task Uploads_finishing_together_stay_within_the_quota()
+    {
+        var admin = await factory.AdminClientAsync();
+        var (c, userId, _) = await factory.CreateUserClientAsync("bien_tap");
+        var ws = await PersonalWorkspaceAsync(c);
+        await (await admin.PutAsJsonAsync("/api/v1/quotas/personal", new { userIds = new[] { userId }, quotaGb = 4_500d / (1024 * 1024 * 1024) })).ReadJsonAsync();
+        async Task<HttpStatusCode> Upload(int i)
+        {
+            var form = new MultipartFormDataContent { { new ByteArrayContent(Encoding.UTF8.GetBytes(new string('a', 3_000))), "file", $"nua-{i}.txt" }, { new StringContent(ws.ToString()), "workspaceId" } };
+            return (await c.PostAsync("/api/v1/files/upload", form)).StatusCode;
+        }
+        var results = await Task.WhenAll(Enumerable.Range(0, 4).Select(Upload));
+        results.Count(r => r == HttpStatusCode.OK).Should().Be(1);
+        results.Count(r => r == HttpStatusCode.RequestEntityTooLarge).Should().Be(3);
+        (await (await c.GetAsync("/api/v1/auth/me")).ReadJsonAsync()).GetProperty("usedBytes").GetInt64().Should().Be(3_000);
     }
 
     [Fact]

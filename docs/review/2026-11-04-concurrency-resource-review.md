@@ -29,7 +29,7 @@ Khi sửa, tuân theo `CLAUDE.md`: thông báo lỗi tiếng Việt (`AppExcepti
 | D2 | Cao | Chưa kiểm lại | Sao chép thư mục đệ quy, `SaveChanges` từng nút, trong request |
 | D3 | Cao | Chưa kiểm lại | Dọn thùng rác xóa từng mục tuần tự trong request |
 | C3 | TB | Đã sửa | `VersionNo = max+1` đua nhau → request thua nhận lỗi 500 (không map `DbUpdateException`) |
-| C4 | TB | Đã kiểm lại | Quota kiểm tra trước, cộng sau, không giữ chỗ |
+| C4 | TB | Đã sửa | Quota kiểm tra trước, cộng sau, không giữ chỗ |
 | D4 | TB | Đã kiểm lại | Cây thư mục tải toàn bộ thư mục, không lọc `BreakInheritance` (nghi lộ tên thư mục bị hạn chế) |
 | B5 | TB | Đã sửa | `pg_dump`/`pg_restore` không có timeout |
 | B6 | TB | Đã sửa | Sao lưu định kỳ không chặn chạy chồng |
@@ -146,10 +146,11 @@ Thứ tự sửa đề xuất: A1 → B2 → C1 (+C3) → B1 → C2 → B4 → B
 - Sửa: khóa dòng tệp/advisory lock theo `file_id` khi tạo phiên bản, hoặc thử lại khi gặp 23505; thêm map 23505 → 409 tiếng Việt trong `GlobalExceptionHandler` làm lưới an toàn chung.
 - **Đã sửa:** `Libraries.SaveNewVersionAsync` (tải lên phiên bản mới, lưu từ ONLYOFFICE, khôi phục phiên bản) đánh số, đóng dấu rồi lưu; trùng chỉ mục `(file_id, version_no)` thì đánh số lại và lưu lại (tối đa 10 lần, nghỉ ngẫu nhiên). `GlobalExceptionHandler` trả 409 cho mọi lỗi 23505 còn lại. Phép thử `StorageTests.Versions_saved_at_the_same_moment_each_get_a_number` (6 phiên bản cùng lúc).
 
-### C4. Quota kiểm tra trước, cộng sau — TB · Đã kiểm lại
+### C4. Quota kiểm tra trước, cộng sau — TB · Đã kiểm lại · **Đã sửa 13/12/2026**
 - `src/BlueDrive.Application/Features/Storage/StorageCore.cs:14-25` (đọc `UsedBytes`, so sánh) và `:28-32` (`ExecuteUpdateAsync` cộng nguyên tử). Giữa hai bước là cả quá trình tải + mã hóa.
 - Kịch bản: nhóm còn 3 GB, 3 người cùng tải 2 GB ⇒ cả ba qua kiểm tra lúc tạo phiên; ở bước hoàn tất ai kiểm tra trước cộng trước — có thể vượt quota nếu các bước hoàn tất trùng nhau; người cuối bị từ chối **sau khi** đã tải xong (kết hợp A1 ⇒ mất phần đã tải).
 - Sửa: kiểm tra + cộng trong một câu lệnh có điều kiện (`UPDATE workspaces SET used_bytes = used_bytes + @d WHERE id=@id AND (quota_bytes=0 OR used_bytes+@d<=quota_bytes)`), hoàn trả nếu bước sau lỗi; hoặc giữ chỗ (reserved_bytes) từ lúc tạo phiên tus và giải phóng khi hoàn tất/hết hạn.
+- **Đã sửa:** `QuotaService.ReserveAsync` giữ chỗ bằng một `UPDATE … WHERE quota_bytes <= 0 OR used_bytes + d <= quota_bytes`; tải lên giữ chỗ ngay sau khi mã hoá, trả lại (và xoá blob không ai dùng) nếu phiên bản không lưu được. Hạn mức toàn hệ thống vẫn chỉ kiểm trước (gần đúng). Phép thử `StorageTests.Uploads_finishing_together_stay_within_the_quota`.
 
 ### C5. Phê duyệt hai lần đồng thời — Thấp · **Đã sửa 13/12/2026**
 - `src/BlueDrive.Application/Features/Sharing/ShareLinkFeatures.cs:294-296` (và `SubmitForApproval` ~:320): đọc trạng thái `Pending` rồi ghi. Hai người duyệt cùng lúc ⇒ nhật ký và thông báo đôi. Sửa: `ExecuteUpdateAsync(... WHERE approval_status = 'pending')`, kiểm tra số dòng = 1, ngược lại 409.
