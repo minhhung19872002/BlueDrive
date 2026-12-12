@@ -31,8 +31,8 @@ Khi sửa, tuân theo `CLAUDE.md`: thông báo lỗi tiếng Việt (`AppExcepti
 | C3 | TB | Đã kiểm lại | `VersionNo = max+1` đua nhau → request thua nhận lỗi 500 (không map `DbUpdateException`) |
 | C4 | TB | Đã kiểm lại | Quota kiểm tra trước, cộng sau, không giữ chỗ |
 | D4 | TB | Đã kiểm lại | Cây thư mục tải toàn bộ thư mục, không lọc `BreakInheritance` (nghi lộ tên thư mục bị hạn chế) |
-| B5 | TB | Đã kiểm lại | `pg_dump`/`pg_restore` không có timeout |
-| B6 | TB | Đã kiểm lại | Sao lưu định kỳ không chặn chạy chồng |
+| B5 | TB | Đã sửa | `pg_dump`/`pg_restore` không có timeout |
+| B6 | TB | Đã sửa | Sao lưu định kỳ không chặn chạy chồng |
 | B7 | TB | Chưa kiểm lại | Thư mục `.tmp` (bản giải mã cho ffmpeg/ClamAV) không được dọn khi tiến trình chết |
 | B8 | TB | Chưa kiểm lại | Xuất dữ liệu / báo cáo 200.000 dòng nạp toàn bộ vào RAM (Worker giới hạn 2 GB) |
 | B9 | TB | Chưa kiểm lại | Callback ONLYOFFICE tải tệp không giới hạn kích thước; URL không khớp `InternalUrl` vẫn được gọi |
@@ -94,13 +94,15 @@ Thứ tự sửa đề xuất: A1 → B2 → C1 (+C3) → B1 → C2 → B4 → B
 - Kịch bản: tệp TIFF/PNG 800 MB, hoặc PNG nhỏ khai báo 30.000×30.000 (decompression bomb ⇒ ~3,6 GB RAM). Worker giới hạn 2 GB (`deploy/docker-compose.yml:110`), chạy 4 job song song (`HangfireSetup.cs:32`) ⇒ OOM, container khởi động lại, các job khác dừng giữa chừng.
 - Sửa: dùng `SKCodec.Create` trên stream có thể tua (giải mã ra tệp tạm như nhánh ffmpeg) thay cho `MemoryStream`; kiểm tra `codec.Info.Width*Height` ≤ ngưỡng (vd. 100 MP) trước `Decode`, quá ngưỡng thì bỏ qua thumbnail; giải mã ở kích thước thu nhỏ (`codec.GetScaledDimensions`/`SKImageInfo` nhỏ) thay vì full resolution.
 
-### B5. `pg_dump`/`pg_restore` không có timeout — TB · Đã kiểm lại
+### B5. `pg_dump`/`pg_restore` không có timeout — TB · Đã kiểm lại · **Đã sửa 13/12/2026**
 - `src/BlueDrive.Infrastructure/Operations/PgTools.cs:31-41`: chỉ chờ theo token của Hangfire. Treo (khóa, mạng) ⇒ chiếm một worker hàng đợi `maintenance` vô thời hạn, sao lưu kế tiếp không chạy.
 - Sửa: `CancelAfter` (cấu hình, vd. 2 giờ) + `p.Kill(entireProcessTree: true)` khi hủy, giống `MediaSteps.RunAsync`.
+- **Đã sửa:** `BoundedProcess.RunAsync` (`PgTools.cs`), trần `Backup:PgTimeoutMinutes` (mặc định 180); quá trần → giết cả cây tiến trình, `TimeoutException` → bản sao lưu thất bại + cảnh báo. Phép thử `BoundedProcessTests`.
 
-### B6. Sao lưu định kỳ không chặn chạy chồng — TB · Đã kiểm lại
+### B6. Sao lưu định kỳ không chặn chạy chồng — TB · Đã kiểm lại · **Đã sửa 13/12/2026**
 - `src/BlueDrive.Infrastructure/Operations/BackupRunner.cs:295-302` (`RunScheduledAsync`) tạo job và chạy ngay, không kiểm tra job `Queued/Running` như đường sao lưu đột xuất (agent báo `BackupFeatures.cs:87` có kiểm tra — chưa kiểm lại). Sao lưu đột xuất đang chạy lúc 2 giờ sáng ⇒ hai bản chạy song song, gấp đôi đĩa/I/O.
 - Sửa: `[DisableConcurrentExecution]` hoặc dùng chung kiểm tra `AnyAsync(Queued||Running)`; nếu đang chạy thì bỏ lượt định kỳ và ghi log.
+- **Đã sửa:** `BackupGuard.BusyAsync` dùng chung cho sao lưu đột xuất và định kỳ (lượt định kỳ bỏ qua + ghi log). Kèm lỗi phát hiện thêm: job `Queued/Running` do Worker chết để lại chặn mọi bản sao lưu sau đó → quá 24 giờ thì đánh dấu thất bại ("Bị gián đoạn"). Phép thử `OperationsTests.An_abandoned_backup_does_not_block_the_next_one`.
 
 ### B7. `.tmp` không được dọn khi Worker/API chết — TB · Chưa kiểm lại
 - Bản giải mã (`proc-*`) cho ffmpeg/ClamAV và tệp tạm ONLYOFFICE nằm ở `TempDirectory`; chỉ xóa trong `finally`. OOM/khởi động lại ⇒ để lại **bản rõ chưa mã hóa** trên đĩa (cũng là vấn đề ATTT với mã hóa lưu trữ) và chiếm chỗ.

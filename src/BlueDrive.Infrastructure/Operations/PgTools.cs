@@ -29,16 +29,44 @@ public sealed class ProcessPgTools(IOptions<BackupOptions> options, IConfigurati
         if (code != 0) logger.LogWarning("pg_restore cảnh báo: {Err}", err);
     }
 
-    private async Task<(int Code, string Error)> RunAsync(string exe, string[] extra, CancellationToken ct)
+    private Task<(int Code, string Error)> RunAsync(string exe, string[] extra, CancellationToken ct)
     {
         var cs = new NpgsqlConnectionStringBuilder(config.GetConnectionString("Default"));
-        var psi = new ProcessStartInfo(exe) { RedirectStandardError = true, UseShellExecute = false };
-        foreach (var a in new[] { "-h", cs.Host ?? "localhost", "-p", cs.Port.ToString(), "-U", cs.Username ?? "", "-d", cs.Database ?? "" }.Concat(extra))
-            psi.ArgumentList.Add(a);
-        psi.Environment["PGPASSWORD"] = cs.Password ?? "";
+        string[] args = ["-h", cs.Host ?? "localhost", "-p", cs.Port.ToString(), "-U", cs.Username ?? "", "-d", cs.Database ?? "", .. extra];
+        return BoundedProcess.RunAsync(exe, args, new Dictionary<string, string> { ["PGPASSWORD"] = cs.Password ?? "" },
+            TimeSpan.FromMinutes(Math.Max(1, options.Value.PgTimeoutMinutes)), ct);
+    }
+}
+
+/// <summary>
+/// An external tool with a time limit: a dump or restore stuck on a lock or a dead network would otherwise hold a worker of the
+/// maintenance queue for ever and stop every later backup. Past the limit, or when the job is cancelled, the whole process tree is
+/// killed; the limit surfaces as <see cref="TimeoutException"/> so the backup is marked failed and the administrators alerted.
+/// </summary>
+public static class BoundedProcess
+{
+    public static async Task<(int Code, string Error)> RunAsync(string exe, IEnumerable<string> args, IReadOnlyDictionary<string, string>? env,
+        TimeSpan limit, CancellationToken ct)
+    {
+        var psi = new ProcessStartInfo(exe) { RedirectStandardError = true, RedirectStandardOutput = true, UseShellExecute = false };
+        foreach (var a in args) psi.ArgumentList.Add(a);
+        foreach (var (k, v) in env ?? new Dictionary<string, string>()) psi.Environment[k] = v;
         using var p = Process.Start(psi) ?? throw new InvalidOperationException($"Không chạy được {exe}.");
-        var err = await p.StandardError.ReadToEndAsync(ct);
-        await p.WaitForExitAsync(ct);
-        return (p.ExitCode, err.Trim());
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        timeout.CancelAfter(limit);
+        try
+        {
+            var stdout = p.StandardOutput.ReadToEndAsync(timeout.Token);
+            var err = await p.StandardError.ReadToEndAsync(timeout.Token);
+            await p.WaitForExitAsync(timeout.Token);
+            await stdout;
+            return (p.ExitCode, err.Trim());
+        }
+        catch (OperationCanceledException)
+        {
+            try { p.Kill(entireProcessTree: true); } catch (InvalidOperationException) { /* already exited */ }
+            if (ct.IsCancellationRequested) throw;
+            throw new TimeoutException($"{Path.GetFileName(exe)} chạy quá {limit.TotalMinutes:0} phút, đã dừng.");
+        }
     }
 }

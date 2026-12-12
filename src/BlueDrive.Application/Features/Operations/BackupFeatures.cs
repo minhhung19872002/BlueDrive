@@ -77,6 +77,25 @@ public sealed class UpdateBackupScheduleHandler(ISender mediator, IBackupSchedul
     }
 }
 
+/// <summary>One backup at a time, manual or scheduled.</summary>
+public static class BackupGuard
+{
+    /// <summary>
+    /// A backup queued or running this long ago was left behind by a Worker that stopped mid-way (no code path ends it any more): it
+    /// is marked failed so it no longer blocks every later backup. Far above the longest real backup (pg_dump is cut at 3 hours).
+    /// </summary>
+    public static readonly TimeSpan Abandoned = TimeSpan.FromHours(24);
+
+    public static async Task<bool> BusyAsync(IAppDbContext db, DateTime now, CancellationToken ct)
+    {
+        var cutoff = now - Abandoned;
+        await db.BackupJobs.Where(b => (b.Status == JobStatus.Queued || b.Status == JobStatus.Running) && (b.StartedAt ?? b.CreatedAt) < cutoff)
+            .ExecuteUpdateAsync(u => u.SetProperty(b => b.Status, JobStatus.Failed).SetProperty(b => b.FinishedAt, now)
+                .SetProperty(b => b.Error, "Bị gián đoạn: tiến trình sao lưu dừng giữa chừng."), ct);
+        return await db.BackupJobs.AnyAsync(b => b.Status == JobStatus.Queued || b.Status == JobStatus.Running, ct);
+    }
+}
+
 /// <summary>"Sao lưu ngay" (manual backup). mode: auto | full.</summary>
 public sealed record StartBackupCommand(bool Full) : IRequest<BackupJobDto>;
 
@@ -84,7 +103,7 @@ public sealed class StartBackupHandler(IAppDbContext db, ICurrentUser me, IBacku
 {
     public async Task<BackupJobDto> Handle(StartBackupCommand cmd, CancellationToken ct)
     {
-        if (await db.BackupJobs.AnyAsync(b => b.Status == JobStatus.Queued || b.Status == JobStatus.Running, ct))
+        if (await BackupGuard.BusyAsync(db, clock.GetUtcNow().UtcDateTime, ct))
             throw new ConflictException("Đang có một bản sao lưu được thực hiện. Vui lòng chờ hoàn tất.");
         var job = new BackupJob { Type = BackupType.Manual, Status = JobStatus.Queued, Mode = cmd.Full ? "full" : "auto", CreatedAt = clock.GetUtcNow().UtcDateTime, RequestedBy = me.UserId };
         db.BackupJobs.Add(job);

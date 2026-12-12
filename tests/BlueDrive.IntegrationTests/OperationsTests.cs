@@ -6,6 +6,7 @@ using BlueDrive.Application.Features.Monitoring;
 using BlueDrive.IntegrationTests.Infrastructure;
 using FluentAssertions;
 using MediatR;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -105,6 +106,48 @@ public class OperationsTests(ApiFactory factory)
         (await admin.PostAsync("/api/v1/backups", null)).StatusCode.Should().Be(HttpStatusCode.Conflict, "only one backup at a time");
         var list = await (await admin.GetAsync("/api/v1/backups")).ReadJsonAsync();
         list.GetProperty("items").EnumerateArray().Should().Contain(b => b.GetProperty("id").GetGuid() == started.GetProperty("id").GetGuid());
+    }
+
+    /// <summary>
+    /// Review B6: a backup left queued or running by a Worker that stopped a day ago no longer blocks every later backup — it is marked
+    /// failed and a new one starts; a live one still keeps the scheduled turn from running beside it.
+    /// </summary>
+    [Fact]
+    public async Task An_abandoned_backup_does_not_block_the_next_one()
+    {
+        var admin = await factory.AdminClientAsync();
+        Guid stale;
+        await using (var scope = factory.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<BlueDrive.Infrastructure.Persistence.AppDbContext>();
+            // Whatever an earlier test left queued is over too.
+            await db.BackupJobs.Where(b => b.Status == BlueDrive.Domain.Enums.JobStatus.Queued || b.Status == BlueDrive.Domain.Enums.JobStatus.Running)
+                .ExecuteUpdateAsync(u => u.SetProperty(b => b.Status, BlueDrive.Domain.Enums.JobStatus.Failed));
+            var job = new BlueDrive.Domain.Entities.BackupJob
+            {
+                Type = BlueDrive.Domain.Enums.BackupType.Scheduled, Status = BlueDrive.Domain.Enums.JobStatus.Running, Mode = "full",
+                CreatedAt = DateTime.UtcNow.AddDays(-2), StartedAt = DateTime.UtcNow.AddDays(-2),
+            };
+            db.BackupJobs.Add(job);
+            await db.SaveChangesAsync();
+            stale = job.Id;
+        }
+
+        var started = await admin.PostAsync("/api/v1/backups", null);
+        started.IsSuccessStatusCode.Should().BeTrue();
+        var fresh = (await started.ReadJsonAsync()).GetProperty("id").GetGuid();
+        await using (var scope = factory.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<BlueDrive.Infrastructure.Persistence.AppDbContext>();
+            var old = await db.BackupJobs.AsNoTracking().SingleAsync(b => b.Id == stale);
+            old.Status.Should().Be(BlueDrive.Domain.Enums.JobStatus.Failed);
+            old.Error.Should().Contain("gián đoạn");
+            // The new one is live: the scheduled turn steps aside instead of running a second backup.
+            var before = await db.BackupJobs.CountAsync();
+            await scope.ServiceProvider.GetRequiredService<BlueDrive.Infrastructure.Operations.BackupJobRunner>().RunScheduledAsync(CancellationToken.None);
+            (await db.BackupJobs.CountAsync()).Should().Be(before);
+            await db.BackupJobs.Where(b => b.Id == fresh).ExecuteUpdateAsync(u => u.SetProperty(b => b.Status, BlueDrive.Domain.Enums.JobStatus.Failed));
+        }
     }
 
     [Fact]

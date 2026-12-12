@@ -25,6 +25,8 @@ public sealed class BackupOptions
     public bool S3Enabled { get; set; }
     public string PgDump { get; set; } = "pg_dump";
     public string PgRestore { get; set; } = "pg_restore";
+    /// <summary>Longest a pg_dump or pg_restore may run before it is killed and the backup marked failed.</summary>
+    public int PgTimeoutMinutes { get; set; } = 180;
 }
 
 public sealed record BackupManifest(Guid Id, string Mode, Guid? BasedOn, DateTime CreatedAt, string AppVersion,
@@ -317,7 +319,7 @@ public sealed class HangfireBackupScheduler(IBackgroundJobClient client, IRecurr
     }
 }
 
-public sealed class BackupJobRunner(IBackupRunner runner, AppDbContext db, TimeProvider clock)
+public sealed class BackupJobRunner(IBackupRunner runner, AppDbContext db, TimeProvider clock, ILogger<BackupJobRunner> logger)
 {
     [AutomaticRetry(Attempts = 0)]
     [Queue(Jobs.HangfireSetup.QueueMaintenance)]
@@ -327,6 +329,13 @@ public sealed class BackupJobRunner(IBackupRunner runner, AppDbContext db, TimeP
     [Queue(Jobs.HangfireSetup.QueueMaintenance)]
     public async Task RunScheduledAsync(CancellationToken ct)
     {
+        // A backup still running (a manual one started late, or yesterday's still copying) keeps this turn from starting a second one
+        // beside it: twice the disk and I/O, two archives of the same files.
+        if (await BackupGuard.BusyAsync(db, clock.GetUtcNow().UtcDateTime, ct))
+        {
+            logger.LogWarning("Bỏ lượt sao lưu định kỳ: đang có bản sao lưu khác chạy");
+            return;
+        }
         var job = new BackupJob { Type = BackupType.Scheduled, Status = JobStatus.Queued, Mode = "auto", CreatedAt = clock.GetUtcNow().UtcDateTime };
         db.BackupJobs.Add(job);
         await db.SaveChangesAsync(ct);
