@@ -178,7 +178,7 @@ public interface ITenantStore
 sau 247 ms (`401 insufficient_claims`, `token revoked: user_disabled`, kèm `claims` để đăng nhập lại), kết nối SignalR của web và desktop
 đóng sau ~50 ms; phép thử mở khoá lại người đó khi xong. Chạy: `E2E_BASE_URL=http://localhost:5200 E2E_BLUEID_PASSWORD=… npx playwright test
 e2e/blueid-revocation.spec.ts` (người bị khoá: `E2E_BLUEID_REVOKE_USER`, mặc định người thứ ba của `E2E_BLUEID_MEMBERS`). Lần chạy có một
-sản phẩm khác đăng ký ở BlueID dev mà không chạy thì sự kiện tới chậm tới 18 s — phía BlueID, yêu cầu **R15** (mục 6).
+sản phẩm khác đăng ký ở BlueID dev mà không chạy thì sự kiện tới chậm tới 18 s — phía BlueID, yêu cầu **R15** (mục 6, BlueID đã sửa ở `f4df8de`).
 
 ### Thiết kế B4 — desktop + ONLYOFFICE desktop (2026-11-30, theo hợp đồng 1.19 mục 3.1, 4; `docs/12` mục 4)
 
@@ -286,7 +286,10 @@ cho gói; có tài liệu thì đối chiếu lại B2 và các phép thử `Blu
   `tid` luôn ở dạng chữ thường có gạch (hoặc đường dẫn danh bạ không phân biệt hoa thường).
   **Đã trả lời 2026-12-06** (docs/05 mục 1 quy tắc 4, hợp đồng 1.21): mã là chuỗi mờ, so nguyên chuỗi; BlueDrive đọc qua `BlueIdIds.TryParse`
   (chỉ nhận chuỗi Guid ghi lại y hệt) — docs/00 mục 55.
-- **R15. Một sản phẩm không trả lời làm chậm sự kiện của mọi sản phẩm (2026-12-06, e2e `blueid-revocation.spec.ts`)**: trên BlueID dev
+- ✅ **R15. Một sản phẩm không trả lời làm chậm sự kiện của mọi sản phẩm (2026-12-06, e2e `blueid-revocation.spec.ts`)** — **BlueID đã sửa
+  (commit `f4df8de`, BUG-130, báo 13/12/2026)**: `EventPusher` giao mỗi tài nguyên một làn riêng; `docs/05` 7.3 ghi p95 < 5 s tính cho từng
+  tài nguyên (không đổi nghĩa, không tăng phiên bản), BlueDrive không cần kéo song song với đẩy. Còn: chạy lại e2e khi BlueID dev chạy bằng
+  `main` mới. Mô tả ban đầu: trên BlueID dev
   (`7d9950b`), khoá một người lúc 13:15:49.763 → `user.disabled` tới BlueDrive lúc 13:16:08 (lần gửi đầu, `attempts = 1`): 18,6 s, trong khi
   hợp đồng 7.3 hẹn p95 < 5 s. Log của BlueID: các lần gửi tới BlueChat dev (`localhost:5180`, không chạy) mỗi lần mất ~4,1 s, và lô gửi đi
   sau phải chờ lô trước xong hết. Xin BlueID: mục tiêu p95 < 5 s giữ được cho một tài nguyên dù tài nguyên khác chậm/không trả lời
