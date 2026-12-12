@@ -289,7 +289,8 @@ cho gói; có tài liệu thì đối chiếu lại B2 và các phép thử `Blu
 - ✅ **R15. Một sản phẩm không trả lời làm chậm sự kiện của mọi sản phẩm (2026-12-06, e2e `blueid-revocation.spec.ts`)** — **BlueID đã sửa
   (commit `f4df8de`, BUG-130, báo 13/12/2026)**: `EventPusher` giao mỗi tài nguyên một làn riêng; `docs/05` 7.3 ghi p95 < 5 s tính cho từng
   tài nguyên (không đổi nghĩa, không tăng phiên bản), BlueDrive không cần kéo song song với đẩy. Còn: chạy lại e2e khi BlueID dev chạy bằng
-  `main` mới. Mô tả ban đầu: trên BlueID dev
+  `main` mới — **đã chạy lại 13/12/2026** với BlueID dev chạy `f4df8de`: phiên web bị từ chối sau 748 ms, thẻ desktop 747 ms,
+  SignalR của web/desktop đóng sau ~340 ms. Mô tả ban đầu: trên BlueID dev
   (`7d9950b`), khoá một người lúc 13:15:49.763 → `user.disabled` tới BlueDrive lúc 13:16:08 (lần gửi đầu, `attempts = 1`): 18,6 s, trong khi
   hợp đồng 7.3 hẹn p95 < 5 s. Log của BlueID: các lần gửi tới BlueChat dev (`localhost:5180`, không chạy) mỗi lần mất ~4,1 s, và lô gửi đi
   sau phải chờ lô trước xong hết. Xin BlueID: mục tiêu p95 < 5 s giữ được cho một tài nguyên dù tài nguyên khác chậm/không trả lời
