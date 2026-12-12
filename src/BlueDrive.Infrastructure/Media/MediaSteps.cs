@@ -182,28 +182,64 @@ public sealed class ThumbnailStep(IFileContentService content, PlainCopy plain, 
         if (withPreview) file.PreviewKey = await SaveImageAsync(file.Id, bmp, PreviewSize, ct);
     }
 
+    /// <summary>
+    /// Review B4: an image whose decoded size would pass this many pixels (256 MB in RGBA) gets no thumbnail — a 30 000 × 30 000 PNG is
+    /// 3.6 GB of pixels, or a decompression bomb, and would run the Worker out of memory. JPEGs decode scaled down (1/8 at most), so
+    /// photos of any camera stay well below it.
+    /// </summary>
+    public const long MaxDecodedPixels = 64_000_000;
+
     private async Task ImageAsync(StoredFile file, FileVersion version, CancellationToken ct)
     {
-        await using var stream = await content.OpenReadAsync(version, ct);
-        using var ms = new MemoryStream();
-        await stream.CopyToAsync(ms, ct);
-        ms.Position = 0;
-        using var codec = SKCodec.Create(ms);
-        SKBitmap? bmp = codec is null ? null : SKBitmap.Decode(codec);
-        if (bmp is null)
+        // Decoded from a temporary file (a seekable stream), never a whole copy in memory.
+        var tmp = await plain.ExtractAsync(version, file.Extension, ct);
+        try
         {
+            SKBitmap? bmp = null;
+            using (var codec = SKCodec.Create(tmp))
+            {
+                if (codec is not null)
+                {
+                    var (w, h) = (codec.Info.Width, codec.Info.Height);
+                    file.Width = w;
+                    file.Height = h;
+                    var size = ScaledSize(codec, PreviewSize);
+                    if ((long)size.Width * size.Height > MaxDecodedPixels) return;
+                    bmp = Decode(codec, size);
+                    if (bmp is null) return;
+                }
+            }
             // HEIC/TIFF/SVG: let ffmpeg rasterize the first frame.
-            var tmp = await plain.ExtractAsync(version, file.Extension, ct);
-            try { bmp = await FfmpegFrameAsync(tmp, null, ct); }
-            finally { File.Delete(tmp); }
+            bmp ??= await FfmpegFrameAsync(tmp, null, ct);
+            if (bmp is null) return;
+            using (bmp)
+            {
+                if (file.Width is null or 0) (file.Width, file.Height) = (bmp.Width, bmp.Height);
+                var largest = Math.Max(file.Width ?? bmp.Width, file.Height ?? bmp.Height);
+                await StoreBitmapAsync(file, bmp, largest > PreviewSize || file.Extension is "heic" or "heif" or "tif" or "tiff" or "bmp", ct);
+            }
         }
-        if (bmp is null) return;
-        using (bmp)
-        {
-            file.Width = bmp.Width;
-            file.Height = bmp.Height;
-            await StoreBitmapAsync(file, bmp, Math.Max(bmp.Width, bmp.Height) > PreviewSize || file.Extension is "heic" or "heif" or "tif" or "tiff" or "bmp", ct);
-        }
+        finally { File.Delete(tmp); }
+    }
+
+    /// <summary>The smallest size the codec decodes to (JPEG: 1/2, 1/4, 1/8; others: full size) that is still at least <paramref name="atLeast"/> wide or high.</summary>
+    public static SKSizeI ScaledSize(SKCodec codec, int atLeast)
+    {
+        var info = codec.Info;
+        var largest = Math.Max(info.Width, info.Height);
+        var size = largest > atLeast ? codec.GetScaledDimensions((float)atLeast / largest) : info.Size;
+        return Math.Max(size.Width, size.Height) < Math.Min(atLeast, largest) ? info.Size : size;
+    }
+
+    public static SKBitmap? Decode(SKCodec codec, SKSizeI size)
+    {
+        var info = codec.Info;
+        var target = info.WithSize(size.Width, size.Height).WithColorType(SKColorType.Rgba8888).WithAlphaType(SKAlphaType.Premul);
+        var bmp = new SKBitmap(target);
+        var result = codec.GetPixels(target, bmp.GetPixels());
+        if (result is SKCodecResult.Success or SKCodecResult.IncompleteInput) return bmp;
+        bmp.Dispose();
+        return null;
     }
 
     private async Task VideoAsync(StoredFile file, FileVersion version, CancellationToken ct)

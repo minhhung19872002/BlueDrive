@@ -22,7 +22,7 @@ Khi sửa, tuân theo `CLAUDE.md`: thông báo lỗi tiếng Việt (`AppExcepti
 | B1 | Cao | Đã kiểm lại | Mã hóa + băm toàn bộ tệp đồng bộ trong request "hoàn tất" |
 | B2 | Cao | Đã kiểm lại | Không kiểm tra dung lượng đĩa trống; mỗi tệp lớn chiếm 2–3 bản tạm |
 | B3 | Cao | Đã kiểm lại | Sao lưu đầy đủ ghi `files.tar` lên cùng đĩa, không kiểm tra chỗ trống |
-| B4 | Cao | Đã kiểm lại | Tạo ảnh thu nhỏ đọc cả tệp ảnh vào RAM, không giới hạn số điểm ảnh → Worker OOM |
+| B4 | Cao | Đã sửa | Tạo ảnh thu nhỏ đọc cả tệp ảnh vào RAM, không giới hạn số điểm ảnh → Worker OOM |
 | C1 | Cao | Đã kiểm lại | Không có ràng buộc duy nhất tên tệp/thư mục → trùng tên khi thao tác đồng thời |
 | C2 | Cao | Đã kiểm lại | Kiểm tra `BaseETag` của sync là check-then-act → hai máy đẩy cùng lúc, bản sau ghi đè không tạo bản xung đột |
 | D1 | Cao | Đã kiểm lại | N+1 kiểm tra quyền trong tìm kiếm / gần đây / gắn sao |
@@ -86,7 +86,7 @@ Thứ tự sửa đề xuất: A1 → B2 → C1 (+C3) → B1 → C2 → B4 → B
 - Hệ quả: bản full chiếm ≈ toàn bộ dữ liệu ⇒ với đĩa 520 GB, dữ liệu thật chỉ dùng được dưới ~1/2 (ít hơn nếu giữ nhiều bản full). Khi đĩa không đủ, sao lưu làm đầy đĩa giữa chừng (phần dọn dẹp chỉ chạy sau khi lỗi).
 - Sửa: trước khi chạy, ước tính dung lượng cần (full: tổng `UsedBytes`/dung lượng storage; incremental: tổng tệp mới từ `since`) + dump DB lần trước, từ chối và báo `BackupFailed` khi không đủ. Ghi rõ trong `docs/huong-dan-quan-tri.md` khuyến nghị đích sao lưu là S3/ổ khác. Nếu bật S3, cân nhắc stream thẳng lên S3 thay vì dựng bản cục bộ.
 
-### B4. Ảnh thu nhỏ: đọc cả tệp vào RAM, không giới hạn điểm ảnh — Cao · Đã kiểm lại
+### B4. Ảnh thu nhỏ: đọc cả tệp vào RAM, không giới hạn điểm ảnh — Cao · Đã kiểm lại · **Đã sửa 13/12/2026**
 - `src/BlueDrive.Infrastructure/Media/MediaSteps.cs:183-190`
   ```csharp
   using var ms = new MemoryStream(); await stream.CopyToAsync(ms, ct);
@@ -94,6 +94,7 @@ Thứ tự sửa đề xuất: A1 → B2 → C1 (+C3) → B1 → C2 → B4 → B
   ```
 - Kịch bản: tệp TIFF/PNG 800 MB, hoặc PNG nhỏ khai báo 30.000×30.000 (decompression bomb ⇒ ~3,6 GB RAM). Worker giới hạn 2 GB (`deploy/docker-compose.yml:110`), chạy 4 job song song (`HangfireSetup.cs:32`) ⇒ OOM, container khởi động lại, các job khác dừng giữa chừng.
 - Sửa: dùng `SKCodec.Create` trên stream có thể tua (giải mã ra tệp tạm như nhánh ffmpeg) thay cho `MemoryStream`; kiểm tra `codec.Info.Width*Height` ≤ ngưỡng (vd. 100 MP) trước `Decode`, quá ngưỡng thì bỏ qua thumbnail; giải mã ở kích thước thu nhỏ (`codec.GetScaledDimensions`/`SKImageInfo` nhỏ) thay vì full resolution.
+- **Đã sửa:** `ThumbnailStep.ImageAsync` giải mã từ tệp tạm (`SKCodec.Create(path)`), ở kích thước nhỏ nhất codec cho mà vẫn ≥ 1600 px (`ScaledSize`); kích thước giải mã > 64 MP (256 MB RGBA) thì bỏ ảnh thu nhỏ, vẫn ghi rộng/cao gốc, không rơi sang ffmpeg. Phép thử `ThumbnailDecodeTests`.
 
 ### B5. `pg_dump`/`pg_restore` không có timeout — TB · Đã kiểm lại · **Đã sửa 13/12/2026**
 - `src/BlueDrive.Infrastructure/Operations/PgTools.cs:31-41`: chỉ chờ theo token của Hangfire. Treo (khóa, mạng) ⇒ chiếm một worker hàng đợi `maintenance` vô thời hạn, sao lưu kế tiếp không chạy.
