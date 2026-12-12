@@ -91,6 +91,9 @@ public sealed class TusCleanupService(IServiceProvider sp, ILogger<TusCleanupSer
         {
             try
             {
+                var temp = sp.GetRequiredService<IOptions<StorageOptions>>().Value.TempDirectory;
+                var stale = TempSweeper.Sweep(temp, TempSweeper.DefaultAge, DateTime.UtcNow);
+                if (stale > 0) logger.LogInformation("Đã dọn {Count} tệp tạm bị bỏ lại", stale);
                 var dir = TusSetup.TusDirectory(sp);
                 if (!Directory.Exists(dir)) continue;
                 var removed = await new TusDiskStore(dir).RemoveExpiredFilesAsync(stoppingToken);

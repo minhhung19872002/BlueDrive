@@ -15,6 +15,9 @@ public static class SettingKeys
     public const string UploadMaxSizeMb = "upload.max_size_mb";
     public const string UploadAllowedExtensions = "upload.allowed_extensions";
     public const string DownloadUnusualPerHour = "download.unusual_per_hour";
+    /// <summary>Review B11: most files and GB one zip download may hold (OneDrive: 10,000 files, 20 GB).</summary>
+    public const string DownloadZipMaxFiles = "download.zip_max_files";
+    public const string DownloadZipMaxGb = "download.zip_max_gb";
     public const string BackupCron = "backup.cron";
     public const string BackupRetentionCount = "backup.retention_count";
     public const string BackupFullDayOfWeek = "backup.full_day_of_week";
@@ -112,6 +115,8 @@ public static class SettingKeys
         new(TrashRetentionDays, DefaultTrashDays, "Lưu trữ", "Số ngày giữ trong thùng rác (cả 2 tầng, tính từ lúc xóa)", "number"),
         new(UploadMaxSizeMb, 5120, "Lưu trữ", "Kích thước tải lên tối đa (MB)", "number"),
         new(UploadAllowedExtensions, DefaultAllowedExtensions, "Lưu trữ", "Định dạng tệp cho phép", "tags"),
+        new(DownloadZipMaxFiles, 10_000, "Lưu trữ", "Số tệp tối đa khi tải nhiều mục thành một tệp zip", "number"),
+        new(DownloadZipMaxGb, 20, "Lưu trữ", "Dung lượng tối đa khi tải nhiều mục thành một tệp zip (GB)", "number"),
         new(ShareExternal, "anyone", "Chia sẻ", "Chia sẻ ra ngoài (tầng hệ thống; Space, thư mục, tệp chỉ đặt chặt hơn)", "external"),
         new(ShareAnyoneLinkMaxDays, 30, "Chia sẻ", "Thời hạn tối đa của liên kết cho bất kỳ ai (ngày, 0 = không giới hạn)", "number"),
         new(ShareExternalGroups, Array.Empty<string>(), "Chia sẻ", "Chỉ thành viên các nhóm được chia sẻ ra ngoài — cho khách, liên kết cho bất kỳ ai (tên nhóm; để trống = mọi người)", "tags"),

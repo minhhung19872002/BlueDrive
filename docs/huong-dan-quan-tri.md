@@ -25,6 +25,8 @@ bạ và thẻ đăng nhập. Màn hình quản trị của BlueDrive chỉ xem 
 - *Cấu hình hệ thống*, nhóm **Chia sẻ**: *Kiểu liên kết mặc định* (chỉ người đã có quyền / mọi người trong tổ chức / bất kỳ ai) và *Quyền mặc
   định của liên kết* (xem / chỉnh sửa) — liên kết đề xuất khi người dùng bấm "Tạo liên kết"; tự hẹp lại khi mục hoặc người chia sẻ không được
   phép mức đó. Cũng sửa được ở BlueAdmin mục 9.
+- *Cấu hình hệ thống*, nhóm **Lưu trữ**: tải nhiều mục thành một tệp zip tối đa `download.zip_max_files` tệp (mặc định 10 000) và
+  `download.zip_max_gb` GB (mặc định 20); vượt thì người dùng được báo chọn ít mục hơn hoặc dùng BlueDrive Desktop.
 - Người được cấp giấy phép **drive.standard** có Drive cá nhân; thu hồi giấy phép ở BlueID là mất quyền dùng BlueDrive.
 
 ## 3. Vai trò và phân quyền chức năng (#7–9, #54)

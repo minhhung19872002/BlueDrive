@@ -33,7 +33,7 @@ Khi sửa, tuân theo `CLAUDE.md`: thông báo lỗi tiếng Việt (`AppExcepti
 | D4 | TB | Đã kiểm lại | Cây thư mục tải toàn bộ thư mục, không lọc `BreakInheritance` (nghi lộ tên thư mục bị hạn chế) |
 | B5 | TB | Đã sửa | `pg_dump`/`pg_restore` không có timeout |
 | B6 | TB | Đã sửa | Sao lưu định kỳ không chặn chạy chồng |
-| B7 | TB | Chưa kiểm lại | Thư mục `.tmp` (bản giải mã cho ffmpeg/ClamAV) không được dọn khi tiến trình chết |
+| B7 | TB | Đã sửa | Thư mục `.tmp` (bản giải mã cho ffmpeg/ClamAV) không được dọn khi tiến trình chết |
 | B8 | TB | Chưa kiểm lại | Xuất dữ liệu / báo cáo 200.000 dòng nạp toàn bộ vào RAM (Worker giới hạn 2 GB) |
 | B9 | TB | Đã sửa | Callback ONLYOFFICE tải tệp không giới hạn kích thước; URL không khớp `InternalUrl` vẫn được gọi |
 | D5 | TB | Chưa kiểm lại | Lô sync 500 thao tác, nạp lại principal sau mỗi thao tác |
@@ -43,7 +43,7 @@ Khi sửa, tuân theo `CLAUDE.md`: thông báo lỗi tiếng Việt (`AppExcepti
 | C7 | Thấp | Chưa kiểm lại | Bộ đếm đăng nhập sai bị mất cập nhật |
 | A2 | Thấp | Đã kiểm lại | Endpoint delta của sync xóa tệp tạm khi hoàn tất lỗi |
 | B10 | Thấp | Đã sửa | Callback ONLYOFFICE lưu blob rồi `SaveChanges` lỗi → blob mồ côi |
-| B11 | Thấp | Chưa kiểm lại | Tải zip thư mục: nạp toàn bộ danh sách tệp, không giới hạn số tệp/tổng dung lượng |
+| B11 | Thấp | Đã sửa | Tải zip thư mục: nạp toàn bộ danh sách tệp, không giới hạn số tệp/tổng dung lượng |
 
 Thứ tự sửa đề xuất: A1 → B2 → C1 (+C3) → B1 → C2 → B4 → B3/B5/B6 → D1 → D2/D3 → phần còn lại.
 
@@ -104,9 +104,10 @@ Thứ tự sửa đề xuất: A1 → B2 → C1 (+C3) → B1 → C2 → B4 → B
 - Sửa: `[DisableConcurrentExecution]` hoặc dùng chung kiểm tra `AnyAsync(Queued||Running)`; nếu đang chạy thì bỏ lượt định kỳ và ghi log.
 - **Đã sửa:** `BackupGuard.BusyAsync` dùng chung cho sao lưu đột xuất và định kỳ (lượt định kỳ bỏ qua + ghi log). Kèm lỗi phát hiện thêm: job `Queued/Running` do Worker chết để lại chặn mọi bản sao lưu sau đó → quá 24 giờ thì đánh dấu thất bại ("Bị gián đoạn"). Phép thử `OperationsTests.An_abandoned_backup_does_not_block_the_next_one`.
 
-### B7. `.tmp` không được dọn khi Worker/API chết — TB · Chưa kiểm lại
+### B7. `.tmp` không được dọn khi Worker/API chết — TB · **Đã sửa 13/12/2026**
 - Bản giải mã (`proc-*`) cho ffmpeg/ClamAV và tệp tạm ONLYOFFICE nằm ở `TempDirectory`; chỉ xóa trong `finally`. OOM/khởi động lại ⇒ để lại **bản rõ chưa mã hóa** trên đĩa (cũng là vấn đề ATTT với mã hóa lưu trữ) và chiếm chỗ.
 - Sửa: dọn tệp trong `TempDirectory` cũ hơn N giờ khi khởi động và định kỳ (gộp vào `TusCleanupService` hoặc recurring job).
+- **Đã sửa:** `TempSweeper.Sweep` xoá tệp (và thư mục rỗng) trong `TempDirectory` cũ hơn 24 giờ; chạy trong `TusCleanupService` lúc API khởi động và mỗi giờ (API và Worker dùng chung volume lưu trữ). Tệp đang mở thì để lượt sau. Phép thử `TempSweeperTests`.
 
 ### B8. Xuất dữ liệu / báo cáo nạp toàn bộ vào RAM — TB · Chưa kiểm lại
 - `src/BlueDrive.Infrastructure/Operations/DataExporter.cs:41-52` (`ToListAsync` phiên bản, bình luận, ACL…); `src/BlueDrive.Application/Features/Monitoring/ReportFeatures.cs:173` (`Take(200_000)` rồi ClosedXML dựng workbook trong RAM).
@@ -120,8 +121,9 @@ Thứ tự sửa đề xuất: A1 → B2 → C1 (+C3) → B1 → C2 → B4 → B
 - `OfficeFeatures.cs:114-148`: `content.SaveAsync` trước `SaveChangesAsync`; lỗi DB không dọn blob. Sửa: bắt lỗi sau khi lưu blob và `content.DeleteAsync`. (Cùng mẫu có thể có ở `CompleteUploadHandler` — kiểm tra luôn.)
 - **Đã sửa:** `SaveChanges` lỗi (`DbUpdateException`, vd. trùng số phiên bản — C3) → xoá blob vừa lưu, trả `error: 1` để ONLYOFFICE gọi lại.
 
-### B11. Tải zip thư mục không giới hạn — Thấp · Chưa kiểm lại
+### B11. Tải zip thư mục không giới hạn — Thấp · **Đã sửa 13/12/2026**
 - `src/BlueDrive.Application/Features/Storage/DownloadFeatures.cs:114-122` nạp toàn bộ tệp của cây thư mục; không giới hạn số tệp/tổng dung lượng. Truyền zip đã stream đúng (không đệm). Sửa: đặt trần số tệp và tổng dung lượng, báo lỗi tiếng Việt khi vượt.
+- **Đã sửa:** `ZipLimits` theo thiết đặt `download.zip_max_files` (10 000) / `download.zip_max_gb` (20) như OneDrive; kiểm khi tạo liên kết zip (đếm + cộng dung lượng bằng SQL) và lại khi mở liên kết; vượt → 413 tiếng Việt. Phép thử trong `StorageTests` (sao chép/di chuyển/zip).
 
 ## C. Tranh chấp khi thao tác đồng thời
 

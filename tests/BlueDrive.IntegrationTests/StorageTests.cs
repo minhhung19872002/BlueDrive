@@ -149,6 +149,23 @@ public class StorageTests(ApiFactory factory)
         var zipBytes = await factory.CreateClient().GetByteArrayAsync(zipUrl);
         using var zip = new ZipArchive(new MemoryStream(zipBytes));
         zip.Entries.Select(e => e.FullName).Should().BeEquivalentTo(["Chiến dịch 2026/Ảnh/b.png"]);
+
+        // Review B11: a zip holds at most download.zip_max_files files (and download.zip_max_gb): refused when the link is asked for,
+        // and again when a link made before the limit (or before the folder grew) is opened.
+        var admin = await factory.AdminClientAsync();
+        object Both() => new { items = new object[] { new { type = "folder", id = campaignId }, new { type = "file", id = fileA } } };
+        var early = (await (await c.PostAsJsonAsync("/api/v1/downloads/zip", Both())).ReadJsonAsync()).GetProperty("url").GetString()!;
+        (await admin.PutAsJsonAsync("/api/v1/settings", new Dictionary<string, object> { ["download.zip_max_files"] = 1 })).EnsureSuccessStatusCode();
+        try
+        {
+            (await c.PostAsJsonAsync("/api/v1/downloads/zip", Both())).StatusCode.Should().Be(HttpStatusCode.RequestEntityTooLarge);
+            (await factory.CreateClient().GetAsync(early)).StatusCode.Should().Be(HttpStatusCode.RequestEntityTooLarge);
+            (await c.PostAsJsonAsync("/api/v1/downloads/zip", new { items = new[] { new { type = "folder", id = campaignId } } })).StatusCode.Should().Be(HttpStatusCode.OK);
+        }
+        finally
+        {
+            (await admin.PutAsJsonAsync("/api/v1/settings", new Dictionary<string, object> { ["download.zip_max_files"] = 10_000 })).EnsureSuccessStatusCode();
+        }
     }
 
     [Fact]

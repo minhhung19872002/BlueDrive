@@ -2,6 +2,7 @@ using System.Text.Json;
 using BlueDrive.Application.Abstractions;
 using BlueDrive.Application.Common;
 using BlueDrive.Application.Security;
+using BlueDrive.Application.Settings;
 using BlueDrive.Domain.Enums;
 using MediatR;
 using Microsoft.AspNetCore.DataProtection;
@@ -65,10 +66,46 @@ public sealed class GetDownloadUrlHandler(IAppDbContext db, ICurrentUser me, IRe
     }
 }
 
+/// <summary>
+/// Review B11: a zip holds at most <see cref="SettingKeys.DownloadZipMaxFiles"/> files and <see cref="SettingKeys.DownloadZipMaxGb"/> GB
+/// (OneDrive's limits for downloading a selection: 10,000 files, 20 GB). Larger downloads go through the desktop app; past either limit
+/// the request is refused with the reason, before any byte is sent.
+/// </summary>
+public sealed record ZipLimits(long MaxFiles, long MaxBytes)
+{
+    public static async Task<ZipLimits> ReadAsync(ISettingsService settings, CancellationToken ct) => new(
+        Math.Max(1, await settings.GetAsync(SettingKeys.DownloadZipMaxFiles, 10_000L, ct)),
+        (long)(Math.Max(0.001, await settings.GetAsync(SettingKeys.DownloadZipMaxGb, 20d, ct)) * 1024 * 1024 * 1024));
+
+    public AppException TooLarge() => new(
+        $"Vùng chọn quá lớn để tải thành một tệp zip (tối đa {MaxFiles:N0} tệp, {MaxBytes / 1024d / 1024 / 1024:0.##} GB). Hãy chọn ít mục hơn hoặc đồng bộ bằng BlueDrive Desktop.", 413);
+
+    /// <summary>Files under the selection (before access checks, an upper bound): refused early when it is already too large.</summary>
+    public async Task EnsureAsync(IAppDbContext db, IReadOnlyList<ItemRef> items, CancellationToken ct)
+    {
+        var fileIds = items.Where(i => i.IsFile).Select(i => i.Id).ToList();
+        var folderIds = items.Where(i => !i.IsFile).Select(i => i.Id).ToList();
+        var paths = await db.Folders.AsNoTracking().Where(f => folderIds.Contains(f.Id)).Select(f => f.Path).ToListAsync(ct);
+        long count = 0, bytes = 0;
+        foreach (var path in paths)
+        {
+            var under = db.Files.AsNoTracking().Where(f => !f.IsDeleted && f.FolderId != null
+                && db.Folders.Any(d => d.Id == f.FolderId && !d.IsDeleted && d.Path.StartsWith(path)));
+            count += await under.CountAsync(ct);
+            bytes += await under.SumAsync(f => (long?)f.SizeBytes, ct) ?? 0;
+        }
+        var direct = db.Files.AsNoTracking().Where(f => fileIds.Contains(f.Id) && !f.IsDeleted);
+        count += await direct.CountAsync(ct);
+        bytes += await direct.SumAsync(f => (long?)f.SizeBytes, ct) ?? 0;
+        if (count > MaxFiles || bytes > MaxBytes) throw TooLarge();
+    }
+}
+
 /// <summary>#23: several files/folders → one streamed zip.</summary>
 public sealed record GetZipUrlCommand(IReadOnlyList<ItemRef> Items) : IRequest<DownloadUrlDto>;
 
-public sealed class GetZipUrlHandler(IAppDbContext db, ICurrentUser me, IResourceAuthorizationService auth, IContentTicketService tickets, IAuditLogger audit, TimeProvider clock)
+public sealed class GetZipUrlHandler(IAppDbContext db, ICurrentUser me, IResourceAuthorizationService auth, IContentTicketService tickets, IAuditLogger audit, TimeProvider clock,
+    ISettingsService settings)
     : IRequestHandler<GetZipUrlCommand, DownloadUrlDto>
 {
     public async Task<DownloadUrlDto> Handle(GetZipUrlCommand cmd, CancellationToken ct)
@@ -81,6 +118,7 @@ public sealed class GetZipUrlHandler(IAppDbContext db, ICurrentUser me, IResourc
             await auth.EnsureAsync(uid, i.IsFile ? ResourceType.File : ResourceType.Folder, i.Id, AccessLevel.Download, ct);
             firstName ??= i.IsFile ? await db.Files.Where(f => f.Id == i.Id).Select(f => f.Name).FirstAsync(ct) : await db.Folders.Where(f => f.Id == i.Id).Select(f => f.Name).FirstAsync(ct);
         }
+        await (await ZipLimits.ReadAsync(settings, ct)).EnsureAsync(db, cmd.Items, ct);
         var zipName = cmd.Items.Count == 1 && !cmd.Items[0].IsFile ? $"{firstName}.zip" : $"BlueDrive_{clock.GetUtcNow().UtcDateTime.AddHours(7):yyyyMMdd_HHmm}.zip";
         var token = tickets.Issue(new ContentTicket(uid, "zip", null, null, false, cmd.Items, zipName), TimeSpan.FromMinutes(30));
         foreach (var i in cmd.Items)
@@ -94,12 +132,20 @@ public sealed record ZipEntrySource(string EntryPath, Guid VersionId, DateTime M
 /// <summary>Resolves zip entries (re-checking access at download time) for the content endpoint.</summary>
 public sealed record ResolveZipEntriesQuery(Guid UserId, IReadOnlyList<ItemRef> Items) : IRequest<IReadOnlyList<ZipEntrySource>>;
 
-public sealed class ResolveZipEntriesHandler(IAppDbContext db, IResourceAuthorizationService auth, Access.IItemPermissionService engine)
+public sealed class ResolveZipEntriesHandler(IAppDbContext db, IResourceAuthorizationService auth, Access.IItemPermissionService engine, ISettingsService settings)
     : IRequestHandler<ResolveZipEntriesQuery, IReadOnlyList<ZipEntrySource>>
 {
     public async Task<IReadOnlyList<ZipEntrySource>> Handle(ResolveZipEntriesQuery q, CancellationToken ct)
     {
         var list = new List<ZipEntrySource>();
+        var limits = await ZipLimits.ReadAsync(settings, ct);
+        long bytes = 0;
+        void Add(ZipEntrySource entry, long size)
+        {
+            // Checked again here: the link may have been made before the folder grew.
+            if (list.Count + 1 > limits.MaxFiles || (bytes += size) > limits.MaxBytes) throw limits.TooLarge();
+            list.Add(entry);
+        }
         var used = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         string Unique(string path)
         {
@@ -115,7 +161,7 @@ public sealed class ResolveZipEntriesHandler(IAppDbContext db, IResourceAuthoriz
                 var f = await db.Files.AsNoTracking().FirstAsync(x => x.Id == item.Id, ct);
                 if (await ScanGate.BlockReasonAsync(db, f, null, q.UserId, ct) is not null) continue;
                 if (Libraries.Libraries.VersionFor(f, await engine.GetEffectiveAsync(q.UserId, f.Id, ct)) is { } vid)
-                    list.Add(new ZipEntrySource(Unique(f.Name), vid, f.UpdatedAt ?? f.CreatedAt));
+                    Add(new ZipEntrySource(Unique(f.Name), vid, f.UpdatedAt ?? f.CreatedAt), f.SizeBytes);
                 continue;
             }
             if (!await auth.CanAsync(q.UserId, ResourceType.Folder, item.Id, AccessLevel.Download, ct)) continue;
@@ -134,7 +180,7 @@ public sealed class ResolveZipEntriesHandler(IAppDbContext db, IResourceAuthoriz
                 // Quarantined files and files still waiting for their scan (uploaded by someone else) stay out of the zip.
                 if (!await auth.CanAsync(q.UserId, ResourceType.File, f.Id, AccessLevel.Download, ct) || await ScanGate.BlockReasonAsync(db, f, null, q.UserId, ct) is not null) continue;
                 if (Libraries.Libraries.VersionFor(f, await engine.GetEffectiveAsync(q.UserId, f.Id, ct)) is { } vid)
-                    list.Add(new ZipEntrySource(Unique($"{RelPath(f.FolderId!.Value)}/{f.Name}"), vid, f.UpdatedAt ?? f.CreatedAt));
+                    Add(new ZipEntrySource(Unique($"{RelPath(f.FolderId!.Value)}/{f.Name}"), vid, f.UpdatedAt ?? f.CreatedAt), f.SizeBytes);
             }
             if (files.Count == 0) used.Add(root.Name + "/");
         }
