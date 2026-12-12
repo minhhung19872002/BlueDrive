@@ -180,6 +180,8 @@ export interface ItemSharingPolicy {
   inSpace: boolean
   itemExternal: ExternalSharing | null
   canChangeItem: boolean
+  /** False when the administrator lets only some groups share outside the organisation and the person is in none of them. */
+  canShareOutside: boolean
 }
 
 export interface SpaceSharingPolicy {

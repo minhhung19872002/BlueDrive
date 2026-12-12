@@ -1062,6 +1062,7 @@
     "publicOnHint": "Ai có liên kết của tài liệu (bên dưới) đều mở được với quyền đã chọn, không cần đăng nhập.",
     "publicOffHint": "Chỉ người đã có quyền mở được liên kết.",
     "publicBlocked": "Không bật được: {{source}} không cho phép chia sẻ ra ngoài.",
+    "publicBlockedGroups": "Không bật được: quản trị hệ thống chỉ cho thành viên một số nhóm chia sẻ ra ngoài tổ chức.",
     "publicOn": "Đã cho phép người ngoài xem qua liên kết.",
     "publicOff": "Liên kết giờ chỉ dành cho người đã có quyền.",
     "legacyLink": "Liên kết được tạo trước khi BlueDrive chỉ lưu mã băm của liên kết",

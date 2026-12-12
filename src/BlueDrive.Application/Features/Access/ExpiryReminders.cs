@@ -134,7 +134,8 @@ public sealed class RenewalHandlers(IAppDbContext db, ICurrentUser me, IItemPerm
             var until = Later(l.ExpiresAt, now).AddDays(cmd.Days);
             if (l.Scope == ShareLinkScope.Anyone)
             {
-                // Still allowed for anyone; never longer than the policy's longest life from today.
+                // Still allowed for anyone and to the person; never longer than the policy's longest life from today.
+                await policy.EnsureMayShareOutsideAsync(uid, ct);
                 var p = await policy.EffectiveAsync(l.ResourceId, ct);
                 if (p.External < ExternalSharing.Anyone)
                     throw new ForbiddenException($"Chính sách chia sẻ ({p.ExternalSource}: {SharingPolicy.Label(p.External)}) không cho phép liên kết cho bất kỳ ai.");
@@ -150,8 +151,10 @@ public sealed class RenewalHandlers(IAppDbContext db, ICurrentUser me, IItemPerm
         }
         var e = await db.AclEntries.FirstOrDefaultAsync(x => x.Id == cmd.Id && x.Source == AclSource.Direct, ct) ?? throw new NotFoundException("Không tìm thấy quyền này.");
         if (!await CanExtendAsync(uid, e, ct)) throw new NotFoundException("Không tìm thấy quyền này.");
+        if (e.PrincipalKind == PrincipalKind.Guest) await policy.EnsureMayShareOutsideAsync(uid, ct);
         var node = await NodeAsync(e.ScopeId, ct);
         e.ExpiresAt = Later(e.ExpiresAt, now).AddDays(cmd.Days);
+        if (e.PrincipalKind == PrincipalKind.Guest) e.ExpiresAt = await policy.GuestExpiryAsync(e.ExpiresAt, ct);
         e.ReminderSentAt = null;
         e.ExpiredNoticeAt = null;
         await db.SaveChangesAsync(ct);

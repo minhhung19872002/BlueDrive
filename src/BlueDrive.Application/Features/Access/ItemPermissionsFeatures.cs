@@ -242,6 +242,7 @@ public sealed class GrantItemPermissionHandler(IAppDbContext db, ICurrentUser me
             }
             else targets.Add(t);
         }
+        if (targets.Any(t => t.Kind == PrincipalKind.Guest)) await policy.EnsureMayShareOutsideAsync(uid, ct);
         await policy.EnsureCanShareAsync(uid, cmd.ItemId, targets.Where(t => !(t.Kind == PrincipalKind.User && t.Id == uid))
             .Select(t => (t.Kind == PrincipalKind.Guest ? PrincipalKind.User : t.Kind, t.Id)).ToList(), breaksInheritance: true, ct);
         var count = 0;
@@ -254,10 +255,11 @@ public sealed class GrantItemPermissionHandler(IAppDbContext db, ICurrentUser me
             if (t.Kind == PrincipalKind.User && t.Id == uid) continue;
             // One direct grant per principal on the item: a new grant replaces the level and the date.
             var existing = await db.AclEntries.FirstOrDefaultAsync(e => e.ScopeId == cmd.ItemId && e.PrincipalId == t.Id && e.Source == AclSource.Direct, ct);
+            var expiresAt = t.Kind == PrincipalKind.Guest ? await policy.GuestExpiryAsync(cmd.ExpiresAt, ct) : cmd.ExpiresAt;
             if (existing is not null && node.HasUniqueAcl)
             {
                 existing.PermissionLevelId = level.Id;
-                existing.ExpiresAt = cmd.ExpiresAt;
+                existing.ExpiresAt = expiresAt;
                 existing.GrantedBy = uid;
                 existing.Message = cmd.Message;
                 await db.SaveChangesAsync(ct);
@@ -265,7 +267,7 @@ public sealed class GrantItemPermissionHandler(IAppDbContext db, ICurrentUser me
             }
             else
             {
-                await editor.GrantAsync(cmd.ItemId, t.Kind, t.Id, level.Id, cmd.ExpiresAt, uid, ct, cmd.Message);
+                await editor.GrantAsync(cmd.ItemId, t.Kind, t.Id, level.Id, expiresAt, uid, ct, cmd.Message);
                 node = await db.Securables.AsNoTracking().FirstAsync(s => s.Id == cmd.ItemId, ct);
             }
             count++;
@@ -303,7 +305,8 @@ public sealed class GrantItemPermissionHandler(IAppDbContext db, ICurrentUser me
 /// <summary>Changes the level or the end date of a direct grant on the item.</summary>
 public sealed record UpdateItemPermissionCommand(Guid ItemId, Guid EntryId, Guid? LevelId, DateTime? ExpiresAt, bool ClearExpiry = false) : IRequest<Unit>;
 
-public sealed class UpdateItemPermissionHandler(IAppDbContext db, ICurrentUser me, IItemPermissionService engine, AclEditor editor, IAuditLogger audit, TimeProvider clock)
+public sealed class UpdateItemPermissionHandler(IAppDbContext db, ICurrentUser me, IItemPermissionService engine, AclEditor editor, IAuditLogger audit, TimeProvider clock,
+    SharingPolicy policy)
     : IRequestHandler<UpdateItemPermissionCommand, Unit>
 {
     public async Task<Unit> Handle(UpdateItemPermissionCommand cmd, CancellationToken ct)
@@ -321,6 +324,8 @@ public sealed class UpdateItemPermissionHandler(IAppDbContext db, ICurrentUser m
             if (cmd.LevelId is { } level) e.PermissionLevelId = level;
             if (cmd.ClearExpiry) e.ExpiresAt = null;
             else if (cmd.ExpiresAt is { } date) e.ExpiresAt = date;
+            // A guest's access never outlives the organisation's limit counted from today (no end date = that limit).
+            if (e.PrincipalKind == PrincipalKind.Guest && (cmd.ClearExpiry || cmd.ExpiresAt is not null)) e.ExpiresAt = await policy.GuestExpiryAsync(e.ExpiresAt, ct);
             e.Source = AclSource.Direct;
         }
         await db.SaveChangesAsync(ct);

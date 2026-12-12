@@ -144,10 +144,11 @@ public sealed class SaveShareLinkHandler(IAppDbContext db, ICurrentUser me, IRes
         var people = scope == ShareLinkScope.Specific ? (cmd.People ?? []).Distinct().ToList() : [];
         if (people.Count > 0 && await db.Users.CountAsync(u => people.Contains(u.Id) && u.IsActive, ct) != people.Count)
             throw new AppException("Có người được chọn không tồn tại hoặc đã bị khóa.");
+        if (people.Count > 0 && await db.Users.AnyAsync(u => people.Contains(u.Id) && u.IsGuest, ct)) await policy.EnsureMayShareOutsideAsync(uid, ct);
 
         // Spec 5.4: an "anyone" link only where every tier allows it, within its longest life; a link reaching people outside the Space only
         // where members may share outside it (and it gives the item its own permissions).
-        var expiresAt = scope == ShareLinkScope.Anyone ? await policy.EnsureAnyoneLinkAsync(link.ResourceId, cmd.ExpiresAt, ct) : cmd.ExpiresAt;
+        var expiresAt = scope == ShareLinkScope.Anyone ? await policy.EnsureAnyoneLinkAsync(uid, link.ResourceId, cmd.ExpiresAt, ct) : cmd.ExpiresAt;
         if (scope is ShareLinkScope.Organization or ShareLinkScope.Specific or ShareLinkScope.Anyone)
             await policy.EnsureCanShareAsync(uid, link.ResourceId,
                 scope == ShareLinkScope.Specific ? people.Select(p => (PrincipalKind.User, p)).ToList() : [(PrincipalKind.Everyone, StableGuid.Everyone)],

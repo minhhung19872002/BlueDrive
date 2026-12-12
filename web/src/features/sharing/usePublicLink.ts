@@ -27,8 +27,9 @@ export function usePublicLink(resourceType: ResourceType | null, resourceId: str
   const active = [...(links.data ?? [])].filter((l) => l.status === 'active').sort((a, b) => b.createdAt.localeCompare(a.createdAt))
   const current = active.find((l) => !!l.url) ?? active[0]
   const p = policy.data
-  // The item's own setting does not count as a block: choosing "anyone" lifts it.
-  const blocked = !!p && !p.anyoneLinksAllowed && !(p.itemExternal !== null && p.externalSource === 'Mục này')
+  // The item's own setting does not count as a block: choosing "anyone" lifts it — unless the person may not share outside at all.
+  const notInGroups = !!p && !p.canShareOutside
+  const blocked = notInGroups || (!!p && !p.anyoneLinksAllowed && !(p.itemExternal !== null && p.externalSource === 'Mục này'))
 
   const set = useApiMutation(
     async ({ on: wanted, levelId }: { on: boolean; levelId?: string | null }) => {
@@ -61,7 +62,7 @@ export function usePublicLink(resourceType: ResourceType | null, resourceId: str
     levelId: (current?.scope === 'anyone' ? current.levelId : null) ?? viewerId,
     levelOptions: linkLevels.map((l) => ({ value: l.id, label: l.name, title: l.description })),
     blocked,
-    blockedText: blocked && p ? t('sharing.publicBlocked', { source: p.externalSource }) : null,
+    blockedText: notInGroups ? t('sharing.publicBlockedGroups') : blocked && p ? t('sharing.publicBlocked', { source: p.externalSource }) : null,
     canChange: !!p?.canChangeItem,
     set,
   }

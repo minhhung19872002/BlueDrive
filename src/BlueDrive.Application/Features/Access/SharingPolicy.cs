@@ -78,9 +78,41 @@ public sealed class SharingPolicy(IAppDbContext db, ISettingsService settings, I
             ws?.AccessRequestDeciders ?? AccessRequestDeciders.ItemManagers, inSpace, own);
     }
 
-    /// <summary>An "anyone" link: allowed by every tier; its end date within the longest life allowed (none given = the longest).</summary>
-    public async Task<DateTime?> EnsureAnyoneLinkAsync(Guid itemId, DateTime? expiresAt, CancellationToken ct)
+    /// <summary>
+    /// SharePoint's "allow only users in specific security groups to share externally": when groups are listed
+    /// (<see cref="SettingKeys.ShareExternalGroups"/>), only their members (nested groups included) share with guests or by "anyone" links.
+    /// </summary>
+    public async Task<bool> MayShareOutsideAsync(Guid uid, CancellationToken ct)
     {
+        var names = (await settings.GetAsync(SettingKeys.ShareExternalGroups, Array.Empty<string>(), ct)).Select(g => g.Trim()).Where(g => g.Length > 0).ToList();
+        if (names.Count == 0) return true;
+        var groupIds = db.UserGroups.Where(g => names.Contains(g.Name)).Select(g => g.Id);
+        // principal_memberships holds the flattened groups (nested ones included).
+        return await db.PrincipalMemberships.AnyAsync(m => m.UserId == uid && groupIds.Contains(m.PrincipalId), ct);
+    }
+
+    public async Task EnsureMayShareOutsideAsync(Guid uid, CancellationToken ct)
+    {
+        if (!await MayShareOutsideAsync(uid, ct))
+            throw new ForbiddenException("Quản trị hệ thống chỉ cho thành viên một số nhóm chia sẻ ra ngoài tổ chức (cho khách, liên kết cho bất kỳ ai).");
+    }
+
+    /// <summary>
+    /// The end of a guest's access given or renewed now: at most <see cref="SettingKeys.GuestAccessExpireDays"/> days ahead (none asked = that
+    /// longest); the setting at 0 leaves the date as asked.
+    /// </summary>
+    public async Task<DateTime?> GuestExpiryAsync(DateTime? wanted, CancellationToken ct)
+    {
+        var days = await settings.GetAsync(SettingKeys.GuestAccessExpireDays, 0, ct);
+        if (days <= 0) return wanted;
+        var max = clock.GetUtcNow().UtcDateTime.AddDays(days);
+        return wanted is { } w && w < max ? w : max;
+    }
+
+    /// <summary>An "anyone" link: allowed by every tier and to the person; its end date within the longest life allowed (none given = the longest).</summary>
+    public async Task<DateTime?> EnsureAnyoneLinkAsync(Guid uid, Guid itemId, DateTime? expiresAt, CancellationToken ct)
+    {
+        await EnsureMayShareOutsideAsync(uid, ct);
         var p = await EffectiveAsync(itemId, ct);
         if (p.External < ExternalSharing.Anyone)
             throw new ForbiddenException($"Chính sách chia sẻ ({p.ExternalSource}: {Label(p.External)}) không cho phép liên kết cho bất kỳ ai.");

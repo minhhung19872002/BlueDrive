@@ -39,11 +39,15 @@ public static class SettingKeys
     public const string ShareShowFileViewers = "share.show_file_viewers";
     public const string ShareExternal = "share.external";
     public const string ShareAnyoneLinkMaxDays = "share.anyone_link_max_days";
+    /// <summary>Names of the user groups whose members may share outside the organisation (guests, "anyone" links); empty = everyone.</summary>
+    public const string ShareExternalGroups = "share.external_groups";
     public const string GuestEnabled = "guest.enabled";
     public const string GuestAllowedDomains = "guest.allowed_domains";
     public const string GuestBlockedDomains = "guest.blocked_domains";
     /// <summary>Guests given a level that shares (Chỉnh sửa and above) share on items they did not create (SharePoint "Allow guests to share items they don't own").</summary>
     public const string GuestCanShare = "guest.can_share";
+    /// <summary>SharePoint's guest access expiration: a guest's access ends at most this many days after it is given or renewed (0 = off).</summary>
+    public const string GuestAccessExpireDays = "guest.access_expire_days";
     // BlueSite (PROMPT_BlueSite_ClaudeCode.md): licence, site creation policy, content rules. Read through one place each.
     /// <summary>Spec 0.3: BlueSite is licensed for the organisation (until BlueID's "lic" claim replaces it).</summary>
     public const string SitesEnabled = "bluesite.enabled";
@@ -105,10 +109,12 @@ public static class SettingKeys
         new(UploadAllowedExtensions, DefaultAllowedExtensions, "Lưu trữ", "Định dạng tệp cho phép", "tags"),
         new(ShareExternal, "anyone", "Chia sẻ", "Chia sẻ ra ngoài (tầng hệ thống; Space, thư mục, tệp chỉ đặt chặt hơn)", "external"),
         new(ShareAnyoneLinkMaxDays, 30, "Chia sẻ", "Thời hạn tối đa của liên kết cho bất kỳ ai (ngày, 0 = không giới hạn)", "number"),
+        new(ShareExternalGroups, Array.Empty<string>(), "Chia sẻ", "Chỉ thành viên các nhóm được chia sẻ ra ngoài — cho khách, liên kết cho bất kỳ ai (tên nhóm; để trống = mọi người)", "tags"),
         new(GuestEnabled, true, "Khách bên ngoài", "Cho phép chia sẻ cho khách bên ngoài (khách mời BlueID)", "boolean"),
         new(GuestAllowedDomains, Array.Empty<string>(), "Khách bên ngoài", "Chỉ chia sẻ cho khách có email thuộc các tên miền (để trống = mọi tên miền)", "tags"),
         new(GuestBlockedDomains, Array.Empty<string>(), "Khách bên ngoài", "Không chia sẻ cho khách có email thuộc các tên miền", "tags"),
         new(GuestCanShare, true, "Khách bên ngoài", "Khách được chia sẻ tiếp tệp, thư mục không do họ tạo (khi được cấp quyền Chỉnh sửa trở lên)", "boolean"),
+        new(GuestAccessExpireDays, 0, "Khách bên ngoài", "Quyền của khách tự hết hạn sau số ngày kể từ lúc cấp hoặc gia hạn (0 = không bắt buộc)", "number"),
         new(ShareShowFileViewers, true, "Chia sẻ", "Người sửa được tệp xem tên người đã mở tệp (tệp trong site còn theo cài đặt ghi tên người xem của BlueSite)", "boolean"),
         new(ShareLinkAllowEdit, true, "Chia sẻ", "Cho phép liên kết chia sẻ cho người không đăng nhập chỉnh sửa tài liệu (Word, Excel, PowerPoint)", "boolean"),
         new(DownloadUnusualPerHour, 200, "Giám sát", "Ngưỡng tải xuống bất thường (tệp/giờ)", "number"),

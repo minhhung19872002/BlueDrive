@@ -523,6 +523,95 @@ public class SharingModelTests(ApiFactory factory)
         var db = scope.ServiceProvider.GetRequiredService<BlueDrive.Infrastructure.Persistence.AppDbContext>();
         (await db.Users.CountAsync(u => u.Username.Contains(stranger))).Should().Be(0, "no local guest is created any more");
     }
+    /// <summary>
+    /// SharePoint's "allow only users in specific security groups to share externally" (<c>share.external_groups</c>): outside the listed
+    /// groups nobody shares with guests, makes "anyone" links or gives a guest more time; sharing inside the organisation is untouched.
+    /// </summary>
+    [Fact]
+    public async Task Only_members_of_the_listed_groups_share_outside_the_organisation()
+    {
+        var admin = await factory.AdminClientAsync();
+        var (owner, ownerId, _) = await factory.CreateUserClientAsync("bien_tap");
+        var (_, colleague, _) = await factory.CreateUserClientAsync("bien_tap");
+        var guestPerson = FakeBlueId.Person.Member(["drive.standard"]) with { Guest = true };
+        (await factory.BearerClient(guestPerson).GetAsync("/api/v1/auth/me")).StatusCode.Should().Be(HttpStatusCode.OK);
+        var ws = await StorageTests.PersonalWorkspaceAsync(owner);
+        var file = (await StorageTests.UploadAsync(owner, ws, null, "ra-ngoai.png", StorageTests.Png)).GetProperty("fileId").GetGuid();
+        var levels = (await (await owner.GetAsync("/api/v1/permission-levels")).ReadJsonAsync()).EnumerateArray().ToDictionary(l => l.GetProperty("code").GetString()!, l => l.GetProperty("id").GetGuid());
+        object ToGuest() => new { targets = Array.Empty<object>(), emails = new[] { guestPerson.Upn }, levelId = levels["viewer"], notify = false };
+        object Anyone() => new { resourceType = "file", resourceId = file, scope = "anyone", levelId = levels["viewer"], allowDownload = true };
+        async Task<JsonElement> Policy() => await (await owner.GetAsync($"/api/v1/items/{file}/sharing-policy")).ReadJsonAsync();
+
+        var groupName = $"Chia se ra ngoai {Guid.NewGuid():N}";
+        (await admin.PutAsJsonAsync("/api/v1/settings", new Dictionary<string, object> { ["share.external_groups"] = new[] { groupName } })).EnsureSuccessStatusCode();
+        try
+        {
+            (await Policy()).GetProperty("canShareOutside").GetBoolean().Should().BeFalse();
+            (await Policy()).GetProperty("anyoneLinksAllowed").GetBoolean().Should().BeFalse();
+            (await owner.PostAsJsonAsync($"/api/v1/items/{file}/permissions", ToGuest())).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+            (await owner.PostAsJsonAsync("/api/v1/share-links", Anyone())).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+            (await owner.PostAsJsonAsync("/api/v1/share-links",
+                new { resourceType = "file", resourceId = file, scope = "specific", levelId = levels["viewer"], allowDownload = true, people = new[] { guestPerson.Sub } }))
+                .StatusCode.Should().Be(HttpStatusCode.Forbidden);
+            // Inside the organisation nothing changes.
+            (await owner.PostAsJsonAsync($"/api/v1/items/{file}/permissions", new { targets = new[] { User(colleague) }, levelId = levels["viewer"], notify = false }))
+                .StatusCode.Should().Be(HttpStatusCode.OK);
+
+            // A member of the group (nested through the directory) shares outside again.
+            await factory.CreateGroupAsync(groupName, ownerId);
+            (await Policy()).GetProperty("canShareOutside").GetBoolean().Should().BeTrue();
+            (await owner.PostAsJsonAsync($"/api/v1/items/{file}/permissions", ToGuest())).StatusCode.Should().Be(HttpStatusCode.OK);
+            (await owner.PostAsJsonAsync("/api/v1/share-links", Anyone())).StatusCode.Should().Be(HttpStatusCode.OK);
+        }
+        finally
+        {
+            (await admin.PutAsJsonAsync("/api/v1/settings", new Dictionary<string, object> { ["share.external_groups"] = Array.Empty<string>() })).EnsureSuccessStatusCode();
+        }
+        (await Policy()).GetProperty("canShareOutside").GetBoolean().Should().BeTrue();
+    }
+
+    /// <summary>
+    /// SharePoint's guest access expiration (<c>guest.access_expire_days</c>): a guest's access given, changed or renewed ends at most N days
+    /// from then — no end date asked gets that limit; people of the organisation are untouched.
+    /// </summary>
+    [Fact]
+    public async Task A_guests_access_ends_within_the_organisations_limit()
+    {
+        var admin = await factory.AdminClientAsync();
+        var (owner, _, _) = await factory.CreateUserClientAsync("bien_tap");
+        var (_, colleague, _) = await factory.CreateUserClientAsync("bien_tap");
+        var guestPerson = FakeBlueId.Person.Member(["drive.standard"]) with { Guest = true };
+        (await factory.BearerClient(guestPerson).GetAsync("/api/v1/auth/me")).StatusCode.Should().Be(HttpStatusCode.OK);
+        var ws = await StorageTests.PersonalWorkspaceAsync(owner);
+        var file = (await StorageTests.UploadAsync(owner, ws, null, "khach-het-han.png", StorageTests.Png)).GetProperty("fileId").GetGuid();
+        var levels = (await (await owner.GetAsync("/api/v1/permission-levels")).ReadJsonAsync()).EnumerateArray().ToDictionary(l => l.GetProperty("code").GetString()!, l => l.GetProperty("id").GetGuid());
+        async Task<JsonElement> Entry(Guid who) => (await (await owner.GetAsync($"/api/v1/items/{file}/permissions")).ReadJsonAsync()).GetProperty("entries").EnumerateArray()
+            .Single(e => e.GetProperty("principalId").GetGuid() == who);
+        static DateTime? Ends(JsonElement e) => e.GetProperty("expiresAt").ValueKind == JsonValueKind.Null ? null : e.GetProperty("expiresAt").GetDateTime();
+
+        (await admin.PutAsJsonAsync("/api/v1/settings", new Dictionary<string, object> { ["guest.access_expire_days"] = 10 })).EnsureSuccessStatusCode();
+        try
+        {
+            (await owner.PostAsJsonAsync($"/api/v1/items/{file}/permissions",
+                new { targets = new[] { User(colleague) }, emails = new[] { guestPerson.Upn }, levelId = levels["viewer"], notify = false })).EnsureSuccessStatusCode();
+            Ends(await Entry(guestPerson.Sub)).Should().BeCloseTo(DateTime.UtcNow.AddDays(10), TimeSpan.FromMinutes(5));
+            Ends(await Entry(colleague)).Should().BeNull("people of the organisation keep access without an end");
+
+            // A shorter date stays; a longer one or none at all is brought back to the limit.
+            var entry = (await Entry(guestPerson.Sub)).GetProperty("id").GetGuid();
+            (await owner.PatchAsJsonAsync($"/api/v1/items/{file}/permissions/{entry}", new { expiresAt = DateTime.UtcNow.AddDays(3) })).EnsureSuccessStatusCode();
+            Ends(await Entry(guestPerson.Sub)).Should().BeCloseTo(DateTime.UtcNow.AddDays(3), TimeSpan.FromMinutes(5));
+            (await owner.PatchAsJsonAsync($"/api/v1/items/{file}/permissions/{entry}", new { clearExpiry = true })).EnsureSuccessStatusCode();
+            Ends(await Entry(guestPerson.Sub)).Should().BeCloseTo(DateTime.UtcNow.AddDays(10), TimeSpan.FromMinutes(5));
+            var extended = await (await owner.PostAsJsonAsync($"/api/v1/renewals/permission/{entry}/extend", new { days = 30 })).ReadJsonAsync();
+            extended.GetProperty("expiresAt").GetDateTime().Should().BeCloseTo(DateTime.UtcNow.AddDays(10), TimeSpan.FromMinutes(5));
+        }
+        finally
+        {
+            (await admin.PutAsJsonAsync("/api/v1/settings", new Dictionary<string, object> { ["guest.access_expire_days"] = 0 })).EnsureSuccessStatusCode();
+        }
+    }
+
     [Fact]
     public async Task Access_list_leaves_out_Space_groups_nobody_is_in()
     {

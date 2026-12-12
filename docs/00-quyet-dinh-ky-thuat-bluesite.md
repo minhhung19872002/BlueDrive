@@ -1407,3 +1407,22 @@ Mã ở `src/BlueDrive.Api/BlueAdmin/`, phép thử `BlueAdminContractTests`.
   xoá quyết định quyền đệm L0 ngay trong tiến trình, trước đây chỉ `system_settings` được tính.
 - `ExplainAsync` ghi lý do ("Tổ chức không cho khách chia sẻ tiếp…"). `ReferencePermissionEvaluator.UserContext` có cờ cùng tên (mặc định tắt).
 - Chưa đưa lên BlueAdmin: hợp đồng mục 9 chưa có trường này (đề xuất `guestsCanShare`).
+
+## Chỉ nhóm được chỉ định mới chia sẻ ra ngoài (như SharePoint, 12/12/2026)
+
+- Thiết đặt `share.external_groups` (tên nhóm, để trống = mọi người), kiểm thành viên qua `principal_memberships` (đã phẳng, gồm nhóm lồng)
+  giống `bluesite.licensed_groups`. Áp cho **người chia sẻ**, không phải một tầng của mục: tầng của mục vẫn tính như cũ.
+- "Ra ngoài" = khách (đích `guest` của lệnh cấp quyền, kể cả qua email và qua tin nhắn của sản phẩm khác; liên kết "người cụ thể" có khách),
+  liên kết "Bất kỳ ai" (tạo, đổi, gia hạn), gia hạn quyền của khách. Quyền và liên kết đã có từ trước **không** bị thu lại khi thiết đặt đổi —
+  quản trị dùng báo cáo chia sẻ ra ngoài để rà.
+- Quản trị viên cũng chịu luật (không có ngoại lệ ngầm; muốn chia sẻ ra ngoài thì vào nhóm). Trên web, lựa chọn "Bất kỳ ai có liên kết" bị khoá kèm lý do.
+- Phép thử: `SharingModelTests.Only_members_of_the_listed_groups_share_outside_the_organisation`.
+
+## Quyền của khách tự hết hạn (như "Guest access expiration" của SharePoint, 13/12/2026)
+
+- Thiết đặt `guest.access_expire_days` (mặc định 0 = tắt). Hạn tính **từ lúc cấp, đổi hạn hoặc gia hạn** (`SharingPolicy.GuestExpiryAsync`):
+  ngày ngắn hơn giữ nguyên, dài hơn hoặc không có hạn bị đưa về hôm nay + N — không từ chối, để chia sẻ cho nhiều người một lần không hỏng
+  vì một khách. Chủ mục gia hạn được, mỗi lần tối đa N ngày nữa.
+- Chỉ áp cho mục cấp đích `guest`; quyền khách đã có trước khi bật thiết đặt giữ hạn cũ tới lần đổi/gia hạn sau. Hết hạn đi qua đường hết hạn
+  sẵn có (`ExpiryReminders`: nhắc trước 3 ngày, báo khi hết).
+- Liên kết "người cụ thể" có khách không đổi (liên kết có hạn riêng); BlueID vẫn quyết định tài khoản khách còn hay không.

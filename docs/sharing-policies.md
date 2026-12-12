@@ -27,6 +27,13 @@ Từ chặt đến rộng:
 Mức hiệu lực của một mục = nhỏ nhất của: hệ thống, Space / Drive, mọi thư mục phía trên, chính mục đó, nhãn hiệu lực (nhãn của tệp, nếu không có thì
 của thư mục gần nhất, rồi nhãn mặc định của Space). API `GET /items/{id}/sharing-policy` trả mức hiệu lực và nguồn của nó.
 
+Ngoài các tầng trên là **người chia sẻ**: khi quản trị liệt kê nhóm ở `share.external_groups`, chỉ thành viên các nhóm đó (gồm nhóm lồng)
+được chia sẻ ra ngoài — chia sẻ cho khách (theo email, bộ chọn, liên kết "người cụ thể" có khách), tạo/sửa/gia hạn liên kết "Bất kỳ ai",
+gia hạn quyền của khách. `sharing-policy` trả `canShareOutside`; `anyoneLinksAllowed` đã tính cả điều này.
+
+Quyền của khách có hạn chung `guest.access_expire_days` (0 = tắt): mỗi lần cấp, đổi hạn hay gia hạn, hạn không vượt quá hôm nay + N ngày;
+không ghi hạn thì nhận đúng N ngày. Người trong tổ chức không chịu hạn này.
+
 ## 3. Liên kết
 
 | Loại | Ai mở được | Ghi chú |

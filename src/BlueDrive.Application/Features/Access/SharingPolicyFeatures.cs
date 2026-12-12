@@ -11,7 +11,7 @@ namespace BlueDrive.Application.Features.Access;
 
 /// <summary>What the sharing screens need: how far sharing may go here and why.</summary>
 public sealed record ItemSharingPolicyDto(ExternalSharing External, string ExternalLabel, string ExternalSource, int AnyoneLinkMaxDays, bool AnyoneLinksAllowed,
-    bool MembersShareOutside, bool AllowItemSharing, bool InSpace, ExternalSharing? ItemExternal, bool CanChangeItem);
+    bool MembersShareOutside, bool AllowItemSharing, bool InSpace, ExternalSharing? ItemExternal, bool CanChangeItem, bool CanShareOutside);
 
 public sealed record GetItemSharingPolicyQuery(Guid ItemId) : IRequest<ItemSharingPolicyDto>;
 
@@ -32,12 +32,14 @@ public sealed class SharingPolicyHandlers(IAppDbContext db, ICurrentUser me, IIt
 {
     public async Task<ItemSharingPolicyDto> Handle(GetItemSharingPolicyQuery q, CancellationToken ct)
     {
-        var rights = await engine.DemandAsync(me.RequireUserId(), q.ItemId, AccessRight.ViewItems, ct);
+        var uid = me.RequireUserId();
+        var rights = await engine.DemandAsync(uid, q.ItemId, AccessRight.ViewItems, ct);
         var p = await policy.EffectiveAsync(q.ItemId, ct);
         var node = await db.Securables.AsNoTracking().FirstAsync(s => s.Id == q.ItemId, ct);
-        return new ItemSharingPolicyDto(p.External, SharingPolicy.Label(p.External), p.ExternalSource, p.AnyoneLinkMaxDays, p.External == ExternalSharing.Anyone,
+        var outside = await policy.MayShareOutsideAsync(uid, ct);
+        return new ItemSharingPolicyDto(p.External, SharingPolicy.Label(p.External), p.ExternalSource, p.AnyoneLinkMaxDays, outside && p.External == ExternalSharing.Anyone,
             p.MembersShareOutside, p.AllowItemSharing, p.InSpace, p.ItemExternal,
-            rights.Has(AccessRight.ManagePermissions) && node.Kind is SecurableKind.Folder or SecurableKind.File);
+            rights.Has(AccessRight.ManagePermissions) && node.Kind is SecurableKind.Folder or SecurableKind.File, outside);
     }
 
     public async Task<Unit> Handle(SetItemExternalSharingCommand cmd, CancellationToken ct)
