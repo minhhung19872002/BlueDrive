@@ -162,7 +162,8 @@ public interface IFileStorageTemp
 public sealed record OfficeCallbackCommand(Guid FileId, string Body, string? AuthorizationHeader) : IRequest<int>;
 
 public sealed class OfficeCallbackHandler(IAppDbContext db, IOfficeEditorProvider office, IFileContentService content, QuotaService quota, IBackgroundJobs jobs,
-    IFileStorageTemp temp, IAuditLogger audit, TimeProvider clock, ILogger<OfficeCallbackHandler> logger, OfficeEditingTracker editing, Libraries.Libraries libraries)
+    IFileStorageTemp temp, IAuditLogger audit, TimeProvider clock, ILogger<OfficeCallbackHandler> logger, OfficeEditingTracker editing, Libraries.Libraries libraries,
+    ISettingsService settings)
     : IRequestHandler<OfficeCallbackCommand, int>
 {
     public async Task<int> Handle(OfficeCallbackCommand cmd, CancellationToken ct)
@@ -182,8 +183,24 @@ public sealed class OfficeCallbackHandler(IAppDbContext db, IOfficeEditorProvide
         var path = temp.NewTempPath();
         try
         {
+            // Review B9: the edited document is held to the upload limit like any other version (an oversized answer stops the copy).
+            var maxMb = await settings.GetAsync(SettingKeys.UploadMaxSizeMb, 5120L, ct);
+            var maxBytes = maxMb > 0 ? maxMb * 1024 * 1024 : long.MaxValue;
             await using (var src = await office.DownloadAsync(cb.DownloadUrl, ct))
-            await using (var fs = File.Create(path)) await src.CopyToAsync(fs, ct);
+            await using (var fs = File.Create(path))
+            {
+                var buffer = new byte[81920];
+                long total = 0;
+                for (int n; (n = await src.ReadAsync(buffer, ct)) > 0;)
+                {
+                    if ((total += n) > maxBytes)
+                    {
+                        logger.LogError("Bản ONLYOFFICE của tệp {FileId} vượt giới hạn tải lên ({Max} MB), không lưu", cmd.FileId, maxMb);
+                        return 1;
+                    }
+                    await fs.WriteAsync(buffer.AsMemory(0, n), ct);
+                }
+            }
             StoredContent stored;
             await using (var fs = File.OpenRead(path)) stored = await content.SaveAsync(fs, "files", ct);
             if (stored.Sha256 == file.ChecksumSha256)
@@ -205,7 +222,18 @@ public sealed class OfficeCallbackHandler(IAppDbContext db, IOfficeEditorProvide
             file.UpdatedAt = now;
             file.UpdatedBy = userId;
             file.ThumbnailKey = null;
-            await db.SaveChangesAsync(ct);
+            try
+            {
+                await db.SaveChangesAsync(ct);
+            }
+            catch (DbUpdateException ex)
+            {
+                // Review B10/C3: another save took this version number (a forced save beside a desktop upload): the stored copy would be
+                // an orphan — remove it; ONLYOFFICE is told the save failed and calls back again.
+                await content.DeleteAsync(stored.StorageKey, CancellationToken.None);
+                logger.LogWarning(ex, "Không ghi được phiên bản ONLYOFFICE cho tệp {FileId}, sẽ nhận lại ở lần gọi sau", cmd.FileId);
+                return 1;
+            }
             await quota.AddUsageAsync(file.WorkspaceId, stored.SizeBytes, ct);
             await libraries.PruneAsync(file, ct);
             if (userId is { } uid) await RecentTracker.TouchAsync(db, uid, file.Id, "edit", now, ct);

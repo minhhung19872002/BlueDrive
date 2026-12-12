@@ -35,14 +35,14 @@ Khi sửa, tuân theo `CLAUDE.md`: thông báo lỗi tiếng Việt (`AppExcepti
 | B6 | TB | Đã sửa | Sao lưu định kỳ không chặn chạy chồng |
 | B7 | TB | Chưa kiểm lại | Thư mục `.tmp` (bản giải mã cho ffmpeg/ClamAV) không được dọn khi tiến trình chết |
 | B8 | TB | Chưa kiểm lại | Xuất dữ liệu / báo cáo 200.000 dòng nạp toàn bộ vào RAM (Worker giới hạn 2 GB) |
-| B9 | TB | Chưa kiểm lại | Callback ONLYOFFICE tải tệp không giới hạn kích thước; URL không khớp `InternalUrl` vẫn được gọi |
+| B9 | TB | Đã sửa | Callback ONLYOFFICE tải tệp không giới hạn kích thước; URL không khớp `InternalUrl` vẫn được gọi |
 | D5 | TB | Chưa kiểm lại | Lô sync 500 thao tác, nạp lại principal sau mỗi thao tác |
 | D6 | TB | Chưa kiểm lại | Các truy vấn tổng hợp trong bộ nhớ / subquery tương quan (được chia sẻ, dashboard, thống kê, thùng rác, xác minh chuỗi nhật ký) |
-| C5 | Thấp | Chưa kiểm lại | Phê duyệt hai lần đồng thời → nhật ký/thông báo đôi |
+| C5 | Thấp | Đã sửa | Phê duyệt hai lần đồng thời → nhật ký/thông báo đôi |
 | C6 | Thấp | Nghi vấn | Hai thao tác di chuyển chéo thư mục đồng thời → vòng lặp đường dẫn |
 | C7 | Thấp | Chưa kiểm lại | Bộ đếm đăng nhập sai bị mất cập nhật |
 | A2 | Thấp | Đã kiểm lại | Endpoint delta của sync xóa tệp tạm khi hoàn tất lỗi |
-| B10 | Thấp | Chưa kiểm lại | Callback ONLYOFFICE lưu blob rồi `SaveChanges` lỗi → blob mồ côi |
+| B10 | Thấp | Đã sửa | Callback ONLYOFFICE lưu blob rồi `SaveChanges` lỗi → blob mồ côi |
 | B11 | Thấp | Chưa kiểm lại | Tải zip thư mục: nạp toàn bộ danh sách tệp, không giới hạn số tệp/tổng dung lượng |
 
 Thứ tự sửa đề xuất: A1 → B2 → C1 (+C3) → B1 → C2 → B4 → B3/B5/B6 → D1 → D2/D3 → phần còn lại.
@@ -112,11 +112,13 @@ Thứ tự sửa đề xuất: A1 → B2 → C1 (+C3) → B1 → C2 → B4 → B
 - `src/BlueDrive.Infrastructure/Operations/DataExporter.cs:41-52` (`ToListAsync` phiên bản, bình luận, ACL…); `src/BlueDrive.Application/Features/Monitoring/ReportFeatures.cs:173` (`Take(200_000)` rồi ClosedXML dựng workbook trong RAM).
 - Sửa: duyệt theo lô / `AsAsyncEnumerable`; với Excel lớn dùng ghi luồng (OpenXML SAX) hoặc hạ trần và báo người dùng.
 
-### B9. Callback ONLYOFFICE tải tệp không giới hạn — TB · Chưa kiểm lại
+### B9. Callback ONLYOFFICE tải tệp không giới hạn — TB · **Đã sửa 13/12/2026**
 - `src/BlueDrive.Application/Features/Office/OfficeFeatures.cs:112-115`; `Internalize()` trong `src/BlueDrive.Infrastructure/Office/OnlyOfficeProvider.cs`. Callback đã xác thực JWT nên rủi ro thấp hơn, nhưng nên: giới hạn kích thước theo `Content-Length` và khi sao chép; từ chối URL không thuộc gốc ONLYOFFICE đã cấu hình.
+- **Đã sửa:** `OnlyOfficeProvider.Internalize` luôn gọi về `InternalUrl` (chỉ giữ đường dẫn của URL nhận được); bản tải về bị cắt khi vượt `upload.max_size_mb` (0 = không giới hạn, như tải lên) → không lưu, trả `error: 1`. Phép thử trong `CollaborationTests` (liên kết sửa của khách).
 
-### B10. Blob mồ côi khi lưu phiên bản ONLYOFFICE lỗi DB — Thấp · Chưa kiểm lại
+### B10. Blob mồ côi khi lưu phiên bản ONLYOFFICE lỗi DB — Thấp · **Đã sửa 13/12/2026**
 - `OfficeFeatures.cs:114-148`: `content.SaveAsync` trước `SaveChangesAsync`; lỗi DB không dọn blob. Sửa: bắt lỗi sau khi lưu blob và `content.DeleteAsync`. (Cùng mẫu có thể có ở `CompleteUploadHandler` — kiểm tra luôn.)
+- **Đã sửa:** `SaveChanges` lỗi (`DbUpdateException`, vd. trùng số phiên bản — C3) → xoá blob vừa lưu, trả `error: 1` để ONLYOFFICE gọi lại.
 
 ### B11. Tải zip thư mục không giới hạn — Thấp · Chưa kiểm lại
 - `src/BlueDrive.Application/Features/Storage/DownloadFeatures.cs:114-122` nạp toàn bộ tệp của cây thư mục; không giới hạn số tệp/tổng dung lượng. Truyền zip đã stream đúng (không đệm). Sửa: đặt trần số tệp và tổng dung lượng, báo lỗi tiếng Việt khi vượt.
@@ -145,8 +147,9 @@ Thứ tự sửa đề xuất: A1 → B2 → C1 (+C3) → B1 → C2 → B4 → B
 - Kịch bản: nhóm còn 3 GB, 3 người cùng tải 2 GB ⇒ cả ba qua kiểm tra lúc tạo phiên; ở bước hoàn tất ai kiểm tra trước cộng trước — có thể vượt quota nếu các bước hoàn tất trùng nhau; người cuối bị từ chối **sau khi** đã tải xong (kết hợp A1 ⇒ mất phần đã tải).
 - Sửa: kiểm tra + cộng trong một câu lệnh có điều kiện (`UPDATE workspaces SET used_bytes = used_bytes + @d WHERE id=@id AND (quota_bytes=0 OR used_bytes+@d<=quota_bytes)`), hoàn trả nếu bước sau lỗi; hoặc giữ chỗ (reserved_bytes) từ lúc tạo phiên tus và giải phóng khi hoàn tất/hết hạn.
 
-### C5. Phê duyệt hai lần đồng thời — Thấp · Chưa kiểm lại
+### C5. Phê duyệt hai lần đồng thời — Thấp · **Đã sửa 13/12/2026**
 - `src/BlueDrive.Application/Features/Sharing/ShareLinkFeatures.cs:294-296` (và `SubmitForApproval` ~:320): đọc trạng thái `Pending` rồi ghi. Hai người duyệt cùng lúc ⇒ nhật ký và thông báo đôi. Sửa: `ExecuteUpdateAsync(... WHERE approval_status = 'pending')`, kiểm tra số dòng = 1, ngược lại 409.
+- **Đã sửa:** duyệt / từ chối và gửi duyệt là một `ExecuteUpdate` có điều kiện trạng thái; bên thua nhận 409. Phép thử `SharingTests` (hai người duyệt cùng lúc).
 
 ### C6. Di chuyển chéo thư mục đồng thời → vòng lặp — Thấp · Nghi vấn
 - `src/BlueDrive.Application/Features/Storage/ItemOperations.cs:234-248`: kiểm tra `target.Path.StartsWith(folder.Path)` không khóa. A chuyển `/a` vào `/b`, B chuyển `/b` vào `/a` cùng lúc ⇒ có thể tạo vòng trong `path`. Sửa: advisory lock theo workspace khi di chuyển thư mục (như `FolderChain`) và kiểm tra lại sau khi khóa.

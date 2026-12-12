@@ -292,7 +292,9 @@ public class SharingTests(ApiFactory factory)
         var pending = await (await approver.GetAsync("/api/v1/approvals")).ReadJsonAsync();
         pending.GetProperty("items").EnumerateArray().Should().Contain(p => p.GetProperty("item").GetProperty("id").GetGuid() == fileId);
         (await approver.PostAsJsonAsync($"/api/v1/approvals/{fileId}/reject", new { reason = "" })).StatusCode.Should().Be(HttpStatusCode.BadRequest);
-        (await approver.PostAsync($"/api/v1/approvals/{fileId}/approve", null)).StatusCode.Should().Be(HttpStatusCode.NoContent);
+        // Review C5: two approvers at the same moment — one decision, the other told it is no longer pending.
+        var both = await Task.WhenAll(approver.PostAsync($"/api/v1/approvals/{fileId}/approve", null), approver.PostAsync($"/api/v1/approvals/{fileId}/approve", null));
+        both.Select(r => r.StatusCode).Should().BeEquivalentTo([HttpStatusCode.NoContent, HttpStatusCode.Conflict]);
         (await viewer.GetAsync($"/api/v1/files/{fileId}")).StatusCode.Should().Be(HttpStatusCode.OK);
         var notes = await (await uploader.GetAsync("/api/v1/notifications")).ReadJsonAsync();
         notes.GetProperty("items").EnumerateArray().Should().Contain(n => n.GetProperty("type").GetString() == "approval");

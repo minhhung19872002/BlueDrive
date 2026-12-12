@@ -138,6 +138,24 @@ public class CollaborationTests(ApiFactory factory)
         versions.GetArrayLength().Should().Be(2);
         versions[0].GetProperty("createdBy").GetGuid().Should().Be(ownerId);
 
+        // Review B9: an edited document above the upload limit is not stored (ONLYOFFICE is told the save failed).
+        var big = StorageTests.Png.Concat(new byte[2 * 1024 * 1024]).ToArray();
+        var bigFile = (await StorageTests.UploadAsync(owner, ws, null, "ban-qua-lon.png", big)).GetProperty("fileId").GetGuid();
+        var bigUrl = (await (await owner.GetAsync($"/api/v1/files/{bigFile}/download-url")).ReadJsonAsync()).GetProperty("url").GetString()!;
+        var settingsAdmin = await factory.AdminClientAsync();
+        (await settingsAdmin.PutAsJsonAsync("/api/v1/settings", new Dictionary<string, object> { ["upload.max_size_mb"] = 1 })).EnsureSuccessStatusCode();
+        try
+        {
+            (await (await anon.PostAsJsonAsync($"/api/office/callback/{fileId}",
+                new { token = SignForDocumentServer(new { key = ownerKey, status = 6, url = $"http://public.test/office{bigUrl}", users = new[] { guestId } }) }))
+                .ReadJsonAsync()).GetProperty("error").GetInt32().Should().Be(1);
+            (await (await owner.GetAsync($"/api/v1/files/{fileId}/versions")).ReadJsonAsync()).GetArrayLength().Should().Be(2);
+        }
+        finally
+        {
+            (await settingsAdmin.PutAsJsonAsync("/api/v1/settings", new Dictionary<string, object> { ["upload.max_size_mb"] = 5120 })).EnsureSuccessStatusCode();
+        }
+
         // Someone signed in edits under their own account straight away.
         var (member, memberId, _) = await factory.CreateUserClientAsync("chi_xem");
         var memberAccess = Uri.EscapeDataString((await (await member.PostAsJsonAsync($"/api/v1/public/s/{token}/open", new { })).ReadJsonAsync()).GetProperty("accessToken").GetString()!);

@@ -490,13 +490,16 @@ public sealed class ReviewFileHandler(IAppDbContext db, ICurrentUser me, IResour
         var uid = me.RequireUserId();
         var a = await auth.EnsureAsync(uid, ResourceType.File, cmd.FileId, AccessLevel.View, ct);
         if (!a.CanApprove && !await perms.HasAsync(uid, Perm.DocApprove, ct)) throw new ForbiddenException("Bạn không có quyền phê duyệt tư liệu.");
-        var f = await db.Files.FirstAsync(x => x.Id == cmd.FileId, ct);
-        if (f.ApprovalStatus != ApprovalStatus.Pending) throw new ConflictException("Tư liệu không ở trạng thái chờ phê duyệt.");
-        f.ApprovalStatus = cmd.Approve ? ApprovalStatus.Approved : ApprovalStatus.Rejected;
-        f.ApprovedBy = uid;
-        f.ApprovedAt = clock.GetUtcNow().UtcDateTime;
-        f.RejectionReason = cmd.Approve ? null : cmd.Reason?.Trim();
-        await db.SaveChangesAsync(ct);
+        var f = await db.Files.AsNoTracking().FirstAsync(x => x.Id == cmd.FileId, ct);
+        // Review C5: decided in one conditional update, so two approvers at once give one decision (one audit line, one notice).
+        var status = cmd.Approve ? ApprovalStatus.Approved : ApprovalStatus.Rejected;
+        var reason = cmd.Approve ? null : cmd.Reason?.Trim();
+        var now = clock.GetUtcNow().UtcDateTime;
+        if (await db.Files.Where(x => x.Id == f.Id && x.ApprovalStatus == ApprovalStatus.Pending)
+                .ExecuteUpdateAsync(u => u.SetProperty(x => x.ApprovalStatus, status).SetProperty(x => x.ApprovedBy, uid)
+                    .SetProperty(x => x.ApprovedAt, now).SetProperty(x => x.RejectionReason, reason), ct) != 1)
+            throw new ConflictException("Tư liệu không ở trạng thái chờ phê duyệt.");
+        f.RejectionReason = reason;
         if (f.CreatedBy is { } uploader && uploader != uid)
             await notify.NotifyUserAsync(uploader, "approval", cmd.Approve ? $"Tư liệu \"{f.Name}\" đã được phê duyệt" : $"Tư liệu \"{f.Name}\" bị từ chối",
                 cmd.Approve ? null : $"Lý do: {f.RejectionReason}", $"/files/{f.Id}", ct);
@@ -516,10 +519,9 @@ public sealed class SubmitForApprovalHandler(IAppDbContext db, ICurrentUser me, 
         var uid = me.RequireUserId();
         var f = await db.Files.FirstOrDefaultAsync(x => x.Id == cmd.FileId && !x.IsDeleted, ct) ?? throw new NotFoundException("Không tìm thấy tài liệu.");
         if (f.CreatedBy != uid) await auth.EnsureAsync(uid, ResourceType.File, f.Id, AccessLevel.Edit, ct);
-        if (f.ApprovalStatus is ApprovalStatus.Pending or ApprovalStatus.Approved) throw new ConflictException("Tư liệu đang chờ duyệt hoặc đã được duyệt.");
-        f.ApprovalStatus = ApprovalStatus.Pending;
-        f.RejectionReason = null;
-        await db.SaveChangesAsync(ct);
+        if (await db.Files.Where(x => x.Id == f.Id && x.ApprovalStatus != ApprovalStatus.Pending && x.ApprovalStatus != ApprovalStatus.Approved)
+                .ExecuteUpdateAsync(u => u.SetProperty(x => x.ApprovalStatus, ApprovalStatus.Pending).SetProperty(x => x.RejectionReason, (string?)null), ct) != 1)
+            throw new ConflictException("Tư liệu đang chờ duyệt hoặc đã được duyệt.");
         await notify.NotifyPermissionAsync(Perm.DocApprove, "approval", $"Tư liệu \"{f.Name}\" chờ phê duyệt", null, "/approvals", ct);
         await audit.LogAsync(new AuditEntry(AuditAction.Edit, ResourceType.File, f.Id, f.Name, f.WorkspaceId, new { approval = "submitted" }), ct);
         return Unit.Value;
