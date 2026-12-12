@@ -319,6 +319,28 @@ public class StorageTests(ApiFactory factory)
         numbers.Should().Equal(Enumerable.Range(1, 7));
     }
 
+    /// <summary>Review C6: two folders moved into each other at the same moment — one move happens, the other is refused, no loop.</summary>
+    [Fact]
+    public async Task Folders_moved_into_each_other_at_once_make_no_loop()
+    {
+        var (c, _, _) = await factory.CreateUserClientAsync("bien_tap");
+        var ws = await PersonalWorkspaceAsync(c);
+        for (var round = 0; round < 3; round++)
+        {
+            async Task<Guid> Folder(string name) => (await (await c.PostAsJsonAsync("/api/v1/folders", new { workspaceId = ws, name })).ReadJsonAsync()).GetProperty("id").GetGuid();
+            var a = await Folder($"A{round}");
+            var b = await Folder($"B{round}");
+            Task<HttpResponseMessage> Move(Guid what, Guid into) =>
+                c.PostAsJsonAsync("/api/v1/items/move", new { items = new[] { new { type = "folder", id = what } }, targetWorkspaceId = ws, targetFolderId = into });
+            var results = await Task.WhenAll(Move(a, b), Move(b, a));
+            results.Count(r => r.IsSuccessStatusCode).Should().Be(1);
+            using var scope = factory.Services.CreateScope();
+            var rows = await scope.ServiceProvider.GetRequiredService<AppDbContext>().Folders.AsNoTracking().Where(f => f.Id == a || f.Id == b)
+                .Select(f => new { f.Id, f.ParentId }).ToListAsync();
+            rows.Count(r => r.ParentId == null).Should().Be(1, "one of the two stays at the top, the other inside it");
+        }
+    }
+
     /// <summary>Review C2: devices pushing a new version from the same revision at once — one wins, the others get 412 (conflict copy).</summary>
     [Fact]
     public async Task Versions_pushed_from_the_same_revision_at_once_let_one_win()

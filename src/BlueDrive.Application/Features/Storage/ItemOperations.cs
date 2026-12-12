@@ -232,8 +232,15 @@ public sealed class MoveItemsHandler(IAppDbContext db, ICurrentUser me, IResourc
             else
             {
                 if (!trusted) await auth.EnsureAsync(uid, ResourceType.Folder, item.Id, AccessLevel.Edit, ct);
+                // Review C6: folder moves of the tenant take turns, and the paths are read after the lock — A moving /a into /b while B
+                // moves /b into /a would otherwise both pass the check below and make a loop.
+                await using var tx = db.Database.CurrentTransaction is null ? await db.Database.BeginTransactionAsync(ct) : null;
+                await db.Database.ExecuteSqlInterpolatedAsync($"SELECT pg_advisory_xact_lock(hashtext({"folder-move:" + db.TenantId}))", ct);
                 var folder = await db.Folders.FirstAsync(x => x.Id == item.Id, ct);
-                if (target is not null && target.Path.StartsWith(folder.Path)) throw new AppException($"Không thể di chuyển thư mục \"{folder.Name}\" vào chính nó hoặc thư mục con của nó.");
+                var targetPath = target is null ? null : await db.Folders.Where(f => f.Id == target.Id && !f.IsDeleted).Select(f => f.Path).FirstOrDefaultAsync(ct)
+                    ?? throw new NotFoundException("Không tìm thấy thư mục đích.");
+                if (targetPath is not null && targetPath != target!.Path) target = await db.Folders.AsNoTracking().FirstAsync(f => f.Id == target.Id, ct);
+                if (targetPath is not null && targetPath.StartsWith(folder.Path)) throw new AppException($"Không thể di chuyển thư mục \"{folder.Name}\" vào chính nó hoặc thư mục con của nó.");
                 if (folder.WorkspaceId == cmd.TargetWorkspaceId && folder.ParentId == cmd.TargetFolderId) continue;
                 if (!trusted) await MoveRules.EnsureMayLeaveAsync(db, engine, perms, uid, folder.WorkspaceId, cmd.TargetWorkspaceId, ct);
                 var fromWs = folder.WorkspaceId;
@@ -257,6 +264,7 @@ public sealed class MoveItemsHandler(IAppDbContext db, ICurrentUser me, IResourc
                 await acl.RebaseAfterMoveAsync(folder.Id, newParent, uid, ct);
                 await audit.LogAsync(new AuditEntry(AuditAction.Move, ResourceType.Folder, folder.Id, folder.Name, cmd.TargetWorkspaceId,
                     new { fromWorkspace = fromWs, toWorkspace = cmd.TargetWorkspaceId, toFolder = cmd.TargetFolderId }), ct);
+                if (tx is not null) await tx.CommitAsync(ct);
             }
             moved++;
         }

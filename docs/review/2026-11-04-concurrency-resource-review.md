@@ -30,7 +30,7 @@ Khi sửa, tuân theo `CLAUDE.md`: thông báo lỗi tiếng Việt (`AppExcepti
 | D3 | Cao | Chưa kiểm lại | Dọn thùng rác xóa từng mục tuần tự trong request |
 | C3 | TB | Đã sửa | `VersionNo = max+1` đua nhau → request thua nhận lỗi 500 (không map `DbUpdateException`) |
 | C4 | TB | Đã sửa | Quota kiểm tra trước, cộng sau, không giữ chỗ |
-| D4 | TB | Đã kiểm lại | Cây thư mục tải toàn bộ thư mục, không lọc `BreakInheritance` (nghi lộ tên thư mục bị hạn chế) |
+| D4 | TB | Đã sửa | Cây thư mục tải toàn bộ thư mục, không lọc `BreakInheritance` (nghi lộ tên thư mục bị hạn chế) |
 | B5 | TB | Đã sửa | `pg_dump`/`pg_restore` không có timeout |
 | B6 | TB | Đã sửa | Sao lưu định kỳ không chặn chạy chồng |
 | B7 | TB | Đã sửa | Thư mục `.tmp` (bản giải mã cho ffmpeg/ClamAV) không được dọn khi tiến trình chết |
@@ -39,7 +39,7 @@ Khi sửa, tuân theo `CLAUDE.md`: thông báo lỗi tiếng Việt (`AppExcepti
 | D5 | TB | Chưa kiểm lại | Lô sync 500 thao tác, nạp lại principal sau mỗi thao tác |
 | D6 | TB | Chưa kiểm lại | Các truy vấn tổng hợp trong bộ nhớ / subquery tương quan (được chia sẻ, dashboard, thống kê, thùng rác, xác minh chuỗi nhật ký) |
 | C5 | Thấp | Đã sửa | Phê duyệt hai lần đồng thời → nhật ký/thông báo đôi |
-| C6 | Thấp | Nghi vấn | Hai thao tác di chuyển chéo thư mục đồng thời → vòng lặp đường dẫn |
+| C6 | Thấp | Đã sửa | Hai thao tác di chuyển chéo thư mục đồng thời → vòng lặp đường dẫn |
 | C7 | Thấp | Chưa kiểm lại | Bộ đếm đăng nhập sai bị mất cập nhật |
 | A2 | Thấp | Đã kiểm lại | Endpoint delta của sync xóa tệp tạm khi hoàn tất lỗi |
 | B10 | Thấp | Đã sửa | Callback ONLYOFFICE lưu blob rồi `SaveChanges` lỗi → blob mồ côi |
@@ -74,6 +74,7 @@ Thứ tự sửa đề xuất: A1 → B2 → C1 (+C3) → B1 → C2 → B4 → B
   1. Hoàn tất bất đồng bộ: request tạo bản ghi tệp ở trạng thái "đang xử lý" và trả `202`, Hangfire job mã hóa + chuyển vào storage, đẩy kết quả qua SignalR; hoặc
   2. Mã hóa ngay khi nhận từng chunk (store tus tùy biến ghi thẳng định dạng `ChunkedAesGcm`; cần biết độ dài trước — tus có `Upload-Length`), để bước hoàn tất chỉ là đổi tên tệp + ghi DB.
   Phương án 2 tốt hơn về đĩa (B2) nhưng phức tạp hơn; cần giữ nguyên định dạng và khả năng giải mã/Range hiện tại (`DecryptingStream`).
+- **Chưa sửa (13/12/2026), cần chọn hướng:** cả hai phương án đổi hợp đồng với client (web/desktop/di động chờ 202 + thông báo) hoặc đụng định dạng lưu trữ và chống trùng (`Storage:Dedup` cắt khúc theo nội dung khi lưu) — để chủ sản phẩm quyết. B2/C2/C4 đã đóng cửa sổ đua mà B1 mở rộng.
 
 ### B2. Không kiểm tra dung lượng đĩa trống; một tệp chiếm nhiều bản — Cao · Đã kiểm lại · **Đã sửa 13/12/2026**
 - Không có kiểm tra chỗ trống trước khi nhận tệp (`TusSetup.OnBeforeCreateAsync`, `ValidateUploadHandler`). `FreeBytes()` (`src/BlueDrive.Infrastructure/Auditing/AuditMonitoring.cs:61`) chỉ dùng để cảnh báo. Quota là theo nhóm, không phản ánh đĩa thật.
@@ -161,8 +162,9 @@ Thứ tự sửa đề xuất: A1 → B2 → C1 (+C3) → B1 → C2 → B4 → B
 - `src/BlueDrive.Application/Features/Sharing/ShareLinkFeatures.cs:294-296` (và `SubmitForApproval` ~:320): đọc trạng thái `Pending` rồi ghi. Hai người duyệt cùng lúc ⇒ nhật ký và thông báo đôi. Sửa: `ExecuteUpdateAsync(... WHERE approval_status = 'pending')`, kiểm tra số dòng = 1, ngược lại 409.
 - **Đã sửa:** duyệt / từ chối và gửi duyệt là một `ExecuteUpdate` có điều kiện trạng thái; bên thua nhận 409. Phép thử `SharingTests` (hai người duyệt cùng lúc).
 
-### C6. Di chuyển chéo thư mục đồng thời → vòng lặp — Thấp · Nghi vấn
+### C6. Di chuyển chéo thư mục đồng thời → vòng lặp — Thấp · Nghi vấn · **Đã sửa 13/12/2026**
 - `src/BlueDrive.Application/Features/Storage/ItemOperations.cs:234-248`: kiểm tra `target.Path.StartsWith(folder.Path)` không khóa. A chuyển `/a` vào `/b`, B chuyển `/b` vào `/a` cùng lúc ⇒ có thể tạo vòng trong `path`. Sửa: advisory lock theo workspace khi di chuyển thư mục (như `FolderChain`) và kiểm tra lại sau khi khóa.
+- **Đã sửa:** di chuyển thư mục giữ `pg_advisory_xact_lock` theo tenant trong transaction, đọc lại đường dẫn thư mục nguồn/đích sau khi khoá rồi mới kiểm "vào chính nó". Phép thử `StorageTests.Folders_moved_into_each_other_at_once_make_no_loop`.
 
 ### C7. Bộ đếm đăng nhập sai mất cập nhật — Thấp · Chưa kiểm lại
 - `src/BlueDrive.Application/Features/Auth/AuthCommands.cs:88-95`: `FailedLoginCount++` trong bộ nhớ. Đăng nhập dồn dập song song có thể đếm thiếu, khóa tài khoản muộn hơn ngưỡng (đã có rate limit đăng nhập nên mức thấp). Sửa: tăng bằng `ExecuteUpdateAsync(u => u.FailedLoginCount + 1)` rồi đọc lại.
@@ -184,9 +186,10 @@ Thứ tự sửa đề xuất: A1 → B2 → C1 (+C3) → B1 → C2 → B4 → B
 - `src/BlueDrive.Application/Features/Storage/TrashFeatures.cs:141-149`: `foreach (item) await purger.PurgeAsync(item, ...)`, mỗi lần nhiều lệnh xóa. "Dọn sạch thùng rác" với hàng nghìn mục ⇒ vượt xa 10 giây.
 - Sửa: chuyển sang job nền theo lô, trả `202` và cập nhật giao diện khi xong (hoặc xóa theo lô bằng `ExecuteDeleteAsync` theo tập id).
 
-### D4. Cây thư mục: tải toàn bộ và không lọc quyền thư mục — TB · Đã kiểm lại (phần bảo mật: Nghi vấn)
+### D4. Cây thư mục: tải toàn bộ và không lọc quyền thư mục — TB · Đã kiểm lại (phần bảo mật: Nghi vấn) · **Đã sửa 13/12/2026**
 - `src/BlueDrive.Application/Features/Storage/DriveQueries.cs:178-185`: chỉ `EnsureAsync(Workspace, View)` rồi trả **mọi** thư mục chưa xóa của workspace. Thư mục có `BreakInheritance` (`ResourceAuthorization.cs:181-182`) nhưng không được lọc ở đây ⇒ thành viên không có quyền với thư mục bị hạn chế vẫn thấy **tên** thư mục đó trong hộp chọn "Sao chép tới / Di chuyển tới".
 - Cần xác minh: cách `ListItemsHandler` lọc thư mục `BreakInheritance` và liệu đây có phải hành vi mong muốn không. Nếu không: lọc theo cùng scope SQL; cân nhắc tải cây theo từng cấp (lazy) cho workspace lớn.
+- **Đã sửa:** cây thư mục lọc bằng `AccessFilter.Folders` (cùng SQL với danh sách); thư mục được mở dưới cha bị ẩn hiện ở gốc. Phép thử thêm kênh cây vào `PermissionModelTests.A_folder_that_stopped_inheriting_leaks_on_no_channel`. Chưa tải lười theo cấp.
 
 ### D5. Lô sync 500 thao tác — TB · Chưa kiểm lại
 - `src/BlueDrive.Application/Features/Sync/SyncOperations.cs:108,146`: tối đa 500 thao tác/lô, `access.InitAsync` gọi lại sau mỗi thao tác. Sửa: chỉ khởi tạo khi principal thực sự đổi, hạ trần lô (vd. 100) — nhớ chỉnh client desktop tương ứng (`desktop/src/BlueDrive.Sync.Client/HttpRemoteStore.cs`).

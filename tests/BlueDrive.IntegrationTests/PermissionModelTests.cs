@@ -86,6 +86,10 @@ public class PermissionModelTests(ApiFactory factory)
         top.Should().Contain(open).And.NotContain(secret);
         (await member.GetAsync($"/api/v1/workspaces/{ws}/items?folderId={secret}")).StatusCode.Should().Be(System.Net.HttpStatusCode.NotFound);
         (await member.GetAsync($"/api/v1/files/{hidden}")).StatusCode.Should().Be(System.Net.HttpStatusCode.NotFound, "404, not 403: no sign it exists");
+        // Review D4: nor in the folder tree of the "Copy to / Move to" pickers.
+        var tree = await (await member.GetAsync($"/api/v1/workspaces/{ws}/folder-tree")).ReadJsonAsync();
+        tree.GetRawText().Should().NotContain(secret.ToString());
+        (await (await owner.GetAsync($"/api/v1/workspaces/{ws}/folder-tree")).ReadJsonAsync()).GetRawText().Should().Contain(secret.ToString());
         // Search: nothing by name, nothing counted.
         var search = await (await member.PostAsJsonAsync("/api/v1/search", new { q = marker })).ReadJsonAsync();
         search.GetProperty("items").EnumerateArray().Select(h => h.GetProperty("item").GetProperty("id").GetGuid()).Should().Contain(open).And.NotContain(hidden);

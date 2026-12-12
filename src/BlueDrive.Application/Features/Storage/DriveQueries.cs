@@ -169,12 +169,17 @@ public sealed record FolderTreeNode(Guid Id, Guid? ParentId, string Name, List<F
 /// <summary>#82: folder tree of a workspace (used by pickers "Sao chép tới..." / "Di chuyển tới...").</summary>
 public sealed record GetFolderTreeQuery(Guid WorkspaceId) : IRequest<IReadOnlyList<FolderTreeNode>>;
 
-public sealed class GetFolderTreeHandler(IAppDbContext db, ICurrentUser me, IResourceAuthorizationService auth) : IRequestHandler<GetFolderTreeQuery, IReadOnlyList<FolderTreeNode>>
+public sealed class GetFolderTreeHandler(IAppDbContext db, ICurrentUser me, IResourceAuthorizationService auth, Access.AccessFilter filter)
+    : IRequestHandler<GetFolderTreeQuery, IReadOnlyList<FolderTreeNode>>
 {
     public async Task<IReadOnlyList<FolderTreeNode>> Handle(GetFolderTreeQuery q, CancellationToken ct)
     {
-        await auth.EnsureAsync(me.RequireUserId(), ResourceType.Workspace, q.WorkspaceId, AccessLevel.View, ct);
-        var rows = await db.Folders.AsNoTracking().Where(f => f.WorkspaceId == q.WorkspaceId && !f.IsDeleted).OrderBy(f => f.Name)
+        var uid = me.RequireUserId();
+        await auth.EnsureAsync(uid, ResourceType.Workspace, q.WorkspaceId, AccessLevel.View, ct);
+        // Review D4: the same SQL filter as the folder listing — a folder with broken inheritance the person may not open is not named
+        // in the "Copy to / Move to" pickers either (one they may open under a hidden parent shows at the top).
+        var viewer = await filter.ForAsync(uid, ct);
+        var rows = await filter.Folders(db.Folders.AsNoTracking().Where(f => f.WorkspaceId == q.WorkspaceId && !f.IsDeleted), viewer).OrderBy(f => f.Name)
             .Select(f => new { f.Id, f.ParentId, f.Name }).ToListAsync(ct);
         var nodes = rows.ToDictionary(r => r.Id, r => new FolderTreeNode(r.Id, r.ParentId, r.Name, []));
         var roots = new List<FolderTreeNode>();
