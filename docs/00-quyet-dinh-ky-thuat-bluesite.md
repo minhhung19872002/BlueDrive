@@ -1435,3 +1435,11 @@ Mã ở `src/BlueDrive.Api/BlueAdmin/`, phép thử `BlueAdminContractTests`.
   site được giải phóng.
 - Nhật ký: một dòng `Purge` cho site (ghi trước, vì dòng site mất cùng Space) + dòng `Purge` của Space với lý do `manual_site`.
 - Giao diện: ngăn hành động của site đã xoá trong trung tâm quản trị BlueSite có "Xoá vĩnh viễn" (hỏi lại) cạnh "Khôi phục".
+
+## Cài đặt khách trong BlueAdmin mục 9 (13/12/2026)
+
+- Mục 9 của hợp đồng BlueAdmin là danh sách trường tự mô tả, nên thêm trường không cần đổi hợp đồng: `guestAllowedDomains`,
+  `guestBlockedDomains` (kiểu `text` — hợp đồng không có kiểu danh sách chuỗi; mỗi dòng một tên miền, nhận cả dấu phẩy, bỏ `@` đầu, chữ thường;
+  không giống tên miền → `validation_failed`), `guestAccessExpireDays` (`int` 0–3650), `guestsCanShare` (`bool`); đều `tags: ["security"]`.
+- Chưa khai `share.external_groups`: hợp đồng không có kiểu nhóm (chỉ `user`/`users`); tên nhóm gõ tay qua `text` dễ sai — để trong trang
+  quản trị BlueDrive (đường `deepLink`). Phép thử: `BlueAdminContractTests.Guest_settings_are_offered_to_BlueAdmin_and_written_back`.

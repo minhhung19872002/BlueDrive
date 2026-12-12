@@ -240,6 +240,41 @@ public class BlueAdminContractTests(BlueIdApiFactory factory)
         card.GetProperty("status").GetProperty("state").GetString().Should().Be("NOT_LICENSED");
     }
 
+    /// <summary>
+    /// Section 9 with the guest settings BlueDrive has (proposal 2 of docs/doi-chieu-sharepoint-admin.md): domains as <c>text</c>, one per line,
+    /// the guest access limit as <c>int</c>, resharing by guests as <c>bool</c> — read and written through the same settings BlueDrive obeys.
+    /// </summary>
+    [Fact]
+    public async Task Guest_settings_are_offered_to_BlueAdmin_and_written_back()
+    {
+        var admin = Admin();
+        async Task<JsonElement> Doc() => (await Envelope(await admin.GetAsync("/blueadmin/v1/settings"), HttpStatusCode.OK)).GetProperty("data");
+        static JsonElement Field(JsonElement doc, string key) => doc.GetProperty("fields").EnumerateArray().Single(f => f.GetProperty("key").GetString() == key);
+        var doc = await Doc();
+        Field(doc, "guestAllowedDomains").GetProperty("type").GetString().Should().Be("text");
+        Field(doc, "guestAccessExpireDays").GetProperty("type").GetString().Should().Be("int");
+        Field(doc, "guestsCanShare").GetProperty("type").GetString().Should().Be("bool");
+        Field(doc, "guestBlockedDomains").GetProperty("tags").EnumerateArray().Select(t => t.GetString()).Should().Equal("security");
+
+        Code(await Envelope(await Patch(admin, "/blueadmin/v1/settings", doc.GetProperty("etag").GetString(), new { values = new { guestBlockedDomains = "not a domain!" } }),
+            HttpStatusCode.BadRequest)).Should().Be("validation_failed");
+        var changed = (await Envelope(await Patch(admin, "/blueadmin/v1/settings", doc.GetProperty("etag").GetString(),
+            new { values = new { guestBlockedDomains = "Doi-Thu.example\n@spam.test", guestAccessExpireDays = 60 } }), HttpStatusCode.OK)).GetProperty("data");
+        try
+        {
+            Field(changed, "guestBlockedDomains").GetProperty("value").GetString().Should().Be("doi-thu.example\nspam.test");
+            await using var scope = factory.Services.CreateAsyncScope();
+            var settings = scope.ServiceProvider.GetRequiredService<Application.Abstractions.ISettingsService>();
+            (await settings.GetAsync("guest.blocked_domains", Array.Empty<string>())).Should().Equal("doi-thu.example", "spam.test");
+            (await settings.GetAsync("guest.access_expire_days", 0)).Should().Be(60);
+        }
+        finally
+        {
+            await Envelope(await Patch(admin, "/blueadmin/v1/settings", (await Doc()).GetProperty("etag").GetString(),
+                new { values = new { guestBlockedDomains = "", guestAccessExpireDays = 0 } }), HttpStatusCode.OK);
+        }
+    }
+
     [Fact]
     public async Task Settings_are_BlueDrive_s_own_and_changes_are_audited()
     {

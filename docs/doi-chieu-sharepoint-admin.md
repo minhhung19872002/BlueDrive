@@ -45,15 +45,15 @@ Ký hiệu cột BlueSite/BlueDrive: **Có** / **Thiếu** / **Khác có chủ �
 | SharePoint | BlueDrive | Trạng thái | Đặt ở đâu |
 |---|---|---|---|
 | Mức chia sẻ ngoài: Anyone / New and existing guests / Existing guests / Only org | `share.external` (4 mức giống nhau) | Có | BlueDrive + BlueAdmin (mục 9 `externalSharing`) |
-| Giới hạn theo tên miền (cho phép / chặn) | `guest.allowed_domains`, `guest.blocked_domains` | Có | BlueDrive; **đề xuất** đưa lên BlueAdmin mục 9 |
+| Giới hạn theo tên miền (cho phép / chặn) | `guest.allowed_domains`, `guest.blocked_domains` | Có | BlueDrive + BlueAdmin mục 9 (`guestAllowedDomains`, `guestBlockedDomains`, kiểu `text` mỗi dòng một tên miền) |
 | Chỉ nhóm bảo mật chỉ định được chia sẻ ra ngoài | `share.external_groups` (tên nhóm, gồm nhóm lồng): ngoài các nhóm thì không chia sẻ cho khách, không tạo/gia hạn liên kết "bất kỳ ai", không gia hạn quyền của khách | Có (12/12/2026) | BlueDrive; `SharingModelTests.Only_members_of_the_listed_groups_share_outside_the_organisation` |
-| Khách được chia sẻ mục không phải của họ | `guest.can_share` (mặc định bật như SharePoint): tắt thì khách không chia sẻ, tạo liên kết, quản lý quyền trên mục không do họ tạo | Có (11/12/2026) | BlueDrive; **đề xuất** BlueAdmin mục 9; `SharingModelTests.Guests_share_on_only_while_the_organisation_lets_them`, `GuestResharingTests` |
-| Quyền khách tự hết hạn sau N ngày | `guest.access_expire_days`: quyền của khách cấp / đổi / gia hạn hết hạn tối đa N ngày kể từ lúc đó (không ghi hạn = N ngày); nhắc trước 3 ngày như mọi quyền có hạn | Có (13/12/2026) | BlueDrive; `SharingModelTests.A_guests_access_ends_within_the_organisations_limit` |
+| Khách được chia sẻ mục không phải của họ | `guest.can_share` (mặc định bật như SharePoint): tắt thì khách không chia sẻ, tạo liên kết, quản lý quyền trên mục không do họ tạo | Có (11/12/2026) | BlueDrive + BlueAdmin mục 9 (`guestsCanShare`); `SharingModelTests.Guests_share_on_only_while_the_organisation_lets_them`, `GuestResharingTests` |
+| Quyền khách tự hết hạn sau N ngày | `guest.access_expire_days`: quyền của khách cấp / đổi / gia hạn hết hạn tối đa N ngày kể từ lúc đó (không ghi hạn = N ngày); nhắc trước 3 ngày như mọi quyền có hạn | Có (13/12/2026) | BlueDrive + BlueAdmin mục 9 (`guestAccessExpireDays`); `SharingModelTests.A_guests_access_ends_within_the_organisations_limit` |
 | Mã xác minh phải xác thực lại sau N ngày | — (khách đăng nhập qua BlueID) | Khác có chủ ý | — |
 | Kiểu liên kết mặc định (người cụ thể / trong tổ chức / bất kỳ ai) | Luôn "Hạn chế" | Khác có chủ ý | Liên kết "trong tổ chức"/"bất kỳ ai" của BlueDrive cấp quyền ngay khi tạo, và tab Liên kết tự tạo liên kết khi mở → mặc định khác "Hạn chế" thì chỉ cần mở hộp chia sẻ là đã cấp quyền cho cả tổ chức (08/12/2026) |
 | Cho chủ OneDrive xem tên người đã xem tệp | Ngăn thông tin tệp "Người đã mở tệp" (người sửa được tệp), tắt bằng `share.show_file_viewers`; tệp trong site còn theo `bluesite.track_viewers` | Có (08/12/2026) | BlueDrive; `FileViewersTests`, e2e `file-viewers.spec.ts` |
 | Cho chủ site hiện tên người xem trang | `bluesite.track_viewers` | Có | BlueSite |
-| Liên kết ngắn | — | Thiếu (ưu tiên thấp) | — |
+| Liên kết ngắn | Mọi liên kết chia sẻ đã ở dạng ngắn `<địa chỉ>/s/<mã>` (mã ngẫu nhiên 32 byte, không chứa đường dẫn tệp) — không cần thiết đặt bật/tắt | Có | BlueDrive |
 | Liên kết "bất kỳ ai": bắt buộc hết hạn, số ngày tối đa | `share.anyone_link_max_days` | Có | BlueDrive + BlueAdmin (`anyoneLinkMaxDays`) |
 | Liên kết "bất kỳ ai": chỉ cho xem | `share.link_allow_edit` | Có | BlueDrive + BlueAdmin (`linkAllowEdit`) |
 
@@ -95,7 +95,7 @@ Trả 404 (chờ trang thật): trang Settings tổng, giới hạn dung lượn
 ## 7. Đề xuất (theo thứ tự ưu tiên — chờ chủ sản phẩm duyệt trước khi code)
 
 1. **BlueAdmin: site đã xoá** — `GET /blueadmin/v1/sites?status=deleted`, `POST /blueadmin/v1/sites/{id}/restore` (nhỏ, cùng khuôn P-DRIVE-12).
-2. **BlueAdmin mục 9: tên miền khách** — `guestAllowedDomains`, `guestBlockedDomains` (thiết đặt đã có, chỉ thêm trường).
+2. ~~**BlueAdmin mục 9: tên miền khách**~~ — đã khai (13/12/2026), cùng `guestAccessExpireDays`, `guestsCanShare`.
 3. **Kiểu liên kết mặc định** khi chia sẻ (người cụ thể / trong tổ chức / bất kỳ ai) — thiết đặt mới + BlueAdmin mục 9.
 4. ~~**Chỉ nhóm được chỉ định mới chia sẻ ra ngoài**~~ — đã làm (`share.external_groups`, 12/12/2026).
 5. ~~**Hạn chung cho quyền của khách**~~ — đã làm (`guest.access_expire_days`, 13/12/2026).

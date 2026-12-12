@@ -37,6 +37,13 @@ public sealed class BlueAdminSettingsController(ISettingsService settings, ISend
             new FieldConstraints(Min: 0, Max: 3650), "/admin/settings"),
         new("linkAllowEdit", SettingKeys.ShareLinkAllowEdit, "bool", "sharing", false, ["security"], Bool, BoolBack, Path: "/admin/settings"),
         new("guestsEnabled", SettingKeys.GuestEnabled, "bool", "sharing", false, ["security"], Bool, BoolBack, Path: "/admin/guests"),
+        new("guestAllowedDomains", SettingKeys.GuestAllowedDomains, "text", "sharing", false, ["security"], Lines, LinesBack,
+            new FieldConstraints(MaxLength: 4000), "/admin/settings"),
+        new("guestBlockedDomains", SettingKeys.GuestBlockedDomains, "text", "sharing", false, ["security"], Lines, LinesBack,
+            new FieldConstraints(MaxLength: 4000), "/admin/settings"),
+        new("guestAccessExpireDays", SettingKeys.GuestAccessExpireDays, "int", "sharing", false, ["security"], Int, v => NonNegative(v, 3650),
+            new FieldConstraints(Min: 0, Max: 3650), "/admin/settings"),
+        new("guestsCanShare", SettingKeys.GuestCanShare, "bool", "sharing", false, ["security"], Bool, BoolBack, Path: "/admin/settings"),
         new("defaultQuotaBytes", SettingKeys.QuotaPersonalDefaultGb, "bytes", "storage", false, null,
             v => v.ValueKind == JsonValueKind.Number ? (long)(v.GetDouble() * Gb) : null,
             v => v.ValueKind == JsonValueKind.Number && v.TryGetInt64(out var b) && b >= 0 ? JsonSerializer.SerializeToElement(b / (double)Gb) : null,
@@ -137,6 +144,22 @@ public sealed class BlueAdminSettingsController(ISettingsService settings, ISend
 
     private static JsonElement? TextBack(JsonElement v, int max) =>
         v.ValueKind == JsonValueKind.String && v.GetString()!.Trim() is { Length: > 0 } s && s.Length <= max ? JsonSerializer.SerializeToElement(s) : null;
+
+    /// <summary>A list of domains as contract type <c>text</c>: one per line.</summary>
+    private static object? Lines(JsonElement v) =>
+        v.ValueKind == JsonValueKind.Array ? string.Join("\n", v.EnumerateArray().Where(e => e.ValueKind == JsonValueKind.String).Select(e => e.GetString())) : null;
+
+    /// <summary>Lines (or commas) back to the stored list; each must look like a domain (letters, digits, dots, hyphens).</summary>
+    private static JsonElement? LinesBack(JsonElement v)
+    {
+        if (v.ValueKind == JsonValueKind.Null) return JsonSerializer.SerializeToElement(Array.Empty<string>());
+        if (v.ValueKind != JsonValueKind.String || v.GetString()!.Length > 4000) return null;
+        var domains = v.GetString()!.Split(['\n', '\r', ',', ';', ' '], StringSplitOptions.RemoveEmptyEntries)
+            .Select(d => d.Trim().TrimStart('@').ToLowerInvariant()).Distinct().ToList();
+        return domains.All(d => System.Text.RegularExpressions.Regex.IsMatch(d, @"^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$"))
+            ? JsonSerializer.SerializeToElement(domains)
+            : null;
+    }
 
     /// <summary>An https address (contract 3.3 type <c>url</c>), or null to go back to no logo.</summary>
     private static JsonElement? UrlBack(JsonElement v)
