@@ -53,6 +53,30 @@ public sealed class Libraries(IAppDbContext db, IFileContentService content, Quo
     /// Numbers a new version by the library's versioning and makes it current; a major version (or any in a major-only library) is also the
     /// published one. Then the library's limits are applied.
     /// </summary>
+    /// <summary>
+    /// Saves a new version (already added to the context) with the next number, stamped for the library. Review C3: two saves of the same
+    /// file at once (an ONLYOFFICE forced save beside a desktop upload) both read the same highest number; the unique index on
+    /// (file, number) refuses the second, which takes the next number and saves again instead of failing with a server error.
+    /// </summary>
+    public async Task SaveNewVersionAsync(StoredFile file, FileVersion version, bool publish, CancellationToken ct)
+    {
+        for (var attempt = 1; ; attempt++)
+        {
+            version.VersionNo = (await db.FileVersions.Where(v => v.FileId == file.Id && v.Id != version.Id).MaxAsync(v => (int?)v.VersionNo, ct) ?? 0) + 1;
+            await StampAsync(file, version, publish, ct);
+            try
+            {
+                await db.SaveChangesAsync(ct);
+                return;
+            }
+            catch (DbUpdateException) when (attempt < 10 && db.ChangeTracker.Entries<FileVersion>().Any(e => e.Entity == version && e.State == EntityState.Added))
+            {
+                // Taken meanwhile: number again, a moment later so saves racing together spread out.
+                await Task.Delay(Random.Shared.Next(5, 25 * attempt), ct);
+            }
+        }
+    }
+
     public async Task StampAsync(StoredFile file, FileVersion version, bool publish, CancellationToken ct)
     {
         var library = await ForAsync(file.WorkspaceId, file.FolderId, ct);

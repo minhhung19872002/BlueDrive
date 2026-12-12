@@ -18,7 +18,7 @@ Khi sửa, tuân theo `CLAUDE.md`: thông báo lỗi tiếng Việt (`AppExcepti
 
 | # | Mức | Tin cậy | Vấn đề |
 |---|---|---|---|
-| A1 | Cao | Đã kiểm lại | Hoàn tất tus lỗi → xóa luôn tệp đã tải, phải tải lại từ đầu |
+| A1 | Cao | Đã sửa | Hoàn tất tus lỗi → xóa luôn tệp đã tải, phải tải lại từ đầu |
 | B1 | Cao | Đã kiểm lại | Mã hóa + băm toàn bộ tệp đồng bộ trong request "hoàn tất" |
 | B2 | Cao | Đã kiểm lại | Không kiểm tra dung lượng đĩa trống; mỗi tệp lớn chiếm 2–3 bản tạm |
 | B3 | Cao | Đã kiểm lại | Sao lưu đầy đủ ghi `files.tar` lên cùng đĩa, không kiểm tra chỗ trống |
@@ -28,7 +28,7 @@ Khi sửa, tuân theo `CLAUDE.md`: thông báo lỗi tiếng Việt (`AppExcepti
 | D1 | Cao | Đã kiểm lại | N+1 kiểm tra quyền trong tìm kiếm / gần đây / gắn sao |
 | D2 | Cao | Chưa kiểm lại | Sao chép thư mục đệ quy, `SaveChanges` từng nút, trong request |
 | D3 | Cao | Chưa kiểm lại | Dọn thùng rác xóa từng mục tuần tự trong request |
-| C3 | TB | Đã kiểm lại | `VersionNo = max+1` đua nhau → request thua nhận lỗi 500 (không map `DbUpdateException`) |
+| C3 | TB | Đã sửa | `VersionNo = max+1` đua nhau → request thua nhận lỗi 500 (không map `DbUpdateException`) |
 | C4 | TB | Đã kiểm lại | Quota kiểm tra trước, cộng sau, không giữ chỗ |
 | D4 | TB | Đã kiểm lại | Cây thư mục tải toàn bộ thư mục, không lọc `BreakInheritance` (nghi lộ tên thư mục bị hạn chế) |
 | B5 | TB | Đã sửa | `pg_dump`/`pg_restore` không có timeout |
@@ -51,7 +51,7 @@ Thứ tự sửa đề xuất: A1 → B2 → C1 (+C3) → B1 → C2 → B4 → B
 
 ## A. Mất dữ liệu đã tải
 
-### A1. Hoàn tất tus lỗi thì xóa luôn tệp đã nhận — Cao · Đã kiểm lại
+### A1. Hoàn tất tus lỗi thì xóa luôn tệp đã nhận — Cao · Đã kiểm lại · **Đã sửa 13/12/2026**
 - `src/BlueDrive.Api/Controllers/StorageControllers.cs:202-210`
   ```csharp
   try { return await Mediator.Send(new CompleteUploadCommand(Path.Combine(dir, tusId), meta)); }
@@ -59,6 +59,7 @@ Thứ tự sửa đề xuất: A1 → B2 → C1 (+C3) → B1 → C2 → B4 → B
   ```
 - Kịch bản: người dùng tải xong 5 GB; `CompleteUploadHandler` ném lỗi (hết quota vì người khác vừa tải vào cùng nhóm — xem C4, lỗi DB tạm thời, 415, trùng `VersionNo` — xem C3). Tệp tus bị xóa → phải tải lại toàn bộ 5 GB. Web (`web/src/stores/uploads.ts`, `finishComplete`) không còn gì để thử lại.
 - Sửa: chỉ xóa tệp tus + `.owner` khi hoàn tất **thành công**. Lỗi "vĩnh viễn" (415, 403) có thể xóa ngay; lỗi có thể khắc phục (413 quota, 409, 5xx) giữ lại để `TusCleanupService` dọn sau 24 giờ. Phía web: khi hoàn tất lỗi có thể thử lại, cho nút "Thử lại" gọi lại `complete` thay vì tải lại. Cần test integration: hoàn tất lỗi quota → nâng quota → gọi lại `complete` thành công.
+- **Đã sửa:** `UploadsController.Complete` chỉ xoá tệp tus khi thành công hoặc lỗi vĩnh viễn (400/403/404/409/415, kiểm tra hợp lệ); 413, 423, 5xx giữ lại (tus tự hết hạn sau 24 giờ). 409 coi là vĩnh viễn vì desktop bỏ phiên tus khi xung đột và tải bản xung đột riêng. Web (`stores/uploads.ts`): "Thử lại" gọi lại `complete`; 404 (đã hết hạn) thì tải lại từ đầu. Phép thử `StorageTests.A_completed_upload_survives_a_failure_that_can_go_away`.
 
 ### A2. Endpoint delta của sync cũng xóa trong `finally` — Thấp · Đã kiểm lại
 - `src/BlueDrive.Api/Controllers/SyncControllers.cs:93-107`. Chỉ mất các khối thay đổi (thường nhỏ); client desktop tự gửi lại. Có thể giữ nguyên, ghi nhận để biết.
@@ -139,10 +140,11 @@ Thứ tự sửa đề xuất: A1 → B2 → C1 (+C3) → B1 → C2 → B4 → B
 - Kịch bản: máy A và máy B cùng sửa một tệp, cùng `BaseETag = r5`, cùng đẩy. Cả hai qua kiểm tra; cả hai ghi phiên bản; bản sau trở thành hiện hành, bản trước chỉ còn là phiên bản cũ — **không tạo "bản xung đột"** như đặc tả sync yêu cầu (xem `docs/kich-ban-kiem-thu-desktop.md` dòng 51), người dùng A không biết thay đổi của mình bị đè.
 - Sửa: đánh dấu `Revision` là concurrency token (EF sinh `WHERE revision = @old`), bắt `DbUpdateConcurrencyException` trong đường tải phiên bản và đổi thành `PreconditionFailedException` (412) để client tạo bản xung đột; hoặc khóa dòng tệp (`SELECT ... FOR UPDATE`) và kiểm tra lại ETag ngay trước khi ghi. Lưu ý đổi sang concurrency token ảnh hưởng mọi chỗ `SaveChanges` sửa `StoredFile`/`Folder` — `GlobalExceptionHandler` đã map `DbUpdateConcurrencyException` → 409; cần rà các handler khác.
 
-### C3. `VersionNo = max+1` → request thua nhận 500 — TB · Đã kiểm lại
+### C3. `VersionNo = max+1` → request thua nhận 500 — TB · Đã kiểm lại · **Đã sửa 13/12/2026**
 - `UploadFeatures.cs:112`, `OfficeFeatures.cs:121` (callback), `OfficeFeatures.cs:182` (khôi phục phiên bản). Unique index `(file_id, version_no)` chặn được dữ liệu sai, nhưng `src/BlueDrive.Api/Infrastructure/GlobalExceptionHandler.cs:26-28` chỉ map `DbUpdateConcurrencyException`; `DbUpdateException` (23505) rơi vào nhánh 500.
 - Kịch bản: ONLYOFFICE lưu cưỡng bức (status 6) và desktop đẩy phiên bản cùng lúc ⇒ một bên lỗi 500 (kết hợp A1 ⇒ mất tệp tus).
 - Sửa: khóa dòng tệp/advisory lock theo `file_id` khi tạo phiên bản, hoặc thử lại khi gặp 23505; thêm map 23505 → 409 tiếng Việt trong `GlobalExceptionHandler` làm lưới an toàn chung.
+- **Đã sửa:** `Libraries.SaveNewVersionAsync` (tải lên phiên bản mới, lưu từ ONLYOFFICE, khôi phục phiên bản) đánh số, đóng dấu rồi lưu; trùng chỉ mục `(file_id, version_no)` thì đánh số lại và lưu lại (tối đa 10 lần, nghỉ ngẫu nhiên). `GlobalExceptionHandler` trả 409 cho mọi lỗi 23505 còn lại. Phép thử `StorageTests.Versions_saved_at_the_same_moment_each_get_a_number` (6 phiên bản cùng lúc).
 
 ### C4. Quota kiểm tra trước, cộng sau — TB · Đã kiểm lại
 - `src/BlueDrive.Application/Features/Storage/StorageCore.cs:14-25` (đọc `UsedBytes`, so sánh) và `:28-32` (`ExecuteUpdateAsync` cộng nguyên tử). Giữa hai bước là cả quá trình tải + mã hóa.

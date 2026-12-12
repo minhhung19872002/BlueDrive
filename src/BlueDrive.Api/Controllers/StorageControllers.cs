@@ -478,15 +478,30 @@ public class UploadsController : ApiControllerBase
         var length = await store.GetUploadLengthAsync(tusId, HttpContext.RequestAborted);
         var offset = await store.GetUploadOffsetAsync(tusId, HttpContext.RequestAborted);
         if (length is null || offset != length) throw new AppException("Tệp chưa được tải lên đầy đủ.", 409);
+        UploadResult result;
         try
         {
-            return await Mediator.Send(new CompleteUploadCommand(Path.Combine(dir, tusId), meta));
+            result = await Mediator.Send(new CompleteUploadCommand(Path.Combine(dir, tusId), meta));
         }
-        finally
+        catch (Exception ex) when (IsFinal(ex))
         {
-            await store.DeleteFileAsync(tusId, CancellationToken.None);
-            System.IO.File.Delete(ownerFile);
+            await DiscardAsync(store, tusId, ownerFile);
+            throw;
         }
+        // Review A1: any other failure (storage full 413, a locked Space 423, a server error) keeps the received bytes —
+        // the client completes again once the cause is gone instead of uploading everything again; tus expiry removes them after a day.
+        await DiscardAsync(store, tusId, ownerFile);
+        return result;
+    }
+
+    /// <summary>Failures a second attempt cannot change: the bytes are of no further use.</summary>
+    private static bool IsFinal(Exception ex) =>
+        ex is FluentValidation.ValidationException || ex is AppException { StatusCode: 400 or 403 or 404 or 409 or 415 };
+
+    private static async Task DiscardAsync(TusDiskStore store, string tusId, string ownerFile)
+    {
+        await store.DeleteFileAsync(tusId, CancellationToken.None);
+        System.IO.File.Delete(ownerFile);
     }
 }
 

@@ -28,6 +28,10 @@ public sealed class GlobalExceptionHandler(ILogger<GlobalExceptionHandler> logge
             case Microsoft.EntityFrameworkCore.DbUpdateConcurrencyException:
                 problem = ProblemFactory.Create(409, "Dữ liệu đã bị thay đổi bởi người khác. Vui lòng tải lại và thử lại.");
                 break;
+            // Review C3: two requests writing the same unique row at once — the loser is told to try again, not shown a server error.
+            case Microsoft.EntityFrameworkCore.DbUpdateException { InnerException: Npgsql.PostgresException { SqlState: Npgsql.PostgresErrorCodes.UniqueViolation } }:
+                problem = ProblemFactory.Create(409, "Dữ liệu vừa được người khác ghi cùng lúc. Vui lòng thử lại.");
+                break;
             case BadHttpRequestException bad:
                 problem = ProblemFactory.Create(bad.StatusCode, "Yêu cầu không hợp lệ.");
                 break;

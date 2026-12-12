@@ -97,6 +97,16 @@ function invalidateAfterUpload() {
   void queryClient.invalidateQueries({ queryKey: qk.me })
 }
 
+/**
+ * Uploads whose bytes the server kept after a failed completion (storage full, locked, server error — review A1): a retry
+ * only completes again. A 404 then means the kept bytes expired (a day): the file is uploaded again.
+ */
+const received = new Map<string, string>()
+
+function errorStatus(error: unknown): number {
+  return (error as { response?: { status?: number } } | null)?.response?.status ?? 0
+}
+
 function finishComplete(id: string, tusId: string) {
   const task = getTask(id)
   if (!task) return
@@ -120,10 +130,19 @@ function finishComplete(id: string, tusId: string) {
       patch(id, { status: 'done', result, error: null })
       files.delete(id)
       uploads.delete(id)
+      received.delete(id)
       invalidateAfterUpload()
     } catch (error) {
-      // The received bytes are discarded by the server on failure: a retry uploads again.
       uploads.delete(id)
+      const status = errorStatus(error)
+      if (status === 404 && received.get(id) === tusId) {
+        received.delete(id)
+        patch(id, { status: 'queued', error: null })
+        return
+      }
+      // The server keeps the bytes unless the failure is final (invalid, forbidden, conflict, type not allowed).
+      if (status === 0 || status === 413 || status === 423 || status >= 500) received.set(id, tusId)
+      else received.delete(id)
       patch(id, { status: 'error', error: getErrorMessage(error) })
     } finally {
       pump()
@@ -293,6 +312,7 @@ export const useUploadStore = create<UploadState>()((set, get) => ({
     const upload = uploads.get(id)
     uploads.delete(id)
     files.delete(id)
+    received.delete(id)
     // Terminate the server-side session so partial bytes are freed.
     if (upload) void upload.abort(!!upload.url).catch(() => undefined)
     pump()
@@ -301,6 +321,8 @@ export const useUploadStore = create<UploadState>()((set, get) => ({
   retry: (id) => {
     const task = getTask(id)
     if (!task || task.status !== 'error' || !files.has(id)) return
+    const kept = received.get(id)
+    if (kept) return finishComplete(id, kept)
     patch(id, { status: 'queued', error: null })
     pump()
   },

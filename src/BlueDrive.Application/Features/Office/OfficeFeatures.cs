@@ -208,15 +208,13 @@ public sealed class OfficeCallbackHandler(IAppDbContext db, IOfficeEditorProvide
                 await content.DeleteAsync(stored.StorageKey, ct);
                 return 0;
             }
-            var next = (await db.FileVersions.Where(v => v.FileId == file.Id).MaxAsync(v => (int?)v.VersionNo, ct) ?? 0) + 1;
             var now = clock.GetUtcNow().UtcDateTime;
             var version = new FileVersion
             {
-                FileId = file.Id, VersionNo = next, StorageKey = stored.StorageKey, SizeBytes = stored.SizeBytes, Checksum = stored.Sha256, CreatedBy = userId, CreatedAt = now,
+                FileId = file.Id, StorageKey = stored.StorageKey, SizeBytes = stored.SizeBytes, Checksum = stored.Sha256, CreatedBy = userId, CreatedAt = now,
                 ChangeNote = cb.Status == 6 ? "Lưu từ trình soạn thảo trực tuyến" : "Chỉnh sửa trực tuyến", IsEncrypted = stored.IsEncrypted, WrappedKey = stored.WrappedKey,
             };
             db.FileVersions.Add(version);
-            await libraries.StampAsync(file, version, publish: false, ct);
             file.SizeBytes = stored.SizeBytes;
             file.ChecksumSha256 = stored.Sha256;
             file.UpdatedAt = now;
@@ -224,12 +222,12 @@ public sealed class OfficeCallbackHandler(IAppDbContext db, IOfficeEditorProvide
             file.ThumbnailKey = null;
             try
             {
-                await db.SaveChangesAsync(ct);
+                await libraries.SaveNewVersionAsync(file, version, publish: false, ct);
             }
             catch (DbUpdateException ex)
             {
-                // Review B10/C3: another save took this version number (a forced save beside a desktop upload): the stored copy would be
-                // an orphan — remove it; ONLYOFFICE is told the save failed and calls back again.
+                // Review B10: the version could not be written (after renumbering, C3): the stored copy would be an orphan — remove it;
+                // ONLYOFFICE is told the save failed and calls back again.
                 await content.DeleteAsync(stored.StorageKey, CancellationToken.None);
                 logger.LogWarning(ex, "Không ghi được phiên bản ONLYOFFICE cho tệp {FileId}, sẽ nhận lại ở lần gọi sau", cmd.FileId);
                 return 1;
@@ -240,7 +238,7 @@ public sealed class OfficeCallbackHandler(IAppDbContext db, IOfficeEditorProvide
             jobs.EnqueueFileProcessing(file.Id, version.Id);
             var username = userId is { } id ? await db.Users.Where(x => x.Id == id).Select(x => x.Username).FirstOrDefaultAsync(ct) : null;
             await audit.LogAsync(new AuditEntry(AuditAction.Edit, ResourceType.File, file.Id, file.Name, file.WorkspaceId,
-                new { online = true, version = next, editors = cb.Users, shareLink = viaLink }, userId, username), ct);
+                new { online = true, version = version.VersionNo, editors = cb.Users, shareLink = viaLink }, userId, username), ct);
             return 0;
         }
         catch (Exception ex) when (ex is HttpRequestException or IOException)
@@ -283,22 +281,20 @@ public sealed class RestoreVersionHandler(IAppDbContext db, ICurrentUser me, IRe
         if (old.Id == file.CurrentVersionId) throw new AppException("Đây đã là phiên bản hiện tại.");
         await libraries.EnsureMayChangeContentAsync(file, uid, ct);
         await quota.EnsureAvailableAsync(file.WorkspaceId, old.SizeBytes, ct);
-        var next = await db.FileVersions.Where(v => v.FileId == file.Id).MaxAsync(v => v.VersionNo, ct) + 1;
         var now = clock.GetUtcNow().UtcDateTime;
         var v = new FileVersion
         {
-            FileId = file.Id, VersionNo = next, StorageKey = old.StorageKey, SizeBytes = old.SizeBytes, Checksum = old.Checksum, CreatedBy = uid, CreatedAt = now,
+            FileId = file.Id, StorageKey = old.StorageKey, SizeBytes = old.SizeBytes, Checksum = old.Checksum, CreatedBy = uid, CreatedAt = now,
             ChangeNote = $"Khôi phục từ phiên bản {old.VersionNo}", IsEncrypted = old.IsEncrypted, WrappedKey = old.WrappedKey,
         };
         db.FileVersions.Add(v);
-        await libraries.StampAsync(file, v, publish: false, ct);
         file.SizeBytes = v.SizeBytes;
         file.ChecksumSha256 = v.Checksum;
         file.ThumbnailKey = null;
-        await db.SaveChangesAsync(ct);
+        await libraries.SaveNewVersionAsync(file, v, publish: false, ct);
         await quota.AddUsageAsync(file.WorkspaceId, v.SizeBytes, ct);
         jobs.EnqueueFileProcessing(file.Id, v.Id);
-        await audit.LogAsync(new AuditEntry(AuditAction.VersionRestore, ResourceType.File, file.Id, file.Name, file.WorkspaceId, new { from = old.VersionNo, to = next }), ct);
+        await audit.LogAsync(new AuditEntry(AuditAction.VersionRestore, ResourceType.File, file.Id, file.Name, file.WorkspaceId, new { from = old.VersionNo, to = v.VersionNo }), ct);
         var name = await db.Users.Where(u => u.Id == uid).Select(u => u.FullName).FirstAsync(ct);
         return new FileVersionDto(v.Id, v.VersionNo, v.SizeBytes, v.ChangeNote, uid, name, now, true, v.Major, v.Minor, v.IsPublished);
     }

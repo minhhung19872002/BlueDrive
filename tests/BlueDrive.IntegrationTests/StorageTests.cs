@@ -256,6 +256,70 @@ public class StorageTests(ApiFactory factory)
         JsonDocument.Parse(await res.Content.ReadAsStringAsync()).RootElement.GetProperty("code").GetString().Should().Be("quota_exceeded");
     }
 
+    /// <summary>
+    /// Review A1: completing a tus upload that fails for a reason that can go away (storage full) keeps the received bytes — once the
+    /// storage is raised, completing again creates the file without uploading again; a final failure (invalid metadata) discards them.
+    /// </summary>
+    [Fact]
+    public async Task A_completed_upload_survives_a_failure_that_can_go_away()
+    {
+        var admin = await factory.AdminClientAsync();
+        var (c, userId, _) = await factory.CreateUserClientAsync("bien_tap");
+        var ws = await PersonalWorkspaceAsync(c);
+        var data = new byte[5_000];
+        Random.Shared.NextBytes(data);
+        static string B64(string s) => Convert.ToBase64String(Encoding.UTF8.GetBytes(s));
+        var create = new HttpRequestMessage(HttpMethod.Post, "/tus");
+        create.Headers.Add("Tus-Resumable", "1.0.0");
+        create.Headers.Add("Upload-Length", data.Length.ToString());
+        create.Headers.Add("Upload-Metadata", $"filename {B64("giu-lai.txt")},workspaceId {B64(ws.ToString())}");
+        create.Content = new ByteArrayContent([]);
+        var location = (await c.SendAsync(create)).Headers.Location!.ToString();
+        var tusId = location.TrimEnd('/').Split('/').Last();
+        var patch = new HttpRequestMessage(HttpMethod.Patch, location);
+        patch.Headers.Add("Tus-Resumable", "1.0.0");
+        patch.Headers.Add("Upload-Offset", "0");
+        patch.Content = new ByteArrayContent(data);
+        patch.Content.Headers.ContentType = new MediaTypeHeaderValue("application/offset+octet-stream");
+        (await c.SendAsync(patch)).StatusCode.Should().Be(HttpStatusCode.NoContent);
+        Task<HttpResponseMessage> Complete(object body) => c.PostAsJsonAsync($"/api/v1/uploads/{tusId}/complete", body);
+        var meta = new { fileName = "giu-lai.txt", workspaceId = ws };
+
+        // Someone else filled the storage meanwhile.
+        await (await admin.PutAsJsonAsync("/api/v1/quotas/personal", new { userIds = new[] { userId }, quotaGb = 0.0000001 })).ReadJsonAsync();
+        (await Complete(meta)).StatusCode.Should().Be(HttpStatusCode.RequestEntityTooLarge);
+        await (await admin.PutAsJsonAsync("/api/v1/quotas/personal", new { userIds = new[] { userId }, quotaGb = 10.0 })).ReadJsonAsync();
+        var done = await Complete(meta);
+        done.StatusCode.Should().Be(HttpStatusCode.OK, await done.Content.ReadAsStringAsync());
+        var url = (await (await c.GetAsync($"/api/v1/files/{(await done.ReadJsonAsync()).GetProperty("fileId").GetGuid()}/download-url")).ReadJsonAsync())
+            .GetProperty("url").GetString()!;
+        (await factory.CreateClient().GetByteArrayAsync(url)).Should().Equal(data);
+        (await Complete(meta)).StatusCode.Should().Be(HttpStatusCode.NotFound, "the bytes went into the file");
+    }
+
+    /// <summary>Review C3: new versions of one file saved at the same moment each get their own number, none fails.</summary>
+    [Fact]
+    public async Task Versions_saved_at_the_same_moment_each_get_a_number()
+    {
+        var (c, _, _) = await factory.CreateUserClientAsync("bien_tap");
+        var ws = await PersonalWorkspaceAsync(c);
+        var file = (await UploadAsync(c, ws, null, "dong-thoi.png", Png)).GetProperty("fileId").GetGuid();
+        async Task<HttpStatusCode> NewVersion(int i)
+        {
+            var form = new MultipartFormDataContent();
+            var content = new ByteArrayContent(Png.Concat(new byte[i + 1]).ToArray());
+            content.Headers.ContentType = new MediaTypeHeaderValue("application/octet-stream");
+            form.Add(content, "file", "dong-thoi.png");
+            form.Add(new StringContent(ws.ToString()), "workspaceId");
+            form.Add(new StringContent(file.ToString()), "targetFileId");
+            return (await c.PostAsync("/api/v1/files/upload", form)).StatusCode;
+        }
+        (await Task.WhenAll(Enumerable.Range(0, 6).Select(NewVersion))).Should().AllSatisfy(s => s.Should().Be(HttpStatusCode.OK));
+        var numbers = (await (await c.GetAsync($"/api/v1/files/{file}/versions")).ReadJsonAsync()).EnumerateArray()
+            .Select(v => v.GetProperty("versionNo").GetInt32()).OrderBy(n => n).ToList();
+        numbers.Should().Equal(Enumerable.Range(1, 7));
+    }
+
     [Fact]
     public async Task Group_workspace_members_lock_and_new_version()
     {

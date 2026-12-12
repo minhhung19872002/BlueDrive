@@ -113,16 +113,14 @@ public sealed class CompleteUploadHandler(
         if (cmd.Meta.TargetFileId is { } targetId)
         {
             file = await db.Files.FirstAsync(f => f.Id == targetId, ct);
-            var next = await db.FileVersions.Where(v => v.FileId == file.Id).MaxAsync(v => (int?)v.VersionNo, ct) ?? 0;
-            version = NewVersion(file.Id, next + 1, stored, uid, now, cmd.Meta.ChangeNote);
+            version = NewVersion(file.Id, 0, stored, uid, now, cmd.Meta.ChangeNote);
             db.FileVersions.Add(version);
-            await libraries.StampAsync(file, version, publish: false, ct);
             file.SizeBytes = stored.SizeBytes;
             file.ChecksumSha256 = stored.Sha256;
             file.ThumbnailKey = null;
             file.PreviewKey = null;
             file.ScanStatus = scan.InitialStatus(stored.SizeBytes);
-            await db.SaveChangesAsync(ct);
+            await libraries.SaveNewVersionAsync(file, version, publish: false, ct);
             await libraries.PruneAsync(file, ct);
             await audit.LogAsync(new AuditEntry(AuditAction.Upload, ResourceType.File, file.Id, file.Name, file.WorkspaceId, new { version = Libraries.Libraries.Label(version), size = stored.SizeBytes, newVersion = true }), ct);
         }
