@@ -18,6 +18,10 @@ bạ và thẻ đăng nhập. Màn hình quản trị của BlueDrive chỉ xem 
   (BlueSite: **Site.Admin**) — vai trò *Quản trị hệ thống* / *Quản trị site* theo đó tự thêm hoặc gỡ.
 - *Quản trị > Nhóm người dùng*: nhóm và thành viên (kể cả nhóm lồng) từ BlueID; chọn **vai trò BlueDrive** mà mọi thành viên của nhóm có.
 - *Quản trị > Khách bên ngoài*: khách mời BlueID và số quyền đã được cấp; mời, tạm dừng, gỡ khách ở BlueID.
+- *Cấu hình hệ thống*, nhóm **Chia sẻ** / **Khách bên ngoài**: `share.external_groups` — chỉ thành viên các nhóm liệt kê (tên nhóm, gồm nhóm lồng)
+  được chia sẻ cho khách và dùng liên kết "Bất kỳ ai" (để trống = mọi người; quản trị viên cũng phải ở trong nhóm);
+  `guest.access_expire_days` — quyền của khách hết hạn tối đa N ngày sau khi cấp hoặc gia hạn (0 = không bắt buộc). Đổi hai thiết đặt này không
+  thu lại quyền, liên kết đã có: rà bằng báo cáo chia sẻ ra ngoài.
 - Người được cấp giấy phép **drive.standard** có Drive cá nhân; thu hồi giấy phép ở BlueID là mất quyền dùng BlueDrive.
 
 ## 3. Vai trò và phân quyền chức năng (#7–9, #54)
@@ -128,7 +132,7 @@ vài giây). Bảng điều khiển quản trị của BlueDrive hiện số **n
   (`bluesite.inactive_months`, 0 = tắt) và cách xử lý (`notify` hoặc `read_only` sau 30 ngày không phản hồi). Chia sẻ ngoài của tổ chức ở nhóm **Chia sẻ**.
 - **Site đang hoạt động**: lọc (đang hoạt động, bị khoá, không có chủ, không hoạt động, đã xoá), tìm không dấu, sắp xếp theo dung lượng/hoạt động,
   **Xuất** Excel. Bấm tên site: đổi chủ sở hữu (chủ cũ thành người sửa), hạn mức, chia sẻ ngoài (chỉ chặt hơn mức tổ chức), khoá chỉ đọc / không
-  truy cập, xoá / khôi phục (93 ngày), mở **nhật ký kiểm toán** của site. Site không có chủ hiện người được gợi ý thay.
+  truy cập, xoá / khôi phục (93 ngày) hoặc **Xoá vĩnh viễn** site đã xoá (không khôi phục được, địa chỉ được giải phóng), mở **nhật ký kiểm toán** của site. Site không có chủ hiện người được gợi ý thay.
 - **Vòng đời** (chạy 01:45 hằng ngày): site không còn chủ → báo quản trị viên; site không hoạt động → báo chủ, rồi chuyển chỉ đọc nếu chính sách là
   `read_only`. Đợt rà soát quyền quá hạn → báo quản trị viên.
 - **Báo cáo quản trị dữ liệu**: site chia sẻ ra ngoài nhiều, liên kết "Bất kỳ ai" đang mở (không hết hạn xếp trước), site nhiều quyền riêng,
