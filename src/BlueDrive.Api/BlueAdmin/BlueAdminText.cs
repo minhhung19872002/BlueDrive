@@ -157,6 +157,8 @@ public static class BlueAdminText
         ["drive.set.guestBlockedDomains.help"] = ("One domain per line (sub-domains included).", "Mỗi dòng một tên miền (gồm tên miền con)."),
         ["drive.set.guestAccessExpireDays"] = ("Guest access expires after (days)", "Quyền của khách hết hạn sau (ngày)"),
         ["drive.set.guestAccessExpireDays.help"] = ("Counted from when access is given or renewed; 0 = no limit.", "Tính từ lúc cấp hoặc gia hạn; 0 = không giới hạn."),
+        ["drive.set.siteDefaultQuotaBytes"] = ("Storage of a new site", "Dung lượng của site mới"),
+        ["drive.set.siteDefaultQuotaBytes.help"] = ("Each site's own limit can be changed afterwards.", "Hạn mức riêng của từng site đổi được sau."),
         ["drive.set.guestsCanShare"] = ("Guests can share items they don't own", "Khách được chia sẻ tiếp mục không do họ tạo"),
         ["drive.set.guestsCanShare.help"] = ("When given Edit or above.", "Khi được cấp quyền Chỉnh sửa trở lên."),
         ["drive.set.defaultQuotaBytes"] = ("Default storage per person", "Dung lượng mặc định mỗi người"),

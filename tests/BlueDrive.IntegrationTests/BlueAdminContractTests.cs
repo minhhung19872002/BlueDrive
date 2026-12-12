@@ -267,6 +267,15 @@ public class BlueAdminContractTests(BlueIdApiFactory factory)
             var settings = scope.ServiceProvider.GetRequiredService<Application.Abstractions.ISettingsService>();
             (await settings.GetAsync("guest.blocked_domains", Array.Empty<string>())).Should().Equal("doi-thu.example", "spam.test");
             (await settings.GetAsync("guest.access_expire_days", 0)).Should().Be(60);
+            // Proposal 7: the storage of a new site, in bytes on the wire and GB where BlueSite reads it.
+            var quota = Field(changed, "siteDefaultQuotaBytes");
+            quota.GetProperty("type").GetString().Should().Be("bytes");
+            var before = quota.GetProperty("value").GetInt64();
+            (await Envelope(await Patch(admin, "/blueadmin/v1/settings", changed.GetProperty("etag").GetString(), new { values = new { siteDefaultQuotaBytes = 20L << 30 } }),
+                HttpStatusCode.OK)).GetProperty("data").GetProperty("etag").GetString().Should().NotBeNull();
+            (await settings.GetAsync("bluesite.default_quota_gb", 0d)).Should().Be(20);
+            await Envelope(await Patch(admin, "/blueadmin/v1/settings", (await Doc()).GetProperty("etag").GetString(), new { values = new { siteDefaultQuotaBytes = before } }),
+                HttpStatusCode.OK);
         }
         finally
         {
@@ -296,6 +305,7 @@ public class BlueAdminContractTests(BlueIdApiFactory factory)
         var seen = (await Envelope(await siteAdmin.GetAsync("/blueadmin/v1/settings"), HttpStatusCode.OK)).GetProperty("data")
             .GetProperty("fields").EnumerateArray().ToDictionary(f => f.GetProperty("key").GetString()!, f => f.GetProperty("editable").GetBoolean());
         seen["siteCreation"].Should().BeTrue();
+        seen["siteDefaultQuotaBytes"].Should().BeTrue();
         seen["externalSharing"].Should().BeFalse();
         Code(await Envelope(await Patch(admin, "/blueadmin/v1/settings", etag, new { values = new { siteCreation = "SOMETIMES" } }), HttpStatusCode.BadRequest))
             .Should().Be("validation_failed");

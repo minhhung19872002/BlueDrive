@@ -1443,3 +1443,5 @@ Mã ở `src/BlueDrive.Api/BlueAdmin/`, phép thử `BlueAdminContractTests`.
   không giống tên miền → `validation_failed`), `guestAccessExpireDays` (`int` 0–3650), `guestsCanShare` (`bool`); đều `tags: ["security"]`.
 - Chưa khai `share.external_groups`: hợp đồng không có kiểu nhóm (chỉ `user`/`users`); tên nhóm gõ tay qua `text` dễ sai — để trong trang
   quản trị BlueDrive (đường `deepLink`). Phép thử: `BlueAdminContractTests.Guest_settings_are_offered_to_BlueAdmin_and_written_back`.
+- Đề xuất 7: `siteDefaultQuotaBytes` (`bytes`, nhóm `site`, quản trị BlueSite sửa được như `siteCreation`) ↔ `bluesite.default_quota_gb`;
+  0 bị từ chối (site mới phải có dung lượng). Múi giờ mặc định không đưa lên: hợp đồng chưa có kiểu múi giờ.

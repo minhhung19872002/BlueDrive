@@ -83,7 +83,7 @@ Trả 404 (chờ trang thật): trang Settings tổng, giới hạn dung lượn
 | SharePoint | BlueSite / BlueDrive | Trạng thái | Đặt ở đâu |
 |---|---|---|---|
 | Settings › Site creation: cho phép tạo từ các công cụ; chuyển người dùng sang trang yêu cầu riêng hoặc tắt tự tạo [SC] | `bluesite.site_creation` = everyone / approval (yêu cầu, quản trị duyệt) / admins | Có (duyệt nằm trong sản phẩm, không chuyển sang trang ngoài) | BlueSite; **đề xuất** đưa lên BlueAdmin |
-| Settings › Site creation: múi giờ mặc định, hạn mức mặc định của site mới [SC] | `bluesite.default_time_zone`, `bluesite.default_quota_gb` | Có | BlueSite |
+| Settings › Site creation: múi giờ mặc định, hạn mức mặc định của site mới [SC] | `bluesite.default_time_zone`, `bluesite.default_quota_gb` | Có | BlueSite; hạn mức cả ở BlueAdmin mục 9 (`siteDefaultQuotaBytes`) |
 | Settings › Site creation: site nhóm ở `/sites` hay `/teams` [SC] | Đường dẫn site cố định `/sites/<alias>` | Khác có chủ ý | — |
 | Trang thiết đặt cổ điển: bật/tắt site con [SC] | Không có site con (site phẳng + hub) | Khác có chủ ý | — |
 | Access control › Network location: chỉ cho phép dải IP [NL] | — | Thiếu | Đề xuất BlueDrive (kiểm ở API, áp cho cả trang quản trị) hoặc yêu cầu BlueID |
@@ -100,5 +100,5 @@ Trả 404 (chờ trang thật): trang Settings tổng, giới hạn dung lượn
 4. ~~**Chỉ nhóm được chỉ định mới chia sẻ ra ngoài**~~ — đã làm (`share.external_groups`, 12/12/2026).
 5. ~~**Hạn chung cho quyền của khách**~~ — đã làm (`guest.access_expire_days`, 13/12/2026).
 6. Thiết bị không được quản lý / vị trí mạng — cần yêu cầu gửi BlueID trước (R-mới), không làm riêng ở BlueDrive.
-7. **BlueAdmin: thiết đặt tạo site** (`bluesite.site_creation`, hạn mức mặc định) — thêm trường vào hợp đồng.
+7. ~~**BlueAdmin: thiết đặt tạo site**~~ — `siteCreation` đã có; thêm `siteDefaultQuotaBytes` (13/12/2026).
 8. Nguồn chuyển dữ liệu ngoài Microsoft 365 (file share, Google Drive, Box, Dropbox) — chỉ khi có khách cần.
