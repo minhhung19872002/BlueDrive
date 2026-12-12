@@ -612,6 +612,56 @@ public class SharingModelTests(ApiFactory factory)
         }
     }
 
+    /// <summary>
+    /// SharePoint's default link type and permission (<c>share.default_link_scope</c>, <c>share.default_link_level</c>): the sharing policy of
+    /// an item offers them narrowed to what this person may make there, and the link made from them is accepted.
+    /// </summary>
+    [Fact]
+    public async Task The_default_link_is_narrowed_to_what_the_person_may_make()
+    {
+        var admin = await factory.AdminClientAsync();
+        var (owner, _, _) = await factory.CreateUserClientAsync("bien_tap");
+        var (viewer, viewerId, _) = await factory.CreateUserClientAsync("bien_tap");
+        var ws = await StorageTests.PersonalWorkspaceAsync(owner);
+        var file = (await StorageTests.UploadAsync(owner, ws, null, "lien-ket-mac-dinh.png", StorageTests.Png)).GetProperty("fileId").GetGuid();
+        var levels = (await (await owner.GetAsync("/api/v1/permission-levels")).ReadJsonAsync()).EnumerateArray().ToDictionary(l => l.GetProperty("code").GetString()!, l => l.GetProperty("id").GetGuid());
+        (await owner.PostAsJsonAsync($"/api/v1/items/{file}/permissions", new { targets = new[] { User(viewerId) }, levelId = levels["viewer"], notify = false }))
+            .EnsureSuccessStatusCode();
+        async Task<(string, string)> Default(HttpClient who)
+        {
+            var p = await (await who.GetAsync($"/api/v1/items/{file}/sharing-policy")).ReadJsonAsync();
+            return (p.GetProperty("defaultLinkScope").GetString()!, p.GetProperty("defaultLinkLevel").GetString()!);
+        }
+
+        (await Default(owner)).Should().Be(("existing", "view"), "the organisation's default is a link for people who already have access");
+        (await admin.PutAsJsonAsync("/api/v1/settings", new Dictionary<string, object> { ["share.default_link_scope"] = "sideways" })).StatusCode
+            .Should().Be(HttpStatusCode.BadRequest);
+        (await admin.PutAsJsonAsync("/api/v1/settings", new Dictionary<string, object> { ["share.default_link_scope"] = "anyone", ["share.default_link_level"] = "edit" }))
+            .EnsureSuccessStatusCode();
+        try
+        {
+            (await Default(owner)).Should().Be(("anyone", "edit"));
+            (await Default(viewer)).Should().Be(("existing", "view"), "a viewer gives no access through a link");
+            (await admin.PutAsJsonAsync("/api/v1/settings", new Dictionary<string, object> { ["share.link_allow_edit"] = false })).EnsureSuccessStatusCode();
+            (await Default(owner)).Should().Be(("anyone", "view"), "links for anyone may not edit");
+            // The item itself stays inside the organisation: the link reaches the organisation, and may edit again.
+            (await owner.PutAsJsonAsync($"/api/v1/items/{file}/external-sharing", new { external = "off" })).EnsureSuccessStatusCode();
+            (await Default(owner)).Should().Be(("organization", "edit"));
+            (await owner.PostAsJsonAsync("/api/v1/share-links", new
+            {
+                resourceType = "file", resourceId = file, allowDownload = true, allowEdit = true, requireLogin = true, scope = "organization",
+                levelId = levels["editor"], expiresAt = (DateTime?)null, maxAccessCount = (int?)null,
+            })).StatusCode.Should().Be(HttpStatusCode.OK);
+        }
+        finally
+        {
+            (await admin.PutAsJsonAsync("/api/v1/settings", new Dictionary<string, object>
+            {
+                ["share.default_link_scope"] = "existing", ["share.default_link_level"] = "view", ["share.link_allow_edit"] = true,
+            })).EnsureSuccessStatusCode();
+        }
+    }
+
     [Fact]
     public async Task Access_list_leaves_out_Space_groups_nobody_is_in()
     {

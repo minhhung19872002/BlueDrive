@@ -297,6 +297,11 @@ public class BlueAdminContractTests(BlueIdApiFactory factory)
         fields["logoUrl"].GetProperty("tags").EnumerateArray().Select(t => t.GetString()).Should().Equal("branding");
         fields["externalSharing"].GetProperty("constraints").GetProperty("options").EnumerateArray().Select(o => o.GetProperty("value").GetString())
             .Should().Equal("ONLY_ORG", "EXISTING_GUESTS", "NEW_AND_EXISTING_GUESTS", "ANYONE");
+        // Proposal 3: the default link type and permission.
+        fields["defaultLinkScope"].GetProperty("constraints").GetProperty("options").EnumerateArray().Select(o => o.GetProperty("value").GetString())
+            .Should().Equal("EXISTING", "ORGANIZATION", "ANYONE");
+        fields["defaultLinkLevel"].GetProperty("constraints").GetProperty("options").EnumerateArray().Select(o => o.GetProperty("value").GetString())
+            .Should().Equal("VIEW", "EDIT");
         var original = fields["siteCreation"].GetProperty("value").GetString()!;
         var etag = doc.GetProperty("etag").GetString();
 

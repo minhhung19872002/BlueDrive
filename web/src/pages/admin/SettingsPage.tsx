@@ -69,6 +69,21 @@ function SettingInput({ setting, disabled, id, value, checked, onChange }: Setti
           options={['everyone', 'approval', 'admins'].map((l) => ({ value: l, label: t(`settings.siteCreation.${l}`) }))}
         />
       )
+    case 'link_scope':
+    case 'link_level':
+      return (
+        <Select
+          id={id}
+          value={value as string | undefined}
+          onChange={onChange}
+          disabled={disabled}
+          style={{ maxWidth: 320 }}
+          options={(setting.type === 'link_scope' ? ['existing', 'organization', 'anyone'] : ['view', 'edit']).map((l) => ({
+            value: l,
+            label: t(`settings.${setting.type === 'link_scope' ? 'linkScope' : 'linkLevel'}.${l}`),
+          }))}
+        />
+      )
     default:
       return <Input id={id} value={value as string | undefined} onChange={onChange} disabled={disabled} maxLength={1000} />
   }

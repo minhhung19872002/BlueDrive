@@ -34,6 +34,10 @@ gia hạn quyền của khách. `sharing-policy` trả `canShareOutside`; `anyon
 Quyền của khách có hạn chung `guest.access_expire_days` (0 = tắt): mỗi lần cấp, đổi hạn hay gia hạn, hạn không vượt quá hôm nay + N ngày;
 không ghi hạn thì nhận đúng N ngày. Người trong tổ chức không chịu hạn này.
 
+Kiểu liên kết mặc định `share.default_link_scope` (existing / organization / anyone) và quyền mặc định `share.default_link_level`
+(view / edit): `sharing-policy` trả `defaultLinkScope`/`defaultLinkLevel` đã hẹp lại theo các tầng trên và quyền của người chia sẻ. Chỉ
+mặc định `existing` được tạo tự động khi mở tab Liên kết; mặc định rộng hơn cần người dùng bấm "Tạo liên kết".
+
 ## 3. Liên kết
 
 | Loại | Ai mở được | Ghi chú |

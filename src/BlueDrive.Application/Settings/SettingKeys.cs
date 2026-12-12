@@ -41,6 +41,11 @@ public static class SettingKeys
     public const string ShareAnyoneLinkMaxDays = "share.anyone_link_max_days";
     /// <summary>Names of the user groups whose members may share outside the organisation (guests, "anyone" links); empty = everyone.</summary>
     public const string ShareExternalGroups = "share.external_groups";
+    /// <summary>SharePoint's default link type: who the link made when the share dialog opens reaches — existing (people with access),
+    /// organization (anyone signed in to the organisation) or anyone; narrowed per item to what policy and the sharer allow.</summary>
+    public const string ShareDefaultLinkScope = "share.default_link_scope";
+    /// <summary>SharePoint's default link permission: view or edit (edit only where the sharer may edit and links may give it).</summary>
+    public const string ShareDefaultLinkLevel = "share.default_link_level";
     public const string GuestEnabled = "guest.enabled";
     public const string GuestAllowedDomains = "guest.allowed_domains";
     public const string GuestBlockedDomains = "guest.blocked_domains";
@@ -110,6 +115,8 @@ public static class SettingKeys
         new(ShareExternal, "anyone", "Chia sẻ", "Chia sẻ ra ngoài (tầng hệ thống; Space, thư mục, tệp chỉ đặt chặt hơn)", "external"),
         new(ShareAnyoneLinkMaxDays, 30, "Chia sẻ", "Thời hạn tối đa của liên kết cho bất kỳ ai (ngày, 0 = không giới hạn)", "number"),
         new(ShareExternalGroups, Array.Empty<string>(), "Chia sẻ", "Chỉ thành viên các nhóm được chia sẻ ra ngoài — cho khách, liên kết cho bất kỳ ai (tên nhóm; để trống = mọi người)", "tags"),
+        new(ShareDefaultLinkScope, "existing", "Chia sẻ", "Kiểu liên kết mặc định khi mở hộp thoại chia sẻ (hẹp lại theo chính sách của mục và quyền của người chia sẻ)", "link_scope"),
+        new(ShareDefaultLinkLevel, "view", "Chia sẻ", "Quyền mặc định của liên kết", "link_level"),
         new(GuestEnabled, true, "Khách bên ngoài", "Cho phép chia sẻ cho khách bên ngoài (khách mời BlueID)", "boolean"),
         new(GuestAllowedDomains, Array.Empty<string>(), "Khách bên ngoài", "Chỉ chia sẻ cho khách có email thuộc các tên miền (để trống = mọi tên miền)", "tags"),
         new(GuestBlockedDomains, Array.Empty<string>(), "Khách bên ngoài", "Không chia sẻ cho khách có email thuộc các tên miền", "tags"),

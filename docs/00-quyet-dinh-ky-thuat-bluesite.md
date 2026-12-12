@@ -1427,6 +1427,18 @@ Mã ở `src/BlueDrive.Api/BlueAdmin/`, phép thử `BlueAdminContractTests`.
   sẵn có (`ExpiryReminders`: nhắc trước 3 ngày, báo khi hết).
 - Liên kết "người cụ thể" có khách không đổi (liên kết có hạn riêng); BlueID vẫn quyết định tài khoản khách còn hay không.
 
+## Kiểu liên kết mặc định (như "File and folder links" của SharePoint, 13/12/2026)
+
+- Thiết đặt `share.default_link_scope` (`existing` mặc định / `organization` / `anyone`) và `share.default_link_level` (`view` / `edit`).
+- Máy chủ hẹp lại cho từng mục và từng người (`SharingPolicyHandlers.DefaultLinkAsync`, trả trong `GET /items/{id}/sharing-policy`):
+  `anyone` mà tầng nào cấm hoặc người không được chia sẻ ra ngoài → `organization`; không có quyền chia sẻ, hoặc luật Space
+  (`EnsureCanShareAsync`) chặn → `existing`; `edit` chỉ khi người sửa được mục, liên kết "bất kỳ ai" được phép sửa
+  (`share.link_allow_edit`) và Space không khoá. Nhờ vậy liên kết tạo theo mặc định không bao giờ bị từ chối.
+- Lý do "Khác có chủ ý" ngày 08/12/2026 vẫn đúng: liên kết trong tổ chức / bất kỳ ai cấp quyền ngay khi tạo. Vì vậy tab Liên kết chỉ **tự tạo**
+  liên kết khi mặc định là `existing` (như trước); mặc định rộng hơn thì hiện nút "Tạo liên kết" kèm câu "ai mở được, quyền gì" — mở hộp
+  thoại không bao giờ tự chia sẻ. Tab cũng luôn ghi liên kết hiện tại mở được cho ai.
+- BlueAdmin mục 9: `defaultLinkScope` (`EXISTING`/`ORGANIZATION`/`ANYONE`), `defaultLinkLevel` (`VIEW`/`EDIT`), kiểu `enum`, `tags: ["security"]`.
+
 ## Xoá vĩnh viễn site đã xoá (như "Permanently delete" của Deleted sites, 13/12/2026)
 
 - `DELETE /api/v1/sites/{id}/purge`: chỉ quản trị BlueSite (`SiteAccess.DemandAdminAsync`, như khôi phục), chỉ site đang ở thùng rác

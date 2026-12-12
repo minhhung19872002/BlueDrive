@@ -22,6 +22,9 @@ bạ và thẻ đăng nhập. Màn hình quản trị của BlueDrive chỉ xem 
   được chia sẻ cho khách và dùng liên kết "Bất kỳ ai" (để trống = mọi người; quản trị viên cũng phải ở trong nhóm);
   `guest.access_expire_days` — quyền của khách hết hạn tối đa N ngày sau khi cấp hoặc gia hạn (0 = không bắt buộc). Đổi hai thiết đặt này không
   thu lại quyền, liên kết đã có: rà bằng báo cáo chia sẻ ra ngoài.
+- *Cấu hình hệ thống*, nhóm **Chia sẻ**: *Kiểu liên kết mặc định* (chỉ người đã có quyền / mọi người trong tổ chức / bất kỳ ai) và *Quyền mặc
+  định của liên kết* (xem / chỉnh sửa) — liên kết đề xuất khi người dùng bấm "Tạo liên kết"; tự hẹp lại khi mục hoặc người chia sẻ không được
+  phép mức đó. Cũng sửa được ở BlueAdmin mục 9.
 - Người được cấp giấy phép **drive.standard** có Drive cá nhân; thu hồi giấy phép ở BlueID là mất quyền dùng BlueDrive.
 
 ## 3. Vai trò và phân quyền chức năng (#7–9, #54)

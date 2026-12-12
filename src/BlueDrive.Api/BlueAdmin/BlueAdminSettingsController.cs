@@ -29,12 +29,26 @@ public sealed class BlueAdminSettingsController(ISettingsService settings, ISend
 
     private static readonly (string Contract, string Stored)[] SiteCreation = [("EVERYONE", "everyone"), ("APPROVAL", "approval"), ("ADMINS", "admins")];
 
+    private static readonly (string Contract, string Stored)[] LinkScopes = [("EXISTING", "existing"), ("ORGANIZATION", "organization"), ("ANYONE", "anyone")];
+
+    private static readonly (string Contract, string Stored)[] LinkLevels = [("VIEW", "view"), ("EDIT", "edit")];
+
+    /// <summary>The options of each enum field.</summary>
+    private static readonly Dictionary<string, (string Contract, string Stored)[]> EnumOptions = new()
+    {
+        ["externalSharing"] = ExternalLevels, ["siteCreation"] = SiteCreation, ["defaultLinkScope"] = LinkScopes, ["defaultLinkLevel"] = LinkLevels,
+    };
+
     private static readonly Spec[] Specs =
     [
         new("externalSharing", SettingKeys.ShareExternal, "enum", "sharing", false, ["security"], v => Map(ExternalLevels, v, toContract: true),
             v => MapBack(ExternalLevels, v), Path: "/admin/settings"),
         new("anyoneLinkMaxDays", SettingKeys.ShareAnyoneLinkMaxDays, "int", "sharing", false, ["security"], Int, v => NonNegative(v, 3650),
             new FieldConstraints(Min: 0, Max: 3650), "/admin/settings"),
+        new("defaultLinkScope", SettingKeys.ShareDefaultLinkScope, "enum", "sharing", false, ["security"], v => Map(LinkScopes, v, toContract: true),
+            v => MapBack(LinkScopes, v), Path: "/admin/settings"),
+        new("defaultLinkLevel", SettingKeys.ShareDefaultLinkLevel, "enum", "sharing", false, ["security"], v => Map(LinkLevels, v, toContract: true),
+            v => MapBack(LinkLevels, v), Path: "/admin/settings"),
         new("linkAllowEdit", SettingKeys.ShareLinkAllowEdit, "bool", "sharing", false, ["security"], Bool, BoolBack, Path: "/admin/settings"),
         new("guestsEnabled", SettingKeys.GuestEnabled, "bool", "sharing", false, ["security"], Bool, BoolBack, Path: "/admin/guests"),
         new("guestAllowedDomains", SettingKeys.GuestAllowedDomains, "text", "sharing", false, ["security"], Lines, LinesBack,
@@ -112,7 +126,7 @@ public sealed class BlueAdminSettingsController(ISettingsService settings, ISend
             var editable = c.CanWrite && (c.DriveAdmin || (s.SiteSetting && c.SiteAdmin));
             var label = "drive.set." + s.Key;
             var constraints = s.Type == "enum"
-                ? new FieldConstraints(Options: (s.Key == "externalSharing" ? ExternalLevels : SiteCreation)
+                ? new FieldConstraints(Options: EnumOptions[s.Key]
                     .Select(o => new FieldOption(o.Contract, $"{label}.{o.Contract}", T($"{label}.{o.Contract}"))).ToList())
                 : s.Constraints;
             return new FieldDescriptor(s.Key, s.Type, label, T(label), s.Read(json.RootElement.Clone()), editable, label + ".help", T(label + ".help"),

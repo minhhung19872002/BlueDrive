@@ -111,10 +111,32 @@ export default function LinkShareTab({ resourceType, resourceId, canDownload }: 
     invalidate: [qk.shareLinks(resourceType, resourceId)],
   })
 
-  // No usable link yet: create one as soon as the tab opens (once). Signed-in users only by default,
-  // like SharePoint's "people in your organization" link — making it public is an explicit choice below.
+  // The organisation's default link type and permission (share.default_link_scope / share.default_link_level), already narrowed by the
+  // server to what this person may make here.
+  const defaults = policy.data
+  const wide = !!defaults && defaults.defaultLinkScope !== 'existing'
+  const defaultRequest = (): SaveShareLinkRequest =>
+    wide
+      ? {
+          resourceType,
+          resourceId,
+          allowDownload: canDownload,
+          allowEdit: defaults.defaultLinkLevel === 'edit',
+          requireLogin: defaults.defaultLinkScope !== 'anyone',
+          scope: defaults.defaultLinkScope,
+          levelId: (defaults.defaultLinkLevel === 'edit' ? editorId : viewerId) ?? null,
+          people: [],
+          expiresAt: null,
+          maxAccessCount: null,
+        }
+      : toRequest({ allowDownload: canDownload, audience: 'existing' })
+
+  // No usable link yet: create one as soon as the tab opens (once) when it gives nobody new access — for people who already have access,
+  // like Google Drive's "Copy link". A default that reaches the organisation or anyone gives access, so it waits for the button below:
+  // opening the dialog alone never shares.
   useEffect(() => {
     if (!canShare || !links.isSuccess || usable || autoCreated.current) return
+    if (!legacy && (wide || (!defaults && !policy.isError))) return
     autoCreated.current = true
     create.mutate(
       legacy
@@ -132,7 +154,7 @@ export default function LinkShareTab({ resourceType, resourceId, canDownload }: 
           }
         : { resourceType, resourceId, allowDownload: canDownload, allowEdit: false, requireLogin: true, expiresAt: null, maxAccessCount: null },
     )
-  }, [canShare, links.isSuccess, usable, legacy, create, resourceType, resourceId, canDownload])
+  }, [canShare, links.isSuccess, usable, legacy, wide, defaults, policy.isError, create, resourceType, resourceId, canDownload])
 
   // The settings form always shows the current link's values.
   useEffect(() => {
@@ -182,16 +204,23 @@ export default function LinkShareTab({ resourceType, resourceId, canDownload }: 
               </Popconfirm>
             )}
           </Space.Compact>
+          <Typography.Text type="secondary" style={{ display: 'block', marginTop: 8 }}>
+            {t(`sharing.linkAudience.${current.scope}`, { level: current.levelName ?? '' })}
+          </Typography.Text>
         </>
       ) : canShare ? (
-        <Button
-          type="primary"
-          icon={<LinkOutlined />}
-          loading={create.isPending}
-          onClick={() => create.mutate(toRequest({ allowDownload: canDownload, audience: 'existing' }))}
-        >
-          {t('sharing.newLink')}
-        </Button>
+        <>
+          <Button type="primary" icon={<LinkOutlined />} loading={create.isPending} onClick={() => create.mutate(defaultRequest())}>
+            {t('sharing.newLink')}
+          </Button>
+          {wide && (
+            <Typography.Text type="secondary" style={{ display: 'block', marginTop: 8 }}>
+              {t(`sharing.linkAudience.${defaults.defaultLinkScope}`, {
+                level: t(`settings.linkLevel.${defaults.defaultLinkLevel}`),
+              })}
+            </Typography.Text>
+          )}
+        </>
       ) : (
         <Alert type="info" showIcon title={t('sharing.noLinks')} />
       )}

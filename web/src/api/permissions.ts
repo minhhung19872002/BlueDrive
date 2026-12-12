@@ -182,6 +182,9 @@ export interface ItemSharingPolicy {
   canChangeItem: boolean
   /** False when the administrator lets only some groups share outside the organisation and the person is in none of them. */
   canShareOutside: boolean
+  /** The organisation's default link, narrowed to what this person may make here (made when the link tab opens). */
+  defaultLinkScope: 'existing' | 'organization' | 'anyone'
+  defaultLinkLevel: 'view' | 'edit'
 }
 
 export interface SpaceSharingPolicy {

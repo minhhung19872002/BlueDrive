@@ -50,7 +50,7 @@ Ký hiệu cột BlueSite/BlueDrive: **Có** / **Thiếu** / **Khác có chủ �
 | Khách được chia sẻ mục không phải của họ | `guest.can_share` (mặc định bật như SharePoint): tắt thì khách không chia sẻ, tạo liên kết, quản lý quyền trên mục không do họ tạo | Có (11/12/2026) | BlueDrive + BlueAdmin mục 9 (`guestsCanShare`); `SharingModelTests.Guests_share_on_only_while_the_organisation_lets_them`, `GuestResharingTests` |
 | Quyền khách tự hết hạn sau N ngày | `guest.access_expire_days`: quyền của khách cấp / đổi / gia hạn hết hạn tối đa N ngày kể từ lúc đó (không ghi hạn = N ngày); nhắc trước 3 ngày như mọi quyền có hạn | Có (13/12/2026) | BlueDrive + BlueAdmin mục 9 (`guestAccessExpireDays`); `SharingModelTests.A_guests_access_ends_within_the_organisations_limit` |
 | Mã xác minh phải xác thực lại sau N ngày | — (khách đăng nhập qua BlueID) | Khác có chủ ý | — |
-| Kiểu liên kết mặc định (người cụ thể / trong tổ chức / bất kỳ ai) | Luôn "Hạn chế" | Khác có chủ ý | Liên kết "trong tổ chức"/"bất kỳ ai" của BlueDrive cấp quyền ngay khi tạo, và tab Liên kết tự tạo liên kết khi mở → mặc định khác "Hạn chế" thì chỉ cần mở hộp chia sẻ là đã cấp quyền cho cả tổ chức (08/12/2026) |
+| Kiểu liên kết mặc định (người cụ thể / trong tổ chức / bất kỳ ai) + quyền mặc định (xem / sửa) | `share.default_link_scope` (existing / organization / anyone) + `share.default_link_level` (view / edit), hẹp lại theo chính sách của mục và quyền người chia sẻ (`sharing-policy` trả `defaultLinkScope`/`defaultLinkLevel`). Mặc định rộng hơn "người đã có quyền" **không tự tạo** khi mở tab Liên kết — người dùng bấm "Tạo liên kết" (lý do "Khác có chủ ý" ngày 08/12/2026 vẫn giữ) | Có (13/12/2026) | BlueDrive + BlueAdmin mục 9 (`defaultLinkScope`, `defaultLinkLevel`); `SharingModelTests.The_default_link_is_narrowed_to_what_the_person_may_make` |
 | Cho chủ OneDrive xem tên người đã xem tệp | Ngăn thông tin tệp "Người đã mở tệp" (người sửa được tệp), tắt bằng `share.show_file_viewers`; tệp trong site còn theo `bluesite.track_viewers` | Có (08/12/2026) | BlueDrive; `FileViewersTests`, e2e `file-viewers.spec.ts` |
 | Cho chủ site hiện tên người xem trang | `bluesite.track_viewers` | Có | BlueSite |
 | Liên kết ngắn | Mọi liên kết chia sẻ đã ở dạng ngắn `<địa chỉ>/s/<mã>` (mã ngẫu nhiên 32 byte, không chứa đường dẫn tệp) — không cần thiết đặt bật/tắt | Có | BlueDrive |
@@ -96,7 +96,7 @@ Trả 404 (chờ trang thật): trang Settings tổng, giới hạn dung lượn
 
 1. ~~**BlueAdmin: site đã xoá**~~ — đã làm (13/12/2026): `status=deleted` + `deletedAt`, `POST /sites/{id}/restore`.
 2. ~~**BlueAdmin mục 9: tên miền khách**~~ — đã khai (13/12/2026), cùng `guestAccessExpireDays`, `guestsCanShare`.
-3. **Kiểu liên kết mặc định** khi chia sẻ (người cụ thể / trong tổ chức / bất kỳ ai) — thiết đặt mới + BlueAdmin mục 9.
+3. ~~**Kiểu liên kết mặc định**~~ — đã làm (`share.default_link_scope` / `share.default_link_level`, BlueAdmin mục 9, 13/12/2026).
 4. ~~**Chỉ nhóm được chỉ định mới chia sẻ ra ngoài**~~ — đã làm (`share.external_groups`, 12/12/2026).
 5. ~~**Hạn chung cho quyền của khách**~~ — đã làm (`guest.access_expire_days`, 13/12/2026).
 6. Thiết bị không được quản lý / vị trí mạng — cần yêu cầu gửi BlueID trước (R-mới), không làm riêng ở BlueDrive.

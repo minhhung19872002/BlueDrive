@@ -102,6 +102,10 @@ public sealed class UpdateSettingsHandler(IAppDbContext db, ISettingsService set
         "https_url" when v.ValueKind != JsonValueKind.String || !IsHttpsOrEmpty(v.GetString()!) => "Giá trị phải là địa chỉ https (hoặc để trống).",
         "external" when v.ValueKind != JsonValueKind.String || v.GetString() is not ("off" or "existing_guests" or "new_and_existing_guests" or "anyone")
             => "Mức chia sẻ ra ngoài không hợp lệ.",
+        "link_scope" when v.ValueKind != JsonValueKind.String || v.GetString() is not ("existing" or "organization" or "anyone")
+            => "Kiểu liên kết mặc định phải là existing, organization hoặc anyone.",
+        "link_level" when v.ValueKind != JsonValueKind.String || v.GetString() is not ("view" or "edit")
+            => "Quyền mặc định của liên kết phải là view hoặc edit.",
         "site_creation" when v.ValueKind != JsonValueKind.String || v.GetString() is not ("everyone" or "approval" or "admins")
             => "Chính sách tạo site phải là everyone, approval hoặc admins.",
         _ => null,

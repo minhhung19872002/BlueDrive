@@ -379,7 +379,9 @@
     "changedCount": "{{count}} thay đổi chưa lưu",
     "undo": "Hoàn tác",
     "save": "Lưu cấu hình",
-    "saved": "Đã lưu {{count}} cấu hình."
+    "saved": "Đã lưu {{count}} cấu hình.",
+    "linkScope": { "existing": "Chỉ người đã có quyền", "organization": "Mọi người trong tổ chức", "anyone": "Bất kỳ ai có liên kết" },
+    "linkLevel": { "view": "Xem", "edit": "Chỉnh sửa" }
   },
   "mediaType": {
     "image": "Ảnh",
@@ -1109,7 +1111,13 @@
     "qrDownload": "Tải mã QR",
     "revoke": "Thu hồi liên kết",
     "revokeConfirm": "Thu hồi liên kết này? Người đang giữ liên kết sẽ không truy cập được nữa.",
-    "linkRevoked": "Đã thu hồi liên kết."
+    "linkRevoked": "Đã thu hồi liên kết.",
+    "linkAudience": {
+      "existing": "Chỉ người đã có quyền mở được liên kết này.",
+      "organization": "Mọi người trong tổ chức có liên kết mở được với quyền {{level}}.",
+      "specific": "Chỉ những người được chọn mở được liên kết này với quyền {{level}}.",
+      "anyone": "Bất kỳ ai có liên kết mở được với quyền {{level}}, không cần đăng nhập."
+    }
   },
   "access": {
     "title": "Quản lý quyền truy cập: {{name}}",

@@ -1,5 +1,6 @@
 using BlueDrive.Application.Abstractions;
 using BlueDrive.Application.Common;
+using BlueDrive.Domain.Common;
 using BlueDrive.Domain.Enums;
 using BlueDrive.Domain.Permissions;
 using MediatR;
@@ -9,9 +10,14 @@ namespace BlueDrive.Application.Features.Access;
 
 // Spec 5.4: sharing policies of an item and of a Space.
 
-/// <summary>What the sharing screens need: how far sharing may go here and why.</summary>
+/// <summary>
+/// What the sharing screens need: how far sharing may go here and why. <c>DefaultLinkScope</c> (existing / organization / anyone) and
+/// <c>DefaultLinkLevel</c> (view / edit) are the organisation's default link (<see cref="BlueDrive.Application.Settings.SettingKeys.ShareDefaultLinkScope"/>)
+/// narrowed to what this person may make here, so the link the dialog makes on opening is never refused.
+/// </summary>
 public sealed record ItemSharingPolicyDto(ExternalSharing External, string ExternalLabel, string ExternalSource, int AnyoneLinkMaxDays, bool AnyoneLinksAllowed,
-    bool MembersShareOutside, bool AllowItemSharing, bool InSpace, ExternalSharing? ItemExternal, bool CanChangeItem, bool CanShareOutside);
+    bool MembersShareOutside, bool AllowItemSharing, bool InSpace, ExternalSharing? ItemExternal, bool CanChangeItem, bool CanShareOutside,
+    string DefaultLinkScope, string DefaultLinkLevel);
 
 public sealed record GetItemSharingPolicyQuery(Guid ItemId) : IRequest<ItemSharingPolicyDto>;
 
@@ -37,9 +43,37 @@ public sealed class SharingPolicyHandlers(IAppDbContext db, ICurrentUser me, IIt
         var p = await policy.EffectiveAsync(q.ItemId, ct);
         var node = await db.Securables.AsNoTracking().FirstAsync(s => s.Id == q.ItemId, ct);
         var outside = await policy.MayShareOutsideAsync(uid, ct);
-        return new ItemSharingPolicyDto(p.External, SharingPolicy.Label(p.External), p.ExternalSource, p.AnyoneLinkMaxDays, outside && p.External == ExternalSharing.Anyone,
+        var anyoneAllowed = outside && p.External == ExternalSharing.Anyone;
+        var (scope, level) = await DefaultLinkAsync(uid, q.ItemId, rights, anyoneAllowed, ct);
+        return new ItemSharingPolicyDto(p.External, SharingPolicy.Label(p.External), p.ExternalSource, p.AnyoneLinkMaxDays, anyoneAllowed,
             p.MembersShareOutside, p.AllowItemSharing, p.InSpace, p.ItemExternal,
-            rights.Has(AccessRight.ManagePermissions) && node.Kind is SecurableKind.Folder or SecurableKind.File, outside);
+            rights.Has(AccessRight.ManagePermissions) && node.Kind is SecurableKind.Folder or SecurableKind.File, outside, scope, level);
+    }
+
+    /// <summary>
+    /// The organisation's default link, narrowed by the same rules <c>SaveShareLinkCommand</c> applies: "anyone" only where every tier
+    /// allows it (else a link for the organisation), a link giving access only with a sharing right and within the Space's rules (else one
+    /// for people who already have access), editing only for someone who edits, where links may edit and the Space is not locked.
+    /// </summary>
+    private async Task<(string Scope, string Level)> DefaultLinkAsync(Guid uid, Guid itemId, AccessRight rights, bool anyoneAllowed, CancellationToken ct)
+    {
+        var scope = await settings.GetAsync(BlueDrive.Application.Settings.SettingKeys.ShareDefaultLinkScope, "existing", ct);
+        if (scope is not ("organization" or "anyone")) return ("existing", "view");
+        if (scope == "anyone" && !anyoneAllowed) scope = "organization";
+        if ((rights & (AccessRight.ShareInternal | AccessRight.CreateLinks | AccessRight.ManagePermissions)) == 0) return ("existing", "view");
+        try
+        {
+            await policy.EnsureCanShareAsync(uid, itemId, [(PrincipalKind.Everyone, StableGuid.Everyone)], breaksInheritance: scope != "anyone", ct);
+        }
+        catch (ForbiddenException)
+        {
+            return ("existing", "view");
+        }
+        if (await settings.GetAsync(BlueDrive.Application.Settings.SettingKeys.ShareDefaultLinkLevel, "view", ct) != "edit" || !rights.Has(AccessRight.EditItems))
+            return (scope, "view");
+        if (scope == "anyone" && !await settings.GetAsync(BlueDrive.Application.Settings.SettingKeys.ShareLinkAllowEdit, true, ct)) return (scope, "view");
+        var (_, locked) = await engine.GetWithLockAsync(uid, itemId, ct);
+        return (scope, locked ? "view" : "edit");
     }
 
     public async Task<Unit> Handle(SetItemExternalSharingCommand cmd, CancellationToken ct)
