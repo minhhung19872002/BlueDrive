@@ -82,7 +82,7 @@ public class BackupRestoreTests(ApiFactory factory)
         await using var server = await S3TestServer.StartAsync();
         var scratch = Path.Combine(factory.StorageRoot, "s3-backup-" + Guid.NewGuid().ToString("N"));
         var storageOptions = Options.Create(server.StorageOptions(Path.Combine(scratch, "storage")));
-        var backupOptions = Options.Create(new BackupOptions { Root = Path.Combine(scratch, "backups"), S3Enabled = true });
+        var backupOptions = Options.Create(new BackupOptions { Root = Path.Combine(scratch, "backups"), S3Enabled = true, MinFreeGb = 0 });
         using var s3 = new S3FileStorage(storageOptions);
         var content = new FileContentService(s3, storageOptions);
         var data1 = RandomNumberGenerator.GetBytes(200_000);
@@ -136,5 +136,27 @@ public class BackupRestoreTests(ApiFactory factory)
         report.Remaining.Should().Be(0);
         using var client = server.CreateClient();
         (await client.ListObjectsV2Async(new Amazon.S3.Model.ListObjectsV2Request { BucketName = S3TestServer.Bucket })).S3Objects.Should().BeNullOrEmpty();
+    }
+
+    /// <summary>Review B3: a backup that cannot fit on its disk fails before writing anything, with the reason, instead of filling it.</summary>
+    [Fact]
+    public async Task A_backup_that_cannot_fit_stops_before_writing()
+    {
+        var root = Path.Combine(factory.StorageRoot, "tight-backups-" + Guid.NewGuid().ToString("N"));
+        using var scope = factory.Services.CreateScope();
+        var sp = scope.ServiceProvider;
+        // A reserve far beyond any disk: whatever this machine has free is not enough.
+        var runner = ActivatorUtilities.CreateInstance<BackupRunner>(sp, Options.Create(new BackupOptions { Root = root, MinFreeGb = 10_000_000 }));
+        Directory.CreateDirectory(root);
+        var db = sp.GetRequiredService<AppDbContext>();
+        var queued = new BackupJob { Type = BackupType.Manual, Status = JobStatus.Queued, Mode = "full", CreatedAt = DateTime.UtcNow };
+        db.BackupJobs.Add(queued);
+        await db.SaveChangesAsync();
+        var act = () => runner.RunAsync(queued.Id, CancellationToken.None);
+        await act.Should().ThrowAsync<IOException>();
+        var job = await db.BackupJobs.AsNoTracking().SingleAsync(b => b.Id == queued.Id);
+        job.Status.Should().Be(JobStatus.Failed);
+        job.Error.Should().Contain("Không đủ chỗ trống để sao lưu");
+        Directory.EnumerateFileSystemEntries(root).Should().BeEmpty("nothing is left half-written");
     }
 }

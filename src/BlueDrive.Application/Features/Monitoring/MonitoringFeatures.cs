@@ -195,6 +195,25 @@ public interface IDiskInfo
 {
     long FreeBytes();
     long TotalBytes();
+    /// <summary>Space always left free for the database and the system (<c>Storage:MinFreeGb</c>).</summary>
+    long ReserveBytes();
+}
+
+/// <summary>
+/// Review B2: a file being uploaded exists several times on the server's disk at once (the received copy, the encrypted copy, the
+/// stored one); quotas are per Space, not per disk. An upload that would leave less than the reserve is refused with 507 before any
+/// byte is taken — a full disk stops PostgreSQL and with it everyone.
+/// </summary>
+public static class DiskRoom
+{
+    public static void Ensure(IDiskInfo disk, long incoming)
+    {
+        var free = disk.FreeBytes();
+        if (free < 0) return;
+        if (free - incoming < disk.ReserveBytes())
+            throw new AppException("Máy chủ sắp hết chỗ trống trên đĩa nên tạm thời không nhận tệp. Vui lòng thử lại sau hoặc báo quản trị viên.", 507)
+                { Code = ErrorCodes.DiskFull };
+    }
 }
 
 // ---------- #14 alerts ----------

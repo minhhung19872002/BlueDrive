@@ -10,6 +10,8 @@ public sealed class StorageOptions
     /// <summary>"local" (docker volume) or "s3".</summary>
     public string Provider { get; set; } = "local";
     public string LocalRoot { get; set; } = "storage-data";
+    /// <summary>Review B2: GB of the storage disk never filled by uploads (the database writes there too).</summary>
+    public double MinFreeGb { get; set; } = 5;
     public bool EncryptAtRest { get; set; } = true;
     /// <summary>
     /// Server-side deduplication of file contents (Storage:Dedup, default on): new file versions are stored as content-defined chunks shared

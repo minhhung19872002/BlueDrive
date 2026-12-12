@@ -38,6 +38,9 @@ public class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         builder.UseSetting("Picker:AllowedOrigins", "https://mail.blue.test/, http://localhost:5173,https://mail.blue.test");
         builder.UseSetting("Storage:LocalRoot", Path.Combine(StorageRoot, "storage"));
         builder.UseSetting("Storage:MasterKey", Convert.ToBase64String(new byte[32]));
+        // The free-disk reserve depends on the machine running the tests; DiskRoomTests cover it.
+        builder.UseSetting("Storage:MinFreeGb", "0");
+        builder.UseSetting("Backup:MinFreeGb", "0");
         builder.UseSetting("Backup:Root", Path.Combine(StorageRoot, "backups"));
         builder.UseSetting("OnlyOffice:JwtSecret", OnlyOfficeSecret);
         builder.UseSetting("OnlyOffice:PublicUrl", "http://public.test/office");

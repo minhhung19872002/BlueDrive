@@ -27,6 +27,9 @@ bạ và thẻ đăng nhập. Màn hình quản trị của BlueDrive chỉ xem 
   phép mức đó. Cũng sửa được ở BlueAdmin mục 9.
 - *Cấu hình hệ thống*, nhóm **Lưu trữ**: tải nhiều mục thành một tệp zip tối đa `download.zip_max_files` tệp (mặc định 10 000) và
   `download.zip_max_gb` GB (mặc định 20); vượt thì người dùng được báo chọn ít mục hơn hoặc dùng BlueDrive Desktop.
+- Chỗ trống dự trữ trên đĩa: tải lên bị từ chối (507, "Máy chủ sắp hết chỗ trống…") khi nhận tệp sẽ để lại ít hơn `Storage__MinFreeGb` GB
+  (mặc định 5) trên ổ lưu trữ; sao lưu không chạy (báo lỗi trong lịch sử sao lưu) khi ổ sao lưu không đủ ước tính + `Backup__MinFreeGb` GB.
+  Nên đặt đích sao lưu ở ổ khác hoặc bật sao chép S3.
 - Người được cấp giấy phép **drive.standard** có Drive cá nhân; thu hồi giấy phép ở BlueID là mất quyền dùng BlueDrive.
 
 ## 3. Vai trò và phân quyền chức năng (#7–9, #54)

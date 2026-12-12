@@ -194,8 +194,8 @@ function createUpload(task: UploadTask, file: File): Upload {
         bffSignIn()
         return false
       }
-      // Network errors, server errors and tus conflicts are retried; validation errors are final.
-      return status === 0 || status === 409 || status === 423 || status >= 500
+      // Network errors, server errors and tus conflicts are retried; validation errors and a full server disk (507) are final.
+      return status === 0 || status === 409 || status === 423 || (status >= 500 && status !== 507)
     },
     onProgress: (sent) => {
       const now = performance.now()

@@ -3,6 +3,7 @@ using System.Reflection;
 using System.Security.Cryptography;
 using System.Text.Json;
 using BlueDrive.Application.Abstractions;
+using BlueDrive.Application.Common;
 using BlueDrive.Application.Features.Monitoring;
 using BlueDrive.Application.Features.Operations;
 using BlueDrive.Application.Settings;
@@ -27,6 +28,8 @@ public sealed class BackupOptions
     public string PgRestore { get; set; } = "pg_restore";
     /// <summary>Longest a pg_dump or pg_restore may run before it is killed and the backup marked failed.</summary>
     public int PgTimeoutMinutes { get; set; } = 180;
+    /// <summary>Review B3: GB of the backup disk a backup never takes (it is often the disk the data and database live on).</summary>
+    public double MinFreeGb { get; set; } = 5;
 }
 
 public sealed record BackupManifest(Guid Id, string Mode, Guid? BasedOn, DateTime CreatedAt, string AppVersion,
@@ -68,6 +71,7 @@ public sealed class BackupRunner(
             var fullToday = await db.BackupJobs.AnyAsync(b => b.Status == JobStatus.Succeeded && b.Mode == "full" && b.StartedAt > now.AddHours(7).Date.AddHours(-7), ct);
             var full = job.Mode == "full" || !hasFull || previous is null || ((int)now.AddHours(7).DayOfWeek == fullDay && !fullToday);
             job.Mode = full ? "full" : "incremental";
+            await EnsureRoomAsync(full, previous, ct);
 
             var dumpPath = Path.Combine(dir, "db.dump");
             await pgTools.DumpAsync(dumpPath, ct);
@@ -114,6 +118,28 @@ public sealed class BackupRunner(
     /// <summary>Upload scratch areas and the S3 backup copies themselves are never archived.</summary>
     internal static bool IsArchived(string key) =>
         !(key.StartsWith(".tmp/", StringComparison.Ordinal) || key.StartsWith(".tus/", StringComparison.Ordinal) || key.StartsWith(BackupS3Store.Prefix, StringComparison.Ordinal) || key.Contains(".part-"));
+
+    /// <summary>
+    /// Review B3: a backup that cannot fit stops before writing anything instead of filling the disk half-way (the backups often share
+    /// the disk of the data and of PostgreSQL). Needed: a full backup about the size of the last full one (or of all stored content),
+    /// an incremental one the versions stored since, both with 10 % margin, above <see cref="BackupOptions.MinFreeGb"/>.
+    /// </summary>
+    private async Task EnsureRoomAsync(bool full, BackupJob? previous, CancellationToken ct)
+    {
+        long free;
+        try { free = new DriveInfo(Root).AvailableFreeSpace; }
+        catch (Exception ex) when (ex is IOException or ArgumentException or UnauthorizedAccessException) { return; }
+        long estimate;
+        if (full)
+            estimate = await db.BackupJobs.AsNoTracking().Where(b => b.Status == JobStatus.Succeeded && b.Mode == "full").OrderByDescending(b => b.StartedAt)
+                .Select(b => (long?)b.SizeBytes).FirstOrDefaultAsync(ct) ?? await db.Workspaces.SumAsync(w => w.UsedBytes, ct);
+        else
+            estimate = await db.FileVersions.Where(v => v.CreatedAt >= previous!.StartedAt).SumAsync(v => (long?)v.SizeBytes, ct) ?? 0;
+        var need = estimate + estimate / 10 + (long)(Math.Max(0, backupOptions.Value.MinFreeGb) * 1024 * 1024 * 1024);
+        if (free < need)
+            throw new IOException($"Không đủ chỗ trống để sao lưu: cần khoảng {TextUtil.FormatBytes(need)} (gồm phần dự trữ), ổ sao lưu còn {TextUtil.FormatBytes(free)}. " +
+                "Hãy dọn bản sao lưu cũ, giảm số bản giữ lại hoặc chuyển đích sao lưu sang ổ khác / S3.");
+    }
 
     private async Task<(BackupPart Part, int Count)> ArchiveFilesAsync(string dir, string name, DateTime? since, CancellationToken ct)
     {

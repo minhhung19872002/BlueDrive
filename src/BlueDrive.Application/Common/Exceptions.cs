@@ -20,6 +20,8 @@ public static class ErrorCodes
     public const string QuotaExceeded = "quota_exceeded";
     public const string FileTooLarge = "file_too_large";
     public const string FileTypeBlocked = "file_type_blocked";
+    /// <summary>Review B2: the server's disk is nearly full (507); uploads wait until the administrator frees space.</summary>
+    public const string DiskFull = "disk_full";
     public const string NotLicensed = "not_licensed";
     public const string ProductNotLicensed = "product_not_licensed";
     public const string InsufficientScope = "insufficient_scope";

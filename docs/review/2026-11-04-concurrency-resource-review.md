@@ -20,8 +20,8 @@ Khi sửa, tuân theo `CLAUDE.md`: thông báo lỗi tiếng Việt (`AppExcepti
 |---|---|---|---|
 | A1 | Cao | Đã sửa | Hoàn tất tus lỗi → xóa luôn tệp đã tải, phải tải lại từ đầu |
 | B1 | Cao | Đã kiểm lại | Mã hóa + băm toàn bộ tệp đồng bộ trong request "hoàn tất" |
-| B2 | Cao | Đã kiểm lại | Không kiểm tra dung lượng đĩa trống; mỗi tệp lớn chiếm 2–3 bản tạm |
-| B3 | Cao | Đã kiểm lại | Sao lưu đầy đủ ghi `files.tar` lên cùng đĩa, không kiểm tra chỗ trống |
+| B2 | Cao | Đã sửa | Không kiểm tra dung lượng đĩa trống; mỗi tệp lớn chiếm 2–3 bản tạm |
+| B3 | Cao | Đã sửa | Sao lưu đầy đủ ghi `files.tar` lên cùng đĩa, không kiểm tra chỗ trống |
 | B4 | Cao | Đã sửa | Tạo ảnh thu nhỏ đọc cả tệp ảnh vào RAM, không giới hạn số điểm ảnh → Worker OOM |
 | C1 | Cao | Đã kiểm lại | Không có ràng buộc duy nhất tên tệp/thư mục → trùng tên khi thao tác đồng thời |
 | C2 | Cao | Đã kiểm lại | Kiểm tra `BaseETag` của sync là check-then-act → hai máy đẩy cùng lúc, bản sau ghi đè không tạo bản xung đột |
@@ -75,16 +75,18 @@ Thứ tự sửa đề xuất: A1 → B2 → C1 (+C3) → B1 → C2 → B4 → B
   2. Mã hóa ngay khi nhận từng chunk (store tus tùy biến ghi thẳng định dạng `ChunkedAesGcm`; cần biết độ dài trước — tus có `Upload-Length`), để bước hoàn tất chỉ là đổi tên tệp + ghi DB.
   Phương án 2 tốt hơn về đĩa (B2) nhưng phức tạp hơn; cần giữ nguyên định dạng và khả năng giải mã/Range hiện tại (`DecryptingStream`).
 
-### B2. Không kiểm tra dung lượng đĩa trống; một tệp chiếm nhiều bản — Cao · Đã kiểm lại
+### B2. Không kiểm tra dung lượng đĩa trống; một tệp chiếm nhiều bản — Cao · Đã kiểm lại · **Đã sửa 13/12/2026**
 - Không có kiểm tra chỗ trống trước khi nhận tệp (`TusSetup.OnBeforeCreateAsync`, `ValidateUploadHandler`). `FreeBytes()` (`src/BlueDrive.Infrastructure/Auditing/AuditMonitoring.cs:61`) chỉ dùng để cảnh báo. Quota là theo nhóm, không phản ánh đĩa thật.
 - Trong lúc xử lý, một tệp có thể tồn tại đồng thời: tệp tus (`.tus/`), tệp mã hóa tạm (`TempDirectory`), tệp đích, và bản giải mã Worker tạo cho ffmpeg/ClamAV (`MediaSteps.cs:29-35`). Phiên tus dở dang giữ 24 giờ.
 - Kịch bản: SSD 520 GB còn 30 GB, 10 người tải tệp 2–3 GB ⇒ đĩa đầy ⇒ PostgreSQL ngừng ghi (WAL), toàn hệ thống lỗi.
 - Sửa: cấu hình ngưỡng (vd. `Storage:MinFreeBytes`, mặc định ~10% đĩa hoặc 20 GB); trong `OnBeforeCreateAsync` và trước bước mã hóa từ chối khi `free - (UploadLength × hệ số) < ngưỡng`, trả 507 với thông báo tiếng Việt; phát cảnh báo quản trị. Lưu ý Docker: đo đúng ổ của `Storage:LocalRoot` trong container.
+- **Đã sửa:** `DiskRoom.Ensure` (ngưỡng `Storage:MinFreeGb`, mặc định 5 GB) từ chối 507 `disk_full` trước khi nhận byte (`ValidateUploadCommand`, cần 3 × kích thước) và trước khi mã hoá (`CompleteUploadHandler`, 2 ×); web không thử lại 507. Chưa phát cảnh báo quản trị riêng (cảnh báo đĩa sẵn có của trang trạng thái vẫn chạy). Phép thử `DiskRoomTests`.
 
-### B3. Sao lưu ghi lên cùng đĩa, không kiểm tra chỗ trống — Cao · Đã kiểm lại
+### B3. Sao lưu ghi lên cùng đĩa, không kiểm tra chỗ trống — Cao · Đã kiểm lại · **Đã sửa 13/12/2026**
 - `src/BlueDrive.Infrastructure/Operations/BackupRunner.cs:50-73`: tạo thư mục rồi `pg_dump` + `ArchiveFilesAsync` (tar toàn bộ tệp khi full) ngay. `deploy/docker-compose.yml:25,79,103,181`: `Backup__Root: /data/backups` là volume Docker trên cùng máy, mặc định `BACKUP_S3_ENABLED=false`.
 - Hệ quả: bản full chiếm ≈ toàn bộ dữ liệu ⇒ với đĩa 520 GB, dữ liệu thật chỉ dùng được dưới ~1/2 (ít hơn nếu giữ nhiều bản full). Khi đĩa không đủ, sao lưu làm đầy đĩa giữa chừng (phần dọn dẹp chỉ chạy sau khi lỗi).
 - Sửa: trước khi chạy, ước tính dung lượng cần (full: tổng `UsedBytes`/dung lượng storage; incremental: tổng tệp mới từ `since`) + dump DB lần trước, từ chối và báo `BackupFailed` khi không đủ. Ghi rõ trong `docs/huong-dan-quan-tri.md` khuyến nghị đích sao lưu là S3/ổ khác. Nếu bật S3, cân nhắc stream thẳng lên S3 thay vì dựng bản cục bộ.
+- **Đã sửa:** `BackupRunner.EnsureRoomAsync` trước khi ghi: ước tính bản đầy đủ = bản đầy đủ thành công gần nhất (hoặc tổng `used_bytes`), tăng dần = tổng phiên bản từ lần trước, +10 % + `Backup:MinFreeGb` (5 GB); thiếu → job `Failed` có lý do, không để lại gì. Phép thử `BackupRestoreTests.A_backup_that_cannot_fit_stops_before_writing`. Chưa stream thẳng lên S3.
 
 ### B4. Ảnh thu nhỏ: đọc cả tệp vào RAM, không giới hạn điểm ảnh — Cao · Đã kiểm lại · **Đã sửa 13/12/2026**
 - `src/BlueDrive.Infrastructure/Media/MediaSteps.cs:183-190`

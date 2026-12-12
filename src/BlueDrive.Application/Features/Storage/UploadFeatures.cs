@@ -23,12 +23,14 @@ public sealed record UploadResult(Guid FileId, Guid VersionId, int VersionNo, st
 public sealed record ValidateUploadCommand(UploadMetadata Meta, long Length) : IRequest<Unit>;
 
 public sealed class ValidateUploadHandler(IAppDbContext db, ICurrentUser me, IResourceAuthorizationService auth, IPermissionService perms,
-    IFileTypeInspector types, ISettingsService settings, QuotaService quota, Libraries.Libraries libraries) : IRequestHandler<ValidateUploadCommand, Unit>
+    IFileTypeInspector types, ISettingsService settings, QuotaService quota, Libraries.Libraries libraries, Monitoring.IDiskInfo disk) : IRequestHandler<ValidateUploadCommand, Unit>
 {
     public async Task<Unit> Handle(ValidateUploadCommand cmd, CancellationToken ct)
     {
         var uid = me.RequireUserId();
         await UploadRules.CheckAsync(db, uid, cmd.Meta, cmd.Length, auth, perms, types, settings, quota, libraries, ct);
+        // Received, encrypted and stored: three copies at the peak.
+        Monitoring.DiskRoom.Ensure(disk, cmd.Length * 3);
         return Unit.Value;
     }
 }
@@ -81,7 +83,7 @@ public sealed record CompleteUploadCommand(string TempFilePath, UploadMetadata M
 public sealed class CompleteUploadHandler(
     IAppDbContext db, ICurrentUser me, IResourceAuthorizationService auth, IPermissionService perms, IFileTypeInspector types, ISettingsService settings,
     QuotaService quota, IFileContentService content, IBackgroundJobs jobs, IMalwareScanPolicy scan, IUserNotifier notify, IAuditLogger audit, TimeProvider clock,
-    Libraries.Libraries libraries)
+    Libraries.Libraries libraries, Monitoring.IDiskInfo disk)
     : IRequestHandler<CompleteUploadCommand, UploadResult>
 {
     public async Task<UploadResult> Handle(CompleteUploadCommand cmd, CancellationToken ct)
@@ -89,6 +91,8 @@ public sealed class CompleteUploadHandler(
         var uid = me.RequireUserId();
         var length = new FileInfo(cmd.TempFilePath).Length;
         await UploadRules.CheckAsync(db, uid, cmd.Meta, length, auth, perms, types, settings, quota, libraries, ct);
+        // The received copy is already there: the encrypted one and the stored one are still to come.
+        Monitoring.DiskRoom.Ensure(disk, length * 2);
 
         var name = FileNameSanitizer.Sanitize(cmd.Meta.FileName);
         var header = new byte[64];

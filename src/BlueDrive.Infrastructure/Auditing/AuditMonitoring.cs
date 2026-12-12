@@ -60,4 +60,5 @@ public sealed class DiskInfo(IOptions<Storage.StorageOptions> options) : IDiskIn
     private DriveInfo Drive() => new(Path.GetPathRoot(Path.GetFullPath(options.Value.LocalRoot)) ?? "/");
     public long FreeBytes() { try { return Drive().AvailableFreeSpace; } catch (IOException) { return -1; } }
     public long TotalBytes() { try { return Drive().TotalSize; } catch (IOException) { return -1; } }
+    public long ReserveBytes() => (long)(Math.Max(0, options.Value.MinFreeGb) * 1024 * 1024 * 1024);
 }
