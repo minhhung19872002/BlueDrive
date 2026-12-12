@@ -343,6 +343,11 @@ export async function restoreSite(id: string) {
   await api.post(`/sites/${id}/restore`)
 }
 
+/** Deletes a deleted site for good (BlueSite administrators), without waiting out its 93 days in the trash. */
+export async function purgeSite(id: string) {
+  await api.delete(`/sites/${id}/purge`)
+}
+
 export async function listSiteTemplates(type?: SiteType): Promise<SiteTemplate[]> {
   const { data } = await api.get<SiteTemplate[]>('/sites/templates', { params: cleanParams({ type }) })
   return data

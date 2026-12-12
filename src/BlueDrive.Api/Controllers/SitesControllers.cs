@@ -131,6 +131,14 @@ public class SitesController : ApiControllerBase
         return NoContent();
     }
 
+    /// <summary>Xoá vĩnh viễn site đã xoá (quản trị BlueSite), không chờ hết 93 ngày.</summary>
+    [HttpDelete("{id:guid}/purge")]
+    public async Task<IActionResult> Purge(Guid id)
+    {
+        await Mediator.Send(new PurgeSiteCommand(id));
+        return NoContent();
+    }
+
     // ---------------------------------------------------------------- templates, themes
 
     [HttpGet("templates")]

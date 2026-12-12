@@ -82,7 +82,7 @@ public sealed record PurgeSpaceCommand(Guid WorkspaceId) : IRequest<Unit>;
 /// <summary>Job: Spaces deleted more than 93 days ago are purged with everything in them.</summary>
 public sealed record PurgeExpiredSpacesCommand : IRequest<int>;
 
-public sealed class SpaceHandlers(IAppDbContext db, ICurrentUser me, IItemPermissionService engine, IPermissionService perms, IAuditLogger audit, TrashPurger purger,
+public sealed class SpaceHandlers(IAppDbContext db, ICurrentUser me, IItemPermissionService engine, IPermissionService perms, IAuditLogger audit, SpacePurger spacePurger,
     TimeProvider clock, Retention.RetentionService retention)
     : IRequestHandler<ListSpaceTemplatesQuery, IReadOnlyList<SpaceTemplate>>, IRequestHandler<ListSpaceGroupMembersQuery, IReadOnlyList<SpaceGroupMemberDto>>,
       IRequestHandler<AddSpaceGroupMembersCommand, int>, IRequestHandler<RemoveSpaceGroupMemberCommand, Unit>, IRequestHandler<SetSpaceStatusCommand, Unit>,
@@ -222,7 +222,7 @@ public sealed class SpaceHandlers(IAppDbContext db, ICurrentUser me, IItemPermis
         var ws = await SpaceAsync(cmd.WorkspaceId, ct);
         if (ws.Status != SpaceStatus.Deleted) throw new AppException("Chỉ xóa vĩnh viễn được Space đang ở trong thùng rác.");
         if (await retention.WorkspaceBlockAsync(ws.Id, ct) is { } block) throw new ConflictException($"Không xóa vĩnh viễn được Space: đang có {block}.");
-        await PurgeAsync(ws, "manual", ct);
+        await spacePurger.PurgeAsync(ws, "manual", ct);
         return Unit.Value;
     }
 
@@ -234,14 +234,18 @@ public sealed class SpaceHandlers(IAppDbContext db, ICurrentUser me, IItemPermis
         foreach (var ws in spaces)
             if (await retention.WorkspaceBlockAsync(ws.Id, ct) is null)
             {
-                await PurgeAsync(ws, "auto_93_days", ct);
+                await spacePurger.PurgeAsync(ws, "auto_93_days", ct);
                 count++;
             }
         return count;
     }
+}
 
+/// <summary>Purges a Space in the trash for good: by hand (Space or site), or 93 days after it was deleted.</summary>
+public sealed class SpacePurger(IAppDbContext db, IAuditLogger audit, TrashPurger purger)
+{
     /// <summary>Everything in the Space goes for good (contents, versions, sharing), then the Space itself.</summary>
-    private async Task PurgeAsync(Workspace ws, string reason, CancellationToken ct)
+    public async Task PurgeAsync(Workspace ws, string reason, CancellationToken ct)
     {
         foreach (var id in await db.Folders.Where(f => f.WorkspaceId == ws.Id && f.ParentId == null).Select(f => f.Id).ToListAsync(ct))
             await purger.PurgeAsync(new ItemRef("folder", id), reason, ct);

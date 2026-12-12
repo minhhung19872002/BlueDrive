@@ -1448,6 +1448,9 @@
     "deleteConfirm": "Delete this site? It can be restored for 93 days.",
     "restore": "Restore",
     "restored": "Restored",
+    "purge": "Delete permanently",
+    "purged": "Site deleted permanently",
+    "purgeConfirm": "Delete this site and everything in it for good? Its pages, lists and files cannot be restored, and its address becomes free.",
     "startReview": "Start an access review ({{count}})",
     "reviewsStarted": "{{count}} reviews sent to the owners",
     "m365": {

@@ -38,7 +38,7 @@ Ký hiệu cột BlueSite/BlueDrive: **Có** / **Thiếu** / **Khác có chủ �
 |---|---|---|---|
 | Danh sách site đã xoá, lọc theo thời điểm xoá | Bộ lọc "Đã xoá" của danh sách site | Có | BlueSite |
 | Khôi phục (giữ 93 ngày) | Khôi phục site (S-114) | Có | BlueSite; **đề xuất** thêm `POST /blueadmin/v1/sites/{id}/restore` + `GET …?status=deleted` |
-| Xoá vĩnh viễn | Tự xoá hẳn sau 93 ngày cùng thùng rác của Space; không có nút xoá vĩnh viễn ngay | Thiếu (nút xoá ngay) | Đề xuất BlueSite |
+| Xoá vĩnh viễn | Nút "Xoá vĩnh viễn" của site đã xoá (quản trị BlueSite, `DELETE /sites/{id}/purge`); không bấm thì tự xoá hẳn sau 93 ngày cùng thùng rác của Space | Có (13/12/2026) | BlueSite; `SiteTests.A_deleted_site_is_deleted_for_good_by_an_administrator` |
 
 ## 3. Policies › Sharing [SH]
 

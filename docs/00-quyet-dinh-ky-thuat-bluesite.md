@@ -1426,3 +1426,12 @@ Mã ở `src/BlueDrive.Api/BlueAdmin/`, phép thử `BlueAdminContractTests`.
 - Chỉ áp cho mục cấp đích `guest`; quyền khách đã có trước khi bật thiết đặt giữ hạn cũ tới lần đổi/gia hạn sau. Hết hạn đi qua đường hết hạn
   sẵn có (`ExpiryReminders`: nhắc trước 3 ngày, báo khi hết).
 - Liên kết "người cụ thể" có khách không đổi (liên kết có hạn riêng); BlueID vẫn quyết định tài khoản khách còn hay không.
+
+## Xoá vĩnh viễn site đã xoá (như "Permanently delete" của Deleted sites, 13/12/2026)
+
+- `DELETE /api/v1/sites/{id}/purge`: chỉ quản trị BlueSite (`SiteAccess.DemandAdminAsync`, như khôi phục), chỉ site đang ở thùng rác
+  (400 nếu chưa xoá), bị giữ lại theo chính sách lưu giữ → 409. Đi đúng đường xoá hẳn sau 93 ngày: tách `SpaceHandlers.PurgeAsync` thành
+  `SpacePurger` dùng chung (Space thủ công, site thủ công, việc nền 93 ngày); dòng `site.sites` đi theo Space qua khoá ngoại cascade, địa chỉ
+  site được giải phóng.
+- Nhật ký: một dòng `Purge` cho site (ghi trước, vì dòng site mất cùng Space) + dòng `Purge` của Space với lý do `manual_site`.
+- Giao diện: ngăn hành động của site đã xoá trong trung tâm quản trị BlueSite có "Xoá vĩnh viễn" (hỏi lại) cạnh "Khôi phục".

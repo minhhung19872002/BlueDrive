@@ -58,6 +58,9 @@ public sealed record DeleteSiteCommand(Guid Id) : IRequest<Unit>;
 
 public sealed record RestoreSiteCommand(Guid Id) : IRequest<Unit>;
 
+/// <summary>SharePoint's "Permanently delete" of a deleted site: gone now instead of after 93 days in the trash; its address is free again.</summary>
+public sealed record PurgeSiteCommand(Guid Id) : IRequest<Unit>;
+
 public sealed record SiteLibraryDto(Guid Id, string Name, bool IsDefault, Guid? FolderId, int ItemCount, long SizeBytes, DateTime? ModifiedAt);
 
 public sealed record SiteContentsDto(IReadOnlyList<SiteLibraryDto> Libraries, int PageCount, long UsedBytes, long QuotaBytes, Guid PagesLibraryId, Guid? AssetsLibraryId);
@@ -410,6 +413,22 @@ public sealed class SiteHandlers(IAppDbContext db, SiteAccess access, AccessFilt
         site.DeletedAt = null;
         await db.SaveChangesAsync(ct);
         await audit.LogAsync(new AuditEntry(AuditAction.Restore, ResourceType.Site, site.Id, ws.Name, ws.Id), ct);
+        return Unit.Value;
+    }
+}
+
+public sealed class PurgeSiteHandler(SiteAccess access, Retention.RetentionService retention, Workspaces.SpacePurger purger, IAuditLogger audit)
+    : IRequestHandler<PurgeSiteCommand, Unit>
+{
+    public async Task<Unit> Handle(PurgeSiteCommand cmd, CancellationToken ct)
+    {
+        await access.DemandAdminAsync(ct);
+        var (site, ws) = await access.LoadAsync(cmd.Id, ct, includeDeleted: true);
+        if (site.DeletedAt is null || ws.Status != SpaceStatus.Deleted) throw new AppException("Chỉ xoá vĩnh viễn được site đã xoá (đang ở thùng rác).");
+        if (await retention.WorkspaceBlockAsync(ws.Id, ct) is { } block) throw new ConflictException($"Không xoá vĩnh viễn được site: đang có {block}.");
+        // Logged first: the site row goes with its Space (cascade), the Space's own purge entry follows.
+        await audit.LogAsync(new AuditEntry(AuditAction.Purge, ResourceType.Site, site.Id, ws.Name, ws.Id, new { site.UrlAlias, reason = "manual" }), ct);
+        await purger.PurgeAsync(ws, "manual_site", ct);
         return Unit.Value;
     }
 }

@@ -24,7 +24,7 @@ import {
   type GovernanceKind,
   type OrgAssetKind,
 } from '@/api/siteAdmin'
-import { deleteSite, getSiteContents, listSites, restoreSite, setSiteLock, siteKeys, type SiteLockState } from '@/api/sites'
+import { deleteSite, getSiteContents, listSites, purgeSite, restoreSite, setSiteLock, siteKeys, type SiteLockState } from '@/api/sites'
 import PageHeader from '@/components/PageHeader'
 import CustomWebPartsAdmin from './CustomWebPartsAdmin'
 import M365MigrationTab from './M365MigrationTab'
@@ -54,6 +54,7 @@ function SiteActions({ row, onClose }: { row: AdminSiteRow; onClose: () => void 
   const saveLock = useApiMutation(() => setSiteLock(row.id, lock), { successMessage: t('siteAdmin.saved'), onSuccess: refresh, invalidate: [siteKeys.all] })
   const remove = useApiMutation(() => deleteSite(row.id), { successMessage: t('siteAdmin.deleted'), onSuccess: () => { refresh(); onClose() } })
   const restore = useApiMutation(() => restoreSite(row.id), { successMessage: t('siteAdmin.restored'), onSuccess: () => { refresh(); onClose() } })
+  const purge = useApiMutation(() => purgeSite(row.id), { successMessage: t('siteAdmin.purged'), onSuccess: () => { refresh(); onClose() } })
   return (
     <Drawer open onClose={onClose} size={560} title={row.title}>
       <Space orientation="vertical" style={{ width: '100%' }} size="large">
@@ -62,7 +63,12 @@ function SiteActions({ row, onClose }: { row: AdminSiteRow; onClose: () => void 
           <Link to={`/admin/audit-logs?workspaceId=${row.spaceId}`}><Button>{t('siteAdmin.auditLog')}</Button></Link>
         </Space>
         {row.deletedAt ? (
-          <Button type="primary" loading={restore.isPending} onClick={() => restore.mutate()}>{t('siteAdmin.restore')}</Button>
+          <Space wrap>
+            <Button type="primary" loading={restore.isPending} onClick={() => restore.mutate()}>{t('siteAdmin.restore')}</Button>
+            <Popconfirm title={t('siteAdmin.purgeConfirm')} okButtonProps={{ danger: true }} onConfirm={() => purge.mutate()}>
+              <Button danger loading={purge.isPending}>{t('siteAdmin.purge')}</Button>
+            </Popconfirm>
+          </Space>
         ) : (
           <>
             <Form layout="vertical">

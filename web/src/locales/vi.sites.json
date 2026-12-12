@@ -1448,6 +1448,9 @@
     "deleteConfirm": "Xoá site này? Có thể khôi phục trong 93 ngày.",
     "restore": "Khôi phục",
     "restored": "Đã khôi phục",
+    "purge": "Xoá vĩnh viễn",
+    "purged": "Đã xoá vĩnh viễn site",
+    "purgeConfirm": "Xoá hẳn site này cùng mọi thứ trong đó? Trang, danh sách và tệp của site không khôi phục được nữa, địa chỉ site được giải phóng.",
     "startReview": "Gửi rà soát quyền ({{count}})",
     "reviewsStarted": "Đã gửi {{count}} đợt rà soát cho chủ site",
     "m365": {

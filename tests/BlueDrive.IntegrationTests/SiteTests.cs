@@ -3,6 +3,8 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using BlueDrive.IntegrationTests.Infrastructure;
 using FluentAssertions;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.EntityFrameworkCore;
 
 namespace BlueDrive.IntegrationTests;
 
@@ -172,6 +174,34 @@ public class SiteTests(ApiFactory factory)
         (await owner.PostAsync($"/api/v1/sites/{id}/restore", null)).StatusCode.Should().Be(HttpStatusCode.Forbidden);
         (await admin.PostAsync($"/api/v1/sites/{id}/restore", null)).StatusCode.Should().Be(HttpStatusCode.NoContent);
         (await owner.GetAsync($"/api/v1/sites/{id}")).StatusCode.Should().Be(HttpStatusCode.OK);
+    }
+
+    /// <summary>
+    /// SharePoint's "Permanently delete" in Deleted sites: an administrator deletes a site in the trash for good (pages, lists, libraries with
+    /// it) and its address is free again; owners cannot, and a site not deleted first is refused.
+    /// </summary>
+    [Fact]
+    public async Task A_deleted_site_is_deleted_for_good_by_an_administrator()
+    {
+        await EnableSitesAsync(factory);
+        var admin = await factory.AdminClientAsync();
+        var (owner, _, _) = await factory.CreateUserClientAsync("bien_tap");
+        var site = await CreateSiteAsync(owner, "Xoá hẳn");
+        var id = site.GetProperty("id").GetGuid();
+        var alias = site.GetProperty("alias").GetString();
+        (await owner.PostAsJsonAsync($"/api/v1/sites/{id}/lists", new { title = "Danh sách" })).IsSuccessStatusCode.Should().BeTrue();
+        (await owner.PostAsJsonAsync($"/api/v1/sites/{id}/pages", new { title = "Trang", layout = "article" })).IsSuccessStatusCode.Should().BeTrue();
+
+        (await admin.DeleteAsync($"/api/v1/sites/{id}/purge")).StatusCode.Should().Be(HttpStatusCode.BadRequest, "only a site in the trash");
+        (await owner.DeleteAsync($"/api/v1/sites/{id}")).StatusCode.Should().Be(HttpStatusCode.NoContent);
+        (await owner.DeleteAsync($"/api/v1/sites/{id}/purge")).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        (await admin.DeleteAsync($"/api/v1/sites/{id}/purge")).StatusCode.Should().Be(HttpStatusCode.NoContent);
+
+        (await admin.PostAsync($"/api/v1/sites/{id}/restore", null)).StatusCode.Should().Be(HttpStatusCode.NotFound);
+        (await (await owner.GetAsync($"/api/v1/sites/alias-check?alias={alias}")).ReadJsonAsync()).GetProperty("available").GetBoolean().Should().BeTrue();
+        using var scope = factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<BlueDrive.Infrastructure.Persistence.AppDbContext>();
+        (await db.Workspaces.IgnoreQueryFilters().CountAsync(w => w.Id == site.GetProperty("spaceId").GetGuid())).Should().Be(0);
     }
 
     [Fact]

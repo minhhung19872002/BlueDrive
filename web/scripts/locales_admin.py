@@ -27,6 +27,9 @@ SITE_ADMIN = {
     "save": ("Save", "Lưu"), "saved": ("Saved", "Đã lưu"), "delete": ("Delete the site", "Xoá site"), "deleted": ("Deleted", "Đã xoá"),
     "deleteConfirm": ("Delete this site? It can be restored for 93 days.", "Xoá site này? Có thể khôi phục trong 93 ngày."),
     "restore": ("Restore", "Khôi phục"), "restored": ("Restored", "Đã khôi phục"),
+    "purge": ("Delete permanently", "Xoá vĩnh viễn"), "purged": ("Site deleted permanently", "Đã xoá vĩnh viễn site"),
+    "purgeConfirm": ("Delete this site and everything in it for good? Its pages, lists and files cannot be restored, and its address becomes free.",
+                     "Xoá hẳn site này cùng mọi thứ trong đó? Trang, danh sách và tệp của site không khôi phục được nữa, địa chỉ site được giải phóng."),
     "startReview": ("Start an access review ({{count}})", "Gửi rà soát quyền ({{count}})"), "reviewsStarted": ("{{count}} reviews sent to the owners", "Đã gửi {{count}} đợt rà soát cho chủ site"),
     "m365": {
         "intro": ("Moves SharePoint sites (libraries, lists, pages, news) to BlueSite and OneDrives to each person's My Drive, through a read-only Entra application. Scan first, then a dry run, then the run; run again later to bring the changes.",
