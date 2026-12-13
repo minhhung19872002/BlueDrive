@@ -105,11 +105,14 @@ public class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         builder.UseSetting("BlueId:KeyFile", keyFile);
         builder.UseSetting("BlueId:KeyId", FakeBlueId.ClientKeyId);
         builder.UseSetting("BlueId:TenantId", FakeBlueId.TenantA);
+        builder.UseSetting("BlueId:AdminResource", FakeBlueId.AdminResource);
+        builder.UseSetting("BlueId:AdminUrl", FakeBlueId.AdminUrl);
         // The directory sync runs when a test (or an event) asks, not on a timer.
         builder.UseSetting("BlueId:DirectorySyncMinutes", "0");
         builder.ConfigureServices(services =>
         {
             services.AddSingleton(new BlueDrive.Api.Infrastructure.BlueIdBackchannel(BlueId.Handler));
+            services.AddHttpClient(BlueDrive.Api.BlueAdmin.LauncherTiles.ClientName).ConfigurePrimaryHttpMessageHandler(() => BlueId.Handler);
             // A second event handler that records what the package hands to handlers (BlueIdPackageContractTests).
             services.AddSingleton(Recorded);
             services.AddScoped<BlueID.AspNetCore.IBlueIdEventHandler, RecordingEventHandler>();

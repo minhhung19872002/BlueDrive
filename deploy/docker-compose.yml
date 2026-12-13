@@ -23,6 +23,8 @@ x-dotnet-env: &dotnet-env
   BlueId__KeyId: ${BLUEID_KEY_ID:-bluedrive-1}
   BlueId__TenantId: ${BLUEID_PLATFORM_TENANT_ID:?Thiếu BLUEID_PLATFORM_TENANT_ID trong .env}
   BlueId__EventBearerToken: ${BLUEID_EVENT_BEARER_TOKEN:-}
+  BlueId__AdminResource: ${BLUEADMIN_RESOURCE:-}
+  BlueId__AdminUrl: ${BLUEADMIN_URL:-}
   Seed__Demo: ${SEED_DEMO:-false}
   Storage__Provider: ${STORAGE_PROVIDER:-local}
   Storage__LocalRoot: /data/storage

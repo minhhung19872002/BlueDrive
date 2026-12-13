@@ -1204,3 +1204,31 @@ body {
 .bd-stat-card .ant-statistic-content {
   margin-top: auto;
 }
+
+/* App launcher: the organization's custom tiles (components/AppLauncher.tsx). */
+.bd-app-launcher ul {
+  display: grid;
+  grid-template-columns: repeat(3, 96px);
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.bd-app-launcher a {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 4px;
+  border-radius: 8px;
+  color: inherit;
+  text-align: center;
+}
+.bd-app-launcher a:hover,
+.bd-app-launcher a:focus-visible {
+  background: var(--ant-color-fill-tertiary, rgba(0, 0, 0, 0.04));
+}
+.bd-app-launcher-name {
+  max-width: 88px;
+  font-size: 12px;
+}

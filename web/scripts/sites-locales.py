@@ -4,7 +4,7 @@ import json, os
 
 L = {
   "menu": {"sites": ("Sites", "Site")},
-  "header": {"language": ("Language", "Ngôn ngữ")},
+  "header": {"language": ("Language", "Ngôn ngữ"), "apps": ("Your organization's apps", "Ứng dụng của tổ chức")},
   "common": {"save": ("Save", "Lưu"), "cancel": ("Cancel", "Hủy"), "delete": ("Delete", "Xóa"), "yes": ("Yes", "Có"), "no": ("No", "Không"),
              "confirm": ("Confirm", "Xác nhận"), "edit": ("Edit", "Sửa"), "close": ("Close", "Đóng")},
   "sites": {

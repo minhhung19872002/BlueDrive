@@ -1465,3 +1465,18 @@ Mã ở `src/BlueDrive.Api/BlueAdmin/`, phép thử `BlueAdminContractTests`.
   `site_not_found`; quyền ghi như các lệnh ghi khác (phiên hỗ trợ chỉ đọc). Đi qua `RestoreSiteCommand` như trung tâm quản trị BlueSite.
 - Chỉ thêm, không đổi gì cũ: GET/PATCH/DELETE một site đã xoá vẫn 404 như trước. Không đưa "xoá vĩnh viễn" lên BlueAdmin (việc không lấy lại
   được; để ở trung tâm quản trị BlueSite). Cần BlueAdmin ghi vào hợp đồng mục 5 / yêu cầu P-DRIVE-12 khi dùng.
+
+## BlueAdmin: ô ứng dụng tuỳ chỉnh trong trình chuyển ứng dụng (P-DRIVE-15, 13/12/2026)
+
+- Web có nút trình chuyển ứng dụng ở đầu trang (`components/AppLauncher.tsx`, dùng chung BlueDrive/BlueSite), chỉ hiện khi có ô. Máy chủ
+  `GET /api/v1/launcher/tiles` → `{ items: [{ id, name, url, description, iconUrl }] }`, luôn 200: khách, chưa cấu hình, BlueAdmin không trả lời,
+  đổi thẻ bị từ chối → danh sách rỗng (ghi cảnh báo, thử lại cho người đó sau 5 phút).
+- Lấy thẻ: Token Exchange bằng gói (`IBlueIdTokenExchange`, hợp đồng BlueID 9 + 3.5 bản 1.38) — thẻ của người dùng cho BlueDrive (bearer
+  của desktop/di động hoặc thẻ lưu trong phiên web) đổi lấy `launcher.read` của `BlueId:AdminResource`, rồi `GET {BlueId:AdminUrl}/api/launcher/tiles`.
+  Ô giống nhau cho cả tổ chức → đệm theo `tid` 1 giờ (đúng `max-age` của hợp đồng BlueAdmin 2.5). Chỉ giữ ô có `url` https, `iconUrl` không https
+  thì bỏ biểu tượng, tối đa 24 ô.
+- Giới hạn đã biết: phiên web không làm mới thẻ BlueID (refresh token xoay vòng, hai tab làm mới cùng lúc = dùng lại → BlueID thu hồi cả phiên),
+  nên khi thẻ trong phiên đã hết hạn và đệm của tổ chức trống thì không có ô cho tới lần đăng nhập sau. Muốn hơn thế phải có cơ chế làm mới
+  thẻ một-người-một-lúc cho phiên web — chưa làm.
+- Phép thử: `LauncherTilesTests` (BlueID giả có Token Exchange `launcher.read`, BlueAdmin giả trả ô theo `tid`). Gói hiện tại 1.20.0 đã có
+  `IBlueIdTokenExchange`; khi BlueID phát hành 1.38.0 thì nâng gói và kiểm thật với BlueAdmin dev.

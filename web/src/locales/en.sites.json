@@ -3,7 +3,8 @@
     "sites": "Sites"
   },
   "header": {
-    "language": "Language"
+    "language": "Language",
+    "apps": "Your organization's apps"
   },
   "common": {
     "save": "Save",

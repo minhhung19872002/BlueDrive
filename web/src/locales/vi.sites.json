@@ -3,7 +3,8 @@
     "sites": "Site"
   },
   "header": {
-    "language": "Ngôn ngữ"
+    "language": "Ngôn ngữ",
+    "apps": "Ứng dụng của tổ chức"
   },
   "common": {
     "save": "Lưu",

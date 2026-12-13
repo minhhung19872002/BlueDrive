@@ -43,3 +43,18 @@ export async function markNotificationsRead(ids: string[] = []): Promise<{ updat
   return data
 }
 
+
+/** A custom app tile the organization's administrator set in BlueAdmin. */
+export interface LauncherTile {
+  id: string
+  name: string
+  url: string
+  description: string | null
+  iconUrl: string | null
+}
+
+/** The organization's app tiles; empty when there are none, for guests, or when BlueAdmin cannot be reached. */
+export async function getLauncherTiles(): Promise<LauncherTile[]> {
+  const { data } = await api.get<{ items: LauncherTile[] }>('/launcher/tiles')
+  return data.items
+}

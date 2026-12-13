@@ -21,6 +21,7 @@ export const qk = {
   notifications: ['notifications'] as const,
   notificationList: ['notifications', 'list'] as const,
   unreadCount: ['notifications', 'unread-count'] as const,
+  launcherTiles: ['launcher', 'tiles'] as const,
   catalogOptions: ['catalogs', 'options'] as const,
 
   // ---------- Drive (every key starts with "drive" so one invalidation refreshes all listings) ----------

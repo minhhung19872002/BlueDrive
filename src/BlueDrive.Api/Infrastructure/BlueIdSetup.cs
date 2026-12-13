@@ -45,6 +45,13 @@ public sealed class BlueIdSettings
     public string MobileClientId { get; set; } = "bluedrive-mobile";
     public string MobileRedirectUri { get; set; } = "vn.bluestar.bluedrive:/oauth";
 
+    /// <summary>
+    /// BlueAdmin's resource identifier (BID_RESOURCE_ADMIN) and address: the organisation's custom app tiles are read there with a
+    /// <c>launcher.read</c> token (BlueAdmin contract 2.5, BlueID contract 1.38 section 3.5). Either empty: no tiles.
+    /// </summary>
+    public string? AdminResource { get; set; }
+    public string? AdminUrl { get; set; }
+
     public static readonly string[] Scopes = ["openid", "profile", "email", "offline_access", "drive.read", "drive.write"];
 }
 
@@ -73,6 +80,8 @@ public static class BlueIdSetup
         services.AddSingleton<IBlueIdEventStore, PgBlueIdEventStore>();
         services.AddScoped<IBlueIdEventHandler, BlueDriveEventHandler>();
         services.AddScoped<BlueIdLegalHolds>();
+        services.AddScoped<BlueAdmin.LauncherTiles>();
+        services.AddHttpClient(BlueAdmin.LauncherTiles.ClientName, c => c.Timeout = TimeSpan.FromSeconds(5));
         services.AddScoped<IBlueIdTenantStatusProvider, BlueDriveTenantStatus>();
         services.AddSingleton<HubConnections>();
         services.AddOptions<Microsoft.AspNetCore.SignalR.HubOptions>().Configure<HubConnections>((o, hubs) => Microsoft.AspNetCore.SignalR.HubOptionsExtensions.AddFilter(o, hubs));

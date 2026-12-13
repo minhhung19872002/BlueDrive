@@ -40,6 +40,7 @@ import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import FeedbackModal from '@/components/FeedbackModal'
 import IdleLogout from '@/components/IdleLogout'
 import NotificationBell from '@/components/NotificationBell'
+import AppLauncher from '@/components/AppLauncher'
 import { GlobalNavigationButton } from '@/features/sites/GlobalNavigation'
 import AlertsMenuLabel from '@/features/ops/AlertsMenuLabel'
 import AnnouncementBanner from '@/features/ops/AnnouncementBanner'
@@ -293,6 +294,7 @@ export default function MainLayout() {
             </Button>
           </Dropdown>
           {entitlements.data?.sites && <GlobalNavigationButton />}
+          <AppLauncher />
           <NotificationBell />
           <Dropdown menu={userMenu} trigger={['click']} placement="bottomRight">
             <Button type="text" className="bd-user-button">

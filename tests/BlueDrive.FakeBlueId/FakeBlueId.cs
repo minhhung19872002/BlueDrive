@@ -19,6 +19,8 @@ public sealed class FakeBlueId
     public const string Resource = "https://api.drive.blue.test";
     public const string ClientId = "bluedrive";
     public const string ClientKeyId = "bluedrive-test-1";
+    /// <summary>BlueAdmin's resource identifier and address (custom app tiles, BlueAdmin contract 2.5; served by this fake too).</summary>
+    public const string AdminResource = "https://admin.blue.test", AdminUrl = "https://admin.blue.test";
     /// <summary>The tenant the API under test serves, and another one.</summary>
     public static readonly string TenantA = "0b9f3c1e-0000-4000-8000-00000000000a", TenantB = "0b9f3c1e-0000-4000-8000-00000000000b";
 
@@ -50,6 +52,12 @@ public sealed class FakeBlueId
 
     /// <summary>What BlueDrive asked of BlueID's internal API: <c>PUT /internal/v1/users/{sub}/legal-hold</c> (sub, body).</summary>
     public List<(Guid Sub, string Body)> LegalHoldRequests { get; } = [];
+    /// <summary>BlueAdmin's custom app tiles per tenant, as <c>GET /api/launcher/tiles</c> returns them (id, name, url, description, iconUrl).</summary>
+    public Dictionary<string, object[]> LauncherTiles { get; } = new(StringComparer.OrdinalIgnoreCase);
+    /// <summary>BlueAdmin does not answer (500).</summary>
+    public bool AdminDown { get; set; }
+    /// <summary>Token Exchanges BlueDrive made (resource, scope).</summary>
+    public List<(string Resource, string Scope)> Exchanges { get; } = [];
     /// <summary>Client credentials tokens handed to BlueDrive (resource, scope, token).</summary>
     public List<(string Resource, string Scope, string Token)> ClientTokens { get; } = [];
 
@@ -181,6 +189,7 @@ public sealed class FakeBlueId
     private string Token(Dictionary<string, string> form)
     {
         if (form.GetValueOrDefault("grant_type") == "client_credentials") return ClientCredentials(form);
+        if (form.GetValueOrDefault("grant_type") == "urn:ietf:params:oauth:grant-type:token-exchange") return Exchange(form);
         if (form.GetValueOrDefault("grant_type") != "authorization_code") throw new BadRequest("unsupported_grant_type");
         CheckClientAssertion(form.GetValueOrDefault("client_assertion_type"), form.GetValueOrDefault("client_assertion"));
         if (form.GetValueOrDefault("resource") != Resource) throw new BadRequest("invalid_target");
@@ -227,6 +236,43 @@ public sealed class FakeBlueId
             if (form.GetValueOrDefault("tenant") is { Length: > 0 } tenant) _tokenTenants[token] = tenant;
         }
         return JsonSerializer.Serialize(new { access_token = token, token_type = "Bearer", expires_in = 300 });
+    }
+
+    /// <summary>
+    /// Token Exchange (contract 9) as BlueID 1.38 allows it without a platform rule: a member's BlueDrive token for BlueAdmin's
+    /// <c>launcher.read</c> (section 3.5); a guest's → <c>invalid_grant</c>; any other target or scope → <c>invalid_target</c>/<c>invalid_scope</c>.
+    /// </summary>
+    private string Exchange(Dictionary<string, string> form)
+    {
+        CheckClientAssertion(form.GetValueOrDefault("client_assertion_type"), form.GetValueOrDefault("client_assertion"));
+        if (form.GetValueOrDefault("subject_token_type") != "urn:ietf:params:oauth:token-type:access_token") throw new BadRequest("invalid_request");
+        var subject = Validate(form.GetValueOrDefault("subject_token"), Resource) ?? throw new BadRequest("invalid_grant");
+        if (subject.GetValueOrDefault("idtyp")?.ToString() != "user") throw new BadRequest("invalid_grant");
+        var resource = form.GetValueOrDefault("resource") ?? "";
+        if (resource != AdminResource) throw new BadRequest("invalid_target");
+        var scope = form.GetValueOrDefault("scope") is { Length: > 0 } asked ? asked : "launcher.read";
+        if (scope != "launcher.read") throw new BadRequest("invalid_scope");
+        if (subject.GetValueOrDefault("acct")?.ToString() == "guest") throw new BadRequest("invalid_grant");
+        lock (_gate) Exchanges.Add((resource, scope));
+        var now = DateTime.UtcNow;
+        var token = Sign("at+jwt", new Dictionary<string, object>
+        {
+            ["iss"] = Issuer, ["aud"] = resource, ["sub"] = subject["sub"].ToString()!, ["tid"] = subject["tid"].ToString()!, ["acct"] = "member",
+            ["idtyp"] = "user", ["scp"] = scope, ["client_id"] = ClientId, ["act"] = new Dictionary<string, object> { ["sub"] = ClientId, ["client_id"] = ClientId },
+            ["iat"] = Epoch(now), ["nbf"] = Epoch(now), ["exp"] = Epoch(now.AddMinutes(5)), ["jti"] = Guid.NewGuid().ToString("N"),
+        });
+        return JsonSerializer.Serialize(new { access_token = token, issued_token_type = "urn:ietf:params:oauth:token-type:access_token", token_type = "Bearer", expires_in = 300 });
+    }
+
+    /// <summary>The claims of a token this fake signed for <paramref name="audience"/> and still valid; null otherwise.</summary>
+    private Dictionary<string, object>? Validate(string? token, string audience)
+    {
+        if (string.IsNullOrEmpty(token)) return null;
+        var result = new JsonWebTokenHandler().ValidateTokenAsync(token, new TokenValidationParameters
+        {
+            ValidIssuer = Issuer, ValidAudience = audience, IssuerSigningKey = new RsaSecurityKey(_signing.ExportParameters(false)), ClockSkew = TimeSpan.FromSeconds(30),
+        }).GetAwaiter().GetResult();
+        return result.IsValid ? new Dictionary<string, object>(result.Claims) : null;
     }
 
     private bool KnownClientToken(string? bearer, string scope)
@@ -304,6 +350,7 @@ public sealed class FakeBlueId
                         Json(id.Token((await request.Content!.ReadAsStringAsync(ct)).Split('&').Select(p => p.Split('=', 2))
                             .ToDictionary(p => WebUtility.UrlDecode(p[0]), p => WebUtility.UrlDecode(p.Length > 1 ? p[1] : "")))),
                     _ when request.Method == HttpMethod.Get && path.StartsWith("/directory/v1/", StringComparison.Ordinal) => Directory(request, path),
+                    "/api/launcher/tiles" when request.Method == HttpMethod.Get => Tiles(request),
                     _ when request.Method == HttpMethod.Put && path.StartsWith("/internal/v1/users/", StringComparison.Ordinal)
                         && path.EndsWith("/legal-hold", StringComparison.Ordinal) => await LegalHold(request, path, ct),
                     _ => new HttpResponseMessage(HttpStatusCode.NotFound),
@@ -330,6 +377,19 @@ public sealed class FakeBlueId
             if (parts is [var kind, "delta"]) return directory.Delta(kind, query["deltaToken"]);
             if (parts is ["users", var user]) return directory.User(Uri.UnescapeDataString(user));
             return new HttpResponseMessage(HttpStatusCode.NotFound);
+        }
+
+        /// <summary>BlueAdmin's <c>GET /api/launcher/tiles</c>: only a BlueAdmin token with <c>launcher.read</c>; the tiles of its <c>tid</c>.</summary>
+        private HttpResponseMessage Tiles(HttpRequestMessage request)
+        {
+            if (request.RequestUri!.Host != new Uri(AdminUrl).Host) return new HttpResponseMessage(HttpStatusCode.NotFound);
+            if (id.AdminDown) return new HttpResponseMessage(HttpStatusCode.InternalServerError);
+            var claims = id.Validate(request.Headers.Authorization?.Parameter, AdminResource);
+            if (claims is null) return new HttpResponseMessage(HttpStatusCode.Unauthorized);
+            if (claims.GetValueOrDefault("scp")?.ToString()?.Split(' ').Contains("launcher.read") != true) return new HttpResponseMessage(HttpStatusCode.Forbidden);
+            object[] tiles;
+            lock (id._gate) tiles = id.LauncherTiles.GetValueOrDefault(claims["tid"].ToString()!) ?? [];
+            return Json(JsonSerializer.Serialize(new { items = tiles }));
         }
 
         private async Task<HttpResponseMessage> LegalHold(HttpRequestMessage request, string path, CancellationToken ct)
