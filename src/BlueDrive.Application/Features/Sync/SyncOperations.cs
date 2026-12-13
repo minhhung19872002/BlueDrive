@@ -108,6 +108,8 @@ public sealed class SyncBatchHandler(IAppDbContext db, ICurrentUser me, ISender 
         if (cmd.Operations.Count > 500) throw new AppException("Mỗi lô tối đa 500 thao tác.");
         var refs = new Dictionary<string, Guid>();
         var results = new List<SyncBatchResult>();
+        // Items to describe once the batch is done: the access maps then load once per workspace, not once per operation (review D5).
+        var done = new List<(int Index, Guid Id)>();
         foreach (var op in cmd.Operations)
         {
             try
@@ -144,8 +146,8 @@ public sealed class SyncBatchHandler(IAppDbContext db, ICurrentUser me, ISender 
                     default:
                         throw new AppException($"Thao tác \"{op.Op}\" không được hỗ trợ.");
                 }
-                await access.InitAsync(uid, ct);
-                results.Add(new SyncBatchResult(op.ClientRef, 200, await SyncItems.LoadAsync(db, access, id, ct), null));
+                done.Add((results.Count, id));
+                results.Add(new SyncBatchResult(op.ClientRef, 200, null, null));
             }
             catch (PreconditionFailedException pf)
             {
@@ -155,6 +157,11 @@ public sealed class SyncBatchHandler(IAppDbContext db, ICurrentUser me, ISender 
             {
                 results.Add(new SyncBatchResult(op.ClientRef, ex.StatusCode, null, ex.Message));
             }
+        }
+        if (done.Count > 0)
+        {
+            await access.InitAsync(uid, ct);
+            foreach (var (index, id) in done) results[index] = results[index] with { Item = await SyncItems.LoadAsync(db, access, id, ct) };
         }
         return results;
     }

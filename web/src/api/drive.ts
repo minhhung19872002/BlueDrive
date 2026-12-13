@@ -126,8 +126,14 @@ export async function purgeItems(items: ItemRef[]): Promise<{ purged: number }> 
 }
 
 export async function emptyTrash(workspaceId: string, stage: 1 | 2 = 1): Promise<{ purged: number }> {
-  const { data } = await api.post<{ purged: number }>(`/workspaces/${workspaceId}/trash/empty`, null, { params: { stage } })
-  return data
+  // The server deletes for a few seconds per call and says how many items are left (review D3).
+  let purged = 0
+  for (let round = 0; round < 100; round++) {
+    const { data } = await api.post<{ purged: number; remaining?: number }>(`/workspaces/${workspaceId}/trash/empty`, null, { params: { stage } })
+    purged += data.purged
+    if (!data.remaining || data.purged === 0) break
+  }
+  return { purged }
 }
 
 // ---------- Content ----------

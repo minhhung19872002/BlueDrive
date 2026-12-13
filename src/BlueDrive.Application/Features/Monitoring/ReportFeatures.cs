@@ -162,6 +162,10 @@ public sealed class RunReportJobHandler(IAppDbContext db, ITableExporter exporte
         return Unit.Value;
     }
 
+    /// <summary>Rows of an audit-log report in a workbook: ClosedXML holds every cell in memory, hundreds of MB at 200,000 rows × 7 columns.</summary>
+    public const int MaxSheetRows = 100_000;
+    public const int MaxPdfRows = 10_000;
+
     private async Task<TableExport> BuildAsync(ReportJob job, string exportedBy, CancellationToken ct)
     {
         var title = ReportTypes.Titles[job.ReportType];
@@ -170,11 +174,19 @@ public sealed class RunReportJobHandler(IAppDbContext db, ITableExporter exporte
             case ReportTypes.AuditLogs:
             {
                 var f = JsonSerializer.Deserialize<AuditLogFilter>(job.ParametersJson, Json) ?? new AuditLogFilter();
-                var rows = await AuditQueries.Project(db, (await AuditQueries.FilterAsync(db, f, ct)).OrderByDescending(a => a.Id).Take(200_000)).ToListAsync(ct);
+                // The workbook (or PDF) is built in the Worker's memory: past these the newest rows are kept and the report says so (review B8).
+                var limit = ExportFormat.Normalize(job.Format) == "pdf" ? MaxPdfRows : MaxSheetRows;
+                var rows = await AuditQueries.Project(db, (await AuditQueries.FilterAsync(db, f, ct)).OrderByDescending(a => a.Id).Take(limit + 1)).ToListAsync(ct);
+                var described = DescribeAudit(f);
+                if (rows.Count > limit)
+                {
+                    rows.RemoveAt(limit);
+                    described = $"{described}{(string.IsNullOrEmpty(described) ? "" : "; ")}chỉ gồm {limit:N0} dòng mới nhất — thu hẹp khoảng thời gian để xem phần còn lại";
+                }
                 return new TableExport(title,
                     [new("Thời gian", 1.4f), new("Người dùng", 1.6f), new("Đơn vị", 1.8f), new("Hành động", 1.2f), new("Đối tượng", 2.4f), new("Nhóm", 1.4f), new("IP", 1.1f)],
                     rows.Select(r => (IReadOnlyList<string?>)[Vn(r.OccurredAt), r.FullName ?? r.Username, r.OrganizationName, AuditQueries.ActionNames.GetValueOrDefault(r.Action, r.Action.ToString()),
-                        r.ResourceName, r.WorkspaceName, r.Ip]).ToList(), DescribeAudit(f), exportedBy);
+                        r.ResourceName, r.WorkspaceName, r.Ip]).ToList(), described, exportedBy);
             }
             case ReportTypes.Alerts:
             {

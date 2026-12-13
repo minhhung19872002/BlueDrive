@@ -392,13 +392,22 @@ public sealed class CopyItemsHandler(IAppDbContext db, ICurrentUser me, IResourc
     private async Task<StoredFile> CopyFileAsync(StoredFile src, Guid wsId, Guid? folderId, Guid uid, CancellationToken ct)
     {
         var current = await db.FileVersions.AsNoTracking().FirstAsync(v => v.Id == src.CurrentVersionId, ct);
+        var org = await db.Users.Where(u => u.Id == uid).Select(u => u.OrganizationId).FirstAsync(ct);
+        var copy = NewCopy(src, current, wsId, folderId, await StorageNames.UniqueFileNameAsync(db, wsId, folderId, src.Name, null, ct), uid, org);
+        db.Files.Add(copy);
+        await db.SaveChangesAsync(ct);
+        return copy;
+    }
+
+    private StoredFile NewCopy(StoredFile src, FileVersion current, Guid wsId, Guid? folderId, string name, Guid uid, Guid? org)
+    {
         var copy = new StoredFile
         {
-            WorkspaceId = wsId, FolderId = folderId, Name = await StorageNames.UniqueFileNameAsync(db, wsId, folderId, src.Name, null, ct),
+            WorkspaceId = wsId, FolderId = folderId, Name = name,
             Extension = src.Extension, MimeType = src.MimeType, MediaType = src.MediaType, SizeBytes = src.SizeBytes, ChecksumSha256 = src.ChecksumSha256,
             Title = src.Title, Description = src.Description, Tags = [.. src.Tags], ApprovalStatus = src.ApprovalStatus == ApprovalStatus.Approved ? ApprovalStatus.Approved : ApprovalStatus.Draft,
             ScanStatus = src.ScanStatus, Width = src.Width, Height = src.Height, DurationSeconds = src.DurationSeconds, ThumbnailKey = src.ThumbnailKey,
-            PreviewKey = src.PreviewKey, UploaderOrganizationId = await db.Users.Where(u => u.Id == uid).Select(u => u.OrganizationId).FirstAsync(ct),
+            PreviewKey = src.PreviewKey, UploaderOrganizationId = org,
         };
         // The blob is shared (copy-on-write): purge deletes it only when no version references it anymore.
         var v = new FileVersion
@@ -410,22 +419,43 @@ public sealed class CopyItemsHandler(IAppDbContext db, ICurrentUser me, IResourc
         copy.PublishedVersionId = v.Id;
         copy.Versions.Add(v);
         foreach (var c in src.CatalogItems) copy.CatalogItems.Add(new FileCatalogItem { FileId = copy.Id, CatalogItemId = c.CatalogItemId });
-        db.Files.Add(copy);
-        await db.SaveChangesAsync(ct);
         return copy;
     }
 
+    /// <summary>
+    /// Review D2: the subtree is read in three queries (folders, files, their current versions) and the copy saved at once — it used to
+    /// be a save and two queries per folder and per file, thousands of round trips for a large folder, and half a copy on a failure.
+    /// </summary>
     private async Task<Folder> CopyFolderAsync(Folder src, Guid wsId, Folder? parent, Guid uid, CancellationToken ct)
     {
-        var folder = new Folder { WorkspaceId = wsId, ParentId = parent?.Id, Name = await StorageNames.UniqueFolderNameAsync(db, wsId, parent?.Id, src.Name, null, ct), RequiresApproval = src.RequiresApproval };
-        folder.Path = StorageNames.FolderPath(parent, folder.Id);
-        db.Folders.Add(folder);
+        var below = await db.Folders.AsNoTracking().Where(x => x.Path.StartsWith(src.Path) && x.Id != src.Id && !x.IsDeleted).ToListAsync(ct);
+        var children = below.ToLookup(x => x.ParentId);
+        var root = new Folder { WorkspaceId = wsId, ParentId = parent?.Id, Name = await StorageNames.UniqueFolderNameAsync(db, wsId, parent?.Id, src.Name, null, ct), RequiresApproval = src.RequiresApproval };
+        root.Path = StorageNames.FolderPath(parent, root.Id);
+        db.Folders.Add(root);
+        // Only what is reachable through folders not in the trash, as the folder shows it.
+        var copyOf = new Dictionary<Guid, Folder> { [src.Id] = root };
+        var queue = new Queue<Guid>([src.Id]);
+        while (queue.TryDequeue(out var from))
+            foreach (var child in children[from])
+            {
+                var to = copyOf[from];
+                var folder = new Folder { WorkspaceId = wsId, ParentId = to.Id, Name = child.Name, RequiresApproval = child.RequiresApproval };
+                folder.Path = StorageNames.FolderPath(to, folder.Id);
+                db.Folders.Add(folder);
+                copyOf[child.Id] = folder;
+                queue.Enqueue(child.Id);
+            }
+        var sourceIds = copyOf.Keys.ToList();
+        var files = await db.Files.AsNoTracking().Include(x => x.CatalogItems).Where(x => x.FolderId != null && sourceIds.Contains(x.FolderId.Value) && !x.IsDeleted).ToListAsync(ct);
+        var currentIds = files.Select(f => f.CurrentVersionId).ToList();
+        var versions = await db.FileVersions.AsNoTracking().Where(v => currentIds.Contains(v.Id)).ToDictionaryAsync(v => v.Id, ct);
+        var org = await db.Users.Where(u => u.Id == uid).Select(u => u.OrganizationId).FirstAsync(ct);
+        foreach (var f in files)
+            if (f.CurrentVersionId is { } cv && versions.TryGetValue(cv, out var current))
+                db.Files.Add(NewCopy(f, current, wsId, copyOf[f.FolderId!.Value].Id, f.Name, uid, org));
         await db.SaveChangesAsync(ct);
-        foreach (var f in await db.Files.AsNoTracking().Include(x => x.CatalogItems).Where(x => x.FolderId == src.Id && !x.IsDeleted).ToListAsync(ct))
-            await CopyFileAsync(f, wsId, folder.Id, uid, ct);
-        foreach (var child in await db.Folders.AsNoTracking().Where(x => x.ParentId == src.Id && !x.IsDeleted).ToListAsync(ct))
-            await CopyFolderAsync(child, wsId, folder, uid, ct);
-        return folder;
+        return root;
     }
 }
 

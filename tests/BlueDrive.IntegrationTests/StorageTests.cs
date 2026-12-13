@@ -204,12 +204,14 @@ public class StorageTests(ApiFactory factory)
 
         await (await c.PostAsJsonAsync("/api/v1/items/delete", new { items = new object[] { new { type = "file", id = fileId }, new { type = "folder", id = remade } } })).ReadJsonAsync();
         // Emptying the trash moves it to the second stage, which only an administrator sees for a user's own drive; emptying that deletes for good.
-        await (await c.PostAsync($"/api/v1/workspaces/{ws}/trash/empty", null)).ReadJsonAsync();
+        var first = await (await c.PostAsync($"/api/v1/workspaces/{ws}/trash/empty", null)).ReadJsonAsync();
+        first.GetProperty("purged").GetInt32().Should().Be(3, "the file, the remade folder and the first folder, in one update");
+        first.GetProperty("remaining").GetInt32().Should().Be(0);
         (await Used()).Should().Be(Png.Length, "the second stage still holds it");
         (await c.GetAsync($"/api/v1/workspaces/{ws}/trash?stage=2")).StatusCode.Should().Be(HttpStatusCode.Forbidden);
         var admin = await factory.AdminClientAsync();
         (await (await admin.GetAsync($"/api/v1/workspaces/{ws}/trash?stage=2")).ReadJsonAsync()).GetProperty("items").EnumerateArray().Should().Contain(i => i.GetProperty("id").GetGuid() == fileId);
-        await (await admin.PostAsync($"/api/v1/workspaces/{ws}/trash/empty?stage=2", null)).ReadJsonAsync();
+        (await (await admin.PostAsync($"/api/v1/workspaces/{ws}/trash/empty?stage=2", null)).ReadJsonAsync()).GetProperty("remaining").GetInt32().Should().Be(0);
         (await Used()).Should().Be(0);
         using var scope = factory.Services.CreateScope();
         (await scope.ServiceProvider.GetRequiredService<AppDbContext>().AuditLogs.AnyAsync(a => a.UserId == userId && a.Action == Domain.Enums.AuditAction.Purge)).Should().BeTrue();
@@ -317,6 +319,38 @@ public class StorageTests(ApiFactory factory)
         var numbers = (await (await c.GetAsync($"/api/v1/files/{file}/versions")).ReadJsonAsync()).EnumerateArray()
             .Select(v => v.GetProperty("versionNo").GetInt32()).OrderBy(n => n).ToList();
         numbers.Should().Equal(Enumerable.Range(1, 7));
+    }
+
+    /// <summary>Review D2: a folder is copied whole in one save — nested folders and files, nothing from the trash.</summary>
+    [Fact]
+    public async Task A_folder_copy_brings_the_whole_tree_but_not_the_trash()
+    {
+        var (c, _, _) = await factory.CreateUserClientAsync("bien_tap");
+        var ws = await PersonalWorkspaceAsync(c);
+        async Task<Guid> Folder(string name, Guid? parent) =>
+            (await (await c.PostAsJsonAsync("/api/v1/folders", new { workspaceId = ws, parentId = parent, name })).ReadJsonAsync()).GetProperty("id").GetGuid();
+        var top = await Folder("Hồ sơ gốc", null);
+        var sub = await Folder("Năm 2026", top);
+        var deep = await Folder("Quý 1", sub);
+        var gone = await Folder("Bỏ đi", top);
+        await UploadAsync(c, ws, top, "muc-luc.png", Png);
+        await UploadAsync(c, ws, deep, "bao-cao.png", Png);
+        await UploadAsync(c, ws, gone, "khong-chep.png", Png);
+        await (await c.PostAsJsonAsync("/api/v1/items/delete", new { items = new[] { new { type = "folder", id = gone } } })).ReadJsonAsync();
+
+        await (await c.PostAsJsonAsync("/api/v1/items/copy", new { items = new[] { new { type = "folder", id = top } }, targetWorkspaceId = ws, targetFolderId = (Guid?)null })).ReadJsonAsync();
+        var tree = (await (await c.GetAsync($"/api/v1/workspaces/{ws}/folder-tree")).ReadJsonAsync()).EnumerateArray().ToList();
+        var copy = tree.Single(n => n.GetProperty("name").GetString() == "Hồ sơ gốc (1)");
+        var copySub = copy.GetProperty("children").EnumerateArray().Should().ContainSingle().Subject;
+        copySub.GetProperty("name").GetString().Should().Be("Năm 2026");
+        var copyDeep = copySub.GetProperty("children").EnumerateArray().Should().ContainSingle().Subject;
+        var copyDeepId = copyDeep.GetProperty("id").GetGuid();
+        copyDeepId.Should().NotBe(deep);
+        var deepItems = (await (await c.GetAsync($"/api/v1/workspaces/{ws}/items?folderId={copyDeepId}")).ReadJsonAsync()).GetProperty("items").EnumerateArray().ToList();
+        deepItems.Select(i => i.GetProperty("name").GetString()).Should().Equal("bao-cao.png");
+        var topItems = (await (await c.GetAsync($"/api/v1/workspaces/{ws}/items?folderId={copy.GetProperty("id").GetGuid()}")).ReadJsonAsync()).GetProperty("items").EnumerateArray()
+            .Select(i => i.GetProperty("name").GetString()).ToList();
+        topItems.Should().BeEquivalentTo(["Năm 2026", "muc-luc.png"]);
     }
 
     /// <summary>Review C6: two folders moved into each other at the same moment — one move happens, the other is refused, no loop.</summary>

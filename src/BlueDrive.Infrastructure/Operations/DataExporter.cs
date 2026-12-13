@@ -49,6 +49,9 @@ public sealed class DataExporter(AppDbContext db, IFileContentService content, I
         var acl = await db.ResourcePermissions.AsNoTracking().ToListAsync(ct);
         var shares = await db.Shares.AsNoTracking().ToListAsync(ct);
         var comments = await db.Comments.AsNoTracking().Where(c => !c.IsDeleted).ToListAsync(ct);
+        // Looked up per file below: a list scan per file made 100,000 files × 300,000 versions run for hours (review B8).
+        var versionById = versions.ToDictionary(v => v.Id);
+        var versionsOf = versions.ToLookup(v => v.FileId);
         var userNames = users.ToDictionary(u => u.Id, u => u.Username);
         var folderById = folders.ToDictionary(f => f.Id);
         var wsName = workspaces.ToDictionary(w => w.Id, w => Safe(w.Type == Domain.Enums.WorkspaceType.Personal ? $"Ca nhan - {userNames.GetValueOrDefault(w.OwnerId, w.OwnerId.ToString())}" : w.Name));
@@ -76,11 +79,10 @@ public sealed class DataExporter(AppDbContext db, IFileContentService content, I
             var done = 0;
             foreach (var f in files)
             {
-                var v = versions.FirstOrDefault(x => x.Id == f.CurrentVersionId);
-                if (v is null) continue;
+                if (f.CurrentVersionId is not { } cid || !versionById.TryGetValue(cid, out var v)) continue;
                 await CopyAsync(zip, exportPaths[f.Id], v, f.UpdatedAt ?? f.CreatedAt, ct);
                 if (includeVersions)
-                    foreach (var old in versions.Where(x => x.FileId == f.Id && x.Id != f.CurrentVersionId))
+                    foreach (var old in versionsOf[f.Id].Where(x => x.Id != f.CurrentVersionId))
                         await CopyAsync(zip, $"versions/{f.Id}/v{old.VersionNo}-{Safe(f.Name)}", old, old.CreatedAt, ct);
                 if (++done % 50 == 0) await progress(10 + (int)(70.0 * done / Math.Max(1, files.Count)));
             }
@@ -101,20 +103,21 @@ public sealed class DataExporter(AppDbContext db, IFileContentService content, I
                     f.Id, f.WorkspaceId, f.FolderId, f.Name, exportPath = exportPaths[f.Id], f.Extension, f.MimeType, mediaType = f.MediaType.ToString(), f.SizeBytes, f.ChecksumSha256,
                     f.Title, f.Description, f.Tags, approval = f.ApprovalStatus.ToString(), f.UploaderOrganizationId, f.CreatedAt, f.CreatedBy, f.UpdatedAt, f.UpdatedBy,
                     catalogItems = f.CatalogItems.Select(c => c.CatalogItemId),
-                    versions = versions.Where(v => v.FileId == f.Id).OrderBy(v => v.VersionNo).Select(v => new { v.VersionNo, v.SizeBytes, v.Checksum, v.ChangeNote, v.CreatedAt, v.CreatedBy, current = v.Id == f.CurrentVersionId }),
+                    versions = versionsOf[f.Id].OrderBy(v => v.VersionNo).Select(v => new { v.VersionNo, v.SizeBytes, v.Checksum, v.ChangeNote, v.CreatedAt, v.CreatedBy, current = v.Id == f.CurrentVersionId }),
                 }),
                 permissions = acl.Select(a => new { resourceType = a.ResourceType.ToString(), a.ResourceId, principalType = a.PrincipalType.ToString(), a.PrincipalId, level = a.AccessLevel.ToString(), a.Inherit, a.ExpiresAt }),
                 shares = shares.Select(s => new { resourceType = s.ResourceType.ToString(), s.ResourceId, s.SharedBy, sharedWithType = s.SharedWithType.ToString(), s.SharedWithId, level = s.AccessLevel.ToString(), s.Message, s.CreatedAt }),
                 comments = comments.Select(c => new { c.Id, c.FileId, c.ParentId, c.Content, c.CreatedBy, c.CreatedAt, c.AttachmentFileIds }),
             };
-            await WriteTextAsync(zip, "metadata.json", JsonSerializer.Serialize(metadata, Json), ct);
-            await WriteTextAsync(zip, "metadata.csv", Csv(["id", "duong_dan", "ten", "tieu_de", "mo_ta", "the", "loai", "dinh_dang", "dung_luong_byte", "sha256", "nguoi_tao", "ngay_tao", "ngay_sua", "phien_ban"],
+            // Written straight into the entries: as one string, metadata of a large install took hundreds of MB of the Worker's memory.
+            await using (var json = await OpenTextAsync(zip, "metadata.json", ct)) await JsonSerializer.SerializeAsync(json, metadata, Json, ct);
+            await WriteCsvAsync(zip, "metadata.csv", ["id", "duong_dan", "ten", "tieu_de", "mo_ta", "the", "loai", "dinh_dang", "dung_luong_byte", "sha256", "nguoi_tao", "ngay_tao", "ngay_sua", "phien_ban"],
                 files.Select(f => new[]
                 {
                     f.Id.ToString(), exportPaths[f.Id], f.Name, f.Title ?? "", f.Description ?? "", string.Join(";", f.Tags), f.MediaType.ToString(), f.Extension, f.SizeBytes.ToString(CultureInfo.InvariantCulture),
                     f.ChecksumSha256 ?? "", f.CreatedBy is { } c ? userNames.GetValueOrDefault(c, "") : "", f.CreatedAt.ToString("o"), (f.UpdatedAt ?? f.CreatedAt).ToString("o"),
-                    versions.Count(v => v.FileId == f.Id).ToString(),
-                })), ct);
+                    versionsOf[f.Id].Count().ToString(),
+                }), ct);
             if (includeAudit)
             {
                 // Streamed row by row: the audit trail can be very large.
@@ -138,20 +141,25 @@ public sealed class DataExporter(AppDbContext db, IFileContentService content, I
         await src.CopyToAsync(dst, 1 << 16, ct);
     }
 
-    private static async Task WriteTextAsync(ZipArchive zip, string name, string text, CancellationToken ct)
+    private static async Task<Stream> OpenTextAsync(ZipArchive zip, string name, CancellationToken ct)
     {
-        await using var s = zip.CreateEntry(name).Open();
+        var s = zip.CreateEntry(name).Open();
         // BOM so Excel opens the UTF-8 CSV correctly.
         await s.WriteAsync(Encoding.UTF8.GetPreamble(), ct);
+        return s;
+    }
+
+    private static async Task WriteTextAsync(ZipArchive zip, string name, string text, CancellationToken ct)
+    {
+        await using var s = await OpenTextAsync(zip, name, ct);
         await s.WriteAsync(Encoding.UTF8.GetBytes(text), ct);
     }
 
-    private static string Csv(string[] header, IEnumerable<string[]> rows)
+    private static async Task WriteCsvAsync(ZipArchive zip, string name, string[] header, IEnumerable<string[]> rows, CancellationToken ct)
     {
-        var sb = new StringBuilder();
-        sb.AppendLine(string.Join(',', header));
-        foreach (var r in rows) sb.AppendLine(string.Join(',', r.Select(CsvCell)));
-        return sb.ToString();
+        await using var writer = new StreamWriter(await OpenTextAsync(zip, name, ct), new UTF8Encoding(false));
+        await writer.WriteLineAsync(string.Join(',', header));
+        foreach (var r in rows) await writer.WriteLineAsync(string.Join(',', r.Select(CsvCell)));
     }
 
     private static string CsvCell(string v) => v.IndexOfAny([',', '"', '\n', '\r']) >= 0 ? $"\"{v.Replace("\"", "\"\"")}\"" : v;

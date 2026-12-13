@@ -84,13 +84,17 @@ public sealed class SearchFilesHandler(IAppDbContext db, ICurrentUser me, IResou
         // Text inside the documents of this page, for the excerpt when the words are found there and not in the description.
         var bodies = terms.Count == 0 ? [] : await db.FileTexts.AsNoTracking().Where(t => ids.Contains(t.FileId) && t.Text != "").ToDictionaryAsync(t => t.FileId, t => t.Text, ct);
         var hits = new List<SearchHit>();
+        // Hits in the same folder share one path (review D1): a page of 100 from a few folders builds a few, not 100.
+        var locations = new Dictionary<(Guid, Guid?), string>();
         foreach (var (fileId, rank) in page)
         {
             if (!items.TryGetValue(fileId, out var item)) continue;
             // Precise check (break-inheritance edge cases are filtered here).
             if (!await auth.CanAsync(uid, ResourceType.File, fileId, AccessLevel.View, ct)) { total--; continue; }
             var m = meta[fileId];
-            var location = FileLocation.ToText(await FileLocation.BuildAsync(db, m.f.Workspace!, m.f.Folder, uid, ct, auth));
+            var where = (m.f.WorkspaceId, m.f.FolderId);
+            if (!locations.TryGetValue(where, out var location))
+                locations[where] = location = FileLocation.ToText(await FileLocation.BuildAsync(db, m.f.Workspace!, m.f.Folder, uid, ct, auth));
             hits.Add(new SearchHit(item, location, SearchText.Highlight(m.f.Name, terms), SearchText.Highlight(m.f.Title, terms),
                 !SearchText.Mentions(m.f.Description, terms) && bodies.TryGetValue(fileId, out var body) && SearchText.Mentions(body, terms)
                     ? SearchText.Snippet(body, terms) : SearchText.Snippet(m.f.Description, terms), rank, m.Org));

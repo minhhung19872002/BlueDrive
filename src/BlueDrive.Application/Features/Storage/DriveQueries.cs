@@ -287,14 +287,17 @@ public static class FileLocation
 // ---------- Recent (#18), starred (#23), favorites ----------
 public sealed record ListRecentQuery(int Take = 50) : IRequest<IReadOnlyList<DriveItemDto>>;
 
-public sealed class ListRecentHandler(IAppDbContext db, ICurrentUser me, IResourceAuthorizationService auth, IContentTicketService tickets) : IRequestHandler<ListRecentQuery, IReadOnlyList<DriveItemDto>>
+public sealed class ListRecentHandler(IAppDbContext db, ICurrentUser me, IResourceAuthorizationService auth, IContentTicketService tickets, Access.AccessFilter filter)
+    : IRequestHandler<ListRecentQuery, IReadOnlyList<DriveItemDto>>
 {
     public async Task<IReadOnlyList<DriveItemDto>> Handle(ListRecentQuery q, CancellationToken ct)
     {
         var uid = me.RequireUserId();
         var ids = await db.RecentItems.AsNoTracking().Where(r => r.UserId == uid && r.Action != Sites.SiteVisits.Action).OrderByDescending(r => r.AccessedAt).Take(Math.Clamp(q.Take, 1, 200) * 2)
             .Select(r => r.ItemId).ToListAsync(ct);
-        var items = await DriveProjection.Files(db, db.Files.AsNoTracking().Where(f => ids.Contains(f.Id) && !f.IsDeleted), uid).ToListAsync(ct);
+        // Trimmed in SQL first (review D1): the per-item check below then runs about once per row shown, not once per candidate.
+        var viewer = await filter.ForAsync(uid, ct);
+        var items = await DriveProjection.Files(db, filter.Files(db.Files.AsNoTracking().Where(f => ids.Contains(f.Id) && !f.IsDeleted), viewer), uid).ToListAsync(ct);
         var order = ids.Select((id, i) => (id, i)).ToDictionary(x => x.id, x => x.i);
         var result = new List<DriveItemDto>();
         foreach (var it in items.OrderBy(i => order[i.Id]))
@@ -306,18 +309,24 @@ public sealed class ListRecentHandler(IAppDbContext db, ICurrentUser me, IResour
     }
 }
 
-public sealed record ListStarredQuery : IRequest<IReadOnlyList<DriveItemDto>>;
+public sealed record ListStarredQuery : IRequest<IReadOnlyList<DriveItemDto>>
+{
+    /// <summary>The most recently starred items shown (review D1): every one still gets a precise access check.</summary>
+    public const int Limit = 500;
+}
 
-public sealed class ListStarredHandler(IAppDbContext db, ICurrentUser me, IResourceAuthorizationService auth, IContentTicketService tickets) : IRequestHandler<ListStarredQuery, IReadOnlyList<DriveItemDto>>
+public sealed class ListStarredHandler(IAppDbContext db, ICurrentUser me, IResourceAuthorizationService auth, IContentTicketService tickets, Access.AccessFilter filter)
+    : IRequestHandler<ListStarredQuery, IReadOnlyList<DriveItemDto>>
 {
     public async Task<IReadOnlyList<DriveItemDto>> Handle(ListStarredQuery q, CancellationToken ct)
     {
         var uid = me.RequireUserId();
-        var favs = await db.UserFavorites.AsNoTracking().Where(s => s.UserId == uid).OrderByDescending(s => s.CreatedAt).ToListAsync(ct);
+        var favs = await db.UserFavorites.AsNoTracking().Where(s => s.UserId == uid).OrderByDescending(s => s.CreatedAt).Take(ListStarredQuery.Limit).ToListAsync(ct);
         var fileIds = favs.Where(f => f.ItemType == FavoriteItemType.File).Select(f => f.ItemId).ToList();
         var folderIds = favs.Where(f => f.ItemType == FavoriteItemType.Folder).Select(f => f.ItemId).ToList();
-        var items = await DriveProjection.Folders(db, db.Folders.AsNoTracking().Where(f => folderIds.Contains(f.Id) && !f.IsDeleted), uid).ToListAsync(ct);
-        items.AddRange(await DriveProjection.Files(db, db.Files.AsNoTracking().Where(f => fileIds.Contains(f.Id) && !f.IsDeleted), uid).ToListAsync(ct));
+        var viewer = await filter.ForAsync(uid, ct);
+        var items = await DriveProjection.Folders(db, filter.Folders(db.Folders.AsNoTracking().Where(f => folderIds.Contains(f.Id) && !f.IsDeleted), viewer), uid).ToListAsync(ct);
+        items.AddRange(await DriveProjection.Files(db, filter.Files(db.Files.AsNoTracking().Where(f => fileIds.Contains(f.Id) && !f.IsDeleted), viewer), uid).ToListAsync(ct));
         var result = new List<DriveItemDto>();
         foreach (var it in items)
             if (await auth.CanAsync(uid, it.Type == "file" ? ResourceType.File : ResourceType.Folder, it.Id, AccessLevel.View, ct)) result.Add(it);

@@ -312,7 +312,11 @@ public class WorkspacesController : ApiControllerBase
 
     /// <summary>Dọn sạch thùng rác.</summary>
     [HttpPost("{id:guid}/trash/empty")]
-    public async Task<IActionResult> EmptyTrash(Guid id, [FromQuery] int stage = 1) => Ok(new { purged = await Mediator.Send(new PurgeItemsCommand(null, id, stage)) });
+    public async Task<IActionResult> EmptyTrash(Guid id, [FromQuery] int stage = 1)
+    {
+        var r = await Mediator.Send(new PurgeItemsCommand(null, id, stage));
+        return Ok(new { purged = r.Purged, remaining = r.Remaining });
+    }
 
     public sealed record QuotaBody(double QuotaGb);
 }
@@ -376,7 +380,7 @@ public class DriveController : ApiControllerBase
 
     /// <summary>Xóa vĩnh viễn các mục được chọn.</summary>
     [HttpPost("trash/purge")]
-    public async Task<IActionResult> Purge([FromBody] IReadOnlyList<ItemRef> items) => Ok(new { purged = await Mediator.Send(new PurgeItemsCommand(items, null)) });
+    public async Task<IActionResult> Purge([FromBody] IReadOnlyList<ItemRef> items) => Ok(new { purged = (await Mediator.Send(new PurgeItemsCommand(items, null))).Purged });
 
     [HttpGet("recent")]
     public Task<IReadOnlyList<DriveItemDto>> Recent([FromQuery] int take = 50) => Mediator.Send(new ListRecentQuery(take));

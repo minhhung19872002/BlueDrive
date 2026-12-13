@@ -25,18 +25,18 @@ Khi sửa, tuân theo `CLAUDE.md`: thông báo lỗi tiếng Việt (`AppExcepti
 | B4 | Cao | Đã sửa | Tạo ảnh thu nhỏ đọc cả tệp ảnh vào RAM, không giới hạn số điểm ảnh → Worker OOM |
 | C1 | Cao | Đã sửa | Không có ràng buộc duy nhất tên tệp/thư mục → trùng tên khi thao tác đồng thời |
 | C2 | Cao | Đã sửa | Kiểm tra `BaseETag` của sync là check-then-act → hai máy đẩy cùng lúc, bản sau ghi đè không tạo bản xung đột |
-| D1 | Cao | Đã kiểm lại | N+1 kiểm tra quyền trong tìm kiếm / gần đây / gắn sao |
-| D2 | Cao | Chưa kiểm lại | Sao chép thư mục đệ quy, `SaveChanges` từng nút, trong request |
-| D3 | Cao | Chưa kiểm lại | Dọn thùng rác xóa từng mục tuần tự trong request |
+| D1 | Cao | Đã sửa một phần | N+1 kiểm tra quyền trong tìm kiếm / gần đây / gắn sao |
+| D2 | Cao | Đã sửa | Sao chép thư mục đệ quy, `SaveChanges` từng nút, trong request |
+| D3 | Cao | Đã sửa | Dọn thùng rác xóa từng mục tuần tự trong request |
 | C3 | TB | Đã sửa | `VersionNo = max+1` đua nhau → request thua nhận lỗi 500 (không map `DbUpdateException`) |
 | C4 | TB | Đã sửa | Quota kiểm tra trước, cộng sau, không giữ chỗ |
 | D4 | TB | Đã sửa | Cây thư mục tải toàn bộ thư mục, không lọc `BreakInheritance` (nghi lộ tên thư mục bị hạn chế) |
 | B5 | TB | Đã sửa | `pg_dump`/`pg_restore` không có timeout |
 | B6 | TB | Đã sửa | Sao lưu định kỳ không chặn chạy chồng |
 | B7 | TB | Đã sửa | Thư mục `.tmp` (bản giải mã cho ffmpeg/ClamAV) không được dọn khi tiến trình chết |
-| B8 | TB | Chưa kiểm lại | Xuất dữ liệu / báo cáo 200.000 dòng nạp toàn bộ vào RAM (Worker giới hạn 2 GB) |
+| B8 | TB | Đã sửa một phần | Xuất dữ liệu / báo cáo 200.000 dòng nạp toàn bộ vào RAM (Worker giới hạn 2 GB) |
 | B9 | TB | Đã sửa | Callback ONLYOFFICE tải tệp không giới hạn kích thước; URL không khớp `InternalUrl` vẫn được gọi |
-| D5 | TB | Chưa kiểm lại | Lô sync 500 thao tác, nạp lại principal sau mỗi thao tác |
+| D5 | TB | Đã sửa | Lô sync 500 thao tác, nạp lại principal sau mỗi thao tác |
 | D6 | TB | Chưa kiểm lại | Các truy vấn tổng hợp trong bộ nhớ / subquery tương quan (được chia sẻ, dashboard, thống kê, thùng rác, xác minh chuỗi nhật ký) |
 | C5 | Thấp | Đã sửa | Phê duyệt hai lần đồng thời → nhật ký/thông báo đôi |
 | C6 | Thấp | Đã sửa | Hai thao tác di chuyển chéo thư mục đồng thời → vòng lặp đường dẫn |
@@ -117,6 +117,7 @@ Thứ tự sửa đề xuất: A1 → B2 → C1 (+C3) → B1 → C2 → B4 → B
 ### B8. Xuất dữ liệu / báo cáo nạp toàn bộ vào RAM — TB · Chưa kiểm lại
 - `src/BlueDrive.Infrastructure/Operations/DataExporter.cs:41-52` (`ToListAsync` phiên bản, bình luận, ACL…); `src/BlueDrive.Application/Features/Monitoring/ReportFeatures.cs:173` (`Take(200_000)` rồi ClosedXML dựng workbook trong RAM).
 - Sửa: duyệt theo lô / `AsAsyncEnumerable`; với Excel lớn dùng ghi luồng (OpenXML SAX) hoặc hạ trần và báo người dùng.
+- **Đã sửa 13/12/2026 (một phần):** gói bàn giao ghi `metadata.json`/`metadata.csv` thẳng vào mục zip (trước dựng cả chuỗi trong RAM) và tra phiên bản bằng từ điển/lookup (trước quét cả danh sách phiên bản cho mỗi tệp — O(tệp × phiên bản)); danh sách thực thể vẫn nạp một lần (cần để dựng đường dẫn). Báo cáo nhật ký: Excel tối đa 100.000 dòng, PDF 10.000 dòng, quá thì giữ dòng mới nhất và ghi rõ trong phần mô tả bộ lọc của báo cáo. Chưa chuyển sang ghi Excel dạng luồng.
 
 ### B9. Callback ONLYOFFICE tải tệp không giới hạn — TB · **Đã sửa 13/12/2026**
 - `src/BlueDrive.Application/Features/Office/OfficeFeatures.cs:112-115`; `Internalize()` trong `src/BlueDrive.Infrastructure/Office/OnlyOfficeProvider.cs`. Callback đã xác thực JWT nên rủi ro thấp hơn, nhưng nên: giới hạn kích thước theo `Content-Length` và khi sao chép; từ chối URL không thuộc gốc ONLYOFFICE đã cấu hình.
@@ -177,14 +178,17 @@ Thứ tự sửa đề xuất: A1 → B2 → C1 (+C3) → B1 → C2 → B4 → B
 - `ResourceAuthorizationService` (`src/BlueDrive.Application/Security/ResourceAuthorization.cs:57+`) không có bộ nhớ đệm trong request; mỗi lần gọi nhiều truy vấn (principal, workspace, ACL, chuỗi thư mục…).
 - Kịch bản: trang tìm kiếm 100 kết quả ⇒ hàng trăm truy vấn tuần tự; với 100 người dùng đồng thời dễ vượt 10 giây và cạn pool kết nối.
 - Sửa: tính tập principal một lần cho mỗi request (cache scoped trong service), thêm API kiểm tra theo lô (`FilterVisibleAsync(ids)`) dùng truy vấn tập hợp như `ListItemsHandler` đang làm; dựng breadcrumb theo lô; giới hạn danh sách gắn sao (vd. 500) và phân trang.
+- **Đã sửa (một phần):** bộ máy quyền mới (`ItemPermissionService`) đã có đệm theo request + đệm quyết định 10 giây + trạng thái Space một lần mỗi request, nên nhận định "không có bộ nhớ đệm" không còn đúng. Thêm: "Gần đây" và "Gắn sao" lọc trước bằng `AccessFilter` trong SQL (kiểm tra chính xác từng mục chỉ còn chạy cho mục sẽ hiện); "Gắn sao" lấy tối đa 500 mục mới nhất (`ListStarredQuery.Limit`); tìm kiếm dựng đường dẫn một lần cho mỗi thư mục trong trang. Chưa có API kiểm tra quyền theo lô.
 
-### D2. Sao chép thư mục đệ quy trong request — Cao · Chưa kiểm lại
+### D2. Sao chép thư mục đệ quy trong request — Cao · **Đã sửa 13/12/2026**
 - `src/BlueDrive.Application/Features/Storage/ItemOperations.cs:343-354`: mỗi nút một `SaveChangesAsync` + một truy vấn con. Cây 500 thư mục / 2.000 tệp ⇒ hàng nghìn round-trip, không có điểm dừng; lỗi giữa chừng để lại bản sao dở (cần kiểm tra có transaction không).
 - Sửa: thêm vào change tracker theo lô rồi lưu một lần (hoặc theo lô vài trăm), bọc transaction; với cây lớn hơn ngưỡng chuyển sang job nền trả `202` + thông báo khi xong.
+- **Đã sửa:** `CopyFolderAsync` đọc cây con bằng ba truy vấn (thư mục theo `path`, tệp, phiên bản hiện hành), dựng bản sao trong bộ nhớ (chỉ phần đi tới được qua thư mục không nằm trong thùng rác) và lưu một lần — nguyên tử, không còn bản sao dở. Chưa chuyển sang job nền cho cây rất lớn. Phép thử `StorageTests.A_folder_copy_brings_the_whole_tree_but_not_the_trash`.
 
-### D3. Dọn thùng rác tuần tự trong request — Cao · Chưa kiểm lại
+### D3. Dọn thùng rác tuần tự trong request — Cao · **Đã sửa 13/12/2026**
 - `src/BlueDrive.Application/Features/Storage/TrashFeatures.cs:141-149`: `foreach (item) await purger.PurgeAsync(item, ...)`, mỗi lần nhiều lệnh xóa. "Dọn sạch thùng rác" với hàng nghìn mục ⇒ vượt xa 10 giây.
 - Sửa: chuyển sang job nền theo lô, trả `202` và cập nhật giao diện khi xong (hoặc xóa theo lô bằng `ExecuteDeleteAsync` theo tập id).
+- **Đã sửa:** "Dọn sạch" tầng 1 = một `UPDATE` mỗi bảng (+ nhật ký từng mục); tầng 2 không kiểm quyền lặp từng mục (đã kiểm ở mức Space) và dừng sau 8 giây, trả `{ purged, remaining }`; web gọi lại tới khi `remaining = 0`. Phép thử bổ sung trong `StorageTests.Trash_restore_purge_and_quota_release`.
 
 ### D4. Cây thư mục: tải toàn bộ và không lọc quyền thư mục — TB · Đã kiểm lại (phần bảo mật: Nghi vấn) · **Đã sửa 13/12/2026**
 - `src/BlueDrive.Application/Features/Storage/DriveQueries.cs:178-185`: chỉ `EnsureAsync(Workspace, View)` rồi trả **mọi** thư mục chưa xóa của workspace. Thư mục có `BreakInheritance` (`ResourceAuthorization.cs:181-182`) nhưng không được lọc ở đây ⇒ thành viên không có quyền với thư mục bị hạn chế vẫn thấy **tên** thư mục đó trong hộp chọn "Sao chép tới / Di chuyển tới".
@@ -193,6 +197,7 @@ Thứ tự sửa đề xuất: A1 → B2 → C1 (+C3) → B1 → C2 → B4 → B
 
 ### D5. Lô sync 500 thao tác — TB · Chưa kiểm lại
 - `src/BlueDrive.Application/Features/Sync/SyncOperations.cs:108,146`: tối đa 500 thao tác/lô, `access.InitAsync` gọi lại sau mỗi thao tác. Sửa: chỉ khởi tạo khi principal thực sự đổi, hạ trần lô (vd. 100) — nhớ chỉnh client desktop tương ứng (`desktop/src/BlueDrive.Sync.Client/HttpRemoteStore.cs`).
+- **Đã sửa 13/12/2026:** cái đắt không phải principal (đã đệm) mà là `InitAsync` xoá bản đồ quyền của workspace, nên mỗi thao tác nạp lại cả workspace. Giờ lô chạy hết thao tác rồi mới `InitAsync` một lần và mô tả các mục (bản đồ nạp một lần cho mỗi workspace); mục trả về là trạng thái sau cả lô. Giữ trần 500 (không phải đổi client).
 
 ### D6. Tổng hợp trong bộ nhớ / subquery tương quan — TB · Chưa kiểm lại
 - "Được chia sẻ với tôi": `src/BlueDrive.Application/Features/Sharing/ShareFeatures.cs:161-170` — nạp hết rồi `GroupBy`/lọc từ khóa trong C# trước khi phân trang.

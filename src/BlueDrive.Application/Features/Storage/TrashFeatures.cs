@@ -257,13 +257,19 @@ public sealed class RestoreItemsHandler(IAppDbContext db, ICurrentUser me, IReso
 /// #62 + spec 8.1: "Xóa vĩnh viễn" from the trash moves items to the second stage (who manages the Space can still restore them until the
 /// trash time ends); from the second stage it deletes for good (retention and holds apply). "Dọn sạch" does the same for a whole stage.
 /// </summary>
-public sealed record PurgeItemsCommand(IReadOnlyList<ItemRef>? Items, Guid? EmptyWorkspaceId, int EmptyStage = 1) : IRequest<int>;
+public sealed record PurgeItemsCommand(IReadOnlyList<ItemRef>? Items, Guid? EmptyWorkspaceId, int EmptyStage = 1) : IRequest<PurgeResult>;
+
+/// <param name="Remaining">Review D3: "Dọn sạch" stops after <see cref="PurgeItemsHandler.EmptyBudget"/>; the client calls again for the rest.</param>
+public sealed record PurgeResult(int Purged, int Remaining);
 
 public sealed class PurgeItemsHandler(IAppDbContext db, ICurrentUser me, IResourceAuthorizationService auth, IPermissionService perms, TrashPurger purger,
     Access.IItemPermissionService engine, IAuditLogger audit, TimeProvider clock)
-    : IRequestHandler<PurgeItemsCommand, int>
+    : IRequestHandler<PurgeItemsCommand, PurgeResult>
 {
-    public async Task<int> Handle(PurgeItemsCommand cmd, CancellationToken ct)
+    /// <summary>Review D3: how long one "Dọn sạch" request deletes for good before it answers (thousands of items took minutes).</summary>
+    public static readonly TimeSpan EmptyBudget = TimeSpan.FromSeconds(8);
+
+    public async Task<PurgeResult> Handle(PurgeItemsCommand cmd, CancellationToken ct)
     {
         var uid = me.RequireUserId();
         const string noPurge = "Vai trò của bạn không có quyền xóa vĩnh viễn.";
@@ -280,11 +286,22 @@ public sealed class PurgeItemsHandler(IAppDbContext db, ICurrentUser me, IResour
             items.AddRange(await db.Folders.Where(f => f.WorkspaceId == wsId && f.IsTrashRoot && f.IsDeleted && f.PreservedAt == null && (f.SecondStageAt != null) == second
                 && (full || f.DeletedBy == uid)).Select(f => new ItemRef("folder", f.Id)).ToListAsync(ct));
             mode = PurgeMode.Auto;
+            if (!second) return new PurgeResult(await ToSecondStageAsync(wsId, items, ct), 0);
         }
         var now = clock.GetUtcNow().UtcDateTime;
+        var started = clock.GetTimestamp();
         var count = 0;
+        var done = 0;
         foreach (var item in items)
         {
+            // Emptying the second stage: the rights were checked once for the Space above; stop when the time is up.
+            if (cmd.EmptyWorkspaceId is not null)
+            {
+                if (clock.GetElapsedTime(started) > EmptyBudget) break;
+                done++;
+                if (await purger.PurgeAsync(item, "manual", ct, mode) != PurgeOutcome.Held) count++;
+                continue;
+            }
             var row = item.IsFile
                 ? await db.Files.Where(f => f.Id == item.Id && f.IsDeleted && f.IsTrashRoot && f.PreservedAt == null).Select(f => new { f.WorkspaceId, f.DeletedBy, f.CreatedBy, f.SecondStageAt, f.Name }).FirstOrDefaultAsync(ct)
                 : await db.Folders.Where(f => f.Id == item.Id && f.IsDeleted && f.IsTrashRoot && f.PreservedAt == null).Select(f => new { f.WorkspaceId, f.DeletedBy, f.CreatedBy, f.SecondStageAt, f.Name }).FirstOrDefaultAsync(ct);
@@ -304,7 +321,22 @@ public sealed class PurgeItemsHandler(IAppDbContext db, ICurrentUser me, IResour
             if (!await TrashAccess.CanManageSecondStageAsync(db, perms, engine, uid, row.WorkspaceId, ct)) throw new ForbiddenException("Chỉ Quản lý Space và quản trị xóa được khỏi thùng rác tầng 2.");
             if (await purger.PurgeAsync(item, "manual", ct, mode) != PurgeOutcome.Held) count++;
         }
-        return count;
+        return new PurgeResult(count, cmd.EmptyWorkspaceId is null ? 0 : items.Count - done);
+    }
+
+    /// <summary>Review D3: "Dọn sạch" of the first stage moves everything to the second stage in one update per table.</summary>
+    private async Task<int> ToSecondStageAsync(Guid wsId, List<ItemRef> items, CancellationToken ct)
+    {
+        var now = clock.GetUtcNow().UtcDateTime;
+        var fileIds = items.Where(i => i.IsFile).Select(i => i.Id).ToList();
+        var folderIds = items.Where(i => !i.IsFile).Select(i => i.Id).ToList();
+        var names = await db.Files.Where(f => fileIds.Contains(f.Id)).Select(f => new { f.Id, f.Name, IsFile = true })
+            .Concat(db.Folders.Where(f => folderIds.Contains(f.Id)).Select(f => new { f.Id, f.Name, IsFile = false })).ToListAsync(ct);
+        await db.Files.Where(f => fileIds.Contains(f.Id) && f.SecondStageAt == null).ExecuteUpdateAsync(u => u.SetProperty(f => f.SecondStageAt, now), ct);
+        await db.Folders.Where(f => folderIds.Contains(f.Id) && f.SecondStageAt == null).ExecuteUpdateAsync(u => u.SetProperty(f => f.SecondStageAt, now), ct);
+        foreach (var n in names)
+            await audit.LogAsync(new AuditEntry(AuditAction.Purge, n.IsFile ? ResourceType.File : ResourceType.Folder, n.Id, n.Name, wsId, new { stage = 2 }), ct);
+        return names.Count;
     }
 }
 
