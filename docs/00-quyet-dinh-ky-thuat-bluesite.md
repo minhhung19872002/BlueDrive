@@ -1480,3 +1480,8 @@ Mã ở `src/BlueDrive.Api/BlueAdmin/`, phép thử `BlueAdminContractTests`.
   thẻ một-người-một-lúc cho phiên web — chưa làm.
 - Phép thử: `LauncherTilesTests` (BlueID giả có Token Exchange `launcher.read`, BlueAdmin giả trả ô theo `tid`). Gói hiện tại 1.20.0 đã có
   `IBlueIdTokenExchange`; khi BlueID phát hành 1.38.0 thì nâng gói và kiểm thật với BlueAdmin dev.
+- **14/12/2026: nâng gói lên 1.38.0.** Hợp đồng BlueID ghi mọi bản 1.21–1.38 "không đổi API, không bỏ, không đổi nghĩa gì sẵn có"; riêng
+  1.36.1 phụ thuộc .NET 10.0.16 nên `Microsoft.AspNetCore.Authentication.JwtBearer`/`OpenIdConnect` của API nâng từ 10.0.15 lên 10.0.16
+  (không nâng thì NU1605 — hạ phiên bản). Phép thử tích hợp BlueID (`BlueIdPackageContractTests`, `BlueId*`), `LauncherTilesTests`,
+  `StorageTests`, `DashboardTests`: 79/79. Chưa kiểm thật đầu cuối: BlueAdmin chưa có bản chạy thật và `id.bluestar.com.vn` chưa công bố
+  `launcher.read` — khi có thì đặt `BLUEADMIN_URL`/`BLUEADMIN_RESOURCE` trên VM.

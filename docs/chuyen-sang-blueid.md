@@ -17,7 +17,7 @@ Nguồn duy nhất về BlueID là tài liệu của kho `minhhung19872002/BlueI
 - Hai tài nguyên BlueID đã đăng ký sẵn: BlueDrive `https://api.drive.blue.test` (`drive.read`, `drive.write`, `drive.standard`,
   `Drive.Admin`) và BlueSite `https://api.site.blue.test` (`site.read`, `site.write`, `site.manage`, `site.standard`, `Site.Admin`).
   Issuer dev `https://id.blue.test:54443/`.
-- Gói `BlueID.AspNetCore` **1.18.1** (B0–B1; **1.20.0** từ khi đối chiếu B2 với tài liệu tham chiếu gói) từ GitHub Packages (`nuget.config` có `packageSourceMapping` chỉ `BlueID.*`, mật khẩu
+- Gói `BlueID.AspNetCore` **1.18.1** (B0–B1; **1.20.0** từ khi đối chiếu B2 với tài liệu tham chiếu gói; **1.38.0** từ 14/12/2026 cho ô ứng dụng của BlueAdmin) từ GitHub Packages (`nuget.config` có `packageSourceMapping` chỉ `BlueID.*`, mật khẩu
   `%GITHUB_PACKAGES_TOKEN%`; CI: secret `BLUEID_PACKAGES_TOKEN`). Không ghi token vào kho, không tham chiếu dự án BlueID theo đường dẫn.
 
 ## 2. Quyết định của chủ sản phẩm (2026-11-30)
