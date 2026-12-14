@@ -43,6 +43,12 @@ public static class TrashAccess
         return Domain.Permissions.AccessRights.Has(await engine.GetEffectiveAsync(userId, workspaceId, ct), Domain.Permissions.AccessRight.ManageSpace);
     }
 
+    /// <summary>Bytes of the deleted files under each folder — only for the folders on the page shown (review D6: not for the whole trash).</summary>
+    public static async Task<Dictionary<Guid, long>> FolderSizesAsync(IAppDbContext db, List<Guid> folderIds, CancellationToken ct)
+        => folderIds.Count == 0 ? [] : await db.Folders.AsNoTracking().Where(f => folderIds.Contains(f.Id))
+            .Select(f => new { f.Id, Size = db.Files.Where(x => x.Folder != null && x.Folder.Path.StartsWith(f.Path) && x.IsDeleted).Sum(x => (long?)x.SizeBytes) ?? 0 })
+            .ToDictionaryAsync(f => f.Id, f => f.Size, ct);
+
     /// <summary>Names of the folders above an item ("Hồ sơ/2025"), kept with what is deleted so that a missing parent can be made again.</summary>
     public static async Task<string?> OriginalPathAsync(IAppDbContext db, string? folderPath, CancellationToken ct)
     {
@@ -76,13 +82,14 @@ public sealed class ListMyTrashHandler(IAppDbContext db, ICurrentUser me, ISetti
             files = files.Where(f => DbFn.Unaccent(f.Name).Contains(term));
         }
         // Two queries merged in memory (see ListTrashHandler).
-        var folderRows = await folders.Select(f => new { f.Id, Type = "folder", f.Name, f.WorkspaceId, Size = db.Files.Where(x => x.Folder != null && x.Folder.Path.StartsWith(f.Path) && x.IsDeleted).Sum(x => (long?)x.SizeBytes) ?? 0, MediaType = (MediaType?)null, DeletedAt = f.DeletedAt!.Value, f.DeletedBy, ParentId = f.OriginalParentId, f.OriginalPath })
+        var folderRows = await folders.Select(f => new { f.Id, Type = "folder", f.Name, f.WorkspaceId, Size = 0L, MediaType = (MediaType?)null, DeletedAt = f.DeletedAt!.Value, f.DeletedBy, ParentId = f.OriginalParentId, f.OriginalPath })
             .ToListAsync(ct);
         var fileRows = await files.Select(f => new { f.Id, Type = "file", f.Name, f.WorkspaceId, Size = f.SizeBytes, MediaType = (MediaType?)f.MediaType, DeletedAt = f.DeletedAt!.Value, f.DeletedBy, ParentId = f.OriginalFolderId, f.OriginalPath })
             .ToListAsync(ct);
         var rows = folderRows.Concat(fileRows).OrderByDescending(x => x.DeletedAt).ToList();
         var total = rows.Count;
         var page = rows.Skip((q.SafePage - 1) * q.SafePageSize).Take(q.SafePageSize).ToList();
+        var folderSizes = await TrashAccess.FolderSizesAsync(db, page.Where(r => r.Type == "folder").Select(r => r.Id).ToList(), ct);
         var wsIds = page.Select(r => r.WorkspaceId).Distinct().ToList();
         var workspaces = await db.Workspaces.AsNoTracking().Where(w => wsIds.Contains(w.Id)).ToDictionaryAsync(w => w.Id, ct);
         var parentIds = page.Where(r => r.ParentId.HasValue).Select(r => r.ParentId!.Value).Distinct().ToList();
@@ -98,7 +105,7 @@ public sealed class ListMyTrashHandler(IAppDbContext db, ICurrentUser me, ISetti
             var loc = await FileLocation.BuildAsync(db, ws, parent, uid, ct);
             var exists = r.ParentId is null || (parent is not null && !parent.IsDeleted);
             var text = parent is null && r.OriginalPath is { } path ? $"{loc[0].Name}/{path}" : FileLocation.ToText(loc);
-            items.Add(new TrashItemDto(r.Id, r.Type, r.Name, ws.Id, loc[0].Name, r.Size, r.MediaType, r.DeletedAt, r.DeletedBy,
+            items.Add(new TrashItemDto(r.Id, r.Type, r.Name, ws.Id, loc[0].Name, r.Type == "folder" ? folderSizes.GetValueOrDefault(r.Id) : r.Size, r.MediaType, r.DeletedAt, r.DeletedBy,
                 r.DeletedBy is { } d ? users.GetValueOrDefault(d) : null, text, exists, r.DeletedAt.AddDays(ws.TrashRetentionDays ?? defaultDays), 1));
         }
         return new PagedResult<TrashItemDto>(items, total, q.SafePage, q.SafePageSize);
@@ -136,13 +143,14 @@ public sealed class ListTrashHandler(IAppDbContext db, ICurrentUser me, IResourc
             files = files.Where(f => DbFn.Unaccent(f.Name).Contains(term));
         }
         // Two queries merged in memory: a SQL UNION types the folders' NULL media type as int, which breaks reading files' text-stored enum.
-        var folderRows = await folders.Select(f => new { f.Id, Type = "folder", f.Name, Size = db.Files.Where(x => x.Folder != null && x.Folder.Path.StartsWith(f.Path) && x.IsDeleted).Sum(x => (long?)x.SizeBytes) ?? 0, MediaType = (MediaType?)null, DeletedAt = f.DeletedAt!.Value, f.DeletedBy, ParentId = f.OriginalParentId, f.OriginalPath })
+        var folderRows = await folders.Select(f => new { f.Id, Type = "folder", f.Name, Size = 0L, MediaType = (MediaType?)null, DeletedAt = f.DeletedAt!.Value, f.DeletedBy, ParentId = f.OriginalParentId, f.OriginalPath })
             .ToListAsync(ct);
         var fileRows = await files.Select(f => new { f.Id, Type = "file", f.Name, Size = f.SizeBytes, MediaType = (MediaType?)f.MediaType, DeletedAt = f.DeletedAt!.Value, f.DeletedBy, ParentId = f.OriginalFolderId, f.OriginalPath })
             .ToListAsync(ct);
         var rows = folderRows.Concat(fileRows).OrderByDescending(x => x.DeletedAt).ToList();
         var total = rows.Count;
         var page = rows.Skip((q.SafePage - 1) * q.SafePageSize).Take(q.SafePageSize).ToList();
+        var folderSizes = await TrashAccess.FolderSizesAsync(db, page.Where(r => r.Type == "folder").Select(r => r.Id).ToList(), ct);
         var parentIds = page.Where(r => r.ParentId.HasValue).Select(r => r.ParentId!.Value).Distinct().ToList();
         var parents = await db.Folders.AsNoTracking().Where(f => parentIds.Contains(f.Id)).ToDictionaryAsync(f => f.Id, ct);
         var userIds = page.Where(r => r.DeletedBy.HasValue).Select(r => r.DeletedBy!.Value).Distinct().ToList();
@@ -154,7 +162,7 @@ public sealed class ListTrashHandler(IAppDbContext db, ICurrentUser me, IResourc
             var loc = await FileLocation.BuildAsync(db, ws, parent, uid, ct);
             var exists = r.ParentId is null || (parent is not null && !parent.IsDeleted);
             var text = parent is null && r.OriginalPath is { } path ? $"{loc[0].Name}/{path}" : FileLocation.ToText(loc);
-            items.Add(new TrashItemDto(r.Id, r.Type, r.Name, ws.Id, loc[0].Name, r.Size, r.MediaType, r.DeletedAt, r.DeletedBy,
+            items.Add(new TrashItemDto(r.Id, r.Type, r.Name, ws.Id, loc[0].Name, r.Type == "folder" ? folderSizes.GetValueOrDefault(r.Id) : r.Size, r.MediaType, r.DeletedAt, r.DeletedBy,
                 r.DeletedBy is { } d ? users.GetValueOrDefault(d) : null, text, exists, r.DeletedAt.AddDays(retention), second ? 2 : 1));
         }
         return new PagedResult<TrashItemDto>(items, total, q.SafePage, q.SafePageSize);

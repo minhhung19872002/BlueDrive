@@ -52,12 +52,23 @@ public sealed class GetPersonalDashboardHandler(IAppDbContext db, ICurrentUser m
             var perFolder = await files.Where(f => f.FolderId != null).GroupBy(f => f.FolderId!.Value).Select(g => new { g.Key, Bytes = g.Sum(f => f.SizeBytes), Count = g.Count() }).ToListAsync(ct);
             var pathOf = folders.ToDictionary(f => f.Id, f => f.Path);
             var names = folders.ToDictionary(f => f.Id, f => f.Name);
-            var top = folders.Select(f =>
+            // Each folder's own totals are added to itself and every folder above it (its path), so the roll-up is O(folders × depth).
+            var rolled = new Dictionary<Guid, (long Bytes, int Count)>();
+            foreach (var own in perFolder)
             {
-                var inside = perFolder.Where(p => pathOf.TryGetValue(p.Key, out var path) && path.StartsWith(f.Path)).ToList();
+                if (!pathOf.TryGetValue(own.Key, out var path)) continue;
+                foreach (var id in LegacyResourceAuthorizationService.PathIds(path))
+                {
+                    var sum = rolled.GetValueOrDefault(id);
+                    rolled[id] = (sum.Bytes + own.Bytes, sum.Count + own.Count);
+                }
+            }
+            var top = folders.Where(f => rolled.GetValueOrDefault(f.Id).Bytes > 0).Select(f =>
+            {
                 var display = string.Join(" / ", LegacyResourceAuthorizationService.PathIds(f.Path).AsEnumerable().Reverse().Select(id => names.GetValueOrDefault(id, "")));
-                return new FolderUsage(f.Id, f.Name, display, inside.Sum(i => i.Bytes), inside.Sum(i => i.Count));
-            }).Where(f => f.Bytes > 0).OrderByDescending(f => f.Bytes).Take(10).ToList();
+                var (bytes, count) = rolled[f.Id];
+                return new FolderUsage(f.Id, f.Name, display, bytes, count);
+            }).OrderByDescending(f => f.Bytes).Take(10).ToList();
 
             var p = await auth.GetPrincipalsAsync(uid, ct);
             var principals = p.GroupIds.Concat(p.OrganizationIds).Concat(p.RoleIds).Append(uid).ToList();
@@ -131,11 +142,13 @@ public sealed class GetAdminDashboardHandler(IAppDbContext db, ISender mediator,
             var totals = await mediator.Send(new StorageTotalsQuery(), ct);
             var byType = await db.Files.AsNoTracking().Where(f => !f.IsDeleted).GroupBy(f => f.MediaType)
                 .Select(g => new { g.Key, Bytes = g.Sum(f => f.SizeBytes), Count = g.Count() }).ToListAsync(ct);
-            var since = now.Date.AddDays(-29).AddHours(-7);
-            var uploads = await db.Files.AsNoTracking().Where(f => f.CreatedAt >= since).Select(f => new { f.CreatedAt, f.SizeBytes }).ToListAsync(ct);
+            // Days are Vietnamese calendar days (UTC+7); counted in SQL, not by loading every upload of the month.
+            var since = now.AddHours(7).Date.AddDays(-29).AddHours(-7);
+            var perDay = (await db.Files.AsNoTracking().Where(f => f.CreatedAt >= since).GroupBy(f => f.CreatedAt.AddHours(7).Date)
+                .Select(g => new { Day = g.Key, Count = g.Count(), Bytes = g.Sum(f => f.SizeBytes) }).ToListAsync(ct))
+                .ToDictionary(x => DateOnly.FromDateTime(x.Day), x => (x.Count, x.Bytes));
             var days = Enumerable.Range(0, 30).Select(i => DateOnly.FromDateTime(now.AddHours(7).Date.AddDays(-29 + i))).ToList();
-            var daily = days.Select(d => new DailyCount(d, uploads.Count(u => DateOnly.FromDateTime(u.CreatedAt.AddHours(7)) == d),
-                uploads.Where(u => DateOnly.FromDateTime(u.CreatedAt.AddHours(7)) == d).Sum(u => u.SizeBytes))).ToList();
+            var daily = days.Select(d => perDay.TryGetValue(d, out var v) ? new DailyCount(d, v.Count, v.Bytes) : new DailyCount(d, 0, 0)).ToList();
             var orgs = (await StorageStats.RowsAsync(db, "organization", null, null, ct)).Where(o => o.UsedBytes > 0).OrderByDescending(o => o.UsedBytes).Take(10).ToList();
             return new AdminDashboardDto(totals, DashboardBuckets.Slices(byType.Select(b => (b.Key, b.Bytes, b.Count))), daily, orgs,
                 await db.Alerts.CountAsync(a => !a.IsAcknowledged, ct), await db.Users.CountAsync(u => u.IsActive && u.LastLoginAt > now.AddMinutes(-30), ct),

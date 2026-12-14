@@ -51,8 +51,14 @@ public class DashboardTests(ApiFactory factory)
     public async Task Admin_dashboard_requires_permission()
     {
         var admin = await factory.AdminClientAsync();
+        await StorageTests.UploadAsync(admin, await StorageTests.PersonalWorkspaceAsync(admin), null, "hom-nay.png", StorageTests.Png);
         var d = await (await admin.GetAsync("/api/v1/dashboards/admin")).ReadJsonAsync();
-        d.GetProperty("uploadsLast30Days").GetArrayLength().Should().Be(30);
+        var days = d.GetProperty("uploadsLast30Days");
+        days.GetArrayLength().Should().Be(30);
+        // The last bucket is today in Vietnam (UTC+7) and holds the upload above.
+        days[29].GetProperty("date").GetString().Should().Be(DateOnly.FromDateTime(DateTime.UtcNow.AddHours(7)).ToString("yyyy-MM-dd"));
+        days[29].GetProperty("files").GetInt32().Should().BeGreaterThan(0);
+        days[29].GetProperty("bytes").GetInt64().Should().BeGreaterThan(0);
         d.GetProperty("totals").GetProperty("users").GetInt32().Should().BeGreaterThan(0);
         var (viewer, _, _) = await factory.CreateUserClientAsync("chi_xem");
         (await viewer.GetAsync("/api/v1/dashboards/admin")).StatusCode.Should().Be(HttpStatusCode.Forbidden);
