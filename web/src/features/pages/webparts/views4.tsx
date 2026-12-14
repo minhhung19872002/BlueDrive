@@ -285,7 +285,7 @@ export function SitesView({ props }: { props: Props }) {
       {!q.isLoading && items.length === 0 && <Empty description={t('news.noSites')} />}
       <div className={str(props.layout) === 'compact' ? 'bs-sites-compact' : 'bs-news-tiles'}>
         {items.map((s) => (
-          <Link key={s.id} to={`/sites/${s.alias}`} className="bs-site-card" style={{ borderTopColor: s.themePalette.primary }}>
+          <Link key={s.id} to={`/sites/${s.alias}`} className="bs-site-tile" style={{ borderTopColor: s.themePalette.primary }}>
             <Avatar shape="square" style={{ background: s.themePalette.primary, color: s.themePalette.onPrimary }}>{s.title.slice(0, 2).toUpperCase()}</Avatar>
             <span><b>{s.title}</b>{s.description && <Typography.Text type="secondary" ellipsis style={{ display: 'block' }}>{s.description}</Typography.Text>}</span>
           </Link>

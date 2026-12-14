@@ -39,13 +39,28 @@ body {
   align-items: center;
   gap: 8px;
   flex-shrink: 0;
+  min-width: 0;
   color: var(--bd-primary);
 }
 
+.bd-logo img {
+  flex-shrink: 0;
+}
+
+/* An organisation may name the app at length (branding): it is cut, never pushes the header wider than the window. */
 .bd-logo-text {
+  max-width: 220px;
+  overflow: hidden;
   font-size: 20px;
   font-weight: 700;
   letter-spacing: 0.2px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.bd-header-spacer {
+  flex: 1;
+  min-width: 0;
 }
 
 .bd-header-search {
@@ -63,11 +78,14 @@ body {
   display: flex;
   align-items: center;
   gap: 8px;
+  max-width: 200px;
   padding-inline: 6px;
 }
 
 .bd-user-name {
+  display: inline-block;
   max-width: 160px;
+  min-width: 0;
 }
 
 .bd-sider {
@@ -1232,3 +1250,8 @@ body {
   max-width: 88px;
   font-size: 12px;
 }
+
+/* A row of facts that may hold long unbroken text (versions, hashes): they wrap inside the page instead of pushing it wider. */
+.bd-wrap-items { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 24px; }
+.bd-wrap-items > * { min-width: 0; max-width: 100%; overflow-wrap: anywhere; }
+.bd-wrap-items .ant-tag { white-space: normal; max-width: 100%; }

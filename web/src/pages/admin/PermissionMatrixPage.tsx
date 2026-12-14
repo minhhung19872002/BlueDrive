@@ -121,7 +121,7 @@ export default function PermissionMatrixPage() {
               options={moduleOptions}
             />
           </Col>
-          <Col xs={24} md={6} xl={10} style={{ display: 'flex', alignItems: 'center' }}>
+          <Col xs={24} md={6} xl={10} style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', rowGap: 4 }}>
             <Tag>{t('perm.rowCount', { count: rows.length })}</Tag>
             <Tag>{t('perm.roleCount', { count: roles.length })}</Tag>
           </Col>

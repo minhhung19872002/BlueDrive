@@ -145,7 +145,7 @@ export default function TermStoreScreen() {
             {(store.data ?? []).map((g) => (
               <Card key={g.id} size="small" title={g.name} extra={g.canManage && <Button size="small" icon={<PlusOutlined />} onClick={() => addSet(g.id)}>{t('taxonomy.addSet')}</Button>}>
                 {g.sets.length === 0 ? <Typography.Text type="secondary">{t('taxonomy.noSets')}</Typography.Text> : g.sets.map((s) => (
-                  <Button key={s.id} type={s.id === setId ? 'primary' : 'text'} block style={{ textAlign: 'start' }} onClick={() => setSetId(s.id)}>{s.name} ({s.termCount})</Button>
+                  <Button key={s.id} type={s.id === setId ? 'primary' : 'text'} block className="bs-term-set-button" title={s.name} onClick={() => setSetId(s.id)}><span>{s.name} ({s.termCount})</span></Button>
                 ))}
               </Card>
             ))}

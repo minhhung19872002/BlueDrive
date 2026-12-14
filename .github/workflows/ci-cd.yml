@@ -57,9 +57,9 @@ jobs:
           for f in "$RUNNER_TEMP"/pg-logs/app-*.log; do [ -f "$f" ] || continue; grep -qE '\[(ERR|FTL)\]' "$f" || continue; echo "== $f"; grep -E -A25 '\[(ERR|FTL)\]' "$f" | tail -200; done
 
   web:
-    name: Web (lint + build)
+    name: Web (lint + build + responsive layout)
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 30
     defaults:
       run:
         working-directory: web
@@ -75,6 +75,9 @@ jobs:
         run: npm audit --audit-level=high
       - run: npm run lint
       - run: npm run build
+      # Every screen at 375/768/1366/1920 px, light and dark, with the API stubbed: no sideways scroll, nothing outside the window.
+      - run: npx playwright install --with-deps chromium
+      - run: npx playwright test -c playwright.layout.config.ts
 
   mobile:
     name: Mobile (typecheck + lint)

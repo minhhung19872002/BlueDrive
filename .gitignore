@@ -32,6 +32,7 @@ storage-data/
 !.vscode/extensions.json
 playwright-report/
 test-results/
+layout-report/
 web/e2e/.auth/
 
 ## Desktop packaging output / development signing certificate

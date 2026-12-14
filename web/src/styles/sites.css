@@ -105,7 +105,7 @@
 .bs-quicklink { display: flex; gap: 8px; align-items: center; padding: 8px; border-radius: 6px; border: 1px solid var(--site-neutral, #eee); color: inherit; }
 .bs-quicklinks-tiles .bs-quicklink, .bs-quicklinks-grid .bs-quicklink, .bs-quicklinks-filmstrip .bs-quicklink { flex-direction: column; align-items: stretch; }
 .bs-link-card { display: flex; flex-direction: column; gap: 4px; padding: 12px; border: 1px solid var(--site-neutral, #eee); border-radius: 8px; color: inherit; }
-.bs-site-card { display: flex; gap: 10px; align-items: center; padding: 10px; border: 1px solid #eee; border-top: 4px solid; border-radius: 8px; color: inherit; min-width: 0; }
+.bs-site-tile { display: flex; gap: 10px; align-items: center; padding: 10px; border: 1px solid #eee; border-top: 4px solid; border-radius: 8px; color: inherit; min-width: 0; }
 .bs-sites-compact { display: flex; flex-direction: column; gap: 8px; }
 .bs-event-date { display: flex; flex-direction: column; align-items: center; width: 52px; padding: 4px; border-radius: 6px; background: var(--site-primary); color: var(--site-on-primary); }
 .bs-event-date b { font-size: 20px; line-height: 1.1; }

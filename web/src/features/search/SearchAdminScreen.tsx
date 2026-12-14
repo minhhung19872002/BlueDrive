@@ -159,6 +159,7 @@ export default function SearchAdminScreen() {
             loading={bookmarks.isLoading}
             dataSource={bookmarks.data ?? []}
             pagination={false}
+            scroll={{ x: 'max-content' }}
             columns={[
               { title: t('siteSearch.admin.bookmarkTitle'), dataIndex: 'title', render: (v: string, b) => <Button type="link" style={{ padding: 0 }} onClick={() => setEditing(b)}>{v}</Button> },
               { title: t('siteSearch.admin.keywords'), dataIndex: 'keywords', render: (k: string[]) => k.map((x) => <Tag key={x}>{x}</Tag>) },
@@ -198,6 +199,7 @@ export default function SearchAdminScreen() {
             loading={verticals.isLoading}
             dataSource={verticals.data ?? []}
             pagination={false}
+            scroll={{ x: 'max-content' }}
             columns={[
               { title: t('siteSearch.admin.verticalName'), render: (_, v) => (v.builtIn ? t(`siteSearch.verticals.${v.key}`) : v.name) },
               { title: t('siteSearch.admin.kinds'), dataIndex: 'kinds', render: (k: SearchKind[]) => k.map((x) => <Tag key={x}>{t(`siteSearch.kinds.${x}`)}</Tag>) },

@@ -44,6 +44,7 @@ if (-not $SkipWeb) {
     Step 'npm ci' { npm ci --no-audit --no-fund }
     Step 'npm run lint' { npm run lint }
     Step 'npm run build' { npm run build }
+    Step 'responsive layout (Playwright, API stubbed)' { npx playwright test -c playwright.layout.config.ts }
     Pop-Location
 }
 if (-not $SkipMobile) {

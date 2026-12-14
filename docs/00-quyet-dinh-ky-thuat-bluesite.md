@@ -1504,3 +1504,11 @@ Mã ở `src/BlueDrive.Api/BlueAdmin/`, phép thử `BlueAdminContractTests`.
   vì nhiều chỗ so khớp nội dung câu tiếng Việt (vd. `PageStore` tìm "dành riêng"). Phép thử: `ServerTextCatalogueTests` (mọi câu thông báo
   trong code phải có bản tiếng Anh — thêm câu mới mà quên là đỏ), `ServerLanguageTests`. Phép thử tích hợp cũ gửi `Accept-Language: vi`
   (`ApiFactory.ConfigureClient`). Còn tiếng Việt: email/thông báo hệ thống, báo cáo xuất, nhật ký kiểm toán (lưu sẵn trong CSDL) — phần sau.
+- Bố cục co giãn (14/12/2026): `web/e2e/layout/` đo mọi màn (route của `src/routes.tsx` và route con của `SitePage`, 69 màn) ở
+  375×812, 768×1024, 1366×768, 1920×1080, sáng và tối (web chưa có giao diện tối riêng — tối = `prefers-color-scheme: dark`). API giả
+  (`mockApi.ts`) trả dữ liệu mẫu sinh từ kiểu TypeScript của các lời gọi `api.get<T>()` với chuỗi dài, tên dài, nhiều dòng — để lộ chỗ
+  tràn. Lỗi: trang cuộn ngang, phần tử nằm ngoài cửa sổ (trừ khi nằm trong vùng cuộn/cắt), nút bị cắt chữ, điều khiển trên thanh đầu
+  chồng nhau. Chạy trong `ci.ps1` và job Web của CI (`playwright.layout.config.ts`, máy chủ `vite preview` sau `npm run build`);
+  `LAYOUT_AUDIT=1` ghi ảnh chụp + `layout-report/report.json` thay vì báo đỏ. Lỗi đã sửa: thanh đầu (tên ứng dụng không cắt, nút người
+  dùng quá rộng — điện thoại dùng nút tìm kiếm thay ô tìm), thẻ site trùng tên lớp CSS với thẻ của phần web "Sites", bảng quản trị tìm
+  kiếm thiếu cuộn ngang, nút bộ thuật ngữ tên dài, nhãn đếm của ma trận quyền, dòng phiên bản của nhật ký thay đổi.

@@ -120,7 +120,7 @@ export default function ChangeLogsPage() {
       />
       <Card size="small" style={{ marginBottom: 16 }} loading={info.isLoading}>
         {info.data ? (
-          <Space wrap size="large">
+          <div className="bd-wrap-items">
             <span>
               <TagOutlined /> {t('ops.changeLog.running')}: <Typography.Text strong>{info.data.version}</Typography.Text>
             </span>
@@ -133,7 +133,7 @@ export default function ChangeLogsPage() {
             <span>
               {t('ops.changeLog.serverTime')}: {formatDateTime(info.data.serverTimeUtc)}
             </span>
-          </Space>
+          </div>
         ) : (
           <Typography.Text type="secondary">{t('ops.changeLog.noInfo')}</Typography.Text>
         )}

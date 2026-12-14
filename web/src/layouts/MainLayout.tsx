@@ -106,6 +106,9 @@ export default function MainLayout() {
   const screens = Grid.useBreakpoint()
   // useBreakpoint is empty on first render; treat "unknown" as desktop to avoid a drawer flash.
   const isMobile = screens.md === false
+  // Below 992 px the header buttons drop their labels and below 1200 px the person's name, so the header never runs wider than the window.
+  const compactActions = screens.lg === false
+  const showUserName = screens.xl !== false
 
   const [collapsed, setCollapsed] = useState(false)
   const [drawerOpen, setDrawerOpen] = useState(false)
@@ -271,35 +274,53 @@ export default function MainLayout() {
         />
         <Link to="/" className="bd-logo">
           <img src={branding.data?.logoUrl || '/logo.svg'} alt="" width={32} height={32} style={{ objectFit: 'contain' }} />
-          {!isMobile && <span className="bd-logo-text">{appName}</span>}
+          {!isMobile && (
+            <span className="bd-logo-text" title={appName}>
+              {appName}
+            </span>
+          )}
         </Link>
-        <Input.Search
-          className="bd-header-search"
-          placeholder={t('header.searchPlaceholder')}
-          aria-label={t('header.searchPlaceholder')}
-          allowClear
-          enterButton={<Button icon={<SearchOutlined aria-hidden />} aria-label={t('header.searchPlaceholder')} />}
-          onSearch={(value) => {
-            const q = value.trim()
-            navigate(q ? `/search?q=${encodeURIComponent(q)}` : '/search')
-          }}
-        />
-        <Space size={isMobile ? 4 : 8} className="bd-header-actions">
-          <Button icon={<UploadOutlined />} onClick={() => void pickAndUpload(false)}>
-            {!isMobile && t('header.upload')}
-          </Button>
+        {isMobile ? (
+          <span className="bd-header-spacer" />
+        ) : (
+          <Input.Search
+            className="bd-header-search"
+            placeholder={t('header.searchPlaceholder')}
+            aria-label={t('header.searchPlaceholder')}
+            allowClear
+            enterButton={<Button icon={<SearchOutlined aria-hidden />} aria-label={t('header.searchPlaceholder')} />}
+            onSearch={(value) => {
+              const q = value.trim()
+              navigate(q ? `/search?q=${encodeURIComponent(q)}` : '/search')
+            }}
+          />
+        )}
+        <Space size={isMobile ? 2 : 8} className="bd-header-actions">
+          {isMobile && (
+            <Button type="text" icon={<SearchOutlined />} aria-label={t('header.searchPlaceholder')} onClick={() => navigate('/search')} />
+          )}
+          {/* On a phone uploading stays in the "New" menu: one button fewer in a 375 px header. */}
+          {!isMobile && (
+            <Button icon={<UploadOutlined />} aria-label={compactActions ? t('header.upload') : undefined} onClick={() => void pickAndUpload(false)}>
+              {!compactActions && t('header.upload')}
+            </Button>
+          )}
           <Dropdown menu={newMenu} trigger={['click']}>
-            <Button type="primary" icon={<PlusOutlined />}>
-              {!isMobile && t('header.new')}
+            <Button type="primary" icon={<PlusOutlined />} aria-label={compactActions ? t('header.new') : undefined}>
+              {!compactActions && t('header.new')}
             </Button>
           </Dropdown>
           {entitlements.data?.sites && <GlobalNavigationButton />}
           <AppLauncher />
           <NotificationBell />
           <Dropdown menu={userMenu} trigger={['click']} placement="bottomRight">
-            <Button type="text" className="bd-user-button">
+            <Button type="text" className="bd-user-button" aria-label={showUserName ? undefined : displayName}>
               <Avatar size="small" style={{ backgroundColor: 'var(--bd-primary)' }} icon={<UserOutlined />} />
-              {!isMobile && <Typography.Text ellipsis className="bd-user-name">{displayName}</Typography.Text>}
+              {showUserName && (
+                <Typography.Text ellipsis={{ tooltip: displayName }} className="bd-user-name">
+                  {displayName}
+                </Typography.Text>
+              )}
             </Button>
           </Dropdown>
         </Space>
