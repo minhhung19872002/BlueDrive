@@ -4,6 +4,9 @@ import vi from './locales/vi.json'
 import viCollab from './locales/vi.collab.json'
 import viOps from './locales/vi.ops.json'
 import viSites from './locales/vi.sites.json'
+import en from './locales/en.json'
+import enCollab from './locales/en.collab.json'
+import enOps from './locales/en.ops.json'
 import enSites from './locales/en.sites.json'
 
 type Dict = { [key: string]: string | Dict }
@@ -25,10 +28,10 @@ export const LANGUAGES = ['en', 'vi'] as const
 export type AppLanguage = (typeof LANGUAGES)[number]
 const STORAGE_KEY = 'bd.language'
 
-/** The person's choice; otherwise Vietnamese (the language BlueDrive's existing screens are written in). */
+/** The person's choice; otherwise English (Vietnamese is offered in the language menu, never picked from the browser). */
 export function initialLanguage(): AppLanguage {
   const stored = typeof localStorage !== 'undefined' ? localStorage.getItem(STORAGE_KEY) : null
-  return stored === 'en' || stored === 'vi' ? stored : 'vi'
+  return stored === 'en' || stored === 'vi' ? stored : 'en'
 }
 
 export function rememberLanguage(lang: AppLanguage) {
@@ -38,11 +41,10 @@ export function rememberLanguage(lang: AppLanguage) {
 void i18n.use(initReactI18next).init({
   resources: {
     vi: { translation: deepMerge(vi as Dict, viCollab as Dict, viOps as Dict, viSites as Dict) },
-    // BlueSite is written in English first; BlueDrive screens not translated yet fall back to Vietnamese.
-    en: { translation: deepMerge(enSites as Dict) },
+    en: { translation: deepMerge(en as Dict, enCollab as Dict, enOps as Dict, enSites as Dict) },
   },
   lng: initialLanguage(),
-  fallbackLng: 'vi',
+  fallbackLng: 'en',
   interpolation: { escapeValue: false },
 })
 

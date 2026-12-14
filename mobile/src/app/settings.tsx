@@ -6,7 +6,7 @@ import { APP_VERSION } from '@/api/client';
 import { ListRow, SectionHeader } from '@/components/ui';
 import { signOut } from '@/features/bootstrap';
 import { authenticateBiometric, biometricAvailable } from '@/features/LockScreen';
-import { t } from '@/i18n';
+import { t, useLanguage } from '@/i18n';
 import { useAuth } from '@/store/auth';
 import { toast } from '@/store/toast';
 import { useColors } from '@/theme';
@@ -16,6 +16,8 @@ import { formatDate } from '@/utils/format';
 export default function SettingsScreen() {
   const c = useColors();
   const scheme = useColorScheme();
+  const lang = useLanguage((s) => s.lang);
+  const setLanguage = useLanguage((s) => s.setLanguage);
   const server = useAuth((s) => s.serverUrl);
   const user = useAuth((s) => s.user);
   const biometric = useAuth((s) => s.biometricEnabled);
@@ -66,6 +68,19 @@ export default function SettingsScreen() {
         icon="theme-light-dark"
         title={t('settings.darkMode')}
         subtitle={t('settings.darkModeValue', { mode: scheme === 'dark' ? t('settings.dark') : t('settings.light') })}
+      />
+
+      <ListRow
+        icon="translate"
+        title={t('settings.language')}
+        subtitle={lang === 'vi' ? t('settings.languageVietnamese') : t('settings.languageEnglish')}
+        onPress={() =>
+          Alert.alert(t('settings.languagePick'), undefined, [
+            { text: t('settings.languageEnglish'), onPress: () => setLanguage('en') },
+            { text: t('settings.languageVietnamese'), onPress: () => setLanguage('vi') },
+            { text: t('common.cancel'), style: 'cancel' },
+          ])
+        }
       />
 
       <SectionHeader title={t('settings.about')} />

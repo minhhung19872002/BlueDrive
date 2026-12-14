@@ -2,7 +2,7 @@ import type { ComponentProps } from 'react';
 import type MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 
 import type { DriveItem, MediaType } from '@/api/types';
-import { t } from '@/i18n';
+import { numberLocale, t } from '@/i18n';
 
 export function formatBytes(bytes: number | null | undefined): string {
   if (bytes == null || !Number.isFinite(bytes)) return '';
@@ -14,7 +14,7 @@ export function formatBytes(bytes: number | null | undefined): string {
     v /= 1024;
     i++;
   }
-  return `${v.toLocaleString('vi-VN', { maximumFractionDigits: v < 10 ? 1 : 0 })} ${units[i]}`;
+  return `${v.toLocaleString(numberLocale(), { maximumFractionDigits: v < 10 ? 1 : 0 })} ${units[i]}`;
 }
 
 /** Server dates are UTC ISO; tolerate a missing "Z". */

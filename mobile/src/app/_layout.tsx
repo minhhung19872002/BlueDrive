@@ -12,7 +12,7 @@ import { Button, Icon, ToastHost } from '@/components/ui';
 import { bootstrapSession, signOut } from '@/features/bootstrap';
 import { ItemActionsProvider } from '@/features/ItemActions';
 import { LockScreen, useAutoLock } from '@/features/LockScreen';
-import { t } from '@/i18n';
+import { loadLanguage, t, useLanguage } from '@/i18n';
 import { useAuth } from '@/store/auth';
 import { queryClient } from '@/store/query';
 import { useColors } from '@/theme';
@@ -36,10 +36,12 @@ export default function RootLayout() {
   const status = useAuth((s) => s.status);
   const locked = useAuth((s) => s.locked);
   const [bootError, setBootError] = useState<string | null>(null);
+  // Screens read strings through t(); remounting the stack on a language change redraws them all.
+  const lang = useLanguage((s) => s.lang);
 
   const runBoot = useCallback(
     () =>
-      bootstrapSession().then((r) => {
+      loadLanguage().then(bootstrapSession).then((r) => {
         setBootError(r.error ?? null);
         SplashScreen.hideAsync().catch(() => undefined);
       }),
@@ -72,6 +74,7 @@ export default function RootLayout() {
             <ItemActionsProvider>
               <StatusBar style={c.dark ? 'light' : 'dark'} />
               <Stack
+                key={lang}
                 screenOptions={{
                   headerStyle: { backgroundColor: c.surface },
                   headerTintColor: c.text,

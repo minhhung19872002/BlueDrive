@@ -2,7 +2,7 @@ import Constants from 'expo-constants';
 import { Platform } from 'react-native';
 
 import { claimsFromChallenge, refreshWithBlueId } from '@/features/blueid';
-import { t } from '@/i18n';
+import { t, useLanguage } from '@/i18n';
 import { useAuth } from '@/store/auth';
 
 export const APP_VERSION = Constants.expoConfig?.version ?? '1.0.0';
@@ -156,7 +156,7 @@ export async function api<T = unknown>(path: string, opts: RequestOptions = {}):
   const url = buildUrl(path, query);
 
   const send = async (token?: string) => {
-    const headers: Record<string, string> = { Accept: 'application/json', 'User-Agent': USER_AGENT };
+    const headers: Record<string, string> = { Accept: 'application/json', 'Accept-Language': useLanguage.getState().lang, 'User-Agent': USER_AGENT };
     if (body !== undefined) headers['Content-Type'] = 'application/json';
     if (token) headers.Authorization = `Bearer ${token}`;
     return fetchWithTimeout(url, { method, headers, body: body !== undefined ? JSON.stringify(body) : undefined, signal }, timeoutMs);

@@ -8,7 +8,7 @@ const dir = join(dirname(fileURLToPath(import.meta.url)), '..', 'src', 'locales'
 const keys = (obj, prefix = '') =>
   Object.entries(obj).flatMap(([k, v]) => (typeof v === 'object' && v !== null ? keys(v, `${prefix}${k}.`) : [`${prefix}${k}`]))
 let failed = false
-for (const pair of [['en.sites.json', 'vi.sites.json']]) {
+for (const pair of [['en.json', 'vi.json'], ['en.collab.json', 'vi.collab.json'], ['en.ops.json', 'vi.ops.json'], ['en.sites.json', 'vi.sites.json']]) {
   const [a, b] = pair.map((f) => new Set(keys(JSON.parse(readFileSync(join(dir, f), 'utf8')))))
   const onlyA = [...a].filter((k) => !b.has(k))
   const onlyB = [...b].filter((k) => !a.has(k))
@@ -19,7 +19,7 @@ for (const pair of [['en.sites.json', 'vi.sites.json']]) {
 }
 
 // Literal keys in the code: t('a.b'), and the label/title/description/placeholder fields of tables such as the web part registry.
-const known = new Set(readdirSync(dir).filter((f) => f.startsWith('vi') && f.endsWith('.json'))
+const known = new Set(readdirSync(dir).filter((f) => f.startsWith('en') && f.endsWith('.json'))
   .flatMap((f) => keys(JSON.parse(readFileSync(join(dir, f), 'utf8')))).map((k) => k.replace(/_(zero|one|few|many|other)$/, '')))
 const src = join(dir, '..')
 const files = (d) => readdirSync(d).flatMap((n) => {
@@ -35,7 +35,7 @@ for (const file of files(src)) {
 }
 if (missing.size) {
   failed = true
-  console.error('keys used in the code but missing from the Vietnamese files:', Object.fromEntries(missing))
+  console.error('keys used in the code but missing from the English files:', Object.fromEntries(missing))
 }
 if (failed) process.exit(1)
 console.log('locales OK')

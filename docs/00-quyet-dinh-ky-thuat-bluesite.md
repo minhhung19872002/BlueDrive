@@ -1485,3 +1485,15 @@ Mã ở `src/BlueDrive.Api/BlueAdmin/`, phép thử `BlueAdminContractTests`.
   (không nâng thì NU1605 — hạ phiên bản). Phép thử tích hợp BlueID (`BlueIdPackageContractTests`, `BlueId*`), `LauncherTilesTests`,
   `StorageTests`, `DashboardTests`: 79/79. Chưa kiểm thật đầu cuối: BlueAdmin chưa có bản chạy thật và `id.bluestar.com.vn` chưa công bố
   `launcher.read` — khi có thì đặt `BLUEADMIN_URL`/`BLUEADMIN_RESOURCE` trên VM.
+
+## Tiếng Anh là ngôn ngữ mặc định của mọi màn (14/12/2026)
+
+- Yêu cầu của anh Hung cho mọi app Blue: giao diện mặc định tiếng Anh, tiếng Việt là lựa chọn trong cài đặt (không xoá bản dịch vi).
+- Web: các màn BlueDrive trước chỉ có `vi*.json` (tiếng Anh rơi về tiếng Việt) → thêm `en.json`, `en.collab.json`, `en.ops.json`
+  (khoảng 2.100 chuỗi). `initialLanguage()` mặc định `en`, `fallbackLng: 'en'`, `<html lang="en">`; ngôn ngữ chỉ đổi qua menu, **không**
+  lấy theo trình duyệt. `check-locales.mjs` kiểm đủ khoá ở cả bốn cặp en/vi, khoá viết trong code phải có trong tệp `en`.
+- Chính tả tiếng Anh theo `en.sites.json` có sẵn (Anh-Anh: organisation, licence).
+- Web và mobile gửi `Accept-Language` là ngôn ngữ đã chọn (không phải của trình duyệt) để máy chủ trả thông báo theo đó.
+- Mobile: `src/i18n/en.ts` (cùng khoá với `vi.ts`), `useLanguage` lưu lựa chọn trong SecureStore, đọc trước màn đầu tiên; đổi ngôn ngữ
+  ở Cài đặt › Giao diện › Ngôn ngữ dựng lại ngăn xếp màn.
+- E2E hiện có chọn phần tử theo nhãn tiếng Việt → trạng thái đăng nhập của E2E đặt `bd.language = vi` (`auth.setup.ts`, `signIn`).

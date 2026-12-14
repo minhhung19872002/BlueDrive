@@ -18,7 +18,7 @@ const viVN = { ...antdVi, global: { ...antdVi.global, clear: 'Xóa' } }
 /** AntD, dayjs and the page language follow the interface language (Vietnamese or English). */
 export default function LocaleRoot({ children }: { children: ReactNode }) {
   const { i18n } = useTranslation()
-  const lang = i18n.language === 'en' ? 'en' : 'vi'
+  const lang = i18n.language === 'vi' ? 'vi' : 'en'
   dayjs.locale(lang)
   useEffect(() => {
     document.documentElement.lang = lang

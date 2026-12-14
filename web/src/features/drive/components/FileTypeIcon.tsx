@@ -1,4 +1,5 @@
 import type { CSSProperties, ReactNode } from 'react'
+import { useTranslation } from 'react-i18next'
 import type { ItemType, MediaType } from '@/types/drive'
 
 interface FileTypeIconProps {
@@ -70,10 +71,11 @@ function badgeFor(mediaType: MediaType, ext: string): Badge {
  * or a flat folder. Original SVG artwork (no third-party icon set), scales with `size`.
  */
 export default function FileTypeIcon({ type, mediaType, extension, size = 20, style }: FileTypeIconProps) {
+  const { t } = useTranslation()
   const box: CSSProperties = { width: size, height: size, flex: 'none', display: 'inline-block', verticalAlign: 'middle', ...style }
   if (type === 'folder')
     return (
-      <svg viewBox="0 0 24 24" style={box} role="img" aria-label="Thư mục">
+      <svg viewBox="0 0 24 24" style={box} role="img" aria-label={t('common.folder')}>
         <path d="M2 5.5A1.5 1.5 0 0 1 3.5 4h5.3l2 2.2h9.7A1.5 1.5 0 0 1 22 7.7v10.8a1.5 1.5 0 0 1-1.5 1.5h-17A1.5 1.5 0 0 1 2 18.5Z" fill="#e8a317" />
         <path d="M2 8.6A1.5 1.5 0 0 1 3.5 7.1h17A1.5 1.5 0 0 1 22 8.6v9.9a1.5 1.5 0 0 1-1.5 1.5h-17A1.5 1.5 0 0 1 2 18.5Z" fill="#ffc83d" />
       </svg>
@@ -83,7 +85,7 @@ export default function FileTypeIcon({ type, mediaType, extension, size = 20, st
   const text = badge.text ?? ''
   const fontSize = text.length >= 3 ? 4.6 : text.length === 2 ? 6 : 8
   return (
-    <svg viewBox="0 0 24 24" style={box} role="img" aria-label={ext ? ext.toUpperCase() : 'Tệp'}>
+    <svg viewBox="0 0 24 24" style={box} role="img" aria-label={ext ? ext.toUpperCase() : t('common.file')}>
       {/* Sheet with folded corner */}
       <path d="M6 2h8.6L20 7.4V20.5A1.5 1.5 0 0 1 18.5 22h-12.5A1.5 1.5 0 0 1 4.5 20.5v-17A1.5 1.5 0 0 1 6 2Z" fill="#fff" stroke="#c8cdd4" strokeWidth="1" />
       <path d="M14.6 2v4A1.4 1.4 0 0 0 16 7.4h4" fill="#eef0f3" stroke="#c8cdd4" strokeWidth="1" strokeLinejoin="round" />

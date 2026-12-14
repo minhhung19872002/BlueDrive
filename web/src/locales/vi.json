@@ -1,7 +1,9 @@
 {
   "common": {
+    "folder": "Thư mục",
+    "file": "Tệp",
     "appName": "BlueDrive",
-    "appSlogan": "Hệ thống lưu trữ sản phẩm truyền thông dân số",
+    "appSlogan": "Lưu trữ, chia sẻ và cùng làm việc trên tài liệu",
     "loading": "Đang tải...",
     "save": "Lưu",
     "cancel": "Hủy",

@@ -50,6 +50,8 @@ export interface Person {
  */
 export async function signIn(browser: Browser, email: string): Promise<Person> {
   const context = await browser.newContext({ storageState: { cookies: [], origins: [] }, ignoreHTTPSErrors: true })
+  // Vietnamese interface, as in the admin's saved state (auth.setup.ts).
+  await context.addInitScript(() => localStorage.setItem('bd.language', 'vi'))
   const page = await context.newPage()
   await page.goto('/')
   await signInAtBlueId(page, email)
