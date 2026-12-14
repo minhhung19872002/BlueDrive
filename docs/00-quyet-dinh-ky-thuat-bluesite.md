@@ -1497,3 +1497,10 @@ Mã ở `src/BlueDrive.Api/BlueAdmin/`, phép thử `BlueAdminContractTests`.
 - Mobile: `src/i18n/en.ts` (cùng khoá với `vi.ts`), `useLanguage` lưu lựa chọn trong SecureStore, đọc trước màn đầu tiên; đổi ngôn ngữ
   ở Cài đặt › Giao diện › Ngôn ngữ dựng lại ngăn xếp màn.
 - E2E hiện có chọn phần tử theo nhãn tiếng Việt → trạng thái đăng nhập của E2E đặt `bd.language = vi` (`auth.setup.ts`, `signIn`).
+- Máy chủ (14/12/2026): thông báo trả về (ProblemDetails: tiêu đề, nội dung, lỗi từng trường) theo `Accept-Language` của request —
+  mặc định tiếng Anh, chỉ `vi…` giữ tiếng Việt. Code vẫn viết thông báo bằng tiếng Việt; `src/BlueDrive.Api/Localization/ServerText.en.json`
+  (khoảng 1.000 mục, sinh từ các chuỗi trong dòng `throw`/`…Exception(`/`WithMessage(`/`ProblemFactory.Create(`…) ánh xạ câu hoặc mẫu câu
+  (`{0}` cho giá trị chèn) sang tiếng Anh; `ServerText.Localize` dùng ở `ProblemFactory.Create` (một chỗ cho mọi lỗi). Không dịch trong code
+  vì nhiều chỗ so khớp nội dung câu tiếng Việt (vd. `PageStore` tìm "dành riêng"). Phép thử: `ServerTextCatalogueTests` (mọi câu thông báo
+  trong code phải có bản tiếng Anh — thêm câu mới mà quên là đỏ), `ServerLanguageTests`. Phép thử tích hợp cũ gửi `Accept-Language: vi`
+  (`ApiFactory.ConfigureClient`). Còn tiếng Việt: email/thông báo hệ thống, báo cáo xuất, nhật ký kiểm toán (lưu sẵn trong CSDL) — phần sau.

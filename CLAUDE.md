@@ -24,7 +24,7 @@ HSMT `docs/hsmt/yeu-cau-ky-thuat.txt` và `docs/traceability.md` giờ là **tà
 - Mobile: Expo (React Native) trong `mobile/`.
 
 ## Quy ước
-- API prefix `/api/v1`, phân trang `{ items, total, page, pageSize }`, lỗi ProblemDetails tiếng Việt (`AppException` + `GlobalExceptionHandler`).
+- API prefix `/api/v1`, phân trang `{ items, total, page, pageSize }`, lỗi ProblemDetails viết bằng tiếng Việt trong code (`AppException` + `GlobalExceptionHandler`), trả tiếng Anh mặc định qua `ServerText.en.json` (chỉ `Accept-Language: vi` giữ tiếng Việt; thông báo mới phải thêm bản tiếng Anh — phép thử `ServerTextCatalogueTests`).
 - Quyền chức năng: `Perm` (`src/BlueDrive.Application/Security/Permissions.cs`) dạng `function.action`, action ∈ view/upload/edit/delete/share/approve/admin.
 - Audit: `IAuditLogger` (append-only, hash chain, advisory lock) + `IAuditableRequest` qua MediatR `AuditBehavior`.
 - Tìm kiếm không dấu: hàm SQL `f_unaccent(text)` (map LINQ `DbFn.Unaccent`), trigger `files.search_vector`.

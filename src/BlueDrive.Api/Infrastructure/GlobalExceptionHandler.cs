@@ -69,11 +69,14 @@ public static class ProblemFactory
 
     public static ProblemDetails Create(int status, string detail, IDictionary<string, string[]>? errors = null)
     {
+        // In the request's language (ServerText): English unless the app asked for Vietnamese.
+        errors = errors?.ToDictionary(kv => kv.Key, kv => kv.Value.Select(Localization.ServerText.Localize).ToArray());
         var p = errors is { Count: > 0 } ? new ValidationProblemDetails(errors) : new ProblemDetails();
         // Surface the concrete messages so clients can show them directly.
         if (errors is { Count: > 0 } && status == 400) detail = string.Join(" ", errors.Values.SelectMany(v => v).Distinct());
+        else detail = Localization.ServerText.Localize(detail);
         p.Status = status;
-        p.Title = Titles.GetValueOrDefault(status, "Lỗi");
+        p.Title = Localization.ServerText.Localize(Titles.GetValueOrDefault(status, "Lỗi"));
         p.Detail = detail;
         return p;
     }

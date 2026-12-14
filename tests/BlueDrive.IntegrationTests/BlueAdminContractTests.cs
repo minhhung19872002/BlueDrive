@@ -24,6 +24,7 @@ public class BlueAdminContractTests(BlueIdApiFactory factory)
     {
         var c = factory.CreateClient();
         if (token is not null) c.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        c.DefaultRequestHeaders.AcceptLanguage.Clear(); // the factory's default ("vi") would come first
         c.DefaultRequestHeaders.AcceptLanguage.ParseAdd(language);
         return c;
     }

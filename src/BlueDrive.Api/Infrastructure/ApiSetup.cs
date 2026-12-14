@@ -113,6 +113,12 @@ public static class ApiSetup
     public static WebApplication UseApiPipeline(this WebApplication app)
     {
         app.UseForwardedHeaders();
+        // Messages of this request (errors included, so before the exception handler) in the language the app asked for — English by default.
+        app.Use((ctx, next) =>
+        {
+            Localization.ServerText.UseLanguageOf(ctx);
+            return next(ctx);
+        });
         app.UseBlueDriveSecurityHeaders();
         app.UseSerilogRequestLogging(o =>
         {

@@ -135,6 +135,8 @@ public class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
     {
         base.ConfigureClient(client);
         client.Timeout = TimeSpan.FromMinutes(5);
+        // The tests check the Vietnamese messages the code writes; English (the default without this header) has its own test.
+        client.DefaultRequestHeaders.AcceptLanguage.ParseAdd("vi");
     }
 
     async Task IAsyncLifetime.DisposeAsync()
