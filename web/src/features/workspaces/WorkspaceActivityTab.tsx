@@ -12,27 +12,9 @@ import { listWorkspaceMembers } from '@/api/workspaces'
 import { ACTIVITY_ACTIONS, type ActivityDto, type AuditAction } from '@/types/collab'
 import { formatDateTime } from '@/utils/format'
 import '@/styles/collab.css'
+import { ACTION_COLORS } from './activityColors'
 
 const PAGE_SIZE = 30
-
-const ACTION_COLORS: Partial<Record<AuditAction, string>> = {
-  upload: 'green',
-  create: 'green',
-  edit: 'blue',
-  rename: 'blue',
-  move: 'blue',
-  copy: 'blue',
-  version_restore: 'purple',
-  restore: 'purple',
-  comment: 'cyan',
-  share: 'cyan',
-  unshare: 'gray',
-  approve: 'green',
-  reject: 'red',
-  delete: 'red',
-  purge: 'red',
-  permission_change: 'orange',
-}
 
 /** Actions after which the resource no longer exists in place (no link). */
 const GONE: AuditAction[] = ['delete', 'purge']

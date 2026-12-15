@@ -139,13 +139,17 @@
         "unshare": "Hủy chia sẻ",
         "approve": "Phê duyệt",
         "reject": "Từ chối duyệt",
-        "permission_change": "Thay đổi quyền"
+        "permission_change": "Thay đổi quyền",
+        "ownership_transferred": "Chuyển quyền sở hữu",
+        "label_changed": "Đổi nhãn"
       },
       "resource": {
         "file": "Tệp",
         "folder": "Thư mục",
         "workspace": "Nhóm"
-      }
+      },
+      "fileTab": "Hoạt động",
+      "fileEmpty": "Tệp này chưa có hoạt động nào."
     },
     "search": {
       "description": "Tìm có dấu hoặc không dấu theo tên, tiêu đề, mô tả, thẻ và nội dung bên trong tài liệu (Word, Excel, PowerPoint, PDF, văn bản); kết hợp bộ lọc loại tư liệu, danh mục, đơn vị, thời gian, dung lượng.",

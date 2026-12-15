@@ -1,0 +1,36 @@
+using System.Net;
+using System.Net.Http.Json;
+using System.Text;
+using BlueDrive.IntegrationTests.Infrastructure;
+using FluentAssertions;
+
+namespace BlueDrive.IntegrationTests;
+
+/// <summary>OD-139: a file's own activity in its details pane (who did what, when), for whoever may open the file.</summary>
+[Collection(ApiCollection.Name)]
+public class FileActivityTests(ApiFactory factory)
+{
+    [Fact]
+    public async Task Shows_the_files_own_content_events_newest_first_and_hides_it_from_others()
+    {
+        var (c, _, _) = await factory.CreateUserClientAsync("bien_tap");
+        var ws = await StorageTests.PersonalWorkspaceAsync(c);
+        var file = (await StorageTests.UploadAsync(c, ws, null, "hoat-dong.txt", Encoding.UTF8.GetBytes("v1"))).GetProperty("fileId").GetGuid();
+        await StorageTests.UploadAsync(c, ws, null, "tep-khac.txt", Encoding.UTF8.GetBytes("x"));
+        (await c.PutAsJsonAsync($"/api/v1/files/{file}/name", new { name = "hoat-dong-moi.txt" })).EnsureSuccessStatusCode();
+        await c.GetAsync($"/api/v1/files/{file}/download");
+
+        var res = await c.GetAsync($"/api/v1/files/{file}/activity");
+        res.StatusCode.Should().Be(HttpStatusCode.OK, await res.Content.ReadAsStringAsync());
+        var items = (await res.ReadJsonAsync()).GetProperty("items").EnumerateArray().ToList();
+        var actions = items.Select(i => i.GetProperty("action").GetString()).ToList();
+        actions.Should().StartWith("rename").And.Contain("upload");
+        actions.Should().NotContain("download", "views and downloads are not activity lines");
+        items.Should().NotContain(i => i.GetProperty("resourceName").GetString() == "tep-khac.txt", "only this file's events");
+        items[0].GetProperty("fullName").GetString().Should().NotBeNullOrEmpty();
+        items[0].TryGetProperty("detail", out _).Should().BeFalse("the audit detail is not shown");
+
+        var (stranger, _, _) = await factory.CreateUserClientAsync("bien_tap");
+        (await stranger.GetAsync($"/api/v1/files/{file}/activity")).StatusCode.Should().Be(HttpStatusCode.NotFound);
+    }
+}

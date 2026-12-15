@@ -2,9 +2,10 @@ import { Tabs } from 'antd'
 import { useTranslation } from 'react-i18next'
 import { useCollabViewerTabs } from '@/features/collab/useCollabViewerTabs'
 import type { AccessTarget } from '@/features/sharing/AccessDialog'
+import FileActivityPanel from './FileActivityPanel'
 import InfoPanel from './InfoPanel'
 
-export type DetailsTab = 'info' | 'versions' | 'discussion'
+export type DetailsTab = 'info' | 'versions' | 'discussion' | 'activity'
 
 interface FileDetailsTabsProps {
   fileId: string
@@ -25,6 +26,7 @@ export default function FileDetailsTabs({ fileId, tab, onTab, onManageAccess }: 
       items={[
         { key: 'info', label: t('viewer.tabInfo'), children: <InfoPanel subject={{ kind: 'file', id: fileId }} onManageAccess={onManageAccess} /> },
         ...collabTabs,
+        { key: 'activity', label: t('collab.activity.fileTab'), children: <FileActivityPanel key={fileId} fileId={fileId} /> },
       ]}
     />
   )

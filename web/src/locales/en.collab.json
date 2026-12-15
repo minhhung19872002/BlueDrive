@@ -139,13 +139,17 @@
         "unshare": "Stopped sharing",
         "approve": "Approved",
         "reject": "Rejected",
-        "permission_change": "Changed permissions on"
+        "permission_change": "Changed permissions on",
+        "ownership_transferred": "Transferred ownership of",
+        "label_changed": "Changed the label of"
       },
       "resource": {
         "file": "File",
         "folder": "Folder",
         "workspace": "Group"
-      }
+      },
+      "fileTab": "Activity",
+      "fileEmpty": "No activity on this file yet."
     },
     "search": {
       "description": "Search by name, title, description, tags and text inside documents (Word, Excel, PowerPoint, PDF, text), with or without accents; combine with filters for content type, catalog, organisation unit, date and size.",

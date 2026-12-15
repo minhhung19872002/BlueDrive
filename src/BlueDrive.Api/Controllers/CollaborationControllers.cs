@@ -47,6 +47,14 @@ public class OfficeCallbackController(MediatR.ISender mediator) : ControllerBase
     }
 }
 
+/// <summary>Hoạt động của một tệp trong bảng chi tiết (OD-139).</summary>
+[Route("api/v1/files/{fileId:guid}/activity")]
+public class FileActivityController : ApiControllerBase
+{
+    [HttpGet]
+    public Task<PagedResult<FileActivityDto>> List(Guid fileId, [FromQuery] GetFileActivityQuery query) => Mediator.Send(query with { FileId = fileId });
+}
+
 /// <summary>Quản lý phiên bản (HSMT #26, #37, #43).</summary>
 [Route("api/v1/files/{fileId:guid}/versions")]
 public class VersionsController : ApiControllerBase
