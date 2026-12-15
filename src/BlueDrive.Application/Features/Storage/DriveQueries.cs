@@ -204,7 +204,10 @@ public sealed record FileDetailDto(
     bool IsStarred, AccessFlags Access, bool IsDeleted, string? ThumbnailUrl = null, string? PreviewUrl = null, bool ContentBlocked = false,
     Guid? CheckedOutBy = null, string? CheckedOutByName = null, DateTime? CheckedOutAt = null, bool HasDraft = false, VersioningMode Versioning = VersioningMode.Major,
     bool RequireCheckout = false, string? LibraryName = null,
-    string? LabelName = null, string? LabelColor = null, bool Watermark = false);
+    string? LabelName = null, string? LabelColor = null, bool Watermark = false, PhotoInfoDto? Photo = null);
+
+/// <summary>EXIF of a photo (OD-147). TakenAt is the camera's own clock without a zone ("yyyy-MM-ddTHH:mm:ss"), shown as written.</summary>
+public sealed record PhotoInfoDto(string? TakenAt, string? Camera, double? Latitude, double? Longitude);
 
 public sealed record GetFileDetailQuery(Guid Id, bool RecordView = true) : IRequest<FileDetailDto>;
 
@@ -254,7 +257,8 @@ public sealed class GetFileDetailHandler(IAppDbContext db, ICurrentUser me, IRes
             f.CheckedOutBy, f.CheckedOutBy is { } co ? users.GetValueOrDefault(co) : null, f.CheckedOutAt, drafts && f.PublishedVersionId != f.CurrentVersionId,
             library.Versioning, library.RequireCheckout, library.Name,
             // Spec 11.9: a watermark for "Chỉ xem" and for labels requiring it.
-            label?.Name, label?.Color, label?.Watermark == true || !access.CanDownload);
+            label?.Name, label?.Color, label?.Watermark == true || !access.CanDownload,
+            f.TakenAt is null && f.Camera is null && f.Latitude is null ? null : new PhotoInfoDto(f.TakenAt?.ToString("yyyy-MM-dd'T'HH:mm:ss", System.Globalization.CultureInfo.InvariantCulture), f.Camera, f.Latitude, f.Longitude));
     }
 }
 

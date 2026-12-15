@@ -6447,6 +6447,10 @@ namespace BlueDrive.Infrastructure.Persistence.Migrations
                         .HasColumnType("boolean")
                         .HasColumnName("break_inheritance");
 
+                    b.Property<string>("Camera")
+                        .HasColumnType("text")
+                        .HasColumnName("camera");
+
                     b.Property<DateTime?>("CheckedOutAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("checked_out_at");
@@ -6517,6 +6521,14 @@ namespace BlueDrive.Infrastructure.Persistence.Migrations
                     b.Property<Guid?>("LabelId")
                         .HasColumnType("uuid")
                         .HasColumnName("label_id");
+
+                    b.Property<double?>("Latitude")
+                        .HasColumnType("double precision")
+                        .HasColumnName("latitude");
+
+                    b.Property<double?>("Longitude")
+                        .HasColumnType("double precision")
+                        .HasColumnName("longitude");
 
                     b.Property<string>("MediaType")
                         .IsRequired()
@@ -6590,6 +6602,10 @@ namespace BlueDrive.Infrastructure.Persistence.Migrations
                         .IsRequired()
                         .HasColumnType("text[]")
                         .HasColumnName("tags");
+
+                    b.Property<DateTime?>("TakenAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("taken_at");
 
                     b.Property<Guid>("TenantId")
                         .HasColumnType("uuid")

@@ -195,6 +195,7 @@ public sealed class ThumbnailStep(IFileContentService content, PlainCopy plain, 
         var tmp = await plain.ExtractAsync(version, file.Extension, ct);
         try
         {
+            PhotoMetadata.Apply(file, tmp);
             SKBitmap? bmp = null;
             using (var codec = SKCodec.Create(tmp))
             {

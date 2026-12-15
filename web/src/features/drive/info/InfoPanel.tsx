@@ -12,6 +12,7 @@ import type { AccessTarget } from '@/features/sharing/AccessDialog'
 import VersionsPanel from '@/features/versions/VersionsPanel'
 import { useAuthStore } from '@/stores/auth'
 import type { BreadcrumbItem, DriveItem, FolderInfo, ScanStatus } from '@/types/drive'
+import dayjs from 'dayjs'
 import { formatBytes, formatDateTime } from '@/utils/format'
 import FileTypeIcon from '../components/FileTypeIcon'
 import { useFileDetail } from '../hooks'
@@ -119,6 +120,19 @@ function FileInfo({ id, onManageAccess }: { id: string; onManageAccess?: InfoPan
                 {f.width} × {f.height}
               </Descriptions.Item>
             ) : null}
+            {f.photo?.takenAt && <Descriptions.Item label={t('info.taken')}>{dayjs(f.photo.takenAt).format('L LT')}</Descriptions.Item>}
+            {f.photo?.camera && <Descriptions.Item label={t('info.camera')}>{f.photo.camera}</Descriptions.Item>}
+            {f.photo?.latitude != null && f.photo.longitude != null && (
+              <Descriptions.Item label={t('info.place')}>
+                <Typography.Link
+                  href={`https://www.openstreetmap.org/?mlat=${f.photo.latitude}&mlon=${f.photo.longitude}#map=16/${f.photo.latitude}/${f.photo.longitude}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  {f.photo.latitude.toFixed(5)}, {f.photo.longitude.toFixed(5)}
+                </Typography.Link>
+              </Descriptions.Item>
+            )}
             <Descriptions.Item label={t('info.createdBy')}>{f.createdByName ?? '—'}</Descriptions.Item>
             <Descriptions.Item label={t('common.createdAt')}>{formatDateTime(f.createdAt)}</Descriptions.Item>
             {f.updatedAt && (

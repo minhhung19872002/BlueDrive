@@ -167,6 +167,11 @@ public class StoredFile : AuditableEntity, ISoftDeletable
     public int? Width { get; set; }
     public int? Height { get; set; }
     public double? DurationSeconds { get; set; }
+    /// <summary>Photo details read from EXIF when the image was processed (OD-147): when it was taken (camera clock, no zone), camera, place.</summary>
+    public DateTime? TakenAt { get; set; }
+    public string? Camera { get; set; }
+    public double? Latitude { get; set; }
+    public double? Longitude { get; set; }
     public string? ThumbnailKey { get; set; }
     public string? PreviewKey { get; set; }
     /// <summary>Organization of the uploader at upload time ("đơn vị đăng tải").</summary>

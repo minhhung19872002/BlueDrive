@@ -406,7 +406,8 @@ public sealed class CopyItemsHandler(IAppDbContext db, ICurrentUser me, IResourc
             WorkspaceId = wsId, FolderId = folderId, Name = name,
             Extension = src.Extension, MimeType = src.MimeType, MediaType = src.MediaType, SizeBytes = src.SizeBytes, ChecksumSha256 = src.ChecksumSha256,
             Title = src.Title, Description = src.Description, Tags = [.. src.Tags], ApprovalStatus = src.ApprovalStatus == ApprovalStatus.Approved ? ApprovalStatus.Approved : ApprovalStatus.Draft,
-            ScanStatus = src.ScanStatus, Width = src.Width, Height = src.Height, DurationSeconds = src.DurationSeconds, ThumbnailKey = src.ThumbnailKey,
+            ScanStatus = src.ScanStatus, Width = src.Width, Height = src.Height, DurationSeconds = src.DurationSeconds,
+            TakenAt = src.TakenAt, Camera = src.Camera, Latitude = src.Latitude, Longitude = src.Longitude, ThumbnailKey = src.ThumbnailKey,
             PreviewKey = src.PreviewKey, UploaderOrganizationId = org,
         };
         // The blob is shared (copy-on-write): purge deletes it only when no version references it anymore.
