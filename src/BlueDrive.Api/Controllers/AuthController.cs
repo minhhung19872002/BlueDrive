@@ -24,6 +24,13 @@ public class AuthController : ApiControllerBase
         return NoContent();
     }
 
+    /// <summary>Email nào người đang đăng nhập muốn nhận (OD-171).</summary>
+    [HttpGet("me/notification-preferences")]
+    public Task<NotificationPreferencesDto> NotificationPreferences() => Mediator.Send(new GetNotificationPreferencesQuery());
+
+    [HttpPut("me/notification-preferences")]
+    public Task<NotificationPreferencesDto> SaveNotificationPreferences(SaveNotificationPreferencesCommand cmd) => Mediator.Send(cmd);
+
     /// <summary>Cách web đăng nhập: luôn "bff" (BlueID, thẻ giữ ở máy chủ, cookie phiên) và cổng BlueID quản lý người, nhóm, đơn vị.</summary>
     [HttpGet("mode"), AllowAnonymous]
     public IActionResult Mode([FromServices] IConfiguration config) =>

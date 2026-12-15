@@ -8,6 +8,7 @@ import { useApiMutation } from '@/hooks/useApiMutation'
 import { useMe } from '@/hooks/useMe'
 import type { AuthUser, UpdateProfileRequest } from '@/types/auth'
 import { formatDateTime } from '@/utils/format'
+import NotificationSettings from './NotificationSettings'
 
 const PHONE_PATTERN = /^[0-9+()\s.-]{6,20}$/
 
@@ -88,6 +89,9 @@ export default function ProfilePage() {
           </Card>
           <Card title={t('home.storageCard')} style={{ marginTop: 16 }}>
             <StorageUsage />
+          </Card>
+          <Card title={t('profile.notifications.title')} style={{ marginTop: 16 }}>
+            <NotificationSettings />
           </Card>
         </Col>
       </Row>

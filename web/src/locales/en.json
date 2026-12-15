@@ -196,6 +196,12 @@
     "hint": "The print dialog opens automatically once the data has loaded. You can choose \"Save as PDF\" in the print dialog."
   },
   "profile": {
+    "notifications": {
+      "title": "Notifications",
+      "emailOnShare": "Email me when someone shares a file or folder with me",
+      "emailOnShareHint": "You still see it in the notification bell.",
+      "saved": "Notification settings saved"
+    },
     "hint": "Update your contact details. Your username, unit and roles are managed by your administrator.",
     "editTitle": "Profile",
     "accountTitle": "Account",

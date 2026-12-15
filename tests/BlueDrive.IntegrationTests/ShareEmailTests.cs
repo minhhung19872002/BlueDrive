@@ -32,4 +32,26 @@ public class ShareEmailTests(ApiFactory factory)
         mail.Body.Should().Contain("can view").And.Contain($"/files/{file}").And.Contain("&lt;b&gt;", "the message is HTML-encoded").And.NotContain("<b>nh");
         queue.Queued.Should().NotContain(m => m.UserId == quietId);
     }
+
+    [Fact]
+    public async Task A_person_who_turned_share_emails_off_gets_only_the_in_app_notification()
+    {
+        var admin = await factory.AdminClientAsync();
+        var viewer = (await (await admin.GetAsync("/api/v1/permission-levels")).ReadJsonAsync()).EnumerateArray()
+            .Single(l => l.GetProperty("code").GetString() == "viewer").GetProperty("id").GetGuid();
+        var (owner, _, _) = await factory.CreateUserClientAsync("bien_tap");
+        var (reader, readerId, _) = await factory.CreateUserClientAsync("bien_tap");
+        (await (await reader.GetAsync("/api/v1/auth/me/notification-preferences")).ReadJsonAsync()).GetProperty("emailOnShare").GetBoolean().Should().BeTrue();
+        (await (await reader.PutAsJsonAsync("/api/v1/auth/me/notification-preferences", new { emailOnShare = false })).ReadJsonAsync())
+            .GetProperty("emailOnShare").GetBoolean().Should().BeFalse();
+        (await (await reader.GetAsync("/api/v1/auth/me/notification-preferences")).ReadJsonAsync()).GetProperty("emailOnShare").GetBoolean().Should().BeFalse();
+
+        var ws = await StorageTests.PersonalWorkspaceAsync(owner);
+        var file = (await StorageTests.UploadAsync(owner, ws, null, "khong-email.png", StorageTests.Png)).GetProperty("fileId").GetGuid();
+        await (await owner.PostAsJsonAsync($"/api/v1/items/{file}/permissions",
+            new { targets = new[] { new { kind = "user", id = readerId } }, levelId = viewer, notify = true })).ReadJsonAsync();
+        factory.Services.GetRequiredService<RecordingUserEmailQueue>().Queued.Should().NotContain(m => m.UserId == readerId);
+        var notes = await (await reader.GetAsync("/api/v1/notifications")).Content.ReadAsStringAsync();
+        notes.Should().Contain("khong-email.png", "the in-app notification stays");
+    }
 }

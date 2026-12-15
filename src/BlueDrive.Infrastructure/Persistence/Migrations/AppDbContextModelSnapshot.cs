@@ -6950,6 +6950,13 @@ namespace BlueDrive.Infrastructure.Persistence.Migrations
                         .HasColumnType("text")
                         .HasColumnName("email_hash");
 
+                    b.PrimitiveCollection<List<string>>("EmailOptOuts")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("text[]")
+                        .HasColumnName("email_opt_outs")
+                        .HasDefaultValueSql("'{}'");
+
                     b.Property<bool>("FromBlueId")
                         .HasColumnType("boolean")
                         .HasColumnName("from_blue_id");

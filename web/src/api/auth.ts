@@ -20,3 +20,18 @@ export async function getBranding(): Promise<Branding> {
   const { data } = await api.get<Branding>('/auth/branding')
   return data
 }
+
+/** Which emails the signed-in person gets (OD-171); in-app notifications are always on. */
+export interface NotificationPreferences {
+  emailOnShare: boolean
+}
+
+export async function getNotificationPreferences(): Promise<NotificationPreferences> {
+  const { data } = await api.get<NotificationPreferences>('/auth/me/notification-preferences')
+  return data
+}
+
+export async function saveNotificationPreferences(body: NotificationPreferences): Promise<NotificationPreferences> {
+  const { data } = await api.put<NotificationPreferences>('/auth/me/notification-preferences', body)
+  return data
+}

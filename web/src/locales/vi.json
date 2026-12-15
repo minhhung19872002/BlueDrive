@@ -196,6 +196,12 @@
     "hint": "Hộp thoại in sẽ tự mở khi dữ liệu tải xong. Có thể chọn \"Lưu dưới dạng PDF\" trong hộp thoại in."
   },
   "profile": {
+    "notifications": {
+      "title": "Thông báo",
+      "emailOnShare": "Gửi email cho tôi khi có người chia sẻ tệp hoặc thư mục với tôi",
+      "emailOnShareHint": "Bạn vẫn thấy thông báo ở biểu tượng chuông.",
+      "saved": "Đã lưu cài đặt thông báo"
+    },
     "hint": "Cập nhật thông tin liên hệ của bạn. Tên đăng nhập, đơn vị và vai trò do quản trị viên quản lý.",
     "editTitle": "Thông tin cá nhân",
     "accountTitle": "Tài khoản",

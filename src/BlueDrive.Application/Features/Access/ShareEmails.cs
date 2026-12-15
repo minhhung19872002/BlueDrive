@@ -1,5 +1,7 @@
 using System.Net;
 using BlueDrive.Application.Abstractions;
+using BlueDrive.Application.Features.Settings;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 
 namespace BlueDrive.Application.Features.Access;
@@ -9,10 +11,11 @@ namespace BlueDrive.Application.Features.Access;
 /// <see cref="GuestService"/>). Sent through the Worker (<see cref="IUserEmailQueue"/>), in English — the product's default language,
 /// as the server does not know which language each recipient chose in the app.
 /// </summary>
-public sealed class ShareEmails(IUserEmailQueue queue, IConfiguration config)
+public sealed class ShareEmails(IAppDbContext db, IUserEmailQueue queue, IConfiguration config)
 {
-    public void Shared(IEnumerable<Guid> recipients, string sharer, string itemName, bool isFolder, string levelCode, string levelName, string next, string? message)
+    public async Task SharedAsync(IReadOnlyCollection<Guid> recipients, string sharer, string itemName, bool isFolder, string levelCode, string levelName, string next, string? message, CancellationToken ct)
     {
+        if (recipients.Count == 0) return;
         // Built-in levels in English; a level the organisation made keeps its own name.
         var level = levelCode switch
         {
@@ -38,6 +41,9 @@ public sealed class ShareEmails(IUserEmailQueue queue, IConfiguration config)
             <p><a href="{link}">Open</a></p>
             <p style="color:#888;font-size:12px">You get this email because someone shared an item with you in BlueDrive.</p>
             """;
-        foreach (var r in recipients) queue.Enqueue(r, subject, body);
+        // Who turned this email off in "Thông báo" (OD-171) still gets the in-app notification.
+        var ids = recipients.ToList();
+        var wanted = await db.Users.AsNoTracking().Where(u => ids.Contains(u.Id) && !u.EmailOptOuts.Contains(EmailKinds.Share)).Select(u => u.Id).ToListAsync(ct);
+        foreach (var r in wanted) queue.Enqueue(r, subject, body);
     }
 }
