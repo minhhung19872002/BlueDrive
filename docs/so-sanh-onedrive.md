@@ -1,0 +1,332 @@
+# So sánh đầy đủ BlueDrive với OneDrive (web)
+
+Ngày: **2026-12-15**
+
+Nguồn: chỉ tài liệu công khai của Microsoft — `S:` = bài trên support.microsoft.com (ghi theo tên bài, URL có GUID nên không ghi), `L/` = `https://learn.microsoft.com/en-us/`. **Không tải trang nào trong lần lập này**: danh mục lấy theo hiểu biết về OneDrive web (work/school, kèm OneDrive cá nhân khi ghi rõ) tới năm 2026, cột Nguồn là bài hỗ trợ khả dĩ nhất — cần đối chiếu lại trước khi trích dẫn ra ngoài. **Không đăng nhập** vào tenant nào. Phía BlueDrive dựa vào mã nguồn (`web/src/routes.tsx`, `web/src/locales/en*.json`, `src/BlueDrive.Api/Controllers`, `mobile/src`, `desktop/src`), tài liệu `docs/huong-dan-su-dung.md`, `docs/sharing-policies.md`, `desktop/docs/huong-dan-su-dung-desktop.md` và tên phép thử trong `tests/BlueDrive.IntegrationTests`, `web/e2e`.
+
+## Chú giải trạng thái
+
+| Trạng thái | Nghĩa |
+|---|---|
+| `Có` | BlueDrive đã có — kèm bằng chứng (đường dẫn trang, API, phép thử) |
+| `Một phần` | Có một phần — ghi phần còn thiếu hoặc điều chưa xác nhận |
+| `Chưa` | Chưa có |
+| `Cố ý khác` | Khác có chủ ý — ghi lý do (tài liệu quyết định) |
+| `Ngoài phạm vi` | Sản phẩm chỉ có ở Microsoft (Copilot, agents, Loop, OneNote, Forms, Stream, Teams, Microsoft 365 Backup, Purview…) |
+
+Chỉ ghi `Có` khi thấy bằng chứng trong mã; chỗ chưa xác nhận ghi `Một phần` kèm điều chưa xác nhận.
+
+## Tổng hợp
+
+| Khu vực | Có | Một phần | Chưa | Cố ý khác | Ngoài phạm vi | Tổng |
+|---|---|---|---|---|---|---|
+| 1. Shell / điều hướng | 13 | 6 | 5 | 0 | 3 | 27 |
+| 2. Thao tác tệp | 19 | 3 | 2 | 1 | 2 | 27 |
+| 3. Chia sẻ | 23 | 3 | 0 | 1 | 0 | 27 |
+| 4. Quyền và truy cập | 8 | 1 | 0 | 0 | 0 | 9 |
+| 5. Phiên bản và khôi phục | 6 | 1 | 1 | 0 | 0 | 8 |
+| 6. Đồng bộ (Desktop) | 16 | 2 | 1 | 0 | 0 | 19 |
+| 7. Xem và soạn thảo | 10 | 5 | 3 | 0 | 1 | 19 |
+| 8. Bảng chi tiết, hoạt động, thuộc tính, nhãn | 7 | 3 | 1 | 0 | 0 | 11 |
+| 9. Tìm kiếm, sắp xếp, lọc, dạng xem | 10 | 2 | 2 | 0 | 0 | 14 |
+| 10. Yêu thích, lối tắt, thư viện dùng chung | 5 | 0 | 1 | 0 | 0 | 6 |
+| 11. Thông báo, email, hoạt động | 5 | 2 | 4 | 0 | 0 | 11 |
+| 12. Liên quan quản trị (người dùng thấy) | 7 | 2 | 1 | 0 | 2 | 12 |
+| 13. Di động và máy tính | 8 | 2 | 4 | 0 | 0 | 14 |
+| **Tổng** | **137** | **32** | **25** | **2** | **8** | **204** |
+
+## 1. Shell / điều hướng
+
+| # | Chức năng OneDrive | BlueDrive | Bằng chứng / còn thiếu | Nguồn |
+|---|---|---|---|---|
+| OD-001 | Home (Start) — tệp gần đây, gợi ý, truy cập nhanh | Một phần | `/` — `HomePage`: dung lượng, truy cập nhanh, tài liệu gần đây, top thư mục, Nhóm. Thiếu khối gợi ý "For you" và lọc nhanh Word/Excel/PowerPoint/PDF trên Home | S: Find your way around OneDrive for work or school |
+| OD-002 | My files | Có | `/my-drive` — `MyDrivePage`; API `GET /api/v1/workspaces/{id}/items`, `folder-tree` | S: Find your way around OneDrive for work or school |
+| OD-003 | Recent | Có | `/recent` — `RecentPage`; API `GET /api/v1/recent` | S: See your recent files in OneDrive |
+| OD-004 | Shared — Shared with you | Có | `/shared` — `SharedPage`; API `GET /api/v1/shares/with-me`, lọc theo người chia sẻ `with-me/sharers`, tab *Tệp đính kèm* | S: See files shared with you in OneDrive |
+| OD-005 | Shared — Shared by you | Có | `/shared-by-me` — `SharedByMePage`; API `GET /api/v1/shares/by-me` (quyền trực tiếp + liên kết còn hiệu lực) | S: See files you shared in OneDrive |
+| OD-006 | Favorites | Có | `/starred` — `StarredPage`; API `GET/PUT /api/v1/favorites` | S: Mark files and folders as favorites in OneDrive |
+| OD-007 | People — duyệt tệp theo người cộng tác | Một phần | Chỉ có công tắc *Nhóm theo người chia sẻ* ở `/shared` (`drive.groupBySharer`). Thiếu trang People (người hay làm việc cùng, mọi tệp giữa bạn và họ, cả tệp bạn chia sẻ cho họ) | S: Browse files by people in OneDrive |
+| OD-008 | Meetings — tệp theo cuộc họp (Teams/Outlook) | Ngoài phạm vi | Gắn với lịch Outlook/Teams; BlueDrive không có lịch họp | S: Browse files by meetings in OneDrive |
+| OD-009 | Photos — dạng xem ảnh theo dòng thời gian | Chưa | Không có màn Photos; chỉ có chế độ lưới ảnh thu nhỏ trong từng thư mục (`ItemGridView`) | S: View your photos in OneDrive |
+| OD-010 | Photos — Albums | Chưa | Không có khái niệm album | S: Create and share an album in OneDrive |
+| OD-011 | Photos — On this day / Memories (OneDrive cá nhân) | Chưa | Không có | S: OneDrive memories / On this day |
+| OD-012 | Recycle bin | Có | `/trash` — `TrashPage`: 2 tầng, 93 ngày, khôi phục về vị trí cũ (tạo lại thư mục cha); API `GET /trash/mine`, `POST /trash/restore`, `POST /trash/purge` | S: Restore deleted files or folders in OneDrive |
+| OD-013 | Personal Vault (vùng khoá bằng xác thực bước 2, tự khoá) | Chưa | Không có vùng riêng tự khoá; gần nhất là nhãn *Hạn chế* (`/admin/labels`) + MFA của BlueID | S: Protect your OneDrive files in Personal Vault |
+| OD-014 | Shared libraries / Quick access trong menu trái | Có | `/workspaces` (Nhóm = Space) + `/workspaces/:id`; BlueSite `/sites` khi có giấy phép | S: Quick access in OneDrive |
+| OD-015 | App launcher (waffle) | Có | `components/AppLauncher.tsx` trong `MainLayout` (ô ứng dụng Blue, `launcher.read`) | S: Find your way around OneDrive for work or school |
+| OD-016 | OneDrive settings (trang cài đặt của người dùng) | Một phần | `/profile`, `/devices`, `/desktop-app`; thiếu trang cài đặt gom: thông báo/email, khôi phục OneDrive, ngôn ngữ vùng | S: Change OneDrive settings |
+| OD-017 | Storage meter | Có | Thanh dung lượng ở menu trái (`sider.storageUsed`), `/storage` — `StoragePage`; API `GET /api/v1/storage/usage` | S: How much storage do I have in OneDrive |
+| OD-018 | Notifications (chuông) | Có | `components/NotificationBell.tsx`, thời gian thực qua SignalR (`DbNotificationPublisher`), *Đánh dấu tất cả đã đọc* | S: Find your way around OneDrive for work or school |
+| OD-019 | Help & feedback | Một phần | `/support` (phiếu hỗ trợ, mức khẩn cấp), `FeedbackModal`; thiếu trợ giúp/bài hướng dẫn trong ứng dụng | S: OneDrive help & learning |
+| OD-020 | Dark mode (web) | Chưa | Web chỉ có giao diện sáng (không có `theme`/`darkAlgorithm` ở `MainLayout`); app di động (`settings.darkMode`) và Desktop có sáng/tối | S: Dark mode in OneDrive |
+| OD-021 | Ngôn ngữ giao diện | Một phần | Menu tài khoản → Language (`MainLayout` `rememberLanguage`), API theo `Accept-Language` (`ServerText.en.json`); chỉ 2 ngôn ngữ en/vi (OneDrive ~100) | S: Change the language OneDrive uses |
+| OD-022 | Keyboard shortcuts | Một phần | `FileExplorer`: Del, F2, Enter, Ctrl+A, Ctrl+C/X/V; thiếu bảng phím tắt (`?`) và phím điều hướng/chia sẻ khác | S: Keyboard shortcuts in OneDrive |
+| OD-023 | Ô tìm kiếm chung trên đầu trang | Có | `header.searchPlaceholder` → `/search` | S: Find your way around OneDrive for work or school |
+| OD-024 | Accessibility (trình đọc màn hình, bàn phím) | Có | `a11y/iconNames.ts`, E2E `screenReaderTree`; quy ước trong CLAUDE.md | S: Accessibility support for OneDrive |
+| OD-025 | Responsive / trình duyệt điện thoại | Có | Commit `15d06de` (kiểm bố cục mọi màn hình), E2E `web/e2e/layout/`, `mobile.spec.ts` | S: Find your way around OneDrive for work or school |
+| OD-026 | Copilot trong OneDrive (tóm tắt, hỏi đáp, so sánh tệp) | Ngoài phạm vi | Sản phẩm AI của Microsoft | S: Copilot in OneDrive |
+| OD-027 | Agents trong OneDrive | Ngoài phạm vi | Sản phẩm AI của Microsoft | S: Create an agent in OneDrive |
+
+## 2. Thao tác tệp
+
+| # | Chức năng OneDrive | BlueDrive | Bằng chứng / còn thiếu | Nguồn |
+|---|---|---|---|---|
+| OD-028 | New folder | Có | Menu *Mới* → Thư mục (`header.newFolder`); API `POST /api/v1/folders` | S: Create a folder in OneDrive |
+| OD-029 | New Word / Excel / PowerPoint | Có | `header.newWord/newExcel/newPowerPoint`; API `POST /api/v1/office/new`, mở ngay trình soạn | S: Create a document in OneDrive |
+| OD-030 | New text document | Có | `header.newText` (.txt) | S: Create a document in OneDrive |
+| OD-031 | New OneNote notebook / Visio / Clipchamp / Designer | Ngoài phạm vi | Ứng dụng riêng của Microsoft | S: Create a document in OneDrive |
+| OD-032 | New Forms survey / Excel survey | Ngoài phạm vi | Microsoft Forms; BlueSite có biểu mẫu danh sách `/forms/:token` (giấy phép riêng) | S: Create a form in OneDrive |
+| OD-033 | Create from template | Một phần | Chỉ trong thư viện Space: *Mới theo mẫu* (`POST .../libraries/{libraryId}/templates/{templateId}/create`); Drive của tôi không có bộ mẫu | S: Create a document from a template |
+| OD-034 | Upload files | Có | `drive.uploadFiles`; tus tiếp tục từ chỗ dừng (`/tus`, `POST /api/v1/uploads/{tusId}/complete`), `POST /files/upload` | S: Upload files and photos to OneDrive |
+| OD-035 | Upload folder | Có | `drive.uploadFolder` (`filePicker.ts`, giữ cây thư mục) | S: Upload files and photos to OneDrive |
+| OD-036 | Drag and drop upload | Có | Kéo thả từ máy vào cửa sổ (`useUploadLauncher`) | S: Upload files and photos to OneDrive |
+| OD-037 | Tiến độ tải lên, tạm dừng/tiếp tục, hủy, thử lại | Có | `UploadQueuePanel` (`upload.pause/resume/retry/cancelAll`) | S: Upload files and photos to OneDrive |
+| OD-038 | Trùng tên khi tải lên (Replace / Keep both) | Một phần | Máy chủ tự đặt tên kế tiếp (`StorageNames.UniqueFileNameAsync`) hoặc 409 khi `FailOnConflict`; web không hỏi Thay thế/Giữ cả hai — thay thế phải qua *Tải lên phiên bản mới* ở tab Phiên bản | S: Upload files and photos to OneDrive |
+| OD-039 | Tệp lớn (tới 250 GB) | Một phần | Web: tus tiếp tục được (tệp vài GB), giới hạn do quản trị đặt; app di động giới hạn 512 MB (`upload.tooLarge`) | L/sharepoint/sharepoint-online-limits |
+| OD-040 | Loại tệp bị chặn | Cố ý khác | BlueDrive chặn tệp chương trình (.exe/.bat/.ps1) và tệp giả đuôi, định dạng cho phép do quản trị đặt (an toàn thông tin — `docs/attt-742.md`); OneDrive nhận mọi loại | S: Invalid file names and file types in OneDrive |
+| OD-041 | Download one file | Có | API `GET /files/{id}/content`, `GET /files/{id}/download-url`; nút tải khi rê chuột | S: Download files and folders from OneDrive |
+| OD-042 | Download nhiều mục thành ZIP | Có | API `POST /api/v1/downloads/zip` (`useDriveActions`) | S: Download files and folders from OneDrive |
+| OD-043 | Download folder | Có | Qua ZIP như trên | S: Download files and folders from OneDrive |
+| OD-044 | Rename | Có | `PUT /files/{id}/name`, `PUT /folders/{id}`; phím F2; `NameModal` | S: Rename files and folders in OneDrive |
+| OD-045 | Move to | Có | `CopyMoveModal`; `POST /items/move` + `POST /items/move-preview` (báo ai mất/được quyền) | S: Move files and folders in OneDrive |
+| OD-046 | Copy to | Có | `POST /api/v1/items/copy` | S: Copy files and folders in OneDrive |
+| OD-047 | Kéo thả để di chuyển vào thư mục | Có | Kéo tệp vào thư mục trong `FileExplorer` | S: Move files and folders in OneDrive |
+| OD-048 | Delete | Có | `POST /api/v1/items/delete`; phím Del | S: Delete files or folders in OneDrive |
+| OD-049 | Restore từ Recycle bin | Có | `POST /api/v1/trash/restore`, giữ quyền riêng của mục | S: Restore deleted files or folders in OneDrive |
+| OD-050 | Empty recycle bin / xoá vĩnh viễn | Có | `POST /trash/purge`, `POST /workspaces/{id}/trash/empty`; tầng 2 cho quản lý Space | S: Restore deleted files or folders in OneDrive |
+| OD-051 | File request (thu tệp từ người khác vào thư mục) | Chưa | Không có liên kết "chỉ tải lên"; liên kết *Bất kỳ ai* chỉ có Xem/Bình luận/Chỉnh sửa | S: Create a file request |
+| OD-052 | Embed (mã nhúng tệp — OneDrive cá nhân) | Chưa | Không có mã nhúng cho tệp; BlueSite có web part *embed* trong trang | S: Embed files directly into your website or blog |
+| OD-053 | Quét mã độc khi tải lên | Có | `ScanStatus`, `info.scanPending/infected`; phép thử `ScanGateTests` | S: Virus detection in OneDrive |
+| OD-054 | File picker cho ứng dụng khác | Có | `/picker` — `PickerPage` (BlueMail), E2E `picker.spec.ts` | L/onedrive/developer/controls/file-pickers |
+
+## 3. Chia sẻ
+
+| # | Chức năng OneDrive | BlueDrive | Bằng chứng / còn thiếu | Nguồn |
+|---|---|---|---|---|
+| OD-055 | Share dialog | Có | Hộp thoại Chia sẻ: `PeopleAccessTab` + `LinkShareTab` (`web/src/features/sharing`); E2E `sharing-users.spec.ts` | S: Share OneDrive files and folders |
+| OD-056 | Link — Anyone | Có | *Bất kỳ ai có liên kết*: `POST /api/v1/share-links`, trang ẩn danh `/s/:token` (`PublicSharePage`, `GET /public/s/{token}`) | S: Create a shareable link / Change sharing permissions |
+| OD-057 | Link — People in your organization | Có | *Tất cả trong tổ chức* kèm cấp quyền (`docs/sharing-policies.md` §3) | S: Create a shareable link / Change sharing permissions |
+| OD-058 | Link — Specific people | Có | *Người cụ thể* (`sharing.linkPeople`) | S: Create a shareable link / Change sharing permissions |
+| OD-059 | Link — People with existing access | Có | Mặc định `existing` tạo tự động khi mở hộp thoại | S: Create a shareable link / Change sharing permissions |
+| OD-060 | Quyền Can view / Can edit | Có | Chỉ xem, Chỉnh sửa (+ Quản lý nội dung, Đóng góp, Duyệt nội dung) | S: Create a shareable link / Change sharing permissions |
+| OD-061 | Quyền Can review (Word chỉ đề xuất sửa) | Một phần | Cấp *Bình luận* mở tài liệu ở chế độ chỉ bình luận; không có chế độ "đề xuất sửa" ép track changes | S: Create a shareable link / Change sharing permissions |
+| OD-062 | Can't download / block download | Có | *Chỉ xem (không tải)* + hình mờ tên/tài khoản/giờ (`Watermark.tsx`), chặn đồng bộ desktop | S: Block download for sharing links |
+| OD-063 | Link expiration date | Có | Hạn dùng trong `LinkShareTab`; hạn tối đa của liên kết Bất kỳ ai (mặc định 30 ngày) ở cài đặt hệ thống | S: Create a shareable link / Change sharing permissions |
+| OD-064 | Link password | Cố ý khác | Quyết định 04/11/2026 (`docs/sharing-policies.md` §3, `migration-permissions.md` giả định 2): không mật khẩu, dùng *Người cụ thể*/*Trong đơn vị*; có thêm số lượt mở tối đa | S: Create a shareable link / Change sharing permissions |
+| OD-065 | Mời người cụ thể kèm lời nhắn | Có | `POST /api/v1/shares` (`sharing.message`), người nhận được thông báo | S: Share OneDrive files and folders |
+| OD-066 | Chia sẻ cho nhóm | Có | Nhóm người dùng và đơn vị (gồm đơn vị con), thành viên vào sau cũng có quyền | S: Share OneDrive files and folders |
+| OD-067 | Chia sẻ ra ngoài (khách) | Một phần | Khách phải là khách mời của tổ chức ở BlueID trước (email lạ → báo mời ở BlueID); OneDrive mời thẳng email bất kỳ (mã một lần) | L/sharepoint/external-sharing-overview |
+| OD-068 | Manage access (ai có quyền, từ đâu) | Có | Danh sách *Trực tiếp / Kế thừa từ … / Thành viên Space*, đổi cấp/hạn/gỡ tại chỗ; API `GET/PUT /api/v1/access/{type}/{id}` | S: Manage access in OneDrive |
+| OD-069 | Stop sharing với một người | Có | `sharing.unshare`; `DELETE /api/v1/shares/{id}` | S: Stop sharing OneDrive files or folders |
+| OD-070 | Xoá liên kết | Có | Nút *thu hồi*; `DELETE /api/v1/share-links/{id}` | S: Stop sharing OneDrive files or folders |
+| OD-071 | Đổi thiết lập liên kết sau khi tạo | Có | `PUT /api/v1/share-links/{id}` | S: Create a shareable link / Change sharing permissions |
+| OD-072 | Copy link (một bấm từ thanh công cụ) | Có | Lệnh *Sao chép liên kết* trên menu chuột phải và thanh lệnh khi chọn một mục (`copyItemLink`: dùng lại liên kết còn hiệu lực, chưa có thì tạo theo `share.default_link_scope`), thông báo ghi ai mở được + nút *Cài đặt liên kết*; E2E `"Sao chép liên kết" trên menu…` | S: Create a shareable link / Change sharing permissions |
+| OD-073 | Kiểu liên kết mặc định (quản trị) | Có | `share.default_link_scope` / `share.default_link_level` (`docs/sharing-policies.md` §2) | L/sharepoint/change-default-sharing-link |
+| OD-074 | Mức chia sẻ ra ngoài theo tầng (tenant/site/thư mục) | Có | `SharingPolicy` tầng chặt nhất thắng; `GET /items/{id}/sharing-policy` | L/sharepoint/turn-external-sharing-on-or-off |
+| OD-075 | Request access | Có | `/request-access/:id` — `RequestAccessPage` | S: Request access to a file |
+| OD-076 | Duyệt yêu cầu truy cập | Có | `/access-requests` — `AccessRequestsPage` (Duyệt với cấp khác / Từ chối, hết hạn 30 ngày) | L/sharepoint/set-up-and-manage-access-requests |
+| OD-077 | Email thông báo khi được chia sẻ | Một phần | Người nội bộ nhận thông báo trong ứng dụng (realtime); chỉ khách nhận email (`GuestFeatures`) | S: Share OneDrive files and folders |
+| OD-078 | Hạn truy cập của khách | Có | `guest.access_expire_days`, nhắc trước 3 ngày, trang `/renew/:kind/:id` | L/sharepoint/turn-external-sharing-on-or-off |
+| OD-079 | Liên kết Anyone cho phép sửa | Có | Cấp *Chỉnh sửa* trên liên kết ẩn danh (`GET /office/public-config/{token}`) | S: Create a shareable link / Change sharing permissions |
+| OD-080 | Chia sẻ thư mục ẩn danh, duyệt được bên trong | Có | `GET /api/v1/public/s/{token}/items` | S: Create a shareable link / Change sharing permissions |
+| OD-081 | Khách không chia sẻ tiếp được | Có | Khách chỉ thấy mục chia sẻ trực tiếp, không chia sẻ tiếp (`huong-dan-su-dung.md` §7) | L/sharepoint/external-sharing-overview |
+
+## 4. Quyền và truy cập
+
+| # | Chức năng OneDrive | BlueDrive | Bằng chứng / còn thiếu | Nguồn |
+|---|---|---|---|---|
+| OD-082 | Cấp quyền theo vai trò (Owner/Edit/View) | Có | 7 cấp quyền (`/admin/access-levels`), `AccessLevel` lưu int; `PermissionModelTests` | S: Change sharing permissions |
+| OD-083 | Kế thừa quyền và ngắt kế thừa | Có | *Ngừng kế thừa* (giữ bản sao / bắt đầu trống), *Khôi phục kế thừa* | S: Customize permissions for a SharePoint list or library |
+| OD-084 | Trang quyền nâng cao (mục có quyền riêng) | Có | Tab *Quyền của Space*; API `GET /workspaces/{id}/unique-scopes` | S: Customize permissions for a SharePoint list or library |
+| OD-085 | Báo cáo chia sẻ / truy cập | Có | `/admin/access-reports` — `AccessReportsPage` | L/sharepoint/sharing-reports |
+| OD-086 | Hạn chế theo thiết bị không quản lý (Conditional Access) | Một phần | Thiết bị đồng bộ phải ghi danh, thu hồi/xoá từ xa (`/devices`, `POST /devices/{id}/wipe`); web không có chính sách theo trạng thái thiết bị | L/sharepoint/control-access-from-unmanaged-devices |
+| OD-087 | Chặn đồng bộ theo nhãn / không gian chỉ xem trực tuyến | Có | Nhãn *Hạn chế* chặn đồng bộ; Space bật/tắt đồng bộ máy tính | L/sharepoint/block-download-from-sites |
+| OD-088 | Truy cập OneDrive của người nghỉ việc | Có | `/admin/offboarding` — `OffboardingPage` | L/sharepoint/retention-and-deletion |
+| OD-089 | Chuyển quyền sở hữu tệp | Có | `/ownership`; API `/api/v1/ownership-transfers` (accept/decline/cancel) | L/sharepoint/retention-and-deletion |
+| OD-090 | Thấy quyền của chính mình trên mục | Có | `info.yourRights` trong bảng thông tin | S: Manage access in OneDrive |
+
+## 5. Phiên bản và khôi phục
+
+| # | Chức năng OneDrive | BlueDrive | Bằng chứng / còn thiếu | Nguồn |
+|---|---|---|---|---|
+| OD-091 | Version history | Có | Tab *Phiên bản* (`VersionsPanel`); API `GET /api/v1/files/{fileId}/versions` | S: Restore a previous version of a file stored in OneDrive |
+| OD-092 | Mở/tải phiên bản cũ | Có | Xem/tải từng phiên bản trong `VersionsPanel` | S: Restore a previous version of a file stored in OneDrive |
+| OD-093 | Restore phiên bản | Có | `POST /files/{fileId}/versions/{versionId}/restore` (tạo phiên bản mới) | S: Restore a previous version of a file stored in OneDrive |
+| OD-094 | Xoá một phiên bản | Một phần | Chỉ *Xóa phiên bản cũ* cả loạt (`POST /files/{id}/versions/prune`, giữ bản hiện tại và bản đã xuất bản); không xoá từng phiên bản | S: Delete previous versions of a file |
+| OD-095 | Giới hạn số phiên bản | Có | Cài đặt thư viện: số phiên bản giữ lại; `PUT /workspaces/{id}/libraries/{libraryId}` | L/sharepoint/document-library-version-history-limits |
+| OD-096 | Phiên bản chính/phụ, check-out | Có | Thư viện: bản nháp 1.1…, *Xuất bản* (`POST /files/{id}/publish`), check-out/in (`POST /files/{id}/checkout/{step}`); `LibraryTests` | S: Enable and configure versioning for a list or library |
+| OD-097 | Phiên bản cho mọi loại tệp | Có | Mọi lần lưu/tải lên tạo `FileVersion`, kể cả tệp không phải Office | S: Restore a previous version of a file stored in OneDrive |
+| OD-098 | Restore your OneDrive (về một thời điểm, 30 ngày) | Chưa | Không có khôi phục cả Drive về thời điểm; chỉ phục hồi sao lưu toàn hệ thống của quản trị (`/admin/backups`) | S: Restore your OneDrive |
+
+## 6. Đồng bộ (Desktop)
+
+| # | Chức năng OneDrive | BlueDrive | Bằng chứng / còn thiếu | Nguồn |
+|---|---|---|---|---|
+| OD-099 | OneDrive sync app cho Windows | Có | `desktop/src/BlueDrive.Desktop` (bộ cài Velopack, khay hệ thống), `/desktop-app` | S: Sync files with OneDrive in Windows |
+| OD-100 | Sync app cho macOS | Có | `desktop/macos/FileProvider` (File Provider) — bản không kèm extension thì đồng bộ toàn bộ (`huong-dan-cai-dat-desktop.md`) | S: Sync files with OneDrive on Mac OS X |
+| OD-101 | Files On-Demand | Có | Windows Cloud Files API (`BlueDrive.Sync.Windows`, `CloudFiles.cs`), tệp ☁ chỉ trên mạng | S: Save disk space with OneDrive Files On-Demand |
+| OD-102 | Always keep on this device / Free up space | Có | Menu chuột phải Explorer (`huong-dan-su-dung-desktop.md` §2) | S: Save disk space with OneDrive Files On-Demand |
+| OD-103 | Tự giải phóng tệp không dùng (Storage Sense) | Có | `AppSettings.FreeUpAfterDays` (1/7/14/30/60 ngày), `AppHost.FreeUpUnused` | S: Use OneDrive and Storage Sense in Windows |
+| OD-104 | Chọn thư mục đồng bộ | Có | Cài đặt → Đồng bộ → chọn thư mục (`SettingsViewModel`, `SyncEngine`) | S: Choose which OneDrive folders to sync |
+| OD-105 | Đồng bộ thư viện dùng chung / mục được chia sẻ | Có | Explorer: *Tài liệu của tôi*, *Nhóm*, *Được chia sẻ với tôi* | S: Sync SharePoint files and folders |
+| OD-106 | Nút Sync trên web | Một phần | Web chỉ có trang `/desktop-app` tải ứng dụng; không có nút *Sync* mở đúng thư viện/thư mục trong ứng dụng Desktop | S: Sync SharePoint files and folders |
+| OD-107 | Known Folder Move (sao lưu Desktop/Documents/Pictures) | Chưa | Không có trong `desktop/src` (không có KnownFolder) | S: Back up your folders with OneDrive |
+| OD-108 | Pause / resume sync | Có | `AccountSession`/`AppHost` (Pause), khay hệ thống | S: How to pause and resume sync in OneDrive |
+| OD-109 | Giới hạn băng thông, dừng khi mạng tính phí/pin yếu | Có | Cài đặt → Mạng (`ConditionsMonitor`, `Transfer.cs`) | S: Change the OneDrive sync app upload or download rate |
+| OD-110 | Xử lý xung đột (Keep both) | Có | `ConflictWindow` — Giữ cả hai / Giữ bản trên máy / Giữ bản trên BlueDrive | S: Fix OneDrive sync problems |
+| OD-111 | Biểu tượng trạng thái & nút trạng thái Explorer | Có | Cột trạng thái, `StatusUiServer` (Windows 11 22H2+) | S: What do the OneDrive icons mean |
+| OD-112 | Menu chuột phải: Share / View online / Version history | Có | *Chia sẻ…*, *Xem trên web* (`sync/items/{id}/web-url`), *Lịch sử phiên bản…* (`VersionsWindow`) | S: Sync files with OneDrive in Windows |
+| OD-113 | Activity center (bảng khay) | Có | `FlyoutWindow` — tệp đang đồng bộ, vấn đề | S: Sync files with OneDrive in Windows |
+| OD-114 | Triển khai hàng loạt (GPO/Intune), cấu hình sẵn | Có | `desktopApp.deployHint` (GPO/Intune/SCCM), `deploy.json` (macOS MDM), chính sách registry | L/sharepoint/use-group-policy |
+| OD-115 | Đồng bộ khác biệt (differential sync) | Có | `GET /sync/items/{id}/chunks`, `POST /sync/items/{id}/delta`; `SyncTests` | L/sharepoint/sync-client-update-process |
+| OD-116 | Mở tệp Office từ thư mục đồng bộ để cùng soạn | Một phần | Nhấp đúp mở ONLYOFFICE Desktop Editors / trình duyệt (cùng soạn); Microsoft Office desktop chỉ sửa bản trên máy rồi đồng bộ (không cùng soạn) | S: Use Office apps to sync Office files that I open |
+| OD-117 | Quản trị: danh sách máy đồng bộ, thu hồi | Có | `/admin/devices` — `AdminDevicesPage`; `POST /devices/{id}/revoke` | L/sharepoint/sync-health |
+
+## 7. Xem và soạn thảo
+
+| # | Chức năng OneDrive | BlueDrive | Bằng chứng / còn thiếu | Nguồn |
+|---|---|---|---|---|
+| OD-118 | Preview Word/Excel/PowerPoint | Có | `FileViewer` → ONLYOFFICE (`/files/:id/edit`) hoặc BlueOffice WOPI (`/files/:id/office`); `WopiTests` | S: File types that you can preview in OneDrive |
+| OD-119 | Preview PDF | Có | PDF mở ở chế độ xem (`officeFiles.ts` `VIEW_ONLY`) | S: File types that you can preview in OneDrive |
+| OD-120 | Ảnh: phóng to, xoay | Có | `ImageViewer` (`viewer.zoomIn/rotateLeft`) | S: File types that you can preview in OneDrive |
+| OD-121 | Ảnh HEIC / RAW | Một phần | HEIC có trong danh sách định dạng; RAW (CR2, NEF…) chưa thấy bản xem trước | S: File types that you can preview in OneDrive |
+| OD-122 | Phát video | Có | `MediaPreview` (tua tự do) | S: Play videos in OneDrive |
+| OD-123 | Phát âm thanh | Có | `MediaPreview`; mobile có màn nghe âm thanh | S: File types that you can preview in OneDrive |
+| OD-124 | Preview mô hình 3D | Chưa | Không có trình xem 3D (glb/stl/obj) | S: File types that you can preview in OneDrive |
+| OD-125 | Preview mã nguồn / văn bản | Một phần | `TextPreview`: văn bản thuần, tối đa 1 MB đầu, không tô màu cú pháp | S: File types that you can preview in OneDrive |
+| OD-126 | Preview định dạng khác (PSD, AI, ZIP…) | Một phần | PSD/AI/INDD chỉ lưu và tải; không xem nội dung ZIP (`viewer.noPreview`) | S: File types that you can preview in OneDrive |
+| OD-127 | Tệp trước/sau trong trình xem | Có | `viewer.prev/next` | S: Find your way around OneDrive for work or school |
+| OD-128 | Soạn thảo trong trình duyệt | Có | `/files/:id/edit` — `OfficeEditorPage` (ONLYOFFICE), `/files/:id/office` (BlueOffice) | S: Edit documents in OneDrive |
+| OD-129 | Real-time co-authoring | Có | ONLYOFFICE cùng soạn; callback `POST /api/office/callback/{fileId}`; `CollaborationTests` | S: Collaborate on Word documents with real-time co-authoring |
+| OD-130 | Open in desktop app | Một phần | Mở bằng ONLYOFFICE Desktop Editors (`/oo-desktop`, E2E `oo-desktop.spec.ts`); không mở Word/Excel desktop qua `ms-word:` URI | S: Open a file in the desktop app |
+| OD-131 | Comments trên tệp | Có | Tab *Thảo luận* (`DiscussionPanel`); API `GET/POST /files/{fileId}/comments`, `PUT/DELETE /comments/{id}`, đính kèm tệp | S: Add comments to files in OneDrive |
+| OD-132 | @mentions | Có | `collab.discussion.placeholder` (gõ @), người được nhắc nhận thông báo | S: Use @mentions in comments |
+| OD-133 | Chú thích / sửa PDF (annotate) | Chưa | PDF chỉ xem (`VIEW_ONLY`); không có công cụ đánh dấu, ký, điền biểu mẫu PDF trên web | S: Edit and annotate PDFs in OneDrive |
+| OD-134 | In từ trình xem | Một phần | In từ trình soạn ONLYOFFICE; trình xem ảnh/PDF không có nút In riêng (chưa xác nhận) | S: Print from OneDrive |
+| OD-135 | Bản ghi lời / phụ đề video (Stream) | Ngoài phạm vi | Microsoft Stream | S: View transcripts and captions in OneDrive |
+| OD-136 | Sửa ảnh (cắt, lọc) — OneDrive cá nhân | Chưa | Không có trình sửa ảnh | S: Edit photos in OneDrive |
+
+## 8. Bảng chi tiết, hoạt động, thuộc tính, nhãn
+
+| # | Chức năng OneDrive | BlueDrive | Bằng chứng / còn thiếu | Nguồn |
+|---|---|---|---|---|
+| OD-137 | Details pane | Có | Nút ⓘ (`drive.showInfo`), `InfoPanel`, `FileDetailsTabs` | S: See file details in OneDrive |
+| OD-138 | Thuộc tính tệp (kích thước, loại, ngày, vị trí, người tạo) | Có | `info.type/size/createdBy/updatedAt/location`, kích thước ảnh (`info.dimensions`) | S: See file details in OneDrive |
+| OD-139 | Hoạt động của tệp trong bảng chi tiết | Một phần | Có phiên bản, người xem, tab *Hoạt động* cấp Space (`GET /workspaces/{id}/activity`); thiếu dòng hoạt động riêng của một tệp (đổi tên, di chuyển, chia sẻ) | S: See file details in OneDrive |
+| OD-140 | Ai đã xem tệp (Viewers) | Có | `FileViewersSection`; API `GET /files/{id}/viewers`; `FileViewersTests`, E2E `file-viewers.spec.ts` | S: See who has viewed your file |
+| OD-141 | Ai có quyền (trong bảng chi tiết) | Có | `info.whoHasAccess`, `AccessSummary` | S: Manage access in OneDrive |
+| OD-142 | Tags (OneDrive cá nhân: tự gắn thẻ ảnh) | Một phần | Thẻ do người dùng gõ (`drive.tags`, sửa hàng loạt); không tự gắn thẻ ảnh | S: Tag photos in OneDrive |
+| OD-143 | Mô tả / tiêu đề tệp | Có | `MetadataEditor`; `PUT /files/metadata` | S: See file details in OneDrive |
+| OD-144 | Sensitivity labels | Có | Nhãn phân loại của BlueDrive (`/admin/labels`, *Đổi nhãn*, kế thừa thư mục → Space); không phải Purview | L/purview/sensitivity-labels-sharepoint-onedrive-files |
+| OD-145 | Retention label trên từng tệp | Một phần | Chính sách lưu giữ & giữ pháp lý ở quản trị (`/admin/retention`); người dùng không tự gắn nhãn lưu giữ cho tệp (chưa xác nhận) | L/purview/retention |
+| OD-146 | Cột thông tin tùy biến | Có | Cột thư viện (`/libraries/{libraryId}/columns`, `GET /files/{id}/columns`) | S: Create a column in a list or library |
+| OD-147 | EXIF / vị trí ảnh | Chưa | Không hiện EXIF, ngày chụp, bản đồ | S: See file details in OneDrive |
+
+## 9. Tìm kiếm, sắp xếp, lọc, dạng xem
+
+| # | Chức năng OneDrive | BlueDrive | Bằng chứng / còn thiếu | Nguồn |
+|---|---|---|---|---|
+| OD-148 | Tìm theo tên | Có | `/search` — `SearchPage`; API `GET/POST /api/v1/search`; `SearchTests` | S: Search for files in OneDrive |
+| OD-149 | Tìm theo nội dung tài liệu | Có | Toàn văn Word/Excel/PowerPoint/ODF/PDF có lớp chữ, đoạn trích tô sáng, không dấu (`f_unaccent`) | S: Search for files in OneDrive |
+| OD-150 | Bộ lọc tìm kiếm (loại, người, ngày) | Có | Loại, định dạng, danh mục, đơn vị, người đăng, thời gian, dung lượng, thẻ, phạm vi | S: Search for files in OneDrive |
+| OD-151 | Tìm trong thư mục hiện tại | Có | `drive.searchInFolder` | S: Search for files in OneDrive |
+| OD-152 | Tìm ảnh theo nội dung/OCR | Chưa | Ảnh và PDF quét không có lớp chữ chưa tìm được theo nội dung | S: Search for files in OneDrive |
+| OD-153 | Sắp xếp (tên, ngày sửa, kích thước) | Có | `ExplorerToolbar` (`drive.sort.*`) | S: Find your way around OneDrive for work or school |
+| OD-154 | List view | Có | `drive.viewList` — `ItemListView` | S: Find your way around OneDrive for work or school |
+| OD-155 | Compact list | Chưa | Chỉ danh sách và lưới | S: Find your way around OneDrive for work or school |
+| OD-156 | Tiles / grid | Có | `drive.viewGrid` — `ItemGridView` (ảnh thu nhỏ) | S: Find your way around OneDrive for work or school |
+| OD-157 | Lọc theo loại tệp | Có | `drive.allTypes` | S: Find your way around OneDrive for work or school |
+| OD-158 | Chọn cột hiển thị | Một phần | Chỉ trong dạng xem của thư viện Space; Drive của tôi có bộ cột cố định | S: Show or hide columns in a list or library |
+| OD-159 | Group by | Một phần | Dạng xem thư viện Space + *Nhóm theo người chia sẻ*; Drive của tôi không nhóm | S: Group items in a list or library view |
+| OD-160 | Lưu dạng xem tùy chỉnh | Có | `/libraries/{libraryId}/views` (cá nhân/công khai) | S: Create, change, or delete a view of a list or library |
+| OD-161 | Lưu tìm kiếm | Có | `GET/POST/DELETE /search/saved` (`saveHint`) | S: Search for files in OneDrive |
+
+## 10. Yêu thích, lối tắt, thư viện dùng chung
+
+| # | Chức năng OneDrive | BlueDrive | Bằng chứng / còn thiếu | Nguồn |
+|---|---|---|---|---|
+| OD-162 | Đánh dấu yêu thích tệp/thư mục | Có | *Đánh dấu quan trọng* trên menu chuột phải; `PUT /favorites` | S: Mark files and folders as favorites in OneDrive |
+| OD-163 | Add shortcut to My files | Có | `shortcut.add`; `POST /api/v1/shortcuts`, `ShortcutTag` | S: Add shortcuts to shared folders in OneDrive |
+| OD-164 | Xoá lối tắt không ảnh hưởng gốc | Có | `DELETE /api/v1/shortcuts/{id}`; đích bị xoá hiện *Lối tắt (đích đã bị xóa)* | S: Add shortcuts to shared folders in OneDrive |
+| OD-165 | Lối tắt khi mất quyền → yêu cầu quyền | Có | `shortcut.requestAccess` → `/request-access/:id` | S: Add shortcuts to shared folders in OneDrive |
+| OD-166 | Shared libraries (thư viện hay dùng) | Có | `/workspaces` — Nhóm/Space bạn là thành viên, trang chủ Space (`GET /workspaces/{id}/home`) | S: Quick access in OneDrive |
+| OD-167 | Ghim thư viện vào Quick access | Chưa | Không ghim/sắp thứ tự Space trong menu (chưa xác nhận) | S: Quick access in OneDrive |
+
+## 11. Thông báo, email, hoạt động
+
+| # | Chức năng OneDrive | BlueDrive | Bằng chứng / còn thiếu | Nguồn |
+|---|---|---|---|---|
+| OD-168 | Thông báo trong ứng dụng | Có | `NotificationBell` + bảng `notifications`, đẩy realtime | S: Find your way around OneDrive for work or school |
+| OD-169 | Thông báo khi được @nhắc | Có | Bình luận có @ → thông báo | S: Use @mentions in comments |
+| OD-170 | Email khi người khác sửa tệp bạn chia sẻ (cá nhân) | Chưa | Không có | S: Turn off OneDrive notifications |
+| OD-171 | Cài đặt thông báo/email (bật/tắt từng loại, tóm tắt) | Chưa | Không có trang tùy chọn thông báo (`ProfilePage` chỉ có hồ sơ) | S: Turn off OneDrive notifications |
+| OD-172 | Thông báo đẩy trên điện thoại | Chưa | App Expo không dùng `expo-notifications` | S: Turn off OneDrive notifications |
+| OD-173 | Thông báo Desktop (toast) | Có | `desktop/.../Services/Notifier.cs`, bật/tắt ở Cài đặt → Chung | S: Sync files with OneDrive in Windows |
+| OD-174 | Cảnh báo dung lượng gần đầy | Có | Báo ở 80/90/100% (`AlertType.QuotaWarning/QuotaExceeded`) | S: What happens if I exceed my OneDrive storage |
+| OD-175 | Nhắc hạn quyền/liên kết | Có | Nhắc trước 3 ngày, trang `/renew/:kind/:id` | L/sharepoint/turn-external-sharing-on-or-off |
+| OD-176 | Activity feed cá nhân | Một phần | Tab *Hoạt động* của Space, nhật ký quản trị (`/admin/audit-logs`); không có nguồn hoạt động cá nhân | S: Find your way around OneDrive for work or school |
+| OD-177 | Alert me (theo dõi thư viện/tệp) | Một phần | Cảnh báo danh sách BlueSite (`ListRules`, email); thư viện tệp chưa có "theo dõi thay đổi" | S: Create an alert to get notified when a file or folder changes |
+| OD-178 | Email khi xoá hàng loạt | Chưa | Không có | S: Restore deleted files or folders in OneDrive |
+
+## 12. Liên quan quản trị (người dùng thấy)
+
+| # | Chức năng OneDrive | BlueDrive | Bằng chứng / còn thiếu | Nguồn |
+|---|---|---|---|---|
+| OD-179 | Hạn mức dung lượng mỗi người | Có | `PUT /api/v1/quotas/personal`, `PUT /workspaces/{id}/quota` | L/sharepoint/set-default-storage-space |
+| OD-180 | Chính sách lưu giữ | Có | `/admin/retention` — `RetentionPage`; `RetentionFeatures` | L/purview/retention |
+| OD-181 | Legal hold | Có | `LegalHolds`, tệp bị giữ không bị xoá hẳn | L/purview/ediscovery |
+| OD-182 | eDiscovery (vụ việc, tìm, xuất) | Một phần | Có giữ pháp lý, nhật ký kiểm toán chuỗi băm, tìm kiếm quản trị; thiếu vụ việc eDiscovery và xuất kết quả | L/purview/ediscovery |
+| OD-183 | Audit log | Có | `/admin/audit-logs` (append-only, hash chain) | L/purview/audit-solutions-overview |
+| OD-184 | Phát hiện & khôi phục ransomware | Chưa | Có quét mã độc, cảnh báo tải xuống bất thường (`AlertType.UnusualDownload`); không phát hiện mã hoá hàng loạt và khôi phục kèm theo | S: Ransomware detection and recovering your files |
+| OD-185 | Thùng rác tầng 2 (quản trị khôi phục) | Có | Tầng 2 cho quản lý Space; `/admin/space-trash` | S: Restore deleted files or folders in OneDrive |
+| OD-186 | Giữ OneDrive của người đã xoá tài khoản | Có | `/admin/offboarding` | L/sharepoint/retention-and-deletion |
+| OD-187 | DLP (quét nội dung nhạy cảm) | Một phần | Nhãn chặn chia sẻ/tải/đồng bộ; không quét nội dung để tự áp chính sách | L/purview/dlp-learn-about-dlp |
+| OD-188 | Microsoft 365 Backup | Ngoài phạm vi | Sản phẩm riêng của Microsoft; BlueDrive có sao lưu hệ thống `/admin/backups` (`BackupRestoreTests`) | L/microsoft-365/backup/backup-overview |
+| OD-189 | Information barriers / Multi-Geo | Ngoài phạm vi | Tính năng Purview/Multi-Geo | L/purview/information-barriers-sharepoint |
+| OD-190 | Chuyển dữ liệu từ OneDrive/SharePoint | Có | `M365MigrationController`, `docs/chuyen-tu-microsoft365.md`; `M365MigrationTests` | L/sharepointmigration/introducing-the-sharepoint-migration-tool |
+
+## 13. Di động và máy tính
+
+| # | Chức năng OneDrive | BlueDrive | Bằng chứng / còn thiếu | Nguồn |
+|---|---|---|---|---|
+| OD-191 | App Android/iOS | Có | `mobile/` (Expo SDK 58): Trang chủ, Tệp, Được chia sẻ, Nhóm, Gần đây, Quan trọng, Tìm kiếm | S: Use OneDrive on Android / iOS |
+| OD-192 | Xem tệp trên di động | Có | `mobile/src/app/viewer/[id].tsx` — ảnh, video, âm thanh, PDF, Office | S: Use OneDrive on Android / iOS |
+| OD-193 | Sửa Office trên di động | Một phần | Chỉ xem Office; không có trình soạn trong app | S: Use OneDrive on Android / iOS |
+| OD-194 | Tải lên từ di động (tệp, thư viện ảnh) | Có | `AddMenu.tsx` (`expo-document-picker`, `expo-image-picker`), tạo thư mục | S: Upload files and photos to OneDrive |
+| OD-195 | Chụp ảnh/quay video rồi tải lên | Có | `upload.camera` (`launchCameraAsync`) | S: Upload files and photos to OneDrive |
+| OD-196 | Camera upload tự động (sao lưu ảnh) | Chưa | Không có tải nền thư viện ảnh | S: Automatically save photos and videos with OneDrive |
+| OD-197 | Scan documents | Chưa | Không có quét tài liệu (cắt góc, PDF) | S: Scan a document, whiteboard, or business card with OneDrive |
+| OD-198 | Tệp offline trên di động | Chưa | Chỉ *Tải xuống* về máy/Thư viện ảnh; không có "Make available offline" | S: Read OneDrive files offline |
+| OD-199 | Chia sẻ từ di động | Một phần | Chỉ tạo liên kết chia sẻ (`share.create`); không mời người/nhóm, không quản lý quyền | S: Share OneDrive files and folders |
+| OD-200 | Thao tác tệp trên di động (đổi tên, di chuyển, xoá, yêu thích) | Có | `file/[id].tsx`, cây thư mục `tree/[workspaceId].tsx` | S: Use OneDrive on Android / iOS |
+| OD-201 | Khoá app bằng vân tay/Face ID | Có | `settings.biometric` | S: Use OneDrive on Android / iOS |
+| OD-202 | Dark mode trên di động | Có | `settings.darkMode` | S: Use OneDrive on Android / iOS |
+| OD-203 | Chia sẻ vào OneDrive từ app khác (share extension) | Chưa | Không có share intent/extension trong `mobile/` | S: Use OneDrive on Android / iOS |
+| OD-204 | Ứng dụng máy Mac/Windows (cài đơn lẻ, tự cập nhật) | Có | Velopack (Windows), `BlueDrive.pkg` (macOS), kênh beta; Linux .deb/AppImage (ngoài OneDrive) | S: Sync files with OneDrive in Windows |
+
+## Ưu tiên làm tiếp
+
+Các dòng `Chưa`/`Một phần` người dùng thường gặp hằng ngày, xếp theo mức gặp × tác động:
+
+| Thứ tự | # | Chức năng | Cách làm (phác) |
+|---|---|---|---|
+| 1 | OD-038 | Trùng tên khi tải lên (Replace / Keep both) | Hộp thoại khi trùng tên: *Thay thế* (gọi tải lên phiên bản mới) / *Giữ cả hai* / *Bỏ qua*; web gửi `FailOnConflict=true` rồi hỏi khi nhận 409. |
+| 2 | OD-072 | Copy link (một bấm từ thanh công cụ) — **xong 15/12** | Lệnh *Sao chép liên kết* trên thanh công cụ/menu chuột phải: tạo liên kết theo `defaultLinkScope` (`POST /share-links`) và chép ngay, kèm toast "Cài đặt liên kết". |
+| 3 | OD-077 | Email thông báo khi được chia sẻ | Gửi email (SmtpEmailSender, hàng đợi Hangfire) cho người nội bộ khi `POST /shares` có tích "Thông báo qua email"; tôn trọng tuỳ chọn thông báo. |
+| 4 | OD-171 | Cài đặt thông báo/email (bật/tắt từng loại, tóm tắt) | Trang `/settings/notifications` + bảng `notification_preferences`; API `GET/PUT /me/notification-preferences`, email tóm tắt hằng ngày ở Worker. |
+| 5 | OD-139 | Hoạt động của tệp trong bảng chi tiết | Tab *Hoạt động* trong `FileDetailsTabs`, API `GET /files/{id}/activity` lọc nhật ký audit theo tệp (đổi tên, di chuyển, chia sẻ, sửa). |
+| 6 | OD-198 | Tệp offline trên di động | Nút *Giữ offline* trong `file/[id].tsx`: lưu vào `FileSystem.documentDirectory`, đồng bộ lại theo `sync/changes`, màn *Offline*. |
+| 7 | OD-172 | Thông báo đẩy trên điện thoại | `expo-notifications` + bảng `push_tokens`, `POST /me/push-tokens`; `DbNotificationPublisher` gửi thêm qua Expo Push. |
+| 8 | OD-107 | Known Folder Move (sao lưu Desktop/Documents/Pictures) | Desktop: bước *Sao lưu thư mục máy tính* trong Cài đặt → chuyển thư mục đặc biệt (SHSetKnownFolderPath) vào `Tài liệu của tôi/Desktop…`. |
+| 9 | OD-196 | Camera upload tự động (sao lưu ảnh) | App: bật *Tải ảnh tự động* → `expo-media-library` + `expo-background-task`, tải tus vào thư mục `Pictures/Camera Roll` (`me/special-folders/camera-roll`). |
+| 10 | OD-133 | Chú thích / sửa PDF (annotate) | Mở PDF ở chế độ sửa của ONLYOFFICE (bỏ `pdf` khỏi `VIEW_ONLY`, ONLYOFFICE ≥8 có PDF editor) để đánh dấu, ký, điền biểu mẫu. |
+| 11 | OD-009 | Photos — dạng xem ảnh theo dòng thời gian | Trang `/photos`: API `GET /me/photos?cursor=` (ảnh/video mọi thư mục, theo ngày chụp/tải), lưới ảo `Listy` nhóm theo tháng. |
+| 12 | OD-051 | File request (thu tệp từ người khác vào thư mục) | Loại liên kết *Chỉ tải lên* trên thư mục (`POST /share-links` `kind=request`), trang ẩn danh `/r/:token` nhập tên + kéo thả, tệp vào thư mục, báo chủ. |
+| 13 | OD-020 | Dark mode (web) | Công tắc giao diện ở menu tài khoản; `ConfigProvider` `theme.darkAlgorithm` + biến CSS, nhớ lựa chọn, theo hệ thống mặc định. |
+| 14 | OD-098 | Restore your OneDrive (về một thời điểm, 30 ngày) | Trang `/settings/restore`: biểu đồ thay đổi theo ngày từ audit, chọn thời điểm → lệnh nền khôi phục phiên bản/thùng rác/đổi tên của Drive của tôi. |
+| 15 | OD-130 | Open in desktop app | Nút *Mở trong ứng dụng* gọi `ms-word:ofe|u|<WOPI/WebDAV URL>` hoặc mở ONLYOFFICE Desktop/BlueDrive Desktop cho tệp đã đồng bộ. |
+| 16 | OD-199 | Chia sẻ từ di động | Màn chia sẻ đầy đủ trên app: mời người/nhóm (`POST /shares`), danh sách quyền (`GET /access/file/{id}`), đổi/gỡ. |
+| 17 | OD-197 | Scan documents | App: `react-native-document-scanner-plugin` → ghép ảnh thành PDF và tải lên thư mục hiện tại. |
+| 18 | OD-094 | Xoá một phiên bản | Nút *Xoá* trên từng dòng `VersionsPanel`, API `DELETE /files/{id}/versions/{versionId}` (không xoá bản hiện tại/đã xuất bản, kiểm giữ pháp lý). |
+| 19 | OD-007 | People — duyệt tệp theo người cộng tác | Trang `/people`: API `GET /me/people` (người hay chia sẻ/cộng tác) và `GET /me/people/{id}/files` (tệp qua lại hai chiều). |
+| 20 | OD-155 | Compact list | Thêm mật độ *Gọn* cho `ItemListView` (dòng thấp, bỏ ảnh thu nhỏ), nhớ theo người dùng. |

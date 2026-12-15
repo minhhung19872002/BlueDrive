@@ -1,0 +1,479 @@
+# So sánh đầy đủ BlueSite với SharePoint (web)
+
+Ngày: **2026-12-15**
+
+Nguồn: chỉ tài liệu công khai trên Microsoft Support (`S:` = support.microsoft.com, tên bài) và Microsoft Learn (`L/` = `https://learn.microsoft.com/en-us/`),
+**không đăng nhập** vào tenant nào. Danh mục 327 chức năng là ảnh chụp toàn bộ phần người dùng chạm tới của SharePoint Online (trải nghiệm modern, web):
+trang bắt đầu · site · trang · khối nội dung · tin tức · thư viện · danh sách · siêu dữ liệu · tìm kiếm · thùng rác · điều hướng · phần người dùng chạm tới
+của trung tâm quản trị · duyệt/tự động hoá · di động và trợ năng.
+
+- Mã nguồn trong ngoặc vuông (`[C]`, `[T]`, `[P]`, `[W]`, `[NW]`, `[LV]`, `[AS]`, `[SH]`…) là nguồn **đã đọc** ghi ở đầu `docs/doi-chieu-sharepoint.md`
+  (ngày đọc 29–30/11/2026) và `docs/doi-chieu-sharepoint-admin.md` (07/12/2026); `[manage-verticals]`, `[manage-bookmarks]`, `[search-in-sharepoint]`,
+  `[View usage data]` là các URL ở cột Nguồn của mục 6.8–6.9 trong sổ đó. Lần lập bảng này (15/12/2026) **không đọc lại** các trang đó.
+- Nguồn đánh dấu **†** chưa đọc trong kho: trích theo tên bài/đường dẫn đã biết của Microsoft, cần đọc lại trước khi dùng làm bằng chứng chính thức.
+- Phía BlueSite dựa vào `docs/doi-chieu-sharepoint.md` (mã S-…), `docs/doi-chieu-sharepoint-admin.md` ("sổ quản trị §n"),
+  `docs/00-quyet-dinh-ky-thuat-bluesite.md` (`docs/00` §n), đặc tả `PROMPT_BlueSite_ClaudeCode.md`, và mã: `web/src/routes.tsx`,
+  `web/src/pages/sites/SitePage.tsx`, `web/src/features/{pages,lists,sites,siteAdmin,libraries,search}`, `src/BlueDrive.Api/Controllers/{Sites,Pages,Lists,News,Hubs}Controllers.cs`,
+  `src/BlueDrive.Application/Features/Pages/{PageContent,WebPartRegistry}.cs`, `src/BlueDrive.Domain/Enums`, phép thử `tests/BlueDrive.IntegrationTests` và `web/e2e`.
+
+Tài liệu này **không thay** `docs/doi-chieu-sharepoint.md` (vẫn là sổ ghi từng chức năng kèm phép thử chấp nhận). Nó là ảnh chụp đầy đủ: mọi dòng của
+danh mục SharePoint, BlueSite đang ở đâu.
+
+## Chú giải trạng thái
+
+| Trạng thái | Nghĩa |
+|---|---|
+| `Có` | BlueSite đã có — kèm bằng chứng (đường dẫn trang/route, API, tên phép thử, mã dòng đối chiếu `Xong`) |
+| `Một phần` | Có một phần, hoặc có dấu vết trong mã nhưng chưa xác nhận đủ — ghi phần còn thiếu / chưa xác nhận |
+| `Chưa` | Chưa có và là việc của BlueSite/BlueDrive (hoặc cần yêu cầu sang BlueID) |
+| `Cố ý khác` | Khác có chủ ý — lý do lấy từ sổ đối chiếu (`Khác có chủ ý`) hoặc `docs/00` |
+| `Ngoài phạm vi` | Chỉ có ở Microsoft: Copilot/agents, Viva, Power Automate/Power Apps, Stream, Planner, Forms, Teams, ứng dụng di động gốc, SharePoint Premium/Syntex, dịch vụ ngoài (thời tiết, bản đồ, mạng xã hội), trang/site kiểu cũ (đặc tả mục 10, `S-X01`…`S-X09`, `S-330`) |
+
+Chỉ ghi `Có` khi thấy bằng chứng trong mã hoặc dòng `Xong`/`Đã làm` của sổ đối chiếu; chỗ chưa xác nhận được ghi `Một phần` kèm điều chưa xác nhận.
+Sổ đối chiếu chưa thử trên SharePoint thật (Z6) — mọi so sánh hành vi là **theo tài liệu**.
+
+## Tổng hợp
+
+| Khu vực | Có | Một phần | Chưa | Cố ý khác | Ngoài phạm vi | Tổng |
+|---|---|---|---|---|---|---|
+| 1. Trang bắt đầu SharePoint (start page / home) | 8 | 1 | 1 | 0 | 2 | 12 |
+| 2. Site | 30 | 9 | 0 | 2 | 2 | 43 |
+| 3. Trang (pages) | 32 | 4 | 2 | 0 | 2 | 40 |
+| 4. Khối nội dung (web parts) | 30 | 1 | 1 | 1 | 10 | 43 |
+| 5. Tin tức (news) | 11 | 1 | 0 | 0 | 2 | 14 |
+| 6. Thư viện tài liệu | 26 | 1 | 6 | 0 | 1 | 34 |
+| 7. Danh sách (lists) | 40 | 1 | 3 | 2 | 2 | 48 |
+| 8. Siêu dữ liệu (term store, kiểu nội dung) | 7 | 5 | 0 | 0 | 1 | 13 |
+| 9. Tìm kiếm | 12 | 1 | 2 | 1 | 1 | 17 |
+| 10. Thùng rác và lưu giữ | 7 | 0 | 1 | 0 | 0 | 8 |
+| 11. Điều hướng | 10 | 2 | 0 | 0 | 0 | 12 |
+| 12. Quản trị site (phần người dùng chạm tới của SharePoint admin center) | 19 | 1 | 3 | 3 | 1 | 27 |
+| 13. Quy trình duyệt và tự động hoá | 3 | 0 | 0 | 1 | 3 | 7 |
+| 14. Di động và trợ năng | 5 | 2 | 1 | 0 | 1 | 9 |
+| **Tổng** | **240** | **29** | **20** | **10** | **28** | **327** |
+
+## 1. Trang bắt đầu SharePoint (start page / home)
+
+| # | Chức năng SharePoint | BlueSite | Bằng chứng / còn thiếu | Nguồn |
+|---|---|---|---|---|
+| SP-001 | Start page — site đang theo dõi | Có | S-116, S-703; trang `/sites` (`SitesStartPage`); `SiteTests.Look_navigation…` (followed) | [C]; S: "Find your SharePoint sites and portals" † |
+| SP-002 | Start page — site hay truy cập (Frequent) | Có | S-116 (frequent), `SiteTests.Look_navigation…` | S: "Find your SharePoint sites and portals" † |
+| SP-003 | Start page — tin từ các site (news feed) | Có | S-703; `GET /api/v1/news` | [NC] |
+| SP-004 | Start page — "+ Create site" | Có | S-106/S-107; `CreateSiteModal`, `POST /api/v1/sites` | [C], [M] |
+| SP-005 | Start page — ô tìm kiếm | Có | S-801; `/sites/search` (`SearchScreen`) | [manage-verticals] |
+| SP-006 | Start page — site gợi ý (Suggested sites) | Chưa | S-703 chỉ có site theo dõi / hay vào / tin / tệp gần đây; không có gợi ý site | S: "Find your SharePoint sites and portals" † |
+| SP-007 | Start page — tệp / tài liệu gần đây | Có | S-703 ("Thêm tệp gần đây"); khối `recentDocuments` | S: "Find your SharePoint sites and portals" † |
+| SP-008 | Start page — "Saved for later" | Một phần | API `GET /api/v1/pages/saved-for-later` + khối `savedForLater` (S-325); chưa xác nhận danh sách này hiện trên `/sites` | [SL] |
+| SP-009 | Duyệt mọi site (site directory / "See all") | Có | S-705; `HubTests.Sites_join_a_hub…` (directory) | S: "Find your SharePoint sites and portals" † |
+| SP-010 | SharePoint home site làm cổng vào tổ chức | Có | S-702, `PUT sites/{id}/home-site`; `HubTests.The_home_site_carries…` | L/sharepoint/home-site † |
+| SP-011 | Viva Connections dashboard / feed trên home | Ngoài phạm vi | S-X05 (Viva) | L/viva/connections † |
+| SP-012 | Copilot / SharePoint agents trên start page và site | Ngoài phạm vi | S-X05 (Copilot/AI) | L/sharepoint/agents † |
+
+## 2. Site
+
+| # | Chức năng SharePoint | BlueSite | Bằng chứng / còn thiếu | Nguồn |
+|---|---|---|---|---|
+| SP-013 | Site nhóm (team site), công khai/riêng tư | Có | S-101; `SiteTests.A_site_from_a_template…` | [C] |
+| SP-014 | Site truyền thông (communication site) | Có | S-101 (thêm: site truyền thông cũng chọn được riêng tư) | [C] |
+| SP-015 | Tạo site: tên, địa chỉ, mô tả, quyền riêng tư, ngôn ngữ, chủ, thành viên | Có | S-107; `POST /api/v1/sites`; `SiteRulesTests.Site_addresses_follow_the_rules` | [C] |
+| SP-016 | Kiểm địa chỉ còn trống khi gõ | Có | `GET sites/alias-check`; `SiteTests.Addresses_are_checked_unique_even_when_asked_at_the_same_time` | [C] |
+| SP-017 | Mẫu site dựng sẵn của Microsoft (Department, Project management, Event, Training, Crisis…) | Một phần | S-108: mẫu là thiết kế riêng của BlueSite, chưa đối chiếu từng mẫu (~20) của Microsoft | S: "Apply and customize SharePoint site templates" † |
+| SP-018 | Áp mẫu lên site có sẵn + nhật ký áp mẫu | Có | S-108; `POST sites/{id}/template`, `GET sites/{id}/template-runs` | S: "Apply and customize SharePoint site templates" † |
+| SP-019 | Mẫu site của tổ chức (site design/site script) | Có | S-108, S-1005; `GET/POST/PUT/DELETE sites/templates`; hành động `createList`, `joinHubSite` (`HubTests.A_template_creates_lists_and_joins_a_hub`) | L/sharepoint/dev/declarative-customization/site-design-overview † |
+| SP-020 | Site information (tên, mô tả, quyền riêng tư, hub, logo) | Có | S-102; `PUT sites/{id}`, tab cài đặt `SiteSettingsTabs` | [T] |
+| SP-021 | Change the look › Theme (dựng sẵn + chủ đề tổ chức) | Có | S-102; `sites/themes`; `SiteRulesTests.Every_built_in_theme_reaches_WCAG_AA_contrast` | [T] |
+| SP-022 | Change the look › Header (4 bố cục, nền ảnh/màu, logo, thumbnail) | Có | S-103; `PUT sites/{id}/look` | [T] |
+| SP-023 | Change the look › Navigation (ngang/dọc, megamenu/cascading, ẩn) | Có | S-704; `hideNavigation`; `SiteRulesTests.Navigation_*` | [T] |
+| SP-024 | Change the look › Footer (đơn giản/mở rộng, logo chân trang) | Có | S-104 | [T] |
+| SP-025 | Change the look › Phông chữ (font package / brand center) | Một phần | Thư viện tài sản tổ chức có loại "Fonts" (`siteAdmin.assetKinds.fonts`); chưa thấy chọn bộ phông cho site trong "Change the look" | [T] |
+| SP-026 | App bar (thanh trái: My sites, My news, My files, Global navigation) | Một phần | S-702: điều hướng toàn cục hiện ở thanh đầu BlueDrive; chưa có ngăn "My sites / My news" trên thanh | L/sharepoint/sharepoint-app-bar † |
+| SP-027 | Site usage (số liệu lượt dùng site) | Có | S-901; route `sites/:alias/analytics`; `AnalyticsTests.Site_and_page_usage…` | [View usage data] |
+| SP-028 | Site contents (thư viện, danh sách, trang, dung lượng) | Có | S-110; route `contents`, `GET sites/{id}/contents` | [C] |
+| SP-029 | Site con (subsites) | Cố ý khác | S-109: cấu trúc phẳng + hub (đặc tả 6.1.9) | [L], [M] |
+| SP-030 | Đổi địa chỉ site + chuyển hướng | Có | S-112; `POST sites/{id}/address`; `SiteTests.Address_change_redirects…` | [A] |
+| SP-031 | Xoá site / khôi phục (93 ngày) | Có | S-114; `DELETE sites/{id}`, `POST sites/{id}/restore` | [R] |
+| SP-032 | Theo dõi / bỏ theo dõi site | Có | S-116; `POST/DELETE sites/{id}/follow` | S: "Follow content in SharePoint" † |
+| SP-033 | Share site (mời người vào site, gửi thư) | Có | S-111: dùng thành viên Space + hộp thoại quyền BlueDrive | S: "Share a site" † |
+| SP-034 | Nhóm Owners / Members / Visitors | Có | S-111; nhóm Space Chủ sở hữu/Thành viên/Đóng góp/Phê duyệt/Khách xem (đặc tả 0.1) | S: "Share a site" † |
+| SP-035 | Advanced permissions — cấp quyền chuẩn (Full control, Design, Edit, Contribute, Read, View only, Approve, Manage hierarchy) | Có | S-105; `PermissionMatrixDocTests`, `docs/permission-matrix.md` | S-105 (ledger) |
+| SP-036 | Tạo/sửa cấp quyền tuỳ chỉnh (permission levels) | Có | `/admin/access-levels` (`AccessLevelsPage`: cấp quyền = tập quyền nguyên tử, sửa được). Khác: đặt ở mức tổ chức, SharePoint ở mức tuyển tập site | S: "Customize permissions for a SharePoint list or library" † |
+| SP-037 | Ngắt / khôi phục kế thừa quyền (thư viện, thư mục, tệp, mục) | Có | Z5 (ngắt kế thừa > 100.000 mục được); `items/{id}/permissions`; `ListTests.Item_permissions_and_own_items…` | [L] |
+| SP-038 | Check Permissions (xem một người có quyền gì) | Một phần | `/admin/access-reports` (quản trị); chưa xác nhận chủ site tự kiểm từ cài đặt site | S: "Customize permissions for a SharePoint list or library" † |
+| SP-039 | Access requests (yêu cầu truy cập, người duyệt) | Có | S-111; `/request-access/:id`, `/access-requests`; cài đặt "Who approves access requests" | S: "Set up and manage access requests" † |
+| SP-040 | Site sharing settings (chỉ chủ site / thành viên được chia sẻ) | Một phần | Chính sách chia sẻ của Space (`SharingPolicy`, `Sharing_policies_strictest_tier_wins…`); chưa xác nhận lựa chọn "chỉ chủ site được chia sẻ" trong cài đặt site | S: "Change sharing settings for a site" † |
+| SP-041 | Chia sẻ ngoài của site (chặt hơn tổ chức) | Có | S-1002; `SiteAdminTests.Active_sites…` | [SH] |
+| SP-042 | Cài đặt vùng (múi giờ, định dạng, lịch làm việc) | Có | S-115; `PUT sites/{id}/regional`; `AnalyticsPeriodTests` | S-115 (ledger) |
+| SP-043 | Ngôn ngữ site + ngôn ngữ phụ (site đa ngôn ngữ) | Có | S-208, S-115; tên site và điều hướng dịch được | [P] |
+| SP-044 | Hub — đăng ký site làm hub | Có | S-701; `PUT sites/{id}/hub-registration` | [H] |
+| SP-045 | Hub — gắn / đổi / gỡ site khỏi hub | Có | `PUT sites/{id}/hub`; `HubTests.Sites_join_a_hub…` | [H] |
+| SP-046 | Hub — quyền gắn hub | Có | `GET/PUT hubs/{id}/permissions` | [H] |
+| SP-047 | Hub — duyệt yêu cầu gắn hub (luồng duyệt) | Một phần | Chỉ danh sách người/nhóm được gắn (SP-046); không có luồng gửi yêu cầu → chủ hub duyệt | [H] |
+| SP-048 | Hub — site dùng chủ đề, điều hướng chung của hub | Có | S-701 | [H] |
+| SP-049 | Hub — đồng bộ quyền hub (thêm khách xem của hub vào site) | Một phần | Chưa thấy trong mã/sổ đối chiếu (quyền của hub hiện chỉ là quyền gắn) | [H] |
+| SP-050 | Hub lồng hub (3 cấp) | Có | `HubTests.Hubs_nest…` | [L], [H] |
+| SP-051 | Kết nối Microsoft 365 Group (site nhóm có Group, hộp thư, Planner) | Cố ý khác | Mỗi site là một Space; thành viên/nhóm lấy từ danh bạ BlueID (đặc tả 0.1, `docs/00` §3) | [C] |
+| SP-052 | Kết nối Microsoft Teams ("Add real-time chat") | Ngoài phạm vi | S-X09 (chờ BlueChat) | L/sharepoint/teams-connected-sites † |
+| SP-053 | Nhãn phân loại / nhạy cảm cho site | Một phần | Cột nhãn ở danh sách site quản trị (S-1001), nhãn tệp `/admin/labels`; chưa xác nhận chọn nhãn khi tạo site | L/purview/sensitivity-labels-teams-groups-sites † |
+| SP-054 | Storage metrics của site (dung lượng theo thư mục) | Một phần | Site contents có dung lượng/hạn mức (S-110), `/storage` của BlueDrive; chưa có trang dung lượng theo thư mục cho chủ site | S: "View storage metrics for your site" † |
+| SP-055 | Site settings cổ điển (`_layouts/settings.aspx`) | Ngoài phạm vi | S-X03 (trang/site kiểu cũ) | [S] |
+
+## 3. Trang (pages)
+
+| # | Chức năng SharePoint | BlueSite | Bằng chứng / còn thiếu | Nguồn |
+|---|---|---|---|---|
+| SP-056 | Tạo trang (+ New › Page) | Có | S-201; `POST sites/{id}/pages` | [P] |
+| SP-057 | Bộ mẫu trang (Blank, Visual, Text-centric…) + mẫu của site | Có | S-201 (bố cục Bài viết, Trang chủ, Trống, Ứng dụng); `PageContentTests.Every_layout_has_valid_default_content` | [P] |
+| SP-058 | Lưu trang làm mẫu | Có | `POST pages/{id}/save-as-template` | [P] |
+| SP-059 | Vùng tiêu đề (bố cục, ảnh, tác giả, ngày đăng) | Có | S-202 (4 kiểu); `showAuthor` | [P] |
+| SP-060 | Phần + bố cục cột (1, 2, 3, một phần ba trái/phải) | Có | S-203; `PageContent.SectionLayouts` | [P] |
+| SP-061 | Phần toàn chiều rộng | Có | `fullWidth`, `PageContent.FullWidthTypes` | [P] |
+| SP-062 | Phần dọc (vertical section) | Có | `vertical` (tối đa một phần dọc, kiểm ở máy chủ) | [P] |
+| SP-063 | Nền phần (màu nhấn, ảnh) | Có | `BackgroundSchema` none/neutral/soft/strong/image; cảnh báo tương phản `sectionImageContrast` | [P] |
+| SP-064 | Phần thu gọn được (collapsible section) | Có | `CollapsibleSchema` (tiêu đề, mở sẵn, đường chia) | [P] |
+| SP-065 | Flexible section (đặt khối tự do trên lưới) | Chưa | Chỉ có bố cục cột cố định | S: "Add sections and columns on a SharePoint modern page" † |
+| SP-066 | Trình soạn: thêm/chép/di chuyển/xoá khối, hoàn tác, tự lưu | Có | S-204; kéo thả bằng bàn phím (Alt+mũi tên) | [P] |
+| SP-067 | Xem trước trang theo thiết bị (điện thoại/máy tính bảng) | Một phần | S-204 có xem trước; chưa xác nhận chọn cỡ thiết bị | [P] |
+| SP-068 | Soạn chung thời gian thực (co-authoring) | Có | S-206; `PageTests.Editors_edit_a_page_together_through_the_live_session`, E2E "two editors write the same page together" | [P] |
+| SP-069 | Check out trang khi soạn | Có | `POST/DELETE pages/{id}/checkout` | [P] |
+| SP-070 | Lưu nháp / xuất bản / bỏ xuất bản / bỏ thay đổi | Có | S-205; `save-draft`, `publish`, `unpublish`, `discard`; `PageTests.A_private_draft_is_its_authors_until_published` | [P] |
+| SP-071 | Hẹn giờ xuất bản | Có | S-205; `PageTests.Scheduled_and_approved_publishing` | [P] |
+| SP-072 | Phê duyệt trang (page approval) | Có | S-205; `ApprovalFlowEditor`, `GET/PUT sites/{id}/approval-flow`, `pages/approvals/{id}/decision` | [P] |
+| SP-073 | Lịch sử phiên bản trang, so sánh, khôi phục | Có | S-205; `PageTests.Versions_compare_and_restore` | [P] |
+| SP-074 | Page details (mô tả, ảnh thu nhỏ, thuộc tính) | Có | S-207; `PUT pages/{id}/details` | [P] |
+| SP-075 | Sao chép trang | Có | `POST pages/{id}/copy`; `PageTests.Likes_comments_views_saved_for_later_and_page_operations` | [P] |
+| SP-076 | Đặt làm trang chủ site | Có | `POST pages/{id}/set-home` | [P] |
+| SP-077 | Promote › Post as news | Có | `POST pages/{id}/news` (`promoteNews`) | [P] |
+| SP-078 | Promote › Add page to navigation | Một phần | Điều hướng nhận đích là trang theo id (S-704); chưa xác nhận thao tác một chạm từ thanh trang | [P] |
+| SP-079 | Gửi trang qua email | Có | `POST pages/{id}/email` (không cấp quyền, như SharePoint) | [P] |
+| SP-080 | Chia sẻ trang / sao chép liên kết | Có | S-207 (hộp thoại quyền BlueDrive) | [P] |
+| SP-081 | QR code của trang | Chưa | Mã QR chỉ có cho tệp của BlueDrive (`qr`), chưa có cho trang | [P] |
+| SP-082 | Thích trang | Có | S-210; `POST/DELETE pages/{id}/like` | [P] |
+| SP-083 | Bình luận trang (+ @nhắc người) | Có | S-210; `pages/{id}/comments`; `mention` | [P] |
+| SP-084 | Bật/tắt bình luận theo từng trang | Một phần | Chưa xác nhận công tắc bình luận theo trang | [P] |
+| SP-085 | Số lượt xem trên trang | Có | S-210; `POST pages/{id}/views` | [P] |
+| SP-086 | Phân tích trang (page analytics) | Có | S-211; `AnalyticsTests` | [View usage data] |
+| SP-087 | Trang đa ngôn ngữ (bản dịch, người dịch, báo khi gốc đổi) | Có | S-208; `PageTranslationsBar`; `TaxonomyTests.Translations_start_as_copies…` | [P] |
+| SP-088 | Đối tượng mục tiêu cho trang / phần / khối | Có | S-209; `PageContentTests` (đối tượng) | [P], [NW] |
+| SP-089 | Xoá trang + khôi phục | Có | `DELETE pages/{id}`, `POST pages/{id}/restore` | [P] |
+| SP-090 | Thư viện Site Pages (danh sách trang) | Có | route `sites/:alias/pages` (`SitePagesView`) | [P] |
+| SP-091 | Sửa ảnh trong trang (cắt, tỷ lệ, điểm lấy nét) | Có | Ô ảnh: `aspect` (Crop), điểm lấy nét (S-103) | [W] |
+| SP-092 | Ô chọn ảnh: ảnh kho (stock), tìm web, tài sản tổ chức, tải lên | Một phần | Có tải lên và "Tài sản của tổ chức" (S-1004); không có ảnh kho / tìm ảnh web | [W] |
+| SP-093 | Kiểm tra trợ năng trước khi xuất bản | Có | `features/pages/accessibility.ts` (thiếu alt, tương phản ảnh tiêu đề/phần) | S: "Make your SharePoint site accessible" † |
+| SP-094 | Copilot soạn/viết lại trang, tạo trang bằng AI | Ngoài phạm vi | S-X05 | L/sharepoint/copilot-in-sharepoint † |
+| SP-095 | Topic page (Viva Topics) | Ngoài phạm vi | S-X05 | — |
+
+## 4. Khối nội dung (web parts)
+
+| # | Chức năng SharePoint | BlueSite | Bằng chứng / còn thiếu | Nguồn |
+|---|---|---|---|---|
+| SP-096 | Text | Có | S-301; khối `text` (`RichTextEditor`) | [W] |
+| SP-097 | Image | Có | S-307 | [W] |
+| SP-098 | Image gallery | Có | S-308 | [W] |
+| SP-099 | File viewer (File and media) | Có | S-312 | [W] |
+| SP-100 | Link (xem trước liên kết) | Có | S-322; `POST link-preview` (chặn SSRF); `LinkPreviewTests` | [NC] |
+| SP-101 | Embed | Có | S-311: chỉ iframe https theo `bluesite.embed_hosts`, sandbox | [E] |
+| SP-102 | Hero | Có | S-309 | [W] |
+| SP-103 | Quick links (6 bố cục, đối tượng theo liên kết) | Có | S-321 | [QL] |
+| SP-104 | News | Có | S-318; `NewsTests.News_is_trimmed…` | [NW] |
+| SP-105 | Highlighted content | Có | S-319; `NewsTests.Highlighted_content…` | [HC] |
+| SP-106 | Events | Có | S-320 (thêm `.ics`, đăng ký tham dự) | [EV] |
+| SP-107 | Group calendar (lịch Exchange của Microsoft 365 Group) | Ngoài phạm vi | S-330; khối Sự kiện trên danh sách thay | [W] |
+| SP-108 | Document library | Có | S-313 | [W] |
+| SP-109 | List | Có | S-314 | [LV] |
+| SP-110 | List properties (khối nối với khối List) | Chưa | Không có khối hiện thuộc tính mục được chọn ở khối Danh sách | [W] |
+| SP-111 | People | Có | S-328 | [PW] |
+| SP-112 | Button | Có | S-306 | [W] |
+| SP-113 | Call to action | Có | S-306 | [W] |
+| SP-114 | Divider | Có | S-304 | [W] |
+| SP-115 | Spacer | Có | S-304 | [W] |
+| SP-116 | Countdown timer | Có | S-326 (khác: chỉ đếm xuống, không ảnh nền) | [CD] |
+| SP-117 | Weather | Ngoài phạm vi | S-330 (dịch vụ ngoài) | [W] |
+| SP-118 | World clock | Có | S-327 | [WC] |
+| SP-119 | Bing Maps | Ngoài phạm vi | S-330; Embed cho phép `www.openstreetmap.org` mặc định | [W] |
+| SP-120 | YouTube | Có | Qua khối Nhúng: `bluesite.embed_hosts` mặc định gồm `youtube.com`, `youtube-nocookie.com` (`SettingKeys`) | [W] |
+| SP-121 | Stream (video) | Ngoài phạm vi | Stream là dịch vụ Microsoft; khối `video` phát tệp video trong thư viện (S-310) thay | [W] |
+| SP-122 | Twitter / X | Ngoài phạm vi | S-330 | [W] |
+| SP-123 | Site activity | Có | S-324 | [SA] |
+| SP-124 | Sites | Có | S-323 | [SW] |
+| SP-125 | Recent documents | Có | S-316; `GET sites/{id}/webpart-data/recent-documents` | [W] |
+| SP-126 | Saved for later | Có | S-325 | [SL] |
+| SP-127 | Page properties | Có | S-315 | [W] |
+| SP-128 | Markdown | Có | S-302 | [W] |
+| SP-129 | Code snippet | Có | S-303 | [W] |
+| SP-130 | Quick chart | Một phần | S-317: con số / cột / tròn từ dữ liệu danh sách; thiếu nhập số liệu tay và biểu đồ đường, cột ngang | [QC] |
+| SP-131 | Organization chart | Có | S-329 (nguồn `users.manager_id`) | [OC] |
+| SP-132 | Table of contents | Có | S-305 (`toc`) | [W] |
+| SP-133 | Microsoft Forms | Ngoài phạm vi | S-330; Embed cho phép `forms.office.com` | [W] |
+| SP-134 | Viva Engage (Yammer) | Ngoài phạm vi | S-330 | [W] |
+| SP-135 | Planner | Ngoài phạm vi | S-330 | [W] |
+| SP-136 | Power BI | Ngoài phạm vi | S-330; Embed cho phép `app.powerbi.com` | [W] |
+| SP-137 | Kindle instant preview, Office 365 connector, Conversations | Ngoài phạm vi | Dịch vụ Microsoft/đã khai tử (S-330) | [W] |
+| SP-138 | Khối tuỳ chỉnh (SPFx, App Catalog) | Cố ý khác | S-1101: gói manifest + HTML chạy iframe sandbox, quản trị duyệt (`ExtensibilityTests.Web_parts…`); SPFx là S-X02 | L/sharepoint/use-app-catalog |
+
+## 5. Tin tức (news)
+
+| # | Chức năng SharePoint | BlueSite | Bằng chứng / còn thiếu | Nguồn |
+|---|---|---|---|---|
+| SP-139 | Tạo bài tin (news post) | Có | S-501; route `news/new` | [NC] |
+| SP-140 | Mẫu tin | Có | S-501 | [NC] |
+| SP-141 | News link (tin là liên kết ngoài) | Có | S-501; `POST sites/{id}/news-links`; `NewsTests.A_news_link…` | [NC] |
+| SP-142 | Trang tin của site (xem mọi tin) | Có | route `sites/:alias/news` (`NewsScreen`) | [NC] |
+| SP-143 | Site tin tức chính thức của tổ chức | Có | S-502; `PUT sites/{id}/org-news` | [NO] |
+| SP-144 | Boost tin (đẩy lên đầu, ngày hết hạn) | Có | S-502; `PUT pages/{id}/boost` (khác có chủ ý: đẩy được tin mọi site) | [NB] |
+| SP-145 | Sắp xếp / ghim tin trong khối News (Organize) | Có | `NewsTests.Pinned_news_lead…` (tối đa 10) | [NW] |
+| SP-146 | Lọc tin theo tiêu đề, ngày, tác giả, thuộc tính trang | Có | `NewsTests.News_filter_by…` | [NW] |
+| SP-147 | Đối tượng mục tiêu cho tin | Có | S-318, S-209 (lọc trong SQL) | [NW] |
+| SP-148 | News digest (thư tóm tắt tin) | Có | S-504; `POST news-digests/preview`, `news-digests`; `NewsTests.A_digest_sends…` | [ND] |
+| SP-149 | Automatic news digest (tự gửi định kỳ) | Một phần | Chỉ gửi thủ công (S-504); chưa có lịch gửi tự động | S: "Automatic news digest" † |
+| SP-150 | Tin gộp theo hub | Có | S-318 nguồn "Hub của site này" | [NW], [H] |
+| SP-151 | Chia sẻ tin lên Teams / Viva Amplify / Viva Connections | Ngoài phạm vi | S-X05 | [NC] |
+| SP-152 | Đăng tin và đọc tin trên ứng dụng di động SharePoint (thông báo đẩy) | Ngoài phạm vi | S-X08 (không có ứng dụng di động gốc cho site; web chạy trên điện thoại) | [NC] |
+
+## 6. Thư viện tài liệu
+
+| # | Chức năng SharePoint | BlueSite | Bằng chứng / còn thiếu | Nguồn |
+|---|---|---|---|---|
+| SP-153 | Tạo thư viện tài liệu | Có | `CreateLibraryCommand`; S-110 | S: "What is a document library?" † |
+| SP-154 | Tải lên tệp / thư mục, kéo thả | Có | `dropToUpload`; `UploadFeatures`, tus | S: "What is a document library?" † |
+| SP-155 | Tạo tệp Office mới (Word, Excel, PowerPoint) | Có | `newWord`, `newExcel`; route `files/:id/edit` | S: "What is a document library?" † |
+| SP-156 | Mở và đồng soạn Office trên web | Có | ONLYOFFICE + máy chủ WOPI cho BlueOffice (`docs/00` "BlueDrive làm máy chủ WOPI"); E2E `wopi.spec.ts` | S: "What is a document library?" † |
+| SP-157 | Mở trong ứng dụng desktop | Có | E2E `oo-desktop.spec.ts` (ONLYOFFICE Desktop Editors qua BlueDrive Desktop) | S: "What is a document library?" † |
+| SP-158 | Thư mục, đổi tên, sao chép, di chuyển | Có | `ItemOperations.cs`; `copyTo`/`moveTo` | S: "What is a document library?" † |
+| SP-159 | Tải xuống nhiều tệp (zip) | Có | `DownloadFeatures`; `zipPreparing` | S: "What is a document library?" † |
+| SP-160 | Xem trước tệp | Có | `/files/:id` (`FileViewerPage`) | S: "What is a document library?" † |
+| SP-161 | Ngăn chi tiết / hoạt động / người đã xem tệp | Có | `FileViewers.cs`; E2E `file-viewers.spec.ts` | [admin §3] |
+| SP-162 | Cột thư viện (siêu dữ liệu tệp) | Có | `LibraryColumnsPanel`, `FileColumnsEditor`; `LibraryTests.Columns_views_quick_edit_and_templates` | [LT] |
+| SP-163 | Dạng xem thư viện (lọc, sắp, nhóm) | Có | `LibraryViewTab`, `ViewEditorModal`; `LibraryTests.Columns_views…` | [LV] |
+| SP-164 | Sửa nhanh dạng lưới trên thư viện | Có | `LibraryTests.Columns_views_quick_edit_and_templates` | [LG] |
+| SP-165 | Check out / check in / bỏ check out | Có | `CheckOutCommand`; `LibraryTests.Check_out_keeps_others_from_changing…` | S: "Check out, check in, or discard changes to files in a library" † |
+| SP-166 | Bắt buộc check out | Có | `RequireCheckout` trong cài đặt thư viện | S: "Check out, check in, …" † |
+| SP-167 | Phiên bản chính / phụ, giới hạn số phiên bản | Có | `VersioningMode`, `MajorLimit`/`MinorLimit`; `LibraryTests.Minor_versions_are_drafts_until_published_and_limits_hold` | [LVer] |
+| SP-168 | Giới hạn phiên bản theo thời gian (version history limits) | Có | `DeleteVersionsOlderThanDays` | [LVer] |
+| SP-169 | Lịch sử phiên bản tệp, khôi phục | Có | `features/versions`; `Versions_saved_at_the_same_moment_each_get_a_number` | [LVer] |
+| SP-170 | Ai thấy bản nháp (draft item security) | Một phần | Phiên bản phụ là bản nháp tới khi xuất bản (`PublishFileCommand`); chưa thấy lựa chọn 3 mức ai thấy nháp | [LVer] |
+| SP-171 | Phê duyệt nội dung thư viện | Có | `ContentApproval` (`contentApprovalHint`); trang `/approvals` | [LA] |
+| SP-172 | Document sets (bộ tài liệu) | Chưa | Không có trong mã | S: "Introduction to Document Sets" † |
+| SP-173 | Mẫu tài liệu theo kiểu nội dung, nhiều kiểu nội dung/thư viện | Có | S-601; `TaxonomyTests.Content_types_inherit…` | S-601 (ledger) |
+| SP-174 | Cài đặt thư viện (tên, phiên bản, loại tệp cho phép, cỡ tối đa) | Có | `LibrarySettingsCard`; `AllowedExtensions`, `MaxFileSizeMb` (hơn SharePoint) | S: "What is a document library?" † |
+| SP-175 | Đồng bộ thư viện về máy (OneDrive sync, Files On-Demand) | Có | BlueDrive Desktop (Cloud Files), `/desktop-app`; E2E `desktop-app.spec.ts` | S: "Sync SharePoint and Teams files with your computer" † |
+| SP-176 | Add shortcut to My files | Có | `ShortcutFeatures.cs` | S: "Add shortcuts to shared folders in OneDrive" † |
+| SP-177 | Pin to top (ghim tệp lên đầu thư viện) | Chưa | Không thấy chuỗi/mã ghim tệp | S: "What is a document library?" † |
+| SP-178 | Liên kết chia sẻ (Anyone / Org / người cụ thể, hết hạn, chặn tải) | Có | Sổ quản trị §3; `Link_cannot_be_switched_to_download_without_download_right`, `SharingModelTests` | [SH] |
+| SP-179 | Manage access (quyền của tệp/thư mục) | Có | Hộp thoại quyền BlueDrive (S-111) | [SH] |
+| SP-180 | Bình luận trên tệp | Có | `features/comments` | — |
+| SP-181 | Quy tắc thư viện (Rules: khi tệp đổi thì báo/đặt giá trị) | Chưa | Quy tắc chỉ có ở danh sách (S-407), thư viện không có | [LR] |
+| SP-182 | "Notify me" / thông báo khi tệp trong thư viện đổi | Chưa | "Báo cho tôi" là quy tắc cá nhân của danh sách (S-407); thư viện chưa có (Microsoft bỏ Alerts) | [LAl] |
+| SP-183 | File request (thu tệp từ người khác, chỉ tải lên) | Chưa | Không có liên kết "chỉ tải lên" | S: "Create a file request" † |
+| SP-184 | Files that need attention (thiếu cột bắt buộc) | Chưa | Không có | S: "What is a document library?" † |
+| SP-185 | Nhãn lưu giữ / nhãn phân loại trên tệp | Có | `/admin/retention`, `/admin/labels` | L/purview/retention † |
+| SP-186 | Autofill columns, xử lý tài liệu bằng AI (SharePoint Premium) | Ngoài phạm vi | S-X05 | L/microsoft-365/syntex † |
+
+## 7. Danh sách (lists)
+
+| # | Chức năng SharePoint | BlueSite | Bằng chứng / còn thiếu | Nguồn |
+|---|---|---|---|---|
+| SP-187 | Tạo danh sách trống | Có | S-401; `POST sites/{id}/lists` (`CreateListModal`) | [LC] |
+| SP-188 | Tạo từ mẫu của Microsoft (Issue tracker, Asset manager, Travel requests…) | Một phần | S-401: 6 mẫu riêng của BlueSite, không theo bộ mẫu Microsoft | [LC] |
+| SP-189 | Tạo từ Excel / CSV | Có | S-401 (tới 50.000 dòng); `ListTests.A_list_is_created_from_a_CSV_file…` | [LX] |
+| SP-190 | Tạo từ danh sách có sẵn | Có | S-401 | [LE] |
+| SP-191 | Cột văn bản một dòng / nhiều dòng | Có | `ColumnType.Text`, `MultilineText` | [LT] |
+| SP-192 | Cột số, tiền tệ | Có | `Number`, `Currency` | [LT] |
+| SP-193 | Cột ngày giờ | Có | `DateTime` (theo múi giờ site, S-115) | [LT] |
+| SP-194 | Cột lựa chọn (một / nhiều) | Có | `Choice`, `MultiChoice`; `Multiple_choices_and_tags_are_saved_as_text…` | [LT] |
+| SP-195 | Cột Có/Không | Có | `Boolean` | [LT] |
+| SP-196 | Cột Người hoặc nhóm | Có | `Person` | [LT] |
+| SP-197 | Cột siêu liên kết, ảnh | Có | `Link`, `Image` | [LT] |
+| SP-198 | Cột tra cứu (lookup, cột thêm, chặn/xoá dây chuyền) | Có | S-402; `ListTests.Lookups_resolve_titles_and_protect_or_cascade_on_delete` | [LK] |
+| SP-199 | Cột tính toán (công thức) | Có | S-402; `FormulaTests`, `bluesite-ham-cong-thuc.md` | [LF] |
+| SP-200 | Cột siêu dữ liệu quản lý | Có | `Term`; S-604 | [LT] |
+| SP-201 | Cột đánh giá (rating) | Có | `Rating` | [LT] |
+| SP-202 | Cột vị trí (Location, bản đồ Bing) | Chưa | Không có kiểu cột vị trí trong `ColumnType` | [LT] |
+| SP-203 | Bắt buộc, duy nhất, giá trị mặc định | Có | S-402; `ListTests.Formulas_validation_and_uniqueness…` | [LT] |
+| SP-204 | Kiểm hợp lệ cột / danh sách | Có | S-402 | [LT] |
+| SP-205 | Chỉ mục cột | Có | S-402 (tối đa 20, có cả cột tính toán) | [LI] |
+| SP-206 | Dạng xem List / Compact | Có | `ViewKind.List`, `Compact` | [LV] |
+| SP-207 | Dạng xem Gallery (thẻ) | Có | `ViewKind.Gallery` | [LV] |
+| SP-208 | Dạng xem Board (Kanban) | Có | `ViewKind.Board` (`ListBoards`) | [LV] |
+| SP-209 | Dạng xem Calendar | Có | `ViewKind.Calendar` | [LCal] |
+| SP-210 | Lọc, sắp (2 cột), nhóm 2 cấp, tổng | Có | S-403; `ListTests.Views_filter_sort_group_total…`, `A_view_sorts_by_two_columns` | [LV] |
+| SP-211 | Dạng xem cá nhân / chung | Có | S-403 | [LV] |
+| SP-212 | Định dạng dạng xem / cột bằng trình thiết kế (màu, biểu tượng, thanh dữ liệu) | Có | S-403; `ListRulesTests.Formatting_accepts_only_named_colours_and_icons` | [LVF] |
+| SP-213 | Định dạng JSON nâng cao | Cố ý khác | S-403: bỏ vì an toàn (chỉ bảng màu và biểu tượng có tên) | [LVF] |
+| SP-214 | Sửa trong lưới (dán nhiều ô, điền xuống, hoàn tác) | Có | S-404 | [LG] |
+| SP-215 | Sửa hàng loạt nhiều mục | Có | S-404; `ListTests.Versions_bulk_edit_attachments_and_comments` | [LG] |
+| SP-216 | Biểu mẫu tuỳ chỉnh (nhóm, thứ tự, đầu/chân, hiện/ẩn theo điều kiện) | Có | S-405; `PUT lists/{id}/form`, `form/evaluate` | [LFm] |
+| SP-217 | Biểu mẫu Lists (chia sẻ liên kết để người khác gửi mục) | Có | S-405; route `forms/:token`; `ListTests.A_shared_form_adds_items…` | [LFm] |
+| SP-218 | Bình luận mục (+ @nhắc) | Có | S-406; `list-items/{id}/comments` | [LCm] |
+| SP-219 | Đính kèm mục | Có | S-406 (≤ 250 MB) | [L] |
+| SP-220 | Phiên bản mục, khôi phục | Có | S-406; `list-items/{id}/versions/{v}/restore` | [LVer] |
+| SP-221 | Phê duyệt mục (content approval) | Có | S-406; `ListTests.Content_approval_hides_pending_items…` | [LA] |
+| SP-222 | Quyền theo mục; "chỉ đọc / sửa mục của mình" | Có | S-406; `ListTests.Item_permissions_and_own_items_settings_trim_views_in_SQL` | [LSh] |
+| SP-223 | Chia sẻ mục, sao chép liên kết | Có | S-406 | [LSh] |
+| SP-224 | Quy tắc (Rules) | Có | S-407; `ListTests.Rules_notify_only_people_who_can_see_the_item_and_set_values` | [LR] |
+| SP-225 | Alerts / "Notify me" | Có | S-407 (quy tắc cá nhân; Microsoft bỏ Alerts từ 2026) | [LAl] |
+| SP-226 | Xuất Excel / CSV | Có | S-408; `POST lists/{id}/export` | [LEx] |
+| SP-227 | Nhập vào danh sách có sẵn | Có | `POST lists/{id}/import`, `import/preview` | [LX] |
+| SP-228 | Ngưỡng xem danh sách 5.000 mục | Cố ý khác | S-409: không có ngưỡng (chỉ mục + keyset), 1 triệu mục p95 < 400 ms | [L] |
+| SP-229 | Thùng rác danh sách / mục | Có | `GET lists/{id}/items/deleted`, `items/restore`; `GET sites/{id}/lists/deleted`, `lists/{id}/restore` | [RB] |
+| SP-230 | Trang chủ Microsoft Lists ("My lists", danh sách gần đây/yêu thích giữa các site) | Chưa | Danh sách chỉ mở được trong site; không có trang gom danh sách của tôi | [LC] |
+| SP-231 | Danh sách cá nhân (My lists, lưu trong OneDrive) | Chưa | Danh sách luôn thuộc một site | [LC] |
+| SP-232 | Webhook / REST API cho danh sách | Có | S-1102, S-1103; `ExtensibilityTests.Webhooks…` | L/sharepoint/dev/apis/webhooks/overview-sharepoint-webhooks |
+| SP-233 | Tuỳ biến biểu mẫu bằng Power Apps, luồng Power Automate từ danh sách | Ngoài phạm vi | S-X01 | [LFm] |
+| SP-234 | Ứng dụng Microsoft Lists di động, Lists trong Teams, Copilot trong Lists | Ngoài phạm vi | S-X05, S-X08, S-X09 | [LC] |
+
+## 8. Siêu dữ liệu (term store, kiểu nội dung)
+
+| # | Chức năng SharePoint | BlueSite | Bằng chứng / còn thiếu | Nguồn |
+|---|---|---|---|---|
+| SP-235 | Kho thuật ngữ: nhóm, bộ, thuật ngữ lồng | Có | S-603; `/sites/admin/term-store` (`TermStoreScreen`); `TaxonomyTests.Term_sets_have…` | [TS] |
+| SP-236 | Nhãn đa ngôn ngữ, từ đồng nghĩa | Có | S-603 | [TS] |
+| SP-237 | Dùng lại / ghim thuật ngữ, ngừng dùng, sắp tuỳ chỉnh | Có | S-603 (dùng lại = bản sao theo tên gốc) | [TS] |
+| SP-238 | Nhập bộ thuật ngữ từ tệp CSV | Một phần | Sổ quản trị §5 có ghi; chưa xác nhận màn nhập trong `TermStoreScreen` | [TS] |
+| SP-239 | Nhóm thuật ngữ riêng của site (local term group) | Một phần | Chưa xác nhận phạm vi site của bộ thuật ngữ | [TS] |
+| SP-240 | Quyền đóng góp / quản lý nhóm thuật ngữ | Một phần | Sổ quản trị §5 liệt kê; chưa có phép thử riêng | [TS] |
+| SP-241 | Điều hướng theo siêu dữ liệu trong thư viện/danh sách | Có | S-604 (`MetadataTree`) | [TS] |
+| SP-242 | Enterprise keywords (từ khoá tự do) | Một phần | Có kiểu cột `Tags` (thẻ tự do); chưa gom vào kho từ khoá chung như SharePoint | [TS] |
+| SP-243 | Content type gallery của tổ chức / hub | Có | S-601, S-602; `/sites/admin/content-types` | S-601 (ledger) |
+| SP-244 | Kiểu nội dung của site, kế thừa | Có | S-601; `TaxonomyTests.Content_types_inherit…` | S-601 (ledger) |
+| SP-245 | Xuất bản kiểu nội dung xuống site | Có | S-602 (Worker `bluesite-content-type-sync` mỗi 5 phút) | S-602 (ledger) |
+| SP-246 | Cột site (site columns dùng lại cho nhiều danh sách) | Một phần | Cột dùng chung đi qua kiểu nội dung (S-601); chưa thấy trang "Site columns" riêng | [LT] |
+| SP-247 | Gắn thẻ thuật ngữ tự động bằng AI (taxonomy tagging) | Ngoài phạm vi | S-X05 | L/microsoft-365/syntex † |
+
+## 9. Tìm kiếm
+
+| # | Chức năng SharePoint | BlueSite | Bằng chứng / còn thiếu | Nguồn |
+|---|---|---|---|---|
+| SP-248 | Ô tìm trong site (phạm vi site) | Có | S-801; `SiteSearchBox` | [manage-verticals] |
+| SP-249 | Phạm vi hub / tổ chức | Có | S-801 | [manage-verticals] |
+| SP-250 | Dọc dựng sẵn (All, Files, Sites, News, People, Images) | Có | S-802; `UnifiedSearchTests` | [manage-verticals] |
+| SP-251 | Dọc tuỳ chỉnh | Có | S-802 (loại kết quả + từ khoá bổ sung thay KQL) | [manage-verticals] |
+| SP-252 | Bộ lọc tinh (loại, site, tác giả, ngày sửa, thuật ngữ) | Có | S-802 | [manage-verticals] |
+| SP-253 | Gợi ý khi gõ | Có | S-802 (tiền tố) | [manage-verticals] |
+| SP-254 | Đoạn trích tô sáng | Có | S-802 (`<mark>`) | [manage-verticals] |
+| SP-255 | Bookmarks (kết quả ưu tiên theo từ khoá) | Có | S-803; `UnifiedSearchTests.People_sites_and_bookmarks_with_audiences`; `/sites/admin/search` | [manage-bookmarks] |
+| SP-256 | Q&A và Acronyms (câu trả lời của Microsoft Search) | Chưa | Chỉ có bookmark | L/microsoftsearch/manage-qas † |
+| SP-257 | Query rules / result types / search schema (managed properties) | Cố ý khác | S-802: dọc tuỳ chỉnh + bookmark thay KQL; kết quả dựng sẵn theo loại | L/sharepoint/manage-query-rules † |
+| SP-258 | Cắt quyền kết quả | Có | S-804; `UnifiedSearchTests.Pages_news_and_items_are_found_trimmed…` | [search-in-sharepoint] |
+| SP-259 | Tìm không dấu, ngôn ngữ CJK/Thái | Có | S-805; `SearchTokensTests` | [search-in-sharepoint] |
+| SP-260 | Tìm người | Có | S-801 (kết quả người) | [manage-verticals] |
+| SP-261 | Tìm trong danh sách / thư viện đang xem | Có | Ô tìm của `ListScreen`; xuất theo đúng tìm (S-408) | [LV] |
+| SP-262 | Tìm trong nội dung tệp (Office, PDF) | Một phần | Có `files.search_vector`, `SearchTests`; chưa xác nhận chỉ mục chữ bên trong mọi định dạng tệp | [search-in-sharepoint] |
+| SP-263 | Báo cáo tìm kiếm cho quản trị (truy vấn phổ biến, không kết quả) | Chưa | Chưa thấy báo cáo truy vấn | L/microsoftsearch/usage-reports † |
+| SP-264 | Copilot search / trả lời bằng AI | Ngoài phạm vi | S-X05 | — |
+
+## 10. Thùng rác và lưu giữ
+
+| # | Chức năng SharePoint | BlueSite | Bằng chứng / còn thiếu | Nguồn |
+|---|---|---|---|---|
+| SP-265 | Thùng rác site (giai đoạn 1) | Có | S-110 (thùng rác trong nội dung site); `Trash_restore_purge_and_quota_release` | S: "Restore items in the Recycle Bin of a SharePoint site" † |
+| SP-266 | Khôi phục mục từ thùng rác | Có | `TrashFeatures.cs`; `Trash_restore_purge_and_quota_release` | S: "Restore items in the Recycle Bin…" † |
+| SP-267 | Thùng rác giai đoạn 2 (tuyển tập site) | Có | `SecondStageAt`, `CanManageSecondStageAsync`; `/admin/space-trash` | S: "Manage the Recycle Bin of a SharePoint site collection" † |
+| SP-268 | Giữ tổng 93 ngày rồi tự xoá | Có | Z5; `Retention_job_purges_expired_trash_files_and_folders` | [R] |
+| SP-269 | Xoá vĩnh viễn / làm trống thùng rác | Có | `Trash_restore_purge_and_quota_release` | S: "Manage the Recycle Bin…" † |
+| SP-270 | Thùng rác cho trang và mục danh sách | Có | `pages/{id}/restore`; `lists/{id}/items/restore` | S: "Restore items in the Recycle Bin…" † |
+| SP-271 | Khôi phục cả thư viện về thời điểm trước (Restore this library) | Chưa | Chưa thấy khôi phục theo thời điểm cho thư viện | S: "Restore a SharePoint document library" † |
+| SP-272 | Lưu giữ / giữ pháp lý (Preservation Hold library) | Có | `/admin/retention` ("Retention & legal hold"), chuỗi `preserved` | L/purview/retention † |
+
+## 11. Điều hướng
+
+| # | Chức năng SharePoint | BlueSite | Bằng chứng / còn thiếu | Nguồn |
+|---|---|---|---|---|
+| SP-273 | Điều hướng ngang (site truyền thông / hub) | Có | S-704; `NavigationEditor` | [T] |
+| SP-274 | Quick launch (điều hướng dọc) | Có | S-704 | [T] |
+| SP-275 | Megamenu / Cascading | Có | S-704 | [T] |
+| SP-276 | 3 cấp, 500 liên kết/cấp | Có | Z5; `SiteRulesTests.Navigation_*` | [L] |
+| SP-277 | Nhãn không liên kết, đích là site/trang/danh sách/thư viện/URL | Có | S-704 (đích theo id, tự đi theo khi đổi tên) | [T] |
+| SP-278 | Đối tượng mục tiêu trên liên kết điều hướng | Có | S-704, S-209 (lọc ở máy chủ) | [T] |
+| SP-279 | Dịch nhãn điều hướng | Có | S-704, S-208 | [P] |
+| SP-280 | Sửa điều hướng tại chỗ (nút "Edit" trên menu) | Một phần | Sửa trong cài đặt site (`NavigationEditor`); chưa xác nhận sửa ngay trên thanh điều hướng | [T] |
+| SP-281 | Điều hướng hub | Có | S-701 | [H] |
+| SP-282 | Điều hướng toàn cục (global navigation) | Có | S-702; `GET/PUT global-navigation`, `GlobalNavigation` | L/sharepoint/sharepoint-app-bar † |
+| SP-283 | Điều hướng chân trang | Có | S-104 (`footerNavigation`) | [T] |
+| SP-284 | Managed navigation (menu site lấy từ bộ thuật ngữ) | Một phần | Bộ thuật ngữ chỉ lọc danh sách/thư viện (S-604); menu site không lấy từ thuật ngữ | [TS] |
+
+## 12. Quản trị site (phần người dùng chạm tới của SharePoint admin center)
+
+| # | Chức năng SharePoint | BlueSite | Bằng chứng / còn thiếu | Nguồn |
+|---|---|---|---|---|
+| SP-285 | Active sites: danh sách, lọc, tìm, sắp, xuất | Có | S-1001; `/sites/admin/sites` (`SiteAdminCenter`); `SiteAdminTests.Active_sites…` | [AS] |
+| SP-286 | Tạo site từ trung tâm quản trị | Có | Sổ quản trị §1 | [AS] |
+| SP-287 | Đổi chủ sở hữu / quản trị site | Có | S-1001 | [AS] |
+| SP-288 | Hạn mức dung lượng site | Có | S-1001; `bluesite.default_quota_gb` | [AS] |
+| SP-289 | Khoá site (chỉ đọc / không truy cập + URL chuyển hướng) | Có | S-113; `POST sites/{id}/lock`; `readOnlyBanner` | [K] |
+| SP-290 | Deleted sites: khôi phục, xoá vĩnh viễn | Có | Sổ quản trị §2; `DELETE sites/{id}/purge` | [DS] |
+| SP-291 | Chính sách tạo site (mọi người / duyệt / chỉ quản trị) | Có | S-106; `/sites/admin/requests`; `SiteTests.Creation_policy_with_approval…` | [SC] |
+| SP-292 | Mặc định múi giờ, hạn mức của site mới | Có | `bluesite.default_time_zone`, `bluesite.default_quota_gb` | [SC] |
+| SP-293 | Mức chia sẻ ngoài tổ chức (Anyone / guests / only org) | Có | `share.external`; sổ quản trị §3 | [SH] |
+| SP-294 | Giới hạn theo tên miền, chỉ nhóm chỉ định được chia sẻ ra ngoài | Có | `guest.allowed_domains`, `share.external_groups`; `SharingModelTests.Only_members_of_the_listed_groups…` | [SH] |
+| SP-295 | Kiểu liên kết mặc định, hạn liên kết "Anyone", quyền khách tự hết hạn | Có | `share.default_link_scope`, `share.anyone_link_max_days`, `guest.access_expire_days` | [SH] |
+| SP-296 | Thiết bị không được quản lý (chặn / web giới hạn) | Chưa | Sổ quản trị §4: phụ thuộc BlueID | [AC] |
+| SP-297 | Giới hạn theo vị trí mạng (IP) | Chưa | Sổ quản trị §6 | [NL] |
+| SP-298 | Hết phiên khi không hoạt động | Có | `session.idle_timeout_minutes` | [AC] |
+| SP-299 | Đăng ký hub (quản trị) | Có | S-701 | [H] |
+| SP-300 | Home site, site tin tức tổ chức, chủ đề tổ chức, thư viện tài sản tổ chức | Có | S-1004; `SiteAdminTests.Governance…` | L/sharepoint/organization-assets-library |
+| SP-301 | Site không chủ / không hoạt động (lifecycle) | Có | S-1003; `SiteAdminTests.Lifecycle…` | L/sharepoint/site-lifecycle-management |
+| SP-302 | Data access governance reports, site access review | Có | S-1006 | [DAG] |
+| SP-303 | Nhật ký kiểm toán thao tác site | Có | S-1007; `/admin/audit-logs?workspaceId=` | [AS] |
+| SP-304 | Báo cáo lượt dùng | Có | S-901 | [AS] |
+| SP-305 | App catalog / khối tuỳ chỉnh được phép | Có | S-1005, S-1101; `CustomWebPartsAdmin` | L/sharepoint/use-app-catalog |
+| SP-306 | API access (duyệt quyền API của ứng dụng) | Cố ý khác | Sổ quản trị §6: vai trò ứng dụng gán ở BlueID | [API] |
+| SP-307 | Migration Manager (file share, Google, Box, Dropbox, Microsoft 365) | Một phần | S-X07: chỉ nguồn Microsoft 365 (`M365MigrationTab`) | [MM] |
+| SP-308 | Microsoft 365 Archive (lưu trữ site lạnh) | Cố ý khác | S-1003: dùng chỉ đọc thay lưu trữ | L/sharepoint/site-lifecycle-management |
+| SP-309 | Custom script trên site | Cố ý khác | Không cho chạy script; Embed iframe sandbox (S-311), khối tuỳ chỉnh cách ly (S-1101) | [S] |
+| SP-310 | Restricted access control / Restricted content discovery (SharePoint Advanced Management) | Chưa | Chưa có giới hạn truy cập site theo nhóm hoặc ẩn site khỏi tìm kiếm toàn tổ chức | L/sharepoint/restricted-access-control † |
+| SP-311 | Multi-geo | Ngoài phạm vi | S-X06 | — |
+
+## 13. Quy trình duyệt và tự động hoá
+
+| # | Chức năng SharePoint | BlueSite | Bằng chứng / còn thiếu | Nguồn |
+|---|---|---|---|---|
+| SP-312 | Phê duyệt nội dung (thư viện, danh sách) | Có | `ContentApproval`; `ListTests.Content_approval…` | [LA] |
+| SP-313 | Luồng duyệt trang (page approval flow, nhiều bước) | Có | S-205; `ApprovalFlowEditor` | [P] |
+| SP-314 | Approvals app (trung tâm việc duyệt) | Cố ý khác | Trang `/approvals` của BlueDrive gom việc duyệt (quyền `doc.approve`), không qua Power Automate | S: "Request sign-off" † |
+| SP-315 | Request sign-off trên mục/tệp (luồng Power Automate) | Ngoài phạm vi | S-X01 | S: "Request sign-off" † |
+| SP-316 | Quy tắc không cần mã (list rules) | Có | S-407 | [LR] |
+| SP-317 | Power Automate / Power Apps | Ngoài phạm vi | S-X01 | — |
+| SP-318 | Workflow SharePoint 2010/2013 | Ngoài phạm vi | S-X03 | — |
+
+## 14. Di động và trợ năng
+
+| # | Chức năng SharePoint | BlueSite | Bằng chứng / còn thiếu | Nguồn |
+|---|---|---|---|---|
+| SP-319 | Site và trang hiển thị tốt trên điện thoại (web đáp ứng) | Có | Commit 15d06de "responsive layout check on every screen"; `web/e2e/layout/`, `mobile.spec.ts` | S: "Make your SharePoint site accessible" † |
+| SP-320 | Ứng dụng SharePoint di động gốc | Ngoài phạm vi | S-X08 (ứng dụng Expo `mobile/` chỉ phục vụ Drive) | — |
+| SP-321 | Thao tác bàn phím trong trình soạn (di chuyển khối, bộ chọn khối) | Có | S-204; `docs/00` §22 (Phase 12) | S: "Make your SharePoint site accessible" † |
+| SP-322 | Trình đọc màn hình (tên điều khiển, focus, landmark) | Có | `docs/00` §22; `a11y/iconNames.ts`; E2E `screenReaderTree` | S: "Make your SharePoint site accessible" † |
+| SP-323 | Chủ đề đạt tương phản WCAG AA | Có | `SiteRulesTests.Every_built_in_theme_reaches_WCAG_AA_contrast` | [T] |
+| SP-324 | Cảnh báo thiếu văn bản thay thế ảnh | Có | `accessibility.ts` (`imageAlt`, `galleryAlt`) | S: "Make your SharePoint site accessible" † |
+| SP-325 | Immersive Reader cho trang/tin | Chưa | Không có | S: "Use Immersive Reader in SharePoint" † |
+| SP-326 | Ngôn ngữ giao diện (~50 ngôn ngữ) | Một phần | Giao diện en + vi; nội dung trang/điều hướng dịch được mọi ngôn ngữ (S-208) | [P] |
+| SP-327 | Chế độ tương phản cao của Windows | Một phần | Chưa xác nhận bằng phép thử | S: "Make your SharePoint site accessible" † |
+
+## Ưu tiên làm tiếp
+
+Các dòng `Chưa` / `Một phần` mà người dùng hằng ngày gặp, xếp theo tần suất chạm × công sức (cao trước). Mỗi dòng một phác thảo cách làm.
+
+| Hạng | # | Việc | Phác thảo |
+|---|---|---|---|
+| 1 | SP-183 | File request (thu tệp, chỉ tải lên) | Kiểu liên kết chia sẻ mới `upload_only` trên thư mục: trang tải lên ẩn danh/BlueID không liệt kê nội dung, tên người gửi ghép vào tên tệp, báo chủ thư mục; tôn trọng `share.external` và hạn liên kết |
+| 2 | SP-182 | "Notify me" cho thư viện | Dùng lại quy tắc cá nhân của danh sách (S-407) cho sự kiện tệp thêm/sửa/xoá trong thư viện; gửi thông báo trong ứng dụng + email, cắt quyền như danh sách |
+| 3 | SP-181 | Quy tắc thư viện | Đưa bộ máy `rules` của danh sách sang thư viện (điều kiện trên cột tệp, hành động báo/đặt giá trị cột), chạy ở Worker khi `files` đổi |
+| 4 | SP-177 | Pin to top (thư viện) | Cột `pinned_order` trên thư mục/thư viện (tối đa 3 như SharePoint), dải thẻ ở đầu `LibraryViewTab`, quyền sửa thư viện mới ghim |
+| 5 | SP-078 | Promote › Add page to navigation | Nút trên thanh trang gọi `PUT sites/{id}/navigation` thêm nút đích trang theo id (đã hỗ trợ) |
+| 6 | SP-084 | Bật/tắt bình luận theo trang | Cờ `comments_enabled` trong chi tiết trang + cài đặt site mặc định; API bình luận trả 403 khi tắt |
+| 7 | SP-081 | QR code của trang | Dùng lại thành phần `qr` của tệp BlueDrive trong hộp "Chia sẻ" của trang |
+| 8 | SP-149 | Automatic news digest | Việc Hangfire định kỳ theo site/hub dùng lại `news-digests` (đã cắt quyền theo người nhận), người nhận đăng ký/huỷ |
+| 9 | SP-008 / SP-006 | Start page: Saved for later + site gợi ý | Thêm cột "Đã lưu" từ `pages/saved-for-later`; gợi ý site từ lượt xem của người cùng nhóm/đơn vị (bảng phân tích S-901), cắt quyền |
+| 10 | SP-325 | Immersive Reader | Chế độ đọc: tách văn bản trang/tin, cỡ chữ, giãn dòng, đọc to bằng Web Speech API của trình duyệt (không dịch vụ ngoài) |
+| 11 | SP-130 | Quick chart: số liệu nhập tay, biểu đồ đường/cột ngang | Thêm nguồn `manual` (bảng nhãn–giá trị trong thuộc tính khối) và kiểu `line`/`barH` cho `StatsChart` |
+| 12 | SP-202 | Cột vị trí | Kiểu cột `Location` (địa chỉ + toạ độ), bản đồ qua OpenStreetMap đã trong `embed_hosts`; lọc theo thành phố/quốc gia |
+| 13 | SP-110 | Khối List properties | Khối mới nhận sự kiện "chọn mục" từ khối `list` cùng trang (kênh trong `webparts/context.ts`), hiện các cột đã chọn |
+| 14 | SP-230 | Trang "Danh sách của tôi" | Route `/lists` gom danh sách gần đây/yêu thích giữa các site (bảng `recent_items` có sẵn), cắt quyền |
+| 15 | SP-184 | Files that need attention | Truy vấn tệp thiếu cột bắt buộc của kiểu nội dung, đếm ở đầu thư viện, lọc nhanh để điền |
+| 16 | SP-172 | Document sets | Thư mục có kiểu nội dung "bộ tài liệu": cột chung đẩy xuống tệp, trang chào, phiên bản cả bộ — công sức lớn, làm khi có khách cần |
+| 17 | SP-065 | Flexible section | Kiểu phần `flex` lưới 12 cột × hàng, khối có toạ độ (x, y, w, h), kiểm chồng lấn ở `PageContent`, Yjs giữ toạ độ như thuộc tính khối |
+| 18 | SP-026 | App bar | Thanh trái của BlueDrive thêm ngăn "Site của tôi / Tin của tôi / Tệp" dùng API sẵn có |
+| 19 | SP-280 | Sửa điều hướng tại chỗ | Nút "Sửa" trên `SiteNavMenu` mở `NavigationEditor` dạng ngăn kéo ngay trên site |
+| 20 | SP-040 / SP-038 | Cài đặt chia sẻ site, Check Permissions cho chủ site | Tab Quyền của site: "chỉ chủ site được chia sẻ" (thu hẹp `SharingPolicy`) và ô "kiểm quyền của một người" gọi bộ máy quyền hiện có |
+| 21 | SP-271 | Khôi phục thư viện về thời điểm trước | Dùng nhật ký kiểm toán + phiên bản: liệt kê thay đổi sau mốc, khôi phục hàng loạt (xoá → khôi phục thùng rác, sửa → khôi phục phiên bản) |
+| 22 | SP-262 / SP-263 | Tìm trong nội dung tệp; báo cáo tìm kiếm | Xác nhận trích chữ PDF/Office vào `search_vector` (bổ sung bộ trích nếu thiếu); ghi truy vấn ẩn danh và báo cáo "phổ biến / không kết quả" |
