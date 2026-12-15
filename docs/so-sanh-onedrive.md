@@ -22,18 +22,18 @@ Chỉ ghi `Có` khi thấy bằng chứng trong mã; chỗ chưa xác nhận ghi
 |---|---|---|---|---|---|---|
 | 1. Shell / điều hướng | 13 | 6 | 5 | 0 | 3 | 27 |
 | 2. Thao tác tệp | 20 | 2 | 2 | 1 | 2 | 27 |
-| 3. Chia sẻ | 23 | 3 | 0 | 1 | 0 | 27 |
+| 3. Chia sẻ | 24 | 2 | 0 | 1 | 0 | 27 |
 | 4. Quyền và truy cập | 8 | 1 | 0 | 0 | 0 | 9 |
 | 5. Phiên bản và khôi phục | 6 | 1 | 1 | 0 | 0 | 8 |
 | 6. Đồng bộ (Desktop) | 16 | 2 | 1 | 0 | 0 | 19 |
 | 7. Xem và soạn thảo | 10 | 5 | 3 | 0 | 1 | 19 |
-| 8. Bảng chi tiết, hoạt động, thuộc tính, nhãn | 7 | 3 | 1 | 0 | 0 | 11 |
+| 8. Bảng chi tiết, hoạt động, thuộc tính, nhãn | 8 | 2 | 1 | 0 | 0 | 11 |
 | 9. Tìm kiếm, sắp xếp, lọc, dạng xem | 10 | 2 | 2 | 0 | 0 | 14 |
 | 10. Yêu thích, lối tắt, thư viện dùng chung | 5 | 0 | 1 | 0 | 0 | 6 |
 | 11. Thông báo, email, hoạt động | 5 | 2 | 4 | 0 | 0 | 11 |
 | 12. Liên quan quản trị (người dùng thấy) | 7 | 2 | 1 | 0 | 2 | 12 |
 | 13. Di động và máy tính | 8 | 2 | 4 | 0 | 0 | 14 |
-| **Tổng** | **138** | **31** | **25** | **2** | **8** | **204** |
+| **Tổng** | **140** | **29** | **25** | **2** | **8** | **204** |
 
 ## 1. Shell / điều hướng
 
@@ -125,7 +125,7 @@ Chỉ ghi `Có` khi thấy bằng chứng trong mã; chỗ chưa xác nhận ghi
 | OD-074 | Mức chia sẻ ra ngoài theo tầng (tenant/site/thư mục) | Có | `SharingPolicy` tầng chặt nhất thắng; `GET /items/{id}/sharing-policy` | L/sharepoint/turn-external-sharing-on-or-off |
 | OD-075 | Request access | Có | `/request-access/:id` — `RequestAccessPage` | S: Request access to a file |
 | OD-076 | Duyệt yêu cầu truy cập | Có | `/access-requests` — `AccessRequestsPage` (Duyệt với cấp khác / Từ chối, hết hạn 30 ngày) | L/sharepoint/set-up-and-manage-access-requests |
-| OD-077 | Email thông báo khi được chia sẻ | Một phần | Người nội bộ nhận thông báo trong ứng dụng (realtime); chỉ khách nhận email (`GuestFeatures`) | S: Share OneDrive files and folders |
+| OD-077 | Email thông báo khi được chia sẻ | Có | Người trong tổ chức nhận email (tiếng Anh) qua hàng đợi Worker `IUserEmailQueue` khi bật *Thông báo* lúc chia sẻ, kèm lời nhắn và liên kết; khách nhận thư mời như trước; phép thử `ShareEmailTests` | S: Share OneDrive files and folders |
 | OD-078 | Hạn truy cập của khách | Có | `guest.access_expire_days`, nhắc trước 3 ngày, trang `/renew/:kind/:id` | L/sharepoint/turn-external-sharing-on-or-off |
 | OD-079 | Liên kết Anyone cho phép sửa | Có | Cấp *Chỉnh sửa* trên liên kết ẩn danh (`GET /office/public-config/{token}`) | S: Create a shareable link / Change sharing permissions |
 | OD-080 | Chia sẻ thư mục ẩn danh, duyệt được bên trong | Có | `GET /api/v1/public/s/{token}/items` | S: Create a shareable link / Change sharing permissions |
@@ -212,7 +212,7 @@ Chỉ ghi `Có` khi thấy bằng chứng trong mã; chỗ chưa xác nhận ghi
 |---|---|---|---|---|
 | OD-137 | Details pane | Có | Nút ⓘ (`drive.showInfo`), `InfoPanel`, `FileDetailsTabs` | S: See file details in OneDrive |
 | OD-138 | Thuộc tính tệp (kích thước, loại, ngày, vị trí, người tạo) | Có | `info.type/size/createdBy/updatedAt/location`, kích thước ảnh (`info.dimensions`) | S: See file details in OneDrive |
-| OD-139 | Hoạt động của tệp trong bảng chi tiết | Một phần | Có phiên bản, người xem, tab *Hoạt động* cấp Space (`GET /workspaces/{id}/activity`); thiếu dòng hoạt động riêng của một tệp (đổi tên, di chuyển, chia sẻ) | S: See file details in OneDrive |
+| OD-139 | Hoạt động của tệp trong bảng chi tiết | Có | Tab *Hoạt động* trong chi tiết tệp (`FileActivityPanel`, `GET /files/{id}/activity`): tạo, tải lên, sửa, đổi tên, di chuyển, chia sẻ, bình luận, duyệt, khôi phục — ai, khi nào; không lộ chi tiết nhật ký; phép thử `FileActivityTests` | S: See file details in OneDrive |
 | OD-140 | Ai đã xem tệp (Viewers) | Có | `FileViewersSection`; API `GET /files/{id}/viewers`; `FileViewersTests`, E2E `file-viewers.spec.ts` | S: See who has viewed your file |
 | OD-141 | Ai có quyền (trong bảng chi tiết) | Có | `info.whoHasAccess`, `AccessSummary` | S: Manage access in OneDrive |
 | OD-142 | Tags (OneDrive cá nhân: tự gắn thẻ ảnh) | Một phần | Thẻ do người dùng gõ (`drive.tags`, sửa hàng loạt); không tự gắn thẻ ảnh | S: Tag photos in OneDrive |
@@ -312,9 +312,9 @@ Các dòng `Chưa`/`Một phần` người dùng thường gặp hằng ngày, x
 |---|---|---|---|
 | 1 | OD-038 | Trùng tên khi tải lên (Replace / Keep both) — **xong 15/12** | Hộp thoại khi trùng tên: *Thay thế* (gọi tải lên phiên bản mới) / *Giữ cả hai* / *Bỏ qua*; web gửi `FailOnConflict=true` rồi hỏi khi nhận 409. |
 | 2 | OD-072 | Copy link (một bấm từ thanh công cụ) — **xong 15/12** | Lệnh *Sao chép liên kết* trên thanh công cụ/menu chuột phải: tạo liên kết theo `defaultLinkScope` (`POST /share-links`) và chép ngay, kèm toast "Cài đặt liên kết". |
-| 3 | OD-077 | Email thông báo khi được chia sẻ | Gửi email (SmtpEmailSender, hàng đợi Hangfire) cho người nội bộ khi `POST /shares` có tích "Thông báo qua email"; tôn trọng tuỳ chọn thông báo. |
+| 3 | OD-077 | Email thông báo khi được chia sẻ — **xong 15/12** | Gửi email (SmtpEmailSender, hàng đợi Hangfire) cho người nội bộ khi `POST /shares` có tích "Thông báo qua email"; tôn trọng tuỳ chọn thông báo. |
 | 4 | OD-171 | Cài đặt thông báo/email (bật/tắt từng loại, tóm tắt) | Trang `/settings/notifications` + bảng `notification_preferences`; API `GET/PUT /me/notification-preferences`, email tóm tắt hằng ngày ở Worker. |
-| 5 | OD-139 | Hoạt động của tệp trong bảng chi tiết | Tab *Hoạt động* trong `FileDetailsTabs`, API `GET /files/{id}/activity` lọc nhật ký audit theo tệp (đổi tên, di chuyển, chia sẻ, sửa). |
+| 5 | OD-139 | Hoạt động của tệp trong bảng chi tiết — **xong 15/12** | Tab *Hoạt động* trong `FileDetailsTabs`, API `GET /files/{id}/activity` lọc nhật ký audit theo tệp (đổi tên, di chuyển, chia sẻ, sửa). |
 | 6 | OD-198 | Tệp offline trên di động | Nút *Giữ offline* trong `file/[id].tsx`: lưu vào `FileSystem.documentDirectory`, đồng bộ lại theo `sync/changes`, màn *Offline*. |
 | 7 | OD-172 | Thông báo đẩy trên điện thoại | `expo-notifications` + bảng `push_tokens`, `POST /me/push-tokens`; `DbNotificationPublisher` gửi thêm qua Expo Push. |
 | 8 | OD-107 | Known Folder Move (sao lưu Desktop/Documents/Pictures) | Desktop: bước *Sao lưu thư mục máy tính* trong Cài đặt → chuyển thư mục đặc biệt (SHSetKnownFolderPath) vào `Tài liệu của tôi/Desktop…`. |

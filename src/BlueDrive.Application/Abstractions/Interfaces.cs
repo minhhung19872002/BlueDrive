@@ -306,6 +306,15 @@ public interface IUserNotifier
     Task BroadcastToGroupAsync(string group, string method, object payload, CancellationToken ct = default);
 }
 
+/// <summary>
+/// An email to a person of the tenant, sent by the Worker: the address is read (and decrypted) there, never stored in the job, and a slow
+/// mail server never holds up the request that caused it (a share with a whole group mails everyone in it).
+/// </summary>
+public interface IUserEmailQueue
+{
+    void Enqueue(Guid userId, string subject, string htmlBody);
+}
+
 public interface IEmailSender
 {
     Task SendAsync(string to, string subject, string htmlBody, CancellationToken ct = default);

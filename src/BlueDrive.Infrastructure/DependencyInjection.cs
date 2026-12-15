@@ -86,6 +86,8 @@ public static class DependencyInjection
         services.AddScoped<IFileContentService, Storage.FileContentService>();
         services.AddSingleton<IFileTypeInspector, Storage.FileTypeInspector>();
         services.AddScoped<IBackgroundJobs, Jobs.HangfireBackgroundJobs>();
+        services.AddScoped<IUserEmailQueue, Jobs.HangfireUserEmailQueue>();
+        services.AddScoped<Jobs.UserEmailJob>();
         services.AddScoped<Media.IFileProcessor, Media.FileProcessor>();
         services.AddScoped<Jobs.FileProcessingJob>();
         services.AddScoped<Jobs.FileDerivativesJob>();

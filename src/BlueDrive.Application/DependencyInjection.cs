@@ -32,6 +32,7 @@ public static class DependencyInjection
         services.AddScoped<Features.Access.SharingPolicy>();
         services.AddScoped<Features.Access.ExpiryReminders>();
         services.AddScoped<Features.Access.GuestService>();
+        services.AddScoped<Features.Access.ShareEmails>();
         services.AddScoped<Features.Storage.MoveItemsHandler>();
         services.AddScoped<Features.Libraries.Libraries>();
         services.AddScoped<Features.Access.Labels>();

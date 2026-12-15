@@ -215,7 +215,7 @@ internal static class GrantRules
 }
 
 public sealed class GrantItemPermissionHandler(IAppDbContext db, ICurrentUser me, IItemPermissionService engine, IPermissionService rbac, AclEditor editor,
-    IUserNotifier notify, IAuditLogger audit, SharingPolicy policy, GuestService guests) : IRequestHandler<GrantItemPermissionCommand, int>
+    IUserNotifier notify, IAuditLogger audit, SharingPolicy policy, GuestService guests, ShareEmails emails) : IRequestHandler<GrantItemPermissionCommand, int>
 {
     public async Task<int> Handle(GrantItemPermissionCommand cmd, CancellationToken ct)
     {
@@ -277,8 +277,12 @@ public sealed class GrantItemPermissionHandler(IAppDbContext db, ICurrentUser me
         if (cmd.Notify)
         {
             var recipients = (await RecipientsAsync(db, cmd.Targets, uid, ct)).Concat(byEmail.Select(x => x.Id)).Where(x => x != uid).Distinct();
-            foreach (var r in recipients)
+            var people = recipients.ToList();
+            var guestIds = (await db.Users.Where(u => people.Contains(u.Id) && u.IsGuest).Select(u => u.Id).ToListAsync(ct)).ToHashSet();
+            foreach (var r in people)
                 await notify.NotifyUserAsync(r, "share", $"{sharer} đã chia sẻ \"{node.Name}\" với bạn ({level.Name})", cmd.Message, link, ct);
+            // People of the organisation also get an email, like OneDrive (guests get their invitation below).
+            emails.Shared(people.Where(r => !guestIds.Contains(r)), sharer, node.Name, node.Kind == SecurableKind.Folder, level.Code, level.Name, link, cmd.Message);
         }
         // A guest always gets the email: it is how they find the item and sign in.
         foreach (var g in byEmail.Where(x => x.IsGuest && !cmd.SkipGuestInvitation)) await guests.SendInvitationAsync(g.Id, sharer, node.Name, link, cmd.Message, ct);
