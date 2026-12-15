@@ -957,6 +957,10 @@
     "gone": "Tư liệu không còn tồn tại"
   },
   "sharing": {
+    "copyLink": "Sao chép liên kết",
+    "linkCopiedTitle": "Đã sao chép liên kết",
+    "linkSettings": "Cài đặt liên kết",
+    "copyLinkFailed": "Không sao chép được liên kết.",
     "title": "Chia sẻ \"{{name}}\"",
     "tabInternal": "Người có quyền truy cập",
     "people": {

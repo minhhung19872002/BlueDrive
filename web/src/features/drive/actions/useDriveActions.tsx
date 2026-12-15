@@ -1,11 +1,12 @@
 import { ooOpenDocument } from '@/features/office/ooDesktop'
 import { useCallback, useState, type ReactNode } from 'react'
-import { App, Drawer, type MenuProps } from 'antd'
+import { App, Button, Drawer, type MenuProps } from 'antd'
 import {
   CommentOutlined,
   CopyOutlined,
   UserSwitchOutlined,
   KeyOutlined,
+  LinkOutlined,
   RollbackOutlined,
   DeleteOutlined,
   DownloadOutlined,
@@ -29,6 +30,7 @@ import { qk } from '@/api/queryKeys'
 import { editorUrl, isOfficeEditable, isOfficeFile, needsOfficeViewer } from '@/features/office/officeFiles'
 import AccessDialog, { type AccessTarget } from '@/features/sharing/AccessDialog'
 import ShareDialog, { type ShareTarget } from '@/features/sharing/ShareDialog'
+import { copyItemLink } from '@/features/sharing/copyItemLink'
 import { useApiMutation } from '@/hooks/useApiMutation'
 import { useCan } from '@/hooks/usePermissions'
 import { useAuthStore } from '@/stores/auth'
@@ -77,6 +79,7 @@ export type ItemAction =
   | 'openEditorView'
   | 'download'
   | 'share'
+  | 'copyLink'
   | 'rename'
   | 'copyTo'
   | 'moveTo'
@@ -109,7 +112,7 @@ interface DriveActionsOptions {
  */
 export function useDriveActions(options: DriveActionsOptions = {}) {
   const { t } = useTranslation()
-  const { modal } = App.useApp()
+  const { modal, notification } = App.useApp()
   const navigate = useNavigate()
   const queryClient = useQueryClient()
   const can = useCan()
@@ -235,6 +238,30 @@ export function useDriveActions(options: DriveActionsOptions = {}) {
   }, [])
   const info = useCallback((item: DriveItem) => (onShowInfo ? onShowInfo(item) : details(item, 'info')), [details, onShowInfo])
   const share = useCallback((item: DriveItem) => setShareTarget({ type: item.type, id: item.id, name: item.name, workspaceId: item.workspaceId }), [])
+  // OneDrive's "Copy link": the item's link straight to the clipboard; the message says who it reaches and opens its settings.
+  const copyLink = useCallback(
+    async (item: DriveItem) => {
+      const key = `copy-link-${item.id}`
+      try {
+        const copied = await copyItemLink(item.type, item.id)
+        if (!copied) return void notification.error({ key, title: t('sharing.copyLinkFailed') })
+        if (copied.created) void queryClient.invalidateQueries({ queryKey: qk.shareLinks(item.type, item.id) })
+        notification.success({
+          key,
+          title: t('sharing.linkCopiedTitle'),
+          description: t(`sharing.linkAudience.${copied.scope}`, { level: t(`settings.linkLevel.${copied.allowEdit ? 'edit' : 'view'}`) }),
+          actions: (
+            <Button size="small" onClick={() => { notification.destroy(key); share(item) }}>
+              {t('sharing.linkSettings')}
+            </Button>
+          ),
+        })
+      } catch {
+        notification.error({ key, title: t('sharing.copyLinkFailed') })
+      }
+    },
+    [notification, queryClient, share, t],
+  )
   // Files and folders: the one "Chia sẻ" dialog (people, general access, link).
   // Spaces / Drives (no link) keep the people-only dialog; files and folders open "Chia sẻ".
   const openAccess = (target: AccessTarget) =>
@@ -293,6 +320,7 @@ export function useDriveActions(options: DriveActionsOptions = {}) {
       // One "Chia sẻ" for files and folders: who has access, general access (incl. "Bất kỳ ai có liên kết") and the link, in one dialog.
       if (single && (canShare || canManage) && (shown('share') || shown('access')))
         list.push({ key: 'share', icon: <ShareAltOutlined />, label: t('actions.share') })
+      if (single && canShare && shown('copyLink')) list.push({ key: 'copyLink', icon: <LinkOutlined />, label: t('sharing.copyLink') })
       list.push({ type: 'divider' })
       if (single && canEdit && shown('rename')) list.push({ key: 'rename', icon: <EditOutlined />, label: t('actions.rename'), extra: 'F2' })
       if (canCopy && shown('copyTo')) list.push({ key: 'copyTo', icon: <CopyOutlined />, label: t('actions.copyTo') })
@@ -348,6 +376,8 @@ export function useDriveActions(options: DriveActionsOptions = {}) {
           return void download(items)
         case 'share':
           return share(single)
+        case 'copyLink':
+          return void copyLink(single)
         case 'rename':
           return setRenaming(single)
         case 'copyTo':
@@ -369,7 +399,7 @@ export function useDriveActions(options: DriveActionsOptions = {}) {
           return remove(items)
       }
     },
-    [addShortcut, copyTo, details, download, info, manageAccess, moveTo, navigate, open, remove, removeShortcuts, setStar, share],
+    [addShortcut, copyLink, copyTo, details, download, info, manageAccess, moveTo, navigate, open, remove, removeShortcuts, setStar, share],
   )
 
   const dialogs: ReactNode = (
@@ -403,6 +433,7 @@ export function useDriveActions(options: DriveActionsOptions = {}) {
     open,
     download,
     share,
+    copyLink,
     rename: setRenaming,
     copyTo,
     moveTo,

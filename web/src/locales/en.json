@@ -997,6 +997,10 @@
     "gone": "This item no longer exists"
   },
   "sharing": {
+    "copyLink": "Copy link",
+    "linkCopiedTitle": "Link copied",
+    "linkSettings": "Link settings",
+    "copyLinkFailed": "Couldn't copy the link.",
     "title": "Share \"{{name}}\"",
     "tabInternal": "People with access",
     "people": {

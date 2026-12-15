@@ -201,3 +201,21 @@ test('quản trị: đơn vị là của BlueID — chỉ xem, không thêm/sử
   await page.getByRole('tab', { name: /bảng/i }).click()
   await expect(page.getByRole('main').getByRole('button', { name: /^Thêm/ })).toHaveCount(0)
 })
+
+test('"Sao chép liên kết" trên menu chép đúng liên kết của tài liệu, không mở hộp thoại', async ({ page, context }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write'])
+  const { linkBox } = await openLinkTab(page)
+  const link = (await linkBox.inputValue()).trim()
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+
+  const row = page.getByRole('row', { name: new RegExp(`${docName}\\.docx`) })
+  await openContextMenu(page, row.getByText(`${docName}.docx`))
+  await page.getByRole('menuitem', { name: /Sao chép liên kết$/ }).click()
+  await expect(page.locator('.ant-notification').getByText('Đã sao chép liên kết')).toBeVisible()
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  expect(new URL((await page.evaluate(() => navigator.clipboard.readText())).trim()).pathname).toBe(new URL(link, 'http://x').pathname)
+  // "Cài đặt liên kết" on the message opens the share dialog on the same link.
+  await page.locator('.ant-notification').getByRole('button', { name: 'Cài đặt liên kết' }).click()
+  await expect(page.getByRole('dialog').getByRole('textbox', { name: 'Liên kết của tài liệu' })).toHaveValue(link)
+})
