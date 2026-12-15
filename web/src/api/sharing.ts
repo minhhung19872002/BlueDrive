@@ -57,9 +57,18 @@ export async function listSharers(): Promise<UserLookupDto[]> {
 }
 
 // ---------- Share links ----------
-export async function listShareLinks(resourceType: ResourceType, resourceId: string): Promise<ShareLink[]> {
+async function allLinks(resourceType: ResourceType, resourceId: string): Promise<ShareLink[]> {
   const { data } = await api.get<ShareLink[]>('/share-links', { params: { resourceType, resourceId } })
   return data
+}
+
+/** The item's sharing links (file requests are listed apart: they open nothing). */
+export async function listShareLinks(resourceType: ResourceType, resourceId: string): Promise<ShareLink[]> {
+  return (await allLinks(resourceType, resourceId)).filter((l) => !l.fileRequest)
+}
+
+export async function listFileRequests(folderId: string): Promise<ShareLink[]> {
+  return (await allLinks('folder', folderId)).filter((l) => l.fileRequest)
 }
 
 export async function createShareLink(body: SaveShareLinkRequest): Promise<ShareLink> {
@@ -69,6 +78,12 @@ export async function createShareLink(body: SaveShareLinkRequest): Promise<Share
 
 export async function updateShareLink(id: string, body: SaveShareLinkRequest): Promise<ShareLink> {
   const { data } = await api.put<ShareLink>(`/share-links/${id}`, body)
+  return data
+}
+
+/** A file request for a folder (OneDrive "Request files"): stopped like any link (revokeShareLink). */
+export async function createFileRequest(folderId: string, expiresAt?: string | null): Promise<ShareLink> {
+  const { data } = await api.post<ShareLink>('/share-links/file-requests', { folderId, expiresAt: expiresAt ?? null })
   return data
 }
 

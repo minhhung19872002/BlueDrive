@@ -871,6 +871,30 @@ body {
   padding: 24px;
 }
 
+.bd-file-request {
+  width: 100%;
+  max-width: 560px;
+}
+
+.bd-file-request-list {
+  list-style: none;
+  margin: 0 0 16px;
+  padding: 0;
+}
+
+.bd-file-request-list > li {
+  padding: 6px 0;
+  border-bottom: 1px solid var(--ant-color-border-secondary);
+  min-width: 0;
+}
+
+.bd-file-request-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
 .bd-public-stage {
   display: flex;
   align-items: center;

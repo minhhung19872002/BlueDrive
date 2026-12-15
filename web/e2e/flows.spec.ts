@@ -92,6 +92,37 @@ test.describe.serial('Tư liệu cá nhân', () => {
     await expect(page.getByText(fileName)).toBeVisible()
   })
 
+  test('yêu cầu tệp: người không đăng nhập gửi tệp vào thư mục mà không thấy thư mục (OD-051)', async ({ page, browser }) => {
+    await openMyDrive(page)
+    await filterMyDrive(page, folder)
+    await openContextMenu(page, page.getByRole('row', { name: new RegExp(folder) }).getByText(folder))
+    await page.getByRole('menuitem', { name: 'Yêu cầu tệp' }).click()
+    const dialog = page.getByRole('dialog').filter({ hasText: 'Yêu cầu tệp' })
+    await dialog.getByRole('button', { name: 'Tạo liên kết' }).click()
+    const url = await dialog.getByRole('textbox', { name: 'Liên kết yêu cầu tệp' }).inputValue()
+    expect(new URL(url).pathname).toMatch(/^\/r\//)
+
+    // A visitor with no session: their name and a file, nothing of the folder.
+    const visitor = await browser.newContext({ locale: 'vi-VN' })
+    const v = await visitor.newPage()
+    await v.addInitScript(() => localStorage.setItem('bd.language', 'vi'))
+    await v.goto(new URL(url).pathname)
+    await expect(v.getByRole('heading', { name: `Tải tệp lên "${folder}"` })).toBeVisible()
+    await expect(v.getByText(fileName)).toHaveCount(0)
+    await v.getByLabel('Tên của bạn').fill('Khách E2E')
+    await v.locator('input[type=file]').setInputFiles({ name: `nop-${stamp}.txt`, mimeType: 'text/plain', buffer: Buffer.from('bài nộp') })
+    await v.getByRole('button', { name: 'Tải lên' }).click()
+    await expect(v.getByText(/Đã tải lên 1 tệp/)).toBeVisible({ timeout: 30_000 })
+    await visitor.close()
+
+    // In the folder it carries the sender's name; stopping the request closes the link.
+    await dialog.getByRole('button', { name: 'Dừng yêu cầu' }).click()
+    await expect(dialog.getByRole('button', { name: 'Tạo liên kết' })).toBeVisible()
+    await page.keyboard.press('Escape')
+    await page.getByRole('row', { name: new RegExp(folder) }).getByText(folder).click()
+    await expect(page.getByRole('row', { name: new RegExp(`Khách E2E - nop-${stamp}`) })).toBeVisible({ timeout: 15_000 })
+  })
+
   test('tìm kiếm không dấu ra tài liệu có dấu', async ({ page }) => {
     await page.goto(`/search?q=${encodeURIComponent(`dan so ${stamp}`)}`)
     await expect(page.getByText(folder).or(page.getByText(fileName)).first()).toBeVisible({ timeout: 15_000 })

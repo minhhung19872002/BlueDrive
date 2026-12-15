@@ -35,6 +35,7 @@ function screens(): string[] {
       .replace('files/:id', `files/${IDS.file}`)
       .replace('sites/:alias/*', `sites/${IDS.site}`)
       .replace('s/:token', 's/public-link-token')
+      .replace('r/:token', 'r/file-request-token')
     if (!filled.includes(':')) out.add(filled)
   }
   // A site's own screens (pages, contents, news, lists, settings…) are nested routes of SitePage.

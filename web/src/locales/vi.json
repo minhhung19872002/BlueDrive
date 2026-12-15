@@ -1326,6 +1326,37 @@
     "applyQuota": "Áp dụng",
     "personalSaved": "Đã cập nhật dung lượng cho {{count}} người dùng."
   },
+  "fileRequest": {
+    "menu": "Yêu cầu tệp",
+    "title": "Yêu cầu tệp: {{name}}",
+    "intro": "Tạo một liên kết để bất kỳ ai cũng có thể tải tệp lên \"{{name}}\".",
+    "privacy": "Người có liên kết chỉ tải lên được. Họ không thấy, không mở và không sửa được gì trong thư mục, và tệp họ gửi được lưu là của bạn.",
+    "create": "Tạo liên kết",
+    "ready": "Gửi liên kết này cho những người bạn cần nhận tệp. Tệp của họ vào \"{{name}}\".",
+    "linkLabel": "Liên kết yêu cầu tệp",
+    "received": "Đã nhận {{count}} tệp",
+    "stop": "Dừng yêu cầu",
+    "stopped": "Đã dừng yêu cầu. Liên kết không nhận tệp nữa.",
+    "public": {
+      "title": "Tải tệp lên \"{{folder}}\"",
+      "hint": "{{name}} đang cần nhận tệp. Hãy ghi tên để họ biết ai đã gửi.",
+      "until": "Bạn có thể tải lên đến {{date}}.",
+      "requestedBy": "Người yêu cầu: {{name}}",
+      "yourName": "Tên của bạn",
+      "nameRequired": "Vui lòng nhập tên của bạn.",
+      "files": "Tệp",
+      "drop": "Bấm hoặc kéo tệp vào đây",
+      "upload": "Tải lên",
+      "remove": "Bỏ",
+      "sent": "Đã tải lên",
+      "failed": "Chưa tải lên được",
+      "sentTitle": "Đã tải lên {{count}} tệp",
+      "sentHint": "{{name}} đã thấy các tệp này. Bạn không xem hay sửa được tệp sau khi đã gửi.",
+      "sendMore": "Tải thêm tệp",
+      "goneTitle": "Yêu cầu này đã đóng",
+      "privacy": "Bạn không thấy thư mục hay tệp của người khác. Tệp được tải lên kèm tên của bạn."
+    }
+  },
   "publicShare": {
     "goneTitle": "Liên kết không còn hiệu lực",
     "notFoundTitle": "Liên kết không tồn tại",

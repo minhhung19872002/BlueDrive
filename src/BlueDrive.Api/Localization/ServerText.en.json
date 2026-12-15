@@ -1010,5 +1010,9 @@
  "Ứng dụng không có quyền đọc OneDrive (Files.Read.All).": "The app doesn't have permission to read OneDrive (Files.Read.All).",
  "Ứng dụng không thuộc tổ chức nào.": "The app doesn't belong to any organisation.",
  "Mỗi lần kiểm tối đa 1000 tên tệp.": "Up to 1000 file names can be checked at a time.",
- "Bạn không có quyền tải lên thư mục này.": "You don't have permission to upload to this folder."
+ "Bạn không có quyền tải lên thư mục này.": "You don't have permission to upload to this folder.",
+ "Yêu cầu tệp không sửa được như liên kết chia sẻ; hãy dừng yêu cầu và tạo yêu cầu mới.": "A file request can't be edited like a sharing link; stop it and create a new request.",
+ "Yêu cầu tệp này không còn nhận tệp.": "This file request no longer accepts files.",
+ "Vui lòng nhập tên của bạn.": "Please enter your name.",
+ "Tên tối đa 100 ký tự.": "The name can be at most 100 characters."
 }

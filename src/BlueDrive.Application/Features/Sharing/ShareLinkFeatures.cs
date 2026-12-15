@@ -23,7 +23,7 @@ public sealed record LinkPersonDto(Guid Id, string Name);
 /// <param name="Url">Empty for a link made before tokens were stored only as hashes (it still works, its address cannot be shown again).</param>
 public sealed record ShareLinkDto(Guid Id, string Token, string Url, ResourceType ResourceType, Guid ResourceId, bool AllowDownload, bool AllowView,
     DateTime? ExpiresAt, int? MaxAccessCount, int AccessCount, bool IsRevoked, bool RequireLogin, DateTime CreatedAt, string Status, bool AllowEdit,
-    ShareLinkScope Scope, Guid? LevelId, string? LevelName, IReadOnlyList<LinkPersonDto> People, string? CreatedByName);
+    ShareLinkScope Scope, Guid? LevelId, string? LevelName, IReadOnlyList<LinkPersonDto> People, string? CreatedByName, bool FileRequest = false);
 
 public static class ShareLinkMapping
 {
@@ -52,11 +52,11 @@ public static class ShareLinkMapping
         return links.Select(l =>
         {
             var token = TokenOf(l, tokens);
-            return new ShareLinkDto(l.Id, token, token == "" ? "" : $"{baseUrl.TrimEnd('/')}/s/{token}", l.ResourceType, l.ResourceId,
+            return new ShareLinkDto(l.Id, token, token == "" ? "" : $"{baseUrl.TrimEnd('/')}/{(l.FileRequest ? "r" : "s")}/{token}", l.ResourceType, l.ResourceId,
                 l.AllowDownload, l.AllowView, l.ExpiresAt, l.MaxAccessCount, l.AccessCount, l.IsRevoked, l.RequireLogin, l.CreatedAt, StatusOf(l, now), l.AllowEdit,
                 l.Scope, l.LevelId, l.LevelId is { } lv ? levels.GetValueOrDefault(lv) : null,
                 listed.Contains(l.Id) ? people.Where(p => p.LinkId == l.Id).Select(p => new LinkPersonDto(p.Id, p.FullName)).ToList() : [],
-                l.CreatedBy is { } c ? names.GetValueOrDefault(c) : null);
+                l.CreatedBy is { } c ? names.GetValueOrDefault(c) : null, l.FileRequest);
         }).ToList();
     }
 
@@ -105,6 +105,7 @@ public sealed class SaveShareLinkHandler(IAppDbContext db, ICurrentUser me, IRes
         if (cmd.Id is { } id)
         {
             link = await db.ShareLinks.FirstOrDefaultAsync(l => l.Id == id, ct) ?? throw new NotFoundException("Không tìm thấy liên kết chia sẻ.");
+            if (link.FileRequest) throw new AppException("Yêu cầu tệp không sửa được như liên kết chia sẻ; hãy dừng yêu cầu và tạo yêu cầu mới.");
             if (link.CreatedBy != uid) await auth.EnsureAsync(uid, link.ResourceType, link.ResourceId, AccessLevel.Manage, ct);
         }
         else
@@ -331,10 +332,11 @@ public static class PublicLinks
     /// <summary>SHA-256 (lower-case hex) of a link token: what the database keeps.</summary>
     public static string Hash(string token) => Convert.ToHexStringLower(SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(token)));
 
-    public static async Task<ShareLink> LoadActiveAsync(IAppDbContext db, string token, DateTime now, CancellationToken ct)
+    /// <param name="fileRequest">A file request is only ever loaded as one: it shows nothing through the share link endpoints.</param>
+    public static async Task<ShareLink> LoadActiveAsync(IAppDbContext db, string token, DateTime now, CancellationToken ct, bool fileRequest = false)
     {
         var hash = Hash(token);
-        var link = await db.ShareLinks.FirstOrDefaultAsync(l => l.TokenHash == hash, ct) ?? throw new NotFoundException("Liên kết chia sẻ không tồn tại.");
+        var link = await db.ShareLinks.FirstOrDefaultAsync(l => l.TokenHash == hash && l.FileRequest == fileRequest, ct) ?? throw new NotFoundException("Liên kết chia sẻ không tồn tại.");
         switch (ShareLinkMapping.StatusOf(link, now))
         {
             case "revoked": throw new AppException("Liên kết chia sẻ đã bị thu hồi.", 410);

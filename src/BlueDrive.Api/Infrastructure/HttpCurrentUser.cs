@@ -4,17 +4,20 @@ using BlueDrive.Application.Common;
 
 namespace BlueDrive.Api.Infrastructure;
 
-public sealed class HttpCurrentUser(IHttpContextAccessor accessor) : ICurrentUser
+public sealed class HttpCurrentUser(IHttpContextAccessor accessor) : ICurrentUser, IActingUser
 {
     private ClaimsPrincipal? Principal => accessor.HttpContext?.User;
+    private Guid? _actingFor;
 
-    public Guid? UserId => Guid.TryParse(Principal?.FindFirstValue("sub") ?? Principal?.FindFirstValue(ClaimTypes.NameIdentifier), out var id) ? id : null;
+    public void ActAs(Guid userId) => _actingFor = userId;
+
+    public Guid? UserId => _actingFor ?? (Guid.TryParse(Principal?.FindFirstValue("sub") ?? Principal?.FindFirstValue(ClaimTypes.NameIdentifier), out var id) ? id : null);
     public string? Username => Principal?.FindFirstValue("preferred_username") ?? Principal?.Identity?.Name;
     public Guid? DeviceId => Guid.TryParse(Principal?.FindFirstValue("did"), out var id) ? id : null;
     public string? ActingClient => BlueIdSetup.ActingClient(Principal);
     public string? Ip => accessor.HttpContext?.Connection.RemoteIpAddress?.ToString();
     public string? UserAgent => accessor.HttpContext?.Request.Headers.UserAgent.ToString();
-    public bool IsAuthenticated => Principal?.Identity?.IsAuthenticated == true && UserId.HasValue;
+    public bool IsAuthenticated => _actingFor.HasValue || (Principal?.Identity?.IsAuthenticated == true && UserId.HasValue);
     public Guid RequireUserId() => UserId ?? throw new UnauthorizedException();
 }
 

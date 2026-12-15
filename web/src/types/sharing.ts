@@ -139,6 +139,16 @@ export interface ShareLink {
   /** "Người cụ thể": the people listed. */
   people: { id: string; name: string }[]
   createdByName: string | null
+  /** A file request (OD-051): an anyone link to a folder that only takes uploads; its url is /r/{token}. */
+  fileRequest: boolean
+}
+
+/** What a file request's visitor sees: never the folder's contents. */
+export interface FileRequestInfo {
+  folderName: string
+  requestedByName: string
+  organizationName: string | null
+  expiresAt: string | null
 }
 
 /** existing: people who already have access; organization: anyone signed in; specific: listed people; anyone: no sign-in. */

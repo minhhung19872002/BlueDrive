@@ -23,6 +23,7 @@ try
 
     builder.Services.AddScoped<SystemCurrentUser>();
     builder.Services.AddScoped<ICurrentUser>(sp => sp.GetRequiredService<SystemCurrentUser>());
+    builder.Services.AddScoped<IActingUser>(sp => sp.GetRequiredService<SystemCurrentUser>());
     builder.Services.AddScoped<BlueDrive.Infrastructure.Security.SystemTenantContext>();
     builder.Services.AddScoped<ITenantContext>(sp => sp.GetRequiredService<BlueDrive.Infrastructure.Security.SystemTenantContext>());
     builder.Services.AddScoped<ITenantSwitch>(sp => sp.GetRequiredService<BlueDrive.Infrastructure.Security.SystemTenantContext>());

@@ -1512,3 +1512,11 @@ Mã ở `src/BlueDrive.Api/BlueAdmin/`, phép thử `BlueAdminContractTests`.
   `LAYOUT_AUDIT=1` ghi ảnh chụp + `layout-report/report.json` thay vì báo đỏ. Lỗi đã sửa: thanh đầu (tên ứng dụng không cắt, nút người
   dùng quá rộng — điện thoại dùng nút tìm kiếm thay ô tìm), thẻ site trùng tên lớp CSS với thẻ của phần web "Sites", bảng quản trị tìm
   kiếm thiếu cuộn ngang, nút bộ thuật ngữ tên dài, nhãn đếm của ma trận quyền, dòng phiên bản của nhật ký thay đổi.
+- **Yêu cầu tệp (OD-051 / SP-183, 15/12/2026).** Là một `share_links` có cờ `file_request` (liên kết *Bất kỳ ai*, không cấp mức quyền,
+  `AllowView=false`), không phải bảng riêng: liệt kê, hết hạn, thu hồi, nhắc hết hạn, gỡ khi nghỉ việc đi chung đường với liên kết. Các
+  endpoint `/public/s/{token}` không bao giờ nạp liên kết loại này (`PublicLinks.LoadActiveAsync(fileRequest:)`), trang công khai là
+  `/r/{token}` → `GET/POST /public/s/{token}/request[/files]` (cùng tiền tố nên vẫn tự tìm tenant theo mã). Tệp lưu **dưới tên người
+  yêu cầu** qua `IActingUser.ActAs` rồi đi đủ đường tải lên thường (loại tệp, dung lượng, hạn mức, quét mã độc, phê duyệt), trong quyền
+  của người đó lúc tải — mất quyền tải lên/chia sẻ ở đó, bị khoá hay tổ chức tắt liên kết *Bất kỳ ai* là yêu cầu trả 410. Tên người gửi
+  ghép đầu tên tệp, trùng tên thì thêm "(1)" (người gửi không ghi đè được gì); người gửi chỉ nhận lại tên tệp đã lưu. Tối đa 512 MB/tệp
+  (multipart), giới hạn tốc độ như liên kết công khai.

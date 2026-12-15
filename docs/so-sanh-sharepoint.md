@@ -41,7 +41,7 @@ Sổ đối chiếu chưa thử trên SharePoint thật (Z6) — mọi so sánh 
 | 3. Trang (pages) | 35 | 2 | 1 | 0 | 2 | 40 |
 | 4. Khối nội dung (web parts) | 30 | 1 | 1 | 1 | 10 | 43 |
 | 5. Tin tức (news) | 11 | 1 | 0 | 0 | 2 | 14 |
-| 6. Thư viện tài liệu | 26 | 1 | 6 | 0 | 1 | 34 |
+| 6. Thư viện tài liệu | 27 | 1 | 5 | 0 | 1 | 34 |
 | 7. Danh sách (lists) | 40 | 1 | 3 | 2 | 2 | 48 |
 | 8. Siêu dữ liệu (term store, kiểu nội dung) | 7 | 5 | 0 | 0 | 1 | 13 |
 | 9. Tìm kiếm | 12 | 1 | 2 | 1 | 1 | 17 |
@@ -50,7 +50,7 @@ Sổ đối chiếu chưa thử trên SharePoint thật (Z6) — mọi so sánh 
 | 12. Quản trị site (phần người dùng chạm tới của SharePoint admin center) | 19 | 1 | 3 | 3 | 1 | 27 |
 | 13. Quy trình duyệt và tự động hoá | 3 | 0 | 0 | 1 | 3 | 7 |
 | 14. Di động và trợ năng | 5 | 2 | 1 | 0 | 1 | 9 |
-| **Tổng** | **243** | **27** | **19** | **10** | **28** | **327** |
+| **Tổng** | **244** | **27** | **18** | **10** | **28** | **327** |
 
 ## 1. Trang bắt đầu SharePoint (start page / home)
 
@@ -263,7 +263,7 @@ Sổ đối chiếu chưa thử trên SharePoint thật (Z6) — mọi so sánh 
 | SP-180 | Bình luận trên tệp | Có | `features/comments` | — |
 | SP-181 | Quy tắc thư viện (Rules: khi tệp đổi thì báo/đặt giá trị) | Chưa | Quy tắc chỉ có ở danh sách (S-407), thư viện không có | [LR] |
 | SP-182 | "Notify me" / thông báo khi tệp trong thư viện đổi | Chưa | "Báo cho tôi" là quy tắc cá nhân của danh sách (S-407); thư viện chưa có (Microsoft bỏ Alerts) | [LAl] |
-| SP-183 | File request (thu tệp từ người khác, chỉ tải lên) | Chưa | Không có liên kết "chỉ tải lên" | S: "Create a file request" † |
+| SP-183 | File request (thu tệp từ người khác, chỉ tải lên) | Có | Như OD-051: lệnh *Yêu cầu tệp* trên thư mục của thư viện, trang `/r/{token}` không lộ nội dung thư mục (`FileRequestTests`) | S: "Create a file request" † |
 | SP-184 | Files that need attention (thiếu cột bắt buộc) | Chưa | Không có | S: "What is a document library?" † |
 | SP-185 | Nhãn lưu giữ / nhãn phân loại trên tệp | Có | `/admin/retention`, `/admin/labels` | L/purview/retention † |
 | SP-186 | Autofill columns, xử lý tài liệu bằng AI (SharePoint Premium) | Ngoài phạm vi | S-X05 | L/microsoft-365/syntex † |
@@ -455,7 +455,7 @@ Các dòng `Chưa` / `Một phần` mà người dùng hằng ngày gặp, xếp
 
 | Hạng | # | Việc | Phác thảo |
 |---|---|---|---|
-| 1 | SP-183 | File request (thu tệp, chỉ tải lên) | Kiểu liên kết chia sẻ mới `upload_only` trên thư mục: trang tải lên ẩn danh/BlueID không liệt kê nội dung, tên người gửi ghép vào tên tệp, báo chủ thư mục; tôn trọng `share.external` và hạn liên kết |
+| 1 | SP-183 | File request (thu tệp, chỉ tải lên) — **xong 15/12** | Kiểu liên kết chia sẻ mới `upload_only` trên thư mục: trang tải lên ẩn danh/BlueID không liệt kê nội dung, tên người gửi ghép vào tên tệp, báo chủ thư mục; tôn trọng `share.external` và hạn liên kết |
 | 2 | SP-182 | "Notify me" cho thư viện | Dùng lại quy tắc cá nhân của danh sách (S-407) cho sự kiện tệp thêm/sửa/xoá trong thư viện; gửi thông báo trong ứng dụng + email, cắt quyền như danh sách |
 | 3 | SP-181 | Quy tắc thư viện | Đưa bộ máy `rules` của danh sách sang thư viện (điều kiện trên cột tệp, hành động báo/đặt giá trị cột), chạy ở Worker khi `files` đổi |
 | 4 | SP-177 | Pin to top (thư viện) | Cột `pinned_order` trên thư mục/thư viện (tối đa 3 như SharePoint), dải thẻ ở đầu `LibraryViewTab`, quyền sửa thư viện mới ghim |

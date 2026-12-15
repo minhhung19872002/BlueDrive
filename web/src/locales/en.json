@@ -1366,6 +1366,37 @@
     "applyQuota": "Apply",
     "personalSaved": "Storage updated for {{count}} users."
   },
+  "fileRequest": {
+    "menu": "Request files",
+    "title": "Request files: {{name}}",
+    "intro": "Get a link that anyone can use to upload files to \"{{name}}\".",
+    "privacy": "People with the link can only upload. They can't see, open or change anything in the folder, and what they send is saved as yours.",
+    "create": "Create link",
+    "ready": "Send this link to the people you want files from. Their files go to \"{{name}}\".",
+    "linkLabel": "File request link",
+    "received": "Files received: {{count}}",
+    "stop": "Stop requesting",
+    "stopped": "The request was stopped. The link no longer accepts files.",
+    "public": {
+      "title": "Upload files to \"{{folder}}\"",
+      "hint": "{{name}} is asking for files. Add your name so they know who sent them.",
+      "until": "You can upload until {{date}}.",
+      "requestedBy": "Requested by {{name}}",
+      "yourName": "Your name",
+      "nameRequired": "Please enter your name.",
+      "files": "Files",
+      "drop": "Click or drag files here",
+      "upload": "Upload",
+      "remove": "Remove",
+      "sent": "Uploaded",
+      "failed": "Not uploaded",
+      "sentTitle": "Upload complete ({{count}})",
+      "sentHint": "{{name}} can now see them. You can't see or change files after you upload them.",
+      "sendMore": "Upload more files",
+      "goneTitle": "This request is closed",
+      "privacy": "You can't see the folder or other people's files. Files are uploaded under your name."
+    }
+  },
   "publicShare": {
     "goneTitle": "This link is no longer valid",
     "notFoundTitle": "Link not found",

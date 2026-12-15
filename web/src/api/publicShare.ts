@@ -1,5 +1,5 @@
 import axios from 'axios'
-import type { PublicAccessGrant, PublicFolderListing, PublicShareInfo } from '@/types/sharing'
+import type { FileRequestInfo, PublicAccessGrant, PublicFolderListing, PublicShareInfo } from '@/types/sharing'
 import { API_BASE_URL } from './client'
 import { CSRF_HEADER } from './identity'
 
@@ -30,6 +30,22 @@ export async function listPublicItems(token: string, access: string, folderId?: 
   const params: Record<string, string> = { access }
   if (folderId) params.folderId = folderId
   const { data } = await publicApi.get<PublicFolderListing>(`${base(token)}/items`, { params })
+  return data
+}
+
+export async function getFileRequest(token: string): Promise<FileRequestInfo> {
+  const { data } = await publicApi.get<FileRequestInfo>(`${base(token)}/request`)
+  return data
+}
+
+/** Sends one file to a file request; the answer is only the name it was saved under. */
+export async function sendToFileRequest(token: string, file: File, senderName: string, onProgress?: (percent: number) => void): Promise<{ name: string }> {
+  const form = new FormData()
+  form.append('file', file, file.name)
+  form.append('senderName', senderName)
+  const { data } = await publicApi.post<{ name: string }>(`${base(token)}/request/files`, form, {
+    onUploadProgress: (e) => onProgress?.(e.total ? Math.round((e.loaded / e.total) * 100) : 0),
+  })
   return data
 }
 

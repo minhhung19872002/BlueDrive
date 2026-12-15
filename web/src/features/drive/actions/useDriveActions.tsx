@@ -6,6 +6,7 @@ import {
   CopyOutlined,
   UserSwitchOutlined,
   KeyOutlined,
+  InboxOutlined,
   LinkOutlined,
   RollbackOutlined,
   DeleteOutlined,
@@ -29,6 +30,7 @@ import { showApiError } from '@/api/errors'
 import { qk } from '@/api/queryKeys'
 import { editorUrl, isOfficeEditable, isOfficeFile, needsOfficeViewer } from '@/features/office/officeFiles'
 import AccessDialog, { type AccessTarget } from '@/features/sharing/AccessDialog'
+import FileRequestModal from '@/features/sharing/FileRequestModal'
 import ShareDialog, { type ShareTarget } from '@/features/sharing/ShareDialog'
 import { copyItemLink } from '@/features/sharing/copyItemLink'
 import { useApiMutation } from '@/hooks/useApiMutation'
@@ -80,6 +82,7 @@ export type ItemAction =
   | 'download'
   | 'share'
   | 'copyLink'
+  | 'requestFiles'
   | 'rename'
   | 'copyTo'
   | 'moveTo'
@@ -123,6 +126,7 @@ export function useDriveActions(options: DriveActionsOptions = {}) {
   const [transferring, setTransferring] = useState<DriveItem | null>(null)
   const [viewerId, setViewerId] = useState<string | null>(null)
   const [shareTarget, setShareTarget] = useState<ShareTarget | null>(null)
+  const [requesting, setRequesting] = useState<{ id: string; name: string } | null>(null)
   const [accessTarget, setAccessTarget] = useState<AccessTarget | null>(null)
   const [renaming, setRenaming] = useState<DriveItem | null>(null)
   const [copyMove, setCopyMove] = useState<CopyMoveRequest | null>(null)
@@ -321,6 +325,9 @@ export function useDriveActions(options: DriveActionsOptions = {}) {
       if (single && (canShare || canManage) && (shown('share') || shown('access')))
         list.push({ key: 'share', icon: <ShareAltOutlined />, label: t('actions.share') })
       if (single && canShare && shown('copyLink')) list.push({ key: 'copyLink', icon: <LinkOutlined />, label: t('sharing.copyLink') })
+      // OneDrive's "Request files": on a folder where the person may add files and share.
+      if (single?.type === 'folder' && canShare && canEdit && shown('requestFiles'))
+        list.push({ key: 'requestFiles', icon: <InboxOutlined />, label: t('fileRequest.menu') })
       list.push({ type: 'divider' })
       if (single && canEdit && shown('rename')) list.push({ key: 'rename', icon: <EditOutlined />, label: t('actions.rename'), extra: 'F2' })
       if (canCopy && shown('copyTo')) list.push({ key: 'copyTo', icon: <CopyOutlined />, label: t('actions.copyTo') })
@@ -378,6 +385,8 @@ export function useDriveActions(options: DriveActionsOptions = {}) {
           return share(single)
         case 'copyLink':
           return void copyLink(single)
+        case 'requestFiles':
+          return void setRequesting({ id: single.id, name: single.name })
         case 'rename':
           return setRenaming(single)
         case 'copyTo':
@@ -407,6 +416,7 @@ export function useDriveActions(options: DriveActionsOptions = {}) {
       {transferring && <TransferOwnershipModal item={transferring} onClose={() => setTransferring(null)} />}
       {viewerId && <FileViewerModal fileId={viewerId} siblings={siblingFileIds} onClose={() => setViewerId(null)} />}
       {shareTarget && <ShareDialog target={shareTarget} onClose={() => setShareTarget(null)} />}
+      {requesting && <FileRequestModal folder={requesting} onClose={() => setRequesting(null)} />}
       {accessTarget && <AccessDialog target={accessTarget} onClose={() => setAccessTarget(null)} />}
       {copyMove && <CopyMoveModal request={copyMove} onClose={() => setCopyMove(null)} />}
       {renaming && (

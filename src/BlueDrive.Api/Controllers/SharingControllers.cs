@@ -2,6 +2,7 @@
 using BlueDrive.Application.Abstractions;
 using BlueDrive.Application.Common;
 using BlueDrive.Application.Features.Sharing;
+using BlueDrive.Application.Features.Storage;
 using BlueDrive.Application.Features.Users;
 using BlueDrive.Application.Security;
 using BlueDrive.Domain.Enums;
@@ -76,6 +77,10 @@ public class ShareLinksController : ApiControllerBase
     [HttpPut("{id:guid}")]
     public Task<ShareLinkDto> Update(Guid id, SaveShareLinkCommand cmd) => Mediator.Send(cmd with { Id = id });
 
+    /// <summary>Yêu cầu tệp cho một thư mục: liên kết bất kỳ ai chỉ để tải tệp lên (dừng bằng thu hồi như mọi liên kết).</summary>
+    [HttpPost("file-requests")]
+    public Task<ShareLinkDto> CreateFileRequest(CreateFileRequestCommand cmd) => Mediator.Send(cmd);
+
     /// <summary>Thu hồi liên kết.</summary>
     [HttpDelete("{id:guid}")]
     public async Task<IActionResult> Revoke(Guid id) { await Mediator.Send(new RevokeShareLinkCommand(id)); return NoContent(); }
@@ -128,6 +133,29 @@ public class PublicShareController(IAppDbContext db, IPublicLinkTickets tickets,
         await ContentStreaming.WriteFileAsync(HttpContext, content, version, file.Name, file.MimeType, !download);
     }
 
+
+    /// <summary>Yêu cầu tệp (/r/{token}): tên thư mục và người yêu cầu — không lộ nội dung thư mục.</summary>
+    [HttpGet("request")]
+    public Task<FileRequestInfoDto> FileRequest(string token) => Mediator.Send(new GetFileRequestQuery(token));
+
+    /// <summary>Gửi một tệp vào yêu cầu tệp (tối đa 512 MB mỗi tệp); tệp được lưu dưới tên người yêu cầu.</summary>
+    [HttpPost("request/files"), RequestSizeLimit(512L * 1024 * 1024), RequestFormLimits(MultipartBodyLengthLimit = 512L * 1024 * 1024)]
+    public async Task<FileRequestUploadDto> UploadToRequest(string token, IFormFile file, [FromForm] string? senderName,
+        [FromServices] Microsoft.Extensions.Options.IOptions<BlueDrive.Infrastructure.Storage.StorageOptions> storage)
+    {
+        var sender = senderName ?? "";
+        var meta = await Mediator.Send(new BeginFileRequestUploadCommand(token, sender, file.FileName));
+        await Mediator.Send(new ValidateUploadCommand(meta, file.Length));
+        Directory.CreateDirectory(storage.Value.TempDirectory);
+        var tmp = Path.Combine(storage.Value.TempDirectory, "req-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            await using (var fs = System.IO.File.Create(tmp)) await file.CopyToAsync(fs, HttpContext.RequestAborted);
+            var result = await Mediator.Send(new CompleteUploadCommand(tmp, meta));
+            return await Mediator.Send(new FinishFileRequestUploadCommand(token, sender, result));
+        }
+        finally { if (System.IO.File.Exists(tmp)) System.IO.File.Delete(tmp); }
+    }
 }
 
 /// <summary>Phê duyệt tư liệu (vai trò Phê duyệt).</summary>

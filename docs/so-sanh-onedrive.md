@@ -21,7 +21,7 @@ Chỉ ghi `Có` khi thấy bằng chứng trong mã; chỗ chưa xác nhận ghi
 | Khu vực | Có | Một phần | Chưa | Cố ý khác | Ngoài phạm vi | Tổng |
 |---|---|---|---|---|---|---|
 | 1. Shell / điều hướng | 13 | 6 | 5 | 0 | 3 | 27 |
-| 2. Thao tác tệp | 20 | 2 | 2 | 1 | 2 | 27 |
+| 2. Thao tác tệp | 21 | 2 | 1 | 1 | 2 | 27 |
 | 3. Chia sẻ | 24 | 2 | 0 | 1 | 0 | 27 |
 | 4. Quyền và truy cập | 8 | 1 | 0 | 0 | 0 | 9 |
 | 5. Phiên bản và khôi phục | 6 | 1 | 1 | 0 | 0 | 8 |
@@ -33,7 +33,7 @@ Chỉ ghi `Có` khi thấy bằng chứng trong mã; chỗ chưa xác nhận ghi
 | 11. Thông báo, email, hoạt động | 5 | 3 | 3 | 0 | 0 | 11 |
 | 12. Liên quan quản trị (người dùng thấy) | 7 | 2 | 1 | 0 | 2 | 12 |
 | 13. Di động và máy tính | 8 | 2 | 4 | 0 | 0 | 14 |
-| **Tổng** | **140** | **30** | **24** | **2** | **8** | **204** |
+| **Tổng** | **141** | **30** | **23** | **2** | **8** | **204** |
 
 ## 1. Shell / điều hướng
 
@@ -94,7 +94,7 @@ Chỉ ghi `Có` khi thấy bằng chứng trong mã; chỗ chưa xác nhận ghi
 | OD-048 | Delete | Có | `POST /api/v1/items/delete`; phím Del | S: Delete files or folders in OneDrive |
 | OD-049 | Restore từ Recycle bin | Có | `POST /api/v1/trash/restore`, giữ quyền riêng của mục | S: Restore deleted files or folders in OneDrive |
 | OD-050 | Empty recycle bin / xoá vĩnh viễn | Có | `POST /trash/purge`, `POST /workspaces/{id}/trash/empty`; tầng 2 cho quản lý Space | S: Restore deleted files or folders in OneDrive |
-| OD-051 | File request (thu tệp từ người khác vào thư mục) | Chưa | Không có liên kết "chỉ tải lên"; liên kết *Bất kỳ ai* chỉ có Xem/Bình luận/Chỉnh sửa | S: Create a file request |
+| OD-051 | File request (thu tệp từ người khác vào thư mục) | Có | Lệnh *Yêu cầu tệp* trên thư mục (cần quyền tải lên + chia sẻ, chính sách cho liên kết *Bất kỳ ai*): liên kết `/r/{token}` chỉ để tải lên, người gửi nhập tên, tệp lưu là của người yêu cầu với tên người gửi ở đầu, người yêu cầu được báo; dừng = thu hồi liên kết; quyền người yêu cầu mất là yêu cầu đóng. Phép thử `FileRequestTests`, E2E `flows.spec.ts` | S: Create a file request |
 | OD-052 | Embed (mã nhúng tệp — OneDrive cá nhân) | Chưa | Không có mã nhúng cho tệp; BlueSite có web part *embed* trong trang | S: Embed files directly into your website or blog |
 | OD-053 | Quét mã độc khi tải lên | Có | `ScanStatus`, `info.scanPending/infected`; phép thử `ScanGateTests` | S: Virus detection in OneDrive |
 | OD-054 | File picker cho ứng dụng khác | Có | `/picker` — `PickerPage` (BlueMail), E2E `picker.spec.ts` | L/onedrive/developer/controls/file-pickers |
@@ -321,7 +321,7 @@ Các dòng `Chưa`/`Một phần` người dùng thường gặp hằng ngày, x
 | 9 | OD-196 | Camera upload tự động (sao lưu ảnh) | App: bật *Tải ảnh tự động* → `expo-media-library` + `expo-background-task`, tải tus vào thư mục `Pictures/Camera Roll` (`me/special-folders/camera-roll`). |
 | 10 | OD-133 | Chú thích / sửa PDF (annotate) | Mở PDF ở chế độ sửa của ONLYOFFICE (bỏ `pdf` khỏi `VIEW_ONLY`, ONLYOFFICE ≥8 có PDF editor) để đánh dấu, ký, điền biểu mẫu. |
 | 11 | OD-009 | Photos — dạng xem ảnh theo dòng thời gian | Trang `/photos`: API `GET /me/photos?cursor=` (ảnh/video mọi thư mục, theo ngày chụp/tải), lưới ảo `Listy` nhóm theo tháng. |
-| 12 | OD-051 | File request (thu tệp từ người khác vào thư mục) | Loại liên kết *Chỉ tải lên* trên thư mục (`POST /share-links` `kind=request`), trang ẩn danh `/r/:token` nhập tên + kéo thả, tệp vào thư mục, báo chủ. |
+| 12 | OD-051 | File request (thu tệp từ người khác vào thư mục) — **xong 15/12** | Loại liên kết *Chỉ tải lên* trên thư mục (`POST /share-links` `kind=request`), trang ẩn danh `/r/:token` nhập tên + kéo thả, tệp vào thư mục, báo chủ. |
 | 13 | OD-020 | Dark mode (web) | Công tắc giao diện ở menu tài khoản; `ConfigProvider` `theme.darkAlgorithm` + biến CSS, nhớ lựa chọn, theo hệ thống mặc định. |
 | 14 | OD-098 | Restore your OneDrive (về một thời điểm, 30 ngày) | Trang `/settings/restore`: biểu đồ thay đổi theo ngày từ audit, chọn thời điểm → lệnh nền khôi phục phiên bản/thùng rác/đổi tên của Drive của tôi. |
 | 15 | OD-130 | Open in desktop app | Nút *Mở trong ứng dụng* gọi `ms-word:ofe|u|<WOPI/WebDAV URL>` hoặc mở ONLYOFFICE Desktop/BlueDrive Desktop cho tệp đã đồng bộ. |

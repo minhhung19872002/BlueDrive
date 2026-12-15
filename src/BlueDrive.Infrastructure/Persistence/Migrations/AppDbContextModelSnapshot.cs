@@ -5150,6 +5150,10 @@ namespace BlueDrive.Infrastructure.Persistence.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("expires_at");
 
+                    b.Property<bool>("FileRequest")
+                        .HasColumnType("boolean")
+                        .HasColumnName("file_request");
+
                     b.Property<bool>("IsRevoked")
                         .HasColumnType("boolean")
                         .HasColumnName("is_revoked");

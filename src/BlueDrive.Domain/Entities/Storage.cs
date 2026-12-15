@@ -294,6 +294,11 @@ public class ShareLink : AuditableEntity
     public bool RequireLogin { get; set; }
     /// <summary>Anyone with the link may edit Office documents in the online editor (co-editing with signed-in users).</summary>
     public bool AllowEdit { get; set; }
+    /// <summary>
+    /// A file request (OneDrive "Request files"): an anyone link to a folder that only takes uploads — visitors see nothing of the folder, the
+    /// files are saved as the person who made the request (with the visitor's name in front), within that person's own right to upload there.
+    /// </summary>
+    public bool FileRequest { get; set; }
 }
 
 /// <summary>

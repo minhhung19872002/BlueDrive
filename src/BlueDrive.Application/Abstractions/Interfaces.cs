@@ -149,6 +149,15 @@ public interface ICurrentUser
 }
 
 /// <summary>
+/// Lets a request without a person act for one, for the rest of the request (a file request upload is saved as the person who asked for the
+/// files). Only for flows whose own checks decided that person's rights apply.
+/// </summary>
+public interface IActingUser
+{
+    void ActAs(Guid userId);
+}
+
+/// <summary>
 /// The tenant of the current request or job (docs/chuyen-sang-blueid.md 3.7, step B7). With BlueID it comes only from the <c>tid</c> of the
 /// token or BFF session — never from configuration or a request parameter; with the built-in sign-in there is one tenant,
 /// <see cref="Tenancy.DefaultTenantId"/>. A request without a tenant (anonymous) has none: asking for it throws, it never means "every tenant".

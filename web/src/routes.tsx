@@ -16,6 +16,7 @@ const PickerSession = lazy(() => import('@/pages/picker/PickerSession'))
 const SignedInPage = lazy(() => import('@/pages/auth/SignedInPage'))
 const BlueOfficePage = lazy(() => import('@/pages/drive/BlueOfficePage'))
 const PublicSharePage = lazy(() => import('@/pages/public/PublicSharePage'))
+const FileRequestPage = lazy(() => import('@/pages/public/FileRequestPage'))
 const OoDesktopEntryPage = lazy(() => import('@/pages/office/OoDesktopPages').then((m) => ({ default: m.OoDesktopEntryPage })))
 const OoDesktopLogoutPage = lazy(() => import('@/pages/office/OoDesktopPages').then((m) => ({ default: m.OoDesktopLogoutPage })))
 
@@ -116,6 +117,7 @@ export default function AppRoutes() {
         <Route path="/login" element={<Navigate to="/" replace />} />
         {/* Public share links: anonymous, outside the authenticated layout. */}
         <Route path="/s/:token" element={<PublicSharePage />} />
+        <Route path="/r/:token" element={<FileRequestPage />} />
         {/* ONLYOFFICE Desktop Editors provider: entry page (signed in), logout. */}
         <Route
           path="/oo-desktop"
