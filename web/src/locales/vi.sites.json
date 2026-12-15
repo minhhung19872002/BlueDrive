@@ -332,6 +332,23 @@
     }
   },
   "pages": {
+    "reader": {
+      "title": "Trình đọc chân thực",
+      "size": "Cỡ chữ",
+      "colours": "Màu trang",
+      "look": {
+        "light": "Sáng",
+        "sepia": "Nâu nhạt",
+        "dark": "Tối"
+      },
+      "spacing": "Giãn cách",
+      "normal": "Bình thường",
+      "wide": "Rộng",
+      "readAloud": "Đọc to",
+      "pause": "Tạm dừng",
+      "stop": "Dừng",
+      "empty": "Trang này không có chữ để đọc."
+    },
     "home": "Trang chủ",
     "news": "Tin",
     "notFound": "Không tìm thấy trang",

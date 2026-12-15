@@ -279,8 +279,13 @@ export async function createSite(body: CreateSiteRequest): Promise<CreateSiteRes
   return data
 }
 
-export async function getSiteByAlias(alias: string): Promise<{ site?: Site | null; redirectTo?: string | null }> {
-  const { data } = await api.get(`/sites/by-alias/${encodeURIComponent(alias)}`)
+export interface SiteLookup {
+  site?: Site | null
+  redirectTo?: string | null
+}
+
+export async function getSiteByAlias(alias: string): Promise<SiteLookup> {
+  const { data } = await api.get<SiteLookup>(`/sites/by-alias/${encodeURIComponent(alias)}`)
   return data
 }
 

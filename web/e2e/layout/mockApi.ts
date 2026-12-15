@@ -77,8 +77,11 @@ const FIXED: [RegExp, unknown][] = [
 
 const samples = buildSamples()
 /** One active announcement is enough to measure its banner; six would push every screen below the fold of the screenshots. */
-const banner = samples.find((s) => s.pattern.test('/api/v1/announcements/active'))?.body as unknown[] | undefined
+const banner = samples.find((s) => s.method === 'GET' && s.pattern.test('/api/v1/announcements/active'))?.body as unknown[] | undefined
 if (banner) FIXED.push([/^\/api\/v1\/announcements\/active$/, banner.slice(0, 1)])
+// A site looked up by its address: the site itself, never an earlier address (a sample redirect would leave every site screen empty).
+const lookup = samples.find((s) => s.method === 'GET' && s.pattern.test(`/api/v1/sites/by-alias/${IDS.site}`))?.body as { site?: unknown } | undefined
+if (lookup?.site) FIXED.push([/^\/api\/v1\/sites\/by-alias\/[^/]+$/, { site: lookup.site, redirectTo: null }])
 
 /** Paths the screens asked for that no `api.get<T>` in the sources names (worth a look when a screen looks empty). */
 export const unknownPaths = new Set<string>()
@@ -87,10 +90,15 @@ export async function mockApi(page: Page) {
   await page.route(/\/(api\/v1|hubs|signin-oidc|bff)\b/, async (route: Route) => {
     const url = new URL(route.request().url())
     if (!url.pathname.startsWith('/api/v1')) return route.fulfill({ status: 204 })
-    if (route.request().method() !== 'GET') return route.fulfill({ status: 200, json: {} })
+    const method = route.request().method()
+    if (method === 'POST') {
+      const query = samples.find((s) => s.method === 'POST' && s.pattern.test(url.pathname))
+      return route.fulfill({ status: 200, json: query?.body ?? {} })
+    }
+    if (method !== 'GET') return route.fulfill({ status: 200, json: {} })
     const fixed = FIXED.find(([p]) => p.test(url.pathname))
     if (fixed) return route.fulfill({ status: 200, json: fixed[1] })
-    const known = samples.find((s) => s.pattern.test(url.pathname))
+    const known = samples.find((s) => s.method === 'GET' && s.pattern.test(url.pathname))
     if (!known) unknownPaths.add(url.pathname)
     return route.fulfill({ status: 200, json: known?.body ?? {} })
   })

@@ -1,5 +1,10 @@
 # Strings of BlueSite pages (Phase 2) — (English, Vietnamese). Used by sites-locales.py.
 PAGES = {
+  "reader": {"title": ("Immersive Reader", "Trình đọc chân thực"), "size": ("Text size", "Cỡ chữ"), "colours": ("Page colours", "Màu trang"),
+             "look": {"light": ("Light", "Sáng"), "sepia": ("Sepia", "Nâu nhạt"), "dark": ("Dark", "Tối")},
+             "spacing": ("Spacing", "Giãn cách"), "normal": ("Normal", "Bình thường"), "wide": ("Wide", "Rộng"),
+             "readAloud": ("Read aloud", "Đọc to"), "pause": ("Pause", "Tạm dừng"), "stop": ("Stop", "Dừng"),
+             "empty": ("This page has no text to read.", "Trang này không có chữ để đọc.")},
   "home": ("Home page", "Trang chủ"), "news": ("News", "Tin"), "notFound": ("Page not found", "Không tìm thấy trang"),
   "by": ("By {{name}}", "Tác giả: {{name}}"), "seeAll": ("See all", "Xem tất cả"), "restore": ("Restore", "Khôi phục"), "restored": ("Page restored", "Đã khôi phục trang"),
   "like": ("Like", "Thích"), "likes": ("{{count}} likes", "{{count}} lượt thích"), "likesTitle": ("People who liked this", "Người đã thích"),

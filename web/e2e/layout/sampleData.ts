@@ -15,6 +15,8 @@ const NOW = '2026-12-14T03:00:00Z'
 export interface SampleEndpoint {
   pattern: RegExp
   body: unknown
+  /** GET, or POST for the read-only queries sent as POST (`…/query`: list items, searches with a body). */
+  method: 'GET' | 'POST'
 }
 
 let counter = 0
@@ -109,16 +111,17 @@ export function buildSamples(): SampleEndpoint[] {
       if (
         ts.isCallExpression(node) &&
         ts.isPropertyAccessExpression(node.expression) &&
-        node.expression.name.text === 'get' &&
+        (node.expression.name.text === 'get' || node.expression.name.text === 'post') &&
         ts.isIdentifier(node.expression.expression) &&
         node.expression.expression.text === 'api' &&
         node.arguments.length > 0
       ) {
+        const method = node.expression.name.text === 'get' ? 'GET' : 'POST'
         const pattern = pathPattern(node.arguments[0])
         const typeArg = node.typeArguments?.[0]
-        if (pattern) {
+        if (pattern && (method === 'GET' || /query\$$/.test(pattern.source))) {
           const body = typeArg ? sample(checker, checker.getTypeFromTypeNode(typeArg), 'root', 0, node) : {}
-          endpoints.push({ pattern, body })
+          endpoints.push({ pattern, body, method })
         }
       }
       ts.forEachChild(node, visit)

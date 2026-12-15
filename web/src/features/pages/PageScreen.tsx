@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Alert, App, Button, Drawer, Dropdown, Form, Input, Modal, QRCode, Result, Select, Skeleton, Space, Switch, Table, Tag, Tooltip, Typography } from 'antd'
 import { AddonInput } from '@/components/WithAddon'
 import SimpleList from '@/components/SimpleList'
@@ -14,7 +14,10 @@ import {
   LinkOutlined,
   MoreOutlined,
   QrcodeOutlined,
+  ReadOutlined,
 } from '@ant-design/icons'
+import ImmersiveReader from './ImmersiveReader'
+import { readableBlocks } from './readableBlocks'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { isAxiosError } from 'axios'
 import { useTranslation } from 'react-i18next'
@@ -230,6 +233,9 @@ export default function PageScreen({ site, pageId }: { site: Site; pageId: strin
   const [details, setDetails] = useState(false)
   const [analytics, setAnalytics] = useState(false)
   const [qr, setQr] = useState(false)
+  // Immersive Reader (SP-325): the text blocks taken from the page as rendered.
+  const contentRef = useRef<HTMLDivElement>(null)
+  const [reader, setReader] = useState<ReturnType<typeof readableBlocks> | null>(null)
   const view = useQuery({ queryKey: pageKeys.page(pageId, 'view'), queryFn: () => getPage(pageId, 'view'), retry: 0 })
   const edit = useQuery({ queryKey: pageKeys.page(pageId, 'edit'), queryFn: () => getPage(pageId, 'edit'), enabled: editing, gcTime: 0 })
   const page = view.data
@@ -420,6 +426,9 @@ export default function PageScreen({ site, pageId }: { site: Site; pageId: strin
               <span className="bs-sr-only">{t('pages.views', { count: page.views })}</span>
             </span>
           </Tooltip>
+          <Tooltip title={t('pages.reader.title')}>
+            <Button type="text" icon={<ReadOutlined />} onClick={() => setReader(readableBlocks(contentRef.current))} aria-label={t('pages.reader.title')} />
+          </Tooltip>
           <Button type="text" icon={<HistoryOutlined />} onClick={() => setVersions(true)} aria-label={t('pages.versions.title')} />
           <Dropdown
             trigger={['click']}
@@ -466,7 +475,9 @@ export default function PageScreen({ site, pageId }: { site: Site; pageId: strin
         />
       )}
       {page.showsDraft && <Alert type="info" banner title={t('pages.draftBanner')} style={{ marginBottom: 12 }} />}
-      <PageRenderer site={site} page={page} content={page.content} title={s.title} />
+      <div ref={contentRef}>
+        <PageRenderer site={site} page={page} content={page.content} title={s.title} />
+      </div>
       {s.layout !== 'home' && !page.showsDraft && (
         <div className="bs-engagement">
           <Space wrap>
@@ -486,6 +497,7 @@ export default function PageScreen({ site, pageId }: { site: Site; pageId: strin
       )}
       <VersionsDrawer page={page} open={versions} onClose={() => setVersions(false)} />
       {page.rights.viewAnalytics && <PageAnalyticsDrawer pageId={page.summary.id} open={analytics} onClose={() => setAnalytics(false)} />}
+      {reader && <ImmersiveReader title={page.summary.title} blocks={reader} onClose={() => setReader(null)} />}
       {qr && <PageQrModal url={`${window.location.origin}/sites/${site.alias}/pages/${page.summary.id}`} title={page.summary.title} onClose={() => setQr(false)} />}
       <DetailsDrawer page={page} open={details} onClose={() => setDetails(false)} />
     </div>

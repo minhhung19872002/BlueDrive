@@ -332,6 +332,23 @@
     }
   },
   "pages": {
+    "reader": {
+      "title": "Immersive Reader",
+      "size": "Text size",
+      "colours": "Page colours",
+      "look": {
+        "light": "Light",
+        "sepia": "Sepia",
+        "dark": "Dark"
+      },
+      "spacing": "Spacing",
+      "normal": "Normal",
+      "wide": "Wide",
+      "readAloud": "Read aloud",
+      "pause": "Pause",
+      "stop": "Stop",
+      "empty": "This page has no text to read."
+    },
     "home": "Home page",
     "news": "News",
     "notFound": "Page not found",
