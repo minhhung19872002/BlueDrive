@@ -38,7 +38,7 @@ Sổ đối chiếu chưa thử trên SharePoint thật (Z6) — mọi so sánh 
 |---|---|---|---|---|---|---|
 | 1. Trang bắt đầu SharePoint (start page / home) | 8 | 1 | 1 | 0 | 2 | 12 |
 | 2. Site | 30 | 9 | 0 | 2 | 2 | 43 |
-| 3. Trang (pages) | 32 | 4 | 2 | 0 | 2 | 40 |
+| 3. Trang (pages) | 35 | 2 | 1 | 0 | 2 | 40 |
 | 4. Khối nội dung (web parts) | 30 | 1 | 1 | 1 | 10 | 43 |
 | 5. Tin tức (news) | 11 | 1 | 0 | 0 | 2 | 14 |
 | 6. Thư viện tài liệu | 26 | 1 | 6 | 0 | 1 | 34 |
@@ -50,7 +50,7 @@ Sổ đối chiếu chưa thử trên SharePoint thật (Z6) — mọi so sánh 
 | 12. Quản trị site (phần người dùng chạm tới của SharePoint admin center) | 19 | 1 | 3 | 3 | 1 | 27 |
 | 13. Quy trình duyệt và tự động hoá | 3 | 0 | 0 | 1 | 3 | 7 |
 | 14. Di động và trợ năng | 5 | 2 | 1 | 0 | 1 | 9 |
-| **Tổng** | **240** | **29** | **20** | **10** | **28** | **327** |
+| **Tổng** | **243** | **27** | **19** | **10** | **28** | **327** |
 
 ## 1. Trang bắt đầu SharePoint (start page / home)
 
@@ -143,13 +143,13 @@ Sổ đối chiếu chưa thử trên SharePoint thật (Z6) — mọi so sánh 
 | SP-075 | Sao chép trang | Có | `POST pages/{id}/copy`; `PageTests.Likes_comments_views_saved_for_later_and_page_operations` | [P] |
 | SP-076 | Đặt làm trang chủ site | Có | `POST pages/{id}/set-home` | [P] |
 | SP-077 | Promote › Post as news | Có | `POST pages/{id}/news` (`promoteNews`) | [P] |
-| SP-078 | Promote › Add page to navigation | Một phần | Điều hướng nhận đích là trang theo id (S-704); chưa xác nhận thao tác một chạm từ thanh trang | [P] |
+| SP-078 | Promote › Add page to navigation | Có | Lệnh *Thêm trang vào điều hướng* trong "Thêm" của trang đã xuất bản (quyền thiết kế site): thêm nút đích trang vào cuối điều hướng site, báo nếu đã có; E2E `BlueSite: site, published page…` | [P] |
 | SP-079 | Gửi trang qua email | Có | `POST pages/{id}/email` (không cấp quyền, như SharePoint) | [P] |
 | SP-080 | Chia sẻ trang / sao chép liên kết | Có | S-207 (hộp thoại quyền BlueDrive) | [P] |
-| SP-081 | QR code của trang | Chưa | Mã QR chỉ có cho tệp của BlueDrive (`qr`), chưa có cho trang | [P] |
+| SP-081 | QR code của trang | Có | Lệnh *Mã QR* của trang: mã QR của địa chỉ trang, tải PNG; E2E `BlueSite: site, published page…` | [P] |
 | SP-082 | Thích trang | Có | S-210; `POST/DELETE pages/{id}/like` | [P] |
 | SP-083 | Bình luận trang (+ @nhắc người) | Có | S-210; `pages/{id}/comments`; `mention` | [P] |
-| SP-084 | Bật/tắt bình luận theo từng trang | Một phần | Chưa xác nhận công tắc bình luận theo trang | [P] |
+| SP-084 | Bật/tắt bình luận theo từng trang | Có | Công tắc *Bình luận* trong Chi tiết trang (`commentsEnabled`), máy chủ chặn bình luận khi tắt (`PageEngagement`), cài đặt toàn tổ chức `SitesPageComments`; phép thử `PageTests` | [P] |
 | SP-085 | Số lượt xem trên trang | Có | S-210; `POST pages/{id}/views` | [P] |
 | SP-086 | Phân tích trang (page analytics) | Có | S-211; `AnalyticsTests` | [View usage data] |
 | SP-087 | Trang đa ngôn ngữ (bản dịch, người dịch, báo khi gốc đổi) | Có | S-208; `PageTranslationsBar`; `TaxonomyTests.Translations_start_as_copies…` | [P] |
@@ -459,9 +459,9 @@ Các dòng `Chưa` / `Một phần` mà người dùng hằng ngày gặp, xếp
 | 2 | SP-182 | "Notify me" cho thư viện | Dùng lại quy tắc cá nhân của danh sách (S-407) cho sự kiện tệp thêm/sửa/xoá trong thư viện; gửi thông báo trong ứng dụng + email, cắt quyền như danh sách |
 | 3 | SP-181 | Quy tắc thư viện | Đưa bộ máy `rules` của danh sách sang thư viện (điều kiện trên cột tệp, hành động báo/đặt giá trị cột), chạy ở Worker khi `files` đổi |
 | 4 | SP-177 | Pin to top (thư viện) | Cột `pinned_order` trên thư mục/thư viện (tối đa 3 như SharePoint), dải thẻ ở đầu `LibraryViewTab`, quyền sửa thư viện mới ghim |
-| 5 | SP-078 | Promote › Add page to navigation | Nút trên thanh trang gọi `PUT sites/{id}/navigation` thêm nút đích trang theo id (đã hỗ trợ) |
-| 6 | SP-084 | Bật/tắt bình luận theo trang | Cờ `comments_enabled` trong chi tiết trang + cài đặt site mặc định; API bình luận trả 403 khi tắt |
-| 7 | SP-081 | QR code của trang | Dùng lại thành phần `qr` của tệp BlueDrive trong hộp "Chia sẻ" của trang |
+| 5 | SP-078 | Promote › Add page to navigation — **xong 15/12** | Nút trên thanh trang gọi `PUT sites/{id}/navigation` thêm nút đích trang theo id (đã hỗ trợ) |
+| 6 | SP-084 | Bật/tắt bình luận theo trang — **đã có (bảng lập sai)** | Cờ `comments_enabled` trong chi tiết trang + cài đặt site mặc định; API bình luận trả 403 khi tắt |
+| 7 | SP-081 | QR code của trang — **xong 15/12** | Dùng lại thành phần `qr` của tệp BlueDrive trong hộp "Chia sẻ" của trang |
 | 8 | SP-149 | Automatic news digest | Việc Hangfire định kỳ theo site/hub dùng lại `news-digests` (đã cắt quyền theo người nhận), người nhận đăng ký/huỷ |
 | 9 | SP-008 / SP-006 | Start page: Saved for later + site gợi ý | Thêm cột "Đã lưu" từ `pages/saved-for-later`; gợi ý site từ lượt xem của người cùng nhóm/đơn vị (bảng phân tích S-901), cắt quyền |
 | 10 | SP-325 | Immersive Reader | Chế độ đọc: tách văn bản trang/tin, cỡ chữ, giãn dòng, đọc to bằng Web Speech API của trình duyệt (không dịch vụ ngoài) |

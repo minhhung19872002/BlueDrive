@@ -68,6 +68,21 @@ test('BlueSite: site, published page, search, analytics, admin center', async ({
   await expect(page.getByText(`Kế hoạch dân số ${marker}`)).toBeVisible({ timeout: 20_000 })
   await controlsHaveNames(page)
 
+  // Page commands: QR code (SP-081) and "Thêm trang vào điều hướng" (SP-078) — the site navigation then links to the page.
+  await page.getByRole('button', { name: 'Thêm' }).first().click()
+  await page.getByRole('menuitem', { name: 'Mã QR' }).click()
+  const qr = page.getByRole('dialog').filter({ hasText: 'Mã QR' })
+  await expect(qr.locator('canvas')).toBeVisible()
+  await expect(qr.getByText(`/sites/${alias}/pages/${pageId}`)).toBeVisible()
+  await qr.getByRole('button', { name: 'Close' }).or(qr.getByRole('button', { name: 'Đóng' })).first().click()
+  await page.getByRole('button', { name: 'Thêm' }).first().click()
+  await Promise.all([
+    page.waitForResponse((r) => r.url().includes(`/api/v1/sites/${site.id}/navigation`) && r.request().method() === 'PUT' && r.ok()),
+    page.getByRole('menuitem', { name: 'Thêm trang vào điều hướng' }).click(),
+  ])
+  const nav = await (await request.get(`/api/v1/sites/${site.id}/navigation`, { headers, params: { area: 'site' } })).json()
+  expect((nav as { targetKind: string; targetId: string }[]).some((n) => n.targetKind === 'page' && n.targetId === pageId)).toBeTruthy()
+
   // Search from the site's box: accent-insensitive, the page is found with the match highlighted.
   const box = page.getByRole('combobox', { name: /tìm kiếm|search/i }).or(page.getByPlaceholder(/tìm trong site|search this site/i)).first()
   await box.fill(`ke hoach ${marker}`)

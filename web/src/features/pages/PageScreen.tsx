@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Alert, App, Button, Drawer, Dropdown, Form, Input, Modal, Result, Select, Skeleton, Space, Switch, Table, Tag, Tooltip, Typography } from 'antd'
+import { Alert, App, Button, Drawer, Dropdown, Form, Input, Modal, QRCode, Result, Select, Skeleton, Space, Switch, Table, Tag, Tooltip, Typography } from 'antd'
 import { AddonInput } from '@/components/WithAddon'
 import SimpleList from '@/components/SimpleList'
 import {
@@ -13,6 +13,7 @@ import {
   LikeOutlined,
   LinkOutlined,
   MoreOutlined,
+  QrcodeOutlined,
 } from '@ant-design/icons'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { isAxiosError } from 'axios'
@@ -45,7 +46,7 @@ import {
   type PageDiff,
   type PageVersion,
 } from '@/api/pages'
-import { listSites, siteKeys, type Site } from '@/api/sites'
+import { getSiteNavigation, listSites, saveSiteNavigation, siteKeys, type NavigationNode, type NavigationNodeInput, type Site } from '@/api/sites'
 import { lookupUsers as searchUsers } from '@/api/users'
 import { useApiMutation } from '@/hooks/useApiMutation'
 import { formatDateTime } from '@/utils/format'
@@ -228,6 +229,7 @@ export default function PageScreen({ site, pageId }: { site: Site; pageId: strin
   const [versions, setVersions] = useState(false)
   const [details, setDetails] = useState(false)
   const [analytics, setAnalytics] = useState(false)
+  const [qr, setQr] = useState(false)
   const view = useQuery({ queryKey: pageKeys.page(pageId, 'view'), queryFn: () => getPage(pageId, 'view'), retry: 0 })
   const edit = useQuery({ queryKey: pageKeys.page(pageId, 'edit'), queryFn: () => getPage(pageId, 'edit'), enabled: editing, gcTime: 0 })
   const page = view.data
@@ -345,6 +347,25 @@ export default function PageScreen({ site, pageId }: { site: Site; pageId: strin
       else if (key === 'analytics') setAnalytics(true)
       else if (key === 'copy') copyTo()
       else if (key === 'email') sendEmail()
+      else if (key === 'qr') setQr(true)
+      else if (key === 'addToNav') {
+        // SharePoint's "Promote › Add page to navigation": a link to this page at the end of the site's navigation.
+        const nodes = await getSiteNavigation(site.id, 'site')
+        const has = (list: NavigationNode[]): boolean => list.some((n) => (n.targetKind === 'page' && n.targetId === page.summary.id) || has(n.children))
+        if (has(nodes)) return void message.info(t('pages.commands.inNavigation'))
+        const input = (n: NavigationNode): NavigationNodeInput => ({
+          title: n.title,
+          titleTranslations: n.titleTranslations,
+          url: n.url,
+          targetKind: n.targetKind,
+          targetId: n.targetId,
+          openInNewTab: n.openInNewTab,
+          audiences: n.audiences,
+          children: n.children.map(input),
+        })
+        await saveSiteNavigation(site.id, 'site', [...nodes.map(input), { title: page.summary.title, targetKind: 'page', targetId: page.summary.id, openInNewTab: false }])
+        message.success(t('pages.commands.addedToNavigation'))
+      }
       else if (key === 'link') {
         await navigator.clipboard.writeText(`${window.location.origin}/sites/${site.alias}/pages/${page.summary.id}`)
         message.success(t('pages.commands.linkCopied'))
@@ -410,6 +431,8 @@ export default function PageScreen({ site, pageId }: { site: Site; pageId: strin
                 ...(page.rights.viewAnalytics ? [{ key: 'analytics', label: t('analytics.pageTitle') }] : []),
                 { key: 'link', label: t('pages.commands.copyLink'), icon: <LinkOutlined /> },
                 { key: 'email', label: t('pages.commands.email') },
+                { key: 'qr', label: t('pages.commands.qr'), icon: <QrcodeOutlined /> },
+                ...(page.rights.design && s.status === 'published' ? [{ key: 'addToNav', label: t('pages.commands.addToNavigation') }] : []),
                 ...(page.rights.edit ? [{ key: 'copy', label: t('pages.commands.copy') }, { key: 'template', label: t('pages.commands.saveTemplate') }] : []),
                 ...(page.rights.edit && !s.isHome ? [{ key: 'news', label: s.isNews ? t('pages.commands.removeNews') : t('pages.commands.promoteNews') }] : []),
                 ...(page.rights.design && !s.isHome && s.status === 'published' && !s.isNews ? [{ key: 'home', label: t('pages.commands.setHome') }] : []),
@@ -463,6 +486,7 @@ export default function PageScreen({ site, pageId }: { site: Site; pageId: strin
       )}
       <VersionsDrawer page={page} open={versions} onClose={() => setVersions(false)} />
       {page.rights.viewAnalytics && <PageAnalyticsDrawer pageId={page.summary.id} open={analytics} onClose={() => setAnalytics(false)} />}
+      {qr && <PageQrModal url={`${window.location.origin}/sites/${site.alias}/pages/${page.summary.id}`} title={page.summary.title} onClose={() => setQr(false)} />}
       <DetailsDrawer page={page} open={details} onClose={() => setDetails(false)} />
     </div>
   )
@@ -513,5 +537,26 @@ function UserSelect({ onChange }: { onChange: (v: string[]) => void }) {
       onChange={onChange}
       options={options}
     />
+  )
+}
+
+/** SharePoint's page QR code (SP-081): scan to open the page on a phone; downloadable as PNG for print. */
+function PageQrModal({ url, title, onClose }: { url: string; title: string; onClose: () => void }) {
+  const { t } = useTranslation()
+  const download = () => {
+    const canvas = document.querySelector<HTMLCanvasElement>('.bs-page-qr canvas')
+    if (!canvas) return
+    const a = document.createElement('a')
+    a.href = canvas.toDataURL('image/png')
+    a.download = `${title.replace(/[\\/:*?"<>|]+/g, '-').slice(0, 80) || 'page'}-qr.png`
+    a.click()
+  }
+  return (
+    <Modal open title={t('pages.commands.qrTitle', { title })} onCancel={onClose} footer={<Button onClick={download}>{t('pages.commands.qrDownload')}</Button>} destroyOnHidden>
+      <div className="bs-page-qr" style={{ display: 'flex', justifyContent: 'center', padding: 8 }}>
+        <QRCode value={url} size={220} type="canvas" bgColor="#ffffff" />
+      </div>
+      <Typography.Paragraph type="secondary" style={{ textAlign: 'center', overflowWrap: 'anywhere', marginBottom: 0 }}>{url}</Typography.Paragraph>
+    </Modal>
   )
 }
