@@ -6,7 +6,7 @@ import { uploadSmallFile } from '@/api/comments'
 import { orgAssets } from '@/api/siteAdmin'
 import { getSiteContents, siteKeys } from '@/api/sites'
 import { listUserGroups } from '@/api/users'
-import { listKeys, listViews, siteLists } from '@/api/lists'
+import { listColumns, listKeys, listViews, siteLists } from '@/api/lists'
 import { listSites } from '@/api/sites'
 import { getNews } from '@/api/news'
 import { lookupUsers } from '@/api/users'
@@ -121,6 +121,14 @@ function ListViewField({ listId, value, onChange }: { listId?: string; value?: s
   return <Select allowClear disabled={!listId} value={value} onChange={onChange} options={(views.data ?? []).filter((v) => !v.personal).map((v) => ({ value: v.id, label: v.name }))} style={{ width: '100%' }} />
 }
 
+function ListColumnsField({ listId, value, onChange, label }: { listId?: string; value?: string[]; onChange: (v: string[]) => void; label: string }) {
+  const columns = useQuery({ queryKey: listKeys.columns(listId ?? ''), queryFn: () => listColumns(listId!), enabled: !!listId })
+  return (
+    <Select mode="multiple" allowClear disabled={!listId} value={value ?? []} onChange={onChange} optionFilterProp="label" aria-label={label}
+      options={(columns.data ?? []).map((c) => ({ value: c.key, label: c.name }))} style={{ width: '100%' }} />
+  )
+}
+
 function SitesField({ value, onChange }: { value?: string[]; onChange: (v: string[]) => void }) {
   const sites = useQuery({ queryKey: ['sites', 'all-for-picker'], queryFn: () => listSites('all') })
   return <Select mode="multiple" value={value ?? []} onChange={onChange} optionFilterProp="label" options={(sites.data ?? []).map((s) => ({ value: s.id, label: s.title }))} style={{ width: '100%' }} />
@@ -183,6 +191,8 @@ function FieldInput({ field, value, onChange, props }: { field: Field; value: un
       return <SiteListField value={value as string | undefined} onChange={onChange} />
     case 'listView':
       return <ListViewField listId={props?.listId as string | undefined} value={value as string | undefined} onChange={onChange} />
+    case 'listColumns':
+      return <ListColumnsField listId={props?.listId as string | undefined} value={value as string[] | undefined} onChange={onChange} label={label} />
     case 'sites':
       return <SitesField value={value as string[] | undefined} onChange={onChange} />
     case 'news':

@@ -1,5 +1,8 @@
 # Strings of BlueSite pages (Phase 2) — (English, Vietnamese). Used by sites-locales.py.
 PAGES = {
+  "listProperties": {"hint": ("Shows the item picked in a List web part of the same list on this page.", "Hiện mục được chọn ở khối Danh sách của cùng danh sách trên trang này."),
+                     "pick": ("Show in List properties", "Hiện ở Thuộc tính danh sách"), "open": ("Open item", "Mở mục"),
+                     "empty": ("The list has no item yet.", "Danh sách chưa có mục nào.")},
   "reader": {"title": ("Immersive Reader", "Trình đọc chân thực"), "size": ("Text size", "Cỡ chữ"), "colours": ("Page colours", "Màu trang"),
              "look": {"light": ("Light", "Sáng"), "sepia": ("Sepia", "Nâu nhạt"), "dark": ("Dark", "Tối")},
              "spacing": ("Spacing", "Giãn cách"), "normal": ("Normal", "Bình thường"), "wide": ("Wide", "Rộng"),
@@ -30,7 +33,7 @@ PAGES = {
                "spacer": ("Spacer", "Khoảng trống"), "toc": ("Table of contents", "Mục lục trang"), "banner": ("Banner", "Biểu ngữ"), "button": ("Button", "Nút"),
                "callToAction": ("Call to action", "Kêu gọi hành động"), "image": ("Image", "Ảnh"), "imageGallery": ("Image gallery", "Bộ sưu tập ảnh"), "hero": ("Hero", "Hero"),
                "video": ("Video", "Video"), "embed": ("Embed", "Nhúng"), "fileViewer": ("File viewer", "Xem tệp"), "documentLibrary": ("Document library", "Thư viện tài liệu"),
-               "pageProperties": ("Page properties", "Thuộc tính trang"), "recentDocuments": ("Recent documents", "Tài liệu gần đây")},
+               "pageProperties": ("Page properties", "Thuộc tính trang"), "listProperties": ("List properties", "Thuộc tính danh sách"), "recentDocuments": ("Recent documents", "Tài liệu gần đây")},
   "options": {"left": ("Left", "Trái"), "center": ("Centre", "Giữa"), "right": ("Right", "Phải"), "primary": ("Primary", "Nổi bật"), "default": ("Default", "Thường"),
               "none": ("None", "Không"), "neutral": ("Neutral", "Trung tính"), "soft": ("Soft", "Nhạt"), "strong": ("Strong", "Đậm"), "grid": ("Grid", "Lưới"),
               "carousel": ("Carousel", "Băng chuyền"), "tiles": ("Tiles", "Ô"), "layers": ("Layers", "Lớp"), "compact": ("Compact", "Gọn"),

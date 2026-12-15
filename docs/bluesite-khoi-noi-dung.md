@@ -42,6 +42,7 @@ bảo đảm hai sổ có cùng khoá. API trả danh sách lược đồ: `GET 
 | `embed` | Phương tiện | **source** (địa chỉ hoặc mã `<iframe>`), **title**, height 100–2000 | Chỉ giữ `src` https thuộc `bluesite.embed_hosts` (gồm miền con); `<script>` bị từ chối; iframe `sandbox` |
 | `fileViewer` | Dữ liệu | **fileId**, height | |
 | `documentLibrary` | Dữ liệu | **libraryId**, viewId, title, itemCount 5–100 | Dữ liệu tải riêng, cắt theo quyền người xem |
+| `listProperties` | Dữ liệu | **listId**, columns (mã cột; trống = mọi cột không ẩn), title — hiện mục được chọn ở khối `list` cùng danh sách trên trang (khối `list` có nút chọn khi trang có khối này) | |
 | `pageProperties` | Dữ liệu | **columns** (author, modified, published, description, khoá cột của thư viện Trang), title | |
 | `recentDocuments` | Dữ liệu | **count** 1–30, layout (compact, filmstrip), title | `GET /sites/{id}/webpart-data/recent-documents`, lọc quyền trong SQL |
 

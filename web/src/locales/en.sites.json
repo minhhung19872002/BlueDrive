@@ -332,6 +332,12 @@
     }
   },
   "pages": {
+    "listProperties": {
+      "hint": "Shows the item picked in a List web part of the same list on this page.",
+      "pick": "Show in List properties",
+      "open": "Open item",
+      "empty": "The list has no item yet."
+    },
     "reader": {
       "title": "Immersive Reader",
       "size": "Text size",
@@ -426,6 +432,7 @@
       "fileViewer": "File viewer",
       "documentLibrary": "Document library",
       "pageProperties": "Page properties",
+      "listProperties": "List properties",
       "recentDocuments": "Recent documents",
       "list": "List",
       "news": "News",

@@ -39,7 +39,7 @@ Sổ đối chiếu chưa thử trên SharePoint thật (Z6) — mọi so sánh 
 | 1. Trang bắt đầu SharePoint (start page / home) | 9 | 1 | 0 | 0 | 2 | 12 |
 | 2. Site | 30 | 9 | 0 | 2 | 2 | 43 |
 | 3. Trang (pages) | 35 | 2 | 1 | 0 | 2 | 40 |
-| 4. Khối nội dung (web parts) | 30 | 1 | 1 | 1 | 10 | 43 |
+| 4. Khối nội dung (web parts) | 31 | 1 | 0 | 1 | 10 | 43 |
 | 5. Tin tức (news) | 11 | 1 | 0 | 0 | 2 | 14 |
 | 6. Thư viện tài liệu | 30 | 2 | 1 | 0 | 1 | 34 |
 | 7. Danh sách (lists) | 41 | 1 | 2 | 2 | 2 | 48 |
@@ -50,7 +50,7 @@ Sổ đối chiếu chưa thử trên SharePoint thật (Z6) — mọi so sánh 
 | 12. Quản trị site (phần người dùng chạm tới của SharePoint admin center) | 19 | 1 | 3 | 3 | 1 | 27 |
 | 13. Quy trình duyệt và tự động hoá | 3 | 0 | 0 | 1 | 3 | 7 |
 | 14. Di động và trợ năng | 6 | 2 | 0 | 0 | 1 | 9 |
-| **Tổng** | **250** | **28** | **11** | **10** | **28** | **327** |
+| **Tổng** | **251** | **28** | **10** | **10** | **28** | **327** |
 
 ## 1. Trang bắt đầu SharePoint (start page / home)
 
@@ -180,7 +180,7 @@ Sổ đối chiếu chưa thử trên SharePoint thật (Z6) — mọi so sánh 
 | SP-107 | Group calendar (lịch Exchange của Microsoft 365 Group) | Ngoài phạm vi | S-330; khối Sự kiện trên danh sách thay | [W] |
 | SP-108 | Document library | Có | S-313 | [W] |
 | SP-109 | List | Có | S-314 | [LV] |
-| SP-110 | List properties (khối nối với khối List) | Chưa | Không có khối hiện thuộc tính mục được chọn ở khối Danh sách | [W] |
+| SP-110 | List properties (khối nối với khối List) | Có | Khối *Thuộc tính danh sách* (`listProperties`): chọn danh sách và các cột; khối *Danh sách* cùng danh sách trên trang hiện nút chọn mục, mục được chọn (mặc định mục đầu) hiện các trường ở khối này, có liên kết mở mục. Nối theo danh sách (không chọn khối nguồn như "dynamic data" của Microsoft) | [W] |
 | SP-111 | People | Có | S-328 | [PW] |
 | SP-112 | Button | Có | S-306 | [W] |
 | SP-113 | Call to action | Có | S-306 | [W] |

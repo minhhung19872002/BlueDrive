@@ -9,10 +9,11 @@ import { Link } from 'react-router-dom'
 import { listItems } from '@/api/drive'
 import { pageKeys, recentDocuments } from '@/api/pages'
 import { getSiteContents, siteKeys } from '@/api/sites'
-import { getList, listColumns, listKeys, queryItems } from '@/api/lists'
+import { getItem, getList, listColumns, listKeys, queryItems } from '@/api/lists'
 import { displayValue, fieldName, itemTitle } from '@/features/lists/listDisplay'
 import { formatDateTime } from '@/utils/format'
 import { useFileUrl, useWebPartEnv } from './context'
+import { useListConsumer, useListSelection } from './listSelection'
 
 type Props = Record<string, unknown>
 const str = (v: unknown) => (typeof v === 'string' ? v : '')
@@ -326,6 +327,53 @@ export function PagePropertiesView({ props }: { props: Props }) {
   )
 }
 
+/** SharePoint's "List properties" (SP-110): the fields of the item picked in a List web part of the same list on the page (the first item until one is picked). */
+export function ListPropertiesView({ props }: { props: Props }) {
+  const { site } = useWebPartEnv()
+  const { t } = useTranslation()
+  const listId = str(props.listId)
+  const wanted = (Array.isArray(props.columns) ? props.columns : []) as string[]
+  useListConsumer(listId)
+  const picked = useListSelection((s) => s.selected[listId])
+  const list = useQuery({ queryKey: listKeys.list(listId), queryFn: () => getList(listId), enabled: !!listId, retry: 0 })
+  const columns = useQuery({ queryKey: listKeys.columns(listId), queryFn: () => listColumns(listId), enabled: list.isSuccess })
+  const first = useQuery({
+    queryKey: ['lists', listId, 'items', 'webpart', 'first'],
+    queryFn: () => queryItems(listId, { pageSize: 1, includeTotal: false, noGroups: true }),
+    enabled: list.isSuccess && !picked,
+  })
+  const itemId = picked ?? first.data?.items[0]?.id
+  const item = useQuery({ queryKey: ['lists', 'item', itemId], queryFn: () => getItem(itemId!), enabled: list.isSuccess && !!itemId, retry: 0 })
+  if (!listId) return <Empty description={t('pages.pane.chooseList')} />
+  if (list.isError) return null
+  const page = item.data
+  const shown = page?.items[0]
+  const cols = (columns.data ?? []).filter((c) => (wanted.length ? wanted.includes(c.key) : !c.hidden))
+  const ordered = wanted.length ? wanted.map((k) => cols.find((c) => c.key === k)).filter((c) => !!c) : cols
+  return (
+    <Card
+      size="small"
+      title={str(props.title) || (shown ? itemTitle(shown) : t('pages.webParts.listProperties'))}
+      extra={shown && <Link to={`/sites/${site.alias}/lists/${listId}?item=${shown.id}`}>{t('pages.listProperties.open')}</Link>}
+    >
+      {item.isLoading || first.isLoading ? (
+        <Skeleton active />
+      ) : !shown || !page ? (
+        <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t('pages.listProperties.empty')} />
+      ) : (
+        <dl className="bs-props" aria-live="polite">
+          {ordered.map((c) => (
+            <div key={c.key}>
+              <dt>{c.name}</dt>
+              <dd>{displayValue(c, c.key, shown, page, t) || '—'}</dd>
+            </div>
+          ))}
+        </dl>
+      )}
+    </Card>
+  )
+}
+
 export function RecentDocumentsView({ props }: { props: Props }) {
   const { site } = useWebPartEnv()
   const { t } = useTranslation()
@@ -383,6 +431,10 @@ export function ListWebPartView({ props }: { props: Props }) {
     queryFn: () => queryItems(listId, { viewId, pageSize: count, includeTotal: false, noGroups: true }),
     enabled: list.isSuccess,
   })
+  // Connected to a "List properties" web part (SP-110): picking a row shows that item there.
+  const connected = useListSelection((s) => (s.consumers[listId] ?? 0) > 0)
+  const picked = useListSelection((s) => s.selected[listId])
+  const select = useListSelection((s) => s.select)
   if (!listId) return <Empty description={t('pages.pane.chooseList')} />
   if (list.isError) return null
   const page = items.data
@@ -397,6 +449,18 @@ export function ListWebPartView({ props }: { props: Props }) {
         pagination={false}
         dataSource={page?.items ?? []}
         scroll={{ x: 360 }}
+        rowSelection={
+          connected
+            ? {
+                type: 'radio',
+                selectedRowKeys: [picked ?? page?.items[0]?.id ?? ''],
+                onChange: (keys) => keys[0] && select(listId, String(keys[0])),
+                columnTitle: <span className="bs-sr-only">{t('pages.listProperties.pick')}</span>,
+                getCheckboxProps: (item) => ({ 'aria-label': itemTitle(item) }),
+              }
+            : undefined
+        }
+        onRow={connected ? (item) => ({ onClick: () => select(listId, item.id) }) : undefined}
         columns={keys.map((k, i) => ({
           key: k,
           title: fieldName(k, cols, t),

@@ -15,6 +15,7 @@ import {
   NotificationOutlined,
   OrderedListOutlined,
   PictureOutlined,
+  IdcardOutlined,
   ProfileOutlined,
   StarOutlined,
   VideoCameraOutlined,
@@ -317,6 +318,14 @@ export const webParts: Record<string, WebPartDefinition> = {
       { key: 'groupBy', label: 'pages.pane.groupBy', kind: 'text', max: 64, hint: 'pages.pane.groupByHint' },
       { key: 'display', label: 'pages.pane.statsDisplay', kind: 'select', options: ['numbers', 'bar', 'pie'], hint: 'pages.pane.statsDisplayHint' },
       { key: 'label', label: 'pages.pane.label', kind: 'text', max: 100 },
+    ],
+  },
+  listProperties: {
+    group: 'data', icon: <IdcardOutlined />, label: 'pages.webParts.listProperties', defaults: () => ({ columns: [] }), View: V.ListPropertiesView,
+    fields: [
+      { key: 'listId', label: 'pages.pane.list', kind: 'siteList', hint: 'pages.listProperties.hint' },
+      { key: 'columns', label: 'pages.pane.columns', kind: 'listColumns' },
+      { key: 'title', label: 'pages.pane.title', kind: 'text', max: 255 },
     ],
   },
   pageProperties: {

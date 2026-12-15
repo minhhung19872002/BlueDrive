@@ -332,6 +332,12 @@
     }
   },
   "pages": {
+    "listProperties": {
+      "hint": "Hiện mục được chọn ở khối Danh sách của cùng danh sách trên trang này.",
+      "pick": "Hiện ở Thuộc tính danh sách",
+      "open": "Mở mục",
+      "empty": "Danh sách chưa có mục nào."
+    },
     "reader": {
       "title": "Trình đọc chân thực",
       "size": "Cỡ chữ",
@@ -426,6 +432,7 @@
       "fileViewer": "Xem tệp",
       "documentLibrary": "Thư viện tài liệu",
       "pageProperties": "Thuộc tính trang",
+      "listProperties": "Thuộc tính danh sách",
       "recentDocuments": "Tài liệu gần đây",
       "list": "Danh sách",
       "news": "Tin tức",

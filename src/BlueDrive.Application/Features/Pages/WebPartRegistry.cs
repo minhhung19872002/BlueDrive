@@ -158,6 +158,9 @@ public static class WebPartRegistry
         new("quickStats", 1, "data", Obj(("listId", Id(), true), ("groupBy", Str(64), false), ("label", Str(100), false), ("title", Str(255), false),
                 ("display", Str(10, "numbers", "bar", "pie"), false)),
             (p, s, _) => { CleanText(p, s, "title", 255); CleanText(p, s, "label", 100); }),
+        // SP-110: fields of the item picked in a List web part of the same list (the item is read through the trimmed list API).
+        new("listProperties", 1, "data", Obj(("listId", Id(), true), ("columns", Arr(Str(64), 50), false), ("title", Str(255), false)),
+            (p, s, _) => CleanText(p, s, "title", 255)),
         new("pageProperties", 1, "data", Obj(("columns", Arr(Str(64), 50), true), ("title", Str(255), false)), (p, s, _) => CleanText(p, s, "title", 255)),
         new("recentDocuments", 1, "data", Obj(("count", Int(1, 30), true), ("layout", Str(10, "compact", "filmstrip"), false), ("title", Str(255), false)),
             (p, s, _) => CleanText(p, s, "title", 255)),
