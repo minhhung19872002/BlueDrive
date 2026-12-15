@@ -15,9 +15,9 @@ export default function NotificationSettings() {
     successMessage: t('profile.notifications.saved'),
     onSuccess: (data) => queryClient.setQueryData(KEY, data),
   })
-  if (!prefs.data) return <Skeleton active paragraph={{ rows: 2 }} />
+  if (!prefs.data) return <Skeleton active paragraph={{ rows: 3 }} />
   const data = prefs.data
-  const option = (key: 'emailOnShare' | 'emailOnMassDelete', id: string) => (
+  const option = (key: 'emailOnShare' | 'emailOnMassDelete' | 'emailOnSharedEdit', id: string) => (
     <div style={{ display: 'flex', gap: 12, alignItems: 'flex-start' }}>
       <Switch id={id} checked={data[key]} loading={save.isPending} onChange={(on) => save.mutate({ ...data, [key]: on })} />
       <label htmlFor={id} style={{ minWidth: 0 }}>
@@ -32,6 +32,7 @@ export default function NotificationSettings() {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
       {option('emailOnShare', 'email-on-share')}
+      {option('emailOnSharedEdit', 'email-on-shared-edit')}
       {option('emailOnMassDelete', 'email-on-mass-delete')}
     </div>
   )

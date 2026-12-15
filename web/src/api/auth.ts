@@ -26,6 +26,8 @@ export interface NotificationPreferences {
   emailOnShare: boolean
   /** Email when many items were deleted from my files (OD-178). */
   emailOnMassDelete: boolean
+  /** Email when someone else edited a file of mine (OD-170). */
+  emailOnSharedEdit: boolean
 }
 
 export async function getNotificationPreferences(): Promise<NotificationPreferences> {

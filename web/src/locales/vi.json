@@ -214,6 +214,8 @@
       "emailOnShareHint": "Bạn vẫn thấy thông báo ở biểu tượng chuông.",
       "emailOnMassDelete": "Gửi email khi nhiều tệp bị xoá khỏi Tệp của tôi",
       "emailOnMassDeleteHint": "Email (và thông báo) khi từ 50 mục trở lên rời khỏi tệp của bạn trong một giờ, kèm liên kết tới Thùng rác.",
+      "emailOnSharedEdit": "Gửi email khi người khác sửa tệp của tôi",
+      "emailOnSharedEditHint": "Báo khi người được chia sẻ lưu thay đổi vào tệp của bạn (mỗi tệp tối đa một lần mỗi ngày).",
       "saved": "Đã lưu cài đặt thông báo"
     },
     "hint": "Cập nhật thông tin liên hệ của bạn. Tên đăng nhập, đơn vị và vai trò do quản trị viên quản lý.",

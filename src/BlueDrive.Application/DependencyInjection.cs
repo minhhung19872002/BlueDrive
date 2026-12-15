@@ -35,6 +35,7 @@ public static class DependencyInjection
         services.AddScoped<Features.Access.ShareEmails>();
         services.AddScoped<Features.Storage.FolderAlertRunner>();
         services.AddScoped<Features.Storage.MassDeleteNoticeRunner>();
+        services.AddScoped<Features.Storage.SharedEditNoticeRunner>();
         services.AddScoped<Features.Libraries.LibraryRuleRunner>();
         services.AddScoped<Features.Storage.MoveItemsHandler>();
         services.AddScoped<Features.Libraries.Libraries>();

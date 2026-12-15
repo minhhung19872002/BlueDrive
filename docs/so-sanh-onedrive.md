@@ -30,10 +30,10 @@ Chỉ ghi `Có` khi thấy bằng chứng trong mã; chỗ chưa xác nhận ghi
 | 8. Bảng chi tiết, hoạt động, thuộc tính, nhãn | 8 | 2 | 1 | 0 | 0 | 11 |
 | 9. Tìm kiếm, sắp xếp, lọc, dạng xem | 12 | 1 | 1 | 0 | 0 | 14 |
 | 10. Yêu thích, lối tắt, thư viện dùng chung | 6 | 0 | 0 | 0 | 0 | 6 |
-| 11. Thông báo, email, hoạt động | 7 | 2 | 2 | 0 | 0 | 11 |
+| 11. Thông báo, email, hoạt động | 8 | 2 | 1 | 0 | 0 | 11 |
 | 12. Liên quan quản trị (người dùng thấy) | 7 | 2 | 1 | 0 | 2 | 12 |
 | 13. Di động và máy tính | 8 | 2 | 4 | 0 | 0 | 14 |
-| **Tổng** | **151** | **24** | **19** | **2** | **8** | **204** |
+| **Tổng** | **152** | **24** | **18** | **2** | **8** | **204** |
 
 ## 1. Shell / điều hướng
 
@@ -258,8 +258,8 @@ Chỉ ghi `Có` khi thấy bằng chứng trong mã; chỗ chưa xác nhận ghi
 |---|---|---|---|---|
 | OD-168 | Thông báo trong ứng dụng | Có | `NotificationBell` + bảng `notifications`, đẩy realtime | S: Find your way around OneDrive for work or school |
 | OD-169 | Thông báo khi được @nhắc | Có | Bình luận có @ → thông báo | S: Use @mentions in comments |
-| OD-170 | Email khi người khác sửa tệp bạn chia sẻ (cá nhân) | Chưa | Không có | S: Turn off OneDrive notifications |
-| OD-171 | Cài đặt thông báo/email (bật/tắt từng loại, tóm tắt) | Một phần | Hồ sơ › *Thông báo*: tắt email khi được chia sẻ và email khi xoá nhiều tệp (OD-178) (`GET/PUT /auth/me/notification-preferences`, cột `users.email_opt_outs`), thông báo trong ứng dụng vẫn còn; phép thử `ShareEmailTests.A_person_who_turned_share_emails_off…`. Chưa có email tóm tắt hằng ngày và các loại email khác | S: Turn off OneDrive notifications |
+| OD-170 | Email khi người khác sửa tệp bạn chia sẻ (cá nhân) | Có | Worker `shared-edit-notices` (mỗi giờ): người khác lưu phiên bản mới hoặc lưu bản sửa Office vào tệp trong *Tệp của tôi* → chủ nhận thông báo + email (gộp các tệp, tối đa một lần mỗi ngày mỗi tệp), tắt email ở Hồ sơ › *Thông báo* (`SharedEditNoticeTests`) | S: Turn off OneDrive notifications |
+| OD-171 | Cài đặt thông báo/email (bật/tắt từng loại, tóm tắt) | Một phần | Hồ sơ › *Thông báo*: tắt email khi được chia sẻ và email khi xoá nhiều tệp (OD-178), email khi người khác sửa tệp của mình (OD-170) (`GET/PUT /auth/me/notification-preferences`, cột `users.email_opt_outs`), thông báo trong ứng dụng vẫn còn; phép thử `ShareEmailTests.A_person_who_turned_share_emails_off…`. Chưa có email tóm tắt hằng ngày và các loại email khác | S: Turn off OneDrive notifications |
 | OD-172 | Thông báo đẩy trên điện thoại | Chưa | App Expo không dùng `expo-notifications` | S: Turn off OneDrive notifications |
 | OD-173 | Thông báo Desktop (toast) | Có | `desktop/.../Services/Notifier.cs`, bật/tắt ở Cài đặt → Chung | S: Sync files with OneDrive in Windows |
 | OD-174 | Cảnh báo dung lượng gần đầy | Có | Báo ở 80/90/100% (`AlertType.QuotaWarning/QuotaExceeded`) | S: What happens if I exceed my OneDrive storage |
