@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { Button, Dropdown, Empty, Input, Modal, Select, Space, Switch, Table, Tag, Typography, type TableProps } from 'antd'
-import { EditOutlined, FileAddOutlined, PlusOutlined } from '@ant-design/icons'
+import { EditOutlined, ExclamationCircleOutlined, FileAddOutlined, PlusOutlined } from '@ant-design/icons'
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import MetadataTree from '@/features/lists/MetadataTree'
 import { useTranslation } from 'react-i18next'
@@ -56,7 +56,16 @@ export default function LibraryViewTab({ workspaceId }: { workspaceId: string })
   const [newName, setNewName] = useState('')
   const table = useServerTable<{ q?: string }>({})
   const [metadata, setMetadata] = useState<{ column: string; terms: string[] } | null>(null)
-  const params = { ...table.params, viewId, folderId: folderId ?? undefined, metadataColumn: metadata?.column, metadataValues: metadata?.terms }
+  // "Files that need attention" (SP-184): the library's files missing a required value, from every folder; quick edit fills them in.
+  const [attention, setAttention] = useState(false)
+  const params = {
+    ...table.params,
+    viewId,
+    folderId: folderId ?? undefined,
+    metadataColumn: metadata?.column,
+    metadataValues: metadata?.terms,
+    attention: attention || undefined,
+  }
   const page = useQuery({
     queryKey: ['library-items', workspaceId, lib, params],
     queryFn: () => queryLibrary(workspaceId, lib!, params),
@@ -146,6 +155,7 @@ export default function LibraryViewTab({ workspaceId }: { workspaceId: string })
             setLibraryId(v)
             setViewId(undefined)
             setFolderId(null)
+            setAttention(false)
           }}
           options={(libraries.data ?? []).map((l) => ({ value: l.id, label: l.name }))}
           aria-label={t('library.title')}
@@ -189,6 +199,20 @@ export default function LibraryViewTab({ workspaceId }: { workspaceId: string })
           </Dropdown>
         )}
         {folderId && <Button onClick={() => setFolderId(null)}>{t('library.backToTop')}</Button>}
+        {(attention || (page.data?.needAttention ?? 0) > 0) && (
+          <Button
+            icon={<ExclamationCircleOutlined />}
+            danger={!attention}
+            type={attention ? 'primary' : 'default'}
+            aria-pressed={attention}
+            onClick={() => {
+              setAttention(!attention)
+              if (!attention) setQuickEdit(true)
+            }}
+          >
+            {attention ? t('library.attention.showAll') : t('library.attention.button', { count: page.data?.needAttention ?? 0 })}
+          </Button>
+        )}
       </Space>
       {(groups ?? ['']).map((g) => (
         <div key={g}>

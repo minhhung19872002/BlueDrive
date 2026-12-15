@@ -41,7 +41,7 @@ Sổ đối chiếu chưa thử trên SharePoint thật (Z6) — mọi so sánh 
 | 3. Trang (pages) | 35 | 2 | 1 | 0 | 2 | 40 |
 | 4. Khối nội dung (web parts) | 30 | 1 | 1 | 1 | 10 | 43 |
 | 5. Tin tức (news) | 11 | 1 | 0 | 0 | 2 | 14 |
-| 6. Thư viện tài liệu | 29 | 1 | 3 | 0 | 1 | 34 |
+| 6. Thư viện tài liệu | 30 | 1 | 2 | 0 | 1 | 34 |
 | 7. Danh sách (lists) | 40 | 1 | 3 | 2 | 2 | 48 |
 | 8. Siêu dữ liệu (term store, kiểu nội dung) | 7 | 5 | 0 | 0 | 1 | 13 |
 | 9. Tìm kiếm | 12 | 1 | 2 | 1 | 1 | 17 |
@@ -50,7 +50,7 @@ Sổ đối chiếu chưa thử trên SharePoint thật (Z6) — mọi so sánh 
 | 12. Quản trị site (phần người dùng chạm tới của SharePoint admin center) | 19 | 1 | 3 | 3 | 1 | 27 |
 | 13. Quy trình duyệt và tự động hoá | 3 | 0 | 0 | 1 | 3 | 7 |
 | 14. Di động và trợ năng | 5 | 2 | 1 | 0 | 1 | 9 |
-| **Tổng** | **246** | **27** | **16** | **10** | **28** | **327** |
+| **Tổng** | **247** | **27** | **15** | **10** | **28** | **327** |
 
 ## 1. Trang bắt đầu SharePoint (start page / home)
 
@@ -264,7 +264,7 @@ Sổ đối chiếu chưa thử trên SharePoint thật (Z6) — mọi so sánh 
 | SP-181 | Quy tắc thư viện (Rules: khi tệp đổi thì báo/đặt giá trị) | Chưa | Quy tắc chỉ có ở danh sách (S-407), thư viện không có | [LR] |
 | SP-182 | "Notify me" / thông báo khi tệp trong thư viện đổi | Có | Nút chuông *Báo cho tôi* trên thanh công cụ của thư mục/thư viện: Tắt / Ngay khi có thay đổi / Tóm tắt hằng ngày; Worker đọc nhật ký kiểm toán mỗi 5 phút, chỉ báo thay đổi của người khác trên tệp người nhận còn xem được, trong ứng dụng + email (`FolderAlertTests`) | [LAl] |
 | SP-183 | File request (thu tệp từ người khác, chỉ tải lên) | Có | Như OD-051: lệnh *Yêu cầu tệp* trên thư mục của thư viện, trang `/r/{token}` không lộ nội dung thư mục (`FileRequestTests`) | S: "Create a file request" † |
-| SP-184 | Files that need attention (thiếu cột bắt buộc) | Chưa | Không có | S: "What is a document library?" † |
+| SP-184 | Files that need attention (thiếu cột bắt buộc) | Có | Thư viện (tab dạng xem): nút *Tệp cần chú ý: N* khi có tệp thiếu giá trị cột bắt buộc (mọi thư mục, theo quyền xem); bấm để lọc và bật sửa nhanh (`?attention=true`, `needAttention` — `LibraryTests.Files_that_need_attention…`) | S: "What is a document library?" † |
 | SP-185 | Nhãn lưu giữ / nhãn phân loại trên tệp | Có | `/admin/retention`, `/admin/labels` | L/purview/retention † |
 | SP-186 | Autofill columns, xử lý tài liệu bằng AI (SharePoint Premium) | Ngoài phạm vi | S-X05 | L/microsoft-365/syntex † |
 
@@ -469,7 +469,7 @@ Các dòng `Chưa` / `Một phần` mà người dùng hằng ngày gặp, xếp
 | 12 | SP-202 | Cột vị trí | Kiểu cột `Location` (địa chỉ + toạ độ), bản đồ qua OpenStreetMap đã trong `embed_hosts`; lọc theo thành phố/quốc gia |
 | 13 | SP-110 | Khối List properties | Khối mới nhận sự kiện "chọn mục" từ khối `list` cùng trang (kênh trong `webparts/context.ts`), hiện các cột đã chọn |
 | 14 | SP-230 | Trang "Danh sách của tôi" | Route `/lists` gom danh sách gần đây/yêu thích giữa các site (bảng `recent_items` có sẵn), cắt quyền |
-| 15 | SP-184 | Files that need attention | Truy vấn tệp thiếu cột bắt buộc của kiểu nội dung, đếm ở đầu thư viện, lọc nhanh để điền |
+| 15 | SP-184 | Files that need attention | Truy vấn tệp thiếu cột bắt buộc của kiểu nội dung, đếm ở đầu thư viện, lọc nhanh để điền — **xong 15/12** |
 | 16 | SP-172 | Document sets | Thư mục có kiểu nội dung "bộ tài liệu": cột chung đẩy xuống tệp, trang chào, phiên bản cả bộ — công sức lớn, làm khi có khách cần |
 | 17 | SP-065 | Flexible section | Kiểu phần `flex` lưới 12 cột × hàng, khối có toạ độ (x, y, w, h), kiểm chồng lấn ở `PageContent`, Yjs giữ toạ độ như thuộc tính khối |
 | 18 | SP-026 | App bar | Thanh trái của BlueDrive thêm ngăn "Site của tôi / Tin của tôi / Tệp" dùng API sẵn có |

@@ -153,12 +153,14 @@ export interface LibraryRow {
 export interface LibraryPage extends Paged<LibraryRow> {
   columns: LibraryColumn[]
   view: LibraryView
+  /** Files of the library lacking a required value (SP-184). */
+  needAttention?: number
 }
 
 export async function queryLibrary(
   workspaceId: string,
   libraryId: string,
-  params: PageParams & { q?: string; viewId?: string; folderId?: string; metadataColumn?: string; metadataValues?: string[] },
+  params: PageParams & { q?: string; viewId?: string; folderId?: string; metadataColumn?: string; metadataValues?: string[]; attention?: boolean },
 ): Promise<LibraryPage> {
   const { data } = await api.get<LibraryPage>(`/workspaces/${workspaceId}/libraries/${libraryId}/items`, { params, paramsSerializer: { indexes: null } })
   return data

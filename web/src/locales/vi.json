@@ -715,6 +715,10 @@
     "resetDone": "Đã khôi phục cấp quyền mặc định."
   },
   "library": {
+    "attention": {
+      "button": "Tệp cần chú ý: {{count}}",
+      "showAll": "Hiện mọi tệp"
+    },
     "title": "Thư viện tài liệu",
     "new": "Thư viện mới",
     "create": "Tạo thư viện",

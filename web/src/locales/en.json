@@ -727,6 +727,10 @@
     "resetDone": "Default permission level restored."
   },
   "library": {
+    "attention": {
+      "button": "Files that need attention: {{count}}",
+      "showAll": "Show all files"
+    },
     "title": "Document libraries",
     "new": "New library",
     "create": "Create library",

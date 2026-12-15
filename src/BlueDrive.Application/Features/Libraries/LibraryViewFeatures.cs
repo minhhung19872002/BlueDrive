@@ -44,11 +44,16 @@ public sealed record QueryLibraryQuery(Guid WorkspaceId, Guid LibraryId, Guid? V
     /// <summary>BlueSite metadata navigation (spec 6.6): a catalog/term column and the chosen term with its descendants.</summary>
     public string? MetadataColumn { get; init; }
     public string[]? MetadataValues { get; init; }
+
+    /// <summary>SharePoint's "Files that need attention" (SP-184): every file of the library, in any folder, missing a value of a required column.</summary>
+    public bool Attention { get; init; }
 }
 
 public sealed record LibraryRowDto(DriveItemDto Item, IReadOnlyDictionary<string, JsonElement?> Values, string? Group);
 
-public sealed record LibraryPageDto(IReadOnlyList<LibraryRowDto> Items, int Total, int Page, int PageSize, IReadOnlyList<LibraryColumnDto> Columns, LibraryViewDto View);
+/// <param name="NeedAttention">Files of the whole library the viewer sees that lack a required value (0 when no column is required).</param>
+public sealed record LibraryPageDto(IReadOnlyList<LibraryRowDto> Items, int Total, int Page, int PageSize, IReadOnlyList<LibraryColumnDto> Columns, LibraryViewDto View,
+    int NeedAttention = 0);
 
 public sealed record LibraryTemplateDto(Guid Id, string Name, Guid FileId, string? Extension);
 
@@ -157,9 +162,15 @@ public sealed class LibraryViewHandlers(IAppDbContext db, ICurrentUser me, IItem
         var viewer = await filter.ForAsync(uid, ct);
         var files = filter.Files(db.Files.AsNoTracking().Where(f => f.WorkspaceId == q.WorkspaceId && !f.IsDeleted
                                                                      && (f.FolderId == null ? root == null : folderIds.Contains(f.FolderId.Value))), viewer);
+        // A file lacks a required value when it has no stored value for one of those columns (empty values are not stored).
+        var required = columns.Where(c => c.Required).Select(c => c.Id).ToList();
+        var lacking = required.Count == 0 ? files.Where(_ => false)
+            : files.Where(x => db.FileColumnValues.Count(v => v.FileId == x.Id && required.Contains(v.ColumnId) && v.Value != "null" && v.Value != "\"\"" && v.Value != "[]") < required.Count);
+        var needAttention = required.Count == 0 ? 0 : await lacking.CountAsync(ct);
         var current = q.FolderId ?? root?.Id;
         IQueryable<Folder> folders = db.Folders.Where(_ => false);
-        if (!view.Flat)
+        if (q.Attention) files = lacking;
+        else if (!view.Flat)
         {
             files = files.Where(f => f.FolderId == current);
             folders = filter.Folders(db.Folders.AsNoTracking().Where(f => f.WorkspaceId == q.WorkspaceId && f.ParentId == current && !f.IsDeleted && (root != null || !f.IsLibrary)), viewer);
@@ -204,7 +215,7 @@ public sealed class LibraryViewHandlers(IAppDbContext db, ICurrentUser me, IItem
                 : byKey.ContainsKey(view.GroupBy) ? (vals.GetValueOrDefault(view.GroupBy) is { } gv ? Text(gv) : null) : SystemText(i, view.GroupBy);
             return new LibraryRowDto(i, vals, group);
         }).ToList();
-        return new LibraryPageDto(rows, folderCount + fileCount, q.SafePage, q.SafePageSize, columns.Select(ColumnValues.ToDto).ToList(), view);
+        return new LibraryPageDto(rows, folderCount + fileCount, q.SafePage, q.SafePageSize, columns.Select(ColumnValues.ToDto).ToList(), view, needAttention);
     }
 
     private static string Text(JsonElement v) => v.ValueKind switch

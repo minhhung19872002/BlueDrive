@@ -136,6 +136,30 @@ public class LibraryTests(ApiFactory factory)
     }
 
     [Fact]
+    public async Task Files_that_need_attention_lack_a_required_value_in_any_folder()
+    {
+        var (owner, _, _) = await factory.CreateUserClientAsync("bien_tap");
+        var ws = (await (await owner.PostAsJsonAsync("/api/v1/workspaces", new { name = "Space chú ý", type = "group" })).ReadJsonAsync()).GetProperty("id").GetGuid();
+        var lib = (await (await owner.GetAsync($"/api/v1/workspaces/{ws}/libraries")).ReadJsonAsync()).EnumerateArray().Single().GetProperty("id").GetGuid();
+        var items = $"/api/v1/workspaces/{ws}/libraries/{lib}/items";
+        var folder = (await (await owner.PostAsJsonAsync("/api/v1/folders", new { workspaceId = ws, name = "Hồ sơ" })).ReadJsonAsync()).GetProperty("id").GetGuid();
+        var a = (await StorageTests.UploadAsync(owner, ws, null, "a.png", Png(3))).GetProperty("fileId").GetGuid();
+        var b = (await StorageTests.UploadAsync(owner, ws, folder, "b.png", Png(4))).GetProperty("fileId").GetGuid();
+        (await (await owner.GetAsync(items)).ReadJsonAsync()).GetProperty("needAttention").GetInt32().Should().Be(0, "no column is required");
+
+        // A required column added later: every file lacks it, the one in the folder too.
+        await (await owner.PostAsJsonAsync($"/api/v1/workspaces/{ws}/libraries/{lib}/columns", new { name = "Người duyệt", type = "text", required = true })).ReadJsonAsync();
+        (await (await owner.GetAsync(items)).ReadJsonAsync()).GetProperty("needAttention").GetInt32().Should().Be(2);
+        var page = await (await owner.GetAsync($"{items}?attention=true")).ReadJsonAsync();
+        page.GetProperty("items").EnumerateArray().Select(r => r.GetProperty("item").GetProperty("id").GetGuid()).Should().BeEquivalentTo([a, b]);
+
+        (await owner.PutAsJsonAsync("/api/v1/files/columns", new { fileIds = new[] { b }, values = new { nguoi_duyet = "Lan" } })).EnsureSuccessStatusCode();
+        page = await (await owner.GetAsync($"{items}?attention=true")).ReadJsonAsync();
+        page.GetProperty("needAttention").GetInt32().Should().Be(1);
+        page.GetProperty("items").EnumerateArray().Select(r => r.GetProperty("item").GetProperty("id").GetGuid()).Should().Equal(a);
+    }
+
+    [Fact]
     public async Task Check_out_keeps_others_from_changing_and_a_library_of_its_own_has_its_rules()
     {
         var (owner, _, _) = await factory.CreateUserClientAsync("bien_tap");
