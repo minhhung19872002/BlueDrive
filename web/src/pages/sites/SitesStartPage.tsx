@@ -17,7 +17,7 @@ import CreateSiteModal from '@/features/sites/CreateSiteModal'
 import { useEntitlements } from '@/features/sites/hooks'
 import { themeVariables } from '@/features/sites/siteLinks'
 
-type Kind = 'frequent' | 'followed' | 'all'
+type Kind = 'frequent' | 'followed' | 'suggested' | 'all'
 
 function SiteCardView({ site }: { site: SiteCard }) {
   const { t } = useTranslation()
@@ -108,6 +108,7 @@ export default function SitesStartPage() {
           options={[
             { value: 'frequent', label: t('sites.start.frequent') },
             { value: 'followed', label: t('sites.start.followed') },
+            { value: 'suggested', label: t('sites.start.suggested') },
             { value: 'all', label: t('sites.start.all') },
           ]}
         />

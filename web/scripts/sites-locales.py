@@ -27,9 +27,10 @@ L = {
                   "ms": ("Malay", "Tiếng Mã Lai"), "ar": ("Arabic", "Tiếng Ả Rập"), "he": ("Hebrew", "Tiếng Do Thái"), "ru": ("Russian", "Tiếng Nga")},
     "start": {
       "title": ("Sites", "Site"), "description": ("Sites you visit, follow and can open.", "Site bạn hay vào, theo dõi và mở được."),
-      "frequent": ("Frequent", "Hay vào"), "followed": ("Following", "Đang theo dõi"), "all": ("All sites", "Mọi site"),
+      "frequent": ("Frequent", "Hay vào"), "followed": ("Following", "Đang theo dõi"), "suggested": ("Suggested", "Gợi ý"), "all": ("All sites", "Mọi site"),
       "search": ("Find a site", "Tìm site"),
       "empty": {"frequent": ("Sites you visit will show here.", "Site bạn vào sẽ hiện ở đây."), "followed": ("Follow a site to find it here.", "Theo dõi một site để thấy ở đây."),
+                "suggested": ("No suggestion for now: you already know every site you can open.", "Chưa có gợi ý: bạn đã biết mọi site mình mở được."),
                 "all": ("No site yet.", "Chưa có site nào.")},
     },
     "create": {

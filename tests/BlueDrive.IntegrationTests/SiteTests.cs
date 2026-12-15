@@ -289,4 +289,28 @@ public class SiteTests(ApiFactory factory)
         (await owner.PutAsJsonAsync($"/api/v1/sites/{id}", new { title = "Cổng", privacy = "private" })).StatusCode.Should().Be(HttpStatusCode.NoContent);
         (await reader.GetAsync($"/api/v1/sites/{id}")).StatusCode.Should().Be(HttpStatusCode.NotFound);
     }
+
+    [Fact]
+    public async Task Suggested_sites_are_those_others_use_that_I_never_opened()
+    {
+        await EnableSitesAsync(factory);
+        var (owner, _, _) = await factory.CreateUserClientAsync("bien_tap");
+        var (fan, _, _) = await factory.CreateUserClientAsync("chi_xem");
+        var (reader, _, _) = await factory.CreateUserClientAsync("chi_xem");
+        var busy = await CreateSiteAsync(owner, "Site đông người", privacy: "public");
+        var quiet = await CreateSiteAsync(owner, "Site vắng", privacy: "public");
+        await fan.GetAsync($"/api/v1/sites/by-alias/{busy.GetProperty("alias").GetString()}");
+        await fan.PostAsync($"/api/v1/sites/{busy.GetProperty("id").GetGuid()}/follow", null);
+
+        var ids = (await (await reader.GetAsync("/api/v1/sites?kind=suggested")).ReadJsonAsync()).EnumerateArray().Select(x => x.GetProperty("id").GetGuid()).ToList();
+        ids.Should().Contain(busy.GetProperty("id").GetGuid()).And.Contain(quiet.GetProperty("id").GetGuid());
+        ids.IndexOf(busy.GetProperty("id").GetGuid()).Should().BeLessThan(ids.IndexOf(quiet.GetProperty("id").GetGuid()), "more people visit and follow it");
+
+        // Once visited, it is no longer a suggestion (it is in "frequent").
+        await reader.GetAsync($"/api/v1/sites/by-alias/{busy.GetProperty("alias").GetString()}");
+        (await (await reader.GetAsync("/api/v1/sites?kind=suggested")).ReadJsonAsync()).EnumerateArray().Select(x => x.GetProperty("id").GetGuid())
+            .Should().NotContain(busy.GetProperty("id").GetGuid());
+        (await (await fan.GetAsync("/api/v1/sites?kind=suggested")).ReadJsonAsync()).EnumerateArray().Select(x => x.GetProperty("id").GetGuid())
+            .Should().NotContain(busy.GetProperty("id").GetGuid(), "the fan follows it");
+    }
 }

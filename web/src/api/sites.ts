@@ -264,7 +264,7 @@ export async function getEntitlements(): Promise<SiteEntitlements> {
   return data
 }
 
-export async function listSites(kind: 'all' | 'followed' | 'frequent' | 'member' = 'all', query?: string, filters?: { hubId?: string; type?: SiteType }): Promise<SiteCard[]> {
+export async function listSites(kind: 'all' | 'followed' | 'frequent' | 'member' | 'suggested' = 'all', query?: string, filters?: { hubId?: string; type?: SiteType }): Promise<SiteCard[]> {
   const { data } = await api.get<SiteCard[]>('/sites', { params: { kind, query: query || undefined, hubId: filters?.hubId, type: filters?.type } })
   return data
 }

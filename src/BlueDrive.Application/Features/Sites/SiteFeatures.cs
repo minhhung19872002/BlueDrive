@@ -28,7 +28,8 @@ public sealed record GetSiteQuery(Guid Id) : IRequest<SiteDto>;
 
 public sealed record GetSiteByAliasQuery(string Alias) : IRequest<SiteLookupDto>;
 
-/// <param name="Kind">all (every site I can open), followed, frequent (visited lately), member (I am in its groups).</param>
+/// <param name="Kind">all (every site I can open), followed, frequent (visited lately), member (I am in its groups), suggested (SP-006: sites I can open but
+/// never visited nor follow, the ones others visit and follow most first).</param>
 public sealed record ListMySitesQuery(string Kind = "all", string? Query = null, int Take = 100, Guid? HubId = null, SiteType? Type = null) : IRequest<IReadOnlyList<SiteCardDto>>;
 
 public sealed record UpdateSiteInfoCommand(Guid Id, string Title, string? Description, SitePrivacy Privacy, Guid? ClassificationLabelId) : IRequest<Unit>;
@@ -170,6 +171,12 @@ public sealed class SiteHandlers(IAppDbContext db, SiteAccess access, AccessFilt
             var visited = db.RecentItems.Where(r => r.UserId == uid && r.Action == SiteVisits.Action).Select(r => r.ItemId);
             sites = sites.Where(s => visited.Contains(s.Id));
         }
+        else if (q.Kind == "suggested")
+        {
+            var mine = db.RecentItems.Where(r => r.UserId == uid && r.Action == SiteVisits.Action).Select(r => r.ItemId);
+            var followed = db.SiteFollows.Where(f => f.UserId == uid && f.TargetKind == FollowTargetKind.Site && f.DeletedAt == null).Select(f => f.TargetId);
+            sites = sites.Where(s => !mine.Contains(s.Id) && !followed.Contains(s.Id));
+        }
         else if (q.Kind == "member")
         {
             var groups = db.SpaceGroups.Where(g => viewer.Principals.Contains(g.Id)).Select(g => g.RootId);
@@ -178,6 +185,8 @@ public sealed class SiteHandlers(IAppDbContext db, SiteAccess access, AccessFilt
         // Site directory filters (spec 6.7.5): a hub (its sites and the hub) and the site type.
         if (q.HubId is { } hubFilter) sites = sites.Where(s => s.HubId == hubFilter || s.Id == hubFilter);
         if (q.Type is { } typeFilter) sites = sites.Where(s => s.Type == typeFilter);
+        var suggested = q.Kind == "suggested";
+        var since = clock.GetUtcNow().UtcDateTime.AddDays(-30);
         var rows = await sites.Join(db.Workspaces, s => s.SpaceId, w => w.Id, (s, w) => new { s, w.Name, w.Description, w.Status })
             .Where(x => x.Status != SpaceStatus.Deleted)
             .Where(x => q.Query == null || DbFn.Unaccent(x.Name.ToLower()).Contains(DbFn.Unaccent(q.Query.ToLower())) || x.s.UrlAlias.Contains(q.Query.ToLower()))
@@ -186,10 +195,17 @@ public sealed class SiteHandlers(IAppDbContext db, SiteAccess access, AccessFilt
                 x.s.Id, x.s.UrlAlias, x.Name, x.Description, x.s.Type, x.s.LogoFileId, x.s.ThemeId, x.s.IsHub, x.s.HubId, x.s.CreatedAt,
                 Visited = db.RecentItems.Where(r => r.UserId == uid && r.ItemId == x.s.Id && r.Action == SiteVisits.Action).Select(r => (DateTime?)r.AccessedAt).FirstOrDefault(),
                 Following = db.SiteFollows.Any(f => f.UserId == uid && f.TargetKind == FollowTargetKind.Site && f.TargetId == x.s.Id && f.DeletedAt == null),
+                // How much others use it: people who visited it in the last 30 days and people who follow it.
+                Popularity = suggested
+                    ? db.RecentItems.Count(r => r.ItemId == x.s.Id && r.Action == SiteVisits.Action && r.AccessedAt > since)
+                      + db.SiteFollows.Count(f => f.TargetKind == FollowTargetKind.Site && f.TargetId == x.s.Id && f.DeletedAt == null)
+                    : 0,
             })
             .ToListAsync(ct);
         var themes = await db.SiteThemes.AsNoTracking().ToDictionaryAsync(t => t.Id, t => t.Palette, ct);
-        var ordered = q.Kind == "frequent" ? rows.OrderByDescending(r => r.Visited) : rows.OrderBy(r => r.Name, StringComparer.CurrentCultureIgnoreCase);
+        var ordered = q.Kind == "frequent" ? rows.OrderByDescending(r => r.Visited)
+            : suggested ? rows.OrderByDescending(r => r.Popularity).ThenByDescending(r => r.CreatedAt)
+            : rows.OrderBy(r => r.Name, StringComparer.CurrentCultureIgnoreCase);
         var cards = new List<SiteCardDto>();
         foreach (var r in ordered.Take(Math.Clamp(q.Take, 1, 500)))
             cards.Add(new SiteCardDto(r.Id, r.UrlAlias, r.Name, r.Description, r.Type, r.LogoFileId,

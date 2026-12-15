@@ -59,11 +59,13 @@
       "description": "Sites you visit, follow and can open.",
       "frequent": "Frequent",
       "followed": "Following",
+      "suggested": "Suggested",
       "all": "All sites",
       "search": "Find a site",
       "empty": {
         "frequent": "Sites you visit will show here.",
         "followed": "Follow a site to find it here.",
+        "suggested": "No suggestion for now: you already know every site you can open.",
         "all": "No site yet."
       }
     },

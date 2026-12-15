@@ -59,11 +59,13 @@
       "description": "Site bạn hay vào, theo dõi và mở được.",
       "frequent": "Hay vào",
       "followed": "Đang theo dõi",
+      "suggested": "Gợi ý",
       "all": "Mọi site",
       "search": "Tìm site",
       "empty": {
         "frequent": "Site bạn vào sẽ hiện ở đây.",
         "followed": "Theo dõi một site để thấy ở đây.",
+        "suggested": "Chưa có gợi ý: bạn đã biết mọi site mình mở được.",
         "all": "Chưa có site nào."
       }
     },
