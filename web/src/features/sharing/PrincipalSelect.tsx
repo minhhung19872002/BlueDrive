@@ -127,7 +127,7 @@ export default function PrincipalSelect(props: MultiProps | SingleProps) {
             <Space size={6}>
               <PrincipalIcon type={o.type} />
               <span>{o.label}</span>
-              {o.hint && <span style={{ color: 'rgba(0,0,0,0.45)', fontSize: 12 }}>{o.hint}</span>}
+              {o.hint && <span style={{ color: 'var(--bd-text-3)', fontSize: 12 }}>{o.hint}</span>}
             </Space>
           ),
         })),

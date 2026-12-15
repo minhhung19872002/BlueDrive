@@ -20,7 +20,7 @@ Chỉ ghi `Có` khi thấy bằng chứng trong mã; chỗ chưa xác nhận ghi
 
 | Khu vực | Có | Một phần | Chưa | Cố ý khác | Ngoài phạm vi | Tổng |
 |---|---|---|---|---|---|---|
-| 1. Shell / điều hướng | 13 | 6 | 5 | 0 | 3 | 27 |
+| 1. Shell / điều hướng | 14 | 6 | 4 | 0 | 3 | 27 |
 | 2. Thao tác tệp | 21 | 2 | 1 | 1 | 2 | 27 |
 | 3. Chia sẻ | 24 | 2 | 0 | 1 | 0 | 27 |
 | 4. Quyền và truy cập | 8 | 1 | 0 | 0 | 0 | 9 |
@@ -33,7 +33,7 @@ Chỉ ghi `Có` khi thấy bằng chứng trong mã; chỗ chưa xác nhận ghi
 | 11. Thông báo, email, hoạt động | 5 | 3 | 3 | 0 | 0 | 11 |
 | 12. Liên quan quản trị (người dùng thấy) | 7 | 2 | 1 | 0 | 2 | 12 |
 | 13. Di động và máy tính | 8 | 2 | 4 | 0 | 0 | 14 |
-| **Tổng** | **141** | **30** | **23** | **2** | **8** | **204** |
+| **Tổng** | **142** | **30** | **22** | **2** | **8** | **204** |
 
 ## 1. Shell / điều hướng
 
@@ -58,7 +58,7 @@ Chỉ ghi `Có` khi thấy bằng chứng trong mã; chỗ chưa xác nhận ghi
 | OD-017 | Storage meter | Có | Thanh dung lượng ở menu trái (`sider.storageUsed`), `/storage` — `StoragePage`; API `GET /api/v1/storage/usage` | S: How much storage do I have in OneDrive |
 | OD-018 | Notifications (chuông) | Có | `components/NotificationBell.tsx`, thời gian thực qua SignalR (`DbNotificationPublisher`), *Đánh dấu tất cả đã đọc* | S: Find your way around OneDrive for work or school |
 | OD-019 | Help & feedback | Một phần | `/support` (phiếu hỗ trợ, mức khẩn cấp), `FeedbackModal`; thiếu trợ giúp/bài hướng dẫn trong ứng dụng | S: OneDrive help & learning |
-| OD-020 | Dark mode (web) | Chưa | Web chỉ có giao diện sáng (không có `theme`/`darkAlgorithm` ở `MainLayout`); app di động (`settings.darkMode`) và Desktop có sáng/tối | S: Dark mode in OneDrive |
+| OD-020 | Dark mode (web) | Có | Menu tài khoản › *Giao diện*: Theo hệ thống (mặc định) / Sáng / Tối, nhớ theo trình duyệt (`stores/appearance.ts`); AntD `darkAlgorithm` + biến `--bd-*` cho CSS riêng; phép đo bố cục đo cả hai chế độ | S: Dark mode in OneDrive |
 | OD-021 | Ngôn ngữ giao diện | Một phần | Menu tài khoản → Language (`MainLayout` `rememberLanguage`), API theo `Accept-Language` (`ServerText.en.json`); chỉ 2 ngôn ngữ en/vi (OneDrive ~100) | S: Change the language OneDrive uses |
 | OD-022 | Keyboard shortcuts | Một phần | `FileExplorer`: Del, F2, Enter, Ctrl+A, Ctrl+C/X/V; thiếu bảng phím tắt (`?`) và phím điều hướng/chia sẻ khác | S: Keyboard shortcuts in OneDrive |
 | OD-023 | Ô tìm kiếm chung trên đầu trang | Có | `header.searchPlaceholder` → `/search` | S: Find your way around OneDrive for work or school |
@@ -322,7 +322,7 @@ Các dòng `Chưa`/`Một phần` người dùng thường gặp hằng ngày, x
 | 10 | OD-133 | Chú thích / sửa PDF (annotate) | Mở PDF ở chế độ sửa của ONLYOFFICE (bỏ `pdf` khỏi `VIEW_ONLY`, ONLYOFFICE ≥8 có PDF editor) để đánh dấu, ký, điền biểu mẫu. |
 | 11 | OD-009 | Photos — dạng xem ảnh theo dòng thời gian | Trang `/photos`: API `GET /me/photos?cursor=` (ảnh/video mọi thư mục, theo ngày chụp/tải), lưới ảo `Listy` nhóm theo tháng. |
 | 12 | OD-051 | File request (thu tệp từ người khác vào thư mục) — **xong 15/12** | Loại liên kết *Chỉ tải lên* trên thư mục (`POST /share-links` `kind=request`), trang ẩn danh `/r/:token` nhập tên + kéo thả, tệp vào thư mục, báo chủ. |
-| 13 | OD-020 | Dark mode (web) | Công tắc giao diện ở menu tài khoản; `ConfigProvider` `theme.darkAlgorithm` + biến CSS, nhớ lựa chọn, theo hệ thống mặc định. |
+| 13 | OD-020 | Dark mode (web) — **xong 15/12** | Công tắc giao diện ở menu tài khoản; `ConfigProvider` `theme.darkAlgorithm` + biến CSS, nhớ lựa chọn, theo hệ thống mặc định. |
 | 14 | OD-098 | Restore your OneDrive (về một thời điểm, 30 ngày) | Trang `/settings/restore`: biểu đồ thay đổi theo ngày từ audit, chọn thời điểm → lệnh nền khôi phục phiên bản/thùng rác/đổi tên của Drive của tôi. |
 | 15 | OD-130 | Open in desktop app | Nút *Mở trong ứng dụng* gọi `ms-word:ofe|u|<WOPI/WebDAV URL>` hoặc mở ONLYOFFICE Desktop/BlueDrive Desktop cho tệp đã đồng bộ. |
 | 16 | OD-199 | Chia sẻ từ di động | Màn chia sẻ đầy đủ trên app: mời người/nhóm (`POST /shares`), danh sách quyền (`GET /access/file/{id}`), đổi/gỡ. |

@@ -96,14 +96,14 @@ textarea.bs-title-input { font-size: 32px !important; font-weight: 700; padding:
 .bs-insert:hover, .bs-insert:focus-within { opacity: 1; }
 .bs-insert-section { margin: 12px 0; }
 .bs-toolbox-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; margin-top: 4px; }
-.bs-toolbox-item { display: flex; flex-direction: column; align-items: center; gap: 4px; border: 1px solid #e5e5e5; border-radius: 6px; background: #fff; padding: 8px 4px;
+.bs-toolbox-item { display: flex; flex-direction: column; align-items: center; gap: 4px; border: 1px solid var(--bd-border); border-radius: 6px; background: var(--bd-surface); padding: 8px 4px;
   cursor: pointer; font-size: 12px; text-align: center; }
 .bs-toolbox-item:hover, .bs-toolbox-item:focus-visible { border-color: var(--bd-primary); }
 .bs-rte-wrapper { border: 1px solid var(--site-neutral); border-radius: 6px; }
 .bs-rte-toolbar { padding: 4px; border-bottom: 1px solid var(--site-neutral); }
 .bs-rte-editing { min-height: 80px; padding: 8px 12px; outline: none; }
 .bs-color-dot { width: 22px; height: 22px; border-radius: 50%; border: 1px solid rgba(0, 0, 0, 0.2); cursor: pointer; }
-.bs-preview-mobile { width: 375px; max-width: 100%; margin: 0 auto; border: 1px solid #ddd; border-radius: 12px; padding: 12px; overflow-x: hidden; }
+.bs-preview-mobile { width: 375px; max-width: 100%; margin: 0 auto; border: 1px solid var(--bd-border); border-radius: 12px; padding: 12px; overflow-x: hidden; }
 .bs-preview-mobile .bs-section-grid { grid-template-columns: minmax(0, 1fr) !important; }
 .bs-preview-mobile .bs-page-body.bs-with-vertical { grid-template-columns: minmax(0, 1fr); }
 .bs-preview-mobile .bs-hero-tiles { grid-template-columns: 1fr; grid-auto-rows: 200px; }

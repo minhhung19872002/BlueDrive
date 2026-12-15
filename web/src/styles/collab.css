@@ -7,7 +7,7 @@
   z-index: 1000;
   display: flex;
   flex-direction: column;
-  background: #fff;
+  background: var(--bd-surface);
 }
 
 .bd-office-bar {
@@ -17,7 +17,7 @@
   min-height: 48px;
   padding: 6px 12px;
   border-bottom: 1px solid var(--bd-border);
-  background: #fff;
+  background: var(--bd-surface);
 }
 
 .bd-office-title {
@@ -52,12 +52,12 @@
   align-items: center;
   justify-content: center;
   padding: 16px;
-  background: #fff;
+  background: var(--bd-surface);
 }
 
 .bd-public-stage .bd-office-frame,
 .bd-public-preview .bd-office-frame {
-  background: #fff;
+  background: var(--bd-surface);
 }
 
 /* Versions */
@@ -140,7 +140,7 @@
   padding: 10px;
   border: 1px solid var(--bd-border);
   border-radius: 8px;
-  background: #fafafa;
+  background: var(--bd-surface-2);
 }
 
 .bd-composer-actions {
@@ -167,7 +167,7 @@
 }
 
 .bd-search-hit:hover {
-  background: #f5f9ff;
+  background: var(--bd-hover);
 }
 
 .bd-search-hit:last-child {
@@ -198,7 +198,7 @@
 .bd-search-hit mark,
 .bd-search-snippet mark {
   padding: 0 1px;
-  background: #ffe58f;
+  background: var(--bd-mark);
   color: inherit;
   border-radius: 2px;
 }
@@ -206,7 +206,7 @@
 .bd-search-snippet {
   display: block;
   margin: 2px 0;
-  color: rgba(0, 0, 0, 0.65);
+  color: var(--bd-text-2);
   word-break: break-word;
 }
 
@@ -214,7 +214,7 @@
   display: flex;
   flex-wrap: wrap;
   gap: 4px 12px;
-  color: rgba(0, 0, 0, 0.45);
+  color: var(--bd-text-3);
   font-size: 12px;
 }
 

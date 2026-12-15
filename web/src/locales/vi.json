@@ -76,6 +76,12 @@
     "accessReports": "Báo cáo quyền truy cập"
   },
   "header": {
+    "appearance": {
+      "title": "Giao diện",
+      "system": "Theo hệ thống",
+      "light": "Sáng",
+      "dark": "Tối"
+    },
     "searchPlaceholder": "Tìm kiếm tài liệu, thư mục...",
     "upload": "Tải lên",
     "new": "Mới",

@@ -117,9 +117,9 @@ export default function FileRequestPage() {
                 <li key={p.uid}>
                   <div className="bd-file-request-row">
                     {p.state === 'sent' ? (
-                      <CheckCircleFilled style={{ color: 'var(--ant-color-success)' }} aria-label={t('fileRequest.public.sent')} />
+                      <CheckCircleFilled style={{ color: '#52c41a' }} aria-label={t('fileRequest.public.sent')} />
                     ) : p.state === 'failed' ? (
-                      <CloseCircleFilled style={{ color: 'var(--ant-color-error)' }} aria-label={t('fileRequest.public.failed')} />
+                      <CloseCircleFilled style={{ color: '#ff4d4f' }} aria-label={t('fileRequest.public.failed')} />
                     ) : null}
                     <Typography.Text ellipsis style={{ flex: 1, minWidth: 0 }}>{p.savedAs ?? p.file.name}</Typography.Text>
                     <Typography.Text type="secondary" style={{ fontSize: 12, flex: 'none' }}>{formatBytes(p.file.size)}</Typography.Text>

@@ -31,6 +31,8 @@ import {
   PlusOutlined,
   TeamOutlined,
   TranslationOutlined,
+  BgColorsOutlined,
+  CheckOutlined,
   UploadOutlined,
   UserOutlined,
 } from '@ant-design/icons'
@@ -49,6 +51,7 @@ import StorageUsage from '@/components/StorageUsage'
 import { useMyWorkspaces } from '@/features/drive/hooks'
 import { useEntitlements } from '@/features/sites/hooks'
 import { rememberLanguage, type AppLanguage } from '@/i18n'
+import { useAppearance, type Appearance } from '@/stores/appearance'
 import DriveGlobalHost from '@/features/drive/upload/DriveGlobalHost'
 import { useOfficeHeaderMenu } from '@/features/office/useOfficeNewMenu'
 import { useUploadLauncher } from '@/features/drive/upload/useUploadLauncher'
@@ -226,6 +229,8 @@ export default function MainLayout() {
     },
   }
 
+  const appearance = useAppearance((s) => s.choice)
+  const setAppearance = useAppearance((s) => s.setChoice)
   const userMenu: MenuProps = {
     items: [
       { key: '/profile', icon: <UserOutlined />, label: t('header.profile') },
@@ -243,12 +248,23 @@ export default function MainLayout() {
           { key: 'lang:vi', label: 'Tiếng Việt' },
         ],
       },
+      {
+        key: 'appearance',
+        icon: <BgColorsOutlined />,
+        label: t('header.appearance.title'),
+        children: (['system', 'light', 'dark'] as const).map((a) => ({
+          key: `look:${a}`,
+          label: t(`header.appearance.${a}`),
+          icon: appearance === a ? <CheckOutlined /> : <span className="bd-menu-icon-space" aria-hidden />,
+        })),
+      },
       { type: 'divider' },
       { key: 'logout', icon: <LogoutOutlined />, label: t('header.logout'), danger: true },
     ],
     onClick: ({ key }) => {
       if (key === 'logout') void logout()
       else if (key === 'feedback') setFeedbackOpen(true)
+      else if (key.startsWith('look:')) setAppearance(key.slice(5) as Appearance)
       else if (key.startsWith('lang:')) {
         const lang = key.slice(5) as AppLanguage
         rememberLanguage(lang)

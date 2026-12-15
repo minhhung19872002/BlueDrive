@@ -5,8 +5,8 @@
   padding: 12px;
   max-height: 420px;
   overflow: auto;
-  background: #f6f8fa;
-  border: 1px solid #e5e7eb;
+  background: var(--bd-surface-2);
+  border: 1px solid var(--bd-border);
   border-radius: 6px;
   font-family: Consolas, 'Courier New', monospace;
   font-size: 12px;
@@ -25,17 +25,17 @@
 
 /* Highlighted report job (/reports?id=...). */
 .bd-row-highlight > td {
-  background: #e6f4ff !important;
+  background: var(--bd-selected) !important;
   transition: background 0.6s;
 }
 
 /* Overdue support tickets. */
 .bd-row-overdue > td {
-  background: #fff1f0 !important;
+  background: var(--bd-error-bg) !important;
 }
 
 .bd-row-overdue:hover > td {
-  background: #ffe1de !important;
+  background: var(--bd-error-bg-strong) !important;
 }
 
 .bd-form-actions .ant-form-item-label > label {
@@ -72,8 +72,8 @@
   min-width: 200px;
   max-width: 320px;
   padding: 8px 12px;
-  background: #fff;
-  border: 1px solid #e5e7eb;
+  background: var(--bd-surface);
+  border: 1px solid var(--bd-border);
   border-radius: 6px;
   box-shadow: 0 6px 16px rgba(0, 0, 0, 0.12);
   font-size: 12px;
@@ -83,7 +83,7 @@
 .bd-chart-tooltip-title {
   margin-bottom: 4px;
   font-weight: 600;
-  color: #1f2937;
+  color: var(--bd-text);
   word-break: break-word;
 }
 
@@ -102,11 +102,11 @@
 
 .bd-chart-tooltip-name {
   flex: 1;
-  color: #4b5563;
+  color: var(--bd-text-2);
 }
 
 .bd-chart-tooltip-value {
-  color: #1f2937;
+  color: var(--bd-text);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }

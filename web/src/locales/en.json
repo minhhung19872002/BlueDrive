@@ -76,6 +76,12 @@
     "accessReports": "Access reports"
   },
   "header": {
+    "appearance": {
+      "title": "Appearance",
+      "system": "Same as system",
+      "light": "Light",
+      "dark": "Dark"
+    },
     "searchPlaceholder": "Search files, folders...",
     "upload": "Upload",
     "new": "New",

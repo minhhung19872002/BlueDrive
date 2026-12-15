@@ -105,7 +105,7 @@
 .bs-quicklink { display: flex; gap: 8px; align-items: center; padding: 8px; border-radius: 6px; border: 1px solid var(--site-neutral, #eee); color: inherit; }
 .bs-quicklinks-tiles .bs-quicklink, .bs-quicklinks-grid .bs-quicklink, .bs-quicklinks-filmstrip .bs-quicklink { flex-direction: column; align-items: stretch; }
 .bs-link-card { display: flex; flex-direction: column; gap: 4px; padding: 12px; border: 1px solid var(--site-neutral, #eee); border-radius: 8px; color: inherit; }
-.bs-site-tile { display: flex; gap: 10px; align-items: center; padding: 10px; border: 1px solid #eee; border-top: 4px solid; border-radius: 8px; color: inherit; min-width: 0; }
+.bs-site-tile { display: flex; gap: 10px; align-items: center; padding: 10px; border: 1px solid var(--bd-border); border-top: 4px solid; border-radius: 8px; color: inherit; min-width: 0; }
 .bs-sites-compact { display: flex; flex-direction: column; gap: 8px; }
 .bs-event-date { display: flex; flex-direction: column; align-items: center; width: 52px; padding: 4px; border-radius: 6px; background: var(--site-primary); color: var(--site-on-primary); }
 .bs-event-date b { font-size: 20px; line-height: 1.1; }
@@ -120,7 +120,7 @@
 .bs-search-wide { width: min(480px, 90vw); }
 .bs-search-kind { font-size: 11px; text-transform: uppercase; opacity: 0.6; margin-right: 4px; }
 .bs-search-snippet { margin-bottom: 4px; color: var(--ant-color-text); }
-.bs-search-snippet mark, .bd-list-item-meta-title mark { background: #fff1b8; padding: 0 1px; }
+.bs-search-snippet mark, .bd-list-item-meta-title mark { background: var(--bd-mark); padding: 0 1px; }
 .bs-search-bookmark { margin-bottom: 8px; border-left: 3px solid #faad14; }
 .bs-search-refiner { display: flex; flex-direction: column; gap: 4px; }
 @media (max-width: 768px) { .bs-header-search { width: 140px; } }

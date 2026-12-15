@@ -1520,3 +1520,7 @@ Mã ở `src/BlueDrive.Api/BlueAdmin/`, phép thử `BlueAdminContractTests`.
   của người đó lúc tải — mất quyền tải lên/chia sẻ ở đó, bị khoá hay tổ chức tắt liên kết *Bất kỳ ai* là yêu cầu trả 410. Tên người gửi
   ghép đầu tên tệp, trùng tên thì thêm "(1)" (người gửi không ghi đè được gì); người gửi chỉ nhận lại tên tệp đã lưu. Tối đa 512 MB/tệp
   (multipart), giới hạn tốc độ như liên kết công khai.
+- **Chế độ tối của web (OD-020, 15/12/2026).** Lựa chọn Theo hệ thống / Sáng / Tối trong menu tài khoản, lưu `localStorage`
+  (`bd.appearance`, như ngôn ngữ — không đồng bộ giữa máy). `LocaleRoot` đổi `ConfigProvider` sang `darkTheme` (AntD `darkAlgorithm`, xanh
+  thương hiệu sáng hơn cho đủ tương phản); CSS riêng đọc biến `--bd-*`, đặt `data-theme` trên `<html>` ngay khi nạp mô-đun nên không loé
+  sáng. Trang PDF giữ nền trắng; trình xem tệp vốn tối; site dùng bảng màu của chủ đề site.

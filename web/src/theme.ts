@@ -1,4 +1,4 @@
-import type { ThemeConfig } from 'antd'
+import { theme as antdTheme, type ThemeConfig } from 'antd'
 
 export const PRIMARY_COLOR = '#0b5394'
 
@@ -24,6 +24,27 @@ export const theme: ThemeConfig = {
       headerPadding: '0 16px',
       siderBg: '#ffffff',
       bodyBg: '#f5f7fa',
+    },
+  },
+}
+
+/** OD-020: dark mode. AntD's dark algorithm; the brand blue lightened so links and primary buttons keep their contrast on dark grey. */
+export const darkTheme: ThemeConfig = {
+  algorithm: antdTheme.darkAlgorithm,
+  token: {
+    colorPrimary: '#3b82c4',
+    colorInfo: '#3b82c4',
+    colorLink: '#6ea8e0',
+    fontFamily: FONT_FAMILY,
+    borderRadius: 6,
+  },
+  components: {
+    Layout: {
+      headerBg: '#1f1f1f',
+      headerHeight: 64,
+      headerPadding: '0 16px',
+      siderBg: '#1f1f1f',
+      bodyBg: '#141414',
     },
   },
 }

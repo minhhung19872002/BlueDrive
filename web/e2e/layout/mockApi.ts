@@ -63,6 +63,16 @@ const FIXED: [RegExp, unknown][] = [
   [/^\/api\/v1\/auth\/mode$/, { mode: 'blueid' }],
   [/^\/api\/v1\/me\/entitlements$/, { sites: true, siteCreation: 'everyone', canCreateSites: true, canAdministerSites: true }],
   [/^\/api\/v1\/platform$/, { operator: true }],
+  // The public file request page reads through its own client (publicApi), which the samples do not cover.
+  [
+    /^\/api\/v1\/public\/s\/[^/]+\/request$/,
+    {
+      folderName: 'Quarterly budget review for the provincial population data centre — final revised version',
+      requestedByName: PERSON,
+      organizationName: 'Trung tâm Thông tin, Chuyển đổi số và Dịch vụ dân số',
+      expiresAt: '2026-12-31T10:00:00Z',
+    },
+  ],
 ]
 
 const samples = buildSamples()
