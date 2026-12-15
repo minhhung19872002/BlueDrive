@@ -1,0 +1,60 @@
+# Tiến độ: làm các mục "Chưa / Một phần" của bảng so sánh OneDrive và SharePoint
+
+Cập nhật: 2026-12-15, tạm dừng theo yêu cầu, làm tiếp vào ngày mai.
+
+Việc gốc: so BlueDrive với OneDrive (web) và BlueSite với SharePoint (web), rồi làm các dòng còn "Chưa" hoặc "Một phần". Tính năng
+dùng hằng ngày làm trước. Giao diện theo OneDrive/SharePoint, không dùng logo của Microsoft. Mỗi phần commit và push riêng.
+Bảng theo dõi: `docs/so-sanh-onedrive.md` và `docs/so-sanh-sharepoint.md`. Khi đổi một dòng, sửa cả dòng tổng của mục và dòng **Tổng**.
+
+## Đã xong (đã lên https://bluedrive.bluestar.com.vn, bản a7d2857)
+
+| Mã | Tính năng | Commit |
+|---|---|---|
+| SP-230 | Danh sách yêu thích | 5f8c034 |
+| SP-325 | Trình đọc chân thực cho trang và tin | bf0e1dd |
+| OD-167 | Ghim nhóm vào "Truy cập nhanh" | 5b297e6 |
+| SP-110 | Khối "Thuộc tính danh sách" nối với khối Danh sách | 7f4439f |
+| OD-178 | Thông báo và email khi xoá nhiều tệp | 660cec9 |
+| OD-170 | Thông báo và email khi người khác sửa tệp của mình | da8a547 |
+| OD-147 | Ngày chụp, máy ảnh, nơi chụp (EXIF) trong Chi tiết | 86cb9d7 |
+| SP-202 | Cột "Vị trí" cho danh sách | be5a068 |
+| OD-124 | Xem tệp 3D (glb/gltf/stl/obj) | ea036a0 |
+| SP-263 | Báo cáo tìm kiếm cho quản trị | a7d2857 |
+
+Tổng còn lại sau đợt này:
+- OneDrive: 154 Có, 24 Một phần, 16 Chưa.
+- SharePoint: 253 Có, 28 Một phần, 8 Chưa.
+
+## Đang dở
+
+Không có. Cây làm việc sạch, không có thay đổi chưa commit.
+
+## Việc tiếp theo
+
+1. Rà các dòng "Một phần" dùng hằng ngày còn lại trong hai bảng, ví dụ OD-159 (nhóm theo cột trong danh sách tệp).
+2. Các mục "Chưa" còn lại phần lớn là việc lớn, cần chia nhỏ trước khi làm:
+   - Photos (dòng thời gian, album).
+   - Personal Vault.
+   - Tính năng của app di động.
+   - Chú thích PDF.
+   - SP-231, SP-065, document sets, Flexible section.
+   - SP-271: khôi phục thư viện hoặc Drive về một thời điểm.
+3. Bỏ qua OD-106 vì thuộc phần Desktop của phiên khác.
+
+## Hạn chế đã biết
+
+- EXIF chỉ có cho ảnh tải lên từ bản 86cb9d7 trở đi (hoặc phiên bản mới của ảnh cũ).
+- Ngưỡng 50 mục của OD-178 đếm mỗi thư mục bị xoá là một mục, không đếm tệp bên trong.
+- Cột Vị trí không có ô chọn điểm trên bản đồ.
+- Khối Thuộc tính danh sách nối theo danh sách, không chọn khối nguồn như "dynamic data" của SharePoint.
+
+## Chờ người dùng
+
+- Chưa có quyết định nào đang chờ.
+- Máy dev thiếu RAM khi nhiều stack Docker cùng chạy. Trước khi chạy lại phép thử bố cục hoặc phép thử tích hợp, cần còn ít nhất 4 GB RAM trống.
+
+## Cách kiểm trước khi commit (đã dùng cho mọi mục trên)
+
+- Máy chủ: `scripts/ci.ps1 -SkipIntegration -SkipWeb -SkipMobile`, kèm phép thử tích hợp theo nhóm lớp (`--filter FullyQualifiedName~…`).
+- Web: `npm run lint`, `npm run build`, rồi `npx playwright test -c playwright.layout.config.ts --workers=3` (71 màn).
+- Chưa chạy E2E thật qua BlueID dev cho các mục trên.
