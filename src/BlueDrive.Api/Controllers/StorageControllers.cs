@@ -301,6 +301,13 @@ public class WorkspacesController : ApiControllerBase
     [HttpGet("{id:guid}/folder-info")]
     public Task<FolderInfoDto> FolderInfo(Guid id, [FromQuery] Guid? folderId) => Mediator.Send(new GetFolderInfoQuery(id, folderId));
 
+    /// <summary>Tên nào trong các tệp sắp tải lên đã có trong thư mục (OD-038: hỏi Thay thế / Giữ cả hai / Bỏ qua).</summary>
+    [HttpPost("{id:guid}/upload-conflicts")]
+    public Task<IReadOnlyList<UploadConflictDto>> UploadConflicts(Guid id, [FromBody] UploadConflictsBody body) =>
+        Mediator.Send(new GetUploadConflictsQuery(id, body.FolderId, body.Names ?? []));
+
+    public sealed record UploadConflictsBody(Guid? FolderId, List<string>? Names);
+
     /// <summary>Cây thư mục (#82).</summary>
     [HttpGet("{id:guid}/folder-tree")]
     public Task<IReadOnlyList<FolderTreeNode>> FolderTree(Guid id) => Mediator.Send(new GetFolderTreeQuery(id));

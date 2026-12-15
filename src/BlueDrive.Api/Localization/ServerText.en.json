@@ -1008,5 +1008,7 @@
  "Ứng dụng chưa được cấp quyền đọc site {0}{1} (Sites.Selected: cần gán vai trò cho site này).": "The app hasn't been granted read access to the site {0}{1} (Sites.Selected: a role must be assigned for this site).",
  "Ứng dụng chưa được gán vai trò Site.Read.All, Site.ReadWrite.All hoặc Lists.ReadWrite.All ở BlueID.": "The app hasn't been assigned the Site.Read.All, Site.ReadWrite.All or Lists.ReadWrite.All role in BlueID.",
  "Ứng dụng không có quyền đọc OneDrive (Files.Read.All).": "The app doesn't have permission to read OneDrive (Files.Read.All).",
- "Ứng dụng không thuộc tổ chức nào.": "The app doesn't belong to any organisation."
+ "Ứng dụng không thuộc tổ chức nào.": "The app doesn't belong to any organisation.",
+ "Mỗi lần kiểm tối đa 1000 tên tệp.": "Up to 1000 file names can be checked at a time.",
+ "Bạn không có quyền tải lên thư mục này.": "You don't have permission to upload to this folder."
 }

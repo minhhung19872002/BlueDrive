@@ -561,6 +561,13 @@
     "rightApprove": "Approve"
   },
   "upload": {
+    "conflictTitle_one": "A file with this name already exists",
+    "conflictTitle_other": "{{count}} files with these names already exist",
+    "conflictText": "{{names}} already in “{{folder}}”. Replace keeps one file and adds what you upload as a new version; keep both uploads a copy with a number added to its name.",
+    "conflictNoReplace": "You can't replace {{names}}: you may only view it. It will be uploaded as a copy.",
+    "conflictReplace": "Replace",
+    "conflictKeepBoth": "Keep both",
+    "conflictSkip": "Skip",
     "panelLabel": "Upload queue",
     "panelRunning": "Uploading {{count}} files",
     "panelDone": "Uploaded {{count}} files",

@@ -554,6 +554,13 @@
     "rightApprove": "Phê duyệt"
   },
   "upload": {
+    "conflictTitle_one": "Đã có tệp trùng tên",
+    "conflictTitle_other": "Đã có {{count}} tệp trùng tên",
+    "conflictText": "{{names}} đã có trong “{{folder}}”. Thay thế giữ một tệp và thêm tệp bạn tải lên thành phiên bản mới; giữ cả hai tải lên bản sao có thêm số vào tên.",
+    "conflictNoReplace": "Không thay thế được {{names}} vì bạn chỉ có quyền xem; tệp sẽ được tải lên thành bản sao.",
+    "conflictReplace": "Thay thế",
+    "conflictKeepBoth": "Giữ cả hai",
+    "conflictSkip": "Bỏ qua",
     "panelLabel": "Hàng đợi tải lên",
     "panelRunning": "Đang tải lên {{count}} tệp",
     "panelDone": "Đã tải lên {{count}} tệp",

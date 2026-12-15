@@ -21,6 +21,19 @@ export async function listItems(workspaceId: string, params: ListItemsParams): P
   return data
 }
 
+/** A file of the target folder that already has the name of a file about to be uploaded (OD-038). */
+export interface UploadConflict {
+  name: string
+  fileId: string
+  /** The person may add a version to it: "Replace" uploads a new version. */
+  canReplace: boolean
+}
+
+export async function getUploadConflicts(workspaceId: string, folderId: string | null, names: string[]): Promise<UploadConflict[]> {
+  const { data } = await api.post<UploadConflict[]>(`/workspaces/${workspaceId}/upload-conflicts`, { folderId, names })
+  return data
+}
+
 export async function getFolderInfo(workspaceId: string, folderId: string | null): Promise<FolderInfo> {
   const { data } = await api.get<FolderInfo>(`/workspaces/${workspaceId}/folder-info`, {
     params: cleanParams({ folderId }),

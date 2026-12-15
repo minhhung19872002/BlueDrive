@@ -68,6 +68,20 @@ test.describe.serial('Tư liệu cá nhân', () => {
     await expect(fileRow).toBeVisible({ timeout: 30_000 })
     await expect(page.getByRole('dialog')).toHaveCount(0)
 
+    // The same name again: OneDrive's "file already exists" — Replace adds a version instead of a "(1)" copy (OD-038).
+    const again = page.waitForEvent('filechooser')
+    await page.getByRole('main').getByRole('button', { name: /Tải lên$/ }).first().click()
+    if (await tệp.isVisible().catch(() => false)) await tệp.click()
+    await (await again).setFiles({ name: fileName, mimeType: 'text/plain', buffer: Buffer.from('Báo cáo công tác dân số — bản sửa') })
+    const conflict = page.getByRole('dialog').filter({ hasText: 'Đã có tệp trùng tên' })
+    await expect(conflict).toBeVisible()
+    await Promise.all([
+      page.waitForResponse((r) => r.url().includes('/complete') && r.ok(), { timeout: 30_000 }),
+      conflict.getByRole('button', { name: 'Thay thế' }).click(),
+    ])
+    await expect(page.getByRole('row', { name: new RegExp(fileName.replace('.txt', ' \\(1\\)')) })).toHaveCount(0)
+    await expect(page.getByRole('row', { name: new RegExp(fileName) })).toHaveCount(1)
+
     await openContextMenu(page, fileRow.getByText(fileName))
     // Leave the page only after the star is saved (navigating away earlier could cancel the request).
     await Promise.all([

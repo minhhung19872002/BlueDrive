@@ -21,7 +21,7 @@ Chỉ ghi `Có` khi thấy bằng chứng trong mã; chỗ chưa xác nhận ghi
 | Khu vực | Có | Một phần | Chưa | Cố ý khác | Ngoài phạm vi | Tổng |
 |---|---|---|---|---|---|---|
 | 1. Shell / điều hướng | 13 | 6 | 5 | 0 | 3 | 27 |
-| 2. Thao tác tệp | 19 | 3 | 2 | 1 | 2 | 27 |
+| 2. Thao tác tệp | 20 | 2 | 2 | 1 | 2 | 27 |
 | 3. Chia sẻ | 23 | 3 | 0 | 1 | 0 | 27 |
 | 4. Quyền và truy cập | 8 | 1 | 0 | 0 | 0 | 9 |
 | 5. Phiên bản và khôi phục | 6 | 1 | 1 | 0 | 0 | 8 |
@@ -33,7 +33,7 @@ Chỉ ghi `Có` khi thấy bằng chứng trong mã; chỗ chưa xác nhận ghi
 | 11. Thông báo, email, hoạt động | 5 | 2 | 4 | 0 | 0 | 11 |
 | 12. Liên quan quản trị (người dùng thấy) | 7 | 2 | 1 | 0 | 2 | 12 |
 | 13. Di động và máy tính | 8 | 2 | 4 | 0 | 0 | 14 |
-| **Tổng** | **137** | **32** | **25** | **2** | **8** | **204** |
+| **Tổng** | **138** | **31** | **25** | **2** | **8** | **204** |
 
 ## 1. Shell / điều hướng
 
@@ -81,7 +81,7 @@ Chỉ ghi `Có` khi thấy bằng chứng trong mã; chỗ chưa xác nhận ghi
 | OD-035 | Upload folder | Có | `drive.uploadFolder` (`filePicker.ts`, giữ cây thư mục) | S: Upload files and photos to OneDrive |
 | OD-036 | Drag and drop upload | Có | Kéo thả từ máy vào cửa sổ (`useUploadLauncher`) | S: Upload files and photos to OneDrive |
 | OD-037 | Tiến độ tải lên, tạm dừng/tiếp tục, hủy, thử lại | Có | `UploadQueuePanel` (`upload.pause/resume/retry/cancelAll`) | S: Upload files and photos to OneDrive |
-| OD-038 | Trùng tên khi tải lên (Replace / Keep both) | Một phần | Máy chủ tự đặt tên kế tiếp (`StorageNames.UniqueFileNameAsync`) hoặc 409 khi `FailOnConflict`; web không hỏi Thay thế/Giữ cả hai — thay thế phải qua *Tải lên phiên bản mới* ở tab Phiên bản | S: Upload files and photos to OneDrive |
+| OD-038 | Trùng tên khi tải lên (Replace / Keep both) | Có | Trước khi tải, web hỏi `POST /workspaces/{id}/upload-conflicts`; hộp thoại *Thay thế* (thành phiên bản mới của tệp đó, cần quyền sửa tệp) / *Giữ cả hai* (máy chủ đặt "Tên (1).ext") / *Bỏ qua*; phép thử `UploadConflictTests`, E2E bước tải lại cùng tên trong `flows.spec.ts` | S: Upload files and photos to OneDrive |
 | OD-039 | Tệp lớn (tới 250 GB) | Một phần | Web: tus tiếp tục được (tệp vài GB), giới hạn do quản trị đặt; app di động giới hạn 512 MB (`upload.tooLarge`) | L/sharepoint/sharepoint-online-limits |
 | OD-040 | Loại tệp bị chặn | Cố ý khác | BlueDrive chặn tệp chương trình (.exe/.bat/.ps1) và tệp giả đuôi, định dạng cho phép do quản trị đặt (an toàn thông tin — `docs/attt-742.md`); OneDrive nhận mọi loại | S: Invalid file names and file types in OneDrive |
 | OD-041 | Download one file | Có | API `GET /files/{id}/content`, `GET /files/{id}/download-url`; nút tải khi rê chuột | S: Download files and folders from OneDrive |
@@ -310,7 +310,7 @@ Các dòng `Chưa`/`Một phần` người dùng thường gặp hằng ngày, x
 
 | Thứ tự | # | Chức năng | Cách làm (phác) |
 |---|---|---|---|
-| 1 | OD-038 | Trùng tên khi tải lên (Replace / Keep both) | Hộp thoại khi trùng tên: *Thay thế* (gọi tải lên phiên bản mới) / *Giữ cả hai* / *Bỏ qua*; web gửi `FailOnConflict=true` rồi hỏi khi nhận 409. |
+| 1 | OD-038 | Trùng tên khi tải lên (Replace / Keep both) — **xong 15/12** | Hộp thoại khi trùng tên: *Thay thế* (gọi tải lên phiên bản mới) / *Giữ cả hai* / *Bỏ qua*; web gửi `FailOnConflict=true` rồi hỏi khi nhận 409. |
 | 2 | OD-072 | Copy link (một bấm từ thanh công cụ) — **xong 15/12** | Lệnh *Sao chép liên kết* trên thanh công cụ/menu chuột phải: tạo liên kết theo `defaultLinkScope` (`POST /share-links`) và chép ngay, kèm toast "Cài đặt liên kết". |
 | 3 | OD-077 | Email thông báo khi được chia sẻ | Gửi email (SmtpEmailSender, hàng đợi Hangfire) cho người nội bộ khi `POST /shares` có tích "Thông báo qua email"; tôn trọng tuỳ chọn thông báo. |
 | 4 | OD-171 | Cài đặt thông báo/email (bật/tắt từng loại, tóm tắt) | Trang `/settings/notifications` + bảng `notification_preferences`; API `GET/PUT /me/notification-preferences`, email tóm tắt hằng ngày ở Worker. |
