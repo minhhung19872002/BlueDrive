@@ -4,7 +4,7 @@ import { downloadFile } from './http'
 export type ListTemplate = 'custom' | 'events' | 'issues' | 'assets' | 'onboarding' | 'requests' | 'work_progress'
 export type ColumnType =
   | 'text' | 'multiline_text' | 'number' | 'date_time' | 'boolean' | 'choice' | 'multi_choice' | 'person' | 'link' | 'tags' | 'catalog'
-  | 'currency' | 'image' | 'lookup' | 'calculated' | 'term' | 'rating'
+  | 'currency' | 'image' | 'lookup' | 'calculated' | 'term' | 'rating' | 'location'
 export type ViewKind = 'list' | 'compact' | 'gallery' | 'board' | 'calendar'
 export type ItemApproval = 'approved' | 'pending' | 'rejected' | 'draft'
 export type RuleTrigger = 'item_created' | 'column_changed' | 'item_deleted' | 'date_reached'

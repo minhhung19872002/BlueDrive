@@ -810,6 +810,10 @@
     }
   },
   "lists": {
+    "location": {
+      "placeholder": "Địa chỉ, hoặc vĩ độ, kinh độ",
+      "map": "Mở bản đồ"
+    },
     "kind": "Danh sách",
     "newItem": "Mục mới",
     "empty": "Không có mục nào.",
@@ -857,7 +861,8 @@
       "rating": "Đánh giá",
       "tags": "Thẻ",
       "catalog": "Danh mục",
-      "term": "Thuật ngữ"
+      "term": "Thuật ngữ",
+      "location": "Vị trí"
     },
     "kinds": {
       "list": "Danh sách",

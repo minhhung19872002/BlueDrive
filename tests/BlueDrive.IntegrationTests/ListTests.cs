@@ -539,4 +539,21 @@ public class ListTests(ApiFactory factory)
         (await c.Owner.PostAsJsonAsync($"/api/v1/lists/{listId}/form-link", new { enabled = false })).IsSuccessStatusCode.Should().BeTrue();
         (await outsider.GetAsync($"/api/v1/list-forms/{token}")).StatusCode.Should().Be(HttpStatusCode.NotFound);
     }
+
+    /// <summary>SP-202: a location column keeps an address or "lat, lon" on one line, sorts like text.</summary>
+    [Fact]
+    public async Task A_location_column_holds_one_line_places()
+    {
+        var c = await SiteAsync();
+        var listId = await CreateListAsync(c.Owner, c.SiteId, "Điểm đến");
+        await AddColumnAsync(c.Owner, listId, new { name = "Địa điểm", type = "location" });
+        var key = (await (await c.Owner.GetAsync($"/api/v1/lists/{listId}/columns")).ReadJsonAsync()).EnumerateArray()
+            .First(x => x.GetProperty("type").GetString() == "location").GetProperty("key").GetString()!;
+        await AddItemAsync(c.Owner, listId, new Dictionary<string, object> { ["title"] = "Văn phòng", [key] = "Số 8 Tôn Thất Thuyết, Hà Nội" });
+        await AddItemAsync(c.Owner, listId, new Dictionary<string, object> { ["title"] = "Kho", [key] = "21.028333, 105.85" });
+        var bad = await c.Owner.PostAsJsonAsync($"/api/v1/lists/{listId}/items", new { values = new Dictionary<string, object> { ["title"] = "X", [key] = "dòng 1\ndòng 2" } });
+        bad.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await bad.Content.ReadAsStringAsync()).Should().Contain("chỉ gồm một dòng");
+        Titles(await QueryAsync(c.Owner, listId, new { sortBy = key, sortDescending = false })).Should().Equal("Kho", "Văn phòng");
+    }
 }

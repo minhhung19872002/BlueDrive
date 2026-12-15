@@ -810,6 +810,10 @@
     }
   },
   "lists": {
+    "location": {
+      "placeholder": "Address, or latitude, longitude",
+      "map": "Open in map"
+    },
     "kind": "List",
     "newItem": "New item",
     "empty": "No item to show.",
@@ -857,7 +861,8 @@
       "rating": "Rating",
       "tags": "Tags",
       "catalog": "Catalog",
-      "term": "Managed metadata"
+      "term": "Managed metadata",
+      "location": "Location"
     },
     "kinds": {
       "list": "List",

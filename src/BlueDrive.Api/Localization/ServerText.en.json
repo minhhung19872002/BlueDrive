@@ -914,6 +914,7 @@
  "clientState tối đa 255 ký tự.": "clientState can be up to 255 characters.",
  "có quá 100 giá trị": "has more than 100 values",
  "dài quá 2000 ký tự": "is longer than 2000 characters",
+ "dài quá 255 ký tự": "is longer than 255 characters",
  "dành riêng": "reserved",
  "không hợp lệ": "is not valid",
  "không phải Có/Không": "is not Yes/No",

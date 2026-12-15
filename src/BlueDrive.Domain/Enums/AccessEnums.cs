@@ -39,4 +39,6 @@ public enum ColumnType
     Text, MultilineText, Number, DateTime, Choice, MultiChoice, Boolean, Person, Catalog, Link, Tags,
     // BlueSite shared column engine (Z2): lists and libraries.
     Currency, Image, Lookup, Calculated, Term, Rating,
+    // SP-202: a place — an address, or "lat, lon" — shown with a link to the map.
+    Location,
 }

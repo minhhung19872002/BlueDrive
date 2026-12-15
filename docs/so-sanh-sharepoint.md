@@ -42,7 +42,7 @@ Sổ đối chiếu chưa thử trên SharePoint thật (Z6) — mọi so sánh 
 | 4. Khối nội dung (web parts) | 31 | 1 | 0 | 1 | 10 | 43 |
 | 5. Tin tức (news) | 11 | 1 | 0 | 0 | 2 | 14 |
 | 6. Thư viện tài liệu | 30 | 2 | 1 | 0 | 1 | 34 |
-| 7. Danh sách (lists) | 41 | 1 | 2 | 2 | 2 | 48 |
+| 7. Danh sách (lists) | 42 | 1 | 1 | 2 | 2 | 48 |
 | 8. Siêu dữ liệu (term store, kiểu nội dung) | 7 | 5 | 0 | 0 | 1 | 13 |
 | 9. Tìm kiếm | 12 | 1 | 2 | 1 | 1 | 17 |
 | 10. Thùng rác và lưu giữ | 7 | 0 | 1 | 0 | 0 | 8 |
@@ -50,7 +50,7 @@ Sổ đối chiếu chưa thử trên SharePoint thật (Z6) — mọi so sánh 
 | 12. Quản trị site (phần người dùng chạm tới của SharePoint admin center) | 19 | 1 | 3 | 3 | 1 | 27 |
 | 13. Quy trình duyệt và tự động hoá | 3 | 0 | 0 | 1 | 3 | 7 |
 | 14. Di động và trợ năng | 6 | 2 | 0 | 0 | 1 | 9 |
-| **Tổng** | **251** | **28** | **10** | **10** | **28** | **327** |
+| **Tổng** | **252** | **28** | **9** | **10** | **28** | **327** |
 
 ## 1. Trang bắt đầu SharePoint (start page / home)
 
@@ -287,7 +287,7 @@ Sổ đối chiếu chưa thử trên SharePoint thật (Z6) — mọi so sánh 
 | SP-199 | Cột tính toán (công thức) | Có | S-402; `FormulaTests`, `bluesite-ham-cong-thuc.md` | [LF] |
 | SP-200 | Cột siêu dữ liệu quản lý | Có | `Term`; S-604 | [LT] |
 | SP-201 | Cột đánh giá (rating) | Có | `Rating` | [LT] |
-| SP-202 | Cột vị trí (Location, bản đồ Bing) | Chưa | Không có kiểu cột vị trí trong `ColumnType` | [LT] |
+| SP-202 | Cột vị trí (Location, bản đồ Bing) | Có | Kiểu cột *Vị trí* (`location`): một dòng địa chỉ hoặc "vĩ độ, kinh độ", ô hiện biểu tượng ghim và mở bản đồ OpenStreetMap (toạ độ → điểm, địa chỉ → tìm kiếm); lọc/sắp như văn bản (`ListTests.A_location_column…`). Không có ô chọn địa điểm trên bản đồ như Bing | [LT] |
 | SP-203 | Bắt buộc, duy nhất, giá trị mặc định | Có | S-402; `ListTests.Formulas_validation_and_uniqueness…` | [LT] |
 | SP-204 | Kiểm hợp lệ cột / danh sách | Có | S-402 | [LT] |
 | SP-205 | Chỉ mục cột | Có | S-402 (tối đa 20, có cả cột tính toán) | [LI] |

@@ -163,7 +163,7 @@ public sealed class ListImportExportHandlers(IAppDbContext db, ListAccess access
             for (var i = 2; keys.Contains(key); i++) key = $"{baseKey}_{i}";
             keys.Add(key);
             var type = c.Type is ColumnType.Text or ColumnType.MultilineText or ColumnType.Number or ColumnType.Currency or ColumnType.DateTime or ColumnType.Boolean
-                or ColumnType.Choice or ColumnType.Link ? c.Type : ColumnType.Text;
+                or ColumnType.Choice or ColumnType.Link or ColumnType.Location ? c.Type : ColumnType.Text;
             var column = schema.NewColumn(list, site, key, name, type, order++);
             if (type == ColumnType.Choice)
             {

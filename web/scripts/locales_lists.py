@@ -4,10 +4,11 @@ TYPES = {
     "currency": ("Currency", "Tiền tệ"), "date_time": ("Date and time", "Ngày giờ"), "boolean": ("Yes/No", "Có/Không"), "choice": ("Choice", "Lựa chọn"),
     "multi_choice": ("Multiple choices", "Nhiều lựa chọn"), "person": ("Person", "Người"), "lookup": ("Lookup", "Tra cứu"), "link": ("Hyperlink", "Liên kết"),
     "image": ("Image", "Ảnh"), "calculated": ("Calculated", "Tính toán"), "rating": ("Rating", "Đánh giá"), "tags": ("Tags", "Thẻ"),
-    "catalog": ("Catalog", "Danh mục"), "term": ("Managed metadata", "Thuật ngữ"),
+    "catalog": ("Catalog", "Danh mục"), "term": ("Managed metadata", "Thuật ngữ"), "location": ("Location", "Vị trí"),
 }
 
 LISTS = {
+  "location": {"placeholder": ("Address, or latitude, longitude", "Địa chỉ, hoặc vĩ độ, kinh độ"), "map": ("Open in map", "Mở bản đồ")},
     "kind": ("List", "Danh sách"), "newItem": ("New item", "Mục mới"), "empty": ("No item to show.", "Không có mục nào."), "notFound": ("List not found", "Không tìm thấy danh sách"),
     "yes": ("Yes", "Có"), "no": ("No", "Không"), "search": ("Search this list", "Tìm trong danh sách"), "loadMore": ("Load more", "Tải thêm"),
     "export": ("Export", "Xuất"), "delete": ("Delete ({{count}})", "Xoá ({{count}})"), "deleteConfirm": ("Delete {{count}} items? They go to the list's recycle bin.", "Xoá {{count}} mục? Mục được đưa vào thùng rác của danh sách."),

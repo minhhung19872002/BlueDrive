@@ -85,11 +85,12 @@ public static class ColumnValues
                 if (v.ValueKind != JsonValueKind.String || !Guid.TryParse(v.GetString(), out var g)) return (Fail("không hợp lệ"), null, null, null);
                 return (JsonSerializer.Serialize(g.ToString()), g.ToString(), null, null);
             }
-            case ColumnType.Text or ColumnType.MultilineText or ColumnType.Link:
+            case ColumnType.Text or ColumnType.MultilineText or ColumnType.Link or ColumnType.Location:
             {
                 if (v.ValueKind != JsonValueKind.String) Fail("phải là văn bản");
                 var s = v.GetString()!.Trim();
-                if (c.Type == ColumnType.Text && s.Contains('\n')) Fail("chỉ gồm một dòng");
+                if (c.Type is ColumnType.Text or ColumnType.Location && s.Contains('\n')) Fail("chỉ gồm một dòng");
+                if (c.Type == ColumnType.Location && s.Length > 255) Fail("dài quá 255 ký tự");
                 if (s.Length > 2000) Fail("dài quá 2000 ký tự");
                 if (c.Type == ColumnType.Link && !(Uri.TryCreate(s, UriKind.Absolute, out var u) && u.Scheme is "http" or "https")) Fail("phải là địa chỉ http(s)");
                 if (!string.IsNullOrWhiteSpace(c.Validation) && !Regex.IsMatch(s, c.Validation, RegexOptions.None, TimeSpan.FromMilliseconds(200))) Fail("không đúng định dạng");

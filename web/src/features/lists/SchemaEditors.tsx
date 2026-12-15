@@ -156,7 +156,7 @@ export function ColumnEditor({ list, column, onClose }: { list: SiteListInfo; co
         )}
         <Space wrap size={16}>
           {c.type !== 'calculated' && <Checkbox checked={c.required} disabled={isSystem} onChange={(e) => set({ required: e.target.checked })}>{t('lists.columns.required')}</Checkbox>}
-          {['text', 'number', 'currency', 'date_time', 'choice', 'person', 'lookup', 'link'].includes(c.type) && !c.multi && (
+          {['text', 'number', 'currency', 'date_time', 'choice', 'person', 'lookup', 'link', 'location'].includes(c.type) && !c.multi && (
             <Checkbox checked={c.unique} onChange={(e) => set({ unique: e.target.checked })}>{t('lists.columns.unique')}</Checkbox>
           )}
           <Checkbox checked={c.isIndexed || c.unique} disabled={c.unique} onChange={(e) => set({ isIndexed: e.target.checked })}>{t('lists.columns.indexed')}</Checkbox>

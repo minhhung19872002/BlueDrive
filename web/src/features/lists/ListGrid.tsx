@@ -1,10 +1,10 @@
 import type { TFunction } from 'i18next'
 import { Fragment, useState, type ClipboardEvent, type KeyboardEvent, type ReactNode } from 'react'
 import { App, Button, Checkbox, Space, Tag, Tooltip, Typography } from 'antd'
-import { CheckOutlined, LockOutlined, PaperClipOutlined, RollbackOutlined, VerticalAlignBottomOutlined } from '@ant-design/icons'
+import { CheckOutlined, EnvironmentOutlined, LockOutlined, PaperClipOutlined, RollbackOutlined, VerticalAlignBottomOutlined } from '@ant-design/icons'
 import { useTranslation } from 'react-i18next'
 import type { ItemsPage, ListColumn, ListItem, ListView } from '@/api/lists'
-import { COLOR_TOKENS, displayValue, fieldName, lookupExtras, parseClipboard, rawValue, rowColor } from './listDisplay'
+import { COLOR_TOKENS, displayValue, fieldName, lookupExtras, mapUrl, parseClipboard, rawValue, rowColor } from './listDisplay'
 import FieldInput, { type FieldEnv } from './FieldInput'
 
 type Cell = { id: string; key: string }
@@ -65,6 +65,12 @@ function ValueCell({ column, item, page, t }: { column: ListColumn | undefined; 
     )
   }
   if (column.type === 'link' && typeof raw === 'string') return <a href={raw} target="_blank" rel="noopener noreferrer">{raw}</a>
+  if (column.type === 'location' && typeof raw === 'string' && raw)
+    return (
+      <a href={mapUrl(raw)} target="_blank" rel="noopener noreferrer" title={t('lists.location.map')}>
+        <EnvironmentOutlined aria-hidden /> {raw}
+      </a>
+    )
   const extras = column.type === 'lookup' ? lookupExtras(column, item, page) : []
   return (
     <>

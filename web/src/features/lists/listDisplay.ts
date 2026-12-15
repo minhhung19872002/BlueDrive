@@ -133,6 +133,13 @@ export function rowColor(view: ListView | undefined, item: ListItem): string | u
   return undefined
 }
 
+/** A location column's value on the map (SP-202): "lat, lon" as a point, anything else as a search. */
+export function mapUrl(place: string): string {
+  const m = /^\s*(-?\d{1,2}(?:\.\d+)?)\s*,\s*(-?\d{1,3}(?:\.\d+)?)\s*$/.exec(place)
+  if (m && Math.abs(Number(m[1])) <= 90 && Math.abs(Number(m[2])) <= 180) return `https://www.openstreetmap.org/?mlat=${m[1]}&mlon=${m[2]}#map=16/${m[1]}/${m[2]}`
+  return `https://www.openstreetmap.org/search?query=${encodeURIComponent(place)}`
+}
+
 export function itemTitle(item: ListItem): string {
   const v = item.values.title
   return typeof v === 'string' && v ? v : `#${item.number}`
@@ -161,6 +168,6 @@ export function formSections(layout: FormLayout | null | undefined, columns: Lis
 }
 
 export const COLUMN_TYPES: ColumnType[] = [
-  'text', 'multiline_text', 'number', 'currency', 'date_time', 'boolean', 'choice', 'multi_choice', 'person', 'lookup', 'link', 'image',
+  'text', 'multiline_text', 'number', 'currency', 'date_time', 'boolean', 'choice', 'multi_choice', 'person', 'lookup', 'link', 'location', 'image',
   'calculated', 'rating', 'tags', 'catalog', 'term',
 ]

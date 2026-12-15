@@ -190,6 +190,8 @@ export default function FieldInput({ column, value, onChange, env, autoFocus }: 
       return <CatalogInput column={column} value={value} onChange={onChange} />
     case 'calculated':
       return <Input value={value == null ? '' : String(value)} readOnly aria-label={column.name} />
+    case 'location':
+      return <Input {...common} maxLength={255} placeholder={t('lists.location.placeholder')} value={(value as string) ?? ''} onChange={(e) => onChange(e.target.value || null)} />
     case 'link':
       return <Input {...common} type="url" placeholder="https://" value={(value as string) ?? ''} onChange={(e) => onChange(e.target.value.trim() || null)} />
     default:
