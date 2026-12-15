@@ -1,7 +1,11 @@
-import type { ReactNode } from 'react'
+import { lazy, Suspense, type ReactNode } from 'react'
+import { Spin } from 'antd'
 import type { PreviewKind } from '../utils'
 import ImageViewer from './ImageViewer'
 import TextPreview from './TextPreview'
+
+// three.js is large: loaded only when a 3D model is opened.
+const ModelPreview = lazy(() => import('./ModelPreview'))
 
 interface MediaPreviewProps {
   kind: PreviewKind
@@ -39,6 +43,12 @@ export default function MediaPreview({ kind, src, name, sizeBytes, poster, image
       return <iframe key={src} className="bd-media-pdf" src={src} title={name} />
     case 'text':
       return <TextPreview url={src} sizeBytes={sizeBytes} />
+    case 'model':
+      return (
+        <Suspense fallback={<Spin />}>
+          <ModelPreview key={src} src={src} name={name} />
+        </Suspense>
+      )
     default:
       return <>{fallback}</>
   }

@@ -666,6 +666,8 @@
     "noPersonalWorkspace": "Your account has no personal storage space to upload to."
   },
   "viewer": {
+    "modelHint": "Drag to turn, scroll or pinch to zoom",
+    "modelFailed": "This 3D model can't be shown. Download it to open it in a 3D app.",
     "tabInfo": "Details",
     "print": "Print",
     "prev": "Previous file",

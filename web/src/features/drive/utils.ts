@@ -20,14 +20,17 @@ export function folderUrl(workspaceId: string, folderId: string | null, personal
   return folderId ? `${base}?folder=${folderId}` : base
 }
 
-export type PreviewKind = 'image' | 'video' | 'audio' | 'pdf' | 'text' | 'none'
+export type PreviewKind = 'image' | 'video' | 'audio' | 'pdf' | 'text' | 'model' | 'none'
 
 const TEXT_EXTENSIONS = ['txt', 'csv', 'log', 'md', 'json']
+/** 3D models shown in the viewer (OD-124); a .gltf only when it holds its buffers and textures itself. */
+const MODEL_EXTENSIONS = ['glb', 'gltf', 'stl', 'obj']
 
 /** How a file can be previewed in the browser (by MIME type first, then media type / extension). */
 export function previewKind(mimeType: string | null | undefined, mediaType: MediaType | null | undefined, extension?: string | null): PreviewKind {
   const mime = (mimeType ?? '').toLowerCase()
   const ext = (extension ?? '').toLowerCase().replace(/^\./, '')
+  if (MODEL_EXTENSIONS.includes(ext)) return 'model'
   if (mime.startsWith('image/') && !['image/tiff', 'image/heic', 'image/heif', 'image/vnd.adobe.photoshop'].includes(mime)) return 'image'
   if (mime.startsWith('video/')) return 'video'
   if (mime.startsWith('audio/')) return 'audio'

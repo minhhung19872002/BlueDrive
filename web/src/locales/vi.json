@@ -659,6 +659,8 @@
     "noPersonalWorkspace": "Tài khoản chưa có không gian lưu trữ cá nhân để tải lên."
   },
   "viewer": {
+    "modelHint": "Kéo để xoay, cuộn hoặc chụm hai ngón để phóng to",
+    "modelFailed": "Không hiển thị được mô hình 3D này. Hãy tải xuống để mở bằng ứng dụng 3D.",
     "tabInfo": "Thông tin",
     "print": "In",
     "prev": "Tệp trước",
