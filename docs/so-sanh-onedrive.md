@@ -28,12 +28,12 @@ Chỉ ghi `Có` khi thấy bằng chứng trong mã; chỗ chưa xác nhận ghi
 | 6. Đồng bộ (Desktop) | 16 | 2 | 1 | 0 | 0 | 19 |
 | 7. Xem và soạn thảo | 11 | 4 | 3 | 0 | 1 | 19 |
 | 8. Bảng chi tiết, hoạt động, thuộc tính, nhãn | 8 | 2 | 1 | 0 | 0 | 11 |
-| 9. Tìm kiếm, sắp xếp, lọc, dạng xem | 11 | 2 | 1 | 0 | 0 | 14 |
+| 9. Tìm kiếm, sắp xếp, lọc, dạng xem | 12 | 1 | 1 | 0 | 0 | 14 |
 | 10. Yêu thích, lối tắt, thư viện dùng chung | 5 | 0 | 1 | 0 | 0 | 6 |
 | 11. Thông báo, email, hoạt động | 6 | 2 | 3 | 0 | 0 | 11 |
 | 12. Liên quan quản trị (người dùng thấy) | 7 | 2 | 1 | 0 | 2 | 12 |
 | 13. Di động và máy tính | 8 | 2 | 4 | 0 | 0 | 14 |
-| **Tổng** | **147** | **26** | **21** | **2** | **8** | **204** |
+| **Tổng** | **148** | **25** | **21** | **2** | **8** | **204** |
 
 ## 1. Shell / điều hướng
 
@@ -236,7 +236,7 @@ Chỉ ghi `Có` khi thấy bằng chứng trong mã; chỗ chưa xác nhận ghi
 | OD-155 | Compact list | Có | Dạng xem thứ ba *Danh sách gọn* trên thanh công cụ của thư mục (dòng thấp, biểu tượng nhỏ), nhớ theo trình duyệt cùng lựa chọn danh sách/lưới | S: Find your way around OneDrive for work or school |
 | OD-156 | Tiles / grid | Có | `drive.viewGrid` — `ItemGridView` (ảnh thu nhỏ) | S: Find your way around OneDrive for work or school |
 | OD-157 | Lọc theo loại tệp | Có | `drive.allTypes` | S: Find your way around OneDrive for work or school |
-| OD-158 | Chọn cột hiển thị | Một phần | Chỉ trong dạng xem của thư viện Space; Drive của tôi có bộ cột cố định | S: Show or hide columns in a list or library |
+| OD-158 | Chọn cột hiển thị | Có | Danh sách tệp (Drive của tôi, Space, Gần đây…): nút *Hiện hoặc ẩn cột* cuối hàng tiêu đề — Người tạo, Ngày sửa, Ngày tạo, Kích thước, Loại, Thẻ; lưu trong trình duyệt (`useListColumns`); thư viện Space vẫn có dạng xem với cột siêu dữ liệu | S: Show or hide columns in a list or library |
 | OD-159 | Group by | Một phần | Dạng xem thư viện Space + *Nhóm theo người chia sẻ*; Drive của tôi không nhóm | S: Group items in a list or library view |
 | OD-160 | Lưu dạng xem tùy chỉnh | Có | `/libraries/{libraryId}/views` (cá nhân/công khai) | S: Create, change, or delete a view of a list or library |
 | OD-161 | Lưu tìm kiếm | Có | `GET/POST/DELETE /search/saved` (`saveHint`) | S: Search for files in OneDrive |

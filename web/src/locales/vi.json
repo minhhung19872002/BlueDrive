@@ -474,6 +474,11 @@
       "up": "Lên thư mục cha",
       "help": "Hiện danh sách này"
     },
+    "colCreated": "Ngày tạo",
+    "colType": "Loại",
+    "colTags": "Thẻ",
+    "columns": "Hiện hoặc ẩn cột",
+    "columnsReset": "Đặt lại mặc định",
     "viewCompact": "Danh sách gọn",
     "viewGrid": "Dạng lưới",
     "showInfo": "Hiện bảng thông tin",

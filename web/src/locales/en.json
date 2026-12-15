@@ -481,6 +481,11 @@
       "up": "Go to the parent folder",
       "help": "Show this list"
     },
+    "colCreated": "Created",
+    "colType": "Type",
+    "colTags": "Tags",
+    "columns": "Show or hide columns",
+    "columnsReset": "Reset to default",
     "viewCompact": "Compact list",
     "viewGrid": "Grid view",
     "showInfo": "Show details pane",

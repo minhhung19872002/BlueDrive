@@ -1,5 +1,5 @@
-import { Button, Table, Tag, Tooltip, Typography, type TableProps } from 'antd'
-import { DownloadOutlined, LockOutlined, MoreOutlined, ShareAltOutlined, StarFilled } from '@ant-design/icons'
+import { Button, Dropdown, Table, Tag, Tooltip, Typography, type TableProps } from 'antd'
+import { CheckOutlined, DownloadOutlined, LockOutlined, MoreOutlined, ShareAltOutlined, StarFilled, TableOutlined } from '@ant-design/icons'
 import type { SorterResult, SortOrder } from 'antd/es/table/interface'
 import type { Breakpoint } from 'antd/es/_util/responsiveObserver'
 import { useTranslation } from 'react-i18next'
@@ -10,6 +10,7 @@ import ShortcutTag from '../components/ShortcutTag'
 import { APPROVAL_COLORS, itemKey } from '../utils'
 import type { ItemViewProps } from './types'
 import FitDropdown from '../components/FitDropdown'
+import { LIST_COLUMNS, useListColumns, type ListColumn } from '@/stores/listColumns'
 
 interface ItemListViewProps extends ItemViewProps {
   sort: string | undefined
@@ -36,6 +37,19 @@ export default function ItemListView(props: ItemListViewProps) {
   const { items, loading, selected, dropTarget, isMobile, sort, onSortChange, empty, compact } = props
   const { t } = useTranslation()
   const order = (key: string): SortOrder => (sort === key ? 'ascend' : sort === `-${key}` ? 'descend' : null)
+  const shown = useListColumns((s) => s.shown)
+  const toggleColumn = useListColumns((s) => s.toggle)
+  const resetColumns = useListColumns((s) => s.reset)
+  // Phones keep the fixed short set (modified date only).
+  const has = (c: ListColumn) => (isMobile ? c === 'updatedAt' : shown.includes(c))
+  const columnLabel: Record<ListColumn, string> = {
+    owner: t('drive.colOwner'),
+    updatedAt: t('drive.colModified'),
+    createdAt: t('drive.colCreated'),
+    size: t('drive.colSize'),
+    type: t('drive.colType'),
+    tags: t('drive.colTags'),
+  }
 
   const columns: TableProps<DriveItem>['columns'] = [
     {
@@ -90,7 +104,7 @@ export default function ItemListView(props: ItemListViewProps) {
         )
       },
     },
-    ...(!isMobile
+    ...(has('owner')
       ? [
           {
             title: t('drive.colOwner'),
@@ -103,15 +117,51 @@ export default function ItemListView(props: ItemListViewProps) {
           },
         ]
       : []),
-    {
-      title: t('drive.colModified'),
-      key: 'updatedAt',
-      width: isMobile ? 120 : 160,
-      sorter: true,
-      sortOrder: order('updatedAt'),
-      render: (_, item) => formatDateTime(item.updatedAt ?? item.createdAt),
-    },
-    ...(!isMobile
+    ...(has('updatedAt')
+      ? [
+          {
+            title: t('drive.colModified'),
+            key: 'updatedAt',
+            width: isMobile ? 120 : 160,
+            sorter: true,
+            sortOrder: order('updatedAt'),
+            render: (_: unknown, item: DriveItem) => formatDateTime(item.updatedAt ?? item.createdAt),
+          },
+        ]
+      : []),
+    ...(has('createdAt')
+      ? [
+          {
+            title: t('drive.colCreated'),
+            key: 'createdAt',
+            width: 160,
+            render: (_: unknown, item: DriveItem) => formatDateTime(item.createdAt),
+          },
+        ]
+      : []),
+    ...(has('type')
+      ? [
+          {
+            title: t('drive.colType'),
+            key: 'type',
+            width: 100,
+            ellipsis: true,
+            render: (_: unknown, item: DriveItem) => (item.type === 'folder' ? t('info.folder') : (item.extension ?? '').replace(/^\./, '').toUpperCase() || '—'),
+          },
+        ]
+      : []),
+    ...(has('tags')
+      ? [
+          {
+            title: t('drive.colTags'),
+            key: 'tags',
+            width: 180,
+            ellipsis: true,
+            render: (_: unknown, item: DriveItem) => (item.tags?.length ? item.tags.join(', ') : ''),
+          },
+        ]
+      : []),
+    ...(has('size')
       ? [
           {
             title: t('drive.colSize'),
@@ -121,6 +171,38 @@ export default function ItemListView(props: ItemListViewProps) {
             sortOrder: order('size'),
             align: 'right' as const,
             render: (_: unknown, item: DriveItem) => (item.type === 'folder' ? '—' : formatBytes(item.sizeBytes)),
+          },
+        ]
+      : []),
+    // OneDrive's "Show/hide columns" (OD-158) at the end of the header.
+    ...(!isMobile
+      ? [
+          {
+            key: 'columns',
+            width: 48,
+            title: (
+              <Dropdown
+                trigger={['click']}
+                menu={{
+                  items: [
+                    ...LIST_COLUMNS.map((c) => ({
+                      key: c,
+                      label: columnLabel[c],
+                      icon: shown.includes(c) ? <CheckOutlined /> : <span className="bd-menu-icon-space" />,
+                    })),
+                    { type: 'divider' as const },
+                    { key: 'reset', label: t('drive.columnsReset') },
+                  ],
+                  onClick: ({ key, domEvent }) => {
+                    domEvent.stopPropagation()
+                    if (key === 'reset') resetColumns()
+                    else toggleColumn(key as ListColumn)
+                  },
+                }}
+              >
+                <Button type="text" size="small" icon={<TableOutlined />} aria-label={t('drive.columns')} title={t('drive.columns')} />
+              </Dropdown>
+            ),
           },
         ]
       : []),
