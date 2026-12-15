@@ -44,13 +44,13 @@ Sổ đối chiếu chưa thử trên SharePoint thật (Z6) — mọi so sánh 
 | 6. Thư viện tài liệu | 30 | 2 | 1 | 0 | 1 | 34 |
 | 7. Danh sách (lists) | 42 | 1 | 1 | 2 | 2 | 48 |
 | 8. Siêu dữ liệu (term store, kiểu nội dung) | 7 | 5 | 0 | 0 | 1 | 13 |
-| 9. Tìm kiếm | 12 | 1 | 2 | 1 | 1 | 17 |
+| 9. Tìm kiếm | 13 | 1 | 1 | 1 | 1 | 17 |
 | 10. Thùng rác và lưu giữ | 7 | 0 | 1 | 0 | 0 | 8 |
 | 11. Điều hướng | 10 | 2 | 0 | 0 | 0 | 12 |
 | 12. Quản trị site (phần người dùng chạm tới của SharePoint admin center) | 19 | 1 | 3 | 3 | 1 | 27 |
 | 13. Quy trình duyệt và tự động hoá | 3 | 0 | 0 | 1 | 3 | 7 |
 | 14. Di động và trợ năng | 6 | 2 | 0 | 0 | 1 | 9 |
-| **Tổng** | **252** | **28** | **9** | **10** | **28** | **327** |
+| **Tổng** | **253** | **28** | **8** | **10** | **28** | **327** |
 
 ## 1. Trang bắt đầu SharePoint (start page / home)
 
@@ -358,7 +358,7 @@ Sổ đối chiếu chưa thử trên SharePoint thật (Z6) — mọi so sánh 
 | SP-260 | Tìm người | Có | S-801 (kết quả người) | [manage-verticals] |
 | SP-261 | Tìm trong danh sách / thư viện đang xem | Có | Ô tìm của `ListScreen`; xuất theo đúng tìm (S-408) | [LV] |
 | SP-262 | Tìm trong nội dung tệp (Office, PDF) | Một phần | Có `files.search_vector`, `SearchTests`; chưa xác nhận chỉ mục chữ bên trong mọi định dạng tệp | [search-in-sharepoint] |
-| SP-263 | Báo cáo tìm kiếm cho quản trị (truy vấn phổ biến, không kết quả) | Chưa | Chưa thấy báo cáo truy vấn | L/microsoftsearch/usage-reports † |
+| SP-263 | Báo cáo tìm kiếm cho quản trị (truy vấn phổ biến, không kết quả) | Có | Tổng quan quản trị › *Báo cáo tìm kiếm* (quyền `dashboard.view`): số lượt tìm, từ khoá khác nhau, tỉ lệ không có kết quả, 20 từ khoá tìm nhiều nhất (kèm số kết quả trung bình) và 20 từ khoá không có kết quả, trong 7/30/90 ngày; tính cả tìm kiếm tệp lẫn tìm kiếm site, chỉ trang đầu, không ghi ai tìm, giữ 90 ngày (job `search-log-retention`) (`SearchReportTests`) | L/microsoftsearch/usage-reports † |
 | SP-264 | Copilot search / trả lời bằng AI | Ngoài phạm vi | S-X05 | — |
 
 ## 10. Thùng rác và lưu giữ

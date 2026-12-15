@@ -22,6 +22,7 @@ import { getErrorMessage } from '@/api/errors'
 import { qko } from '@/api/queryKeys.ops'
 import PageHeader from '@/components/PageHeader'
 import MediaTypePie from '@/features/ops/MediaTypePie'
+import SearchReportCard from '@/features/ops/SearchReportCard'
 import { bytesTick, SERIES_COLOR, usageColor } from '@/features/ops/utils'
 import { useCan } from '@/hooks/usePermissions'
 import type { UsageRow } from '@/types/ops'
@@ -247,6 +248,7 @@ export default function AdminDashboardPage() {
               </div>
             )}
           </Card>
+          <SearchReportCard />
         </Space>
       ) : null}
     </>

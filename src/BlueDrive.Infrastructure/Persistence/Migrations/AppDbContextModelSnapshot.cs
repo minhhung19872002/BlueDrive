@@ -4919,6 +4919,46 @@ namespace BlueDrive.Infrastructure.Persistence.Migrations
                     b.ToTable("bookmarks", "search");
                 });
 
+            modelBuilder.Entity("BlueDrive.Domain.Entities.SearchQueryLog", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTime>("At")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("at");
+
+                    b.Property<string>("Query")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("query");
+
+                    b.Property<int>("Results")
+                        .HasColumnType("integer")
+                        .HasColumnName("results");
+
+                    b.Property<string>("Scope")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("scope");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_search_query_logs");
+
+                    b.HasIndex("At")
+                        .HasDatabaseName("ix_search_query_logs_at");
+
+                    b.ToTable("search_query_logs", (string)null);
+                });
+
             modelBuilder.Entity("BlueDrive.Domain.Entities.SearchVertical", b =>
                 {
                     b.Property<Guid>("Id")

@@ -65,7 +65,7 @@ public sealed class SearchFilesValidator : AbstractValidator<SearchFilesQuery>
 }
 
 public sealed class SearchFilesHandler(IAppDbContext db, ICurrentUser me, IResourceAuthorizationService auth, IPermissionService perms, IFileSearchService search,
-    IContentTicketService tickets) : IRequestHandler<SearchFilesQuery, SearchResult>
+    IContentTicketService tickets, TimeProvider clock) : IRequestHandler<SearchFilesQuery, SearchResult>
 {
     public async Task<SearchResult> Handle(SearchFilesQuery q, CancellationToken ct)
     {
@@ -101,7 +101,9 @@ public sealed class SearchFilesHandler(IAppDbContext db, ICurrentUser me, IResou
         }
         var withThumbs = ThumbnailUrls.Apply(hits.Select(h => h.Item), tickets, uid);
         hits = hits.Select((h, i) => h with { Item = withThumbs[i] }).ToList();
-        return new SearchResult(hits, Math.Max(total, hits.Count), Math.Max(1, q.Criteria.Page), Math.Clamp(q.Criteria.PageSize, 1, 100), terms, sw.ElapsedMilliseconds, capped);
+        var found = Math.Max(total, hits.Count);
+        await SearchLog.RecordAsync(db, q.Criteria.Q, "files", found, q.Criteria.Page, clock.GetUtcNow().UtcDateTime, ct);
+        return new SearchResult(hits, found, Math.Max(1, q.Criteria.Page), Math.Clamp(q.Criteria.PageSize, 1, 100), terms, sw.ElapsedMilliseconds, capped);
     }
 }
 

@@ -62,6 +62,23 @@
       "day": "Day {{day}}",
       "topOrgs": "Top organisation units by storage",
       "viewStats": "View full statistics"
+    },
+    "search": {
+      "title": "Search report",
+      "period": "Period",
+      "days_one": "{{count}} day",
+      "days_other": "{{count}} days",
+      "searches": "Searches",
+      "distinct": "Different searches",
+      "withoutResults": "Found nothing",
+      "sites": "In sites",
+      "top": "Top searches",
+      "noResults": "Searches with no results",
+      "query": "Words",
+      "count": "Times",
+      "average": "Average results",
+      "empty": "No searches in this period.",
+      "privacy": "Who searched is not recorded; searches are kept 90 days. Searches that find nothing point to content to add or a bookmark to create."
     }
   },
   "ops": {

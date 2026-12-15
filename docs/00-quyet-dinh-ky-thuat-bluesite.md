@@ -1538,3 +1538,8 @@ Mã ở `src/BlueDrive.Api/BlueAdmin/`, phép thử `BlueAdminContractTests`.
   `SetFileColumnsCommand` nay ghi **một dòng kiểm toán cho mỗi tệp** kèm `{ columns: [...] }` (trước là một dòng cho cả lô, chỉ mang id tệp
   đầu). "Tệp được sửa" bỏ các dòng chỉ đổi cột. Chưa làm hành động "đặt giá trị cột" — chạy trễ vài phút thì dễ gây nhầm; giá trị mặc định
   theo thư mục đã thay phần lớn nhu cầu.
+- **SP-263 báo cáo tìm kiếm (2026-12-15).** Mỗi lượt tìm (trang đầu, có từ khoá) của tìm kiếm tệp và tìm kiếm site ghi một dòng
+  `search_query_logs` (từ khoá đã chuẩn hoá: bỏ khoảng trắng thừa, chữ thường, tối đa 200 ký tự; số kết quả; phạm vi `files`/`sites`).
+  Bảng này **không ghi người tìm**, vì báo cáo chỉ cần tổng hợp và từ khoá có thể chứa thông tin cá nhân. Dòng được giữ 90 ngày, job
+  `search-log-retention` xoá phần cũ hơn hằng đêm. Báo cáo nằm trên trang tổng quan quản trị (quyền `dashboard.view`). Không có tìm kiếm gợi
+  ý (`suggest`), vì gõ từng chữ sẽ làm sai số đếm.

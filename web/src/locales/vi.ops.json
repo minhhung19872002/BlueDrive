@@ -62,6 +62,23 @@
       "day": "Ngày {{day}}",
       "topOrgs": "Top đơn vị sử dụng nhiều dung lượng",
       "viewStats": "Xem thống kê đầy đủ"
+    },
+    "search": {
+      "title": "Báo cáo tìm kiếm",
+      "period": "Khoảng thời gian",
+      "days_one": "{{count}} ngày",
+      "days_other": "{{count}} ngày",
+      "searches": "Lượt tìm",
+      "distinct": "Từ khoá khác nhau",
+      "withoutResults": "Không có kết quả",
+      "sites": "Trong site",
+      "top": "Tìm nhiều nhất",
+      "noResults": "Tìm không có kết quả",
+      "query": "Từ khoá",
+      "count": "Số lần",
+      "average": "Kết quả trung bình",
+      "empty": "Chưa có lượt tìm nào trong khoảng này.",
+      "privacy": "Không ghi lại ai đã tìm; lượt tìm được giữ 90 ngày. Từ khoá không có kết quả gợi ý nội dung cần bổ sung hoặc dấu trang cần tạo."
     }
   },
   "ops": {

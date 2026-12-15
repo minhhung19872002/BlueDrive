@@ -1,5 +1,6 @@
 using BlueDrive.Api.Infrastructure;
 using BlueDrive.Application.Features.Dashboards;
+using BlueDrive.Application.Features.Search;
 using BlueDrive.Application.Security;
 using Microsoft.AspNetCore.Mvc;
 
@@ -17,4 +18,8 @@ public class DashboardsController : ApiControllerBase
 
     [HttpGet("admin"), HasPermission(Perm.DashboardAdminView)]
     public Task<AdminDashboardDto> Admin() => Mediator.Send(new GetAdminDashboardQuery());
+
+    /// <summary>Báo cáo tìm kiếm (SP-263): từ khoá tìm nhiều nhất và từ khoá không có kết quả trong <paramref name="days"/> ngày (tối đa 90).</summary>
+    [HttpGet("search-report"), HasPermission(Perm.DashboardAdminView)]
+    public Task<SearchReportDto> SearchReport([FromQuery] int days = 30) => Mediator.Send(new GetSearchReportQuery(days));
 }

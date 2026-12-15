@@ -203,6 +203,7 @@ public sealed class UnifiedSearchHandlers(IAppDbContext db, ICurrentUser me, Acc
         var ordered = q.Sort == "modified" ? results.OrderByDescending(r => r.Dto.ModifiedAt ?? DateTime.MinValue) : results.OrderByDescending(r => r.Score);
         var pageRows = ordered.Select(r => r.Dto).Skip((page - 1) * size).Take(size).ToList();
         var bookmarks = page == 1 ? await MatchingBookmarksAsync(q.Q, viewer.Principals, ct) : [];
+        await SearchLog.RecordAsync(db, q.Q, "sites", total + bookmarks.Count, page, clock.GetUtcNow().UtcDateTime, ct);
         return new UnifiedSearchResult(pageRows, total, bookmarks, refiners, verticals, page, size);
     }
 

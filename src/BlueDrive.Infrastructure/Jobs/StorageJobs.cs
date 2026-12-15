@@ -144,6 +144,17 @@ public sealed class SyncJournalRetentionJob(ISender mediator, ILogger<SyncJourna
     }
 }
 
+/// <summary>SP-263: searches are kept 90 days for the search report.</summary>
+public sealed class SearchLogRetentionJob(ISender mediator, ILogger<SearchLogRetentionJob> logger)
+{
+    [Queue(HangfireSetup.QueueMaintenance)]
+    public async Task RunAsync(CancellationToken ct)
+    {
+        var n = await mediator.Send(new Application.Features.Search.PurgeSearchLogCommand(), ct);
+        if (n > 0) logger.LogInformation("Đã dọn {Count} lượt tìm kiếm quá hạn lưu", n);
+    }
+}
+
 /// <summary>Recurring jobs of every tenant: each schedule runs <see cref="EveryTenantJob"/>, which enqueues the job once per active tenant (step B8c-2).</summary>
 public sealed class StorageRecurringJobs(IRecurringJobManager jobs) : IRecurringJobRegistration
 {
@@ -156,6 +167,7 @@ public sealed class StorageRecurringJobs(IRecurringJobManager jobs) : IRecurring
     {
         Each<TrashRetentionJob>("trash-retention", "15 1 * * *", Vietnam);
         Each<SyncJournalRetentionJob>("sync-journal-retention", "45 1 * * *", Vietnam);
+        Each<SearchLogRetentionJob>("search-log-retention", "50 1 * * *", Vietnam);
         Each<TextIndexBackfillJob>("text-index-backfill", "*/10 * * * *");
         Each<PermissionProjectionJob>("permission-projection", "30 2 * * *", Vietnam); // safety net: the model follows every change (AccessModelInterceptor)
         Each<AclExpiryJob>("acl-expiry", "*/5 * * * *");

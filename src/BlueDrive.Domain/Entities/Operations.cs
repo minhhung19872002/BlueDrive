@@ -215,6 +215,19 @@ public enum FolderAlertFrequency { Immediate, Daily }
 /// SharePoint's "Notify me" on a library or folder (SP-182): a person's own subscription to changes of the files under it. The Worker reads
 /// the audit log after <see cref="LastAuditId"/> and tells the person about what others changed and they may still see.
 /// </summary>
+/// <summary>
+/// One search, for the administrators' search report (SP-263): the words (normalised), how many results and where it was searched.
+/// Who searched is not kept; rows go after 90 days.
+/// </summary>
+public class SearchQueryLog : Entity
+{
+    public string Query { get; set; } = "";
+    /// <summary>"files" (BlueDrive search) or "sites" (BlueSite search).</summary>
+    public string Scope { get; set; } = "";
+    public int Results { get; set; }
+    public DateTime At { get; set; }
+}
+
 /// <summary>A workspace (group or site library) a person pinned to "Quick access" in the side menu (OneDrive's Quick access, OD-167).</summary>
 public class QuickAccessPin : Entity
 {
