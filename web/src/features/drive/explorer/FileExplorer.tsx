@@ -34,6 +34,7 @@ import ExplorerToolbar from './ExplorerToolbar'
 import ItemGridView from './ItemGridView'
 import ItemListView from './ItemListView'
 import PinnedStrip from './PinnedStrip'
+import FolderAlertButton from './FolderAlertButton'
 import PositionedMenu, { type MenuPosition } from './PositionedMenu'
 import { awaitsThumbnail } from './thumbnails'
 import type { ItemViewProps, NewMenuExtension, ViewMode } from './types'
@@ -520,6 +521,7 @@ function ExplorerInner({ workspaceId, folderId, onFolderChange, header, extraNew
       ) : (
       <>
       <ExplorerToolbar
+        folderTools={folderInfo.isSuccess ? <FolderAlertButton workspaceId={workspaceId} folderId={folderId} /> : undefined}
         isMobile={isMobile}
         canUpload={canUpload}
         canEdit={canEdit}

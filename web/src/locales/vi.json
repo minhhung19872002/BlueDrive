@@ -450,6 +450,15 @@
       "unpinned": "Đã bỏ ghim",
       "section": "Đã ghim"
     },
+    "alert": {
+      "title": "Báo cho tôi",
+      "hint": "Nhận thông báo trong ứng dụng và qua email khi người khác thêm, sửa hoặc xoá tệp ở đây.",
+      "off": "Tắt",
+      "immediate": "Ngay khi có thay đổi",
+      "daily": "Tóm tắt hằng ngày",
+      "saved": "Bạn sẽ được báo khi ở đây có thay đổi",
+      "stopped": "Đã tắt thông báo của thư mục này"
+    },
     "viewCompact": "Danh sách gọn",
     "viewGrid": "Dạng lưới",
     "showInfo": "Hiện bảng thông tin",

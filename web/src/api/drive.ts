@@ -60,6 +60,25 @@ export async function setFavorite(item: ItemRef, starred: boolean): Promise<void
   await api.put('/favorites', { itemType: item.type, itemId: item.id, starred })
 }
 
+export type FolderAlertFrequency = 'immediate' | 'daily'
+
+export interface FolderAlert {
+  on: boolean
+  frequency: FolderAlertFrequency
+}
+
+/** "Notify me" of a folder or library (SP-182) for the signed-in person. */
+export async function getFolderAlert(workspaceId: string, folderId: string | null): Promise<FolderAlert> {
+  const { data } = await api.get<FolderAlert>(`/workspaces/${workspaceId}/alert`, { params: cleanParams({ folderId }) })
+  return data
+}
+
+/** null turns it off. */
+export async function setFolderAlert(workspaceId: string, folderId: string | null, frequency: FolderAlertFrequency | null): Promise<FolderAlert> {
+  const { data } = await api.put<FolderAlert>(`/workspaces/${workspaceId}/alert`, { folderId, on: frequency !== null, frequency: frequency ?? 'immediate' })
+  return data
+}
+
 /** Items pinned to the top of a folder (SP-177, at most three). */
 export async function listPinned(workspaceId: string, folderId: string | null): Promise<DriveItem[]> {
   const { data } = await api.get<DriveItem[]>(`/workspaces/${workspaceId}/pinned`, { params: cleanParams({ folderId }) })

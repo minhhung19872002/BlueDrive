@@ -69,6 +69,8 @@ interface ExplorerToolbarProps {
   moreMenu: MenuProps
   onPaste: () => void
   onClearSelection: () => void
+  /** Controls of the folder itself next to the view switch ("Notify me"). */
+  folderTools?: ReactNode
 }
 
 const SORTS = ['name', '-name', '-updatedAt', 'updatedAt', '-size', 'size']
@@ -164,6 +166,7 @@ export default function ExplorerToolbar(p: ExplorerToolbarProps) {
             { value: 'grid', icon: <AppstoreOutlined />, title: t('drive.viewGrid') },
           ]}
         />
+        {p.folderTools}
         <Tooltip title={p.infoOpen ? t('drive.hideInfo') : t('drive.showInfo')}>
           <Button
             type={p.infoOpen ? 'primary' : 'default'}

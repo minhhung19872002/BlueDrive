@@ -53,6 +53,7 @@ public partial class AppDbContext : DbContext, IAppDbContext, IDataProtectionKey
     public DbSet<ResourcePermission> ResourcePermissions => Set<ResourcePermission>();
     public DbSet<Share> Shares => Set<Share>();
     public DbSet<ShareLink> ShareLinks => Set<ShareLink>();
+    public DbSet<FolderAlert> FolderAlerts => Set<FolderAlert>();
     public DbSet<ShareLinkMember> ShareLinkMembers => Set<ShareLinkMember>();
     public DbSet<Shortcut> Shortcuts => Set<Shortcut>();
     public DbSet<LibrarySettings> LibrarySettings => Set<LibrarySettings>();
@@ -312,6 +313,7 @@ public partial class AppDbContext : DbContext, IAppDbContext, IDataProtectionKey
             e.HasIndex(x => new { x.ResourceType, x.ResourceId });
         });
         b.Entity<ShareLink>(e => { e.HasIndex(x => x.TokenHash).IsUnique(); e.Property(x => x.TokenHash).HasMaxLength(64); e.HasIndex(x => new { x.ResourceType, x.ResourceId }); });
+        b.Entity<FolderAlert>(e => { e.HasIndex(x => new { x.UserId, x.WorkspaceId, x.FolderId }).IsUnique().AreNullsDistinct(false); e.HasIndex(x => x.WorkspaceId); });
         b.Entity<ShareLinkMember>(e => { e.HasKey(x => new { x.LinkId, x.UserId }); e.HasIndex(x => x.UserId); });
         b.Entity<LibrarySettings>(e =>
         {

@@ -1618,6 +1618,60 @@ namespace BlueDrive.Infrastructure.Persistence.Migrations
                     b.ToTable("folders", (string)null);
                 });
 
+            modelBuilder.Entity("BlueDrive.Domain.Entities.FolderAlert", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("FolderId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("folder_id");
+
+                    b.Property<int>("Frequency")
+                        .HasColumnType("integer")
+                        .HasColumnName("frequency");
+
+                    b.Property<long>("LastAuditId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("last_audit_id");
+
+                    b.Property<DateTime?>("LastSentAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("last_sent_at");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.Property<Guid>("WorkspaceId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("workspace_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_folder_alerts");
+
+                    b.HasIndex("WorkspaceId")
+                        .HasDatabaseName("ix_folder_alerts_workspace_id");
+
+                    b.HasIndex("TenantId", "UserId", "WorkspaceId", "FolderId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_folder_alerts_user_id_workspace_id_folder_id");
+
+                    NpgsqlIndexBuilderExtensions.AreNullsDistinct(b.HasIndex("TenantId", "UserId", "WorkspaceId", "FolderId"), false);
+
+                    b.ToTable("folder_alerts", (string)null);
+                });
+
             modelBuilder.Entity("BlueDrive.Domain.Entities.FolderColumnDefault", b =>
                 {
                     b.Property<Guid>("FolderId")

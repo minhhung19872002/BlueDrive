@@ -1527,3 +1527,8 @@ Mã ở `src/BlueDrive.Api/BlueAdmin/`, phép thử `BlueAdminContractTests`.
 - **Ghim lên đầu (SP-177, 15/12/2026).** Cột `pinned_at` trên `files`/`folders` (không bảng riêng): ghim thuộc về thư mục đang chứa mục,
   tối đa 3, người sửa được thư mục đó (gốc thư viện: quyền sửa thư viện) mới ghim/bỏ ghim. Mỗi người chỉ thấy thẻ của mục mình được xem
   (cắt quyền trong SQL như danh sách). Chuyển mục sang thư mục khác giữ ghim; thư mục nhận hiện 3 mục ghim sớm nhất.
+- **"Báo cho tôi" của thư mục/thư viện (SP-182, 15/12/2026).** Bảng `folder_alerts` (người, workspace, thư mục hoặc cả thư viện, ngay /
+  hằng ngày, `last_audit_id`). Không thêm luồng sự kiện mới: job `folder-alerts` (5 phút) đọc `audit_logs` sau `last_audit_id` cùng
+  workspace (thêm, tải lên, sửa, đổi tên, chuyển, xoá, khôi phục), lọc theo cây thư mục (`folders.path`), bỏ việc của chính người nhận, kiểm
+  quyền xem từng tệp lúc gửi (tệp đã xoá: chỉ cần còn xem được thư mục). Một thông báo trong ứng dụng + một email (tiếng Anh như email chia
+  sẻ) mỗi lượt, liệt kê tối đa 10 thay đổi; bản hằng ngày gửi khi đã qua ~24 giờ. Đăng ký chỉ tính từ lúc bật.

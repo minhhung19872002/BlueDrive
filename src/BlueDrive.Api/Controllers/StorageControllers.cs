@@ -298,6 +298,13 @@ public class WorkspacesController : ApiControllerBase
     public Task<PagedResult<DriveItemDto>> Items(Guid id, [FromQuery] ListItemsQuery query) => Mediator.Send(query with { WorkspaceId = id });
 
     /// <summary>Mục được ghim lên đầu thư mục (tối đa 3, SP-177).</summary>
+    /// <summary>"Báo cho tôi" của thư mục/thư viện (SP-182): trạng thái của người đang đăng nhập.</summary>
+    [HttpGet("{id:guid}/alert")]
+    public Task<FolderAlertDto> Alert(Guid id, [FromQuery] Guid? folderId) => Mediator.Send(new GetFolderAlertQuery(id, folderId));
+
+    [HttpPut("{id:guid}/alert")]
+    public Task<FolderAlertDto> SetAlert(Guid id, SetFolderAlertCommand cmd) => Mediator.Send(cmd with { WorkspaceId = id });
+
     [HttpGet("{id:guid}/pinned")]
     public Task<IReadOnlyList<DriveItemDto>> Pinned(Guid id, [FromQuery] Guid? folderId) => Mediator.Send(new ListPinnedItemsQuery(id, folderId));
 

@@ -207,3 +207,23 @@ public class SystemAnnouncement : Entity
     public DateTime CreatedAt { get; set; }
     public DateTime? UpdatedAt { get; set; }
 }
+
+/// <summary>When "Báo cho tôi" of a folder or library sends: as soon as something changes, or one summary a day.</summary>
+public enum FolderAlertFrequency { Immediate, Daily }
+
+/// <summary>
+/// SharePoint's "Notify me" on a library or folder (SP-182): a person's own subscription to changes of the files under it. The Worker reads
+/// the audit log after <see cref="LastAuditId"/> and tells the person about what others changed and they may still see.
+/// </summary>
+public class FolderAlert : Entity
+{
+    public Guid UserId { get; set; }
+    public Guid WorkspaceId { get; set; }
+    /// <summary>Null: the whole library / workspace.</summary>
+    public Guid? FolderId { get; set; }
+    public FolderAlertFrequency Frequency { get; set; }
+    public DateTime CreatedAt { get; set; }
+    /// <summary>The last audit entry already looked at (entries are numbered in order).</summary>
+    public long LastAuditId { get; set; }
+    public DateTime? LastSentAt { get; set; }
+}

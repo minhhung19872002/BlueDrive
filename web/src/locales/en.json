@@ -457,6 +457,15 @@
       "unpinned": "Unpinned",
       "section": "Pinned"
     },
+    "alert": {
+      "title": "Notify me",
+      "hint": "Get a message in the app and by email when other people add, change or delete files here.",
+      "off": "Off",
+      "immediate": "As soon as something changes",
+      "daily": "Daily summary",
+      "saved": "You'll be notified about changes here",
+      "stopped": "Notifications for this folder are off"
+    },
     "viewCompact": "Compact list",
     "viewGrid": "Grid view",
     "showInfo": "Show details pane",

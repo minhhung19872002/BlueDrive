@@ -84,6 +84,7 @@ public interface IAppDbContext
     DbSet<ResourcePermission> ResourcePermissions { get; }
     DbSet<Share> Shares { get; }
     DbSet<ShareLink> ShareLinks { get; }
+    DbSet<FolderAlert> FolderAlerts { get; }
     DbSet<ShareLinkMember> ShareLinkMembers { get; }
     DbSet<Shortcut> Shortcuts { get; }
     DbSet<LibrarySettings> LibrarySettings { get; }

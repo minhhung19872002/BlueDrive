@@ -123,7 +123,7 @@ test.describe.serial('Tư liệu cá nhân', () => {
     await expect(page.getByRole('row', { name: new RegExp(`Khách E2E - nop-${stamp}`) })).toBeVisible({ timeout: 15_000 })
   })
 
-  test('ghim tệp lên đầu thư mục (SP-177)', async ({ page }) => {
+  test('ghim tệp lên đầu thư mục và báo cho tôi (SP-177, SP-182)', async ({ page }) => {
     await openMyDrive(page)
     await filterMyDrive(page, folder)
     await page.getByRole('row', { name: new RegExp(folder) }).getByText(folder).click()
@@ -136,6 +136,14 @@ test.describe.serial('Tư liệu cá nhân', () => {
     await openContextMenu(page, fileRow.getByText(fileName))
     await page.getByRole('menuitem', { name: 'Bỏ ghim' }).click()
     await expect(strip).toHaveCount(0)
+
+    // "Báo cho tôi" of the folder (SP-182): on, then off again.
+    await page.getByRole('button', { name: 'Báo cho tôi' }).click()
+    await page.getByRole('radio', { name: 'Ngay khi có thay đổi' }).check()
+    await expect(page.getByText('Bạn sẽ được báo khi ở đây có thay đổi')).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Báo cho tôi' })).toHaveAttribute('aria-pressed', 'true')
+    await page.getByRole('radio', { name: 'Tắt' }).check()
+    await expect(page.getByRole('button', { name: 'Báo cho tôi' })).toHaveAttribute('aria-pressed', 'false')
   })
 
   test('tìm kiếm không dấu ra tài liệu có dấu', async ({ page }) => {
