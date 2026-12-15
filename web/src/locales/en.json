@@ -466,6 +466,21 @@
       "saved": "You'll be notified about changes here",
       "stopped": "Notifications for this folder are off"
     },
+    "shortcuts": {
+      "title": "Keyboard shortcuts",
+      "keys": "Keys",
+      "action": "Action",
+      "open": "Open the selected item",
+      "rename": "Rename",
+      "delete": "Delete",
+      "selectAll": "Select all",
+      "clear": "Clear the selection",
+      "copy": "Copy",
+      "cut": "Cut",
+      "paste": "Paste here",
+      "up": "Go to the parent folder",
+      "help": "Show this list"
+    },
     "viewCompact": "Compact list",
     "viewGrid": "Grid view",
     "showInfo": "Show details pane",

@@ -459,6 +459,21 @@
       "saved": "Bạn sẽ được báo khi ở đây có thay đổi",
       "stopped": "Đã tắt thông báo của thư mục này"
     },
+    "shortcuts": {
+      "title": "Phím tắt",
+      "keys": "Phím",
+      "action": "Thao tác",
+      "open": "Mở mục đang chọn",
+      "rename": "Đổi tên",
+      "delete": "Xoá",
+      "selectAll": "Chọn tất cả",
+      "clear": "Bỏ chọn",
+      "copy": "Sao chép",
+      "cut": "Cắt",
+      "paste": "Dán vào đây",
+      "up": "Lên thư mục cha",
+      "help": "Hiện danh sách này"
+    },
     "viewCompact": "Danh sách gọn",
     "viewGrid": "Dạng lưới",
     "showInfo": "Hiện bảng thông tin",

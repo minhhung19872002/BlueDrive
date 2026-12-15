@@ -113,3 +113,28 @@ public sealed class ViewHandlers(IAppDbContext db, ICurrentUser me, IContentTick
         return new PruneOldVersionsResult(old.Count, bytes);
     }
 }
+
+/// <summary>OneDrive's "Delete" on one version of the version history (OD-094): not the current or the published one, not while retained or held.</summary>
+public sealed record DeleteVersionCommand(Guid FileId, Guid VersionId) : IRequest<PruneOldVersionsResult>;
+
+public sealed class DeleteVersionHandler(IAppDbContext db, ICurrentUser me, Access.IItemPermissionService engine, Retention.RetentionService retention,
+    IFileContentService content, Storage.QuotaService quota, IAuditLogger audit) : IRequestHandler<DeleteVersionCommand, PruneOldVersionsResult>
+{
+    public async Task<PruneOldVersionsResult> Handle(DeleteVersionCommand cmd, CancellationToken ct)
+    {
+        var uid = me.RequireUserId();
+        await engine.DemandAsync(uid, cmd.FileId, Domain.Permissions.AccessRight.EditItems, ct);
+        var file = await db.Files.FirstOrDefaultAsync(f => f.Id == cmd.FileId && !f.IsDeleted, ct) ?? throw new NotFoundException("Không tìm thấy tệp.");
+        var version = await db.FileVersions.FirstOrDefaultAsync(v => v.Id == cmd.VersionId && v.FileId == file.Id, ct) ?? throw new NotFoundException("Không tìm thấy phiên bản.");
+        if (version.Id == file.CurrentVersionId) throw new AppException("Không xóa được phiên bản hiện tại. Hãy khôi phục một phiên bản khác trước.");
+        if (version.Id == file.PublishedVersionId) throw new AppException("Không xóa được phiên bản đang xuất bản.");
+        if (await retention.ForFileAsync(file.Id, ct) is { } p)
+            throw new ConflictException(p.Held ? $"Tệp đang bị giữ pháp lý \"{p.Hold}\": không xóa được phiên bản nào." : $"Tệp đang được lưu giữ theo \"{p.PolicyName}\": phiên bản cũ được giữ lại.");
+        db.FileVersions.Remove(version);
+        await db.SaveChangesAsync(ct);
+        if (!await db.FileVersions.AnyAsync(v => v.StorageKey == version.StorageKey, ct)) await content.DeleteAsync(version.StorageKey, ct);
+        await quota.AddUsageAsync(file.WorkspaceId, -version.SizeBytes, ct);
+        await audit.LogAsync(new AuditEntry(AuditAction.Purge, ResourceType.File, file.Id, file.Name, file.WorkspaceId, new { version = version.VersionNo, bytes = version.SizeBytes }), ct);
+        return new PruneOldVersionsResult(1, version.SizeBytes);
+    }
+}

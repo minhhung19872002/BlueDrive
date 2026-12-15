@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { App, Button, Empty, Form, Input, Modal, Result, Skeleton, Space, Tag, Tooltip, Typography } from 'antd'
-import { CloudUploadOutlined, DownloadOutlined, EyeOutlined, HistoryOutlined, InboxOutlined, UndoOutlined } from '@ant-design/icons'
+import { CloudUploadOutlined, DeleteOutlined, DownloadOutlined, EyeOutlined, HistoryOutlined, InboxOutlined, UndoOutlined } from '@ant-design/icons'
 import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { getDownloadUrl, startDownload } from '@/api/drive'
@@ -9,7 +9,7 @@ import { getErrorMessage, showApiError } from '@/api/errors'
 import { qk } from '@/api/queryKeys'
 import { qkc } from '@/api/queryKeys.collab'
 import { versionLabel } from '@/api/libraries'
-import { listVersions, restoreVersion } from '@/api/versions'
+import { deleteVersion, listVersions, restoreVersion } from '@/api/versions'
 import { useFileDetail } from '@/features/drive/hooks'
 import { pickFiles, type PickedFile } from '@/features/drive/upload/filePicker'
 import { useApiMutation } from '@/hooks/useApiMutation'
@@ -101,6 +101,21 @@ export default function VersionsPanel({ fileId }: VersionsPanelProps) {
     invalidate: [qk.drive, qk.workspaces, qk.contentUrl(fileId, true)],
   })
 
+  const remove = useApiMutation((v: FileVersion) => deleteVersion(fileId, v.id), {
+    successMessage: (r) => t('collab.versions.deleted', { size: formatBytes(r.freedBytes) }),
+    invalidate: [qkc.versions(fileId), qk.drive, qk.workspaces],
+  })
+
+  const confirmDelete = (v: FileVersion) =>
+    modal.confirm({
+      title: t('collab.versions.deleteTitle'),
+      content: t('collab.versions.deleteConfirm', { no: versionLabel(v) }),
+      okText: t('common.delete'),
+      okButtonProps: { danger: true },
+      cancelText: t('common.cancel'),
+      onOk: () => remove.mutateAsync(v).catch(() => undefined),
+    })
+
   const open = async (v: FileVersion, inline: boolean) => {
     // Word / Excel / PowerPoint: read the version in the online editor (a browser would download it instead of showing it).
     if (inline && f && needsOfficeViewer(f.extension)) {
@@ -173,6 +188,18 @@ export default function VersionsPanel({ fileId }: VersionsPanelProps) {
                 <Button size="small" icon={<UndoOutlined />} loading={restore.isPending && restore.variables?.id === v.id} onClick={() => confirmRestore(v)}>
                   {t('collab.versions.restore')}
                 </Button>
+              )}
+              {!v.isCurrent && canEdit && (
+                <Tooltip title={t('collab.versions.delete')}>
+                  <Button
+                    size="small"
+                    danger
+                    icon={<DeleteOutlined />}
+                    aria-label={t('collab.versions.delete')}
+                    loading={remove.isPending && remove.variables?.id === v.id}
+                    onClick={() => confirmDelete(v)}
+                  />
+                </Tooltip>
               )}
             </Space>
           </div>

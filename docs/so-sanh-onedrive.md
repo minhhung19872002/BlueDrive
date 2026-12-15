@@ -20,20 +20,20 @@ Chỉ ghi `Có` khi thấy bằng chứng trong mã; chỗ chưa xác nhận ghi
 
 | Khu vực | Có | Một phần | Chưa | Cố ý khác | Ngoài phạm vi | Tổng |
 |---|---|---|---|---|---|---|
-| 1. Shell / điều hướng | 14 | 6 | 4 | 0 | 3 | 27 |
+| 1. Shell / điều hướng | 15 | 5 | 4 | 0 | 3 | 27 |
 | 2. Thao tác tệp | 21 | 2 | 1 | 1 | 2 | 27 |
 | 3. Chia sẻ | 24 | 2 | 0 | 1 | 0 | 27 |
 | 4. Quyền và truy cập | 8 | 1 | 0 | 0 | 0 | 9 |
-| 5. Phiên bản và khôi phục | 6 | 1 | 1 | 0 | 0 | 8 |
+| 5. Phiên bản và khôi phục | 7 | 0 | 1 | 0 | 0 | 8 |
 | 6. Đồng bộ (Desktop) | 16 | 2 | 1 | 0 | 0 | 19 |
 | 7. Xem và soạn thảo | 10 | 5 | 3 | 0 | 1 | 19 |
 | 8. Bảng chi tiết, hoạt động, thuộc tính, nhãn | 8 | 2 | 1 | 0 | 0 | 11 |
 | 9. Tìm kiếm, sắp xếp, lọc, dạng xem | 11 | 2 | 1 | 0 | 0 | 14 |
 | 10. Yêu thích, lối tắt, thư viện dùng chung | 5 | 0 | 1 | 0 | 0 | 6 |
-| 11. Thông báo, email, hoạt động | 5 | 3 | 3 | 0 | 0 | 11 |
+| 11. Thông báo, email, hoạt động | 6 | 2 | 3 | 0 | 0 | 11 |
 | 12. Liên quan quản trị (người dùng thấy) | 7 | 2 | 1 | 0 | 2 | 12 |
 | 13. Di động và máy tính | 8 | 2 | 4 | 0 | 0 | 14 |
-| **Tổng** | **143** | **30** | **21** | **2** | **8** | **204** |
+| **Tổng** | **146** | **27** | **21** | **2** | **8** | **204** |
 
 ## 1. Shell / điều hướng
 
@@ -60,7 +60,7 @@ Chỉ ghi `Có` khi thấy bằng chứng trong mã; chỗ chưa xác nhận ghi
 | OD-019 | Help & feedback | Một phần | `/support` (phiếu hỗ trợ, mức khẩn cấp), `FeedbackModal`; thiếu trợ giúp/bài hướng dẫn trong ứng dụng | S: OneDrive help & learning |
 | OD-020 | Dark mode (web) | Có | Menu tài khoản › *Giao diện*: Theo hệ thống (mặc định) / Sáng / Tối, nhớ theo trình duyệt (`stores/appearance.ts`); AntD `darkAlgorithm` + biến `--bd-*` cho CSS riêng; phép đo bố cục đo cả hai chế độ | S: Dark mode in OneDrive |
 | OD-021 | Ngôn ngữ giao diện | Một phần | Menu tài khoản → Language (`MainLayout` `rememberLanguage`), API theo `Accept-Language` (`ServerText.en.json`); chỉ 2 ngôn ngữ en/vi (OneDrive ~100) | S: Change the language OneDrive uses |
-| OD-022 | Keyboard shortcuts | Một phần | `FileExplorer`: Del, F2, Enter, Ctrl+A, Ctrl+C/X/V; thiếu bảng phím tắt (`?`) và phím điều hướng/chia sẻ khác | S: Keyboard shortcuts in OneDrive |
+| OD-022 | Keyboard shortcuts | Có | `FileExplorer`: Del, F2, Enter, Esc, Ctrl+A, Ctrl+C/X/V, Alt+↑ (lên thư mục cha); `?` mở bảng phím tắt (`ShortcutHelp`) | S: Keyboard shortcuts in OneDrive |
 | OD-023 | Ô tìm kiếm chung trên đầu trang | Có | `header.searchPlaceholder` → `/search` | S: Find your way around OneDrive for work or school |
 | OD-024 | Accessibility (trình đọc màn hình, bàn phím) | Có | `a11y/iconNames.ts`, E2E `screenReaderTree`; quy ước trong CLAUDE.md | S: Accessibility support for OneDrive |
 | OD-025 | Responsive / trình duyệt điện thoại | Có | Commit `15d06de` (kiểm bố cục mọi màn hình), E2E `web/e2e/layout/`, `mobile.spec.ts` | S: Find your way around OneDrive for work or school |
@@ -152,7 +152,7 @@ Chỉ ghi `Có` khi thấy bằng chứng trong mã; chỗ chưa xác nhận ghi
 | OD-091 | Version history | Có | Tab *Phiên bản* (`VersionsPanel`); API `GET /api/v1/files/{fileId}/versions` | S: Restore a previous version of a file stored in OneDrive |
 | OD-092 | Mở/tải phiên bản cũ | Có | Xem/tải từng phiên bản trong `VersionsPanel` | S: Restore a previous version of a file stored in OneDrive |
 | OD-093 | Restore phiên bản | Có | `POST /files/{fileId}/versions/{versionId}/restore` (tạo phiên bản mới) | S: Restore a previous version of a file stored in OneDrive |
-| OD-094 | Xoá một phiên bản | Một phần | Chỉ *Xóa phiên bản cũ* cả loạt (`POST /files/{id}/versions/prune`, giữ bản hiện tại và bản đã xuất bản); không xoá từng phiên bản | S: Delete previous versions of a file |
+| OD-094 | Xoá một phiên bản | Có | Lịch sử phiên bản: nút *Xoá phiên bản* trên từng bản cũ (`DELETE /files/{id}/versions/{versionId}`, không xoá bản hiện tại/đang xuất bản, chặn khi lưu giữ/giữ pháp lý, trả dung lượng — `DeleteVersionTests`); *Xóa phiên bản cũ* cả loạt vẫn còn | S: Delete previous versions of a file |
 | OD-095 | Giới hạn số phiên bản | Có | Cài đặt thư viện: số phiên bản giữ lại; `PUT /workspaces/{id}/libraries/{libraryId}` | L/sharepoint/document-library-version-history-limits |
 | OD-096 | Phiên bản chính/phụ, check-out | Có | Thư viện: bản nháp 1.1…, *Xuất bản* (`POST /files/{id}/publish`), check-out/in (`POST /files/{id}/checkout/{step}`); `LibraryTests` | S: Enable and configure versioning for a list or library |
 | OD-097 | Phiên bản cho mọi loại tệp | Có | Mọi lần lưu/tải lên tạo `FileVersion`, kể cả tệp không phải Office | S: Restore a previous version of a file stored in OneDrive |
@@ -265,7 +265,7 @@ Chỉ ghi `Có` khi thấy bằng chứng trong mã; chỗ chưa xác nhận ghi
 | OD-174 | Cảnh báo dung lượng gần đầy | Có | Báo ở 80/90/100% (`AlertType.QuotaWarning/QuotaExceeded`) | S: What happens if I exceed my OneDrive storage |
 | OD-175 | Nhắc hạn quyền/liên kết | Có | Nhắc trước 3 ngày, trang `/renew/:kind/:id` | L/sharepoint/turn-external-sharing-on-or-off |
 | OD-176 | Activity feed cá nhân | Một phần | Tab *Hoạt động* của Space, nhật ký quản trị (`/admin/audit-logs`); không có nguồn hoạt động cá nhân | S: Find your way around OneDrive for work or school |
-| OD-177 | Alert me (theo dõi thư viện/tệp) | Một phần | Cảnh báo danh sách BlueSite (`ListRules`, email); thư viện tệp chưa có "theo dõi thay đổi" | S: Create an alert to get notified when a file or folder changes |
+| OD-177 | Alert me (theo dõi thư viện/tệp) | Có | Nút chuông *Báo cho tôi* của thư mục/thư viện (SP-182): ngay hoặc tóm tắt hằng ngày, trong ứng dụng + email (`FolderAlertTests`); danh sách BlueSite có quy tắc "báo cho tôi" riêng | S: Create an alert to get notified when a file or folder changes |
 | OD-178 | Email khi xoá hàng loạt | Chưa | Không có | S: Restore deleted files or folders in OneDrive |
 
 ## 12. Liên quan quản trị (người dùng thấy)

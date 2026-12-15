@@ -1017,5 +1017,7 @@
  "Tên tối đa 100 ký tự.": "The name can be at most 100 characters.",
  "Chỉ ghim được tệp hoặc thư mục.": "Only files and folders can be pinned.",
  "Bạn cần quyền chỉnh sửa thư mục này để ghim hoặc bỏ ghim.": "You need permission to edit this folder to pin or unpin items.",
- "Mỗi thư mục chỉ ghim được tối đa {0} mục. Hãy bỏ ghim một mục trước.": "Up to {0} items can be pinned in a folder. Unpin one first."
+ "Mỗi thư mục chỉ ghim được tối đa {0} mục. Hãy bỏ ghim một mục trước.": "Up to {0} items can be pinned in a folder. Unpin one first.",
+ "Không xóa được phiên bản hiện tại. Hãy khôi phục một phiên bản khác trước.": "The current version can't be deleted. Restore another version first.",
+ "Không xóa được phiên bản đang xuất bản.": "The published version can't be deleted."
 }

@@ -35,6 +35,7 @@ import ItemGridView from './ItemGridView'
 import ItemListView from './ItemListView'
 import PinnedStrip from './PinnedStrip'
 import FolderAlertButton from './FolderAlertButton'
+import ShortcutHelp from './ShortcutHelp'
 import PositionedMenu, { type MenuPosition } from './PositionedMenu'
 import { awaitsThumbnail } from './thumbnails'
 import type { ItemViewProps, NewMenuExtension, ViewMode } from './types'
@@ -376,6 +377,7 @@ function ExplorerInner({ workspaceId, folderId, onFolderChange, header, extraNew
   }
 
   // ---------- Keyboard shortcuts ----------
+  const [shortcutsOpen, setShortcutsOpen] = useState(false)
   const onKeyDown = (e: KeyboardEvent) => {
     if (isEditable(e.target) || document.querySelector('.ant-modal-wrap:not([style*="display: none"])')) return
     const mod = e.ctrlKey || e.metaKey
@@ -390,6 +392,13 @@ function ExplorerInner({ workspaceId, folderId, onFolderChange, header, extraNew
       e.preventDefault()
       actions.open(single)
     } else if (e.key === 'Escape') clearSelection()
+    else if (e.key === '?' && !mod) {
+      e.preventDefault()
+      setShortcutsOpen(true)
+    } else if (e.altKey && e.key === 'ArrowUp' && folderId) {
+      e.preventDefault()
+      onFolderChange(folderInfo.data?.parentId ?? null)
+    }
     else if (mod && e.key.toLowerCase() === 'a') {
       e.preventDefault()
       setSelected(new Set(items.map(itemKey)))
@@ -491,6 +500,7 @@ function ExplorerInner({ workspaceId, folderId, onFolderChange, header, extraNew
   return (
     <div className="bd-explorer" tabIndex={-1} onKeyDown={onKeyDown} {...rootDrag}>
       {header}
+      <ShortcutHelp open={shortcutsOpen} onClose={() => setShortcutsOpen(false)} />
       <ExplorerBreadcrumb
         crumbs={folderInfo.data?.breadcrumb}
         onNavigate={onFolderChange}

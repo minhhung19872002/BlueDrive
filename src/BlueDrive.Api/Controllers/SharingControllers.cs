@@ -60,6 +60,10 @@ public class SharesController : ApiControllerBase
     [HttpPost("~/api/v1/files/{id:guid}/versions/prune")]
     public Task<PruneOldVersionsResult> PruneVersions(Guid id) => Mediator.Send(new PruneOldVersionsCommand(id));
 
+    /// <summary>Xoá một phiên bản cũ (không phải bản hiện tại / đang xuất bản).</summary>
+    [HttpDelete("~/api/v1/files/{id:guid}/versions/{versionId:guid}")]
+    public Task<PruneOldVersionsResult> DeleteVersion(Guid id, Guid versionId) => Mediator.Send(new DeleteVersionCommand(id, versionId));
+
     [HttpGet("with-me/sharers")]
     public Task<IReadOnlyList<UserLookupDto>> Sharers() => Mediator.Send(new ListSharersQuery());
 }
