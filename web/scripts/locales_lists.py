@@ -96,7 +96,11 @@ LISTS = {
                  "deleted": ("List deleted", "Đã xoá danh sách")},
     "recent": {"title": ("My lists", "Danh sách của tôi"), "hint": ("Lists you opened lately, from every site.", "Các danh sách bạn mở gần đây, ở mọi site."),
                "card": ("Recent lists", "Danh sách gần đây"), "all": ("See all", "Xem tất cả"), "empty": ("Lists you open show up here.", "Danh sách bạn mở sẽ hiện ở đây."),
-               "site": ("Site", "Site"), "items": ("Items", "Số mục"), "visited": ("Opened", "Lần mở"), "name": ("Name", "Tên")},
+               "site": ("Site", "Site"), "items": ("Items", "Số mục"), "visited": ("Opened", "Lần mở"), "name": ("Name", "Tên"),
+               "favorites": ("Favorites", "Yêu thích"), "recentTitle": ("Recent", "Gần đây"),
+               "favoritesEmpty": ("Star a list to keep it here.", "Gắn sao một danh sách để giữ nó ở đây."),
+               "favorite": ("Add to favorites", "Thêm vào yêu thích"), "unfavorite": ("Remove from favorites", "Bỏ khỏi yêu thích"),
+               "favorited": ("Added to favorites", "Đã thêm vào yêu thích"), "unfavorited": ("Removed from favorites", "Đã bỏ khỏi yêu thích")},
     "recycle": {"empty": ("Nothing deleted.", "Không có mục đã xoá."), "title": ("Title", "Tiêu đề"), "by": ("Deleted by", "Người xoá"), "at": ("Deleted", "Thời gian xoá")},
 }
 

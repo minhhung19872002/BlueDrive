@@ -2749,11 +2749,15 @@ namespace BlueDrive.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("list_id");
 
+                    b.Property<DateTime?>("FavoritedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("favorited_at");
+
                     b.Property<Guid>("TenantId")
                         .HasColumnType("uuid")
                         .HasColumnName("tenant_id");
 
-                    b.Property<DateTime>("VisitedAt")
+                    b.Property<DateTime?>("VisitedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("visited_at");
 

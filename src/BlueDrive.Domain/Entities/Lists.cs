@@ -82,12 +82,17 @@ public class ListForm : TenantEntity
     public string Layout { get; set; } = "{}";
 }
 
-/// <summary>The lists a person opened, for "Danh sách của tôi" (SP-230, the Lists home): one row per person and list, the last visit.</summary>
+/// <summary>
+/// "Danh sách của tôi" (SP-230, the Lists home): one row per person and list — the last visit and/or the mark "yêu thích". Only rows that
+/// are not favourites are trimmed.
+/// </summary>
 public class ListVisit
 {
     public Guid UserId { get; set; }
     public Guid ListId { get; set; }
-    public DateTime VisitedAt { get; set; }
+    /// <summary>Null: marked as favourite, never opened.</summary>
+    public DateTime? VisitedAt { get; set; }
+    public DateTime? FavoritedAt { get; set; }
 }
 
 /// <summary>Dates already handled by a "date reached" rule (one notification per item, rule and day).</summary>

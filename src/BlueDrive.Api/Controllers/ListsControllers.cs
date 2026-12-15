@@ -96,6 +96,19 @@ public class MyListsController : ApiControllerBase
     [HttpGet("recent")]
     public Task<IReadOnlyList<RecentListDto>> Recent([FromQuery] int take = 30) => Mediator.Send(new ListRecentListsQuery(take));
 
+    [HttpGet("favorites")]
+    public Task<IReadOnlyList<RecentListDto>> Favorites([FromQuery] int take = 100) => Mediator.Send(new ListRecentListsQuery(take, true));
+
+    /// <summary>Đánh dấu / bỏ đánh dấu yêu thích một danh sách.</summary>
+    [HttpPut("{id:guid}/favorite")]
+    public async Task<IActionResult> Favorite(Guid id, [FromBody] FavoriteBody body)
+    {
+        await Mediator.Send(new SetListFavoriteCommand(id, body.Favorite));
+        return NoContent();
+    }
+
+    public sealed record FavoriteBody(bool Favorite);
+
     [HttpPost("{id:guid}/visit")]
     public async Task<IActionResult> Visit(Guid id)
     {

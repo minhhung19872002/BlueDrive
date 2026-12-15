@@ -1117,7 +1117,14 @@
       "site": "Site",
       "items": "Số mục",
       "visited": "Lần mở",
-      "name": "Tên"
+      "name": "Tên",
+      "favorites": "Yêu thích",
+      "recentTitle": "Gần đây",
+      "favoritesEmpty": "Gắn sao một danh sách để giữ nó ở đây.",
+      "favorite": "Thêm vào yêu thích",
+      "unfavorite": "Bỏ khỏi yêu thích",
+      "favorited": "Đã thêm vào yêu thích",
+      "unfavorited": "Đã bỏ khỏi yêu thích"
     },
     "recycle": {
       "empty": "Không có mục đã xoá.",

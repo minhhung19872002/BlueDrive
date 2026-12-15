@@ -3,6 +3,7 @@ import { Alert, App, Button, Dropdown, Empty, Input, Modal, Popconfirm, Result, 
 import {
   BellOutlined, DeleteOutlined, DownloadOutlined, EditOutlined, FilterOutlined, PlusOutlined, SettingOutlined, TableOutlined, UploadOutlined,
 } from '@ant-design/icons'
+import ListFavoriteButton from './ListFavoriteButton'
 import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { Link, useSearchParams } from 'react-router-dom'
@@ -167,7 +168,10 @@ export default function ListScreen({ site, listId }: { site: Site; listId: strin
     <Space orientation="vertical" size={12} style={{ width: '100%' }} className="bs-list">
       <Space wrap style={{ width: '100%', justifyContent: 'space-between' }}>
         <div>
-          <Typography.Title level={3} style={{ margin: 0 }}>{l.title}</Typography.Title>
+          <Space size={4} align="center">
+            <Typography.Title level={3} style={{ margin: 0 }}>{l.title}</Typography.Title>
+            <ListFavoriteButton listId={listId} />
+          </Space>
           {l.description && <Typography.Text type="secondary">{l.description}</Typography.Text>}
         </div>
         <Space wrap>

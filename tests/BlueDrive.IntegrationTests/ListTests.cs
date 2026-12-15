@@ -80,6 +80,20 @@ public class ListTests(ApiFactory factory)
         recent[0].GetProperty("siteTitle").GetString().Should().Be("Danh sách thử");
         (await (await stranger.GetAsync("/api/v1/lists/recent")).ReadJsonAsync()).EnumerateArray().Should().BeEmpty();
 
+        // Favourites: one never opened can be marked too; it is then not "recent"; unmarking it removes it.
+        var third = await CreateListAsync(c.Owner, c.SiteId, "Liên hệ");
+        (await c.Member.PutAsJsonAsync($"/api/v1/lists/{third}/favorite", new { favorite = true })).StatusCode.Should().Be(HttpStatusCode.NoContent);
+        (await c.Member.PutAsJsonAsync($"/api/v1/lists/{first}/favorite", new { favorite = true })).StatusCode.Should().Be(HttpStatusCode.NoContent);
+        (await stranger.PutAsJsonAsync($"/api/v1/lists/{first}/favorite", new { favorite = true })).StatusCode.Should().Be(HttpStatusCode.NotFound);
+        var favorites = (await (await c.Member.GetAsync("/api/v1/lists/favorites")).ReadJsonAsync()).EnumerateArray().ToList();
+        favorites.Select(r => r.GetProperty("id").GetGuid()).Should().BeEquivalentTo([first, third]);
+        favorites.Should().OnlyContain(r => r.GetProperty("isFavorite").GetBoolean());
+        (await (await c.Member.GetAsync("/api/v1/lists/recent")).ReadJsonAsync()).EnumerateArray().Select(r => r.GetProperty("id").GetGuid()).Should().Equal(second, first);
+        (await c.Member.PutAsJsonAsync($"/api/v1/lists/{third}/favorite", new { favorite = false })).StatusCode.Should().Be(HttpStatusCode.NoContent);
+        (await c.Member.PutAsJsonAsync($"/api/v1/lists/{first}/favorite", new { favorite = false })).StatusCode.Should().Be(HttpStatusCode.NoContent);
+        (await (await c.Member.GetAsync("/api/v1/lists/favorites")).ReadJsonAsync()).EnumerateArray().Should().BeEmpty();
+        (await (await c.Member.GetAsync("/api/v1/lists/recent")).ReadJsonAsync()).EnumerateArray().Should().HaveCount(2, "unmarking keeps the visit");
+
         // A deleted list is no longer offered.
         (await c.Owner.DeleteAsync($"/api/v1/lists/{second}")).IsSuccessStatusCode.Should().BeTrue();
         (await (await c.Member.GetAsync("/api/v1/lists/recent")).ReadJsonAsync()).EnumerateArray().Select(r => r.GetProperty("id").GetGuid()).Should().Equal(first);

@@ -428,7 +428,8 @@ export interface RecentList {
   siteId: string
   siteTitle: string
   siteAlias: string
-  visitedAt: string
+  visitedAt: string | null
+  isFavorite: boolean
 }
 
 export async function listRecentLists(take = 30): Promise<RecentList[]> {
@@ -439,4 +440,15 @@ export async function listRecentLists(take = 30): Promise<RecentList[]> {
 /** The list screen was opened (feeds "Danh sách của tôi"). */
 export async function visitList(id: string): Promise<void> {
   await api.post(`/lists/${id}/visit`)
+}
+
+export const FAVORITE_LISTS_KEY = ['lists', 'favorites'] as const
+
+export async function listFavoriteLists(): Promise<RecentList[]> {
+  const { data } = await api.get<RecentList[]>('/lists/favorites')
+  return data
+}
+
+export async function setListFavorite(id: string, favorite: boolean): Promise<void> {
+  await api.put(`/lists/${id}/favorite`, { favorite })
 }

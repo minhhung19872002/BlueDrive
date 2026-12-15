@@ -1117,7 +1117,14 @@
       "site": "Site",
       "items": "Items",
       "visited": "Opened",
-      "name": "Name"
+      "name": "Name",
+      "favorites": "Favorites",
+      "recentTitle": "Recent",
+      "favoritesEmpty": "Star a list to keep it here.",
+      "favorite": "Add to favorites",
+      "unfavorite": "Remove from favorites",
+      "favorited": "Added to favorites",
+      "unfavorited": "Removed from favorites"
     },
     "recycle": {
       "empty": "Nothing deleted.",
