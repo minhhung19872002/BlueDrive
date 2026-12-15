@@ -67,6 +67,26 @@ export interface FolderAlert {
   frequency: FolderAlertFrequency
 }
 
+/** A group or library pinned to "Quick access" in the side menu (OD-167). */
+export interface QuickAccessPlace {
+  workspaceId: string
+  name: string
+  type: 'personal' | 'group' | 'organization'
+  status: 'active' | 'archived' | 'deleted'
+  pinnedAt: string
+}
+
+export const QUICK_ACCESS_KEY = ['workspaces', 'quick-access']
+
+export async function listQuickAccess(): Promise<QuickAccessPlace[]> {
+  const { data } = await api.get<QuickAccessPlace[]>('/workspaces/quick-access')
+  return data
+}
+
+export async function setQuickAccess(workspaceId: string, pinned: boolean) {
+  await api.put(`/workspaces/${workspaceId}/quick-access`, { pinned })
+}
+
 /** "Notify me" of a folder or library (SP-182) for the signed-in person. */
 export async function getFolderAlert(workspaceId: string, folderId: string | null): Promise<FolderAlert> {
   const { data } = await api.get<FolderAlert>(`/workspaces/${workspaceId}/alert`, { params: cleanParams({ folderId }) })

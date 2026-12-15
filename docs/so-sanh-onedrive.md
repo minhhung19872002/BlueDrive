@@ -29,11 +29,11 @@ Chỉ ghi `Có` khi thấy bằng chứng trong mã; chỗ chưa xác nhận ghi
 | 7. Xem và soạn thảo | 11 | 4 | 3 | 0 | 1 | 19 |
 | 8. Bảng chi tiết, hoạt động, thuộc tính, nhãn | 8 | 2 | 1 | 0 | 0 | 11 |
 | 9. Tìm kiếm, sắp xếp, lọc, dạng xem | 12 | 1 | 1 | 0 | 0 | 14 |
-| 10. Yêu thích, lối tắt, thư viện dùng chung | 5 | 0 | 1 | 0 | 0 | 6 |
+| 10. Yêu thích, lối tắt, thư viện dùng chung | 6 | 0 | 0 | 0 | 0 | 6 |
 | 11. Thông báo, email, hoạt động | 6 | 2 | 3 | 0 | 0 | 11 |
 | 12. Liên quan quản trị (người dùng thấy) | 7 | 2 | 1 | 0 | 2 | 12 |
 | 13. Di động và máy tính | 8 | 2 | 4 | 0 | 0 | 14 |
-| **Tổng** | **149** | **24** | **21** | **2** | **8** | **204** |
+| **Tổng** | **150** | **24** | **20** | **2** | **8** | **204** |
 
 ## 1. Shell / điều hướng
 
@@ -250,7 +250,7 @@ Chỉ ghi `Có` khi thấy bằng chứng trong mã; chỗ chưa xác nhận ghi
 | OD-164 | Xoá lối tắt không ảnh hưởng gốc | Có | `DELETE /api/v1/shortcuts/{id}`; đích bị xoá hiện *Lối tắt (đích đã bị xóa)* | S: Add shortcuts to shared folders in OneDrive |
 | OD-165 | Lối tắt khi mất quyền → yêu cầu quyền | Có | `shortcut.requestAccess` → `/request-access/:id` | S: Add shortcuts to shared folders in OneDrive |
 | OD-166 | Shared libraries (thư viện hay dùng) | Có | `/workspaces` — Nhóm/Space bạn là thành viên, trang chủ Space (`GET /workspaces/{id}/home`) | S: Quick access in OneDrive |
-| OD-167 | Ghim thư viện vào Quick access | Chưa | Không ghim/sắp thứ tự Space trong menu (chưa xác nhận) | S: Quick access in OneDrive |
+| OD-167 | Ghim thư viện vào Quick access | Có | Nút ghim (📌) trên thanh công cụ của nhóm/Space ghim nó vào mục *Truy cập nhanh* dưới menu trái (theo người dùng, lưu ở máy chủ `quick_access_pins`, tối đa 30, theo thứ tự ghim); nhóm người đó không còn mở được thì tự ẩn khỏi danh sách | S: Quick access in OneDrive |
 
 ## 11. Thông báo, email, hoạt động
 

@@ -1024,5 +1024,7 @@
  "Quy tắc phải báo cho từ 1 đến 50 người.": "A rule must notify 1 to 50 people.",
  "Có người nhận không tồn tại.": "One of the recipients doesn't exist.",
  "Hãy chọn một cột của thư viện.": "Choose a column of the library.",
- "Giá trị so sánh tối đa 500 ký tự.": "The value to compare can be at most 500 characters."
+ "Giá trị so sánh tối đa 500 ký tự.": "The value to compare can be at most 500 characters.",
+ "Truy cập nhanh có tối đa 30 mục. Hãy bỏ ghim một mục trước.": "Quick access holds at most 30 places. Unpin one first.",
+ "Không tìm thấy nhóm hoặc bạn không có quyền truy cập.": "Couldn't find the group, or you don't have access to it."
 }

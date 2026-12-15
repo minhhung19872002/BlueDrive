@@ -54,6 +54,7 @@ public partial class AppDbContext : DbContext, IAppDbContext, IDataProtectionKey
     public DbSet<Share> Shares => Set<Share>();
     public DbSet<ShareLink> ShareLinks => Set<ShareLink>();
     public DbSet<FolderAlert> FolderAlerts => Set<FolderAlert>();
+    public DbSet<QuickAccessPin> QuickAccessPins => Set<QuickAccessPin>();
     public DbSet<LibraryRule> LibraryRules => Set<LibraryRule>();
     public DbSet<ShareLinkMember> ShareLinkMembers => Set<ShareLinkMember>();
     public DbSet<Shortcut> Shortcuts => Set<Shortcut>();
@@ -315,6 +316,7 @@ public partial class AppDbContext : DbContext, IAppDbContext, IDataProtectionKey
         });
         b.Entity<ShareLink>(e => { e.HasIndex(x => x.TokenHash).IsUnique(); e.Property(x => x.TokenHash).HasMaxLength(64); e.HasIndex(x => new { x.ResourceType, x.ResourceId }); });
         b.Entity<LibraryRule>(e => { e.HasIndex(x => x.LibraryId); e.Property(x => x.Name).HasMaxLength(200); e.Property(x => x.ColumnKey).HasMaxLength(100); e.Property(x => x.EqualsText).HasMaxLength(500); });
+        b.Entity<QuickAccessPin>(e => { e.HasIndex(x => new { x.UserId, x.WorkspaceId }).IsUnique(); e.HasIndex(x => x.WorkspaceId); });
         b.Entity<FolderAlert>(e => { e.HasIndex(x => new { x.UserId, x.WorkspaceId, x.FolderId }).IsUnique().AreNullsDistinct(false); e.HasIndex(x => x.WorkspaceId); });
         b.Entity<ShareLinkMember>(e => { e.HasKey(x => new { x.LinkId, x.UserId }); e.HasIndex(x => x.UserId); });
         b.Entity<LibrarySettings>(e =>

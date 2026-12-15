@@ -456,6 +456,13 @@
       "unpinned": "Đã bỏ ghim",
       "section": "Đã ghim"
     },
+    "quickAccess": {
+      "title": "Truy cập nhanh",
+      "pin": "Ghim vào Truy cập nhanh",
+      "unpin": "Bỏ ghim khỏi Truy cập nhanh",
+      "pinned": "Đã ghim vào Truy cập nhanh",
+      "unpinned": "Đã bỏ khỏi Truy cập nhanh"
+    },
     "alert": {
       "title": "Báo cho tôi",
       "hint": "Nhận thông báo trong ứng dụng và qua email khi người khác thêm, sửa hoặc xoá tệp ở đây.",

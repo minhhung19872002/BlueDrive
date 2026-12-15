@@ -35,6 +35,7 @@ import ItemGridView from './ItemGridView'
 import ItemListView from './ItemListView'
 import PinnedStrip from './PinnedStrip'
 import FolderAlertButton from './FolderAlertButton'
+import QuickAccessButton from './QuickAccessButton'
 import ShortcutHelp from './ShortcutHelp'
 import PositionedMenu, { type MenuPosition } from './PositionedMenu'
 import { awaitsThumbnail } from './thumbnails'
@@ -531,7 +532,14 @@ function ExplorerInner({ workspaceId, folderId, onFolderChange, header, extraNew
       ) : (
       <>
       <ExplorerToolbar
-        folderTools={folderInfo.isSuccess ? <FolderAlertButton workspaceId={workspaceId} folderId={folderId} /> : undefined}
+        folderTools={
+          folderInfo.isSuccess ? (
+            <>
+              {folderInfo.data.workspaceType !== 'personal' && <QuickAccessButton workspaceId={workspaceId} />}
+              <FolderAlertButton workspaceId={workspaceId} folderId={folderId} />
+            </>
+          ) : undefined
+        }
         isMobile={isMobile}
         canUpload={canUpload}
         canEdit={canEdit}

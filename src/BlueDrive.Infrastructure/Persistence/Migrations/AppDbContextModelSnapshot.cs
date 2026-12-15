@@ -4354,6 +4354,42 @@ namespace BlueDrive.Infrastructure.Persistence.Migrations
                     b.ToTable("product_feedback", "analytics");
                 });
 
+            modelBuilder.Entity("BlueDrive.Domain.Entities.QuickAccessPin", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTime>("PinnedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("pinned_at");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.Property<Guid>("WorkspaceId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("workspace_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_quick_access_pins");
+
+                    b.HasIndex("WorkspaceId")
+                        .HasDatabaseName("ix_quick_access_pins_workspace_id");
+
+                    b.HasIndex("TenantId", "UserId", "WorkspaceId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_quick_access_pins_user_id_workspace_id");
+
+                    b.ToTable("quick_access_pins", (string)null);
+                });
+
             modelBuilder.Entity("BlueDrive.Domain.Entities.RecentItem", b =>
                 {
                     b.Property<Guid>("Id")

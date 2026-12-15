@@ -215,6 +215,14 @@ public enum FolderAlertFrequency { Immediate, Daily }
 /// SharePoint's "Notify me" on a library or folder (SP-182): a person's own subscription to changes of the files under it. The Worker reads
 /// the audit log after <see cref="LastAuditId"/> and tells the person about what others changed and they may still see.
 /// </summary>
+/// <summary>A workspace (group or site library) a person pinned to "Quick access" in the side menu (OneDrive's Quick access, OD-167).</summary>
+public class QuickAccessPin : Entity
+{
+    public Guid UserId { get; set; }
+    public Guid WorkspaceId { get; set; }
+    public DateTime PinnedAt { get; set; }
+}
+
 public class FolderAlert : Entity
 {
     public Guid UserId { get; set; }

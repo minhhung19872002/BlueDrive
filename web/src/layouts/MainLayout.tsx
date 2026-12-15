@@ -29,6 +29,7 @@ import {
   MenuOutlined,
   MenuUnfoldOutlined,
   PlusOutlined,
+  PushpinOutlined,
   TeamOutlined,
   TranslationOutlined,
   BgColorsOutlined,
@@ -56,6 +57,7 @@ import DriveGlobalHost from '@/features/drive/upload/DriveGlobalHost'
 import { useOfficeHeaderMenu } from '@/features/office/useOfficeNewMenu'
 import { useUploadLauncher } from '@/features/drive/upload/useUploadLauncher'
 import { getPlatformInfo } from '@/api/system'
+import { listQuickAccess, QUICK_ACCESS_KEY } from '@/api/drive'
 import { useBranding } from '@/hooks/useLookups'
 import { useLogout } from '@/hooks/useLogout'
 import { useAuthStore } from '@/stores/auth'
@@ -83,6 +85,9 @@ interface SiderContentProps {
   onNavigate: (path: string) => void
 }
 
+/** Menu keys of Quick access: the same pages as the group menu, under keys of their own (a menu key must be unique). */
+const QUICK_ACCESS_PREFIX = 'qa:'
+
 function SiderContent({ collapsed, items, selectedKey, defaultOpenKeys, onNavigate }: SiderContentProps) {
   return (
     <div className="bd-sider-inner">
@@ -90,7 +95,7 @@ function SiderContent({ collapsed, items, selectedKey, defaultOpenKeys, onNaviga
         mode="inline"
         className="bd-sider-menu"
         items={items}
-        selectedKeys={selectedKey ? [selectedKey] : []}
+        selectedKeys={selectedKey ? [selectedKey, QUICK_ACCESS_PREFIX + selectedKey] : []}
         defaultOpenKeys={defaultOpenKeys}
         inlineCollapsed={collapsed}
         onClick={({ key }) => onNavigate(key)}
@@ -131,6 +136,8 @@ export default function MainLayout() {
     enabled: (user?.permissions ?? []).includes('settings.view'),
     staleTime: 10 * 60_000,
   })
+  // OneDrive's Quick access (OD-167): the groups the person pinned, under the main menu.
+  const quickAccess = useQuery({ queryKey: QUICK_ACCESS_KEY, queryFn: listQuickAccess, enabled: !!user && !user.isGuest, staleTime: 5 * 60_000 })
   const { pickAndUpload, createFolder } = useUploadLauncher()
   const officeMenu = useOfficeHeaderMenu()
 
@@ -163,6 +170,18 @@ export default function MainLayout() {
             }
           : toItem(n),
       )
+    const pinned = quickAccess.data ?? []
+    if (pinned.length > 0)
+      items.push({
+        type: 'group',
+        key: 'quick-access',
+        label: t('drive.quickAccess.title'),
+        children: pinned.map((p) => ({
+          key: `${QUICK_ACCESS_PREFIX}/workspaces/${p.workspaceId}`,
+          icon: <PushpinOutlined />,
+          label: <span title={p.name}>{p.name}</span>,
+        })),
+      })
     const adminItems = adminNav
       .filter((n) => !n.perm || permissions.includes(n.perm))
       .filter((n) => n.path !== '/admin/tenants' || platform.data?.operator === true)
@@ -172,7 +191,7 @@ export default function MainLayout() {
       items.push({ key: ADMIN_MENU_KEY, icon: <AdminGroupIcon />, label: t('menu.admin'), children: adminItems })
     }
     return items
-  }, [t, user, workspaces.data, entitlements.data, platform.data])
+  }, [t, user, workspaces.data, entitlements.data, platform.data, quickAccess.data])
 
   const workspaceMatch = /^\/workspaces\/[^/]+/.exec(pathname)?.[0]
   const selectedKey = workspaceMatch ?? matchNavPath(pathname)
@@ -207,7 +226,7 @@ export default function MainLayout() {
   }, [pathname, t])
 
   const goTo = (path: string) => {
-    navigate(path)
+    navigate(path.startsWith(QUICK_ACCESS_PREFIX) ? path.slice(QUICK_ACCESS_PREFIX.length) : path)
     setDrawerOpen(false)
   }
 

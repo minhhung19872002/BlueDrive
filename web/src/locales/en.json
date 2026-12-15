@@ -463,6 +463,13 @@
       "unpinned": "Unpinned",
       "section": "Pinned"
     },
+    "quickAccess": {
+      "title": "Quick access",
+      "pin": "Pin to Quick access",
+      "unpin": "Unpin from Quick access",
+      "pinned": "Pinned to Quick access",
+      "unpinned": "Removed from Quick access"
+    },
     "alert": {
       "title": "Notify me",
       "hint": "Get a message in the app and by email when other people add, change or delete files here.",
