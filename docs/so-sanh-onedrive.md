@@ -20,7 +20,7 @@ Chỉ ghi `Có` khi thấy bằng chứng trong mã; chỗ chưa xác nhận ghi
 
 | Khu vực | Có | Một phần | Chưa | Cố ý khác | Ngoài phạm vi | Tổng |
 |---|---|---|---|---|---|---|
-| 1. Shell / điều hướng | 15 | 5 | 4 | 0 | 3 | 27 |
+| 1. Shell / điều hướng | 16 | 4 | 4 | 0 | 3 | 27 |
 | 2. Thao tác tệp | 21 | 2 | 1 | 1 | 2 | 27 |
 | 3. Chia sẻ | 24 | 2 | 0 | 1 | 0 | 27 |
 | 4. Quyền và truy cập | 8 | 1 | 0 | 0 | 0 | 9 |
@@ -33,7 +33,7 @@ Chỉ ghi `Có` khi thấy bằng chứng trong mã; chỗ chưa xác nhận ghi
 | 11. Thông báo, email, hoạt động | 6 | 2 | 3 | 0 | 0 | 11 |
 | 12. Liên quan quản trị (người dùng thấy) | 7 | 2 | 1 | 0 | 2 | 12 |
 | 13. Di động và máy tính | 8 | 2 | 4 | 0 | 0 | 14 |
-| **Tổng** | **148** | **25** | **21** | **2** | **8** | **204** |
+| **Tổng** | **149** | **24** | **21** | **2** | **8** | **204** |
 
 ## 1. Shell / điều hướng
 
@@ -54,7 +54,7 @@ Chỉ ghi `Có` khi thấy bằng chứng trong mã; chỗ chưa xác nhận ghi
 | OD-013 | Personal Vault (vùng khoá bằng xác thực bước 2, tự khoá) | Chưa | Không có vùng riêng tự khoá; gần nhất là nhãn *Hạn chế* (`/admin/labels`) + MFA của BlueID | S: Protect your OneDrive files in Personal Vault |
 | OD-014 | Shared libraries / Quick access trong menu trái | Có | `/workspaces` (Nhóm = Space) + `/workspaces/:id`; BlueSite `/sites` khi có giấy phép | S: Quick access in OneDrive |
 | OD-015 | App launcher (waffle) | Có | `components/AppLauncher.tsx` trong `MainLayout` (ô ứng dụng Blue, `launcher.read`) | S: Find your way around OneDrive for work or school |
-| OD-016 | OneDrive settings (trang cài đặt của người dùng) | Một phần | `/profile`, `/devices`, `/desktop-app`; thiếu trang cài đặt gom: thông báo/email, khôi phục OneDrive, ngôn ngữ vùng | S: Change OneDrive settings |
+| OD-016 | OneDrive settings (trang cài đặt của người dùng) | Có | `/profile` gom: hồ sơ, thông báo/email (OD-171), *Tuỳ chọn* (giao diện sáng/tối, ngôn ngữ) và lối tới Dung lượng, Thùng rác, Thiết bị của tôi, Ứng dụng máy tính; khôi phục cả Drive về thời điểm là dòng OD-098 (chưa có) | S: Change OneDrive settings |
 | OD-017 | Storage meter | Có | Thanh dung lượng ở menu trái (`sider.storageUsed`), `/storage` — `StoragePage`; API `GET /api/v1/storage/usage` | S: How much storage do I have in OneDrive |
 | OD-018 | Notifications (chuông) | Có | `components/NotificationBell.tsx`, thời gian thực qua SignalR (`DbNotificationPublisher`), *Đánh dấu tất cả đã đọc* | S: Find your way around OneDrive for work or school |
 | OD-019 | Help & feedback | Một phần | `/support` (phiếu hỗ trợ, mức khẩn cấp), `FeedbackModal`; thiếu trợ giúp/bài hướng dẫn trong ứng dụng | S: OneDrive help & learning |

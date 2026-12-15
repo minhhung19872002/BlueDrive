@@ -202,6 +202,12 @@
     "hint": "The print dialog opens automatically once the data has loaded. You can choose \"Save as PDF\" in the print dialog."
   },
   "profile": {
+    "preferences": {
+      "title": "Preferences",
+      "storage": "Storage used by my files",
+      "trash": "Recycle bin",
+      "more": "More settings"
+    },
     "notifications": {
       "title": "Notifications",
       "emailOnShare": "Email me when someone shares a file or folder with me",

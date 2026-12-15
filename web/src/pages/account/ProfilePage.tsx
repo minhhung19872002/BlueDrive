@@ -9,6 +9,7 @@ import { useMe } from '@/hooks/useMe'
 import type { AuthUser, UpdateProfileRequest } from '@/types/auth'
 import { formatDateTime } from '@/utils/format'
 import NotificationSettings from './NotificationSettings'
+import PreferencesCard from './PreferencesCard'
 
 const PHONE_PATTERN = /^[0-9+()\s.-]{6,20}$/
 
@@ -93,6 +94,7 @@ export default function ProfilePage() {
           <Card title={t('profile.notifications.title')} style={{ marginTop: 16 }}>
             <NotificationSettings />
           </Card>
+          <PreferencesCard />
         </Col>
       </Row>
     </>
