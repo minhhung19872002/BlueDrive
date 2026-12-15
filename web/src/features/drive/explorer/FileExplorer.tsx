@@ -568,9 +568,10 @@ function ExplorerInner({ workspaceId, folderId, onFolderChange, header, extraNew
 
       <div className="bd-explorer-body">
         <div className={osDragging ? 'bd-explorer-main bd-explorer-dropping' : 'bd-explorer-main'} onContextMenu={onBackgroundContextMenu}>
-          {view === 'list' ? (
+          {view !== 'grid' ? (
             <ItemListView
               {...viewProps}
+              compact={view === 'compact'}
               infoOpen={infoOpen && !isMobile}
               sort={sort}
               onSortChange={(s) => {

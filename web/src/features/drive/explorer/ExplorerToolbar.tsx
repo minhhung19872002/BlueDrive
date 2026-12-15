@@ -3,6 +3,7 @@ import { Badge, Button, Dropdown, Input, Segmented, Select, Space, Tooltip, type
 import {
   AppstoreOutlined,
   BarsOutlined,
+  MenuOutlined,
   CloseOutlined,
   CloudUploadOutlined,
   CopyOutlined,
@@ -159,6 +160,7 @@ export default function ExplorerToolbar(p: ExplorerToolbarProps) {
           onChange={p.onView}
           options={[
             { value: 'list', icon: <BarsOutlined />, title: t('drive.viewList') },
+            { value: 'compact', icon: <MenuOutlined />, title: t('drive.viewCompact') },
             { value: 'grid', icon: <AppstoreOutlined />, title: t('drive.viewGrid') },
           ]}
         />

@@ -13,7 +13,8 @@ export interface NewMenuExtension {
   onClick: (target: DriveTarget) => void
 }
 
-export type ViewMode = 'list' | 'grid'
+/** OneDrive's List, Compact list (OD-155: lower rows, small icons) and Tiles. */
+export type ViewMode = 'list' | 'compact' | 'grid'
 
 /** Props shared by the list and grid views. */
 export interface ItemViewProps {

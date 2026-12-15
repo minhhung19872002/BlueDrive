@@ -450,6 +450,7 @@
     "searchInFolder": "Search in folder...",
     "allTypes": "All file types",
     "viewList": "List view",
+    "viewCompact": "Compact list",
     "viewGrid": "Grid view",
     "showInfo": "Show details pane",
     "hideInfo": "Hide details pane",

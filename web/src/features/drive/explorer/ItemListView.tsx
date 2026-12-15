@@ -16,6 +16,8 @@ interface ItemListViewProps extends ItemViewProps {
   onSortChange: (sort: string | undefined) => void
   /** The info panel takes room next to the list: show fewer columns before scrolling. */
   infoOpen?: boolean
+  /** Compact list (OD-155): lower rows and small icons, more items on screen. */
+  compact?: boolean
 }
 
 const SORTABLE = ['name', 'size', 'updatedAt']
@@ -31,7 +33,7 @@ const IGNORE_CLICK = '.ant-table-selection-column, .ant-checkbox-wrapper, button
 
 /** Explorer list view: antd Table with server sorting by name / size / updatedAt. */
 export default function ItemListView(props: ItemListViewProps) {
-  const { items, loading, selected, dropTarget, isMobile, sort, onSortChange, empty } = props
+  const { items, loading, selected, dropTarget, isMobile, sort, onSortChange, empty, compact } = props
   const { t } = useTranslation()
   const order = (key: string): SortOrder => (sort === key ? 'ascend' : sort === `-${key}` ? 'descend' : null)
 
@@ -47,7 +49,7 @@ export default function ItemListView(props: ItemListViewProps) {
         const offered = new Set((menu.items ?? []).map((m) => (m && 'key' in m ? String(m.key) : '')))
         return (
           <div className="bd-name-cell">
-            <FileTypeIcon type={item.type} mediaType={item.mediaType} extension={item.extension} size={24} />
+            <FileTypeIcon type={item.type} mediaType={item.mediaType} extension={item.extension} size={compact ? 16 : 24} />
             <Typography.Text ellipsis className="bd-item-name" title={item.name}>
               {item.name}
             </Typography.Text>
@@ -143,8 +145,8 @@ export default function ItemListView(props: ItemListViewProps) {
   return (
     <Table<DriveItem>
       rowKey={itemKey}
-      size="middle"
-      className="bd-explorer-table"
+      size={compact ? 'small' : 'middle'}
+      className={compact ? 'bd-explorer-table bd-explorer-table-compact' : 'bd-explorer-table'}
       dataSource={items}
       columns={columns}
       loading={loading}
