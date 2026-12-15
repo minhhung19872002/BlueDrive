@@ -642,6 +642,7 @@
   },
   "viewer": {
     "tabInfo": "Details",
+    "print": "Print",
     "prev": "Previous file",
     "next": "Next file",
     "zoomIn": "Zoom in",

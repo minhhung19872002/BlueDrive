@@ -26,14 +26,14 @@ Chỉ ghi `Có` khi thấy bằng chứng trong mã; chỗ chưa xác nhận ghi
 | 4. Quyền và truy cập | 8 | 1 | 0 | 0 | 0 | 9 |
 | 5. Phiên bản và khôi phục | 7 | 0 | 1 | 0 | 0 | 8 |
 | 6. Đồng bộ (Desktop) | 16 | 2 | 1 | 0 | 0 | 19 |
-| 7. Xem và soạn thảo | 10 | 5 | 3 | 0 | 1 | 19 |
+| 7. Xem và soạn thảo | 11 | 4 | 3 | 0 | 1 | 19 |
 | 8. Bảng chi tiết, hoạt động, thuộc tính, nhãn | 8 | 2 | 1 | 0 | 0 | 11 |
 | 9. Tìm kiếm, sắp xếp, lọc, dạng xem | 11 | 2 | 1 | 0 | 0 | 14 |
 | 10. Yêu thích, lối tắt, thư viện dùng chung | 5 | 0 | 1 | 0 | 0 | 6 |
 | 11. Thông báo, email, hoạt động | 6 | 2 | 3 | 0 | 0 | 11 |
 | 12. Liên quan quản trị (người dùng thấy) | 7 | 2 | 1 | 0 | 2 | 12 |
 | 13. Di động và máy tính | 8 | 2 | 4 | 0 | 0 | 14 |
-| **Tổng** | **146** | **27** | **21** | **2** | **8** | **204** |
+| **Tổng** | **147** | **26** | **21** | **2** | **8** | **204** |
 
 ## 1. Shell / điều hướng
 
@@ -202,7 +202,7 @@ Chỉ ghi `Có` khi thấy bằng chứng trong mã; chỗ chưa xác nhận ghi
 | OD-131 | Comments trên tệp | Có | Tab *Thảo luận* (`DiscussionPanel`); API `GET/POST /files/{fileId}/comments`, `PUT/DELETE /comments/{id}`, đính kèm tệp | S: Add comments to files in OneDrive |
 | OD-132 | @mentions | Có | `collab.discussion.placeholder` (gõ @), người được nhắc nhận thông báo | S: Use @mentions in comments |
 | OD-133 | Chú thích / sửa PDF (annotate) | Chưa | PDF chỉ xem (`VIEW_ONLY`); không có công cụ đánh dấu, ký, điền biểu mẫu PDF trên web | S: Edit and annotate PDFs in OneDrive |
-| OD-134 | In từ trình xem | Một phần | In từ trình soạn ONLYOFFICE; trình xem ảnh/PDF không có nút In riêng (chưa xác nhận) | S: Print from OneDrive |
+| OD-134 | In từ trình xem | Có | Nút *In* trên thanh của trình xem cho ảnh và tệp văn bản (in riêng nội dung qua khung ẩn, `printContent`; chỉ khi được tải xuống và tệp không có hình mờ); PDF in từ thanh công cụ PDF của trình duyệt; Office in từ trình soạn ONLYOFFICE | S: Print from OneDrive |
 | OD-135 | Bản ghi lời / phụ đề video (Stream) | Ngoài phạm vi | Microsoft Stream | S: View transcripts and captions in OneDrive |
 | OD-136 | Sửa ảnh (cắt, lọc) — OneDrive cá nhân | Chưa | Không có trình sửa ảnh | S: Edit photos in OneDrive |
 

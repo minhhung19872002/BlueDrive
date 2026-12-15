@@ -7,6 +7,7 @@ import {
   FormOutlined,
   InfoCircleOutlined,
   LeftOutlined,
+  PrinterOutlined,
   RightOutlined,
   ShareAltOutlined,
   StarFilled,
@@ -16,7 +17,7 @@ import { useTranslation } from 'react-i18next'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from 'react-router-dom'
 import { getDownloadUrl, getFile, setFavorite, startDownload } from '@/api/drive'
-import { getErrorMessage } from '@/api/errors'
+import { getErrorMessage, showApiError } from '@/api/errors'
 import { listBlueOfficeExtensions } from '@/api/office'
 import { qk } from '@/api/queryKeys'
 import { editorUrl, isOfficeEditable, isOfficeFile } from '@/features/office/officeFiles'
@@ -31,6 +32,7 @@ import InfoPanel from '../info/InfoPanel'
 import { previewKind } from '../utils'
 import MediaPreview from './MediaPreview'
 import { preloadImage, stablePreviewUrl } from './stablePreview'
+import { printContent } from './printContent'
 
 export interface FileViewerProps {
   fileId: string
@@ -120,6 +122,19 @@ export default function FileViewer({ fileId, onClose, prevId, nextId, onNavigate
       okText: t('info.unscannedDownloadConfirm'),
       onOk: () => download.mutate(),
     })
+  }
+
+  // OneDrive's Print in the viewer (OD-134): images and text, for who may download them; a watermarked file is not printed bare.
+  // PDFs print from the browser's own PDF toolbar.
+  const canPrint = !!f && (kind === 'image' || kind === 'text') && f.access.canDownload && !f.contentBlocked && !f.watermark
+  const print = async () => {
+    if (!f) return
+    try {
+      const url = kind === 'image' ? (await getDownloadUrl(fileId, true)).url : inline.data?.url
+      if (url) await printContent(kind === 'image' ? 'image' : 'text', url, f.name)
+    } catch (error) {
+      showApiError(error)
+    }
   }
 
   const office = !!f && isOfficeFile(f.extension) && !f.contentBlocked
@@ -233,6 +248,11 @@ export default function FileViewer({ fileId, onClose, prevId, nextId, onNavigate
               <Button icon={<DownloadOutlined />} onClick={startDownloadChecked} loading={download.isPending}>
                 {!isMobile && t('actions.download')}
               </Button>
+            </Tooltip>
+          )}
+          {canPrint && !isMobile && (
+            <Tooltip title={t('viewer.print')}>
+              <Button icon={<PrinterOutlined />} onClick={() => void print()} aria-label={t('viewer.print')} />
             </Tooltip>
           )}
           {f && (

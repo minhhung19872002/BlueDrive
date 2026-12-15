@@ -635,6 +635,7 @@
   },
   "viewer": {
     "tabInfo": "Thông tin",
+    "print": "In",
     "prev": "Tệp trước",
     "next": "Tệp sau",
     "zoomIn": "Phóng to",
