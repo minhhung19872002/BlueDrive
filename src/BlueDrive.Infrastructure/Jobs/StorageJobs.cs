@@ -163,6 +163,7 @@ public sealed class StorageRecurringJobs(IRecurringJobManager jobs) : IRecurring
         // Hourly: a site's "today" starts at its own midnight; rule_firings keeps one notification per item, rule and day.
         Each<ListDateRulesJob>("bluesite-list-date-rules", "5 * * * *");
         Each<FolderAlertsJob>("folder-alerts", "*/5 * * * *");
+        Each<MassDeleteNoticesJob>("mass-delete-notices", "*/15 * * * *");
         Each<LibraryRulesJob>("library-rules", "*/5 * * * *");
         Each<ContentTypeSyncJob>("bluesite-content-type-sync", "*/5 * * * *");
         // Nightly: daily analytics of the last 3 days rebuilt from the raw views; monthly partitions created ahead.
@@ -266,6 +267,20 @@ public sealed class FolderAlertsJob(Application.Features.Storage.FolderAlertRunn
     {
         var n = await runner.RunAsync(clock.GetUtcNow().UtcDateTime, ct);
         if (n > 0) logger.LogInformation("Đã gửi {Count} thông báo thay đổi thư mục", n);
+        return n;
+    }
+}
+
+/// <summary>OD-178: tells people when many items left their own files within the last hour.</summary>
+public sealed class MassDeleteNoticesJob(Application.Features.Storage.MassDeleteNoticeRunner runner, TimeProvider clock, ILogger<MassDeleteNoticesJob> logger)
+{
+    [AutomaticRetry(Attempts = 1)]
+    [DisableConcurrentExecution(600)]
+    [Queue(HangfireSetup.QueueMaintenance)]
+    public async Task<int> RunAsync(CancellationToken ct)
+    {
+        var n = await runner.RunAsync(clock.GetUtcNow().UtcDateTime, ct);
+        if (n > 0) logger.LogInformation("Đã báo {Count} người về việc xoá nhiều tệp", n);
         return n;
     }
 }

@@ -15,22 +15,24 @@ export default function NotificationSettings() {
     successMessage: t('profile.notifications.saved'),
     onSuccess: (data) => queryClient.setQueryData(KEY, data),
   })
-  if (!prefs.data) return <Skeleton active paragraph={{ rows: 1 }} />
-  return (
+  if (!prefs.data) return <Skeleton active paragraph={{ rows: 2 }} />
+  const data = prefs.data
+  const option = (key: 'emailOnShare' | 'emailOnMassDelete', id: string) => (
     <div style={{ display: 'flex', gap: 12, alignItems: 'flex-start' }}>
-      <Switch
-        id="email-on-share"
-        checked={prefs.data.emailOnShare}
-        loading={save.isPending}
-        onChange={(emailOnShare) => save.mutate({ emailOnShare })}
-      />
-      <label htmlFor="email-on-share" style={{ minWidth: 0 }}>
-        <Typography.Text>{t('profile.notifications.emailOnShare')}</Typography.Text>
+      <Switch id={id} checked={data[key]} loading={save.isPending} onChange={(on) => save.mutate({ ...data, [key]: on })} />
+      <label htmlFor={id} style={{ minWidth: 0 }}>
+        <Typography.Text>{t(`profile.notifications.${key}`)}</Typography.Text>
         <br />
         <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-          {t('profile.notifications.emailOnShareHint')}
+          {t(`profile.notifications.${key}Hint`)}
         </Typography.Text>
       </label>
+    </div>
+  )
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+      {option('emailOnShare', 'email-on-share')}
+      {option('emailOnMassDelete', 'email-on-mass-delete')}
     </div>
   )
 }

@@ -212,6 +212,8 @@
       "title": "Notifications",
       "emailOnShare": "Email me when someone shares a file or folder with me",
       "emailOnShareHint": "You still see it in the notification bell.",
+      "emailOnMassDelete": "Email me when many files are deleted from my files",
+      "emailOnMassDeleteHint": "An email (and a notification) when 50 or more items leave your files within an hour, with a link to the trash.",
       "saved": "Notification settings saved"
     },
     "hint": "Update your contact details. Your username, unit and roles are managed by your administrator.",

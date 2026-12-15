@@ -24,6 +24,8 @@ export async function getBranding(): Promise<Branding> {
 /** Which emails the signed-in person gets (OD-171); in-app notifications are always on. */
 export interface NotificationPreferences {
   emailOnShare: boolean
+  /** Email when many items were deleted from my files (OD-178). */
+  emailOnMassDelete: boolean
 }
 
 export async function getNotificationPreferences(): Promise<NotificationPreferences> {
