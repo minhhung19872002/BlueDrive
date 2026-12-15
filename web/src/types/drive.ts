@@ -69,6 +69,8 @@ export interface DriveItem {
   workspaceName?: string | null
   /** Signed thumbnail URL (usable directly in <img>) when a thumbnail exists. */
   thumbnailUrl?: string | null
+  /** Pinned to the top of its folder (SP-177). */
+  isPinned?: boolean
 }
 
 export interface BreadcrumbItem {

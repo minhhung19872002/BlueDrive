@@ -101,6 +101,8 @@ public class WorkspaceMember
 
 public class Folder : AuditableEntity, ISoftDeletable
 {
+    /// <summary>SharePoint's "Pin to top" (SP-177): shown as a card above the list of its folder, at most three per folder.</summary>
+    public DateTime? PinnedAt { get; set; }
     public Guid WorkspaceId { get; set; }
     public Workspace? Workspace { get; set; }
     public Guid? ParentId { get; set; }
@@ -134,6 +136,8 @@ public class Folder : AuditableEntity, ISoftDeletable
 
 public class StoredFile : AuditableEntity, ISoftDeletable
 {
+    /// <summary>SharePoint's "Pin to top" (SP-177): shown as a card above the list of its folder, at most three per folder.</summary>
+    public DateTime? PinnedAt { get; set; }
     public Guid WorkspaceId { get; set; }
     public Workspace? Workspace { get; set; }
     public Guid? FolderId { get; set; }

@@ -1524,3 +1524,6 @@ Mã ở `src/BlueDrive.Api/BlueAdmin/`, phép thử `BlueAdminContractTests`.
   (`bd.appearance`, như ngôn ngữ — không đồng bộ giữa máy). `LocaleRoot` đổi `ConfigProvider` sang `darkTheme` (AntD `darkAlgorithm`, xanh
   thương hiệu sáng hơn cho đủ tương phản); CSS riêng đọc biến `--bd-*`, đặt `data-theme` trên `<html>` ngay khi nạp mô-đun nên không loé
   sáng. Trang PDF giữ nền trắng; trình xem tệp vốn tối; site dùng bảng màu của chủ đề site.
+- **Ghim lên đầu (SP-177, 15/12/2026).** Cột `pinned_at` trên `files`/`folders` (không bảng riêng): ghim thuộc về thư mục đang chứa mục,
+  tối đa 3, người sửa được thư mục đó (gốc thư viện: quyền sửa thư viện) mới ghim/bỏ ghim. Mỗi người chỉ thấy thẻ của mục mình được xem
+  (cắt quyền trong SQL như danh sách). Chuyển mục sang thư mục khác giữ ghim; thư mục nhận hiện 3 mục ghim sớm nhất.

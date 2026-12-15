@@ -297,6 +297,10 @@ public class WorkspacesController : ApiControllerBase
     [HttpGet("{id:guid}/items")]
     public Task<PagedResult<DriveItemDto>> Items(Guid id, [FromQuery] ListItemsQuery query) => Mediator.Send(query with { WorkspaceId = id });
 
+    /// <summary>Mục được ghim lên đầu thư mục (tối đa 3, SP-177).</summary>
+    [HttpGet("{id:guid}/pinned")]
+    public Task<IReadOnlyList<DriveItemDto>> Pinned(Guid id, [FromQuery] Guid? folderId) => Mediator.Send(new ListPinnedItemsQuery(id, folderId));
+
     /// <summary>Thông tin thư mục hiện tại: đường dẫn, quyền.</summary>
     [HttpGet("{id:guid}/folder-info")]
     public Task<FolderInfoDto> FolderInfo(Guid id, [FromQuery] Guid? folderId) => Mediator.Send(new GetFolderInfoQuery(id, folderId));
@@ -398,6 +402,10 @@ public class DriveController : ApiControllerBase
     /// <summary>Đánh dấu / bỏ đánh dấu quan trọng.</summary>
     [HttpPut("favorites")]
     public async Task<IActionResult> SetFavorite(SetFavoriteCommand cmd) { await Mediator.Send(cmd); return NoContent(); }
+
+    /// <summary>Ghim / bỏ ghim một tệp hoặc thư mục lên đầu thư mục chứa nó (cần quyền chỉnh sửa thư mục đó).</summary>
+    [HttpPut("pinned")]
+    public async Task<IActionResult> SetPinned(SetPinnedCommand cmd) { await Mediator.Send(cmd); return NoContent(); }
 
     /// <summary>URL ký ngắn hạn để xem (inline=true) hoặc tải xuống tệp; hỗ trợ HTTP Range.</summary>
     /// <summary>The file's content: a 302 to a short-lived signed URL (the same as <c>download-url</c>; Range supported there).</summary>

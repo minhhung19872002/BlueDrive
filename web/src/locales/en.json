@@ -450,6 +450,13 @@
     "searchInFolder": "Search in folder...",
     "allTypes": "All file types",
     "viewList": "List view",
+    "pin": {
+      "pin": "Pin to top",
+      "unpin": "Unpin",
+      "pinned": "Pinned to the top of the folder",
+      "unpinned": "Unpinned",
+      "section": "Pinned"
+    },
     "viewCompact": "Compact list",
     "viewGrid": "Grid view",
     "showInfo": "Show details pane",

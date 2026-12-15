@@ -443,6 +443,13 @@
     "searchInFolder": "Tìm trong thư mục...",
     "allTypes": "Tất cả loại tư liệu",
     "viewList": "Dạng danh sách",
+    "pin": {
+      "pin": "Ghim lên đầu",
+      "unpin": "Bỏ ghim",
+      "pinned": "Đã ghim lên đầu thư mục",
+      "unpinned": "Đã bỏ ghim",
+      "section": "Đã ghim"
+    },
     "viewCompact": "Danh sách gọn",
     "viewGrid": "Dạng lưới",
     "showInfo": "Hiện bảng thông tin",

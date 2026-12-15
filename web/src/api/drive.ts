@@ -60,6 +60,16 @@ export async function setFavorite(item: ItemRef, starred: boolean): Promise<void
   await api.put('/favorites', { itemType: item.type, itemId: item.id, starred })
 }
 
+/** Items pinned to the top of a folder (SP-177, at most three). */
+export async function listPinned(workspaceId: string, folderId: string | null): Promise<DriveItem[]> {
+  const { data } = await api.get<DriveItem[]>(`/workspaces/${workspaceId}/pinned`, { params: cleanParams({ folderId }) })
+  return data
+}
+
+export async function setPinned(item: ItemRef, pinned: boolean): Promise<void> {
+  await api.put('/pinned', { resourceType: item.type, id: item.id, pinned })
+}
+
 // ---------- Folders & files ----------
 export async function createFolder(workspaceId: string, parentId: string | null, name: string): Promise<DriveItem> {
   const { data } = await api.post<DriveItem>('/folders', { workspaceId, parentId, name })

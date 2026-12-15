@@ -123,6 +123,21 @@ test.describe.serial('Tư liệu cá nhân', () => {
     await expect(page.getByRole('row', { name: new RegExp(`Khách E2E - nop-${stamp}`) })).toBeVisible({ timeout: 15_000 })
   })
 
+  test('ghim tệp lên đầu thư mục (SP-177)', async ({ page }) => {
+    await openMyDrive(page)
+    await filterMyDrive(page, folder)
+    await page.getByRole('row', { name: new RegExp(folder) }).getByText(folder).click()
+    const fileRow = page.getByRole('row', { name: new RegExp(fileName) })
+    await expect(fileRow).toBeVisible()
+    await openContextMenu(page, fileRow.getByText(fileName))
+    await page.getByRole('menuitem', { name: 'Ghim lên đầu' }).click()
+    const strip = page.getByRole('region', { name: 'Đã ghim' })
+    await expect(strip.getByRole('button', { name: fileName })).toBeVisible()
+    await openContextMenu(page, fileRow.getByText(fileName))
+    await page.getByRole('menuitem', { name: 'Bỏ ghim' }).click()
+    await expect(strip).toHaveCount(0)
+  })
+
   test('tìm kiếm không dấu ra tài liệu có dấu', async ({ page }) => {
     await page.goto(`/search?q=${encodeURIComponent(`dan so ${stamp}`)}`)
     await expect(page.getByText(folder).or(page.getByText(fileName)).first()).toBeVisible({ timeout: 15_000 })

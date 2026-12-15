@@ -1567,6 +1567,10 @@ namespace BlueDrive.Infrastructure.Persistence.Migrations
                         .HasColumnType("text")
                         .HasColumnName("path");
 
+                    b.Property<DateTime?>("PinnedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("pinned_at");
+
                     b.Property<DateTime?>("PreservedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("preserved_at");
@@ -6342,6 +6346,10 @@ namespace BlueDrive.Infrastructure.Persistence.Migrations
                     b.Property<string>("OriginalPath")
                         .HasColumnType("text")
                         .HasColumnName("original_path");
+
+                    b.Property<DateTime?>("PinnedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("pinned_at");
 
                     b.Property<DateTime?>("PreservedAt")
                         .HasColumnType("timestamp with time zone")

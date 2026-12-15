@@ -41,7 +41,7 @@ Sổ đối chiếu chưa thử trên SharePoint thật (Z6) — mọi so sánh 
 | 3. Trang (pages) | 35 | 2 | 1 | 0 | 2 | 40 |
 | 4. Khối nội dung (web parts) | 30 | 1 | 1 | 1 | 10 | 43 |
 | 5. Tin tức (news) | 11 | 1 | 0 | 0 | 2 | 14 |
-| 6. Thư viện tài liệu | 27 | 1 | 5 | 0 | 1 | 34 |
+| 6. Thư viện tài liệu | 28 | 1 | 4 | 0 | 1 | 34 |
 | 7. Danh sách (lists) | 40 | 1 | 3 | 2 | 2 | 48 |
 | 8. Siêu dữ liệu (term store, kiểu nội dung) | 7 | 5 | 0 | 0 | 1 | 13 |
 | 9. Tìm kiếm | 12 | 1 | 2 | 1 | 1 | 17 |
@@ -50,7 +50,7 @@ Sổ đối chiếu chưa thử trên SharePoint thật (Z6) — mọi so sánh 
 | 12. Quản trị site (phần người dùng chạm tới của SharePoint admin center) | 19 | 1 | 3 | 3 | 1 | 27 |
 | 13. Quy trình duyệt và tự động hoá | 3 | 0 | 0 | 1 | 3 | 7 |
 | 14. Di động và trợ năng | 5 | 2 | 1 | 0 | 1 | 9 |
-| **Tổng** | **244** | **27** | **18** | **10** | **28** | **327** |
+| **Tổng** | **245** | **27** | **17** | **10** | **28** | **327** |
 
 ## 1. Trang bắt đầu SharePoint (start page / home)
 
@@ -257,7 +257,7 @@ Sổ đối chiếu chưa thử trên SharePoint thật (Z6) — mọi so sánh 
 | SP-174 | Cài đặt thư viện (tên, phiên bản, loại tệp cho phép, cỡ tối đa) | Có | `LibrarySettingsCard`; `AllowedExtensions`, `MaxFileSizeMb` (hơn SharePoint) | S: "What is a document library?" † |
 | SP-175 | Đồng bộ thư viện về máy (OneDrive sync, Files On-Demand) | Có | BlueDrive Desktop (Cloud Files), `/desktop-app`; E2E `desktop-app.spec.ts` | S: "Sync SharePoint and Teams files with your computer" † |
 | SP-176 | Add shortcut to My files | Có | `ShortcutFeatures.cs` | S: "Add shortcuts to shared folders in OneDrive" † |
-| SP-177 | Pin to top (ghim tệp lên đầu thư viện) | Chưa | Không thấy chuỗi/mã ghim tệp | S: "What is a document library?" † |
+| SP-177 | Pin to top (ghim tệp lên đầu thư viện) | Có | Lệnh *Ghim lên đầu* / *Bỏ ghim* trên tệp hoặc thư mục (người sửa được thư mục chứa nó), tối đa 3 mục mỗi thư mục, thẻ ở đầu danh sách cho mọi người xem được mục đó (`PinnedItemTests`, E2E `flows.spec.ts`) | S: "What is a document library?" † |
 | SP-178 | Liên kết chia sẻ (Anyone / Org / người cụ thể, hết hạn, chặn tải) | Có | Sổ quản trị §3; `Link_cannot_be_switched_to_download_without_download_right`, `SharingModelTests` | [SH] |
 | SP-179 | Manage access (quyền của tệp/thư mục) | Có | Hộp thoại quyền BlueDrive (S-111) | [SH] |
 | SP-180 | Bình luận trên tệp | Có | `features/comments` | — |
@@ -458,7 +458,7 @@ Các dòng `Chưa` / `Một phần` mà người dùng hằng ngày gặp, xếp
 | 1 | SP-183 | File request (thu tệp, chỉ tải lên) — **xong 15/12** | Kiểu liên kết chia sẻ mới `upload_only` trên thư mục: trang tải lên ẩn danh/BlueID không liệt kê nội dung, tên người gửi ghép vào tên tệp, báo chủ thư mục; tôn trọng `share.external` và hạn liên kết |
 | 2 | SP-182 | "Notify me" cho thư viện | Dùng lại quy tắc cá nhân của danh sách (S-407) cho sự kiện tệp thêm/sửa/xoá trong thư viện; gửi thông báo trong ứng dụng + email, cắt quyền như danh sách |
 | 3 | SP-181 | Quy tắc thư viện | Đưa bộ máy `rules` của danh sách sang thư viện (điều kiện trên cột tệp, hành động báo/đặt giá trị cột), chạy ở Worker khi `files` đổi |
-| 4 | SP-177 | Pin to top (thư viện) | Cột `pinned_order` trên thư mục/thư viện (tối đa 3 như SharePoint), dải thẻ ở đầu `LibraryViewTab`, quyền sửa thư viện mới ghim |
+| 4 | SP-177 | Pin to top (thư viện) — **xong 15/12** | Cột `pinned_order` trên thư mục/thư viện (tối đa 3 như SharePoint), dải thẻ ở đầu `LibraryViewTab`, quyền sửa thư viện mới ghim |
 | 5 | SP-078 | Promote › Add page to navigation — **xong 15/12** | Nút trên thanh trang gọi `PUT sites/{id}/navigation` thêm nút đích trang theo id (đã hỗ trợ) |
 | 6 | SP-084 | Bật/tắt bình luận theo trang — **đã có (bảng lập sai)** | Cờ `comments_enabled` trong chi tiết trang + cài đặt site mặc định; API bình luận trả 403 khi tắt |
 | 7 | SP-081 | QR code của trang — **xong 15/12** | Dùng lại thành phần `qr` của tệp BlueDrive trong hộp "Chia sẻ" của trang |

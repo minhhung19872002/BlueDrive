@@ -12,7 +12,7 @@ import {
 } from '@ant-design/icons'
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
-import { copyItems, listItems, moveItems } from '@/api/drive'
+import { copyItems, listItems, listPinned, moveItems } from '@/api/drive'
 import { getErrorMessage } from '@/api/errors'
 import { qk } from '@/api/queryKeys'
 import ScopedSearchResults from '@/features/search/ScopedSearchResults'
@@ -33,6 +33,7 @@ import ExplorerBreadcrumb from './ExplorerBreadcrumb'
 import ExplorerToolbar from './ExplorerToolbar'
 import ItemGridView from './ItemGridView'
 import ItemListView from './ItemListView'
+import PinnedStrip from './PinnedStrip'
 import PositionedMenu, { type MenuPosition } from './PositionedMenu'
 import { awaitsThumbnail } from './thumbnails'
 import type { ItemViewProps, NewMenuExtension, ViewMode } from './types'
@@ -136,6 +137,13 @@ function ExplorerInner({ workspaceId, folderId, onFolderChange, header, extraNew
     refetchInterval: (query) => (query.state.data?.items.some(awaitsThumbnail) ? 4_000 : false),
   })
   const items = useMemo(() => listing.data?.items ?? [], [listing.data])
+  // Pinned items (SP-177) above the folder's own list; not while searching or filtering.
+  const browsing = !q && !mediaType
+  const pinned = useQuery({
+    queryKey: [...qk.drive, 'pinned', workspaceId, folderId ?? null],
+    queryFn: () => listPinned(workspaceId, folderId ?? null),
+    enabled: browsing && !folderInfo.isError,
+  })
   const selectedItems = useMemo(() => items.filter((i) => selected.has(itemKey(i))), [items, selected])
   const selectedFiles = useMemo(() => selectedItems.filter((i) => i.type === 'file'), [selectedItems])
   const fileIds = useMemo(() => items.filter((i) => i.type === 'file').map((i) => i.id), [items])
@@ -568,6 +576,9 @@ function ExplorerInner({ workspaceId, folderId, onFolderChange, header, extraNew
 
       <div className="bd-explorer-body">
         <div className={osDragging ? 'bd-explorer-main bd-explorer-dropping' : 'bd-explorer-main'} onContextMenu={onBackgroundContextMenu}>
+          {browsing && page === 1 && (
+            <PinnedStrip items={pinned.data ?? []} onOpen={actions.open} menu={viewProps.rowMenu} />
+          )}
           {view !== 'grid' ? (
             <ItemListView
               {...viewProps}

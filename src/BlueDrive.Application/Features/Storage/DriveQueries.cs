@@ -12,7 +12,7 @@ public sealed record DriveItemDto(
     Guid Id, string Type, string Name, Guid WorkspaceId, Guid? ParentId, long SizeBytes, MediaType? MediaType, string? Extension, string? MimeType,
     DateTime CreatedAt, DateTime? UpdatedAt, Guid? CreatedBy, string? CreatedByName, bool IsStarred, bool HasThumbnail, ApprovalStatus? ApprovalStatus,
     int? VersionNo, string? Title, IReadOnlyList<string>? Tags, string? WorkspaceName = null, string? ThumbnailUrl = null,
-    Guid? ShortcutId = null, string? ShortcutState = null, Guid? CheckedOutBy = null);
+    Guid? ShortcutId = null, string? ShortcutState = null, Guid? CheckedOutBy = null, bool IsPinned = false);
 
 /// <summary>Adds short-lived signed thumbnail URLs (usable in &lt;img src&gt;) to listing items.</summary>
 public static class ThumbnailUrls
@@ -44,13 +44,13 @@ public static class DriveProjection
         db.Users.Where(u => u.Id == f.CreatedBy).Select(u => u.FullName).FirstOrDefault(),
         db.UserFavorites.Any(s => s.UserId == userId && s.ItemType == FavoriteItemType.File && s.ItemId == f.Id),
         f.ThumbnailKey != null, f.ApprovalStatus, db.FileVersions.Where(v => v.Id == f.CurrentVersionId).Select(v => (int?)v.VersionNo).FirstOrDefault(),
-        f.Title, f.Tags, f.Workspace!.Name, null, null, null, f.CheckedOutBy));
+        f.Title, f.Tags, f.Workspace!.Name, null, null, null, f.CheckedOutBy, f.PinnedAt != null));
 
     public static IQueryable<DriveItemDto> Folders(IAppDbContext db, IQueryable<Folder> q, Guid userId) => q.Select(f => new DriveItemDto(
         f.Id, "folder", f.Name, f.WorkspaceId, f.ParentId, 0, null, null, null, f.CreatedAt, f.UpdatedAt, f.CreatedBy,
         db.Users.Where(u => u.Id == f.CreatedBy).Select(u => u.FullName).FirstOrDefault(),
         db.UserFavorites.Any(s => s.UserId == userId && s.ItemType == FavoriteItemType.Folder && s.ItemId == f.Id),
-        false, null, null, null, null, f.Workspace!.Name));
+        false, null, null, null, null, f.Workspace!.Name, null, null, null, null, f.PinnedAt != null));
 
     /// <summary>Hides not-yet-approved files from users who can neither edit nor approve (except their own uploads).</summary>
     public static IQueryable<StoredFile> VisibleApproval(IQueryable<StoredFile> q, ResourceAccess access, Guid userId)

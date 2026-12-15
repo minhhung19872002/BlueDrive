@@ -7,6 +7,8 @@ import {
   UserSwitchOutlined,
   KeyOutlined,
   InboxOutlined,
+  PushpinFilled,
+  PushpinOutlined,
   LinkOutlined,
   RollbackOutlined,
   DeleteOutlined,
@@ -25,7 +27,7 @@ import {
 import { useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router-dom'
-import { createShortcut, deleteItems, deleteShortcut, getDownloadUrl, getZipUrl, renameFile, setFavorite, startDownload, updateFolder } from '@/api/drive'
+import { createShortcut, deleteItems, deleteShortcut, getDownloadUrl, getZipUrl, renameFile, setFavorite, setPinned, startDownload, updateFolder } from '@/api/drive'
 import { showApiError } from '@/api/errors'
 import { qk } from '@/api/queryKeys'
 import { editorUrl, isOfficeEditable, isOfficeFile, needsOfficeViewer } from '@/features/office/officeFiles'
@@ -83,6 +85,8 @@ export type ItemAction =
   | 'share'
   | 'copyLink'
   | 'requestFiles'
+  | 'pin'
+  | 'unpin'
   | 'rename'
   | 'copyTo'
   | 'moveTo'
@@ -195,6 +199,19 @@ export function useDriveActions(options: DriveActionsOptions = {}) {
     [t],
   )
 
+  const pin = useCallback(
+    async (item: DriveItem, pinned: boolean) => {
+      try {
+        await setPinned(toRef(item), pinned)
+        void getMessage().success(pinned ? t('drive.pin.pinned') : t('drive.pin.unpinned'))
+      } catch (error) {
+        showApiError(error)
+      } finally {
+        invalidate()
+      }
+    },
+    [invalidate, t],
+  )
   const setStar = useCallback(
     async (items: DriveItem[], starred: boolean) => {
       try {
@@ -338,6 +355,13 @@ export function useDriveActions(options: DriveActionsOptions = {}) {
             ? { key: 'unstar', icon: <StarFilled style={{ color: '#faad14' }} />, label: t('actions.unstar') }
             : { key: 'star', icon: <StarOutlined />, label: t('actions.star') },
         )
+      // SharePoint's "Pin to top": only where the folder's rights are known (a folder's own listing) and allow editing it.
+      if (single && !single.shortcutId && flags.canEdit === true && (shown('pin') || shown('unpin')))
+        list.push(
+          single.isPinned
+            ? { key: 'unpin', icon: <PushpinFilled />, label: t('drive.pin.unpin') }
+            : { key: 'pin', icon: <PushpinOutlined />, label: t('drive.pin.pin') },
+        )
       list.push({ type: 'divider' })
       if (single && shown('info')) list.push({ key: 'info', icon: <InfoCircleOutlined />, label: t('actions.info') })
       if (single?.type === 'file' && shown('info')) {
@@ -397,6 +421,9 @@ export function useDriveActions(options: DriveActionsOptions = {}) {
           return void setStar(items, true)
         case 'unstar':
           return void setStar(items, false)
+        case 'pin':
+        case 'unpin':
+          return void pin(single, action === 'pin')
         case 'info':
           return info(single)
         case 'versions':
@@ -408,7 +435,7 @@ export function useDriveActions(options: DriveActionsOptions = {}) {
           return remove(items)
       }
     },
-    [addShortcut, copyLink, copyTo, details, download, info, manageAccess, moveTo, navigate, open, remove, removeShortcuts, setStar, share],
+    [addShortcut, copyLink, copyTo, details, download, info, manageAccess, moveTo, navigate, open, pin, remove, removeShortcuts, setStar, share],
   )
 
   const dialogs: ReactNode = (
