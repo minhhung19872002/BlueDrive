@@ -88,6 +88,22 @@ public class ListTemplatesController : ApiControllerBase
     public Task<IReadOnlyList<ListTemplateDto>> List([FromQuery] string language = "en") => Mediator.Send(new ListTemplatesQuery(language));
 }
 
+/// <summary>Danh sách mở gần đây ở mọi site (SP-230, trang chủ Lists).</summary>
+[Route("api/v1/lists")]
+[RequiresProduct(Products.Sites)]
+public class MyListsController : ApiControllerBase
+{
+    [HttpGet("recent")]
+    public Task<IReadOnlyList<RecentListDto>> Recent([FromQuery] int take = 30) => Mediator.Send(new ListRecentListsQuery(take));
+
+    [HttpPost("{id:guid}/visit")]
+    public async Task<IActionResult> Visit(Guid id)
+    {
+        await Mediator.Send(new VisitListCommand(id));
+        return NoContent();
+    }
+}
+
 /// <summary>A list: settings, columns, views, form, rules, items, export and import (spec 6.4).</summary>
 [Route("api/v1/lists/{id:guid}")]
 [RequiresProduct(Products.Sites)]

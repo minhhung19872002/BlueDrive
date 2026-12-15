@@ -8,6 +8,7 @@ import { Link } from 'react-router-dom'
 import { listHubs, listSites, siteKeys, type SiteCard, type SiteType } from '@/api/sites'
 import { getNews } from '@/api/news'
 import { listRecent } from '@/api/drive'
+import { listRecentLists } from '@/api/lists'
 import { GlobalNavigationEditor } from '@/features/sites/GlobalNavigation'
 import dayjs from 'dayjs'
 import PageHeader from '@/components/PageHeader'
@@ -68,6 +69,7 @@ export default function SitesStartPage() {
   // Start page (spec 6.7.3): news from my sites and recent files beside the sites.
   const news = useQuery({ queryKey: ['news', 'forMe', 'start'], queryFn: () => getNews({ source: 'forMe', take: 6 }) })
   const files = useQuery({ queryKey: ['recent-files', 'start'], queryFn: () => listRecent(8) })
+  const recentLists = useQuery({ queryKey: ['lists', 'recent', 6], queryFn: () => listRecentLists(6) })
 
   return (
     <>
@@ -146,6 +148,13 @@ export default function SitesStartPage() {
           <Card size="small" title={t('hubs.recentFiles')}>
             <SimpleList size="small" dataSource={files.data ?? []} locale={{ emptyText: t('news.nothing') }} renderItem={(f) => (
               <SimpleList.Item><SimpleList.Item.Meta title={f.name} description={dayjs(f.updatedAt ?? f.createdAt).format('L LT')} /></SimpleList.Item>
+            )} />
+          </Card>
+          <Card size="small" title={t('lists.recent.card')} extra={<Link to="/lists">{t('lists.recent.all')}</Link>} style={{ marginTop: 16 }}>
+            <SimpleList size="small" dataSource={recentLists.data ?? []} locale={{ emptyText: t('lists.recent.empty') }} renderItem={(l) => (
+              <SimpleList.Item>
+                <SimpleList.Item.Meta title={<Link to={`/sites/${l.siteAlias}/lists/${l.id}`}>{l.title}</Link>} description={l.siteTitle} />
+              </SimpleList.Item>
             )} />
           </Card>
         </Col>

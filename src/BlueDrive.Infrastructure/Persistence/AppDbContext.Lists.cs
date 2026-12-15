@@ -13,6 +13,7 @@ public partial class AppDbContext
     public DbSet<ListRule> ListRules => Set<ListRule>();
     public DbSet<ListForm> ListForms => Set<ListForm>();
     public DbSet<ListRuleFiring> ListRuleFirings => Set<ListRuleFiring>();
+    public DbSet<ListVisit> ListVisits => Set<ListVisit>();
     public DbSet<TermGroup> TermGroups => Set<TermGroup>();
     public DbSet<ContentType> ContentTypes => Set<ContentType>();
     public DbSet<ContentTypeLink> ContentTypeLinks => Set<ContentTypeLink>();
@@ -74,6 +75,13 @@ public partial class AppDbContext
             e.HasOne<SiteList>().WithMany().HasForeignKey(x => x.ListId).OnDelete(DeleteBehavior.Cascade);
             e.HasIndex(x => new { x.ListId, x.ContentTypeId }).IsUnique().HasFilter(npgsql ? "deleted_at IS NULL" : "DeletedAt IS NULL");
             e.Property(x => x.Layout).HasColumnType(Json());
+        });
+        b.Entity<ListVisit>(e =>
+        {
+            e.ToTable("visits", Schema("lists"));
+            e.HasKey(x => new { x.UserId, x.ListId });
+            e.HasIndex(x => new { x.UserId, x.VisitedAt });
+            e.HasOne<SiteList>().WithMany().HasForeignKey(x => x.ListId).OnDelete(DeleteBehavior.Cascade);
         });
         b.Entity<ListRuleFiring>(e =>
         {

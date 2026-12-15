@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Alert, App, Button, Dropdown, Empty, Input, Modal, Popconfirm, Result, Select, Space, Spin, Tag, Typography, Upload } from 'antd'
 import {
   BellOutlined, DeleteOutlined, DownloadOutlined, EditOutlined, FilterOutlined, PlusOutlined, SettingOutlined, TableOutlined, UploadOutlined,
@@ -7,7 +7,7 @@ import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-quer
 import { useTranslation } from 'react-i18next'
 import { Link, useSearchParams } from 'react-router-dom'
 import {
-  bulkUpdate, deleteItems, exportList, getForm, getList, importItems, listColumns, listKeys, listRules, listViews, previewImport, queryItems, saveRule,
+  bulkUpdate, deleteItems, exportList, getForm, getList, importItems, listColumns, listKeys, listRules, listViews, previewImport, queryItems, saveRule, visitList,
   type ItemsPage, type ListColumn, type ListFilter, type ListView,
 } from '@/api/lists'
 import type { Site } from '@/api/sites'
@@ -97,6 +97,10 @@ export default function ListScreen({ site, listId }: { site: Site; listId: strin
   const qc = useQueryClient()
   const [params, setParams] = useSearchParams()
   const list = useQuery({ queryKey: listKeys.list(listId), queryFn: () => getList(listId), retry: 0 })
+  // "Danh sách của tôi" (SP-230) remembers the lists opened; a failed record is of no concern to the person.
+  useEffect(() => {
+    visitList(listId).catch(() => undefined)
+  }, [listId])
   const columns = useQuery({ queryKey: listKeys.columns(listId), queryFn: () => listColumns(listId), enabled: list.isSuccess })
   const views = useQuery({ queryKey: listKeys.views(listId), queryFn: () => listViews(listId), enabled: list.isSuccess })
   const form = useQuery({ queryKey: listKeys.form(listId), queryFn: () => getForm(listId), enabled: list.isSuccess })

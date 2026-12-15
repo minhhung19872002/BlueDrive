@@ -2739,6 +2739,36 @@ namespace BlueDrive.Infrastructure.Persistence.Migrations
                     b.ToTable("rule_firings", "lists");
                 });
 
+            modelBuilder.Entity("BlueDrive.Domain.Entities.ListVisit", b =>
+                {
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.Property<Guid>("ListId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("list_id");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<DateTime>("VisitedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("visited_at");
+
+                    b.HasKey("UserId", "ListId")
+                        .HasName("pk_visits");
+
+                    b.HasIndex("ListId")
+                        .HasDatabaseName("ix_visits_list_id");
+
+                    b.HasIndex("UserId", "VisitedAt")
+                        .HasDatabaseName("ix_visits_user_id_visited_at");
+
+                    b.ToTable("visits", "lists");
+                });
+
             modelBuilder.Entity("BlueDrive.Domain.Entities.ListWebhook", b =>
                 {
                     b.Property<Guid>("Id")
@@ -7792,6 +7822,16 @@ namespace BlueDrive.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_rule_firings_rules_rule_id");
+                });
+
+            modelBuilder.Entity("BlueDrive.Domain.Entities.ListVisit", b =>
+                {
+                    b.HasOne("BlueDrive.Domain.Entities.SiteList", null)
+                        .WithMany()
+                        .HasForeignKey("ListId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_visits_lists_list_id");
                 });
 
             modelBuilder.Entity("BlueDrive.Domain.Entities.NewsDigest", b =>

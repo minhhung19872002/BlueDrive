@@ -1106,6 +1106,17 @@
       "deleteConfirm": "Delete this list? It can be restored from the site's deleted lists.",
       "deleted": "List deleted"
     },
+    "recent": {
+      "title": "My lists",
+      "hint": "Lists you opened lately, from every site.",
+      "card": "Recent lists",
+      "all": "See all",
+      "empty": "Lists you open show up here.",
+      "site": "Site",
+      "items": "Items",
+      "visited": "Opened",
+      "name": "Name"
+    },
     "recycle": {
       "empty": "Nothing deleted.",
       "title": "Title",

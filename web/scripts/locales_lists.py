@@ -94,6 +94,9 @@ LISTS = {
                  "validation": ("Item validation", "Kiểm hợp lệ của mục"), "validationHint": ("A formula on several columns, e.g. =[End]>=[Start]", "Công thức trên nhiều cột, ví dụ =[End]>=[Start]"),
                  "saved": ("Settings saved", "Đã lưu cài đặt"), "delete": ("Delete list", "Xoá danh sách"), "deleteConfirm": ("Delete this list? It can be restored from the site's deleted lists.", "Xoá danh sách? Có thể khôi phục từ danh sách đã xoá của site."),
                  "deleted": ("List deleted", "Đã xoá danh sách")},
+    "recent": {"title": ("My lists", "Danh sách của tôi"), "hint": ("Lists you opened lately, from every site.", "Các danh sách bạn mở gần đây, ở mọi site."),
+               "card": ("Recent lists", "Danh sách gần đây"), "all": ("See all", "Xem tất cả"), "empty": ("Lists you open show up here.", "Danh sách bạn mở sẽ hiện ở đây."),
+               "site": ("Site", "Site"), "items": ("Items", "Số mục"), "visited": ("Opened", "Lần mở"), "name": ("Name", "Tên")},
     "recycle": {"empty": ("Nothing deleted.", "Không có mục đã xoá."), "title": ("Title", "Tiêu đề"), "by": ("Deleted by", "Người xoá"), "at": ("Deleted", "Thời gian xoá")},
 }
 

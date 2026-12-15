@@ -64,6 +64,28 @@ public class ListTests(ApiFactory factory)
     private static IEnumerable<string?> Titles(JsonElement page) => page.GetProperty("items").EnumerateArray().Select(i => i.GetProperty("values").TryGetProperty("title", out var t) ? t.GetString() : null);
 
     [Fact]
+    public async Task Recent_lists_gather_what_a_person_opened_across_sites_and_drop_what_they_lost()
+    {
+        var c = await SiteAsync();
+        var first = await CreateListAsync(c.Owner, c.SiteId, "Việc cần làm");
+        var second = await CreateListAsync(c.Owner, c.SiteId, "Thiết bị");
+        (await c.Member.PostAsync($"/api/v1/lists/{first}/visit", null)).StatusCode.Should().Be(HttpStatusCode.NoContent);
+        (await c.Member.PostAsync($"/api/v1/lists/{second}/visit", null)).StatusCode.Should().Be(HttpStatusCode.NoContent);
+        var (stranger, _, _) = await factory.CreateUserClientAsync("bien_tap");
+        (await stranger.PostAsync($"/api/v1/lists/{first}/visit", null)).StatusCode.Should().Be(HttpStatusCode.NotFound);
+
+        var recent = (await (await c.Member.GetAsync("/api/v1/lists/recent")).ReadJsonAsync()).EnumerateArray().ToList();
+        recent.Select(r => r.GetProperty("id").GetGuid()).Should().Equal(second, first);
+        recent[0].GetProperty("siteAlias").GetString().Should().NotBeNullOrEmpty();
+        recent[0].GetProperty("siteTitle").GetString().Should().Be("Danh sách thử");
+        (await (await stranger.GetAsync("/api/v1/lists/recent")).ReadJsonAsync()).EnumerateArray().Should().BeEmpty();
+
+        // A deleted list is no longer offered.
+        (await c.Owner.DeleteAsync($"/api/v1/lists/{second}")).IsSuccessStatusCode.Should().BeTrue();
+        (await (await c.Member.GetAsync("/api/v1/lists/recent")).ReadJsonAsync()).EnumerateArray().Select(r => r.GetProperty("id").GetGuid()).Should().Equal(first);
+    }
+
+    [Fact]
     public async Task A_list_from_a_template_has_its_columns_views_and_indexes_and_items_follow_the_column_rules()
     {
         var c = await SiteAsync();

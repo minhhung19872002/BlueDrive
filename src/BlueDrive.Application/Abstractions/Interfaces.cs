@@ -41,6 +41,7 @@ public interface IAppDbContext
     DbSet<ListRule> ListRules { get; }
     DbSet<ListForm> ListForms { get; }
     DbSet<ListRuleFiring> ListRuleFirings { get; }
+    DbSet<ListVisit> ListVisits { get; }
     DbSet<TermGroup> TermGroups { get; }
     DbSet<ContentType> ContentTypes { get; }
     DbSet<ContentTypeLink> ContentTypeLinks { get; }

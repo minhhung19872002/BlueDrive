@@ -1106,6 +1106,17 @@
       "deleteConfirm": "Xoá danh sách? Có thể khôi phục từ danh sách đã xoá của site.",
       "deleted": "Đã xoá danh sách"
     },
+    "recent": {
+      "title": "Danh sách của tôi",
+      "hint": "Các danh sách bạn mở gần đây, ở mọi site.",
+      "card": "Danh sách gần đây",
+      "all": "Xem tất cả",
+      "empty": "Danh sách bạn mở sẽ hiện ở đây.",
+      "site": "Site",
+      "items": "Số mục",
+      "visited": "Lần mở",
+      "name": "Tên"
+    },
     "recycle": {
       "empty": "Không có mục đã xoá.",
       "title": "Tiêu đề",

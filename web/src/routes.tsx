@@ -49,6 +49,7 @@ const layoutRoutes: AppRoute[] = [
   { path: 'search', Component: lazy(() => import('@/pages/search/SearchPage')) },
   // BlueSite (licensed: the API answers 404 without the licence, the menu hides the entry).
   { path: 'sites', Component: lazy(() => import('@/pages/sites/SitesStartPage')) },
+  { path: 'lists', Component: lazy(() => import('@/pages/lists/MyListsPage')) },
   { path: 'sites/requests', Component: lazy(() => import('@/pages/sites/SiteRequestsPage').then((m) => ({ default: () => <m.default pending={false} /> }))) },
   {
     path: 'sites/admin/requests',

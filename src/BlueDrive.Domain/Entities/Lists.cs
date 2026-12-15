@@ -82,6 +82,14 @@ public class ListForm : TenantEntity
     public string Layout { get; set; } = "{}";
 }
 
+/// <summary>The lists a person opened, for "Danh sách của tôi" (SP-230, the Lists home): one row per person and list, the last visit.</summary>
+public class ListVisit
+{
+    public Guid UserId { get; set; }
+    public Guid ListId { get; set; }
+    public DateTime VisitedAt { get; set; }
+}
+
 /// <summary>Dates already handled by a "date reached" rule (one notification per item, rule and day).</summary>
 public class ListRuleFiring
 {

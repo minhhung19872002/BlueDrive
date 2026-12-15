@@ -42,7 +42,7 @@ Sổ đối chiếu chưa thử trên SharePoint thật (Z6) — mọi so sánh 
 | 4. Khối nội dung (web parts) | 30 | 1 | 1 | 1 | 10 | 43 |
 | 5. Tin tức (news) | 11 | 1 | 0 | 0 | 2 | 14 |
 | 6. Thư viện tài liệu | 30 | 2 | 1 | 0 | 1 | 34 |
-| 7. Danh sách (lists) | 40 | 1 | 3 | 2 | 2 | 48 |
+| 7. Danh sách (lists) | 40 | 2 | 2 | 2 | 2 | 48 |
 | 8. Siêu dữ liệu (term store, kiểu nội dung) | 7 | 5 | 0 | 0 | 1 | 13 |
 | 9. Tìm kiếm | 12 | 1 | 2 | 1 | 1 | 17 |
 | 10. Thùng rác và lưu giữ | 7 | 0 | 1 | 0 | 0 | 8 |
@@ -50,7 +50,7 @@ Sổ đối chiếu chưa thử trên SharePoint thật (Z6) — mọi so sánh 
 | 12. Quản trị site (phần người dùng chạm tới của SharePoint admin center) | 19 | 1 | 3 | 3 | 1 | 27 |
 | 13. Quy trình duyệt và tự động hoá | 3 | 0 | 0 | 1 | 3 | 7 |
 | 14. Di động và trợ năng | 5 | 2 | 1 | 0 | 1 | 9 |
-| **Tổng** | **247** | **28** | **14** | **10** | **28** | **327** |
+| **Tổng** | **247** | **29** | **13** | **10** | **28** | **327** |
 
 ## 1. Trang bắt đầu SharePoint (start page / home)
 
@@ -315,7 +315,7 @@ Sổ đối chiếu chưa thử trên SharePoint thật (Z6) — mọi so sánh 
 | SP-227 | Nhập vào danh sách có sẵn | Có | `POST lists/{id}/import`, `import/preview` | [LX] |
 | SP-228 | Ngưỡng xem danh sách 5.000 mục | Cố ý khác | S-409: không có ngưỡng (chỉ mục + keyset), 1 triệu mục p95 < 400 ms | [L] |
 | SP-229 | Thùng rác danh sách / mục | Có | `GET lists/{id}/items/deleted`, `items/restore`; `GET sites/{id}/lists/deleted`, `lists/{id}/restore` | [RB] |
-| SP-230 | Trang chủ Microsoft Lists ("My lists", danh sách gần đây/yêu thích giữa các site) | Chưa | Danh sách chỉ mở được trong site; không có trang gom danh sách của tôi | [LC] |
+| SP-230 | Trang chủ Microsoft Lists ("My lists", danh sách gần đây/yêu thích giữa các site) | Một phần | Trang `/lists` *Danh sách của tôi* + thẻ *Danh sách gần đây* ở trang Site: danh sách đã mở ở mọi site, mới nhất trước, bỏ danh sách đã xoá / mất quyền (`POST /lists/{id}/visit`, `GET /lists/recent`, `ListTests.Recent_lists…`); chưa có đánh dấu yêu thích danh sách | [LC] |
 | SP-231 | Danh sách cá nhân (My lists, lưu trong OneDrive) | Chưa | Danh sách luôn thuộc một site | [LC] |
 | SP-232 | Webhook / REST API cho danh sách | Có | S-1102, S-1103; `ExtensibilityTests.Webhooks…` | L/sharepoint/dev/apis/webhooks/overview-sharepoint-webhooks |
 | SP-233 | Tuỳ biến biểu mẫu bằng Power Apps, luồng Power Automate từ danh sách | Ngoài phạm vi | S-X01 | [LFm] |
@@ -468,7 +468,7 @@ Các dòng `Chưa` / `Một phần` mà người dùng hằng ngày gặp, xếp
 | 11 | SP-130 | Quick chart: số liệu nhập tay, biểu đồ đường/cột ngang | Thêm nguồn `manual` (bảng nhãn–giá trị trong thuộc tính khối) và kiểu `line`/`barH` cho `StatsChart` |
 | 12 | SP-202 | Cột vị trí | Kiểu cột `Location` (địa chỉ + toạ độ), bản đồ qua OpenStreetMap đã trong `embed_hosts`; lọc theo thành phố/quốc gia |
 | 13 | SP-110 | Khối List properties | Khối mới nhận sự kiện "chọn mục" từ khối `list` cùng trang (kênh trong `webparts/context.ts`), hiện các cột đã chọn |
-| 14 | SP-230 | Trang "Danh sách của tôi" | Route `/lists` gom danh sách gần đây/yêu thích giữa các site (bảng `recent_items` có sẵn), cắt quyền |
+| 14 | SP-230 | Trang "Danh sách của tôi" | Route `/lists` gom danh sách gần đây/yêu thích giữa các site (bảng `recent_items` có sẵn), cắt quyền — **xong phần gần đây 15/12** |
 | 15 | SP-184 | Files that need attention | Truy vấn tệp thiếu cột bắt buộc của kiểu nội dung, đếm ở đầu thư viện, lọc nhanh để điền — **xong 15/12** |
 | 16 | SP-172 | Document sets | Thư mục có kiểu nội dung "bộ tài liệu": cột chung đẩy xuống tệp, trang chào, phiên bản cả bộ — công sức lớn, làm khi có khách cần |
 | 17 | SP-065 | Flexible section | Kiểu phần `flex` lưới 12 cột × hàng, khối có toạ độ (x, y, w, h), kiểm chồng lấn ở `PageContent`, Yjs giữ toạ độ như thuộc tính khối |

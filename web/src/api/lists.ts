@@ -416,3 +416,27 @@ export const submitPublicForm = async (token: string, values: Record<string, unk
 export const itemComments = async (id: string) => (await api.get<import('@/types/collab').CommentDto[]>(`/list-items/${id}/comments`)).data
 export const addItemComment = async (id: string, content: string, mentions: string[]) =>
   (await api.post<import('@/types/collab').CommentDto>(`/list-items/${id}/comments`, { content, mentions })).data
+
+/** "Danh sách của tôi" (SP-230): lists opened lately, from every site. */
+export interface RecentList {
+  id: string
+  title: string
+  description: string | null
+  template: ListTemplate
+  itemCount: number
+  updatedAt: string | null
+  siteId: string
+  siteTitle: string
+  siteAlias: string
+  visitedAt: string
+}
+
+export async function listRecentLists(take = 30): Promise<RecentList[]> {
+  const { data } = await api.get<RecentList[]>('/lists/recent', { params: { take } })
+  return data
+}
+
+/** The list screen was opened (feeds "Danh sách của tôi"). */
+export async function visitList(id: string): Promise<void> {
+  await api.post(`/lists/${id}/visit`)
+}
