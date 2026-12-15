@@ -41,7 +41,7 @@ Sổ đối chiếu chưa thử trên SharePoint thật (Z6) — mọi so sánh 
 | 3. Trang (pages) | 35 | 2 | 1 | 0 | 2 | 40 |
 | 4. Khối nội dung (web parts) | 30 | 1 | 1 | 1 | 10 | 43 |
 | 5. Tin tức (news) | 11 | 1 | 0 | 0 | 2 | 14 |
-| 6. Thư viện tài liệu | 30 | 1 | 2 | 0 | 1 | 34 |
+| 6. Thư viện tài liệu | 30 | 2 | 1 | 0 | 1 | 34 |
 | 7. Danh sách (lists) | 40 | 1 | 3 | 2 | 2 | 48 |
 | 8. Siêu dữ liệu (term store, kiểu nội dung) | 7 | 5 | 0 | 0 | 1 | 13 |
 | 9. Tìm kiếm | 12 | 1 | 2 | 1 | 1 | 17 |
@@ -50,7 +50,7 @@ Sổ đối chiếu chưa thử trên SharePoint thật (Z6) — mọi so sánh 
 | 12. Quản trị site (phần người dùng chạm tới của SharePoint admin center) | 19 | 1 | 3 | 3 | 1 | 27 |
 | 13. Quy trình duyệt và tự động hoá | 3 | 0 | 0 | 1 | 3 | 7 |
 | 14. Di động và trợ năng | 5 | 2 | 1 | 0 | 1 | 9 |
-| **Tổng** | **247** | **27** | **15** | **10** | **28** | **327** |
+| **Tổng** | **247** | **28** | **14** | **10** | **28** | **327** |
 
 ## 1. Trang bắt đầu SharePoint (start page / home)
 
@@ -261,7 +261,7 @@ Sổ đối chiếu chưa thử trên SharePoint thật (Z6) — mọi so sánh 
 | SP-178 | Liên kết chia sẻ (Anyone / Org / người cụ thể, hết hạn, chặn tải) | Có | Sổ quản trị §3; `Link_cannot_be_switched_to_download_without_download_right`, `SharingModelTests` | [SH] |
 | SP-179 | Manage access (quyền của tệp/thư mục) | Có | Hộp thoại quyền BlueDrive (S-111) | [SH] |
 | SP-180 | Bình luận trên tệp | Có | `features/comments` | — |
-| SP-181 | Quy tắc thư viện (Rules: khi tệp đổi thì báo/đặt giá trị) | Chưa | Quy tắc chỉ có ở danh sách (S-407), thư viện không có | [LR] |
+| SP-181 | Quy tắc thư viện (Rules: khi tệp đổi thì báo/đặt giá trị) | Một phần | Thư viện › *Quy tắc* (người quản lý thư viện): khi có tệp mới / tệp được sửa / tệp bị xoá / một cột đổi (thành giá trị chọn) → báo người được chọn trong ứng dụng + email; Worker `library-rules` đọc nhật ký kiểm toán, mỗi người chỉ được báo tệp mình xem được (`LibraryRuleTests`). Chưa có hành động "đặt giá trị cột" (giá trị mặc định theo thư mục thay phần lớn) | [LR] |
 | SP-182 | "Notify me" / thông báo khi tệp trong thư viện đổi | Có | Nút chuông *Báo cho tôi* trên thanh công cụ của thư mục/thư viện: Tắt / Ngay khi có thay đổi / Tóm tắt hằng ngày; Worker đọc nhật ký kiểm toán mỗi 5 phút, chỉ báo thay đổi của người khác trên tệp người nhận còn xem được, trong ứng dụng + email (`FolderAlertTests`) | [LAl] |
 | SP-183 | File request (thu tệp từ người khác, chỉ tải lên) | Có | Như OD-051: lệnh *Yêu cầu tệp* trên thư mục của thư viện, trang `/r/{token}` không lộ nội dung thư mục (`FileRequestTests`) | S: "Create a file request" † |
 | SP-184 | Files that need attention (thiếu cột bắt buộc) | Có | Thư viện (tab dạng xem): nút *Tệp cần chú ý: N* khi có tệp thiếu giá trị cột bắt buộc (mọi thư mục, theo quyền xem); bấm để lọc và bật sửa nhanh (`?attention=true`, `needAttention` — `LibraryTests.Files_that_need_attention…`) | S: "What is a document library?" † |
@@ -457,7 +457,7 @@ Các dòng `Chưa` / `Một phần` mà người dùng hằng ngày gặp, xếp
 |---|---|---|---|
 | 1 | SP-183 | File request (thu tệp, chỉ tải lên) — **xong 15/12** | Kiểu liên kết chia sẻ mới `upload_only` trên thư mục: trang tải lên ẩn danh/BlueID không liệt kê nội dung, tên người gửi ghép vào tên tệp, báo chủ thư mục; tôn trọng `share.external` và hạn liên kết |
 | 2 | SP-182 | "Notify me" cho thư viện — **xong 15/12** | Dùng lại quy tắc cá nhân của danh sách (S-407) cho sự kiện tệp thêm/sửa/xoá trong thư viện; gửi thông báo trong ứng dụng + email, cắt quyền như danh sách |
-| 3 | SP-181 | Quy tắc thư viện | Đưa bộ máy `rules` của danh sách sang thư viện (điều kiện trên cột tệp, hành động báo/đặt giá trị cột), chạy ở Worker khi `files` đổi |
+| 3 | SP-181 | Quy tắc thư viện | Đưa bộ máy `rules` của danh sách sang thư viện (điều kiện trên cột tệp, hành động báo/đặt giá trị cột), chạy ở Worker khi `files` đổi — **xong phần báo 15/12** |
 | 4 | SP-177 | Pin to top (thư viện) — **xong 15/12** | Cột `pinned_order` trên thư mục/thư viện (tối đa 3 như SharePoint), dải thẻ ở đầu `LibraryViewTab`, quyền sửa thư viện mới ghim |
 | 5 | SP-078 | Promote › Add page to navigation — **xong 15/12** | Nút trên thanh trang gọi `PUT sites/{id}/navigation` thêm nút đích trang theo id (đã hỗ trợ) |
 | 6 | SP-084 | Bật/tắt bình luận theo trang — **đã có (bảng lập sai)** | Cờ `comments_enabled` trong chi tiết trang + cài đặt site mặc định; API bình luận trả 403 khi tắt |

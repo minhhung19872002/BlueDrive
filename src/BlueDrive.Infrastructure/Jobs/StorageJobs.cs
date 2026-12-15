@@ -163,6 +163,7 @@ public sealed class StorageRecurringJobs(IRecurringJobManager jobs) : IRecurring
         // Hourly: a site's "today" starts at its own midnight; rule_firings keeps one notification per item, rule and day.
         Each<ListDateRulesJob>("bluesite-list-date-rules", "5 * * * *");
         Each<FolderAlertsJob>("folder-alerts", "*/5 * * * *");
+        Each<LibraryRulesJob>("library-rules", "*/5 * * * *");
         Each<ContentTypeSyncJob>("bluesite-content-type-sync", "*/5 * * * *");
         // Nightly: daily analytics of the last 3 days rebuilt from the raw views; monthly partitions created ahead.
         Each<SiteAnalyticsJob>("bluesite-analytics-daily", "15 1 * * *", Vietnam);
@@ -241,6 +242,20 @@ public sealed class PublishScheduledPagesJob(Application.Features.Pages.IPageSto
 }
 
 /// <summary>BlueSite: list rules "tới ngày" (spec 6.4.7).</summary>
+/// <summary>Library rules (SP-181): notify the people chosen of files added, changed, deleted or of a column's value.</summary>
+public sealed class LibraryRulesJob(Application.Features.Libraries.LibraryRuleRunner runner, ILogger<LibraryRulesJob> logger)
+{
+    [AutomaticRetry(Attempts = 1)]
+    [DisableConcurrentExecution(600)]
+    [Queue(HangfireSetup.QueueMaintenance)]
+    public async Task<int> RunAsync(CancellationToken ct)
+    {
+        var n = await runner.RunAsync(ct);
+        if (n > 0) logger.LogInformation("Đã gửi {Count} thông báo theo quy tắc thư viện", n);
+        return n;
+    }
+}
+
 /// <summary>"Báo cho tôi" of folders and libraries (SP-182): what others changed since the last run.</summary>
 public sealed class FolderAlertsJob(Application.Features.Storage.FolderAlertRunner runner, TimeProvider clock, ILogger<FolderAlertsJob> logger)
 {

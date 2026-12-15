@@ -738,6 +738,35 @@
     "resetDone": "Default permission level restored."
   },
   "library": {
+    "rules": {
+      "button": "Rules",
+      "title": "Rules of this library",
+      "hint": "When something happens to the files of this library, the people you choose are notified in the app and, if you like, by email. Each person only hears about files they can see.",
+      "empty": "No rules yet.",
+      "add": "New rule",
+      "name": "Rule name",
+      "when": "When",
+      "trigger": {
+        "file_added": "A new file is added",
+        "file_changed": "A file is changed",
+        "file_deleted": "A file is deleted",
+        "column_changed": "A column's value changes"
+      },
+      "column": "Column",
+      "equals": "Changes to",
+      "anyValue": "Any value",
+      "notify": "Notify",
+      "email": "Also send an email",
+      "emailTag": "Email",
+      "saved": "Rule saved",
+      "enabled": "Rule turned on",
+      "disabled": "Rule turned off",
+      "on": "Rule on",
+      "deleteConfirm": "Delete this rule?",
+      "describe": "{{when}} → notify {{people}}",
+      "describeColumn": "\"{{column}}\" changes",
+      "describeColumnValue": "\"{{column}}\" changes to \"{{value}}\""
+    },
     "attention": {
       "button": "Files that need attention: {{count}}",
       "showAll": "Show all files"

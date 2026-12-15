@@ -726,6 +726,35 @@
     "resetDone": "Đã khôi phục cấp quyền mặc định."
   },
   "library": {
+    "rules": {
+      "button": "Quy tắc",
+      "title": "Quy tắc của thư viện",
+      "hint": "Khi tệp trong thư viện có thay đổi, những người bạn chọn được báo trong ứng dụng và (nếu muốn) qua email. Mỗi người chỉ được báo về tệp mình xem được.",
+      "empty": "Chưa có quy tắc.",
+      "add": "Quy tắc mới",
+      "name": "Tên quy tắc",
+      "when": "Khi",
+      "trigger": {
+        "file_added": "Có tệp mới được thêm",
+        "file_changed": "Có tệp được sửa",
+        "file_deleted": "Có tệp bị xoá",
+        "column_changed": "Giá trị một cột thay đổi"
+      },
+      "column": "Cột",
+      "equals": "Đổi thành",
+      "anyValue": "Giá trị bất kỳ",
+      "notify": "Báo cho",
+      "email": "Gửi cả email",
+      "emailTag": "Email",
+      "saved": "Đã lưu quy tắc",
+      "enabled": "Đã bật quy tắc",
+      "disabled": "Đã tắt quy tắc",
+      "on": "Bật quy tắc",
+      "deleteConfirm": "Xoá quy tắc này?",
+      "describe": "{{when}} → báo cho {{people}}",
+      "describeColumn": "\"{{column}}\" thay đổi",
+      "describeColumnValue": "\"{{column}}\" đổi thành \"{{value}}\""
+    },
     "attention": {
       "button": "Tệp cần chú ý: {{count}}",
       "showAll": "Hiện mọi tệp"

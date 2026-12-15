@@ -190,3 +190,42 @@ export async function createFromTemplate(workspaceId: string, libraryId: string,
   const { data } = await api.post<{ fileId: string }>(`/workspaces/${workspaceId}/libraries/${libraryId}/templates/${templateId}/create`, { folderId, name })
   return data
 }
+
+/** Library rules (SP-181): notify chosen people of files added, changed, deleted, or of a column's value. */
+export type LibraryRuleTrigger = 'file_added' | 'file_changed' | 'file_deleted' | 'column_changed'
+
+export interface LibraryRule {
+  id: string
+  name: string
+  trigger: LibraryRuleTrigger
+  columnKey: string | null
+  equalsText: string | null
+  people: { id: string; name: string }[]
+  email: boolean
+  enabled: boolean
+}
+
+export interface LibraryRuleInput {
+  name: string
+  trigger: LibraryRuleTrigger
+  columnKey: string | null
+  equalsText: string | null
+  userIds: string[]
+  email: boolean
+  enabled: boolean
+}
+
+export async function listLibraryRules(workspaceId: string, libraryId: string): Promise<LibraryRule[]> {
+  const { data } = await api.get<LibraryRule[]>(`/workspaces/${workspaceId}/libraries/${libraryId}/rules`)
+  return data
+}
+
+export async function saveLibraryRule(workspaceId: string, libraryId: string, rule: LibraryRuleInput, id?: string): Promise<LibraryRule> {
+  const url = `/workspaces/${workspaceId}/libraries/${libraryId}/rules`
+  const { data } = id ? await api.put<LibraryRule>(`${url}/${id}`, rule) : await api.post<LibraryRule>(url, rule)
+  return data
+}
+
+export async function deleteLibraryRule(workspaceId: string, libraryId: string, id: string): Promise<void> {
+  await api.delete(`/workspaces/${workspaceId}/libraries/${libraryId}/rules/${id}`)
+}

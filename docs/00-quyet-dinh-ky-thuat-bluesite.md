@@ -1532,3 +1532,9 @@ Mã ở `src/BlueDrive.Api/BlueAdmin/`, phép thử `BlueAdminContractTests`.
   workspace (thêm, tải lên, sửa, đổi tên, chuyển, xoá, khôi phục), lọc theo cây thư mục (`folders.path`), bỏ việc của chính người nhận, kiểm
   quyền xem từng tệp lúc gửi (tệp đã xoá: chỉ cần còn xem được thư mục). Một thông báo trong ứng dụng + một email (tiếng Anh như email chia
   sẻ) mỗi lượt, liệt kê tối đa 10 thay đổi; bản hằng ngày gửi khi đã qua ~24 giờ. Đăng ký chỉ tính từ lúc bật.
+- **Quy tắc thư viện (SP-181, 15/12/2026).** Bảng `library_rules` riêng (không dùng lại `list_rules`: mục danh sách và tệp khác bảng, khác
+  luồng ghi). Bốn điều kiện — tệp mới, tệp được sửa, tệp bị xoá, một cột đổi (tuỳ chọn: thành giá trị) — chỉ một hành động là báo người được
+  chọn (ứng dụng + email tuỳ chọn). Job `library-rules` (5 phút) đọc `audit_logs` sau `last_audit_id` như "Báo cho tôi"; để biết cột nào đổi,
+  `SetFileColumnsCommand` nay ghi **một dòng kiểm toán cho mỗi tệp** kèm `{ columns: [...] }` (trước là một dòng cho cả lô, chỉ mang id tệp
+  đầu). "Tệp được sửa" bỏ các dòng chỉ đổi cột. Chưa làm hành động "đặt giá trị cột" — chạy trễ vài phút thì dễ gây nhầm; giá trị mặc định
+  theo thư mục đã thay phần lớn nhu cầu.

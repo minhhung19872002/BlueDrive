@@ -295,8 +295,9 @@ public sealed class ColumnHandlers(IAppDbContext db, ICurrentUser me, IItemPermi
             file.Revision++;
             await db.SaveChangesAsync(ct);
             count++;
+            // One entry per file: library rules (SP-181) and "Báo cho tôi" read which file changed and which columns.
+            await audit.LogAsync(new AuditEntry(AuditAction.Edit, ResourceType.File, file.Id, file.Name, file.WorkspaceId, new { columns = cmd.Values.Keys }), ct);
         }
-        await audit.LogAsync(new AuditEntry(AuditAction.Edit, ResourceType.File, cmd.FileIds[0], null, null, new { columns = cmd.Values.Keys, files = cmd.FileIds.Count }), ct);
         return count;
     }
 

@@ -65,6 +65,26 @@ public class LibrariesController : ApiControllerBase
         return NoContent();
     }
 
+    // ---- rules (SP-181)
+    [HttpGet("workspaces/{id:guid}/libraries/{libraryId:guid}/rules")]
+    public Task<IReadOnlyList<Application.Features.Libraries.LibraryRuleDto>> Rules(Guid id, Guid libraryId) =>
+        Mediator.Send(new Application.Features.Libraries.ListLibraryRulesQuery(id, libraryId));
+
+    [HttpPost("workspaces/{id:guid}/libraries/{libraryId:guid}/rules")]
+    public Task<Application.Features.Libraries.LibraryRuleDto> AddRule(Guid id, Guid libraryId, Application.Features.Libraries.SaveLibraryRuleCommand cmd) =>
+        Mediator.Send(cmd with { WorkspaceId = id, LibraryId = libraryId, Id = null });
+
+    [HttpPut("workspaces/{id:guid}/libraries/{libraryId:guid}/rules/{ruleId:guid}")]
+    public Task<Application.Features.Libraries.LibraryRuleDto> SaveRule(Guid id, Guid libraryId, Guid ruleId, Application.Features.Libraries.SaveLibraryRuleCommand cmd) =>
+        Mediator.Send(cmd with { WorkspaceId = id, LibraryId = libraryId, Id = ruleId });
+
+    [HttpDelete("workspaces/{id:guid}/libraries/{libraryId:guid}/rules/{ruleId:guid}")]
+    public async Task<IActionResult> DeleteRule(Guid id, Guid libraryId, Guid ruleId)
+    {
+        await Mediator.Send(new Application.Features.Libraries.DeleteLibraryRuleCommand(id, libraryId, ruleId));
+        return NoContent();
+    }
+
     [HttpDelete("workspaces/{id:guid}/libraries/{libraryId:guid}/columns/{columnId:guid}")]
     public async Task<IActionResult> DeleteColumn(Guid id, Guid libraryId, Guid columnId)
     {

@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import { Button, Dropdown, Empty, Input, Modal, Select, Space, Switch, Table, Tag, Typography, type TableProps } from 'antd'
-import { EditOutlined, ExclamationCircleOutlined, FileAddOutlined, PlusOutlined } from '@ant-design/icons'
+import { EditOutlined, ExclamationCircleOutlined, FileAddOutlined, PlusOutlined, ThunderboltOutlined } from '@ant-design/icons'
+import LibraryRulesModal from './LibraryRulesModal'
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import MetadataTree from '@/features/lists/MetadataTree'
 import { useTranslation } from 'react-i18next'
@@ -58,6 +59,7 @@ export default function LibraryViewTab({ workspaceId }: { workspaceId: string })
   const [metadata, setMetadata] = useState<{ column: string; terms: string[] } | null>(null)
   // "Files that need attention" (SP-184): the library's files missing a required value, from every folder; quick edit fills them in.
   const [attention, setAttention] = useState(false)
+  const [rulesOpen, setRulesOpen] = useState(false)
   const params = {
     ...table.params,
     viewId,
@@ -199,6 +201,11 @@ export default function LibraryViewTab({ workspaceId }: { workspaceId: string })
           </Dropdown>
         )}
         {folderId && <Button onClick={() => setFolderId(null)}>{t('library.backToTop')}</Button>}
+        {library?.canManage && (
+          <Button icon={<ThunderboltOutlined />} onClick={() => setRulesOpen(true)}>
+            {t('library.rules.button')}
+          </Button>
+        )}
         {(attention || (page.data?.needAttention ?? 0) > 0) && (
           <Button
             icon={<ExclamationCircleOutlined />}
@@ -234,6 +241,9 @@ export default function LibraryViewTab({ workspaceId }: { workspaceId: string })
           />
         </div>
       ))}
+      {rulesOpen && lib && (
+        <LibraryRulesModal workspaceId={workspaceId} libraryId={lib} columns={page.data?.columns ?? []} onClose={() => setRulesOpen(false)} />
+      )}
       {editingView && lib && (
         <ViewEditorModal
           workspaceId={workspaceId}

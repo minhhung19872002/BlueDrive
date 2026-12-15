@@ -608,3 +608,28 @@ public class StorageBlob
     public string ChunkIds { get; set; } = "";
     public DateTime CreatedAt { get; set; }
 }
+
+/// <summary>What starts a library rule (SP-181).</summary>
+public enum LibraryRuleTrigger { FileAdded, FileChanged, FileDeleted, ColumnChanged }
+
+/// <summary>
+/// SharePoint's library rules (SP-181): when a file of the library is added, changed or deleted, or a column takes a value, tell the people
+/// chosen. Run by the Worker from the audit log after <see cref="LastAuditId"/>.
+/// </summary>
+public class LibraryRule : Entity
+{
+    public Guid WorkspaceId { get; set; }
+    public Guid LibraryId { get; set; }
+    public string Name { get; set; } = "";
+    public LibraryRuleTrigger Trigger { get; set; }
+    /// <summary>ColumnChanged: the column key.</summary>
+    public string? ColumnKey { get; set; }
+    /// <summary>ColumnChanged: only when the column's text is this (null = any change).</summary>
+    public string? EqualsText { get; set; }
+    public List<Guid> UserIds { get; set; } = [];
+    public bool Email { get; set; }
+    public bool Enabled { get; set; } = true;
+    public Guid CreatedBy { get; set; }
+    public DateTime CreatedAt { get; set; }
+    public long LastAuditId { get; set; }
+}
