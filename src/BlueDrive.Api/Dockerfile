@@ -2,7 +2,7 @@
 # Build context: repository root.
 #   DOCKER_BUILDKIT=1 docker build --secret id=nuget_token,env=GITHUB_PACKAGES_TOKEN -f src/BlueDrive.Api/Dockerfile .
 # BlueID.AspNetCore comes from GitHub Packages: the token is a build secret, in no image layer.
-FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
+FROM mcr.microsoft.com/dotnet/sdk:11.0 AS build
 WORKDIR /src
 COPY Directory.Build.props BlueDrive.slnx nuget.config ./
 COPY src/BlueDrive.Domain/BlueDrive.Domain.csproj src/BlueDrive.Domain/
