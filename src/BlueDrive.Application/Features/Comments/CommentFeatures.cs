@@ -246,3 +246,32 @@ public sealed class GetWorkspaceActivityHandler(IAppDbContext db, ICurrentUser m
                 a.Action, a.ResourceType, a.ResourceId, a.ResourceName, a.Detail)).ToPagedAsync(q, ct);
     }
 }
+
+/// <summary>
+/// OD-176: what other people did lately to the files and folders of one's own drive (opened excluded, like OneDrive's activity):
+/// edits, uploads, comments, shares, moves, deletions — the last 30 days, newest first.
+/// </summary>
+public sealed record GetMyActivityQuery(int Take = 20) : IRequest<IReadOnlyList<ActivityDto>>;
+
+public sealed class GetMyActivityHandler(IAppDbContext db, ICurrentUser me, TimeProvider clock) : IRequestHandler<GetMyActivityQuery, IReadOnlyList<ActivityDto>>
+{
+    private static readonly AuditAction[] Actions =
+    [
+        AuditAction.Upload, AuditAction.Edit, AuditAction.Create, AuditAction.Rename, AuditAction.Move, AuditAction.Copy, AuditAction.Delete,
+        AuditAction.Restore, AuditAction.VersionRestore, AuditAction.Comment, AuditAction.Share, AuditAction.Unshare, AuditAction.Approve, AuditAction.Reject,
+    ];
+
+    public async Task<IReadOnlyList<ActivityDto>> Handle(GetMyActivityQuery q, CancellationToken ct)
+    {
+        var uid = me.RequireUserId();
+        var drive = await db.Workspaces.AsNoTracking().Where(w => w.OwnerId == uid && w.Type == WorkspaceType.Personal).Select(w => (Guid?)w.Id).FirstOrDefaultAsync(ct);
+        if (drive is not { } ws) return [];
+        var since = clock.GetUtcNow().UtcDateTime.AddDays(-30);
+        return await db.AuditLogs.AsNoTracking()
+            .Where(a => a.WorkspaceId == ws && a.OccurredAt >= since && a.UserId != null && a.UserId != uid && Actions.Contains(a.Action))
+            .OrderByDescending(a => a.OccurredAt).Take(Math.Clamp(q.Take, 1, 100))
+            .Select(a => new ActivityDto(a.Id, a.OccurredAt, a.UserId, a.Username, db.Users.Where(u => u.Id == a.UserId).Select(u => u.FullName).FirstOrDefault(),
+                a.Action, a.ResourceType, a.ResourceId, a.ResourceName, null))
+            .ToListAsync(ct);
+    }
+}

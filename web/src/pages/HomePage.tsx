@@ -17,6 +17,7 @@ import { Link, Navigate, useNavigate } from 'react-router-dom'
 import { Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { getGroupDashboard, getPersonalDashboard } from '@/api/dashboards'
 import { listRecent } from '@/api/drive'
+import { getMyActivity } from '@/api/insights'
 import { listSharedWithMe } from '@/api/sharing'
 import { qk } from '@/api/queryKeys'
 import { getErrorMessage } from '@/api/errors'
@@ -359,6 +360,38 @@ function ForYouCard() {
   )
 }
 
+/** OD-176: other people's recent changes to your own files; hidden when there are none. */
+function MyActivityCard() {
+  const { t } = useTranslation()
+  const activity = useQuery({ queryKey: ['my-activity'], queryFn: () => getMyActivity(8), staleTime: DASH_STALE })
+  const rows = activity.data ?? []
+  if (rows.length === 0) return null
+  return (
+    <Card title={t('dash.myActivity')}>
+      <SimpleList
+        size="small"
+        dataSource={rows}
+        renderItem={(a) => (
+          <SimpleList.Item>
+            <Space size={8} wrap style={{ minWidth: 0 }}>
+              <Typography.Text strong>{a.fullName || a.username}</Typography.Text>
+              <Tag>{t(`ops.auditAction.${a.action}`)}</Tag>
+              {a.resourceId ? (
+                <Link to={a.resourceType === 'folder' ? `/my-drive?folder=${a.resourceId}` : `/files/${a.resourceId}`} className="bd-activity-name">
+                  {a.resourceName}
+                </Link>
+              ) : (
+                <span className="bd-activity-name">{a.resourceName}</span>
+              )}
+              <Typography.Text type="secondary">{formatDateTime(a.occurredAt)}</Typography.Text>
+            </Space>
+          </SimpleList.Item>
+        )}
+      />
+    </Card>
+  )
+}
+
 /** Home: personal dashboard (#63–66) + group dashboard (#67–70). */
 /** A guest from outside has no drive or Spaces: their start page is what is shared with them. */
 export default function HomePage() {
@@ -467,6 +500,7 @@ function HomeContent() {
       </Row>
 
       <ForYouCard />
+      <MyActivityCard />
 
       <Row gutter={[16, 16]}>
         <Col xs={24} xl={10}>

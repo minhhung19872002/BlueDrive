@@ -5,6 +5,7 @@
     "noRecent": "No documents were updated recently.",
     "noRecentOfKind": "No recent files of this type.",
     "forYou": "For you",
+    "myActivity": "Activity on your files",
     "sharedByOn": "{{name}} shared this · {{date}}",
     "fileKind": { "all": "All", "word": "Word", "excel": "Excel", "powerpoint": "PowerPoint", "pdf": "PDF" },
     "noGroups": "No groups.",

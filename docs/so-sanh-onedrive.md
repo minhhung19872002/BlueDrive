@@ -30,10 +30,10 @@ Chỉ ghi `Có` khi thấy bằng chứng trong mã; chỗ chưa xác nhận ghi
 | 8. Bảng chi tiết, hoạt động, thuộc tính, nhãn | 9 | 2 | 0 | 0 | 0 | 11 |
 | 9. Tìm kiếm, sắp xếp, lọc, dạng xem | 13 | 0 | 1 | 0 | 0 | 14 |
 | 10. Yêu thích, lối tắt, thư viện dùng chung | 6 | 0 | 0 | 0 | 0 | 6 |
-| 11. Thông báo, email, hoạt động | 8 | 2 | 1 | 0 | 0 | 11 |
+| 11. Thông báo, email, hoạt động | 9 | 1 | 1 | 0 | 0 | 11 |
 | 12. Liên quan quản trị (người dùng thấy) | 7 | 2 | 1 | 0 | 2 | 12 |
 | 13. Di động và máy tính | 8 | 2 | 4 | 0 | 0 | 14 |
-| **Tổng** | **158** | **20** | **16** | **2** | **8** | **204** |
+| **Tổng** | **159** | **19** | **16** | **2** | **8** | **204** |
 
 ## 1. Shell / điều hướng
 
@@ -264,7 +264,7 @@ Chỉ ghi `Có` khi thấy bằng chứng trong mã; chỗ chưa xác nhận ghi
 | OD-173 | Thông báo Desktop (toast) | Có | `desktop/.../Services/Notifier.cs`, bật/tắt ở Cài đặt → Chung | S: Sync files with OneDrive in Windows |
 | OD-174 | Cảnh báo dung lượng gần đầy | Có | Báo ở 80/90/100% (`AlertType.QuotaWarning/QuotaExceeded`) | S: What happens if I exceed my OneDrive storage |
 | OD-175 | Nhắc hạn quyền/liên kết | Có | Nhắc trước 3 ngày, trang `/renew/:kind/:id` | L/sharepoint/turn-external-sharing-on-or-off |
-| OD-176 | Activity feed cá nhân | Một phần | Tab *Hoạt động* của Space, nhật ký quản trị (`/admin/audit-logs`); không có nguồn hoạt động cá nhân | S: Find your way around OneDrive for work or school |
+| OD-176 | Activity feed cá nhân | Có | Home › thẻ *Hoạt động trên tệp của bạn*: người khác đã sửa, tải lên, đổi tên, chuyển, bình luận, chia sẻ, xoá… tệp và thư mục trong Drive của mình trong 30 ngày (không tính việc mình làm, không tính lượt xem; `GET /me/activity`, `FileActivityTests.My_activity_lists_what_others_did_to_my_files`); tab *Hoạt động* của Space, nhật ký quản trị | S: Find your way around OneDrive for work or school |
 | OD-177 | Alert me (theo dõi thư viện/tệp) | Có | Nút chuông *Báo cho tôi* của thư mục/thư viện (SP-182): ngay hoặc tóm tắt hằng ngày, trong ứng dụng + email (`FolderAlertTests`); danh sách BlueSite có quy tắc "báo cho tôi" riêng | S: Create an alert to get notified when a file or folder changes |
 | OD-178 | Email khi xoá hàng loạt | Có | Worker `mass-delete-notices` (15 phút): từ 50 mục (đặt `Notifications:MassDeleteThreshold`) rời *Tệp của tôi* trong một giờ — do chính người đó, máy đồng bộ hay người được chia sẻ — thì chủ nhận thông báo + email kèm liên kết Thùng rác, tối đa một lần mỗi ngày; tắt email ở Hồ sơ › *Thông báo* (`MassDeleteNoticeTests`). Đếm theo mục bị xoá (một thư mục là một mục) | S: Restore deleted files or folders in OneDrive |
 

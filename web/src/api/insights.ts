@@ -29,3 +29,9 @@ export async function getFileActivity(fileId: string, page: number, pageSize: nu
   const { data } = await api.get<Paged<FileActivity>>(`/files/${fileId}/activity`, { params: { page, pageSize } })
   return data
 }
+
+/** OD-176: what other people did lately to one's own files (last 30 days). */
+export async function getMyActivity(take = 8): Promise<ActivityDto[]> {
+  const { data } = await api.get<ActivityDto[]>('/me/activity', { params: { take } })
+  return data
+}

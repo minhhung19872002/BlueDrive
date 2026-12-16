@@ -103,3 +103,11 @@ public class WorkspaceInsightsController : ApiControllerBase
     [HttpGet("activity")]
     public Task<PagedResult<ActivityDto>> Activity(Guid workspaceId, [FromQuery] GetWorkspaceActivityQuery query) => Mediator.Send(query with { WorkspaceId = workspaceId });
 }
+
+/// <summary>OD-176: activity of other people on one's own files.</summary>
+[Route("api/v1/me/activity")]
+public class MyActivityController : ApiControllerBase
+{
+    [HttpGet]
+    public Task<IReadOnlyList<ActivityDto>> Get([FromQuery] int take = 20) => Mediator.Send(new GetMyActivityQuery(take));
+}

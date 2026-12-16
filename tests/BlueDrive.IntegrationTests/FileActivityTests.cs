@@ -33,4 +33,24 @@ public class FileActivityTests(ApiFactory factory)
         var (stranger, _, _) = await factory.CreateUserClientAsync("bien_tap");
         (await stranger.GetAsync($"/api/v1/files/{file}/activity")).StatusCode.Should().Be(HttpStatusCode.NotFound);
     }
+
+    [Fact]
+    public async Task My_activity_lists_what_others_did_to_my_files()
+    {
+        // OD-176: a personal feed of other people's changes to one's own files (not one's own, not views).
+        var (owner, _, _) = await factory.CreateUserClientAsync("bien_tap");
+        var (friend, friendId, _) = await factory.CreateUserClientAsync("bien_tap");
+        var ws = await StorageTests.PersonalWorkspaceAsync(owner);
+        var file = (await StorageTests.UploadAsync(owner, ws, null, "ke-hoach.txt", Encoding.UTF8.GetBytes("v1"))).GetProperty("fileId").GetGuid();
+        await (await owner.PostAsJsonAsync("/api/v1/shares", new { resourceType = "file", resourceId = file, targets = new[] { new { type = "user", id = friendId } }, accessLevel = 3 })).ReadJsonAsync();
+        (await friend.PutAsJsonAsync($"/api/v1/files/{file}/name", new { name = "ke-hoach-2027.txt" })).EnsureSuccessStatusCode();
+        await friend.GetAsync($"/api/v1/files/{file}/download");
+
+        var mine = (await (await owner.GetAsync("/api/v1/me/activity")).ReadJsonAsync()).EnumerateArray().ToList();
+        mine.Should().ContainSingle();
+        mine[0].GetProperty("action").GetString().Should().Be("rename");
+        mine[0].GetProperty("userId").GetGuid().Should().Be(friendId);
+        mine[0].GetProperty("resourceId").GetGuid().Should().Be(file);
+        (await (await friend.GetAsync("/api/v1/me/activity")).ReadJsonAsync()).GetArrayLength().Should().Be(0, "nobody touched the friend's own files");
+    }
 }

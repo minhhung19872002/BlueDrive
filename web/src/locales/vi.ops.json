@@ -5,6 +5,7 @@
     "noRecent": "Chưa có tài liệu nào được cập nhật gần đây.",
     "noRecentOfKind": "Không có tệp gần đây thuộc loại này.",
     "forYou": "Dành cho bạn",
+    "myActivity": "Hoạt động trên tệp của bạn",
     "sharedByOn": "{{name}} đã chia sẻ · {{date}}",
     "fileKind": { "all": "Tất cả", "word": "Word", "excel": "Excel", "powerpoint": "PowerPoint", "pdf": "PDF" },
     "noGroups": "Không có nhóm nào.",
