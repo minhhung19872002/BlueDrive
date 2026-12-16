@@ -949,6 +949,30 @@
     "libraries": "Libraries",
     "activity": "Recent activity"
   },
+  "checkPermissions": {
+    "title": "Check permissions",
+    "button": "Check permissions",
+    "hint": "Choose a person to see the permission levels they have here and what gives them each one.",
+    "failed": "Couldn't check this person's permissions.",
+    "none": "This person has no access here.",
+    "level": "Permission level",
+    "givenThrough": "Given through",
+    "expires": "Expires",
+    "inheritedFrom": "Permissions are inherited from \"{{name}}\".",
+    "via": {
+      "direct": "Given directly",
+      "inherited": "Given directly on a parent folder",
+      "spaceDefault": "Member of the site or Space",
+      "group": "Group",
+      "org_unit": "Unit",
+      "org_unit_tree": "Unit and its sub-units",
+      "space_group": "Site or Space group",
+      "everyone": "Everyone in the organization",
+      "guest": "Guest",
+      "link": "Sharing link",
+      "role": "Role"
+    }
+  },
   "spacePermissions": {
     "tab": "Space permissions",
     "hint": "Folders and files in the Space that have their own permissions (not fully inherited from the Space). Restore inheritance to make an item use its parent folder's permissions again.",

@@ -261,3 +261,28 @@ export async function listGuests(query: string): Promise<Guest[]> {
   const { data } = await api.get<Guest[]>('/admin/guests', { params: { query: query || undefined } })
   return data
 }
+
+/** One way a person gets access ("Check permissions", SP-038). */
+export interface PermissionSourceDto {
+  kind: string
+  principal: string
+  principalKind: PrincipalKind
+  level: string
+  rights: string
+  scope: string
+  origin: 'direct' | 'space_default' | 'link' | 'inherited' | 'emergency'
+  expiresAt: string | null
+}
+
+export interface PermissionExplanation {
+  effective: string
+  scopeName: string
+  inherited: boolean
+  sources: PermissionSourceDto[]
+  restrictions: string[]
+}
+
+export async function explainPermissions(itemId: string, userId: string): Promise<PermissionExplanation> {
+  const { data } = await api.get<PermissionExplanation>(`/items/${itemId}/explain`, { params: { user: userId } })
+  return data
+}

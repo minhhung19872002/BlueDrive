@@ -237,8 +237,12 @@ public class ItemAccessController : ApiControllerBase
         Mediator.Send(new Application.Features.Access.GetEffectivePermissionsQuery(id, user));
 
     [HttpGet("explain")]
-    public Task<Application.Features.Access.PermissionExplanation> Explain(Guid id, [FromQuery] Guid? user) =>
-        Mediator.Send(new Application.Features.Access.ExplainPermissionsQuery(id, user));
+    public async Task<Application.Features.Access.PermissionExplanation> Explain(Guid id, [FromQuery] Guid? user)
+    {
+        var explanation = await Mediator.Send(new Application.Features.Access.ExplainPermissionsQuery(id, user));
+        // The restrictions are sentences shown as they are: in the request's language, like error messages.
+        return explanation with { Restrictions = explanation.Restrictions.Select(Localization.ServerText.Localize).ToList() };
+    }
 
     /// <summary>Người có quyền truy cập (kèm nguồn quyền).</summary>
     [HttpGet("permissions")]

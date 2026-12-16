@@ -37,7 +37,7 @@ Sổ đối chiếu chưa thử trên SharePoint thật (Z6) — mọi so sánh 
 | Khu vực | Có | Một phần | Chưa | Cố ý khác | Ngoài phạm vi | Tổng |
 |---|---|---|---|---|---|---|
 | 1. Trang bắt đầu SharePoint (start page / home) | 10 | 0 | 0 | 0 | 2 | 12 |
-| 2. Site | 30 | 9 | 0 | 2 | 2 | 43 |
+| 2. Site | 31 | 8 | 0 | 2 | 2 | 43 |
 | 3. Trang (pages) | 36 | 1 | 1 | 0 | 2 | 40 |
 | 4. Khối nội dung (web parts) | 31 | 1 | 0 | 1 | 10 | 43 |
 | 5. Tin tức (news) | 12 | 0 | 0 | 0 | 2 | 14 |
@@ -50,7 +50,7 @@ Sổ đối chiếu chưa thử trên SharePoint thật (Z6) — mọi so sánh 
 | 12. Quản trị site (phần người dùng chạm tới của SharePoint admin center) | 19 | 1 | 3 | 3 | 1 | 27 |
 | 13. Quy trình duyệt và tự động hoá | 3 | 0 | 0 | 1 | 3 | 7 |
 | 14. Di động và trợ năng | 6 | 2 | 0 | 0 | 1 | 9 |
-| **Tổng** | **258** | **23** | **8** | **10** | **28** | **327** |
+| **Tổng** | **259** | **22** | **8** | **10** | **28** | **327** |
 
 ## 1. Trang bắt đầu SharePoint (start page / home)
 
@@ -98,7 +98,7 @@ Sổ đối chiếu chưa thử trên SharePoint thật (Z6) — mọi so sánh 
 | SP-035 | Advanced permissions — cấp quyền chuẩn (Full control, Design, Edit, Contribute, Read, View only, Approve, Manage hierarchy) | Có | S-105; `PermissionMatrixDocTests`, `docs/permission-matrix.md` | S-105 (ledger) |
 | SP-036 | Tạo/sửa cấp quyền tuỳ chỉnh (permission levels) | Có | `/admin/access-levels` (`AccessLevelsPage`: cấp quyền = tập quyền nguyên tử, sửa được). Khác: đặt ở mức tổ chức, SharePoint ở mức tuyển tập site | S: "Customize permissions for a SharePoint list or library" † |
 | SP-037 | Ngắt / khôi phục kế thừa quyền (thư viện, thư mục, tệp, mục) | Có | Z5 (ngắt kế thừa > 100.000 mục được); `items/{id}/permissions`; `ListTests.Item_permissions_and_own_items…` | [L] |
-| SP-038 | Check Permissions (xem một người có quyền gì) | Một phần | `/admin/access-reports` (quản trị); chưa xác nhận chủ site tự kiểm từ cài đặt site | S: "Customize permissions for a SharePoint list or library" † |
+| SP-038 | Check Permissions (xem một người có quyền gì) | Có | Cài đặt site / Space → *Quyền* → *Kiểm tra quyền*: chọn một người, thấy từng cấp quyền họ có và có được qua đâu (trực tiếp, nhóm, đơn vị, thành viên site/Space, liên kết…), hạn dùng, các giới hạn đang áp (khoá, tắt tải xuống, vai trò hệ thống); quản trị vẫn có `/admin/access-reports` | S: "Customize permissions for a SharePoint list or library" † |
 | SP-039 | Access requests (yêu cầu truy cập, người duyệt) | Có | S-111; `/request-access/:id`, `/access-requests`; cài đặt "Who approves access requests" | S: "Set up and manage access requests" † |
 | SP-040 | Site sharing settings (chỉ chủ site / thành viên được chia sẻ) | Một phần | Chính sách chia sẻ của Space (`SharingPolicy`, `Sharing_policies_strictest_tier_wins…`); chưa xác nhận lựa chọn "chỉ chủ site được chia sẻ" trong cài đặt site | S: "Change sharing settings for a site" † |
 | SP-041 | Chia sẻ ngoài của site (chặt hơn tổ chức) | Có | S-1002; `SiteAdminTests.Active_sites…` | [SH] |

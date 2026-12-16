@@ -11,12 +11,14 @@ interface UserPickerProps {
   onChange?: (value: string[]) => void
   /** Users already selected (to render their labels before any search). */
   initialUsers?: UserLookupDto[]
+  /** One person only (the value is still a list, of at most one id). */
+  single?: boolean
 }
 
 const label = (u: UserLookupDto) => `${u.fullName} (${u.username})${u.organizationName ? ` - ${u.organizationName}` : ''}`
 
 /** Multi-select user picker backed by GET /users/lookup?q= (debounced server search). */
-export default function UserPicker({ value, onChange, initialUsers = [] }: UserPickerProps) {
+export default function UserPicker({ value, onChange, initialUsers = [], single = false }: UserPickerProps) {
   const { t } = useTranslation()
   const [search, setSearch] = useState('')
   const [term, setTerm] = useState('')
@@ -43,14 +45,15 @@ export default function UserPicker({ value, onChange, initialUsers = [] }: UserP
 
   return (
     <Select
-      mode="multiple"
+      mode={single ? undefined : 'multiple'}
       allowClear
       showSearch
-      value={value}
+      value={single ? value?.[0] : value}
       filterOption={false}
       searchValue={search}
       onSearch={setSearch}
-      onChange={(ids: string[]) => {
+      onChange={(picked: string[] | string | undefined) => {
+        const ids = Array.isArray(picked) ? picked : picked ? [picked] : []
         const found = results.data?.filter((u) => ids.includes(u.id)) ?? []
         if (found.length) setKnown((k) => ({ ...k, ...Object.fromEntries(found.map((u) => [u.id, u])) }))
         onChange?.(ids)

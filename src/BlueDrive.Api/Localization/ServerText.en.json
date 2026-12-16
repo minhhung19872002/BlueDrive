@@ -1036,5 +1036,15 @@
  "Tệp không theo mẫu nhập bộ thuật ngữ: thiếu cột \"Level 1 Term\".": "The file doesn't follow the term set import layout: the \"Level 1 Term\" column is missing.",
  "Dòng đầu của tệp phải có \"Term Set Name\" từ 1 đến 255 ký tự.": "The first row needs a \"Term Set Name\" of 1 to 255 characters.",
  "Dòng {0}: tên thuật ngữ tối đa 255 ký tự.": "Row {0}: a term name can be up to 255 characters.",
- "Tệp không có thuật ngữ nào.": "The file has no terms."
+ "Tệp không có thuật ngữ nào.": "The file has no terms.",
+ "Vai trò hệ thống không có quyền xem tư liệu.": "Their system role can't view documents.",
+ "Vai trò hệ thống giới hạn quyền có được nhờ là thành viên Space/nhóm (không gồm: {0}). Quyền được chia sẻ trực tiếp và Tài liệu của tôi không bị giới hạn.": "Their system role limits the rights they get as a member of a Space or group. Rights shared with them directly, and their own files, aren't limited.",
+ "Không gian đã bị xóa (đang trong thùng rác hệ thống): không ai truy cập được.": "The Space has been deleted (it's in the system recycle bin): nobody can open it.",
+ "Không gian đang bị khóa hoặc đã lưu trữ: chỉ còn quyền đọc.": "The Space is locked or archived: read-only.",
+ "Không gian tắt tải xuống: chỉ người quản lý Space tải xuống, in, sao chép được.": "Downloads are turned off in the Space: only its managers can download, print or copy.",
+ "Trang chưa xuất bản: chỉ người tạo, người sửa và người duyệt thấy.": "The page isn't published: only its author, editors and approvers can see it.",
+ "Tệp chưa được duyệt: chỉ người tải lên, người sửa và người duyệt thấy.": "The file isn't approved: only the person who uploaded it, editors and approvers can see it.",
+ "Tệp mới có bản nháp: chỉ người tạo, người sửa và người được xem bản nháp thấy.": "The file only has a draft: only its author, editors and people who can see drafts can see it.",
+ "Tệp đang được người khác check-out: chỉ đọc.": "Someone else has the file checked out: read-only.",
+ "Tổ chức không cho khách chia sẻ tiếp mục không do họ tạo: không chia sẻ, tạo liên kết hay quản lý quyền.": "Guests can't reshare items they didn't create: no sharing, links or permission changes."
 }

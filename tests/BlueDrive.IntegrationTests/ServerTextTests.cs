@@ -57,6 +57,9 @@ public sealed partial class ServerTextCatalogueTests
         ServerText.IsVietnamese("vi-VN,vi;q=0.9,en;q=0.8").Should().BeTrue();
         ServerText.IsVietnamese("en-US,vi;q=0.5").Should().BeFalse();
         ServerText.IsVietnamese("").Should().BeFalse();
+        // "Check permissions" (SP-038): the restriction that lists rights reads as one English sentence.
+        ServerText.ToEnglish("Vai trò hệ thống giới hạn quyền có được nhờ là thành viên Space/nhóm (không gồm: sửa, xóa). Quyền được chia sẻ trực tiếp và Tài liệu của tôi không bị giới hạn.")
+            .Should().StartWith("Their system role limits");
     }
 
     /// <summary>An interpolated string with each hole as {0}, {1}… (as the catalogue writes it); null when a hole cannot be read.</summary>

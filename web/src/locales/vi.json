@@ -921,6 +921,30 @@
     "libraries": "Thư viện",
     "activity": "Hoạt động gần đây"
   },
+  "checkPermissions": {
+    "title": "Kiểm tra quyền",
+    "button": "Kiểm tra quyền",
+    "hint": "Chọn một người để xem họ có cấp quyền nào ở đây và nhờ đâu mà có.",
+    "failed": "Không kiểm tra được quyền của người này.",
+    "none": "Người này không có quyền truy cập ở đây.",
+    "level": "Cấp quyền",
+    "givenThrough": "Có được qua",
+    "expires": "Hết hạn",
+    "inheritedFrom": "Quyền được kế thừa từ \"{{name}}\".",
+    "via": {
+      "direct": "Được cấp trực tiếp",
+      "inherited": "Được cấp trực tiếp ở thư mục cha",
+      "spaceDefault": "Thành viên site hoặc Space",
+      "group": "Nhóm",
+      "org_unit": "Đơn vị",
+      "org_unit_tree": "Đơn vị và đơn vị con",
+      "space_group": "Nhóm của site hoặc Space",
+      "everyone": "Mọi người trong tổ chức",
+      "guest": "Khách",
+      "link": "Liên kết chia sẻ",
+      "role": "Vai trò"
+    }
+  },
   "spacePermissions": {
     "tab": "Quyền của Space",
     "hint": "Các thư mục, tệp trong Space có quyền riêng (không kế thừa hoàn toàn từ Space). Khôi phục kế thừa để mục đó dùng lại quyền của thư mục cha.",

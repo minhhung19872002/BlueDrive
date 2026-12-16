@@ -198,6 +198,10 @@ public class PermissionModelTests(ApiFactory factory)
             && x.GetProperty("level").GetString() == "Chỉ xem" && x.GetProperty("origin").GetString() == "inherited", "the group's grant was copied from A");
         var whyFolder = await (await admin.GetAsync($"/api/v1/items/{b}/explain?user={ownerId}")).ReadJsonAsync();
         whyFolder.GetProperty("sources").EnumerateArray().Should().Contain(x => x.GetProperty("kind").GetString() == "Thành viên Space");
+        // SP-038: "Check permissions" in a site's or Space's settings asks about the Space itself.
+        var whySpace = await (await admin.GetAsync($"/api/v1/items/{ws}/explain?user={ownerId}")).ReadJsonAsync();
+        whySpace.GetProperty("sources").EnumerateArray().Should().Contain(x => x.GetProperty("origin").GetString() == "space_default");
+        whySpace.GetProperty("inherited").GetBoolean().Should().BeFalse();
         (await owner.GetAsync($"/api/v1/items/{inC}/explain?user={inGroupId}")).StatusCode.Should().Be(System.Net.HttpStatusCode.OK, "the owner manages the item");
         var (stranger, _, _) = await factory.CreateUserClientAsync("bien_tap");
         (await stranger.GetAsync($"/api/v1/items/{inC}/explain?user={inGroupId}")).StatusCode.Should().Be(System.Net.HttpStatusCode.NotFound, "no sign the item exists");

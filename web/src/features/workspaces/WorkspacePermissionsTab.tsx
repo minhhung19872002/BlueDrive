@@ -2,15 +2,18 @@ import { useState } from 'react'
 import { Alert, Button, Popconfirm, Space, Table, Tag } from 'antd'
 import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
+import { SafetyCertificateOutlined } from '@ant-design/icons'
 import { restoreInheritance } from '@/api/permissions'
 import { listUniqueScopes, type UniqueScope } from '@/api/workspaces'
 import AccessDialog from '@/features/sharing/AccessDialog'
+import CheckPermissionsModal from '@/features/sharing/CheckPermissionsModal'
 import { useApiMutation } from '@/hooks/useApiMutation'
 
 /** Spec 6 "Quyền của Space" (SharePoint advanced permissions): the folders and files of the Space with permissions of their own. */
 export default function WorkspacePermissionsTab({ workspaceId }: { workspaceId: string }) {
   const { t } = useTranslation()
   const [open, setOpen] = useState<UniqueScope | null>(null)
+  const [checking, setChecking] = useState(false)
   const list = useQuery({ queryKey: ['unique-scopes', workspaceId], queryFn: () => listUniqueScopes(workspaceId) })
   const restore = useApiMutation((id: string) => restoreInheritance(id, false), {
     invalidate: [['unique-scopes', workspaceId], ['space-home', workspaceId]],
@@ -19,6 +22,12 @@ export default function WorkspacePermissionsTab({ workspaceId }: { workspaceId: 
   return (
     <>
       <Alert type="info" showIcon title={t('spacePermissions.hint')} style={{ marginBottom: 12 }} />
+      <Space style={{ marginBottom: 12 }}>
+        <Button icon={<SafetyCertificateOutlined />} onClick={() => setChecking(true)}>
+          {t('checkPermissions.button')}
+        </Button>
+      </Space>
+      <CheckPermissionsModal itemId={workspaceId} open={checking} onClose={() => setChecking(false)} />
       <Table<UniqueScope>
         rowKey="id"
         loading={list.isLoading}
