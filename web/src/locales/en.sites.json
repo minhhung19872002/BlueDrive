@@ -1278,6 +1278,14 @@
     "addGroup": "Add a term group",
     "managers": "Group managers",
     "groupHint": "Site administrators create groups; the group's managers create its sets and terms.",
+    "import": {
+      "button": "Import a term set",
+      "title": "Import a term set from a CSV file",
+      "hint": "Use SharePoint's layout: the term set's name in \"Term Set Name\" on the first row, and each term in \"Level 1 Term\" … \"Level 7 Term\" with its upper levels repeated. Other columns are ignored.",
+      "sample": "Download a sample file",
+      "choose": "Choose a CSV file",
+      "done": "Imported \"{{name}}\" with {{count}} terms"
+    },
     "addSet": "Add a term set",
     "noSets": "No term set yet.",
     "chooseSet": "Choose a term set.",

@@ -3,6 +3,13 @@ TAXONOMY = {
     "title": ("Term store", "Kho thuật ngữ"), "all": ("All", "Tất cả"), "name": ("Name", "Tên"), "saved": ("Saved", "Đã lưu"),
     "addGroup": ("Add a term group", "Thêm nhóm thuật ngữ"), "managers": ("Group managers", "Người quản lý nhóm"),
     "groupHint": ("Site administrators create groups; the group's managers create its sets and terms.", "Quản trị viên site tạo nhóm; người quản lý nhóm tạo tập và thuật ngữ."),
+    "import": {
+        "button": ("Import a term set", "Nhập tập thuật ngữ"), "title": ("Import a term set from a CSV file", "Nhập tập thuật ngữ từ tệp CSV"),
+        "hint": ("Use SharePoint's layout: the term set's name in \"Term Set Name\" on the first row, and each term in \"Level 1 Term\" … \"Level 7 Term\" with its upper levels repeated. Other columns are ignored.",
+                 "Theo mẫu của SharePoint: tên tập ở cột \"Term Set Name\" của dòng đầu, mỗi thuật ngữ ở các cột \"Level 1 Term\" … \"Level 7 Term\" kèm các cấp trên của nó. Các cột khác được bỏ qua."),
+        "sample": ("Download a sample file", "Tải tệp mẫu"), "choose": ("Choose a CSV file", "Chọn tệp CSV"),
+        "done": ("Imported \"{{name}}\" with {{count}} terms", "Đã nhập \"{{name}}\" với {{count}} thuật ngữ"),
+    },
     "addSet": ("Add a term set", "Thêm tập thuật ngữ"), "noSets": ("No term set yet.", "Chưa có tập thuật ngữ."), "chooseSet": ("Choose a term set.", "Chọn một tập thuật ngữ."),
     "addTerm": ("Add a term", "Thêm thuật ngữ"), "editTerm": ("Edit term", "Sửa thuật ngữ"), "addChild": ("Add a term below", "Thêm thuật ngữ con"),
     "noTerms": ("No term yet.", "Chưa có thuật ngữ."), "synonyms": ("Synonyms", "Từ đồng nghĩa"), "parent": ("Parent term", "Thuật ngữ cha"), "order": ("Order", "Thứ tự"),

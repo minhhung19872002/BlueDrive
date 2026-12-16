@@ -39,6 +39,14 @@ public sealed record ReuseTermCommand(Guid SourceTermId, Guid TargetSetId, Guid?
 
 public sealed record DeleteTermCommand(Guid Id) : IRequest<Unit>;
 
+/// <summary>
+/// SharePoint's "Import term set" (SP-238): a CSV in SharePoint's sample layout — "Term Set Name", "Term Set Description" (first row),
+/// "Level 1 Term" … "Level 7 Term" — becomes a new term set of the group. Other columns (LCID, tagging, term description) are ignored.
+/// </summary>
+public sealed record ImportTermSetCommand(Guid GroupId, string Csv) : IRequest<ImportTermSetResult>;
+
+public sealed record ImportTermSetResult(Guid SetId, string Name, int Terms);
+
 public sealed record TermMatchDto(Guid Id, string Label, string Path, bool IsDeprecated);
 
 /// <summary>Terms for a picker: by name, label in the language or synonym; deprecated terms are not offered.</summary>
@@ -47,8 +55,11 @@ public sealed record SearchTermsQuery(Guid SetId, string? Query, string Language
 public sealed class TermStoreHandlers(IAppDbContext db, ICurrentUser me, SiteAccess sites, AccessFilter filter, IAuditLogger audit)
     : IRequestHandler<TermStoreQuery, IReadOnlyList<TermGroupDto>>, IRequestHandler<SaveTermGroupCommand, Guid>, IRequestHandler<DeleteTermGroupCommand, Unit>,
       IRequestHandler<SaveTermSetCommand, Guid>, IRequestHandler<GetTermSetQuery, TermSetDto>, IRequestHandler<SaveTermCommand, Guid>,
-      IRequestHandler<ReuseTermCommand, Guid>, IRequestHandler<DeleteTermCommand, Unit>, IRequestHandler<SearchTermsQuery, IReadOnlyList<TermMatchDto>>
+      IRequestHandler<ReuseTermCommand, Guid>, IRequestHandler<DeleteTermCommand, Unit>, IRequestHandler<SearchTermsQuery, IReadOnlyList<TermMatchDto>>,
+      IRequestHandler<ImportTermSetCommand, ImportTermSetResult>
 {
+    public const int MaxTerms = 30_000, MaxLevels = 7, MaxImportChars = 4 * 1024 * 1024;
+
     private static JsonElement? Json(string? s) => string.IsNullOrWhiteSpace(s) ? null : JsonDocument.Parse(s).RootElement.Clone();
 
     private static string? Labels(IReadOnlyDictionary<string, string>? labels)
@@ -244,5 +255,51 @@ public sealed class TermStoreHandlers(IAppDbContext db, ICurrentUser me, SiteAcc
                         || t.Synonyms.Any(s => TextUtil.Unaccent(s).Contains(term, StringComparison.OrdinalIgnoreCase)))
             .Select(t => new TermMatchDto(t.Id, Label(t), Path(t), t.IsDeprecated)).OrderBy(t => t.Path, StringComparer.CurrentCultureIgnoreCase)
             .Take(Math.Clamp(q.Take, 1, 200)).ToList();
+    }
+
+    public async Task<ImportTermSetResult> Handle(ImportTermSetCommand cmd, CancellationToken ct)
+    {
+        var group = await db.TermGroups.FirstOrDefaultAsync(g => g.Id == cmd.GroupId && g.DeletedAt == null, ct) ?? throw new NotFoundException("Không tìm thấy nhóm thuật ngữ.");
+        await DemandManageAsync(group, ct);
+        if (string.IsNullOrWhiteSpace(cmd.Csv)) throw new AppException("Tệp nhập trống.");
+        if (cmd.Csv.Length > MaxImportChars) throw new AppException("Tệp nhập bộ thuật ngữ tối đa 4 MB.");
+        var table = Csv.Read(cmd.Csv);
+        string? Column(string name) => table.Headers.FirstOrDefault(h => string.Equals(h, name, StringComparison.OrdinalIgnoreCase));
+        var levels = Enumerable.Range(1, MaxLevels).Select(n => Column($"Level {n} Term")).TakeWhile(h => h is not null).Select(h => h!).ToList();
+        if (levels.Count == 0) throw new AppException("Tệp không theo mẫu nhập bộ thuật ngữ: thiếu cột \"Level 1 Term\".");
+        var first = table.Rows.FirstOrDefault();
+        var name = Column("Term Set Name") is { } nameCol && first is not null ? first[nameCol].Trim() : "";
+        if (name.Length is 0 or > 255) throw new AppException("Dòng đầu của tệp phải có \"Term Set Name\" từ 1 đến 255 ký tự.");
+        var description = Column("Term Set Description") is { } descCol && first is not null && first[descCol].Trim().Length > 0 ? first[descCol].Trim() : null;
+
+        var set = new Catalog { Code = $"ts-{Guid.NewGuid():N}"[..20], TermGroupId = group.Id, Name = name, Description = description };
+        db.Catalogs.Add(set);
+        // One term per path: rows repeat the upper levels of each term (SharePoint's layout).
+        var byPath = new Dictionary<string, CatalogItem>(StringComparer.OrdinalIgnoreCase);
+        var order = 0;
+        for (var r = 0; r < table.Rows.Count; r++)
+        {
+            CatalogItem? parent = null;
+            var path = "";
+            foreach (var col in levels)
+            {
+                var term = table.Rows[r][col].Trim();
+                if (term.Length == 0) break;
+                if (term.Length > 255) throw new AppException($"Dòng {r + 2}: tên thuật ngữ tối đa 255 ký tự.");
+                path += "\u001f" + term;
+                if (!byPath.TryGetValue(path, out var item))
+                {
+                    if (byPath.Count >= MaxTerms) throw new AppException("Tập thuật ngữ có tối đa 30.000 thuật ngữ.");
+                    item = new CatalogItem { CatalogId = set.Id, Code = $"t-{Guid.NewGuid():N}"[..20], Name = term, ParentId = parent?.Id, SortOrder = order++ };
+                    db.CatalogItems.Add(item);
+                    byPath[path] = item;
+                }
+                parent = item;
+            }
+        }
+        if (byPath.Count == 0) throw new AppException("Tệp không có thuật ngữ nào.");
+        await db.SaveChangesAsync(ct);
+        await audit.LogAsync(new AuditEntry(AuditAction.Import, ResourceType.Site, set.Id, set.Name, null, new { termGroup = group.Id, terms = byPath.Count }), ct);
+        return new ImportTermSetResult(set.Id, set.Name, byPath.Count);
     }
 }

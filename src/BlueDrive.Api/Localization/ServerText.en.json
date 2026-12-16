@@ -1030,5 +1030,11 @@
  "Không tìm thấy nhóm hoặc bạn không có quyền truy cập.": "Couldn't find the group, or you don't have access to it.",
  "Bạn không có quyền đặt lịch gửi thư tóm tắt tin của site này.": "You don't have permission to schedule this site's news digest.",
  "Tần suất gửi phải là hằng ngày hoặc hằng tuần.": "The digest can go out daily or weekly.",
- "Ngày gửi trong tuần không hợp lệ.": "The day of the week isn't valid."
+ "Ngày gửi trong tuần không hợp lệ.": "The day of the week isn't valid.",
+ "Tệp nhập trống.": "The file is empty.",
+ "Tệp nhập bộ thuật ngữ tối đa 4 MB.": "A term set file can be up to 4 MB.",
+ "Tệp không theo mẫu nhập bộ thuật ngữ: thiếu cột \"Level 1 Term\".": "The file doesn't follow the term set import layout: the \"Level 1 Term\" column is missing.",
+ "Dòng đầu của tệp phải có \"Term Set Name\" từ 1 đến 255 ký tự.": "The first row needs a \"Term Set Name\" of 1 to 255 characters.",
+ "Dòng {0}: tên thuật ngữ tối đa 255 ký tự.": "Row {0}: a term name can be up to 255 characters.",
+ "Tệp không có thuật ngữ nào.": "The file has no terms."
 }

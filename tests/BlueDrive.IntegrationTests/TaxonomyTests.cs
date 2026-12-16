@@ -179,4 +179,38 @@ public class TaxonomyTests(ApiFactory factory)
         forOwner.EnumerateArray().Should().Contain(n => n.GetProperty("pageId").GetGuid() == source, "the author still sees it");
         _ = readerId;
     }
+
+    [Fact]
+    public async Task A_term_set_imports_from_SharePoints_csv_layout()
+    {
+        await SiteTests.EnableSitesAsync(factory);
+        var admin = await factory.AdminClientAsync();
+        var (manager, managerId, _) = await factory.CreateUserClientAsync("bien_tap");
+        var (other, _, _) = await factory.CreateUserClientAsync("bien_tap");
+        var group = await IdAsync(await admin.PostAsJsonAsync("/api/v1/term-groups", new { name = $"Nhập {Guid.NewGuid():N}"[..20], managerIds = new[] { managerId } }));
+        // SharePoint's sample file: the set's name on the first row, each row repeating the upper levels of its term.
+        const string csv = "\uFEFF\"Term Set Name\",\"Term Set Description\",\"LCID\",\"Available for Tagging\",\"Term Description\",\"Level 1 Term\",\"Level 2 Term\",\"Level 3 Term\"\r\n"
+            + "\"Địa bàn\",\"Tỉnh và huyện\",,TRUE,,\"Miền Bắc\",\"Hà Nội\",\"Ba Đình\"\r\n"
+            + ",,1033,TRUE,,\"Miền Bắc\",\"Hà Nội\",\"Hoàn Kiếm\"\r\n"
+            + ",,1033,TRUE,,\"Miền Bắc\",\"Hải Phòng\",\r\n"
+            + ",,1033,TRUE,,\"Miền Nam, Tây Nam Bộ\",,\r\n";
+        var url = $"/api/v1/term-groups/{group}/import";
+        (await other.PostAsJsonAsync(url, new { csv })).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        (await manager.PostAsJsonAsync(url, new { csv = "Name,Code\r\nA,B" })).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        var imported = await (await manager.PostAsJsonAsync(url, new { csv })).ReadJsonAsync();
+        imported.GetProperty("name").GetString().Should().Be("Địa bàn");
+        imported.GetProperty("terms").GetInt32().Should().Be(6);
+
+        var set = await (await manager.GetAsync($"/api/v1/term-sets/{imported.GetProperty("setId").GetGuid()}")).ReadJsonAsync();
+        var terms = set.GetProperty("terms").EnumerateArray().ToList();
+        Guid IdOf(string name) => terms.Single(t => t.GetProperty("name").GetString() == name).GetProperty("id").GetGuid();
+        Guid? ParentOf(string name) => terms.Single(t => t.GetProperty("name").GetString() == name).GetProperty("parentId") is { ValueKind: JsonValueKind.String } p ? p.GetGuid() : null;
+        ParentOf("Miền Bắc").Should().BeNull();
+        ParentOf("Hà Nội").Should().Be(IdOf("Miền Bắc"));
+        ParentOf("Ba Đình").Should().Be(IdOf("Hà Nội"));
+        ParentOf("Hoàn Kiếm").Should().Be(IdOf("Hà Nội"));
+        ParentOf("Hải Phòng").Should().Be(IdOf("Miền Bắc"));
+        ParentOf("Miền Nam, Tây Nam Bộ").Should().BeNull();
+        set.GetProperty("set").GetProperty("description").GetString().Should().Be("Tỉnh và huyện");
+    }
 }

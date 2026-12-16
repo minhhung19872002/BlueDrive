@@ -1278,6 +1278,14 @@
     "addGroup": "Thêm nhóm thuật ngữ",
     "managers": "Người quản lý nhóm",
     "groupHint": "Quản trị viên site tạo nhóm; người quản lý nhóm tạo tập và thuật ngữ.",
+    "import": {
+      "button": "Nhập tập thuật ngữ",
+      "title": "Nhập tập thuật ngữ từ tệp CSV",
+      "hint": "Theo mẫu của SharePoint: tên tập ở cột \"Term Set Name\" của dòng đầu, mỗi thuật ngữ ở các cột \"Level 1 Term\" … \"Level 7 Term\" kèm các cấp trên của nó. Các cột khác được bỏ qua.",
+      "sample": "Tải tệp mẫu",
+      "choose": "Chọn tệp CSV",
+      "done": "Đã nhập \"{{name}}\" với {{count}} thuật ngữ"
+    },
     "addSet": "Thêm tập thuật ngữ",
     "noSets": "Chưa có tập thuật ngữ.",
     "chooseSet": "Chọn một tập thuật ngữ.",

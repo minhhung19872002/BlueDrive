@@ -7,6 +7,8 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace BlueDrive.Api.Controllers;
 
+public sealed record TermImportBody(string Csv);
+
 public sealed record TermGroupBody(string Name, string? Description, IReadOnlyList<Guid>? ManagerIds);
 
 public sealed record TermSetBody(Guid GroupId, string Name, string? Description, IReadOnlyDictionary<string, string>? Labels, bool CustomSort = false);
@@ -45,6 +47,10 @@ public class TaxonomyController : ApiControllerBase
         await Mediator.Send(new DeleteTermGroupCommand(id));
         return NoContent();
     }
+
+    /// <summary>Nhập một tập thuật ngữ từ CSV theo mẫu của SharePoint (SP-238).</summary>
+    [HttpPost("term-groups/{id:guid}/import")]
+    public Task<ImportTermSetResult> ImportSet(Guid id, TermImportBody b) => Mediator.Send(new ImportTermSetCommand(id, b.Csv));
 
     [HttpPost("term-sets")]
     public async Task<IActionResult> AddSet(TermSetBody b) => Ok(new { id = await Mediator.Send(new SaveTermSetCommand(null, b.GroupId, b.Name, b.Description, b.Labels, b.CustomSort)) });

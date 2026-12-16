@@ -90,6 +90,9 @@ export const deleteTermGroup = async (id: string) => {
 }
 export const saveTermSet = async (body: { groupId: string; name: string; description?: string; labels?: Record<string, string>; customSort?: boolean }, id?: string) =>
   id ? (await api.put<{ id: string }>(`/term-sets/${id}`, body)).data.id : (await api.post<{ id: string }>('/term-sets', body)).data.id
+/** SP-238: a new term set from a CSV in SharePoint's import layout. */
+export const importTermSet = async (groupId: string, csv: string) =>
+  (await api.post<{ setId: string; name: string; terms: number }>(`/term-groups/${groupId}/import`, { csv })).data
 export const getTermSet = async (id: string) => (await api.get<TermSet>(`/term-sets/${id}`)).data
 export const searchTerms = async (setId: string, query: string, language: string) =>
   (await api.get<TermMatch[]>(`/term-sets/${setId}/search`, { params: { query: query || undefined, language } })).data

@@ -1,10 +1,10 @@
 import { useState } from 'react'
 import { App, Button, Card, Checkbox, Col, Empty, Form, Input, InputNumber, Modal, Popconfirm, Row, Select, Space, Spin, Tag, Tree, Typography } from 'antd'
-import { DeleteOutlined, PlusOutlined } from '@ant-design/icons'
+import { DeleteOutlined, DownloadOutlined, PlusOutlined, UploadOutlined } from '@ant-design/icons'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import type { DataNode } from 'antd/es/tree'
-import { deleteTerm, getTermSet, reuseTerm, saveTerm, saveTermGroup, saveTermSet, searchTerms, termLabel, termStore, type Term } from '@/api/taxonomy'
+import { deleteTerm, getTermSet, importTermSet, reuseTerm, saveTerm, saveTermGroup, saveTermSet, searchTerms, termLabel, termStore, type Term } from '@/api/taxonomy'
 import PrincipalSelect from '@/features/sharing/PrincipalSelect'
 import { splitPrincipal, type PrincipalValue } from '@/features/sharing/levels'
 import { useApiMutation } from '@/hooks/useApiMutation'
@@ -111,6 +111,54 @@ function SetPanel({ setId, allSets }: { setId: string; allSets: { id: string; na
 }
 
 /** The term store (spec 6.6): groups (site administrators), term sets and terms (the group's managers). */
+/** SharePoint's sample import file: the set on the first row, each row a term with its upper levels. */
+const SAMPLE_CSV = [
+  '"Term Set Name","Term Set Description","LCID","Available for Tagging","Term Description","Level 1 Term","Level 2 Term","Level 3 Term"',
+  '"Departments","Organisation units",,TRUE,,"Operations","Logistics",',
+  ',,,TRUE,,"Operations","Facilities","Buildings"',
+  ',,,TRUE,,"Finance",,',
+].join('\r\n')
+
+/** SP-238: imports a term set from a CSV in SharePoint's layout. */
+function ImportSetModal({ groupId, onClose, onImported }: { groupId: string; onClose: () => void; onImported: (setId: string) => void }) {
+  const { t } = useTranslation()
+  const { message } = App.useApp()
+  const run = useApiMutation((csv: string) => importTermSet(groupId, csv), {
+    onSuccess: (r) => {
+      message.success(t('taxonomy.import.done', { name: r.name, count: r.terms }))
+      onImported(r.setId)
+    },
+  })
+  const downloadSample = () => {
+    const url = URL.createObjectURL(new Blob(['\uFEFF' + SAMPLE_CSV], { type: 'text/csv;charset=utf-8' }))
+    const a = document.createElement('a')
+    a.href = url
+    a.download = 'term-set-sample.csv'
+    a.click()
+    URL.revokeObjectURL(url)
+  }
+  return (
+    <Modal open title={t('taxonomy.import.title')} onCancel={onClose} footer={null} destroyOnHidden>
+      <Space orientation="vertical" style={{ width: '100%' }}>
+        <Typography.Paragraph type="secondary">{t('taxonomy.import.hint')}</Typography.Paragraph>
+        <Space wrap>
+          <Button icon={<DownloadOutlined />} onClick={downloadSample}>{t('taxonomy.import.sample')}</Button>
+          <Button type="primary" icon={<UploadOutlined />} loading={run.isPending} onClick={() => {
+            const input = document.createElement('input')
+            input.type = 'file'
+            input.accept = '.csv,text/csv'
+            input.onchange = () => {
+              const file = input.files?.[0]
+              if (file) void file.text().then((csv) => run.mutate(csv))
+            }
+            input.click()
+          }}>{t('taxonomy.import.choose')}</Button>
+        </Space>
+      </Space>
+    </Modal>
+  )
+}
+
 export default function TermStoreScreen() {
   const { t } = useTranslation()
   const { modal } = App.useApp()
@@ -119,6 +167,7 @@ export default function TermStoreScreen() {
   const [setId, setSetId] = useState<string>()
   const [groupName, setGroupName] = useState('')
   const [managers, setManagers] = useState<PrincipalValue[]>([])
+  const [importing, setImporting] = useState<string | null>(null)
   const addGroup = useApiMutation(() => saveTermGroup({ name: groupName, managerIds: managers.map((m) => splitPrincipal(m.value).id) }), {
     successMessage: t('taxonomy.saved'),
     onSuccess: () => { setGroupName(''); setManagers([]); void qc.invalidateQueries({ queryKey: ['term-store'] }) },
@@ -143,7 +192,12 @@ export default function TermStoreScreen() {
         <Col xs={24} md={9}>
           <Space orientation="vertical" style={{ width: '100%' }}>
             {(store.data ?? []).map((g) => (
-              <Card key={g.id} size="small" title={g.name} extra={g.canManage && <Button size="small" icon={<PlusOutlined />} onClick={() => addSet(g.id)}>{t('taxonomy.addSet')}</Button>}>
+              <Card key={g.id} size="small" title={g.name} extra={g.canManage && (
+                <Space size={4}>
+                  <Button size="small" icon={<PlusOutlined />} onClick={() => addSet(g.id)}>{t('taxonomy.addSet')}</Button>
+                  <Button size="small" icon={<UploadOutlined />} aria-label={t('taxonomy.import.button')} title={t('taxonomy.import.button')} onClick={() => setImporting(g.id)} />
+                </Space>
+              )}>
                 {g.sets.length === 0 ? <Typography.Text type="secondary">{t('taxonomy.noSets')}</Typography.Text> : g.sets.map((s) => (
                   <Button key={s.id} type={s.id === setId ? 'primary' : 'text'} block className="bs-term-set-button" title={s.name} onClick={() => setSetId(s.id)}><span>{s.name} ({s.termCount})</span></Button>
                 ))}
@@ -161,6 +215,13 @@ export default function TermStoreScreen() {
         </Col>
         <Col xs={24} md={15}>{setId ? <SetPanel key={setId} setId={setId} allSets={allSets} /> : <Empty description={t('taxonomy.chooseSet')} />}</Col>
       </Row>
+      {importing && (
+        <ImportSetModal groupId={importing} onClose={() => setImporting(null)} onImported={(id) => {
+          setImporting(null)
+          void qc.invalidateQueries({ queryKey: ['term-store'] })
+          setSetId(id)
+        }} />
+      )}
     </Space>
   )
 }

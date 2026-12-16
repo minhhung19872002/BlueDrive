@@ -43,14 +43,14 @@ Sổ đối chiếu chưa thử trên SharePoint thật (Z6) — mọi so sánh 
 | 5. Tin tức (news) | 12 | 0 | 0 | 0 | 2 | 14 |
 | 6. Thư viện tài liệu | 30 | 2 | 1 | 0 | 1 | 34 |
 | 7. Danh sách (lists) | 42 | 1 | 1 | 2 | 2 | 48 |
-| 8. Siêu dữ liệu (term store, kiểu nội dung) | 7 | 5 | 0 | 0 | 1 | 13 |
+| 8. Siêu dữ liệu (term store, kiểu nội dung) | 8 | 4 | 0 | 0 | 1 | 13 |
 | 9. Tìm kiếm | 13 | 1 | 1 | 1 | 1 | 17 |
 | 10. Thùng rác và lưu giữ | 7 | 0 | 1 | 0 | 0 | 8 |
 | 11. Điều hướng | 10 | 2 | 0 | 0 | 0 | 12 |
 | 12. Quản trị site (phần người dùng chạm tới của SharePoint admin center) | 19 | 1 | 3 | 3 | 1 | 27 |
 | 13. Quy trình duyệt và tự động hoá | 3 | 0 | 0 | 1 | 3 | 7 |
 | 14. Di động và trợ năng | 6 | 2 | 0 | 0 | 1 | 9 |
-| **Tổng** | **254** | **27** | **8** | **10** | **28** | **327** |
+| **Tổng** | **255** | **26** | **8** | **10** | **28** | **327** |
 
 ## 1. Trang bắt đầu SharePoint (start page / home)
 
@@ -328,7 +328,7 @@ Sổ đối chiếu chưa thử trên SharePoint thật (Z6) — mọi so sánh 
 | SP-235 | Kho thuật ngữ: nhóm, bộ, thuật ngữ lồng | Có | S-603; `/sites/admin/term-store` (`TermStoreScreen`); `TaxonomyTests.Term_sets_have…` | [TS] |
 | SP-236 | Nhãn đa ngôn ngữ, từ đồng nghĩa | Có | S-603 | [TS] |
 | SP-237 | Dùng lại / ghim thuật ngữ, ngừng dùng, sắp tuỳ chỉnh | Có | S-603 (dùng lại = bản sao theo tên gốc) | [TS] |
-| SP-238 | Nhập bộ thuật ngữ từ tệp CSV | Một phần | Sổ quản trị §5 có ghi; chưa xác nhận màn nhập trong `TermStoreScreen` | [TS] |
+| SP-238 | Nhập bộ thuật ngữ từ tệp CSV | Có | Kho thuật ngữ › nút *Nhập tập thuật ngữ* của nhóm (người quản lý nhóm): tệp CSV theo mẫu của SharePoint ("Term Set Name", "Term Set Description", "Level 1 Term" … "Level 7 Term"; các cột khác bỏ qua), có nút tải tệp mẫu; tạo tập mới, mỗi đường dẫn cấp một thuật ngữ, tối đa 30.000 thuật ngữ, 4 MB (`TaxonomyTests.A_term_set_imports_from_SharePoints_csv_layout`) | [TS] |
 | SP-239 | Nhóm thuật ngữ riêng của site (local term group) | Một phần | Chưa xác nhận phạm vi site của bộ thuật ngữ | [TS] |
 | SP-240 | Quyền đóng góp / quản lý nhóm thuật ngữ | Một phần | Sổ quản trị §5 liệt kê; chưa có phép thử riêng | [TS] |
 | SP-241 | Điều hướng theo siêu dữ liệu trong thư viện/danh sách | Có | S-604 (`MetadataTree`) | [TS] |
