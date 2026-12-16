@@ -28,9 +28,13 @@ Bảng theo dõi: `docs/so-sanh-onedrive.md` và `docs/so-sanh-sharepoint.md`. K
 | SP-067 | Xem trước trang cỡ máy tính bảng | f479abe |
 | SP-280 | Sửa điều hướng site ngay trên thanh điều hướng | 1f88978 |
 | SP-038 | Kiểm tra quyền của một người (chủ site / Space) | 587e7cf |
+| OD-001 | Home: khối "Dành cho bạn", lọc nhanh Word/Excel/PowerPoint/PDF | 91c15c4 |
+| OD-033 | Mẫu tài liệu trong Tệp của tôi (Lưu làm mẫu, Mới › Từ mẫu) | 1b4f1aa |
+| OD-176 | Home: "Hoạt động trên tệp của bạn" | 12f698e |
+| OD-007 | Trang "Mọi người" (tệp giữa mình và từng người, hai chiều) | (commit kế tiếp) |
 
 Tổng còn lại sau đợt này:
-- OneDrive: 156 Có, 22 Một phần, 16 Chưa.
+- OneDrive: 160 Có, 18 Một phần, 16 Chưa.
 - SharePoint: 259 Có, 22 Một phần, 8 Chưa.
 
 ## Đang dở
@@ -39,8 +43,8 @@ Không có. Cây làm việc sạch, không có thay đổi chưa commit.
 
 ## Việc tiếp theo
 
-1. Rà các dòng "Một phần" dùng hằng ngày còn lại trong hai bảng, ví dụ OD-001 (khối gợi ý và lọc nhanh theo loại tệp ở Home),
-   SP-246 (trang "Cột site"), SP-262 (xác nhận chỉ mục chữ bên trong mọi định dạng tệp).
+1. Rà các dòng "Một phần" dùng hằng ngày còn lại trong hai bảng, ví dụ SP-246 (trang "Cột site"), SP-240 (vai trò người đóng góp
+   tách khỏi người quản lý nhóm thuật ngữ), SP-262 (xác nhận chỉ mục chữ bên trong mọi định dạng tệp), OD-171 (email tóm tắt).
 2. Bỏ qua SP-130 (nhập dữ liệu thủ công cho biểu đồ) vì đã quyết định không làm (S-317).
 3. Các mục "Chưa" còn lại phần lớn là việc lớn, cần chia nhỏ trước khi làm:
    - Photos (dòng thời gian, album).
@@ -58,6 +62,7 @@ Không có. Cây làm việc sạch, không có thay đổi chưa commit.
 - Cột Vị trí không có ô chọn điểm trên bản đồ.
 - Khối Thuộc tính danh sách nối theo danh sách, không chọn khối nguồn như "dynamic data" của SharePoint.
 - Thư tóm tắt tin tự động (SP-149) gửi cho người được chọn cố định, không gửi theo nhóm động.
+- "Mọi người" (OD-007) chỉ tính chia sẻ thẳng cho từng người, không tính chia sẻ qua nhóm, đơn vị hay cả tổ chức.
 - Kiểm tra quyền (SP-038) hiện tên cấp quyền và câu giới hạn theo dữ liệu máy chủ; câu giới hạn có liệt kê quyền chỉ dịch phần cố định.
 - Ngày 2026-12-16 khoảng 04:11–04:24 UTC máy thử nghiệm không trả lời; lượt triển khai dec5eb4 bị huỷ, a367bcc triển khai lại cả hai.
 

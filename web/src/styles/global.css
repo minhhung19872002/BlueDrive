@@ -1559,3 +1559,10 @@ body {
 .bd-for-you:hover { background: var(--bd-fill); }
 .bd-for-you-text { display: flex; flex-direction: column; min-width: 0; flex: 1; }
 .bd-activity-name { overflow-wrap: anywhere; }
+
+/* OD-007 People: one button per person (keyboard and screen readers), the chosen one highlighted. */
+.bd-person { display: flex; gap: 12px; align-items: center; width: 100%; padding: 8px; border: 0; border-radius: 8px; background: none; color: inherit; text-align: start; cursor: pointer; font: inherit; }
+.bd-person:hover { background: var(--bd-fill); }
+.bd-person-active { background: var(--bd-fill); }
+.bd-person-text { display: flex; flex-direction: column; min-width: 0; flex: 1; }
+.bd-person-filter { padding: 12px 16px; overflow-x: auto; }

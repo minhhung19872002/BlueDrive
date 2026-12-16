@@ -20,7 +20,7 @@ Chỉ ghi `Có` khi thấy bằng chứng trong mã; chỗ chưa xác nhận ghi
 
 | Khu vực | Có | Một phần | Chưa | Cố ý khác | Ngoài phạm vi | Tổng |
 |---|---|---|---|---|---|---|
-| 1. Shell / điều hướng | 17 | 3 | 4 | 0 | 3 | 27 |
+| 1. Shell / điều hướng | 18 | 2 | 4 | 0 | 3 | 27 |
 | 2. Thao tác tệp | 22 | 1 | 1 | 1 | 2 | 27 |
 | 3. Chia sẻ | 24 | 2 | 0 | 1 | 0 | 27 |
 | 4. Quyền và truy cập | 8 | 1 | 0 | 0 | 0 | 9 |
@@ -33,7 +33,7 @@ Chỉ ghi `Có` khi thấy bằng chứng trong mã; chỗ chưa xác nhận ghi
 | 11. Thông báo, email, hoạt động | 9 | 1 | 1 | 0 | 0 | 11 |
 | 12. Liên quan quản trị (người dùng thấy) | 7 | 2 | 1 | 0 | 2 | 12 |
 | 13. Di động và máy tính | 8 | 2 | 4 | 0 | 0 | 14 |
-| **Tổng** | **159** | **19** | **16** | **2** | **8** | **204** |
+| **Tổng** | **160** | **18** | **16** | **2** | **8** | **204** |
 
 ## 1. Shell / điều hướng
 
@@ -45,7 +45,7 @@ Chỉ ghi `Có` khi thấy bằng chứng trong mã; chỗ chưa xác nhận ghi
 | OD-004 | Shared — Shared with you | Có | `/shared` — `SharedPage`; API `GET /api/v1/shares/with-me`, lọc theo người chia sẻ `with-me/sharers`, tab *Tệp đính kèm* | S: See files shared with you in OneDrive |
 | OD-005 | Shared — Shared by you | Có | `/shared-by-me` — `SharedByMePage`; API `GET /api/v1/shares/by-me` (quyền trực tiếp + liên kết còn hiệu lực) | S: See files you shared in OneDrive |
 | OD-006 | Favorites | Có | `/starred` — `StarredPage`; API `GET/PUT /api/v1/favorites` | S: Mark files and folders as favorites in OneDrive |
-| OD-007 | People — duyệt tệp theo người cộng tác | Một phần | Chỉ có công tắc *Nhóm theo người chia sẻ* ở `/shared` (`drive.groupBySharer`). Thiếu trang People (người hay làm việc cùng, mọi tệp giữa bạn và họ, cả tệp bạn chia sẻ cho họ) | S: Browse files by people in OneDrive |
+| OD-007 | People — duyệt tệp theo người cộng tác | Có | Trang `/people` (*Mọi người*): người đã chia sẻ thẳng cho mình hoặc mình đã chia sẻ cho, mới nhất trước, kèm số mục mỗi chiều; chọn một người thấy *Đã chia sẻ với bạn* và *Bạn đã chia sẻ* (đủ thao tác như các danh sách tệp; `GET /shares/people`, `GET /shares/by-me?with=`, `FileActivityTests.People_lists_who_I_share_with_both_ways`); công tắc *Nhóm theo người chia sẻ* ở `/shared` | S: Browse files by people in OneDrive |
 | OD-008 | Meetings — tệp theo cuộc họp (Teams/Outlook) | Ngoài phạm vi | Gắn với lịch Outlook/Teams; BlueDrive không có lịch họp | S: Browse files by meetings in OneDrive |
 | OD-009 | Photos — dạng xem ảnh theo dòng thời gian | Chưa | Không có màn Photos; chỉ có chế độ lưới ảnh thu nhỏ trong từng thư mục (`ItemGridView`) | S: View your photos in OneDrive |
 | OD-010 | Photos — Albums | Chưa | Không có khái niệm album | S: Create and share an album in OneDrive |

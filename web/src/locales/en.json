@@ -67,6 +67,7 @@
     "spaceTrash": "Space trash",
     "accessLevels": "Permission levels",
     "sharedByMe": "Shared by me",
+    "people": "People",
     "storage": "Storage",
     "adminDevices": "Sync devices",
     "labels": "Classification labels",
@@ -948,6 +949,16 @@
     "members": "Members ({{count}})",
     "libraries": "Libraries",
     "activity": "Recent activity"
+  },
+  "people": {
+    "title": "People",
+    "description": "The people you share files with, and everything between you and each of them.",
+    "none": "You haven't shared files with anyone yet, and nobody has shared files with you.",
+    "counts": "Shared with you: {{withMe}} · Shared by you: {{byMe}}",
+    "withMe": "Shared with you ({{count}})",
+    "byMe": "Shared by you ({{count}})",
+    "noneWithMe": "This person hasn't shared anything with you.",
+    "noneByMe": "You haven't shared anything with this person."
   },
   "myTemplates": {
     "create": "Create",

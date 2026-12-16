@@ -53,4 +53,35 @@ public class FileActivityTests(ApiFactory factory)
         mine[0].GetProperty("resourceId").GetGuid().Should().Be(file);
         (await (await friend.GetAsync("/api/v1/me/activity")).ReadJsonAsync()).GetArrayLength().Should().Be(0, "nobody touched the friend's own files");
     }
+
+    [Fact]
+    public async Task People_lists_who_I_share_with_both_ways()
+    {
+        // OD-007: the "People" view — collaborators and the items between us.
+        var (me, meId, _) = await factory.CreateUserClientAsync("bien_tap");
+        var (friend, friendId, _) = await factory.CreateUserClientAsync("bien_tap");
+        var (other, otherId, _) = await factory.CreateUserClientAsync("bien_tap");
+        var mine = (await StorageTests.UploadAsync(me, await StorageTests.PersonalWorkspaceAsync(me), null, "cua-toi.txt", Encoding.UTF8.GetBytes("a"))).GetProperty("fileId").GetGuid();
+        var theirs = (await StorageTests.UploadAsync(friend, await StorageTests.PersonalWorkspaceAsync(friend), null, "cua-ban.txt", Encoding.UTF8.GetBytes("b"))).GetProperty("fileId").GetGuid();
+        var toOther = (await StorageTests.UploadAsync(me, await StorageTests.PersonalWorkspaceAsync(me), null, "cho-nguoi-khac.txt", Encoding.UTF8.GetBytes("c"))).GetProperty("fileId").GetGuid();
+        async Task Share(HttpClient c, Guid file, Guid to) =>
+            await (await c.PostAsJsonAsync("/api/v1/shares", new { resourceType = "file", resourceId = file, targets = new[] { new { type = "user", id = to } }, accessLevel = 1 })).ReadJsonAsync();
+        await Share(me, mine, friendId);
+        await Share(friend, theirs, meId);
+        await Share(me, toOther, otherId);
+
+        var people = (await (await me.GetAsync("/api/v1/shares/people")).ReadJsonAsync()).EnumerateArray().ToList();
+        var f = people.Single(p => p.GetProperty("user").GetProperty("id").GetGuid() == friendId);
+        f.GetProperty("sharedWithMe").GetInt32().Should().Be(1);
+        f.GetProperty("sharedByMe").GetInt32().Should().Be(1);
+        people.Single(p => p.GetProperty("user").GetProperty("id").GetGuid() == otherId).GetProperty("sharedWithMe").GetInt32().Should().Be(0);
+        people.Should().NotContain(p => p.GetProperty("user").GetProperty("id").GetGuid() == meId);
+
+        var byMe = (await (await me.GetAsync($"/api/v1/shares/by-me?with={friendId}")).ReadJsonAsync()).GetProperty("items").EnumerateArray().ToList();
+        byMe.Should().ContainSingle().Which.GetProperty("item").GetProperty("id").GetGuid().Should().Be(mine);
+        var withMe = (await (await me.GetAsync($"/api/v1/shares/with-me?sharedBy={friendId}")).ReadJsonAsync()).GetProperty("items").EnumerateArray().ToList();
+        withMe.Should().ContainSingle().Which.GetProperty("item").GetProperty("id").GetGuid().Should().Be(theirs);
+        (await (await other.GetAsync("/api/v1/shares/people")).ReadJsonAsync()).EnumerateArray()
+            .Should().ContainSingle().Which.GetProperty("user").GetProperty("id").GetGuid().Should().Be(meId);
+    }
 }

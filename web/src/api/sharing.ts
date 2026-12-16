@@ -127,8 +127,21 @@ export interface SharedByMe {
   lastSharedAt: string
 }
 
-export async function listSharedByMe(params: PageParams & { q?: string }): Promise<Paged<SharedByMe>> {
-  const { data } = await api.get<Paged<SharedByMe>>('/shares/by-me', { params })
+export async function listSharedByMe(params: PageParams & { q?: string; with?: string }): Promise<Paged<SharedByMe>> {
+  const { data } = await api.get<Paged<SharedByMe>>('/shares/by-me', { params: cleanParams(params) })
+  return data
+}
+
+/** OD-007: someone I share with, and how many items went each way. */
+export interface Collaborator {
+  user: UserLookupDto
+  sharedWithMe: number
+  sharedByMe: number
+  lastSharedAt: string
+}
+
+export async function listCollaborators(): Promise<Collaborator[]> {
+  const { data } = await api.get<Collaborator[]>('/shares/people')
   return data
 }
 

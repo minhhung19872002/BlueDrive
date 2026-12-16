@@ -229,3 +229,37 @@ public sealed class ListSharersHandler(IAppDbContext db, ICurrentUser me, Access
             .Select(u => new Users.UserLookupDto(u.Id, u.Username, u.FullName, u.Organization != null ? u.Organization.Name : null, u.AvatarFileId)).ToListAsync(ct);
     }
 }
+
+/// <summary>OD-007: someone I work with, and how many items went each way (still shared).</summary>
+public sealed record CollaboratorDto(Users.UserLookupDto User, int SharedWithMe, int SharedByMe, DateTime LastSharedAt);
+
+/// <summary>OD-007 "People": the people who shared items with me or with whom I shared items, most recent first.</summary>
+public sealed record ListCollaboratorsQuery : IRequest<IReadOnlyList<CollaboratorDto>>;
+
+public sealed class ListCollaboratorsHandler(IAppDbContext db, ICurrentUser me, TimeProvider clock)
+    : IRequestHandler<ListCollaboratorsQuery, IReadOnlyList<CollaboratorDto>>
+{
+    public async Task<IReadOnlyList<CollaboratorDto>> Handle(ListCollaboratorsQuery q, CancellationToken ct)
+    {
+        var uid = me.RequireUserId();
+        var now = clock.GetUtcNow().UtcDateTime;
+        var live = db.AclEntries.AsNoTracking().Where(e => e.Source == Domain.Enums.AclSource.Direct && (e.ExpiresAt == null || e.ExpiresAt > now));
+        // Shared with me by name (not through a group, a unit or the whole organization), as OneDrive's People view.
+        var withMe = await live.Where(e => e.PrincipalId == uid && e.GrantedBy != null && e.GrantedBy != uid)
+            .GroupBy(e => e.GrantedBy!.Value).Select(g => new { Id = g.Key, N = g.Select(e => e.ScopeId).Distinct().Count(), Last = g.Max(e => e.GrantedAt) })
+            .ToListAsync(ct);
+        var byMe = await live.Where(e => e.GrantedBy == uid && e.PrincipalId != uid
+                                         && (e.PrincipalKind == Domain.Enums.PrincipalKind.User || e.PrincipalKind == Domain.Enums.PrincipalKind.Guest))
+            .GroupBy(e => e.PrincipalId).Select(g => new { Id = g.Key, N = g.Select(e => e.ScopeId).Distinct().Count(), Last = g.Max(e => e.GrantedAt) })
+            .ToListAsync(ct);
+        var people = withMe.Select(w => w.Id).Union(byMe.Select(b => b.Id))
+            .Select(id => (Id: id, With: withMe.FirstOrDefault(w => w.Id == id), By: byMe.FirstOrDefault(b => b.Id == id)))
+            .Select(p => (p.Id, WithMe: p.With?.N ?? 0, ByMe: p.By?.N ?? 0, Last: new[] { p.With?.Last, p.By?.Last }.Max() ?? DateTime.MinValue))
+            .OrderByDescending(p => p.Last).Take(100).ToList();
+        var ids = people.Select(p => p.Id).ToList();
+        var users = await db.Users.AsNoTracking().Where(u => ids.Contains(u.Id) && u.IsActive)
+            .Select(u => new Users.UserLookupDto(u.Id, u.Username, u.FullName, u.Organization != null ? u.Organization.Name : null, u.AvatarFileId))
+            .ToDictionaryAsync(u => u.Id, ct);
+        return people.Where(p => users.ContainsKey(p.Id)).Select(p => new CollaboratorDto(users[p.Id], p.WithMe, p.ByMe, p.Last)).ToList();
+    }
+}

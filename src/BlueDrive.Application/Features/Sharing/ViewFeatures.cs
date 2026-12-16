@@ -13,7 +13,11 @@ namespace BlueDrive.Application.Features.Sharing;
 /// <param name="Links">My sharing links on it that still work.</param>
 public sealed record SharedByMeDto(DriveItemDto Item, int People, int Links, DateTime LastSharedAt);
 
-public sealed record ListSharedByMeQuery : PageQuery, IRequest<PagedResult<SharedByMeDto>>;
+public sealed record ListSharedByMeQuery : PageQuery, IRequest<PagedResult<SharedByMeDto>>
+{
+    /// <summary>OD-007: only what I shared with this person (links are not anyone's).</summary>
+    public Guid? With { get; init; }
+}
 
 /// <param name="TotalBytes">With every kept version (what counts against the quota).</param>
 public sealed record StorageItemDto(DriveItemDto Item, long TotalBytes, int Versions, long OldVersionBytes);
@@ -39,10 +43,11 @@ public sealed class ViewHandlers(IAppDbContext db, ICurrentUser me, IContentTick
         var viewer = await filter.ForAsync(uid, ct);
         var visible = filter.Visible(viewer);
         var grants = await db.AclEntries.AsNoTracking()
-            .Where(e => e.Source == AclSource.Direct && e.GrantedBy == uid && e.PrincipalId != uid && (e.ExpiresAt == null || e.ExpiresAt > now) && visible.Contains(e.ScopeId))
+            .Where(e => e.Source == AclSource.Direct && e.GrantedBy == uid && e.PrincipalId != uid && (e.ExpiresAt == null || e.ExpiresAt > now) && visible.Contains(e.ScopeId)
+                        && (q.With == null || e.PrincipalId == q.With))
             .GroupBy(e => e.ScopeId).Select(g => new { Id = g.Key, N = g.Count(), Last = g.Max(e => e.GrantedAt) }).ToListAsync(ct);
         var links = await db.ShareLinks.AsNoTracking()
-            .Where(l => l.CreatedBy == uid && !l.IsRevoked && (l.ExpiresAt == null || l.ExpiresAt > now) && visible.Contains(l.ResourceId))
+            .Where(l => q.With == null && l.CreatedBy == uid && !l.IsRevoked && (l.ExpiresAt == null || l.ExpiresAt > now) && visible.Contains(l.ResourceId))
             .GroupBy(l => l.ResourceId).Select(g => new { Id = g.Key, N = g.Count(), Last = g.Max(l => l.CreatedAt) }).ToListAsync(ct);
         var rows = grants.Select(g => g.Id).Union(links.Select(l => l.Id))
             .Select(id => (Id: id, People: grants.FirstOrDefault(g => g.Id == id)?.N ?? 0, Links: links.FirstOrDefault(l => l.Id == id)?.N ?? 0,

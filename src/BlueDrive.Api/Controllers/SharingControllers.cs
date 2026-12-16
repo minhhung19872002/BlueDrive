@@ -66,6 +66,10 @@ public class SharesController : ApiControllerBase
 
     [HttpGet("with-me/sharers")]
     public Task<IReadOnlyList<UserLookupDto>> Sharers() => Mediator.Send(new ListSharersQuery());
+
+    /// <summary>OD-007: người mình hay chia sẻ tệp với (hai chiều).</summary>
+    [HttpGet("people")]
+    public Task<IReadOnlyList<CollaboratorDto>> People() => Mediator.Send(new ListCollaboratorsQuery());
 }
 
 /// <summary>Chia sẻ ra ngoài qua liên kết (HSMT #49).</summary>

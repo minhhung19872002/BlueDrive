@@ -67,6 +67,7 @@
     "spaceTrash": "Thùng rác Space",
     "accessLevels": "Cấp quyền truy cập",
     "sharedByMe": "Tôi đã chia sẻ",
+    "people": "Mọi người",
     "storage": "Bộ nhớ",
     "adminDevices": "Thiết bị đồng bộ",
     "labels": "Nhãn phân loại",
@@ -920,6 +921,16 @@
     "members": "Thành viên ({{count}})",
     "libraries": "Thư viện",
     "activity": "Hoạt động gần đây"
+  },
+  "people": {
+    "title": "Mọi người",
+    "description": "Những người bạn chia sẻ tệp cùng, và mọi thứ giữa bạn với từng người.",
+    "none": "Bạn chưa chia sẻ tệp với ai và cũng chưa ai chia sẻ tệp với bạn.",
+    "counts": "Chia sẻ với bạn: {{withMe}} · Bạn chia sẻ: {{byMe}}",
+    "withMe": "Đã chia sẻ với bạn ({{count}})",
+    "byMe": "Bạn đã chia sẻ ({{count}})",
+    "noneWithMe": "Người này chưa chia sẻ gì với bạn.",
+    "noneByMe": "Bạn chưa chia sẻ gì với người này."
   },
   "myTemplates": {
     "create": "Tạo",
