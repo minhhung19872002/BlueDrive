@@ -20,7 +20,7 @@ Chỉ ghi `Có` khi thấy bằng chứng trong mã; chỗ chưa xác nhận ghi
 
 | Khu vực | Có | Một phần | Chưa | Cố ý khác | Ngoài phạm vi | Tổng |
 |---|---|---|---|---|---|---|
-| 1. Shell / điều hướng | 16 | 4 | 4 | 0 | 3 | 27 |
+| 1. Shell / điều hướng | 17 | 3 | 4 | 0 | 3 | 27 |
 | 2. Thao tác tệp | 21 | 2 | 1 | 1 | 2 | 27 |
 | 3. Chia sẻ | 24 | 2 | 0 | 1 | 0 | 27 |
 | 4. Quyền và truy cập | 8 | 1 | 0 | 0 | 0 | 9 |
@@ -33,13 +33,13 @@ Chỉ ghi `Có` khi thấy bằng chứng trong mã; chỗ chưa xác nhận ghi
 | 11. Thông báo, email, hoạt động | 8 | 2 | 1 | 0 | 0 | 11 |
 | 12. Liên quan quản trị (người dùng thấy) | 7 | 2 | 1 | 0 | 2 | 12 |
 | 13. Di động và máy tính | 8 | 2 | 4 | 0 | 0 | 14 |
-| **Tổng** | **156** | **22** | **16** | **2** | **8** | **204** |
+| **Tổng** | **157** | **21** | **16** | **2** | **8** | **204** |
 
 ## 1. Shell / điều hướng
 
 | # | Chức năng OneDrive | BlueDrive | Bằng chứng / còn thiếu | Nguồn |
 |---|---|---|---|---|
-| OD-001 | Home (Start) — tệp gần đây, gợi ý, truy cập nhanh | Một phần | `/` — `HomePage`: dung lượng, truy cập nhanh, tài liệu gần đây, top thư mục, Nhóm. Thiếu khối gợi ý "For you" và lọc nhanh Word/Excel/PowerPoint/PDF trên Home | S: Find your way around OneDrive for work or school |
+| OD-001 | Home (Start) — tệp gần đây, gợi ý, truy cập nhanh | Có | `/` — `HomePage`: dung lượng, truy cập nhanh, khối *Dành cho bạn* (4 tệp được chia sẻ với mình gần nhất, kèm người chia sẻ và ngày), tài liệu gần đây có lọc nhanh *Tất cả / Word / Excel / PowerPoint / PDF*, top thư mục, Nhóm | S: Find your way around OneDrive for work or school |
 | OD-002 | My files | Có | `/my-drive` — `MyDrivePage`; API `GET /api/v1/workspaces/{id}/items`, `folder-tree` | S: Find your way around OneDrive for work or school |
 | OD-003 | Recent | Có | `/recent` — `RecentPage`; API `GET /api/v1/recent` | S: See your recent files in OneDrive |
 | OD-004 | Shared — Shared with you | Có | `/shared` — `SharedPage`; API `GET /api/v1/shares/with-me`, lọc theo người chia sẻ `with-me/sharers`, tab *Tệp đính kèm* | S: See files shared with you in OneDrive |

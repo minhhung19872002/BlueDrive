@@ -1,5 +1,5 @@
 import { useMemo, useState, type ReactNode } from 'react'
-import { Alert, Button, Card, Col, Empty, Progress, Row, Select, Skeleton, Space, Table, Tag, Typography } from 'antd'
+import { Alert, Button, Card, Col, Empty, Progress, Row, Segmented, Select, Skeleton, Space, Table, Tag, Typography } from 'antd'
 import SimpleList from '@/components/SimpleList'
 import {
   CrownOutlined,
@@ -16,6 +16,9 @@ import { useTranslation } from 'react-i18next'
 import { Link, Navigate, useNavigate } from 'react-router-dom'
 import { Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { getGroupDashboard, getPersonalDashboard } from '@/api/dashboards'
+import { listRecent } from '@/api/drive'
+import { listSharedWithMe } from '@/api/sharing'
+import { qk } from '@/api/queryKeys'
 import { getErrorMessage } from '@/api/errors'
 import { qko } from '@/api/queryKeys.ops'
 import FileTypeIcon from '@/features/drive/components/FileTypeIcon'
@@ -24,6 +27,7 @@ import MediaTypePie from '@/features/ops/MediaTypePie'
 import ShareTooltip from '@/features/ops/ShareTooltip'
 import { bytesTick, DASHBOARD_BUCKETS, MEDIA_COLORS, SERIES_COLOR, SERIES_COLOR_2, usageColor } from '@/features/ops/utils'
 import { useAuthStore } from '@/stores/auth'
+import type { DriveItem } from '@/types/drive'
 import type { FolderUsage, GroupDashboard, GroupLink, RecentDoc } from '@/types/ops'
 import { extensionOf, formatBytes, formatDateTime, percentOf } from '@/utils/format'
 
@@ -36,7 +40,32 @@ function truncate(text: string, max = 22): string {
   return text.length > max ? `${text.slice(0, max - 1)}…` : text
 }
 
-function RecentTable({ rows, showGroup, loading }: { rows: RecentDoc[]; showGroup: boolean; loading: boolean }) {
+/** Quick filters of the recent files on Home, as on OneDrive's Home (OD-001). */
+const FILE_KINDS = {
+  word: ['doc', 'docx', 'docm', 'dot', 'dotx', 'odt', 'rtf'],
+  excel: ['xls', 'xlsx', 'xlsm', 'xlsb', 'xlt', 'xltx', 'ods', 'csv'],
+  powerpoint: ['ppt', 'pptx', 'pptm', 'pps', 'ppsx', 'pot', 'potx', 'odp'],
+  pdf: ['pdf'],
+} as const
+type FileKind = 'all' | keyof typeof FILE_KINDS
+
+function ofKind(item: DriveItem, kind: Exclude<FileKind, 'all'>) {
+  const ext = (item.extension ?? extensionOf(item.name) ?? '').replace(/^\./, '').toLowerCase()
+  return item.type === 'file' && (FILE_KINDS[kind] as readonly string[]).includes(ext)
+}
+
+const asRecentDoc = (i: DriveItem): RecentDoc => ({
+  id: i.id,
+  name: i.name,
+  mediaType: i.mediaType ?? 'other',
+  ownerName: i.createdByName ?? '',
+  workspaceName: null,
+  workspaceId: i.workspaceId,
+  sizeBytes: i.sizeBytes,
+  modifiedAt: i.updatedAt ?? i.createdAt,
+})
+
+function RecentTable({ rows, showGroup, loading, emptyText }: { rows: RecentDoc[]; showGroup: boolean; loading: boolean; emptyText?: string }) {
   const { t } = useTranslation()
   const navigate = useNavigate()
   const columns: ColumnsType<RecentDoc> = [
@@ -89,7 +118,7 @@ function RecentTable({ rows, showGroup, loading }: { rows: RecentDoc[]; showGrou
       pagination={false}
       scroll={{ x: 'max-content' }}
       onRow={(r) => ({ onClick: () => navigate(`/files/${r.id}`), style: { cursor: 'pointer' } })}
-      locale={{ emptyText: <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t('dash.noRecent')} /> }}
+      locale={{ emptyText: <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={emptyText ?? t('dash.noRecent')} /> }}
     />
   )
 }
@@ -297,6 +326,39 @@ function GroupSection({ data, loading }: { data: GroupDashboard | undefined; loa
   )
 }
 
+/** "For you" on OneDrive's Home (OD-001): the files people shared with you lately; hidden when there are none. */
+function ForYouCard() {
+  const { t } = useTranslation()
+  const shared = useQuery({
+    queryKey: [...qk.sharedWithMe, 'for-you'],
+    queryFn: () => listSharedWithMe({ page: 1, pageSize: 12 }),
+    staleTime: DASH_STALE,
+  })
+  const items = (shared.data?.items ?? []).filter((s) => s.item.type === 'file').slice(0, 4)
+  if (items.length === 0) return null
+  return (
+    <Card title={t('dash.forYou')}>
+      <Row gutter={[12, 12]}>
+        {items.map((s) => (
+          <Col key={s.shareId} xs={24} sm={12} xl={6}>
+            <Link to={`/files/${s.item.id}`} className="bd-for-you">
+              <FileTypeIcon type="file" mediaType={s.item.mediaType ?? undefined} extension={s.item.extension ?? extensionOf(s.item.name)} size={28} />
+              <span className="bd-for-you-text">
+                <Typography.Text strong ellipsis={{ tooltip: s.item.name }}>
+                  {s.item.name}
+                </Typography.Text>
+                <Typography.Text type="secondary" ellipsis style={{ fontSize: 12 }}>
+                  {t('dash.sharedByOn', { name: s.sharedByName, date: formatDateTime(s.sharedAt) })}
+                </Typography.Text>
+              </span>
+            </Link>
+          </Col>
+        ))}
+      </Row>
+    </Card>
+  )
+}
+
 /** Home: personal dashboard (#63–66) + group dashboard (#67–70). */
 /** A guest from outside has no drive or Spaces: their start page is what is shared with them. */
 export default function HomePage() {
@@ -314,6 +376,13 @@ function HomeContent() {
   const personal = useQuery({ queryKey: qko.personalDashboard, queryFn: getPersonalDashboard, staleTime: DASH_STALE })
   const group = useQuery({ queryKey: qko.groupDashboard, queryFn: getGroupDashboard, staleTime: DASH_STALE })
   const p = personal.data
+  const [kind, setKind] = useState<FileKind>('all')
+  // A type filter looks through the files opened or changed lately (the Recent page), not only the ten newest.
+  const recentFiles = useQuery({ queryKey: qk.recent, queryFn: () => listRecent(100), enabled: kind !== 'all' })
+  const recentRows = useMemo(
+    () => (kind === 'all' ? (p?.recent ?? []) : (recentFiles.data ?? []).filter((i) => ofKind(i, kind)).slice(0, 10).map(asRecentDoc)),
+    [kind, p?.recent, recentFiles.data],
+  )
 
   const usedBytes = p?.usedBytes ?? user?.usedBytes ?? 0
   const quotaBytes = p?.quotaBytes ?? user?.quotaBytes ?? 0
@@ -397,6 +466,8 @@ function HomeContent() {
         </Col>
       </Row>
 
+      <ForYouCard />
+
       <Row gutter={[16, 16]}>
         <Col xs={24} xl={10}>
           <Card title={t('dash.byType')} style={{ height: '100%' }}>
@@ -411,7 +482,20 @@ function HomeContent() {
       </Row>
 
       <Card title={t('dash.recentDocs')}>
-        <RecentTable rows={p?.recent ?? []} showGroup={false} loading={personal.isLoading} />
+        <div className="bd-home-filter">
+          <Segmented<FileKind>
+            size="small"
+            value={kind}
+            onChange={setKind}
+            options={(['all', 'word', 'excel', 'powerpoint', 'pdf'] as const).map((k) => ({ value: k, label: t(`dash.fileKind.${k}`) }))}
+          />
+        </div>
+        <RecentTable
+          rows={recentRows}
+          showGroup={false}
+          loading={kind === 'all' ? personal.isLoading : recentFiles.isLoading}
+          emptyText={kind === 'all' ? undefined : t('dash.noRecentOfKind')}
+        />
       </Card>
 
       <Typography.Title level={4} style={{ margin: 0 }}>

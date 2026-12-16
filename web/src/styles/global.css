@@ -1552,3 +1552,9 @@ body {
   top: 6px;
   inset-inline-end: 6px;
 }
+
+/* Home: quick filters of the recent files (OD-001); the row scrolls rather than overflow on a phone. */
+.bd-home-filter { overflow-x: auto; margin-bottom: 12px; }
+.bd-for-you { display: flex; gap: 12px; align-items: center; padding: 12px; border: 1px solid var(--bd-border); border-radius: 8px; color: inherit; min-width: 0; }
+.bd-for-you:hover { background: var(--bd-fill); }
+.bd-for-you-text { display: flex; flex-direction: column; min-width: 0; flex: 1; }
