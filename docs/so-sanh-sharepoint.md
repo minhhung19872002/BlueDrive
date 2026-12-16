@@ -46,11 +46,11 @@ Sổ đối chiếu chưa thử trên SharePoint thật (Z6) — mọi so sánh 
 | 8. Siêu dữ liệu (term store, kiểu nội dung) | 8 | 4 | 0 | 0 | 1 | 13 |
 | 9. Tìm kiếm | 13 | 1 | 1 | 1 | 1 | 17 |
 | 10. Thùng rác và lưu giữ | 7 | 0 | 1 | 0 | 0 | 8 |
-| 11. Điều hướng | 10 | 2 | 0 | 0 | 0 | 12 |
+| 11. Điều hướng | 11 | 1 | 0 | 0 | 0 | 12 |
 | 12. Quản trị site (phần người dùng chạm tới của SharePoint admin center) | 19 | 1 | 3 | 3 | 1 | 27 |
 | 13. Quy trình duyệt và tự động hoá | 3 | 0 | 0 | 1 | 3 | 7 |
 | 14. Di động và trợ năng | 6 | 2 | 0 | 0 | 1 | 9 |
-| **Tổng** | **257** | **24** | **8** | **10** | **28** | **327** |
+| **Tổng** | **258** | **23** | **8** | **10** | **28** | **327** |
 
 ## 1. Trang bắt đầu SharePoint (start page / home)
 
@@ -385,7 +385,7 @@ Sổ đối chiếu chưa thử trên SharePoint thật (Z6) — mọi so sánh 
 | SP-277 | Nhãn không liên kết, đích là site/trang/danh sách/thư viện/URL | Có | S-704 (đích theo id, tự đi theo khi đổi tên) | [T] |
 | SP-278 | Đối tượng mục tiêu trên liên kết điều hướng | Có | S-704, S-209 (lọc ở máy chủ) | [T] |
 | SP-279 | Dịch nhãn điều hướng | Có | S-704, S-208 | [P] |
-| SP-280 | Sửa điều hướng tại chỗ (nút "Edit" trên menu) | Một phần | Sửa trong cài đặt site (`NavigationEditor`); chưa xác nhận sửa ngay trên thanh điều hướng | [T] |
+| SP-280 | Sửa điều hướng tại chỗ (nút "Edit" trên menu) | Có | Người có quyền thiết kế site thấy nút *Sửa* ở cuối thanh điều hướng (ngang hoặc dọc); bấm mở ngăn sửa điều hướng ngay trên trang (cùng `NavigationEditor` của cài đặt site), lưu xong menu cập nhật ngay | [T] |
 | SP-281 | Điều hướng hub | Có | S-701 | [H] |
 | SP-282 | Điều hướng toàn cục (global navigation) | Có | S-702; `GET/PUT global-navigation`, `GlobalNavigation` | L/sharepoint/sharepoint-app-bar † |
 | SP-283 | Điều hướng chân trang | Có | S-104 (`footerNavigation`) | [T] |

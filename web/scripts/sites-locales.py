@@ -56,7 +56,8 @@ L = {
       "comm-crisis": {"name": ("Crisis communications", "Truyền thông khủng hoảng"), "description": ("Official updates and guidance during an incident.", "Cập nhật và hướng dẫn chính thức khi có sự cố.")},
     },
     "nav": {
-      "label": ("Site navigation", "Điều hướng site"), "title": ("Site navigation", "Điều hướng site"), "footerTitle": ("Footer links", "Liên kết chân trang"),
+      "label": ("Site navigation", "Điều hướng site"), "title": ("Site navigation", "Điều hướng site"),
+      "edit": ("Edit", "Sửa"), "editTitle": ("Edit site navigation", "Sửa điều hướng site"), "footerTitle": ("Footer links", "Liên kết chân trang"),
       "add": ("Add link", "Thêm liên kết"), "addChild": ("Add sub-link", "Thêm liên kết con"), "newLink": ("New link", "Liên kết mới"),
       "empty": ("No link yet.", "Chưa có liên kết."), "moveUp": ("Move up", "Lên"), "moveDown": ("Move down", "Xuống"),
       "limits": ("Up to {{levels}} levels and 500 links per level. Drag to reorder.", "Tối đa {{levels}} cấp, 500 liên kết mỗi cấp. Kéo thả để sắp xếp."),

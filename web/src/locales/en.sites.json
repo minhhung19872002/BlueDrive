@@ -130,6 +130,8 @@
     "nav": {
       "label": "Site navigation",
       "title": "Site navigation",
+      "edit": "Edit",
+      "editTitle": "Edit site navigation",
       "footerTitle": "Footer links",
       "add": "Add link",
       "addChild": "Add sub-link",

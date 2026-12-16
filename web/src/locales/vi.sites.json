@@ -130,6 +130,8 @@
     "nav": {
       "label": "Điều hướng site",
       "title": "Điều hướng site",
+      "edit": "Sửa",
+      "editTitle": "Sửa điều hướng site",
       "footerTitle": "Liên kết chân trang",
       "add": "Thêm liên kết",
       "addChild": "Thêm liên kết con",

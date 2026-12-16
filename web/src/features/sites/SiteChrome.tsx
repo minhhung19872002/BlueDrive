@@ -1,12 +1,13 @@
-import type { ReactNode } from 'react'
-import { Alert, Avatar, Button, Space, Tooltip, Typography } from 'antd'
-import { SettingOutlined, StarFilled, StarOutlined, BarChartOutlined } from '@ant-design/icons'
+import { useState, type ReactNode } from 'react'
+import { Alert, Avatar, Button, Drawer, Space, Tooltip, Typography } from 'antd'
+import { EditOutlined, SettingOutlined, StarFilled, StarOutlined, BarChartOutlined } from '@ant-design/icons'
 import { useTranslation } from 'react-i18next'
 import SiteSearchBox from '@/features/search/SiteSearchBox'
 import { Link } from 'react-router-dom'
 import { followSite, siteKeys, type Site } from '@/api/sites'
 import { useApiMutation } from '@/hooks/useApiMutation'
 import SiteNavMenu from './SiteNavMenu'
+import NavigationEditor from './settings/NavigationEditor'
 import { nodeHref, nodeTitle, siteTitle } from './siteLinks'
 import SiteThemeScope from './SiteThemeScope'
 
@@ -19,6 +20,22 @@ function initials(title: string) {
     .slice(0, 2)
     .map((w) => w[0]!.toUpperCase())
     .join('')
+}
+
+/** SharePoint's "Edit" at the end of the site navigation (SP-280): the navigation editor in a panel, without going to settings. */
+function NavEditButton({ site }: { site: Site }) {
+  const { t } = useTranslation()
+  const [open, setOpen] = useState(false)
+  return (
+    <>
+      <Button type="link" size="small" icon={<EditOutlined />} className="bs-nav-edit" onClick={() => setOpen(true)}>
+        {t('sites.nav.edit')}
+      </Button>
+      <Drawer open={open} onClose={() => setOpen(false)} title={t('sites.nav.editTitle')} size={720} destroyOnHidden>
+        <NavigationEditor site={site} area="site" />
+      </Drawer>
+    </>
+  )
 }
 
 interface Props {
@@ -84,7 +101,10 @@ export default function SiteChrome({ site, children, selected }: Props) {
             </div>
           )}
           {horizontalNav && header.layout !== 'standard' && header.layout !== 'extended' && (
-            <SiteNavMenu site={site} nodes={site.navigation} orientation="horizontal" menuStyle={nav.style} selected={selected} />
+            <>
+              <SiteNavMenu site={site} nodes={site.navigation} orientation="horizontal" menuStyle={nav.style} selected={selected} />
+              {site.rights.design && <NavEditButton site={site} />}
+            </>
           )}
           <Space className="bs-header-actions">
             <SiteSearchBox siteId={site.id} className="bs-header-search" />
@@ -117,6 +137,7 @@ export default function SiteChrome({ site, children, selected }: Props) {
         {horizontalNav && (header.layout === 'standard' || header.layout === 'extended') && (
           <div className="bs-header-navrow">
             <SiteNavMenu site={site} nodes={site.navigation} orientation="horizontal" menuStyle={nav.style} selected={selected} />
+            {site.rights.design && <NavEditButton site={site} />}
           </div>
         )}
       </header>
@@ -126,6 +147,7 @@ export default function SiteChrome({ site, children, selected }: Props) {
         {verticalNav && (
           <aside className="bs-quicklaunch">
             <SiteNavMenu site={site} nodes={site.navigation} orientation="vertical" menuStyle="cascading" selected={selected} />
+            {site.rights.design && <NavEditButton site={site} />}
           </aside>
         )}
         {/* The app shell already has the page's <main> landmark: a second one would be nested. */}

@@ -26,7 +26,9 @@
 .bs-header-minimal .bs-header-row { min-height: 48px; padding: 6px 16px; }
 .bs-header-standard .bs-header-row { min-height: 88px; }
 .bs-header-extended .bs-header-row { min-height: 160px; align-items: flex-end; padding-bottom: 20px; }
-.bs-header-navrow { padding: 0 16px; }
+.bs-header-navrow { padding: 0 16px; display: flex; align-items: center; gap: 4px; }
+.bs-header-navrow > nav { flex: 1; min-width: 0; }
+.bs-nav-edit { flex: none; }
 .bs-logo { display: inline-flex; flex: none; }
 .bs-logo-img { max-width: 192px; max-height: 64px; object-fit: contain; }
 .bs-header-minimal .bs-logo-img { max-height: 32px; }
