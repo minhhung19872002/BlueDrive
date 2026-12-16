@@ -9,6 +9,7 @@ import { listHubs, listSites, siteKeys, type SiteCard, type SiteType } from '@/a
 import { getNews } from '@/api/news'
 import { listRecent } from '@/api/drive'
 import { listRecentLists } from '@/api/lists'
+import { listSavedForLater } from '@/api/pages'
 import { GlobalNavigationEditor } from '@/features/sites/GlobalNavigation'
 import dayjs from 'dayjs'
 import PageHeader from '@/components/PageHeader'
@@ -70,6 +71,8 @@ export default function SitesStartPage() {
   const news = useQuery({ queryKey: ['news', 'forMe', 'start'], queryFn: () => getNews({ source: 'forMe', take: 6 }) })
   const files = useQuery({ queryKey: ['recent-files', 'start'], queryFn: () => listRecent(8) })
   const recentLists = useQuery({ queryKey: ['lists', 'recent', 6], queryFn: () => listRecentLists(6) })
+  // SharePoint start page's "Saved for later" (SP-008): pages and news the person saved, newest first.
+  const saved = useQuery({ queryKey: ['pages', 'saved'], queryFn: listSavedForLater })
 
   return (
     <>
@@ -141,6 +144,14 @@ export default function SitesStartPage() {
               <SimpleList.Item>
                 <SimpleList.Item.Meta title={n.isLink && n.linkUrl ? <a href={n.linkUrl} target="_blank" rel="noopener noreferrer">{n.title}</a> : <Link to={`/sites/${n.siteAlias}/pages/${n.pageId}`}>{n.title}</Link>}
                   description={`${n.siteTitle}${n.publishedAt ? ` · ${dayjs(n.publishedAt).format('L')}` : ''}`} />
+              </SimpleList.Item>
+            )} />
+          </Card>
+          <Card size="small" title={t('pages.webParts.savedForLater')} style={{ marginTop: 16 }}>
+            <SimpleList size="small" dataSource={(saved.data ?? []).slice(0, 8)} locale={{ emptyText: t('news.noSaved') }} renderItem={(p) => (
+              <SimpleList.Item>
+                <SimpleList.Item.Meta title={<Link to={`/sites/${p.siteAlias}/pages/${p.pageId}`}>{p.title}</Link>}
+                  description={`${p.siteTitle} · ${dayjs(p.savedAt).format('L')}`} />
               </SimpleList.Item>
             )} />
           </Card>

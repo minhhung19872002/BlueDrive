@@ -36,7 +36,7 @@ Sổ đối chiếu chưa thử trên SharePoint thật (Z6) — mọi so sánh 
 
 | Khu vực | Có | Một phần | Chưa | Cố ý khác | Ngoài phạm vi | Tổng |
 |---|---|---|---|---|---|---|
-| 1. Trang bắt đầu SharePoint (start page / home) | 9 | 1 | 0 | 0 | 2 | 12 |
+| 1. Trang bắt đầu SharePoint (start page / home) | 10 | 0 | 0 | 0 | 2 | 12 |
 | 2. Site | 30 | 9 | 0 | 2 | 2 | 43 |
 | 3. Trang (pages) | 35 | 2 | 1 | 0 | 2 | 40 |
 | 4. Khối nội dung (web parts) | 31 | 1 | 0 | 1 | 10 | 43 |
@@ -50,7 +50,7 @@ Sổ đối chiếu chưa thử trên SharePoint thật (Z6) — mọi so sánh 
 | 12. Quản trị site (phần người dùng chạm tới của SharePoint admin center) | 19 | 1 | 3 | 3 | 1 | 27 |
 | 13. Quy trình duyệt và tự động hoá | 3 | 0 | 0 | 1 | 3 | 7 |
 | 14. Di động và trợ năng | 6 | 2 | 0 | 0 | 1 | 9 |
-| **Tổng** | **255** | **26** | **8** | **10** | **28** | **327** |
+| **Tổng** | **256** | **25** | **8** | **10** | **28** | **327** |
 
 ## 1. Trang bắt đầu SharePoint (start page / home)
 
@@ -63,7 +63,7 @@ Sổ đối chiếu chưa thử trên SharePoint thật (Z6) — mọi so sánh 
 | SP-005 | Start page — ô tìm kiếm | Có | S-801; `/sites/search` (`SearchScreen`) | [manage-verticals] |
 | SP-006 | Start page — site gợi ý (Suggested sites) | Có | Trang Site, thẻ *Gợi ý*: site mở được nhưng chưa vào và chưa theo dõi, xếp theo số người vào trong 30 ngày + số người theo dõi (`/sites?kind=suggested`, `SiteTests.Suggested_sites…`); Microsoft dùng Graph theo người cộng tác — ở đây theo mức dùng chung của tổ chức | S: "Find your SharePoint sites and portals" † |
 | SP-007 | Start page — tệp / tài liệu gần đây | Có | S-703 ("Thêm tệp gần đây"); khối `recentDocuments` | S: "Find your SharePoint sites and portals" † |
-| SP-008 | Start page — "Saved for later" | Một phần | API `GET /api/v1/pages/saved-for-later` + khối `savedForLater` (S-325); chưa xác nhận danh sách này hiện trên `/sites` | [SL] |
+| SP-008 | Start page — "Saved for later" | Có | Trang `/sites` có thẻ *Lưu để đọc sau* (8 trang/tin mới lưu nhất, kèm site và ngày lưu) dưới *Tin cho bạn*; API `GET /api/v1/pages/saved-for-later`, khối `savedForLater` (S-325) | [SL] |
 | SP-009 | Duyệt mọi site (site directory / "See all") | Có | S-705; `HubTests.Sites_join_a_hub…` (directory) | S: "Find your SharePoint sites and portals" † |
 | SP-010 | SharePoint home site làm cổng vào tổ chức | Có | S-702, `PUT sites/{id}/home-site`; `HubTests.The_home_site_carries…` | L/sharepoint/home-site † |
 | SP-011 | Viva Connections dashboard / feed trên home | Ngoài phạm vi | S-X05 (Viva) | L/viva/connections † |

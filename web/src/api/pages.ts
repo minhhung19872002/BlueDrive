@@ -316,8 +316,17 @@ export async function savePageForLater(id: string, save: boolean) {
   else await api.delete(`/pages/${id}/save-for-later`)
 }
 
-export async function listSavedForLater(): Promise<{ pageId: string; title: string; siteAlias: string; siteTitle: string; isNews: boolean; savedAt: string }[]> {
-  const { data } = await api.get('/pages/saved-for-later')
+export interface SavedForLaterItem {
+  pageId: string
+  title: string
+  siteAlias: string
+  siteTitle: string
+  isNews: boolean
+  savedAt: string
+}
+
+export async function listSavedForLater(): Promise<SavedForLaterItem[]> {
+  const { data } = await api.get<SavedForLaterItem[]>('/pages/saved-for-later')
   return data
 }
 
