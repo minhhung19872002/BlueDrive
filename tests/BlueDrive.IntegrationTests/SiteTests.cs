@@ -313,4 +313,31 @@ public class SiteTests(ApiFactory factory)
         (await (await fan.GetAsync("/api/v1/sites?kind=suggested")).ReadJsonAsync()).EnumerateArray().Select(x => x.GetProperty("id").GetGuid())
             .Should().NotContain(busy.GetProperty("id").GetGuid(), "the fan follows it");
     }
+
+    [Fact]
+    public async Task Only_site_owners_share_when_the_site_says_so()
+    {
+        // SP-040: Site settings › Sharing — "only site owners can share files, folders and the site".
+        await EnableSitesAsync(factory);
+        var (owner, _, _) = await factory.CreateUserClientAsync("bien_tap");
+        var (member, memberId, _) = await factory.CreateUserClientAsync("bien_tap");
+        var (_, friendId, _) = await factory.CreateUserClientAsync("bien_tap");
+        var site = await CreateSiteAsync(owner, "Chia sẻ chặt");
+        var spaceId = site.GetProperty("spaceId").GetGuid();
+        (await owner.PostAsJsonAsync($"/api/v1/workspaces/{spaceId}/members", new { userIds = new[] { memberId }, role = "editor" })).IsSuccessStatusCode.Should().BeTrue();
+        var file = (await StorageTests.UploadAsync(member, spaceId, null, "bien-ban.txt", System.Text.Encoding.UTF8.GetBytes("x"))).GetProperty("fileId").GetGuid();
+        var levels = (await (await owner.GetAsync("/api/v1/permission-levels")).ReadJsonAsync()).EnumerateArray().ToDictionary(l => l.GetProperty("code").GetString()!, l => l.GetProperty("id").GetGuid());
+        object Grant() => new { targets = new[] { new { kind = "user", id = friendId } }, levelId = levels["viewer"], notify = false };
+
+        (await (await member.GetAsync($"/api/v1/workspaces/{spaceId}/sharing-policy")).ReadJsonAsync()).GetProperty("canEdit").GetBoolean().Should().BeFalse();
+        (await member.PutAsJsonAsync($"/api/v1/workspaces/{spaceId}/sharing-policy", new { external = (string?)null, membersShareOutside = false, allowItemSharing = false, accessRequestDeciders = "space_owners" }))
+            .IsSuccessStatusCode.Should().BeFalse("members do not change the site's sharing settings");
+        (await (await owner.GetAsync($"/api/v1/workspaces/{spaceId}/sharing-policy")).ReadJsonAsync()).GetProperty("canEdit").GetBoolean().Should().BeTrue();
+        (await owner.PutAsJsonAsync($"/api/v1/workspaces/{spaceId}/sharing-policy", new { external = (string?)null, membersShareOutside = false, allowItemSharing = false, accessRequestDeciders = "space_owners" }))
+            .StatusCode.Should().Be(HttpStatusCode.NoContent);
+
+        (await member.PostAsJsonAsync($"/api/v1/items/{file}/permissions", Grant())).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        (await member.PostAsJsonAsync("/api/v1/share-links", new { resourceType = "file", resourceId = file, scope = "organization", levelId = levels["viewer"], allowDownload = true })).IsSuccessStatusCode.Should().BeFalse("a link for the organization shares outside the site");
+        (await owner.PostAsJsonAsync($"/api/v1/items/{file}/permissions", Grant())).IsSuccessStatusCode.Should().BeTrue("site owners still share");
+    }
 }

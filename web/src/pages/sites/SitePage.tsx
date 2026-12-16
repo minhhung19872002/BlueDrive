@@ -32,6 +32,7 @@ import { getPageBySlug } from '@/api/pages'
 import { useSiteByAlias } from '@/features/sites/hooks'
 import WorkspaceMembersDrawer from '@/features/workspaces/WorkspaceMembersDrawer'
 import WorkspacePermissionsTab from '@/features/workspaces/WorkspacePermissionsTab'
+import WorkspaceSharingTab from '@/features/workspaces/WorkspaceSharingTab'
 import { formatBytes, formatDateTime, percentOf } from '@/utils/format'
 
 /** The default library ("Tài liệu") has no folder; libraries of their own are top folders. */
@@ -165,6 +166,8 @@ function SiteSettings({ site }: { site: Site }) {
             { key: 'permissions', label: t('sites.settings.permissions'), children: <WorkspacePermissionsTab workspaceId={site.spaceId} /> },
           ]
         : []),
+      // SP-040: who may share files, folders and the site (the policy of the site's Space).
+      ...(site.rights.managePermissions || site.rights.administer ? [{ key: 'sharing', label: t('sites.settings.sharing'), children: <WorkspaceSharingTab workspaceId={site.spaceId} /> }] : []),
       ...(site.rights.managePermissions || site.rights.administer ? [{ key: 'access-review', label: t('siteAdmin.accessTab'), children: <SiteAccessReviewTab site={site} /> }] : []),
       { key: 'danger', label: t('sites.settings.danger'), children: <SiteDangerTab site={site} /> },
     ],

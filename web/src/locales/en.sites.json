@@ -230,6 +230,7 @@
       "templates": "Site templates",
       "members": "Members",
       "permissions": "Permissions",
+      "sharing": "Sharing",
       "danger": "Address, lock, delete",
       "privacyHint": "Public: everyone in the organisation can read the site (guests excluded).",
       "classification": "Classification label",

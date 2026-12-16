@@ -92,7 +92,7 @@ L = {
     "settings": {
       "title": ("Site settings", "Cài đặt site"), "saved": ("Saved", "Đã lưu"), "info": ("Site information", "Thông tin site"), "look": ("Change the look", "Giao diện"),
       "navigation": ("Navigation", "Điều hướng"), "footerNavigation": ("Footer", "Chân trang"), "regional": ("Regional and languages", "Vùng và ngôn ngữ"),
-      "templates": ("Site templates", "Mẫu site"), "members": ("Members", "Thành viên"), "permissions": ("Permissions", "Quyền"), "danger": ("Address, lock, delete", "Địa chỉ, khoá, xoá"),
+      "templates": ("Site templates", "Mẫu site"), "members": ("Members", "Thành viên"), "permissions": ("Permissions", "Quyền"), "sharing": ("Sharing", "Chia sẻ"), "danger": ("Address, lock, delete", "Địa chỉ, khoá, xoá"),
       "privacyHint": ("Public: everyone in the organisation can read the site (guests excluded).", "Công khai: mọi người trong tổ chức đọc được site (trừ khách ngoài)."),
       "classification": ("Classification label", "Nhãn phân loại"),
       "membersHint": ("Owners manage the site, members edit, visitors read.", "Chủ sở hữu quản lý site, thành viên sửa nội dung, khách xem chỉ đọc."),
