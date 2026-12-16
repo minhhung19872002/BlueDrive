@@ -38,7 +38,7 @@ Sổ đối chiếu chưa thử trên SharePoint thật (Z6) — mọi so sánh 
 |---|---|---|---|---|---|---|
 | 1. Trang bắt đầu SharePoint (start page / home) | 10 | 0 | 0 | 0 | 2 | 12 |
 | 2. Site | 30 | 9 | 0 | 2 | 2 | 43 |
-| 3. Trang (pages) | 35 | 2 | 1 | 0 | 2 | 40 |
+| 3. Trang (pages) | 36 | 1 | 1 | 0 | 2 | 40 |
 | 4. Khối nội dung (web parts) | 31 | 1 | 0 | 1 | 10 | 43 |
 | 5. Tin tức (news) | 12 | 0 | 0 | 0 | 2 | 14 |
 | 6. Thư viện tài liệu | 30 | 2 | 1 | 0 | 1 | 34 |
@@ -50,7 +50,7 @@ Sổ đối chiếu chưa thử trên SharePoint thật (Z6) — mọi so sánh 
 | 12. Quản trị site (phần người dùng chạm tới của SharePoint admin center) | 19 | 1 | 3 | 3 | 1 | 27 |
 | 13. Quy trình duyệt và tự động hoá | 3 | 0 | 0 | 1 | 3 | 7 |
 | 14. Di động và trợ năng | 6 | 2 | 0 | 0 | 1 | 9 |
-| **Tổng** | **256** | **25** | **8** | **10** | **28** | **327** |
+| **Tổng** | **257** | **24** | **8** | **10** | **28** | **327** |
 
 ## 1. Trang bắt đầu SharePoint (start page / home)
 
@@ -132,7 +132,7 @@ Sổ đối chiếu chưa thử trên SharePoint thật (Z6) — mọi so sánh 
 | SP-064 | Phần thu gọn được (collapsible section) | Có | `CollapsibleSchema` (tiêu đề, mở sẵn, đường chia) | [P] |
 | SP-065 | Flexible section (đặt khối tự do trên lưới) | Chưa | Chỉ có bố cục cột cố định | S: "Add sections and columns on a SharePoint modern page" † |
 | SP-066 | Trình soạn: thêm/chép/di chuyển/xoá khối, hoàn tác, tự lưu | Có | S-204; kéo thả bằng bàn phím (Alt+mũi tên) | [P] |
-| SP-067 | Xem trước trang theo thiết bị (điện thoại/máy tính bảng) | Một phần | S-204 có xem trước; chưa xác nhận chọn cỡ thiết bị | [P] |
+| SP-067 | Xem trước trang theo thiết bị (điện thoại/máy tính bảng) | Có | Trình soạn trang (S-204): nút *Xem trên máy tính*, *Xem trên máy tính bảng* (768 px) và *Xem trên điện thoại* (375 px, một cột như trên điện thoại thật) | [P] |
 | SP-068 | Soạn chung thời gian thực (co-authoring) | Có | S-206; `PageTests.Editors_edit_a_page_together_through_the_live_session`, E2E "two editors write the same page together" | [P] |
 | SP-069 | Check out trang khi soạn | Có | `POST/DELETE pages/{id}/checkout` | [P] |
 | SP-070 | Lưu nháp / xuất bản / bỏ xuất bản / bỏ thay đổi | Có | S-205; `save-draft`, `publish`, `unpublish`, `discard`; `PageTests.A_private_draft_is_its_authors_until_published` | [P] |

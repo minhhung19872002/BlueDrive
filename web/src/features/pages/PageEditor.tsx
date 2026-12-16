@@ -12,6 +12,7 @@ import {
   DesktopOutlined,
   EyeOutlined,
   MobileOutlined,
+  TabletOutlined,
   PlusOutlined,
   RedoOutlined,
   SearchOutlined,
@@ -202,7 +203,7 @@ export default function PageEditor({ site, page, onExit }: { site: Site; page: P
     )
   const [dirty, setDirty] = useState(false)
   const [status, setStatus] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle')
-  const [preview, setPreview] = useState<'desktop' | 'mobile' | null>(null)
+  const [preview, setPreview] = useState<'desktop' | 'tablet' | 'mobile' | null>(null)
   const [checking, setChecking] = useState(false)
   const [publishing, setPublishing] = useState(false)
   const [schedule, setSchedule] = useState<Dayjs | null>(null)
@@ -444,6 +445,9 @@ export default function PageEditor({ site, page, onExit }: { site: Site; page: P
             <Button icon={<DesktopOutlined />} onClick={() => setPreview('desktop')}>
               {t('pages.editor.previewDesktop')}
             </Button>
+            <Button icon={<TabletOutlined />} onClick={() => setPreview('tablet')}>
+              {t('pages.editor.previewTablet')}
+            </Button>
             <Button icon={<MobileOutlined />} onClick={() => setPreview('mobile')}>
               {t('pages.editor.previewMobile')}
             </Button>
@@ -683,8 +687,9 @@ export default function PageEditor({ site, page, onExit }: { site: Site; page: P
           )}
         </Drawer>
 
-        <Modal open={!!preview} onCancel={() => setPreview(null)} footer={null} width={preview === 'mobile' ? 420 : 1200} title={t(preview === 'mobile' ? 'pages.editor.previewMobile' : 'pages.editor.previewDesktop')}>
-          <div className={preview === 'mobile' ? 'bs-preview-mobile' : undefined}>
+        <Modal open={!!preview} onCancel={() => setPreview(null)} footer={null} width={preview === 'mobile' ? 420 : preview === 'tablet' ? 840 : 1200}
+          title={t(preview === 'mobile' ? 'pages.editor.previewMobile' : preview === 'tablet' ? 'pages.editor.previewTablet' : 'pages.editor.previewDesktop')}>
+          <div className={preview === 'mobile' ? 'bs-preview-mobile' : preview === 'tablet' ? 'bs-preview-tablet' : undefined}>
             <PageRenderer site={site} page={page} content={content} title={title} />
           </div>
         </Modal>

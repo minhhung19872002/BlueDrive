@@ -632,6 +632,7 @@
       },
       "previewDesktop": "Desktop preview",
       "previewMobile": "Mobile preview",
+      "previewTablet": "Tablet preview",
       "a11y": "Accessibility check",
       "discard": "Discard changes",
       "discardTitle": "Discard the changes since the last saved version?",

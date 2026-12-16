@@ -90,7 +90,7 @@ PAGES = {
              "redo": ("Redo (Ctrl+Y)", "Làm lại (Ctrl+Y)"),
              "status": {"idle": ("", ""), "dirty": ("Unsaved changes", "Có thay đổi chưa lưu"), "saving": ("Saving…", "Đang lưu…"), "saved": ("Draft saved", "Đã lưu bản nháp"),
                         "error": ("Not saved", "Chưa lưu được")},
-             "previewDesktop": ("Desktop preview", "Xem trên máy tính"), "previewMobile": ("Mobile preview", "Xem trên điện thoại"),
+             "previewDesktop": ("Desktop preview", "Xem trên máy tính"), "previewMobile": ("Mobile preview", "Xem trên điện thoại"), "previewTablet": ("Tablet preview", "Xem trên máy tính bảng"),
              "a11y": ("Accessibility check", "Kiểm tra truy cập"), "discard": ("Discard changes", "Bỏ thay đổi"),
              "discardTitle": ("Discard the changes since the last saved version?", "Bỏ các thay đổi từ phiên bản đã lưu gần nhất?"),
              "saveDraft": ("Save as draft", "Lưu bản nháp"), "publish": ("Publish", "Xuất bản"), "republish": ("Republish", "Xuất bản lại"),

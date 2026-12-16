@@ -103,6 +103,7 @@ textarea.bs-title-input { font-size: 32px !important; font-weight: 700; padding:
 .bs-rte-toolbar { padding: 4px; border-bottom: 1px solid var(--site-neutral); }
 .bs-rte-editing { min-height: 80px; padding: 8px 12px; outline: none; }
 .bs-color-dot { width: 22px; height: 22px; border-radius: 50%; border: 1px solid rgba(0, 0, 0, 0.2); cursor: pointer; }
+.bs-preview-tablet { width: 768px; max-width: 100%; margin: 0 auto; border: 1px solid var(--bd-border); border-radius: 12px; padding: 16px; overflow-x: hidden; }
 .bs-preview-mobile { width: 375px; max-width: 100%; margin: 0 auto; border: 1px solid var(--bd-border); border-radius: 12px; padding: 12px; overflow-x: hidden; }
 .bs-preview-mobile .bs-section-grid { grid-template-columns: minmax(0, 1fr) !important; }
 .bs-preview-mobile .bs-page-body.bs-with-vertical { grid-template-columns: minmax(0, 1fr); }
