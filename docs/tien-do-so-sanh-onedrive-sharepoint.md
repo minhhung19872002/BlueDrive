@@ -31,11 +31,14 @@ Bảng theo dõi: `docs/so-sanh-onedrive.md` và `docs/so-sanh-sharepoint.md`. K
 | OD-001 | Home: khối "Dành cho bạn", lọc nhanh Word/Excel/PowerPoint/PDF | 91c15c4 |
 | OD-033 | Mẫu tài liệu trong Tệp của tôi (Lưu làm mẫu, Mới › Từ mẫu) | 1b4f1aa |
 | OD-176 | Home: "Hoạt động trên tệp của bạn" | 12f698e |
-| OD-007 | Trang "Mọi người" (tệp giữa mình và từng người, hai chiều) | (commit kế tiếp) |
+| OD-007 | Trang "Mọi người" (tệp giữa mình và từng người, hai chiều) | 024d14c |
+| SP-262 | Tìm trong nội dung RTF, trang web không lẫn thẻ/script; phép thử PDF | 3119c63 |
+| OD-171 | Email tóm tắt thông báo chưa đọc hằng ngày (7:00, tự bật) | fda79d9 |
+| SP-040 | Cài đặt site › Chia sẻ (chỉ chủ site được chia sẻ) | 13532b9 |
 
 Tổng còn lại sau đợt này:
-- OneDrive: 160 Có, 18 Một phần, 16 Chưa.
-- SharePoint: 259 Có, 22 Một phần, 8 Chưa.
+- OneDrive: 161 Có, 17 Một phần, 16 Chưa.
+- SharePoint: 261 Có, 20 Một phần, 8 Chưa.
 
 ## Đang dở
 
@@ -76,3 +79,9 @@ Không có. Cây làm việc sạch, không có thay đổi chưa commit.
 - Máy chủ: `scripts/ci.ps1 -SkipIntegration -SkipWeb -SkipMobile`, kèm phép thử tích hợp theo nhóm lớp (`--filter FullyQualifiedName~…`).
 - Web: `npm run lint`, `npm run build`, rồi `npx playwright test -c playwright.layout.config.ts --workers=3` (71 màn).
 - Chưa chạy E2E thật qua BlueID dev cho các mục trên.
+
+## Trạng thái 2026-12-16 (tạm dừng theo yêu cầu)
+
+Đã commit trên `main`, **chưa push** (chờ Hung OK để triển khai cả đợt): 3119c63 (SP-262), fda79d9 (OD-171), 13532b9 (SP-040), cùng commit
+ghi trạng thái này. Mỗi commit đã qua `ci.ps1` phần máy chủ, phép thử tích hợp liên quan và phép đo bố cục 72/72. Không có việc dở.
+Việc tiếp theo: SP-246 (trang "Cột site"), SP-054 (dung lượng theo thư mục cho chủ site), SP-240, rồi các dòng "Một phần" khác.
