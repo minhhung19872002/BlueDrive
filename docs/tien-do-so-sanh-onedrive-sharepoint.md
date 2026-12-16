@@ -1,12 +1,12 @@
 # Tiến độ: làm các mục "Chưa / Một phần" của bảng so sánh OneDrive và SharePoint
 
-Cập nhật: 2026-12-15, tạm dừng theo yêu cầu, làm tiếp vào ngày mai.
+Cập nhật: 2026-12-16.
 
 Việc gốc: so BlueDrive với OneDrive (web) và BlueSite với SharePoint (web), rồi làm các dòng còn "Chưa" hoặc "Một phần". Tính năng
 dùng hằng ngày làm trước. Giao diện theo OneDrive/SharePoint, không dùng logo của Microsoft. Mỗi phần commit và push riêng.
 Bảng theo dõi: `docs/so-sanh-onedrive.md` và `docs/so-sanh-sharepoint.md`. Khi đổi một dòng, sửa cả dòng tổng của mục và dòng **Tổng**.
 
-## Đã xong (đã lên https://bluedrive.bluestar.com.vn, bản a7d2857)
+## Đã xong (đã lên https://bluedrive.bluestar.com.vn)
 
 | Mã | Tính năng | Commit |
 |---|---|---|
@@ -20,10 +20,18 @@ Bảng theo dõi: `docs/so-sanh-onedrive.md` và `docs/so-sanh-sharepoint.md`. K
 | SP-202 | Cột "Vị trí" cho danh sách | be5a068 |
 | OD-124 | Xem tệp 3D (glb/gltf/stl/obj) | ea036a0 |
 | SP-263 | Báo cáo tìm kiếm cho quản trị | a7d2857 |
+| OD-125 | Xem mã nguồn có tô màu cú pháp, số dòng | dec5eb4 |
+| OD-159 | Nhóm danh sách tệp theo loại, ngày sửa, người tạo | a367bcc |
+| SP-149 | Thư tóm tắt tin tự động hằng ngày / hằng tuần | dea625d |
+| SP-238 | Nhập tập thuật ngữ từ tệp CSV | 540a92a |
+| SP-008 | "Lưu để đọc sau" ở trang bắt đầu site | 3f8426f |
+| SP-067 | Xem trước trang cỡ máy tính bảng | f479abe |
+| SP-280 | Sửa điều hướng site ngay trên thanh điều hướng | 1f88978 |
+| SP-038 | Kiểm tra quyền của một người (chủ site / Space) | 587e7cf |
 
 Tổng còn lại sau đợt này:
-- OneDrive: 154 Có, 24 Một phần, 16 Chưa.
-- SharePoint: 253 Có, 28 Một phần, 8 Chưa.
+- OneDrive: 156 Có, 22 Một phần, 16 Chưa.
+- SharePoint: 259 Có, 22 Một phần, 8 Chưa.
 
 ## Đang dở
 
@@ -31,15 +39,17 @@ Không có. Cây làm việc sạch, không có thay đổi chưa commit.
 
 ## Việc tiếp theo
 
-1. Rà các dòng "Một phần" dùng hằng ngày còn lại trong hai bảng, ví dụ OD-159 (nhóm theo cột trong danh sách tệp).
-2. Các mục "Chưa" còn lại phần lớn là việc lớn, cần chia nhỏ trước khi làm:
+1. Rà các dòng "Một phần" dùng hằng ngày còn lại trong hai bảng, ví dụ OD-001 (khối gợi ý và lọc nhanh theo loại tệp ở Home),
+   SP-246 (trang "Cột site"), SP-262 (xác nhận chỉ mục chữ bên trong mọi định dạng tệp).
+2. Bỏ qua SP-130 (nhập dữ liệu thủ công cho biểu đồ) vì đã quyết định không làm (S-317).
+3. Các mục "Chưa" còn lại phần lớn là việc lớn, cần chia nhỏ trước khi làm:
    - Photos (dòng thời gian, album).
    - Personal Vault.
    - Tính năng của app di động.
    - Chú thích PDF.
    - SP-231, SP-065, document sets, Flexible section.
    - SP-271: khôi phục thư viện hoặc Drive về một thời điểm.
-3. Bỏ qua OD-106 vì thuộc phần Desktop của phiên khác.
+4. Bỏ qua OD-106 vì thuộc phần Desktop của phiên khác.
 
 ## Hạn chế đã biết
 
@@ -47,6 +57,9 @@ Không có. Cây làm việc sạch, không có thay đổi chưa commit.
 - Ngưỡng 50 mục của OD-178 đếm mỗi thư mục bị xoá là một mục, không đếm tệp bên trong.
 - Cột Vị trí không có ô chọn điểm trên bản đồ.
 - Khối Thuộc tính danh sách nối theo danh sách, không chọn khối nguồn như "dynamic data" của SharePoint.
+- Thư tóm tắt tin tự động (SP-149) gửi cho người được chọn cố định, không gửi theo nhóm động.
+- Kiểm tra quyền (SP-038) hiện tên cấp quyền và câu giới hạn theo dữ liệu máy chủ; câu giới hạn có liệt kê quyền chỉ dịch phần cố định.
+- Ngày 2026-12-16 khoảng 04:11–04:24 UTC máy thử nghiệm không trả lời; lượt triển khai dec5eb4 bị huỷ, a367bcc triển khai lại cả hai.
 
 ## Chờ người dùng
 
