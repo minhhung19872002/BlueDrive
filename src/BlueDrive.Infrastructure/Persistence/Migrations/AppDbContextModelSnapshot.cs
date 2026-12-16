@@ -3320,6 +3320,95 @@ namespace BlueDrive.Infrastructure.Persistence.Migrations
                     b.ToTable("news_digests", "pages");
                 });
 
+            modelBuilder.Entity("BlueDrive.Domain.Entities.NewsDigestSchedule", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<int>("DayOfWeek")
+                        .HasColumnType("integer")
+                        .HasColumnName("day_of_week");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("deleted_at");
+
+                    b.Property<bool>("Enabled")
+                        .HasColumnType("boolean")
+                        .HasColumnName("enabled");
+
+                    b.Property<string>("Frequency")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("frequency");
+
+                    b.Property<string>("Intro")
+                        .HasMaxLength(4000)
+                        .HasColumnType("character varying(4000)")
+                        .HasColumnName("intro");
+
+                    b.Property<DateTime?>("LastSentAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("last_sent_at");
+
+                    b.Property<DateTime>("NextRunAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("next_run_at");
+
+                    b.Property<string>("Recipients")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("recipients");
+
+                    b.Property<Guid>("SiteId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("site_id");
+
+                    b.Property<string>("Subject")
+                        .IsRequired()
+                        .HasMaxLength(255)
+                        .HasColumnType("character varying(255)")
+                        .HasColumnName("subject");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid?>("UpdatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("updated_by");
+
+                    b.HasKey("Id")
+                        .HasName("pk_news_digest_schedules");
+
+                    b.HasIndex("NextRunAt")
+                        .HasDatabaseName("ix_news_digest_schedules_next_run_at");
+
+                    b.HasIndex("SiteId")
+                        .HasDatabaseName("ix_news_digest_schedules_site_id1");
+
+                    b.HasIndex("TenantId", "SiteId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_news_digest_schedules_site_id");
+
+                    b.ToTable("news_digest_schedules", "pages");
+                });
+
             modelBuilder.Entity("BlueDrive.Domain.Entities.Notification", b =>
                 {
                     b.Property<Guid>("Id")
@@ -7938,6 +8027,16 @@ namespace BlueDrive.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_news_digests_sites_site_id");
+                });
+
+            modelBuilder.Entity("BlueDrive.Domain.Entities.NewsDigestSchedule", b =>
+                {
+                    b.HasOne("BlueDrive.Domain.Entities.Site", null)
+                        .WithMany()
+                        .HasForeignKey("SiteId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_news_digest_schedules_sites_site_id");
                 });
 
             modelBuilder.Entity("BlueDrive.Domain.Entities.Organization", b =>

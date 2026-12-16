@@ -40,7 +40,7 @@ Sổ đối chiếu chưa thử trên SharePoint thật (Z6) — mọi so sánh 
 | 2. Site | 30 | 9 | 0 | 2 | 2 | 43 |
 | 3. Trang (pages) | 35 | 2 | 1 | 0 | 2 | 40 |
 | 4. Khối nội dung (web parts) | 31 | 1 | 0 | 1 | 10 | 43 |
-| 5. Tin tức (news) | 11 | 1 | 0 | 0 | 2 | 14 |
+| 5. Tin tức (news) | 12 | 0 | 0 | 0 | 2 | 14 |
 | 6. Thư viện tài liệu | 30 | 2 | 1 | 0 | 1 | 34 |
 | 7. Danh sách (lists) | 42 | 1 | 1 | 2 | 2 | 48 |
 | 8. Siêu dữ liệu (term store, kiểu nội dung) | 7 | 5 | 0 | 0 | 1 | 13 |
@@ -50,7 +50,7 @@ Sổ đối chiếu chưa thử trên SharePoint thật (Z6) — mọi so sánh 
 | 12. Quản trị site (phần người dùng chạm tới của SharePoint admin center) | 19 | 1 | 3 | 3 | 1 | 27 |
 | 13. Quy trình duyệt và tự động hoá | 3 | 0 | 0 | 1 | 3 | 7 |
 | 14. Di động và trợ năng | 6 | 2 | 0 | 0 | 1 | 9 |
-| **Tổng** | **253** | **28** | **8** | **10** | **28** | **327** |
+| **Tổng** | **254** | **27** | **8** | **10** | **28** | **327** |
 
 ## 1. Trang bắt đầu SharePoint (start page / home)
 
@@ -224,7 +224,7 @@ Sổ đối chiếu chưa thử trên SharePoint thật (Z6) — mọi so sánh 
 | SP-146 | Lọc tin theo tiêu đề, ngày, tác giả, thuộc tính trang | Có | `NewsTests.News_filter_by…` | [NW] |
 | SP-147 | Đối tượng mục tiêu cho tin | Có | S-318, S-209 (lọc trong SQL) | [NW] |
 | SP-148 | News digest (thư tóm tắt tin) | Có | S-504; `POST news-digests/preview`, `news-digests`; `NewsTests.A_digest_sends…` | [ND] |
-| SP-149 | Automatic news digest (tự gửi định kỳ) | Một phần | Chỉ gửi thủ công (S-504); chưa có lịch gửi tự động | S: "Automatic news digest" † |
+| SP-149 | Automatic news digest (tự gửi định kỳ) | Có | Tin của site › *Thư tóm tắt tự động* (người sửa được trang): hằng ngày hoặc hằng tuần (chọn ngày) lúc 08:00 giờ Việt Nam, gửi các tin đăng từ lần trước (lần đầu: 7 ngày, tối đa 30 tin); không có tin mới thì không gửi; mỗi người chỉ nhận tin mình mở được. Job `news-digests` chạy hằng giờ. Khác SharePoint: người nhận là danh sách người cố định (như thư gửi tay S-504), không tự chọn theo người chưa đọc (`NewsDigestScheduleTests`) | S: "Automatic news digest" † |
 | SP-150 | Tin gộp theo hub | Có | S-318 nguồn "Hub của site này" | [NW], [H] |
 | SP-151 | Chia sẻ tin lên Teams / Viva Amplify / Viva Connections | Ngoài phạm vi | S-X05 | [NC] |
 | SP-152 | Đăng tin và đọc tin trên ứng dụng di động SharePoint (thông báo đẩy) | Ngoài phạm vi | S-X08 (không có ứng dụng di động gốc cho site; web chạy trên điện thoại) | [NC] |

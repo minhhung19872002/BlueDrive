@@ -1027,5 +1027,8 @@
  "Hãy chọn một cột của thư viện.": "Choose a column of the library.",
  "Giá trị so sánh tối đa 500 ký tự.": "The value to compare can be at most 500 characters.",
  "Truy cập nhanh có tối đa 30 mục. Hãy bỏ ghim một mục trước.": "Quick access holds at most 30 places. Unpin one first.",
- "Không tìm thấy nhóm hoặc bạn không có quyền truy cập.": "Couldn't find the group, or you don't have access to it."
+ "Không tìm thấy nhóm hoặc bạn không có quyền truy cập.": "Couldn't find the group, or you don't have access to it.",
+ "Bạn không có quyền đặt lịch gửi thư tóm tắt tin của site này.": "You don't have permission to schedule this site's news digest.",
+ "Tần suất gửi phải là hằng ngày hoặc hằng tuần.": "The digest can go out daily or weekly.",
+ "Ngày gửi trong tuần không hợp lệ.": "The day of the week isn't valid."
 }

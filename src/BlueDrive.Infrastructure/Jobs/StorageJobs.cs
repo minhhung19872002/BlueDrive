@@ -155,6 +155,17 @@ public sealed class SearchLogRetentionJob(ISender mediator, ILogger<SearchLogRet
     }
 }
 
+/// <summary>SP-149: sends the automatic news digests that are due (08:00 Vietnam time, daily or weekly).</summary>
+public sealed class NewsDigestJob(ISender mediator, ILogger<NewsDigestJob> logger)
+{
+    [Queue(HangfireSetup.QueueMaintenance)]
+    public async Task RunAsync(CancellationToken ct)
+    {
+        var n = await mediator.Send(new Application.Features.Pages.RunNewsDigestSchedulesCommand(), ct);
+        if (n > 0) logger.LogInformation("Đã gửi {Count} thư tóm tắt tin tự động", n);
+    }
+}
+
 /// <summary>Recurring jobs of every tenant: each schedule runs <see cref="EveryTenantJob"/>, which enqueues the job once per active tenant (step B8c-2).</summary>
 public sealed class StorageRecurringJobs(IRecurringJobManager jobs) : IRecurringJobRegistration
 {
@@ -168,6 +179,7 @@ public sealed class StorageRecurringJobs(IRecurringJobManager jobs) : IRecurring
         Each<TrashRetentionJob>("trash-retention", "15 1 * * *", Vietnam);
         Each<SyncJournalRetentionJob>("sync-journal-retention", "45 1 * * *", Vietnam);
         Each<SearchLogRetentionJob>("search-log-retention", "50 1 * * *", Vietnam);
+        Each<NewsDigestJob>("news-digests", "5 * * * *");
         Each<TextIndexBackfillJob>("text-index-backfill", "*/10 * * * *");
         Each<PermissionProjectionJob>("permission-projection", "30 2 * * *", Vietnam); // safety net: the model follows every change (AccessModelInterceptor)
         Each<AclExpiryJob>("acl-expiry", "*/5 * * * *");

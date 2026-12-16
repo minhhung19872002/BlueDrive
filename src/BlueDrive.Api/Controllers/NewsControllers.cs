@@ -10,6 +10,8 @@ public sealed record BoostBody(int? Order, DateTime? Until);
 
 public sealed record OrgNewsBody(bool On);
 
+public sealed record DigestScheduleBody(bool Enabled, string Frequency, int DayOfWeek, string Subject, string? Intro, IReadOnlyList<Guid>? UserIds, IReadOnlyList<Guid>? GroupIds);
+
 public sealed record NewsLinkBody(string Url, string Title, string? Description, Guid? ThumbnailFileId);
 
 public sealed record UrlBody(string Url);
@@ -60,6 +62,14 @@ public class NewsController : ApiControllerBase
 
     [HttpPost("news-digests")]
     public async Task<IActionResult> Digest(NewsDigestInput body) => Ok(new { sent = await Mediator.Send(new SendNewsDigestCommand(body)) });
+
+    /// <summary>Lịch tự gửi thư tóm tắt tin của site (SP-149); 204 khi chưa đặt.</summary>
+    [HttpGet("sites/{id:guid}/news-digest-schedule")]
+    public async Task<IActionResult> DigestSchedule(Guid id) => await Mediator.Send(new GetNewsDigestScheduleQuery(id)) is { } s ? Ok(s) : NoContent();
+
+    [HttpPut("sites/{id:guid}/news-digest-schedule")]
+    public Task<NewsDigestScheduleDto> SaveDigestSchedule(Guid id, DigestScheduleBody b) =>
+        Mediator.Send(new SaveNewsDigestScheduleCommand(id, b.Enabled, b.Frequency, b.DayOfWeek, b.Subject, b.Intro, b.UserIds, b.GroupIds));
 
     [HttpPost("highlighted-content")]
     public Task<IReadOnlyList<HighlightedItemDto>> Highlighted(HighlightedBody b) =>

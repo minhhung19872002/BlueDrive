@@ -33,6 +33,7 @@ public interface IAppDbContext
     DbSet<ProductFeedback> ProductFeedback { get; }
     DbSet<FileView> FileViews { get; }
     DbSet<NewsDigest> NewsDigests { get; }
+    DbSet<NewsDigestSchedule> NewsDigestSchedules { get; }
     DbSet<EventRegistration> EventRegistrations { get; }
     DbSet<SiteList> Lists { get; }
     DbSet<ListItem> ListItems { get; }

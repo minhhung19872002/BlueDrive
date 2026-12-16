@@ -1543,3 +1543,9 @@ Mã ở `src/BlueDrive.Api/BlueAdmin/`, phép thử `BlueAdminContractTests`.
   Bảng này **không ghi người tìm**, vì báo cáo chỉ cần tổng hợp và từ khoá có thể chứa thông tin cá nhân. Dòng được giữ 90 ngày, job
   `search-log-retention` xoá phần cũ hơn hằng đêm. Báo cáo nằm trên trang tổng quan quản trị (quyền `dashboard.view`). Không có tìm kiếm gợi
   ý (`suggest`), vì gõ từng chữ sẽ làm sai số đếm.
+- **SP-149 thư tóm tắt tin tự động (2026-12-16).** Mỗi site có tối đa một lịch (`pages.news_digest_schedules`): hằng ngày hoặc hằng tuần,
+  luôn lúc 08:00 giờ Việt Nam (01:00 UTC, Việt Nam không đổi giờ mùa hè). Job `news-digests` chạy hằng giờ, gửi các lịch đã đến hạn với
+  tin đăng sau lần gửi trước (lần đầu lùi tối đa 7 ngày để bật lịch không gửi tin cũ hàng tháng; tối đa 30 tin). Người nhận là danh
+  sách người cố định như thư gửi tay (S-504), không phải "người chưa đọc" như SharePoint, vì BlueSite không lưu ai đã đọc tin nào; mỗi
+  người vẫn chỉ nhận tin mình mở được. Lịch đến hạn luôn được dời sang lần sau trước khi gửi, để một lần gửi lỗi không lặp lại mỗi giờ.
+  Gửi tay và gửi tự động dùng chung `NewsDigestMail`.

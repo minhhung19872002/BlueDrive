@@ -1,3 +1,4 @@
+import type { UserLookupDto } from '@/types/admin'
 import { api } from './client'
 import { downloadFile } from './http'
 import type { ListFilter, ListGroup } from './lists'
@@ -112,6 +113,28 @@ export interface DigestInput {
   userIds?: string[]
   groupIds?: string[]
 }
+/** SP-149: the site's automatic digest (daily or weekly at 08:00). */
+export interface DigestSchedule {
+  enabled: boolean
+  frequency: 'daily' | 'weekly'
+  dayOfWeek: number
+  subject: string
+  intro?: string | null
+  userIds: string[]
+  groupIds: string[]
+  lastSentAt?: string | null
+  nextRunAt?: string | null
+  /** The recipients' names, for the form. */
+  users: UserLookupDto[]
+}
+export type DigestScheduleInput = Omit<DigestSchedule, 'lastSentAt' | 'nextRunAt' | 'users'>
+/** Null while the site has none (the API answers 204). */
+export const getDigestSchedule = async (siteId: string) => {
+  const r = await api.get<DigestSchedule>(`/sites/${siteId}/news-digest-schedule`)
+  return r.status === 204 || !r.data ? null : r.data
+}
+export const saveDigestSchedule = async (siteId: string, input: DigestScheduleInput) =>
+  (await api.put<DigestSchedule>(`/sites/${siteId}/news-digest-schedule`, input)).data
 export const previewDigest = async (input: DigestInput) => (await api.post<string>('/news-digests/preview', input, { responseType: 'text' })).data
 export const sendDigest = async (input: DigestInput) => (await api.post<{ sent: number }>('/news-digests', input)).data.sent
 

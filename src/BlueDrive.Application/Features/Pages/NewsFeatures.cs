@@ -225,24 +225,7 @@ public sealed class NewsHandlers(IAppDbContext db, PageAccess access, SiteAccess
         return (site, readable);
     }
 
-    private string Html(NewsDigestInput input, IEnumerable<(Page Page, string SiteAlias)> news)
-    {
-        var baseUrl = (config["App:PublicBaseUrl"] ?? "http://localhost").TrimEnd('/');
-        var sb = new StringBuilder();
-        sb.Append("<div style=\"font-family:Segoe UI,Arial,sans-serif;max-width:640px\">");
-        sb.Append($"<h2>{WebUtility.HtmlEncode(input.Subject)}</h2>");
-        if (!string.IsNullOrWhiteSpace(input.Intro)) sb.Append($"<p style=\"white-space:pre-wrap\">{WebUtility.HtmlEncode(input.Intro)}</p>");
-        foreach (var (p, alias) in news)
-        {
-            var link = p.NewsKind == NewsKind.Link && p.NewsLinkUrl is not null ? p.NewsLinkUrl : $"{baseUrl}/sites/{alias}/pages/{p.Id}";
-            sb.Append("<div style=\"border-top:1px solid #ddd;padding:12px 0\">");
-            sb.Append($"<a href=\"{WebUtility.HtmlEncode(link)}\" style=\"font-size:18px;font-weight:600\">{WebUtility.HtmlEncode(p.Title)}</a>");
-            if (!string.IsNullOrWhiteSpace(p.Description)) sb.Append($"<p style=\"margin:4px 0 0\">{WebUtility.HtmlEncode(p.Description)}</p>");
-            sb.Append("</div>");
-        }
-        sb.Append("</div>");
-        return sb.ToString();
-    }
+    private string Html(NewsDigestInput input, IEnumerable<(Page Page, string SiteAlias)> news) => NewsDigestMail.Html(config, input.Subject, input.Intro, news);
 
     public async Task<string> Handle(PreviewNewsDigestQuery q, CancellationToken ct)
     {
@@ -255,11 +238,39 @@ public sealed class NewsHandlers(IAppDbContext db, PageAccess access, SiteAccess
     {
         var input = cmd.Input;
         var (site, pages) = await DigestPagesAsync(input, ct);
-        var users = new HashSet<Guid>(input.UserIds ?? []);
         var groups = (input.GroupIds ?? []).Distinct().ToList();
-        if (groups.Count > 0) foreach (var u in await db.UserGroupMembers.AsNoTracking().Where(m => groups.Contains(m.GroupId)).Select(m => m.UserId).ToListAsync(ct)) users.Add(u);
+        var sent = await NewsDigestMail.SendAsync(db, engine, email, pii, config, site, input.Subject.Trim(), input.Intro, pages, input.UserIds ?? [], groups, ct);
+        db.NewsDigests.Add(new NewsDigest
+        {
+            SiteId = site.Id, Subject = input.Subject.Trim(), Intro = input.Intro, PageIds = JsonSerializer.Serialize(pages.Select(p => p.Id)),
+            Recipients = JsonSerializer.Serialize(new { userIds = input.UserIds ?? [], groupIds = groups }), SentAt = Now, SentCount = sent, TenantId = site.TenantId,
+        });
+        await db.SaveChangesAsync(ct);
+        await audit.LogAsync(new AuditEntry(AuditAction.Share, ResourceType.Site, site.Id, input.Subject, site.SpaceId, new { digest = true, news = pages.Count, sent }), ct);
+        return sent;
+    }
+}
+
+/// <summary>The digest mail, shared by the digest sent by hand (S-504) and the automatic one (SP-149).</summary>
+public static class NewsDigestMail
+{
+    public const int MaxRecipients = 2000;
+
+    /// <summary>Everyone in <paramref name="userIds"/> and in <paramref name="groupIds"/>; throws when nobody or too many.</summary>
+    public static async Task<HashSet<Guid>> RecipientsAsync(IAppDbContext db, IEnumerable<Guid> userIds, IReadOnlyCollection<Guid> groupIds, CancellationToken ct)
+    {
+        var users = new HashSet<Guid>(userIds);
+        if (groupIds.Count > 0) foreach (var u in await db.UserGroupMembers.AsNoTracking().Where(m => groupIds.Contains(m.GroupId)).Select(m => m.UserId).ToListAsync(ct)) users.Add(u);
         if (users.Count == 0) throw new AppException("Chọn người hoặc nhóm nhận thư.");
-        if (users.Count > 2000) throw new AppException("Thư tóm tắt gửi tối đa 2.000 người mỗi lần.");
+        if (users.Count > MaxRecipients) throw new AppException("Thư tóm tắt gửi tối đa 2.000 người mỗi lần.");
+        return users;
+    }
+
+    /// <summary>Mails each recipient the news they can open (none → no mail); returns how many were mailed.</summary>
+    public static async Task<int> SendAsync(IAppDbContext db, IItemPermissionService engine, IEmailSender email, ISensitiveDataProtector pii, IConfiguration config,
+        Site site, string subject, string? intro, IReadOnlyList<Page> pages, IEnumerable<Guid> userIds, IReadOnlyCollection<Guid> groupIds, CancellationToken ct)
+    {
+        var users = await RecipientsAsync(db, userIds, groupIds, ct);
         var recipients = await db.Users.AsNoTracking().Where(u => users.Contains(u.Id) && u.IsActive && u.Email != null).Select(u => new { u.Id, u.Email }).ToListAsync(ct);
         var sent = 0;
         foreach (var r in recipients)
@@ -269,16 +280,28 @@ public sealed class NewsHandlers(IAppDbContext db, PageAccess access, SiteAccess
                 if (await engine.HasAsync(r.Id, p.Id, AccessRight.ViewItems, ct)) mine.Add(p);
             var to = pii.Unprotect(r.Email!);
             if (mine.Count == 0 || string.IsNullOrWhiteSpace(to)) continue;
-            await email.SendAsync(to, input.Subject.Trim(), Html(input, mine.Select(p => (p, site.UrlAlias))), ct);
+            await email.SendAsync(to, subject, Html(config, subject, intro, mine.Select(p => (p, site.UrlAlias))), ct);
             sent++;
         }
-        db.NewsDigests.Add(new NewsDigest
-        {
-            SiteId = site.Id, Subject = input.Subject.Trim(), Intro = input.Intro, PageIds = JsonSerializer.Serialize(pages.Select(p => p.Id)),
-            Recipients = JsonSerializer.Serialize(new { userIds = input.UserIds ?? [], groupIds = groups }), SentAt = Now, SentCount = sent, TenantId = site.TenantId,
-        });
-        await db.SaveChangesAsync(ct);
-        await audit.LogAsync(new AuditEntry(AuditAction.Share, ResourceType.Site, site.Id, input.Subject, site.SpaceId, new { digest = true, news = pages.Count, sent }), ct);
         return sent;
+    }
+
+    public static string Html(IConfiguration config, string subject, string? intro, IEnumerable<(Page Page, string SiteAlias)> news)
+    {
+        var baseUrl = (config["App:PublicBaseUrl"] ?? "http://localhost").TrimEnd('/');
+        var sb = new StringBuilder();
+        sb.Append("<div style=\"font-family:Segoe UI,Arial,sans-serif;max-width:640px\">");
+        sb.Append($"<h2>{WebUtility.HtmlEncode(subject)}</h2>");
+        if (!string.IsNullOrWhiteSpace(intro)) sb.Append($"<p style=\"white-space:pre-wrap\">{WebUtility.HtmlEncode(intro)}</p>");
+        foreach (var (p, alias) in news)
+        {
+            var link = p.NewsKind == NewsKind.Link && p.NewsLinkUrl is not null ? p.NewsLinkUrl : $"{baseUrl}/sites/{alias}/pages/{p.Id}";
+            sb.Append("<div style=\"border-top:1px solid #ddd;padding:12px 0\">");
+            sb.Append($"<a href=\"{WebUtility.HtmlEncode(link)}\" style=\"font-size:18px;font-weight:600\">{WebUtility.HtmlEncode(p.Title)}</a>");
+            if (!string.IsNullOrWhiteSpace(p.Description)) sb.Append($"<p style=\"margin:4px 0 0\">{WebUtility.HtmlEncode(p.Description)}</p>");
+            sb.Append("</div>");
+        }
+        sb.Append("</div>");
+        return sb.ToString();
     }
 }

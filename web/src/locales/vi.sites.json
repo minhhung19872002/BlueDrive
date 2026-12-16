@@ -1191,6 +1191,18 @@
     "preview": "Xem trước",
     "send": "Gửi",
     "digestSent": "Đã gửi tới {{count}} người",
+    "auto": {
+      "title": "Thư tóm tắt tự động",
+      "on": "Tự gửi thư tóm tắt",
+      "hint": "Gửi lúc 08:00 với các tin đăng từ lần gửi trước; không có tin mới thì không gửi. Mỗi người chỉ nhận các tin họ mở được.",
+      "frequency": "Tần suất",
+      "daily": "Hằng ngày",
+      "weekly": "Hằng tuần",
+      "day": "Ngày gửi",
+      "next": "Lần gửi tới: {{date}}",
+      "last": "Gửi lần trước: {{date}}",
+      "saved": "Đã lưu thư tóm tắt tự động"
+    },
     "kinds": {
       "page": "Trang",
       "news": "Tin",

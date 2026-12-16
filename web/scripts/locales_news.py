@@ -8,6 +8,13 @@ NEWS = {
     "choose": ("News in the digest", "Các tin trong thư"), "recipients": ("Recipients", "Người nhận"),
     "recipientsHint": ("Each person receives only the news they can open.", "Mỗi người chỉ nhận các tin họ mở được."), "preview": ("Preview", "Xem trước"), "send": ("Send", "Gửi"),
     "digestSent": ("Sent to {{count}} people", "Đã gửi tới {{count}} người"),
+    "auto": {
+        "title": ("Automatic digest", "Thư tóm tắt tự động"), "on": ("Send a digest automatically", "Tự gửi thư tóm tắt"),
+        "hint": ("Goes out at 08:00 with the news published since the last digest; nothing is sent when there is no news. Each person receives only the news they can open.",
+                 "Gửi lúc 08:00 với các tin đăng từ lần gửi trước; không có tin mới thì không gửi. Mỗi người chỉ nhận các tin họ mở được."),
+        "frequency": ("How often", "Tần suất"), "daily": ("Every day", "Hằng ngày"), "weekly": ("Every week", "Hằng tuần"), "day": ("Day", "Ngày gửi"),
+        "next": ("Next digest: {{date}}", "Lần gửi tới: {{date}}"), "last": ("Last sent: {{date}}", "Gửi lần trước: {{date}}"), "saved": ("Automatic digest saved", "Đã lưu thư tóm tắt tự động"),
+    },
     "kinds": {"page": ("Page", "Trang"), "news": ("News", "Tin"), "file": ("Document", "Tài liệu"), "video": ("Video", "Video"), "listItem": ("List item", "Mục danh sách")},
     "noEvents": ("No upcoming event.", "Không có sự kiện sắp tới."), "noHub": ("This site is not part of a hub.", "Site này chưa thuộc hub nào."), "addToCalendar": ("Add to calendar", "Thêm vào lịch"), "register": ("Register", "Đăng ký"),
     "unregister": ("Cancel registration", "Huỷ đăng ký"), "registrations": ("{{count}} registered", "{{count}} người đăng ký"), "join": ("Join online", "Tham gia trực tuyến"),

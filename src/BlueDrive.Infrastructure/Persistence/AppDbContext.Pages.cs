@@ -16,6 +16,7 @@ public partial class AppDbContext
     public DbSet<ProductFeedback> ProductFeedback => Set<ProductFeedback>();
     public DbSet<FileView> FileViews => Set<FileView>();
     public DbSet<NewsDigest> NewsDigests => Set<NewsDigest>();
+    public DbSet<NewsDigestSchedule> NewsDigestSchedules => Set<NewsDigestSchedule>();
     public DbSet<EventRegistration> EventRegistrations => Set<EventRegistration>();
 
     private void ConfigurePages(ModelBuilder b)
@@ -79,6 +80,17 @@ public partial class AppDbContext
             if (npgsql) e.Property(x => x.RowVersion).IsRowVersion();
             else e.Ignore(x => x.RowVersion);
             e.HasOne<Page>().WithMany().HasForeignKey(x => x.PageId).OnDelete(DeleteBehavior.Cascade);
+        });
+        b.Entity<NewsDigestSchedule>(e =>
+        {
+            e.ToTable("news_digest_schedules", Schema("pages"));
+            e.HasOne<Site>().WithMany().HasForeignKey(x => x.SiteId).OnDelete(DeleteBehavior.Cascade);
+            e.HasIndex(x => x.SiteId).IsUnique();
+            e.HasIndex(x => x.NextRunAt);
+            e.Property(x => x.Frequency).HasMaxLength(16);
+            e.Property(x => x.Subject).HasMaxLength(255);
+            e.Property(x => x.Intro).HasMaxLength(4000);
+            e.Property(x => x.Recipients).HasColumnType(Json());
         });
         b.Entity<NewsDigest>(e =>
         {

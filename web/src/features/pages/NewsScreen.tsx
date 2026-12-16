@@ -1,12 +1,12 @@
 import { useState } from 'react'
-import { App, Button, DatePicker, Dropdown, Empty, Form, Input, InputNumber, Modal, Space, Spin, Tag, Typography } from 'antd'
+import { Alert, App, Button, DatePicker, Dropdown, Empty, Form, Input, InputNumber, Modal, Segmented, Select, Space, Spin, Switch, Tag, Typography } from 'antd'
 import SimpleList from '@/components/SimpleList'
-import { LinkOutlined, MailOutlined, PlusOutlined, RiseOutlined } from '@ant-design/icons'
+import { FieldTimeOutlined, LinkOutlined, MailOutlined, PlusOutlined, RiseOutlined } from '@ant-design/icons'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { Link, useNavigate } from 'react-router-dom'
 import dayjs, { type Dayjs } from 'dayjs'
-import { boostNews, createNewsLink, getNews, previewDigest, previewLink, sendDigest, type NewsItem } from '@/api/news'
+import { boostNews, createNewsLink, getDigestSchedule, getNews, previewDigest, previewLink, saveDigestSchedule, sendDigest, type DigestSchedule, type NewsItem } from '@/api/news'
 import { createPage } from '@/api/pages'
 import type { Site } from '@/api/sites'
 import UserPicker from '@/pages/admin/userGroups/UserPicker'
@@ -112,6 +112,69 @@ function DigestModal({ site, news, onClose }: { site: Site; news: NewsItem[]; on
   )
 }
 
+/** SharePoint's automatic news digest (SP-149): daily or weekly at 08:00 with the news since the last one. */
+function DigestScheduleModal({ site, onClose }: { site: Site; onClose: () => void }) {
+  const { t } = useTranslation()
+  const { message } = App.useApp()
+  const qc = useQueryClient()
+  const key = ['news', 'digest-schedule', site.id]
+  const current = useQuery({ queryKey: key, queryFn: () => getDigestSchedule(site.id) })
+  return (
+    <Modal open width={640} title={t('news.auto.title')} onCancel={onClose} footer={null} destroyOnHidden>
+      {current.isLoading ? <Spin /> : (
+        <DigestScheduleForm site={site} initial={current.data ?? null} onSaved={(s) => {
+          qc.setQueryData(key, s)
+          message.success(t('news.auto.saved'))
+          onClose()
+        }} />
+      )}
+    </Modal>
+  )
+}
+
+function DigestScheduleForm({ site, initial, onSaved }: { site: Site; initial: DigestSchedule | null; onSaved: (s: DigestSchedule) => void }) {
+  const { t } = useTranslation()
+  const [enabled, setEnabled] = useState(initial?.enabled ?? true)
+  const [frequency, setFrequency] = useState<'daily' | 'weekly'>(initial?.frequency ?? 'weekly')
+  const [dayOfWeek, setDayOfWeek] = useState(initial?.dayOfWeek ?? 1)
+  const [subject, setSubject] = useState(initial?.subject ?? t('news.digestSubject', { site: site.title }))
+  const [intro, setIntro] = useState(initial?.intro ?? '')
+  const [userIds, setUserIds] = useState<string[]>(initial?.userIds ?? [])
+  const save = useApiMutation(
+    () => saveDigestSchedule(site.id, { enabled, frequency, dayOfWeek, subject, intro, userIds, groupIds: initial?.groupIds ?? [] }),
+    { onSuccess: onSaved },
+  )
+  return (
+    <Form layout="vertical" onFinish={() => save.mutate()}>
+      <Alert type="info" showIcon title={t('news.auto.hint')} style={{ marginBottom: 16 }} />
+      <Form.Item>
+        <Space>
+          <Switch checked={enabled} onChange={setEnabled} aria-label={t('news.auto.on')} />
+          <span>{t('news.auto.on')}</span>
+        </Space>
+      </Form.Item>
+      <Space wrap size={16} align="start">
+        <Form.Item label={t('news.auto.frequency')}>
+          <Segmented value={frequency} onChange={(v) => setFrequency(v as 'daily' | 'weekly')}
+            options={[{ value: 'daily', label: t('news.auto.daily') }, { value: 'weekly', label: t('news.auto.weekly') }]} />
+        </Form.Item>
+        {frequency === 'weekly' && (
+          <Form.Item label={t('news.auto.day')}>
+            <Select value={dayOfWeek} onChange={setDayOfWeek} style={{ width: 160 }}
+              options={[1, 2, 3, 4, 5, 6, 0].map((d) => ({ value: d, label: dayjs().day(d).format('dddd') }))} />
+          </Form.Item>
+        )}
+      </Space>
+      <Form.Item label={t('news.subject')} required><Input value={subject} maxLength={255} onChange={(e) => setSubject(e.target.value)} /></Form.Item>
+      <Form.Item label={t('news.intro')}><Input.TextArea rows={3} maxLength={4000} value={intro} onChange={(e) => setIntro(e.target.value)} /></Form.Item>
+      <Form.Item label={t('news.recipients')} extra={t('news.recipientsHint')}><UserPicker value={userIds} onChange={setUserIds} initialUsers={initial?.users} /></Form.Item>
+      {initial?.enabled && initial.nextRunAt && <Typography.Paragraph type="secondary">{t('news.auto.next', { date: dayjs(initial.nextRunAt).format('L LT') })}</Typography.Paragraph>}
+      {initial?.lastSentAt && <Typography.Paragraph type="secondary">{t('news.auto.last', { date: dayjs(initial.lastSentAt).format('L LT') })}</Typography.Paragraph>}
+      <Button type="primary" htmlType="submit" loading={save.isPending} disabled={!subject.trim() || (enabled && userIds.length === 0)}>{t('common.save')}</Button>
+    </Form>
+  )
+}
+
 /** The site's news (spec 6.5): news pages and links, boosting, adding news, digests. */
 export default function NewsScreen({ site, create = false }: { site: Site; create?: boolean }) {
   const { t } = useTranslation()
@@ -119,6 +182,7 @@ export default function NewsScreen({ site, create = false }: { site: Site; creat
   const [linkOpen, setLinkOpen] = useState(false)
   const [boosting, setBoosting] = useState<NewsItem | null>(null)
   const [digest, setDigest] = useState(false)
+  const [schedule, setSchedule] = useState(false)
   const news = useQuery({ queryKey: ['news', 'site', site.id], queryFn: () => getNews({ source: 'site', siteIds: [site.id], take: 50 }) })
   const newPage = useApiMutation(() => createPage(site.id, { title: t('news.untitled'), layout: 'article', isNews: true }), {
     onSuccess: (p) => navigate(`/sites/${site.alias}/pages/${p.id}?edit=1`, { replace: create }),
@@ -137,6 +201,7 @@ export default function NewsScreen({ site, create = false }: { site: Site; creat
               <Button type="primary" icon={<PlusOutlined />} loading={newPage.isPending}>{t('news.add')}</Button>
             </Dropdown>
             <Button icon={<MailOutlined />} disabled={(news.data ?? []).length === 0} onClick={() => setDigest(true)}>{t('news.digest')}</Button>
+            <Button icon={<FieldTimeOutlined />} onClick={() => setSchedule(true)}>{t('news.auto.title')}</Button>
           </Space>
         )}
       </Space>
@@ -157,6 +222,7 @@ export default function NewsScreen({ site, create = false }: { site: Site; creat
       {linkOpen && <NewsLinkModal site={site} onClose={() => setLinkOpen(false)} />}
       {boosting && <BoostModal news={boosting} onClose={() => setBoosting(null)} />}
       {digest && news.data && <DigestModal site={site} news={news.data} onClose={() => setDigest(false)} />}
+      {schedule && <DigestScheduleModal site={site} onClose={() => setSchedule(false)} />}
     </Space>
   )
 }

@@ -1191,6 +1191,18 @@
     "preview": "Preview",
     "send": "Send",
     "digestSent": "Sent to {{count}} people",
+    "auto": {
+      "title": "Automatic digest",
+      "on": "Send a digest automatically",
+      "hint": "Goes out at 08:00 with the news published since the last digest; nothing is sent when there is no news. Each person receives only the news they can open.",
+      "frequency": "How often",
+      "daily": "Every day",
+      "weekly": "Every week",
+      "day": "Day",
+      "next": "Next digest: {{date}}",
+      "last": "Last sent: {{date}}",
+      "saved": "Automatic digest saved"
+    },
     "kinds": {
       "page": "Page",
       "news": "News",

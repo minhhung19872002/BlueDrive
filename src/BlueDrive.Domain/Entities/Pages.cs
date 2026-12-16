@@ -138,6 +138,26 @@ public class FileView
     public DateTime ViewedAt { get; set; }
 }
 
+/// <summary>
+/// SharePoint's automatic news digest (SP-149): a site's digest goes out daily or weekly at 08:00 (Vietnam time) with the news
+/// published since the last one; each recipient gets only the news they can open, nothing when there is no news. One per site.
+/// </summary>
+public class NewsDigestSchedule : TenantEntity
+{
+    public Guid SiteId { get; set; }
+    public bool Enabled { get; set; }
+    /// <summary>"daily" or "weekly".</summary>
+    public string Frequency { get; set; } = "weekly";
+    /// <summary>Weekly: 0 = Sunday … 6 = Saturday.</summary>
+    public int DayOfWeek { get; set; } = 1;
+    public string Subject { get; set; } = "";
+    public string? Intro { get; set; }
+    /// <summary>jsonb: { "userIds": [...], "groupIds": [...] }.</summary>
+    public string Recipients { get; set; } = "{}";
+    public DateTime? LastSentAt { get; set; }
+    public DateTime NextRunAt { get; set; }
+}
+
 /// <summary>"Thư tóm tắt tin" (spec 6.5.4): chosen news, an introduction, recipients; each recipient gets only the news they can open.</summary>
 public class NewsDigest : TenantEntity
 {
