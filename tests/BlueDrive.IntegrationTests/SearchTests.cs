@@ -86,6 +86,23 @@ public class SearchTests(ApiFactory factory)
     }
 
     [Fact]
+    public async Task Words_inside_rich_text_are_found_but_not_its_control_words()
+    {
+        // SP-262: RTF (WordPad, older exports), besides Office, OpenDocument, PDF and text files.
+        var (owner, _, _) = await factory.CreateUserClientAsync("bien_tap");
+        var ws = await StorageTests.PersonalWorkspaceAsync(owner);
+        var marker = "Rt" + Random.Shared.Next(100000, 999999);
+        var rtf = await StorageTests.UploadAsync(owner, ws, null, "cong-van.rtf", System.Text.Encoding.ASCII.GetBytes(
+            @"{\rtf1\ansi\ansicpg1252{\fonttbl{\f0 Arial;}}\pard C\u244?ng v\u259?n tri\u7875?n khai " + marker + @"\par}"));
+        using (var scope = factory.Services.CreateScope())
+            await scope.ServiceProvider.GetRequiredService<BlueDrive.Infrastructure.Media.IFileProcessor>()
+                .ProcessAsync(rtf.GetProperty("fileId").GetGuid(), rtf.GetProperty("versionId").GetGuid(), CancellationToken.None);
+        (await Search(owner, new { q = $"trien khai {marker}" })).GetProperty("items").EnumerateArray().Single()
+            .GetProperty("item").GetProperty("name").GetString().Should().Be("cong-van.rtf");
+        (await Search(owner, new { q = $"fonttbl {marker}" })).GetProperty("total").GetInt32().Should().Be(0, "control words are not text of the document");
+    }
+
+    [Fact]
     public async Task Documents_stored_before_content_search_are_read_by_the_backfill_job()
     {
         var (owner, _, _) = await factory.CreateUserClientAsync("bien_tap");

@@ -2,6 +2,7 @@ using System.IO.Compression;
 using System.Text;
 using BlueDrive.Infrastructure.Media;
 using FluentAssertions;
+using QuestPDF.Fluent;
 
 namespace BlueDrive.UnitTests.Search;
 
@@ -87,6 +88,49 @@ public class DocumentTextTests : IDisposable
         DocumentText.Supports("PDF").Should().BeTrue();
         DocumentText.Supports("exe").Should().BeFalse();
     }
+
+    [Fact]
+    public async Task Rich_text_is_read_without_its_control_words_fonts_or_pictures()
+    {
+        // As Word saves it: Vietnamese as \uN with a one-character fallback, accents of the code page as \'hh, a font table and a picture.
+        var rtf = Path.Combine(_dir, "cong-van.rtf");
+        await File.WriteAllTextAsync(rtf,
+            @"{\rtf1\ansi\ansicpg1252\deff0{\fonttbl{\f0\fswiss Arial;}}{\colortbl;\red0\green0\blue0;}" +
+            @"{\*\generator Riched20;}\uc1\pard\b C\u244?ng v\u259?n\b0  s\u7889? 12\par " +
+            @"Caf\'e9 {\pict\pngblip 89504e47}\tab Qu\u7843?ng Tr\u7883?\par {\*\fldinst HYPERLINK ""x""}{\fldrslt li\u234?n k\u7871?t}\cell \{a\}}",
+            Encoding.ASCII);
+        (await DocumentText.ExtractAsync(rtf, "RTF", default)).Should().Be("Công văn số 12 Café Quảng Trị liên kết {a}");
+
+        var notRtf = Path.Combine(_dir, "gia.rtf");
+        await File.WriteAllTextAsync(notRtf, "chỉ là chữ");
+        (await DocumentText.ExtractAsync(notRtf, "rtf", default)).Should().BeNull();
+    }
+
+    [Fact]
+    public async Task Web_pages_are_read_without_markup_scripts_or_styles()
+    {
+        var html = Path.Combine(_dir, "trang.html");
+        await File.WriteAllTextAsync(html,
+            "<html><head><title>Bản tin</title><style>.a{color:red}</style></head><body><h1>Dân số</h1><p>Kế hoạch <b>2026</b></p>" +
+            "<script>var secret = 1;</script><ul><li>một</li><li>hai</li></ul></body></html>");
+        (await DocumentText.ExtractAsync(html, "html", default)).Should().Be("Bản tin Dân số Kế hoạch 2026 một hai");
+    }
+
+    [Fact]
+    public async Task Pdf_text_is_read_through_pdftotext()
+    {
+        // poppler-utils is in the worker image and on the CI runner; a development machine without it gets no text, not an error.
+        BlueDrive.Infrastructure.Reporting.PdfFonts.EnsureRegistered();
+        var pdf = Path.Combine(_dir, "bao-cao.pdf");
+        Document.Create(d => d.Page(page => page.Content().Text("Báo cáo dân số tỉnh Quảng Trị năm 2026"))).GeneratePdf(pdf);
+        var text = await DocumentText.ExtractAsync(pdf, "pdf", default);
+        if (!PdftotextInstalled()) { text.Should().BeNull(); return; }
+        text.Should().Be("Báo cáo dân số tỉnh Quảng Trị năm 2026");
+    }
+
+    private static bool PdftotextInstalled() =>
+        (Environment.GetEnvironmentVariable("PATH") ?? "").Split(Path.PathSeparator)
+            .Any(d => File.Exists(Path.Combine(d, "pdftotext")) || File.Exists(Path.Combine(d, "pdftotext.exe")));
 
     [Fact]
     public async Task Output_is_capped_however_large_the_document()
