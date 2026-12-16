@@ -866,6 +866,92 @@ body {
   font-size: 13px;
 }
 
+/* Source code (OD-125): highlight.js colours, a line-number gutter, wrapping optional. */
+.bd-text-preview-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.bd-text-preview pre.bd-code {
+  display: flex;
+  gap: 12px;
+  padding: 12px;
+  border-radius: 6px;
+  background: var(--bd-fill);
+  color: var(--bd-text);
+  overflow-x: auto;
+}
+
+.bd-text-preview pre.bd-code code {
+  flex: 1;
+  min-width: 0;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.bd-text-preview pre.bd-code-nowrap,
+.bd-text-preview pre.bd-code-nowrap code {
+  white-space: pre;
+  word-break: normal;
+}
+
+.bd-code-lines {
+  opacity: 0.5;
+  text-align: end;
+  user-select: none;
+  white-space: pre;
+}
+
+/* The github theme is for light backgrounds: lighter token colours in dark mode. */
+:root[data-theme='dark'] .bd-code .hljs-keyword,
+:root[data-theme='dark'] .bd-code .hljs-doctag,
+:root[data-theme='dark'] .bd-code .hljs-meta .hljs-keyword,
+:root[data-theme='dark'] .bd-code .hljs-template-tag,
+:root[data-theme='dark'] .bd-code .hljs-type {
+  color: #ff7b72;
+}
+:root[data-theme='dark'] .bd-code .hljs-title,
+:root[data-theme='dark'] .bd-code .hljs-title.class_,
+:root[data-theme='dark'] .bd-code .hljs-title.function_ {
+  color: #d2a8ff;
+}
+:root[data-theme='dark'] .bd-code .hljs-attr,
+:root[data-theme='dark'] .bd-code .hljs-attribute,
+:root[data-theme='dark'] .bd-code .hljs-literal,
+:root[data-theme='dark'] .bd-code .hljs-meta,
+:root[data-theme='dark'] .bd-code .hljs-number,
+:root[data-theme='dark'] .bd-code .hljs-operator,
+:root[data-theme='dark'] .bd-code .hljs-variable,
+:root[data-theme='dark'] .bd-code .hljs-selector-attr,
+:root[data-theme='dark'] .bd-code .hljs-selector-class,
+:root[data-theme='dark'] .bd-code .hljs-selector-id {
+  color: #79c0ff;
+}
+:root[data-theme='dark'] .bd-code .hljs-regexp,
+:root[data-theme='dark'] .bd-code .hljs-string,
+:root[data-theme='dark'] .bd-code .hljs-meta .hljs-string {
+  color: #a5d6ff;
+}
+:root[data-theme='dark'] .bd-code .hljs-built_in,
+:root[data-theme='dark'] .bd-code .hljs-symbol {
+  color: #ffa657;
+}
+:root[data-theme='dark'] .bd-code .hljs-comment,
+:root[data-theme='dark'] .bd-code .hljs-code,
+:root[data-theme='dark'] .bd-code .hljs-formula {
+  color: #8b949e;
+}
+:root[data-theme='dark'] .bd-code .hljs-name,
+:root[data-theme='dark'] .bd-code .hljs-quote,
+:root[data-theme='dark'] .bd-code .hljs-selector-tag,
+:root[data-theme='dark'] .bd-code .hljs-selector-pseudo {
+  color: #7ee787;
+}
+
 /* ---------- Upload queue ---------- */
 .bd-upload-panel {
   position: fixed;

@@ -42,7 +42,7 @@ export default function MediaPreview({ kind, src, name, sizeBytes, poster, image
     case 'pdf':
       return <iframe key={src} className="bd-media-pdf" src={src} title={name} />
     case 'text':
-      return <TextPreview url={src} sizeBytes={sizeBytes} />
+      return <TextPreview url={src} sizeBytes={sizeBytes} name={name} />
     case 'model':
       return (
         <Suspense fallback={<Spin />}>

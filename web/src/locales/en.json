@@ -682,7 +682,8 @@
     "noPreview": "This format can't be previewed yet ({{size}}). Download it to view.",
     "loadFailed": "Couldn't open the file",
     "textFailed": "Couldn't read the text content.",
-    "textTruncated": "Large file: only the first 1 MB is shown. Download it to see everything."
+    "textTruncated": "Large file: only the first 1 MB is shown. Download it to see everything.",
+    "wrapLines": "Wrap lines"
   },
   "accessRequests": {
     "description": "Approve or reject access requests on items you manage. Requests left unanswered expire after 30 days.",

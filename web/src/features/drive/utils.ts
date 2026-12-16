@@ -23,6 +23,24 @@ export function folderUrl(workspaceId: string, folderId: string | null, personal
 export type PreviewKind = 'image' | 'video' | 'audio' | 'pdf' | 'text' | 'model' | 'none'
 
 const TEXT_EXTENSIONS = ['txt', 'csv', 'log', 'md', 'json']
+/** Source files shown as text with syntax colours (OD-125): extension → highlight.js language (all in `highlight.js/lib/common`). */
+const CODE_LANGUAGES: Record<string, string> = {
+  js: 'javascript', jsx: 'javascript', mjs: 'javascript', cjs: 'javascript', ts: 'typescript', tsx: 'typescript',
+  json: 'json', md: 'markdown', py: 'python', cs: 'csharp', vb: 'vbnet', java: 'java', kt: 'kotlin', go: 'go', rs: 'rust',
+  c: 'c', h: 'c', cpp: 'cpp', hpp: 'cpp', cc: 'cpp', swift: 'swift', m: 'objectivec', php: 'php', rb: 'ruby', pl: 'perl',
+  lua: 'lua', r: 'r', sql: 'sql', sh: 'bash', bash: 'bash', ps1: 'powershell', html: 'xml', htm: 'xml', xml: 'xml', svg: 'xml',
+  css: 'css', scss: 'scss', less: 'less', yml: 'yaml', yaml: 'yaml', ini: 'ini', toml: 'ini', cfg: 'ini', diff: 'diff',
+  patch: 'diff', graphql: 'graphql', gql: 'graphql', csproj: 'xml', props: 'xml', mk: 'makefile', dockerfile: 'dockerfile',
+}
+
+/** The highlight.js language of a file name, or null for plain text. */
+export function codeLanguage(fileName: string): string | null {
+  const lower = fileName.toLowerCase()
+  if (lower === 'dockerfile' || lower.endsWith('.dockerfile')) return 'dockerfile'
+  if (lower === 'makefile') return 'makefile'
+  const dot = lower.lastIndexOf('.')
+  return dot < 0 ? null : (CODE_LANGUAGES[lower.slice(dot + 1)] ?? null)
+}
 /** 3D models shown in the viewer (OD-124); a .gltf only when it holds its buffers and textures itself. */
 const MODEL_EXTENSIONS = ['glb', 'gltf', 'stl', 'obj']
 
@@ -35,7 +53,7 @@ export function previewKind(mimeType: string | null | undefined, mediaType: Medi
   if (mime.startsWith('video/')) return 'video'
   if (mime.startsWith('audio/')) return 'audio'
   if (mime === 'application/pdf' || mediaType === 'pdf') return 'pdf'
-  if (mime.startsWith('text/plain') || mime === 'text/csv' || mime === 'application/json' || TEXT_EXTENSIONS.includes(ext)) return 'text'
+  if (mime.startsWith('text/plain') || mime === 'text/csv' || mime === 'application/json' || TEXT_EXTENSIONS.includes(ext) || ext in CODE_LANGUAGES) return 'text'
   return 'none'
 }
 

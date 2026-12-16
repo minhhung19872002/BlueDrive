@@ -26,14 +26,14 @@ Chỉ ghi `Có` khi thấy bằng chứng trong mã; chỗ chưa xác nhận ghi
 | 4. Quyền và truy cập | 8 | 1 | 0 | 0 | 0 | 9 |
 | 5. Phiên bản và khôi phục | 7 | 0 | 1 | 0 | 0 | 8 |
 | 6. Đồng bộ (Desktop) | 16 | 2 | 1 | 0 | 0 | 19 |
-| 7. Xem và soạn thảo | 12 | 4 | 2 | 0 | 1 | 19 |
+| 7. Xem và soạn thảo | 13 | 3 | 2 | 0 | 1 | 19 |
 | 8. Bảng chi tiết, hoạt động, thuộc tính, nhãn | 9 | 2 | 0 | 0 | 0 | 11 |
 | 9. Tìm kiếm, sắp xếp, lọc, dạng xem | 12 | 1 | 1 | 0 | 0 | 14 |
 | 10. Yêu thích, lối tắt, thư viện dùng chung | 6 | 0 | 0 | 0 | 0 | 6 |
 | 11. Thông báo, email, hoạt động | 8 | 2 | 1 | 0 | 0 | 11 |
 | 12. Liên quan quản trị (người dùng thấy) | 7 | 2 | 1 | 0 | 2 | 12 |
 | 13. Di động và máy tính | 8 | 2 | 4 | 0 | 0 | 14 |
-| **Tổng** | **154** | **24** | **16** | **2** | **8** | **204** |
+| **Tổng** | **155** | **23** | **16** | **2** | **8** | **204** |
 
 ## 1. Shell / điều hướng
 
@@ -193,7 +193,7 @@ Chỉ ghi `Có` khi thấy bằng chứng trong mã; chỗ chưa xác nhận ghi
 | OD-122 | Phát video | Có | `MediaPreview` (tua tự do) | S: Play videos in OneDrive |
 | OD-123 | Phát âm thanh | Có | `MediaPreview`; mobile có màn nghe âm thanh | S: File types that you can preview in OneDrive |
 | OD-124 | Preview mô hình 3D | Có | Trình xem hiện tệp `.glb`, `.gltf` (tự chứa), `.stl`, `.obj` bằng three.js (MIT, nạp lười khi mở): kéo để xoay, cuộn/chụm để phóng to, tự canh giữa; tệp không đọc được thì báo và gợi ý tải xuống | S: File types that you can preview in OneDrive |
-| OD-125 | Preview mã nguồn / văn bản | Một phần | `TextPreview`: văn bản thuần, tối đa 1 MB đầu, không tô màu cú pháp | S: File types that you can preview in OneDrive |
+| OD-125 | Preview mã nguồn / văn bản | Có | `TextPreview`: tối đa 1 MB đầu; tệp mã nguồn (khoảng 40 đuôi: ts, js, py, cs, java, go, rs, sql, yaml, xml, Dockerfile…) được tô màu cú pháp bằng highlight.js (BSD-3, nạp lười), có cột số dòng, công tắc *Xuống dòng*, màu riêng cho chế độ tối; trên 300 000 ký tự thì hiện chữ thường | S: File types that you can preview in OneDrive |
 | OD-126 | Preview định dạng khác (PSD, AI, ZIP…) | Một phần | PSD/AI/INDD chỉ lưu và tải; không xem nội dung ZIP (`viewer.noPreview`) | S: File types that you can preview in OneDrive |
 | OD-127 | Tệp trước/sau trong trình xem | Có | `viewer.prev/next` | S: Find your way around OneDrive for work or school |
 | OD-128 | Soạn thảo trong trình duyệt | Có | `/files/:id/edit` — `OfficeEditorPage` (ONLYOFFICE), `/files/:id/office` (BlueOffice) | S: Edit documents in OneDrive |
