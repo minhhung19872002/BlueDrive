@@ -459,6 +459,27 @@ body {
   border-top: 1px solid var(--bd-border);
 }
 
+/* Group by (OD-159): a heading row per group that folds the group. */
+.bd-explorer-table .bd-group-row > td {
+  background: var(--bd-fill);
+}
+
+.bd-explorer-table .bd-group-heading {
+  max-width: 100%;
+  font-weight: 600;
+}
+
+.bd-explorer-table .bd-group-heading .bd-group-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.bd-explorer-table .bd-group-count {
+  margin-inline-start: 4px;
+  font-weight: 400;
+  color: var(--bd-text-secondary);
+}
+
 .bd-explorer-table .ant-table {
   border-radius: 8px;
 }

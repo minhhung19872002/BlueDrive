@@ -1,5 +1,6 @@
-import { Button, Dropdown, Table, Tag, Tooltip, Typography, type TableProps } from 'antd'
-import { CheckOutlined, DownloadOutlined, LockOutlined, MoreOutlined, ShareAltOutlined, StarFilled, TableOutlined } from '@ant-design/icons'
+import { useState } from 'react'
+import { Button, Checkbox, Dropdown, Table, Tag, Tooltip, Typography, type TableProps } from 'antd'
+import { CaretDownOutlined, CaretRightOutlined, CheckOutlined, DownloadOutlined, LockOutlined, MoreOutlined, ShareAltOutlined, StarFilled, TableOutlined } from '@ant-design/icons'
 import type { SorterResult, SortOrder } from 'antd/es/table/interface'
 import type { Breakpoint } from 'antd/es/_util/responsiveObserver'
 import { useTranslation } from 'react-i18next'
@@ -11,6 +12,7 @@ import { APPROVAL_COLORS, itemKey } from '../utils'
 import type { ItemViewProps } from './types'
 import FitDropdown from '../components/FitDropdown'
 import { LIST_COLUMNS, useListColumns, type ListColumn } from '@/stores/listColumns'
+import { GROUP_BYS, type ItemGroup } from './grouping'
 
 interface ItemListViewProps extends ItemViewProps {
   sort: string | undefined
@@ -19,7 +21,17 @@ interface ItemListViewProps extends ItemViewProps {
   infoOpen?: boolean
   /** Compact list (OD-155): lower rows and small icons, more items on screen. */
   compact?: boolean
+  /** Group by (OD-159): the items split into groups, or null. */
+  groups?: ItemGroup[] | null
 }
+
+/** A group's heading row in the table (OD-159); the items of a collapsed group are left out. */
+interface GroupRow {
+  group: ItemGroup
+}
+type Row = DriveItem | GroupRow
+const isGroup = (row: Row): row is GroupRow => 'group' in row
+const rowKey = (row: Row) => (isGroup(row) ? `group:${row.group.key}` : itemKey(row))
 
 const SORTABLE = ['name', 'size', 'updatedAt']
 
@@ -40,6 +52,19 @@ export default function ItemListView(props: ItemListViewProps) {
   const shown = useListColumns((s) => s.shown)
   const toggleColumn = useListColumns((s) => s.toggle)
   const resetColumns = useListColumns((s) => s.reset)
+  const groupBy = useListColumns((s) => s.groupBy)
+  const setGroupBy = useListColumns((s) => s.setGroupBy)
+  const [collapsed, setCollapsed] = useState<Set<string>>(new Set())
+  const toggleGroup = (key: string) =>
+    setCollapsed((now) => {
+      const next = new Set(now)
+      if (!next.delete(key)) next.add(key)
+      return next
+    })
+  const groups = props.groups ?? null
+  const rows: Row[] = groups
+    ? groups.flatMap((g) => [{ group: g } as Row, ...(collapsed.has(g.key) ? [] : g.items)])
+    : items
   // Phones keep the fixed short set (modified date only).
   const has = (c: ListColumn) => (isMobile ? c === 'updatedAt' : shown.includes(c))
   const columnLabel: Record<ListColumn, string> = {
@@ -191,11 +216,22 @@ export default function ItemListView(props: ItemListViewProps) {
                       icon: shown.includes(c) ? <CheckOutlined /> : <span className="bd-menu-icon-space" />,
                     })),
                     { type: 'divider' as const },
+                    {
+                      key: 'groupBy',
+                      label: t('drive.group.by'),
+                      children: GROUP_BYS.map((g) => ({
+                        key: `group:${g}`,
+                        label: g === 'none' ? t('drive.group.none') : columnLabel[g === 'modified' ? 'updatedAt' : g],
+                        icon: groupBy === g ? <CheckOutlined /> : <span className="bd-menu-icon-space" />,
+                      })),
+                    },
+                    { type: 'divider' as const },
                     { key: 'reset', label: t('drive.columnsReset') },
                   ],
                   onClick: ({ key, domEvent }) => {
                     domEvent.stopPropagation()
                     if (key === 'reset') resetColumns()
+                    else if (key.startsWith('group:')) setGroupBy(key.slice(6) as (typeof GROUP_BYS)[number])
                     else toggleColumn(key as ListColumn)
                   },
                 }}
@@ -224,31 +260,77 @@ export default function ItemListView(props: ItemListViewProps) {
       : []),
   ]
 
+  // Group headings: the name cell shows the heading (a button that folds the group), the other cells stay empty.
+  const tableColumns = (columns ?? []).map((col, index) => ({
+    ...col,
+    render: (value: unknown, row: Row, i: number) => {
+      if (!isGroup(row)) return col.render ? col.render(value, row, i) : (value as React.ReactNode)
+      if (index !== 0) return null
+      const open = !collapsed.has(row.group.key)
+      return (
+        <Button
+          type="text"
+          size="small"
+          className="bd-group-heading"
+          icon={open ? <CaretDownOutlined /> : <CaretRightOutlined />}
+          aria-expanded={open}
+          onClick={() => toggleGroup(row.group.key)}
+        >
+          <span className="bd-group-label">{row.group.label}</span>
+          <span className="bd-group-count">({row.group.items.length})</span>
+        </Button>
+      )
+    },
+  })) as TableProps<Row>['columns']
+
   return (
-    <Table<DriveItem>
-      rowKey={itemKey}
+    <Table<Row>
+      rowKey={rowKey}
       size={compact ? 'small' : 'middle'}
       className={compact ? 'bd-explorer-table bd-explorer-table-compact' : 'bd-explorer-table'}
-      dataSource={items}
-      columns={columns}
+      dataSource={rows}
+      columns={tableColumns}
       loading={loading}
       pagination={false}
       locale={{ emptyText: empty }}
       rowSelection={{
         selectedRowKeys: [...selected],
-        onChange: (keys) => props.onSelectionChange(keys as string[]),
+        onChange: (keys) => props.onSelectionChange((keys as string[]).filter((k) => !k.startsWith('group:'))),
         columnWidth: 40,
+        getCheckboxProps: (row) => (isGroup(row) ? { disabled: true } : {}),
+        // A group's heading selects or clears all its items.
+        renderCell: (_checked, row, _i, node) => {
+          if (!isGroup(row)) return node
+          const keys = row.group.items.map(itemKey)
+          const count = keys.filter((k) => selected.has(k)).length
+          return (
+            <Checkbox
+              checked={count > 0 && count === keys.length}
+              indeterminate={count > 0 && count < keys.length}
+              aria-label={t('drive.group.select', { name: row.group.label })}
+              onChange={(e) => {
+                const next = new Set(selected)
+                for (const k of keys) {
+                  if (e.target.checked) next.add(k)
+                  else next.delete(k)
+                }
+                props.onSelectionChange([...next])
+              }}
+            />
+          )
+        },
       }}
-      rowClassName={(item) => {
-        const key = itemKey(item)
+      rowClassName={(row) => {
+        if (isGroup(row)) return 'bd-group-row'
+        const key = itemKey(row)
         return [selected.has(key) ? 'bd-row-selected' : '', dropTarget === key ? 'bd-drop-target' : ''].join(' ')
       }}
       onChange={(_p, _f, sorter) => {
-        const s = (Array.isArray(sorter) ? sorter[0] : sorter) as SorterResult<DriveItem>
+        const s = (Array.isArray(sorter) ? sorter[0] : sorter) as SorterResult<Row>
         const key = String(s?.columnKey ?? '')
         onSortChange(s?.order && SORTABLE.includes(key) ? `${s.order === 'descend' ? '-' : ''}${key}` : undefined)
       }}
-      onRow={(item) => ({
+      onRow={(item) => isGroup(item) ? {} : ({
         ...props.dragProps(item),
         onClick: (e) => {
           // Clicks inside portaled menus bubble through React to the row: ignore them.
