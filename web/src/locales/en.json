@@ -949,6 +949,16 @@
     "libraries": "Libraries",
     "activity": "Recent activity"
   },
+  "myTemplates": {
+    "create": "Create",
+    "menu": "From a template",
+    "title": "New from a template",
+    "empty": "You have no templates yet. In My files, open a file's menu and choose \"Save as template\".",
+    "save": "Save as template",
+    "saved": "Saved as a template: find it under New › From a template.",
+    "removed": "Template removed.",
+    "remove": "Remove template {{name}}"
+  },
   "checkPermissions": {
     "title": "Check permissions",
     "button": "Check permissions",

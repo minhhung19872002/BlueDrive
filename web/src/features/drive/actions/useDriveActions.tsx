@@ -2,6 +2,7 @@ import { ooOpenDocument } from '@/features/office/ooDesktop'
 import { useCallback, useState, type ReactNode } from 'react'
 import { App, Button, Drawer, type MenuProps } from 'antd'
 import {
+  FileAddOutlined,
   CommentOutlined,
   CopyOutlined,
   UserSwitchOutlined,
@@ -29,6 +30,7 @@ import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router-dom'
 import { createShortcut, deleteItems, deleteShortcut, getDownloadUrl, getZipUrl, renameFile, setFavorite, setPinned, startDownload, updateFolder } from '@/api/drive'
 import { showApiError } from '@/api/errors'
+import { addTemplate } from '@/api/libraries'
 import { qk } from '@/api/queryKeys'
 import { editorUrl, isOfficeEditable, isOfficeFile, needsOfficeViewer } from '@/features/office/officeFiles'
 import AccessDialog, { type AccessTarget } from '@/features/sharing/AccessDialog'
@@ -46,6 +48,7 @@ import TransferOwnershipModal from '../dialogs/TransferOwnershipModal'
 import FileDetailsTabs, { type DetailsTab } from '../info/FileDetailsTabs'
 import InfoPanel from '../info/InfoPanel'
 import { useClearClipboardIfContains } from '../useClipboard'
+import { defaultLibraryId } from '../templates/templateLibrary'
 import { folderUrl, toRef } from '../utils'
 import FileViewerModal from '../viewer/FileViewerModal'
 
@@ -101,6 +104,7 @@ export type ItemAction =
   | 'removeShortcut'
   | 'requestAccess'
   | 'transferOwnership'
+  | 'saveAsTemplate'
 
 interface DriveActionsOptions {
   /** Open a folder in place (explorer). Default: navigate to the folder's explorer page. */
@@ -167,6 +171,10 @@ export function useDriveActions(options: DriveActionsOptions = {}) {
     [navigate, onOpenFolder, personalWorkspaceId, t],
   )
 
+  const saveAsTemplate = useApiMutation(
+    async (item: DriveItem) => addTemplate(item.workspaceId, await defaultLibraryId(item.workspaceId), item.id),
+    { invalidate: [['my-templates']], successMessage: t('myTemplates.saved') },
+  )
   const addShortcut = useApiMutation((item: DriveItem) => createShortcut(item.id), {
     successMessage: t('shortcut.added'),
     invalidate: [qk.drive],
@@ -373,6 +381,9 @@ export function useDriveActions(options: DriveActionsOptions = {}) {
       // Spec 1.1: only what is in my own drive can be given away (in a Space it belongs to the Space).
       if (single && single.workspaceId === personalWorkspaceId && shown('transferOwnership'))
         list.push({ key: 'transferOwnership', icon: <UserSwitchOutlined />, label: t('ownership.menu') })
+      // OD-033: a file of My files becomes a template of "New › From a template".
+      if (single?.type === 'file' && single.workspaceId === personalWorkspaceId && shown('saveAsTemplate'))
+        list.push({ key: 'saveAsTemplate', icon: <FileAddOutlined />, label: t('myTemplates.save') })
       if (canDelete && shown('delete'))
         list.push({ key: 'delete', icon: <DeleteOutlined />, label: t('actions.delete'), danger: true, extra: 'Del' })
       return compactDividers(list)
@@ -398,6 +409,8 @@ export function useDriveActions(options: DriveActionsOptions = {}) {
           return addShortcut.mutate(single)
         case 'transferOwnership':
           return setTransferring(single)
+        case 'saveAsTemplate':
+          return saveAsTemplate.mutate(single)
         case 'open':
           return open(single)
         case 'openEditor':
@@ -435,7 +448,7 @@ export function useDriveActions(options: DriveActionsOptions = {}) {
           return remove(items)
       }
     },
-    [addShortcut, copyLink, copyTo, details, download, info, manageAccess, moveTo, navigate, open, pin, remove, removeShortcuts, setStar, share],
+    [addShortcut, copyLink, copyTo, details, download, info, manageAccess, moveTo, navigate, open, pin, remove, removeShortcuts, saveAsTemplate, setStar, share],
   )
 
   const dialogs: ReactNode = (

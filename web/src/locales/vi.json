@@ -921,6 +921,16 @@
     "libraries": "Thư viện",
     "activity": "Hoạt động gần đây"
   },
+  "myTemplates": {
+    "create": "Tạo",
+    "menu": "Từ mẫu",
+    "title": "Tạo mới từ mẫu",
+    "empty": "Bạn chưa có mẫu nào. Trong Tệp của tôi, mở menu của một tệp và chọn \"Lưu làm mẫu\".",
+    "save": "Lưu làm mẫu",
+    "saved": "Đã lưu làm mẫu: dùng ở Mới › Từ mẫu.",
+    "removed": "Đã gỡ mẫu.",
+    "remove": "Gỡ mẫu {{name}}"
+  },
   "checkPermissions": {
     "title": "Kiểm tra quyền",
     "button": "Kiểm tra quyền",

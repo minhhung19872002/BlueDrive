@@ -21,7 +21,7 @@ Chỉ ghi `Có` khi thấy bằng chứng trong mã; chỗ chưa xác nhận ghi
 | Khu vực | Có | Một phần | Chưa | Cố ý khác | Ngoài phạm vi | Tổng |
 |---|---|---|---|---|---|---|
 | 1. Shell / điều hướng | 17 | 3 | 4 | 0 | 3 | 27 |
-| 2. Thao tác tệp | 21 | 2 | 1 | 1 | 2 | 27 |
+| 2. Thao tác tệp | 22 | 1 | 1 | 1 | 2 | 27 |
 | 3. Chia sẻ | 24 | 2 | 0 | 1 | 0 | 27 |
 | 4. Quyền và truy cập | 8 | 1 | 0 | 0 | 0 | 9 |
 | 5. Phiên bản và khôi phục | 7 | 0 | 1 | 0 | 0 | 8 |
@@ -33,7 +33,7 @@ Chỉ ghi `Có` khi thấy bằng chứng trong mã; chỗ chưa xác nhận ghi
 | 11. Thông báo, email, hoạt động | 8 | 2 | 1 | 0 | 0 | 11 |
 | 12. Liên quan quản trị (người dùng thấy) | 7 | 2 | 1 | 0 | 2 | 12 |
 | 13. Di động và máy tính | 8 | 2 | 4 | 0 | 0 | 14 |
-| **Tổng** | **157** | **21** | **16** | **2** | **8** | **204** |
+| **Tổng** | **158** | **20** | **16** | **2** | **8** | **204** |
 
 ## 1. Shell / điều hướng
 
@@ -76,7 +76,7 @@ Chỉ ghi `Có` khi thấy bằng chứng trong mã; chỗ chưa xác nhận ghi
 | OD-030 | New text document | Có | `header.newText` (.txt) | S: Create a document in OneDrive |
 | OD-031 | New OneNote notebook / Visio / Clipchamp / Designer | Ngoài phạm vi | Ứng dụng riêng của Microsoft | S: Create a document in OneDrive |
 | OD-032 | New Forms survey / Excel survey | Ngoài phạm vi | Microsoft Forms; BlueSite có biểu mẫu danh sách `/forms/:token` (giấy phép riêng) | S: Create a form in OneDrive |
-| OD-033 | Create from template | Một phần | Chỉ trong thư viện Space: *Mới theo mẫu* (`POST .../libraries/{libraryId}/templates/{templateId}/create`); Drive của tôi không có bộ mẫu | S: Create a document from a template |
+| OD-033 | Create from template | Có | Tệp của tôi: menu của tệp › *Lưu làm mẫu*, rồi *Mới › Từ mẫu* chọn mẫu, đặt tên, tạo bản sao ở thư mục đang mở (gỡ mẫu ngay trong hộp thoại; `LibraryTests.My_files_have_templates_of_their_own`); thư viện Space: *Mới theo mẫu* (`POST .../libraries/{libraryId}/templates/{templateId}/create`) | S: Create a document from a template |
 | OD-034 | Upload files | Có | `drive.uploadFiles`; tus tiếp tục từ chỗ dừng (`/tus`, `POST /api/v1/uploads/{tusId}/complete`), `POST /files/upload` | S: Upload files and photos to OneDrive |
 | OD-035 | Upload folder | Có | `drive.uploadFolder` (`filePicker.ts`, giữ cây thư mục) | S: Upload files and photos to OneDrive |
 | OD-036 | Drag and drop upload | Có | Kéo thả từ máy vào cửa sổ (`useUploadLauncher`) | S: Upload files and photos to OneDrive |

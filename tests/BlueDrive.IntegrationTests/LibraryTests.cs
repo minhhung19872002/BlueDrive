@@ -136,6 +136,31 @@ public class LibraryTests(ApiFactory factory)
     }
 
     [Fact]
+    public async Task My_files_have_templates_of_their_own()
+    {
+        // OD-033: "New › From a template" in My files uses the personal drive's default library.
+        var (me, _, _) = await factory.CreateUserClientAsync("bien_tap");
+        var (other, _, _) = await factory.CreateUserClientAsync("bien_tap");
+        var ws = await StorageTests.PersonalWorkspaceAsync(me);
+        var lib = (await (await me.GetAsync($"/api/v1/workspaces/{ws}/libraries")).ReadJsonAsync()).EnumerateArray()
+            .Single(l => l.GetProperty("isDefault").GetBoolean()).GetProperty("id").GetGuid();
+        var source = (await StorageTests.UploadAsync(me, ws, null, "Báo cáo tuần.txt", "Tuần: ...\nViệc đã làm:"u8.ToArray())).GetProperty("fileId").GetGuid();
+        var folder = (await (await me.PostAsJsonAsync("/api/v1/folders", new { workspaceId = ws, name = "Tháng 12" })).ReadJsonAsync()).GetProperty("id").GetGuid();
+        var templates = $"/api/v1/workspaces/{ws}/libraries/{lib}/templates";
+
+        (await other.PostAsJsonAsync(templates, new { fileId = source })).StatusCode.Should().NotBe(HttpStatusCode.OK, "someone else's drive");
+        var tpl = (await (await me.PostAsJsonAsync(templates, new { fileId = source })).ReadJsonAsync()).GetProperty("id").GetGuid();
+        (await (await me.GetAsync(templates)).ReadJsonAsync()).EnumerateArray().Should().ContainSingle(t => t.GetProperty("name").GetString() == "Báo cáo tuần");
+
+        var made = (await (await me.PostAsJsonAsync($"{templates}/{tpl}/create", new { folderId = folder, name = "Báo cáo tuần 51" })).ReadJsonAsync()).GetProperty("fileId").GetGuid();
+        var detail = await (await me.GetAsync($"/api/v1/files/{made}")).ReadJsonAsync();
+        detail.GetProperty("name").GetString().Should().Be("Báo cáo tuần 51.txt");
+        detail.GetProperty("folderId").GetGuid().Should().Be(folder);
+        (await me.DeleteAsync($"{templates}/{tpl}")).StatusCode.Should().Be(HttpStatusCode.NoContent);
+        (await (await me.GetAsync(templates)).ReadJsonAsync()).GetArrayLength().Should().Be(0);
+    }
+
+    [Fact]
     public async Task Files_that_need_attention_lack_a_required_value_in_any_folder()
     {
         var (owner, _, _) = await factory.CreateUserClientAsync("bien_tap");

@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import PageHeader from '@/components/PageHeader'
 import FileExplorer from '@/features/drive/explorer/FileExplorer'
 import { useFolderSearchParam } from '@/features/drive/useFolderSearchParam'
+import { useMyTemplatesNew } from '@/features/drive/templates/useMyTemplatesNew'
 import { useOfficeNewExtensions } from '@/features/office/useOfficeNewMenu'
 import { useAuthStore } from '@/stores/auth'
 
@@ -12,14 +13,18 @@ export default function MyDrivePage() {
   const workspaceId = useAuthStore((s) => s.user?.personalWorkspaceId)
   const [folderId, setFolderId] = useFolderSearchParam()
   const officeItems = useOfficeNewExtensions()
+  const templates = useMyTemplatesNew()
   if (!workspaceId) return <Result status="info" title={t('menu.myDrive')} subTitle={t('drive.noPersonalWorkspace')} />
   return (
-    <FileExplorer
-      workspaceId={workspaceId}
-      folderId={folderId}
-      onFolderChange={setFolderId}
-      header={<PageHeader title={t('menu.myDrive')} />}
-      extraNewMenuItems={officeItems}
-    />
+    <>
+      <FileExplorer
+        workspaceId={workspaceId}
+        folderId={folderId}
+        onFolderChange={setFolderId}
+        header={<PageHeader title={t('menu.myDrive')} />}
+        extraNewMenuItems={[...officeItems, templates.extension]}
+      />
+      {templates.dialog}
+    </>
   )
 }

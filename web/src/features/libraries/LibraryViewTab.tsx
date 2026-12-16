@@ -261,7 +261,7 @@ export default function LibraryViewTab({ workspaceId }: { workspaceId: string })
         <Modal
           open
           title={t('library.newFromTemplateTitle', { name: newFrom.name })}
-          okText={t('library.create')}
+          okText={t('myTemplates.create')}
           okButtonProps={{ disabled: !newName.trim(), loading: create.isPending }}
           onOk={() => create.mutate(undefined)}
           onCancel={() => setNewFrom(null)}
