@@ -6,7 +6,7 @@ import { useApiMutation } from '@/hooks/useApiMutation'
 
 const KEY = ['notification-preferences']
 
-/** OneDrive's notification settings (OD-171): emails the person may turn off; in-app notifications stay. */
+/** OneDrive's notification settings (OD-171): emails the person may turn off or on (daily summary); in-app notifications stay. */
 export default function NotificationSettings() {
   const { t } = useTranslation()
   const queryClient = useQueryClient()
@@ -17,7 +17,7 @@ export default function NotificationSettings() {
   })
   if (!prefs.data) return <Skeleton active paragraph={{ rows: 3 }} />
   const data = prefs.data
-  const option = (key: 'emailOnShare' | 'emailOnMassDelete' | 'emailOnSharedEdit', id: string) => (
+  const option = (key: 'emailOnShare' | 'emailOnMassDelete' | 'emailOnSharedEdit' | 'dailyDigest', id: string) => (
     <div style={{ display: 'flex', gap: 12, alignItems: 'flex-start' }}>
       <Switch id={id} checked={data[key]} loading={save.isPending} onChange={(on) => save.mutate({ ...data, [key]: on })} />
       <label htmlFor={id} style={{ minWidth: 0 }}>
@@ -34,6 +34,7 @@ export default function NotificationSettings() {
       {option('emailOnShare', 'email-on-share')}
       {option('emailOnSharedEdit', 'email-on-shared-edit')}
       {option('emailOnMassDelete', 'email-on-mass-delete')}
+      {option('dailyDigest', 'email-daily-digest')}
     </div>
   )
 }

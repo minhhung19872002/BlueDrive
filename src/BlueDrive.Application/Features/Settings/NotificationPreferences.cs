@@ -21,11 +21,12 @@ public static class EmailKinds
 }
 
 /// <summary>OneDrive's notification settings (OD-171): which emails the signed-in person gets.</summary>
-public sealed record NotificationPreferencesDto(bool EmailOnShare, bool EmailOnMassDelete, bool EmailOnSharedEdit);
+public sealed record NotificationPreferencesDto(bool EmailOnShare, bool EmailOnMassDelete, bool EmailOnSharedEdit, bool DailyDigest = false);
 
 public sealed record GetNotificationPreferencesQuery : IRequest<NotificationPreferencesDto>;
 
-public sealed record SaveNotificationPreferencesCommand(bool EmailOnShare, bool EmailOnMassDelete = true, bool EmailOnSharedEdit = true) : IRequest<NotificationPreferencesDto>;
+public sealed record SaveNotificationPreferencesCommand(bool EmailOnShare, bool EmailOnMassDelete = true, bool EmailOnSharedEdit = true, bool? DailyDigest = null)
+    : IRequest<NotificationPreferencesDto>;
 
 public sealed class NotificationPreferencesHandlers(IAppDbContext db, ICurrentUser me)
     : IRequestHandler<GetNotificationPreferencesQuery, NotificationPreferencesDto>, IRequestHandler<SaveNotificationPreferencesCommand, NotificationPreferencesDto>
@@ -33,8 +34,9 @@ public sealed class NotificationPreferencesHandlers(IAppDbContext db, ICurrentUs
     public async Task<NotificationPreferencesDto> Handle(GetNotificationPreferencesQuery q, CancellationToken ct)
     {
         var uid = me.RequireUserId();
-        var off = await db.Users.AsNoTracking().Where(u => u.Id == uid).Select(u => u.EmailOptOuts).FirstAsync(ct);
-        return new NotificationPreferencesDto(!off.Contains(EmailKinds.Share), !off.Contains(EmailKinds.MassDelete), !off.Contains(EmailKinds.SharedEdit));
+        var u = await db.Users.AsNoTracking().Where(u => u.Id == uid).Select(u => new { u.EmailOptOuts, u.EmailDailyDigest }).FirstAsync(ct);
+        var off = u.EmailOptOuts;
+        return new NotificationPreferencesDto(!off.Contains(EmailKinds.Share), !off.Contains(EmailKinds.MassDelete), !off.Contains(EmailKinds.SharedEdit), u.EmailDailyDigest);
     }
 
     public async Task<NotificationPreferencesDto> Handle(SaveNotificationPreferencesCommand cmd, CancellationToken ct)
@@ -46,7 +48,8 @@ public sealed class NotificationPreferencesHandlers(IAppDbContext db, ICurrentUs
         if (!cmd.EmailOnMassDelete) off.Add(EmailKinds.MassDelete);
         if (!cmd.EmailOnSharedEdit) off.Add(EmailKinds.SharedEdit);
         user.EmailOptOuts = off;
+        if (cmd.DailyDigest is { } digest) user.EmailDailyDigest = digest; // older clients do not send it
         await db.SaveChangesAsync(ct);
-        return new NotificationPreferencesDto(cmd.EmailOnShare, cmd.EmailOnMassDelete, cmd.EmailOnSharedEdit);
+        return new NotificationPreferencesDto(cmd.EmailOnShare, cmd.EmailOnMassDelete, cmd.EmailOnSharedEdit, user.EmailDailyDigest);
     }
 }

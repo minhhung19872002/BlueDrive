@@ -28,6 +28,8 @@ export interface NotificationPreferences {
   emailOnMassDelete: boolean
   /** Email when someone else edited a file of mine (OD-170). */
   emailOnSharedEdit: boolean
+  /** A morning email of the notifications not read yet (off unless turned on). */
+  dailyDigest: boolean
 }
 
 export async function getNotificationPreferences(): Promise<NotificationPreferences> {

@@ -217,6 +217,8 @@
       "emailOnMassDeleteHint": "Email (và thông báo) khi từ 50 mục trở lên rời khỏi tệp của bạn trong một giờ, kèm liên kết tới Thùng rác.",
       "emailOnSharedEdit": "Gửi email khi người khác sửa tệp của tôi",
       "emailOnSharedEditHint": "Báo khi người được chia sẻ lưu thay đổi vào tệp của bạn (mỗi tệp tối đa một lần mỗi ngày).",
+      "dailyDigest": "Gửi tôi bản tóm tắt hằng ngày",
+      "dailyDigestHint": "7:00 sáng mỗi ngày (giờ Việt Nam), một email gồm các thông báo bạn chưa đọc. Không có gì mới thì không gửi.",
       "saved": "Đã lưu cài đặt thông báo"
     },
     "hint": "Cập nhật thông tin liên hệ của bạn. Tên đăng nhập, đơn vị và vai trò do quản trị viên quản lý.",

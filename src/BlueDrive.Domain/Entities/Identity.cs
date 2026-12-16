@@ -59,6 +59,10 @@ public class User : AuditableEntity
     public List<string> Licenses { get; set; } = [];
     /// <summary>Emails the person turned off in "Thông báo" (<c>share</c>: someone shared an item with me). In-app notifications stay.</summary>
     public List<string> EmailOptOuts { get; set; } = [];
+    /// <summary>OD-171: the person asked for a morning email of the notifications they have not read (off unless they turn it on).</summary>
+    public bool EmailDailyDigest { get; set; }
+    /// <summary>When the last daily digest went to this person (a rerun of the job the same day sends nothing).</summary>
+    public DateTime? EmailDigestSentAt { get; set; }
     /// <summary>
     /// BlueID: when (the event's <c>toe</c>, UTC) a BlueID event last changed this person's licences, roles or state. A token issued at or
     /// before it carries the older picture and no longer overwrites them (events arrive before the next token).

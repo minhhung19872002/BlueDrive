@@ -189,6 +189,7 @@ public sealed class StorageRecurringJobs(IRecurringJobManager jobs) : IRecurring
         Each<FolderAlertsJob>("folder-alerts", "*/5 * * * *");
         Each<MassDeleteNoticesJob>("mass-delete-notices", "*/15 * * * *");
         Each<SharedEditNoticesJob>("shared-edit-notices", "20 * * * *");
+        Each<NotificationDigestJob>("notification-digest", "0 7 * * *", Vietnam);
         Each<LibraryRulesJob>("library-rules", "*/5 * * * *");
         Each<ContentTypeSyncJob>("bluesite-content-type-sync", "*/5 * * * *");
         // Nightly: daily analytics of the last 3 days rebuilt from the raw views; monthly partitions created ahead.
@@ -320,6 +321,20 @@ public sealed class SharedEditNoticesJob(Application.Features.Storage.SharedEdit
     {
         var n = await runner.RunAsync(clock.GetUtcNow().UtcDateTime, ct);
         if (n > 0) logger.LogInformation("Đã báo {Count} người về tệp được người khác sửa", n);
+        return n;
+    }
+}
+
+/// <summary>OD-171: the morning summary of unread notifications, for the people who asked for it.</summary>
+public sealed class NotificationDigestJob(Application.Features.Settings.NotificationDigestRunner runner, TimeProvider clock, ILogger<NotificationDigestJob> logger)
+{
+    [AutomaticRetry(Attempts = 1)]
+    [DisableConcurrentExecution(600)]
+    [Queue(HangfireSetup.QueueMaintenance)]
+    public async Task<int> RunAsync(CancellationToken ct)
+    {
+        var n = await runner.RunAsync(clock.GetUtcNow().UtcDateTime, ct);
+        if (n > 0) logger.LogInformation("Đã gửi {Count} thư tóm tắt thông báo hằng ngày", n);
         return n;
     }
 }

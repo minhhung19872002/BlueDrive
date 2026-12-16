@@ -7300,6 +7300,14 @@ namespace BlueDrive.Infrastructure.Persistence.Migrations
                         .HasColumnType("text")
                         .HasColumnName("email");
 
+                    b.Property<bool>("EmailDailyDigest")
+                        .HasColumnType("boolean")
+                        .HasColumnName("email_daily_digest");
+
+                    b.Property<DateTime?>("EmailDigestSentAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("email_digest_sent_at");
+
                     b.Property<string>("EmailHash")
                         .HasColumnType("text")
                         .HasColumnName("email_hash");
