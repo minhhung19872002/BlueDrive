@@ -35,10 +35,11 @@ Bảng theo dõi: `docs/so-sanh-onedrive.md` và `docs/so-sanh-sharepoint.md`. K
 | SP-262 | Tìm trong nội dung RTF, trang web không lẫn thẻ/script; phép thử PDF | 3119c63 |
 | OD-171 | Email tóm tắt thông báo chưa đọc hằng ngày (7:00, tự bật) | fda79d9 |
 | SP-040 | Cài đặt site › Chia sẻ (chỉ chủ site được chia sẻ) | 13532b9 |
+| SP-246 | Cột site: tạo, thêm vào danh sách/thư viện, đẩy thay đổi | (commit này) |
 
 Tổng còn lại sau đợt này:
 - OneDrive: 161 Có, 17 Một phần, 16 Chưa.
-- SharePoint: 261 Có, 20 Một phần, 8 Chưa.
+- SharePoint: 262 Có, 19 Một phần, 8 Chưa.
 
 ## Đang dở
 
@@ -82,6 +83,6 @@ Không có. Cây làm việc sạch, không có thay đổi chưa commit.
 
 ## Trạng thái 2026-12-16 (tạm dừng theo yêu cầu)
 
-Đã commit trên `main`, **chưa push** (chờ Hung OK để triển khai cả đợt): 3119c63 (SP-262), fda79d9 (OD-171), 13532b9 (SP-040), cùng commit
-ghi trạng thái này. Mỗi commit đã qua `ci.ps1` phần máy chủ, phép thử tích hợp liên quan và phép đo bố cục 72/72. Không có việc dở.
-Việc tiếp theo: SP-246 (trang "Cột site"), SP-054 (dung lượng theo thư mục cho chủ site), SP-240, rồi các dòng "Một phần" khác.
+Đã commit trên `main`, **chưa push** (chờ Hung OK để triển khai cả đợt): 3119c63 (SP-262), fda79d9 (OD-171), 13532b9 (SP-040), f555709
+(tài liệu) và SP-246 (2026-12-19). Mỗi commit đã qua `ci.ps1` phần máy chủ, phép thử tích hợp liên quan và phép đo bố cục 72/72. Không có việc dở.
+Việc tiếp theo: SP-054 (dung lượng theo thư mục cho chủ site), SP-240, rồi các dòng "Một phần" khác.

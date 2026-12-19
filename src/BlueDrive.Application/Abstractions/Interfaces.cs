@@ -45,6 +45,7 @@ public interface IAppDbContext
     DbSet<ListVisit> ListVisits { get; }
     DbSet<TermGroup> TermGroups { get; }
     DbSet<ContentType> ContentTypes { get; }
+    DbSet<SiteColumn> SiteColumns { get; }
     DbSet<ContentTypeLink> ContentTypeLinks { get; }
     DbSet<FileText> FileTexts { get; }
     DbSet<Space> Spaces { get; }

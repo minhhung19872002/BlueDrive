@@ -17,6 +17,7 @@ import { useApiMutation } from '@/hooks/useApiMutation'
 import { formatDateTime } from '@/utils/format'
 import { ColumnEditor, ViewEditor } from './SchemaEditors'
 import { ContainerContentTypes } from './ContentTypesScreen'
+import { AddFromSiteColumns } from './SiteColumns'
 
 function General({ list }: { list: SiteListInfo }) {
   const { t } = useTranslation()
@@ -88,7 +89,10 @@ function Columns({ list }: { list: SiteListInfo }) {
   }
   return (
     <>
-      <Button type="primary" icon={<PlusOutlined />} onClick={() => setEditing('new')} style={{ marginBottom: 12 }}>{t('lists.columns.add')}</Button>
+      <Space wrap style={{ marginBottom: 12 }}>
+        <Button type="primary" icon={<PlusOutlined />} onClick={() => setEditing('new')}>{t('lists.columns.add')}</Button>
+        <AddFromSiteColumns containerId={list.id} kind="list" onAdded={() => void qc.invalidateQueries({ queryKey: ['lists', list.id] })} />
+      </Space>
       <Table<ListColumn>
         rowKey="id"
         size="small"

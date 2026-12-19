@@ -119,6 +119,32 @@ export const detachContentType = async (containerId: string, typeId: string) => 
   await api.delete(`/containers/${containerId}/content-types/${typeId}`)
 }
 
+/** SP-246: a site column — one column definition added to many lists and libraries. */
+export interface SiteColumn {
+  id: string
+  scope: 'tenant' | 'hub' | 'site'
+  scopeId?: string | null
+  group: string
+  column: CtColumn
+  /** Lists and libraries using it. */
+  used: number
+  canEdit: boolean
+}
+
+export const listSiteColumns = async (siteId?: string) => (await api.get<SiteColumn[]>('/site-columns', { params: { siteId } })).data
+export const saveSiteColumn = async (
+  body: { scope: SiteColumn['scope']; scopeId?: string | null; group?: string | null; column: CtColumn; pushToLists?: boolean },
+  id?: string,
+) => (id ? (await api.put<{ id: string }>(`/site-columns/${id}`, body)).data.id : (await api.post<{ id: string }>('/site-columns', body)).data.id)
+export const deleteSiteColumn = async (id: string) => {
+  await api.delete(`/site-columns/${id}`)
+}
+/** Site columns a list or library can still add. */
+export const availableSiteColumns = async (containerId: string, kind: 'list' | 'library', workspaceId?: string) =>
+  (await api.get<SiteColumn[]>(`/containers/${containerId}/site-columns`, { params: { kind, workspaceId } })).data
+export const addSiteColumn = async (containerId: string, body: { siteColumnId: string; kind: 'list' | 'library'; workspaceId?: string }) =>
+  (await api.post<{ id: string }>(`/containers/${containerId}/site-columns`, body)).data.id
+
 export const createTranslation = async (pageId: string, language: string, translatorId?: string) =>
   (await api.post<{ id: string }>(`/pages/${pageId}/translations`, { language, translatorId })).data.id
 export const updateTranslation = async (pageId: string, status: 'not_started' | 'in_progress' | 'done' | 'needs_update', translatorId?: string | null) => {

@@ -375,6 +375,8 @@ public class LibraryColumn : Entity
     public Guid? TermSetId { get; set; }
     /// <summary>Several values (person, lookup, term, image not).</summary>
     public bool Multi { get; set; }
+    /// <summary>SP-246: the site column this column was added from (its changes can be pushed here).</summary>
+    public Guid? SiteColumnId { get; set; }
     /// <summary>ISO 4217 code of a currency column.</summary>
     public string? Currency { get; set; }
     /// <summary>Hidden from forms and new views (system columns of a template).</summary>

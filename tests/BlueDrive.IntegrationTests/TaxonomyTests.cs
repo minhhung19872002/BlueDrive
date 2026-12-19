@@ -213,4 +213,57 @@ public class TaxonomyTests(ApiFactory factory)
         ParentOf("Miền Nam, Tây Nam Bộ").Should().BeNull();
         set.GetProperty("set").GetProperty("description").GetString().Should().Be("Tỉnh và huyện");
     }
+
+    [Fact]
+    public async Task Site_columns_are_added_to_lists_and_libraries_and_their_changes_pushed()
+    {
+        // SP-246: Site settings › Site columns; "Add a column › From site columns" in a list and in a library.
+        await SiteTests.EnableSitesAsync(factory);
+        var (owner, _, _) = await factory.CreateUserClientAsync("bien_tap");
+        var (member, memberId, _) = await factory.CreateUserClientAsync("bien_tap");
+        var site = await SiteTests.CreateSiteAsync(owner, "Cột dùng chung");
+        var siteId = site.GetProperty("id").GetGuid();
+        var spaceId = site.GetProperty("spaceId").GetGuid();
+        (await owner.PostAsJsonAsync($"/api/v1/workspaces/{spaceId}/members", new { userIds = new[] { memberId }, role = "viewer" })).IsSuccessStatusCode.Should().BeTrue();
+        object Column(string name, params string[] choices) => new { key = "trang_thai", name, type = "choice", required = true, choices };
+
+        (await member.PostAsJsonAsync("/api/v1/site-columns", new { scope = "site", scopeId = siteId, column = Column("Trạng thái", "Mới") }))
+            .StatusCode.Should().Be(HttpStatusCode.Forbidden, "only who manages the site's lists (Edit and above, as SharePoint's Manage Lists) makes site columns");
+        (await owner.PostAsJsonAsync("/api/v1/site-columns", new { scope = "site", scopeId = siteId, column = new { key = "x", name = "Tính", type = "calculated", formula = "=1", resultType = "number" } }))
+            .StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        var status = await IdAsync(await owner.PostAsJsonAsync("/api/v1/site-columns", new { scope = "site", scopeId = siteId, group = "Hồ sơ", column = Column("Trạng thái", "Mới", "Đã duyệt") }));
+        // Same code in the same scope: a second column gets its own.
+        var second = await IdAsync(await owner.PostAsJsonAsync("/api/v1/site-columns", new { scope = "site", scopeId = siteId, column = Column("Trạng thái 2", "A") }));
+
+        var list = await IdAsync(await owner.PostAsJsonAsync($"/api/v1/sites/{siteId}/lists", new { title = "Hồ sơ" }));
+        await IdAsync(await owner.PostAsJsonAsync($"/api/v1/containers/{list}/site-columns", new { siteColumnId = status, kind = "list" }));
+        (await (await owner.GetAsync($"/api/v1/containers/{list}/site-columns?kind=list")).ReadJsonAsync()).EnumerateArray().Select(c => c.GetProperty("id").GetGuid())
+            .Should().Equal([second], "what the list already has is not offered again");
+        (await owner.PostAsJsonAsync($"/api/v1/containers/{list}/site-columns", new { siteColumnId = status, kind = "list" })).StatusCode.Should().Be(HttpStatusCode.Conflict);
+        await IdAsync(await owner.PostAsJsonAsync($"/api/v1/containers/{list}/site-columns", new { siteColumnId = second, kind = "list" }));
+        var library = (await (await owner.GetAsync($"/api/v1/sites/{siteId}/contents")).ReadJsonAsync()).GetProperty("libraries").EnumerateArray().First().GetProperty("id").GetGuid();
+        await IdAsync(await owner.PostAsJsonAsync($"/api/v1/containers/{library}/site-columns", new { siteColumnId = status, kind = "library", workspaceId = spaceId }));
+
+        var columns = (await (await owner.GetAsync("/api/v1/site-columns?siteId=" + siteId)).ReadJsonAsync()).EnumerateArray().ToList();
+        var listed = columns.Single(c => c.GetProperty("id").GetGuid() == status);
+        listed.GetProperty("used").GetInt32().Should().Be(2);
+        listed.GetProperty("group").GetString().Should().Be("Hồ sơ");
+        columns.Single(c => c.GetProperty("id").GetGuid() == second).GetProperty("column").GetProperty("key").GetString().Should().Be("trang_thai_2");
+
+        // A change is pushed to every list and library using it; the type of a column in use stays.
+        (await owner.PutAsJsonAsync($"/api/v1/site-columns/{status}", new { scope = "site", scopeId = siteId, group = "Hồ sơ", column = Column("Tình trạng", "Mới", "Đã duyệt", "Lưu trữ") }))
+            .IsSuccessStatusCode.Should().BeTrue();
+        var inList = (await (await owner.GetAsync($"/api/v1/lists/{list}/columns")).ReadJsonAsync()).EnumerateArray().Single(c => c.GetProperty("key").GetString() == "trang_thai");
+        inList.GetProperty("name").GetString().Should().Be("Tình trạng");
+        inList.GetProperty("choices").EnumerateArray().Select(c => c.GetString()).Should().Equal("Mới", "Đã duyệt", "Lưu trữ");
+        (await (await owner.GetAsync($"/api/v1/workspaces/{spaceId}/libraries/{library}/columns")).ReadJsonAsync()).EnumerateArray()
+            .Select(c => c.GetProperty("name").GetString()).Should().Contain("Tình trạng");
+        (await owner.PutAsJsonAsync($"/api/v1/site-columns/{status}", new { scope = "site", scopeId = siteId, column = new { key = "trang_thai", name = "Tình trạng", type = "text" } }))
+            .StatusCode.Should().Be(HttpStatusCode.Conflict);
+
+        // Deleting it leaves the list's column (it holds data), no longer linked.
+        (await owner.DeleteAsync($"/api/v1/site-columns/{status}")).StatusCode.Should().Be(HttpStatusCode.NoContent);
+        (await (await owner.GetAsync($"/api/v1/lists/{list}/columns")).ReadJsonAsync()).EnumerateArray().Select(c => c.GetProperty("key").GetString()).Should().Contain("trang_thai");
+        (await (await owner.GetAsync("/api/v1/site-columns?siteId=" + siteId)).ReadJsonAsync()).EnumerateArray().Select(c => c.GetProperty("id").GetGuid()).Should().NotContain(status);
+    }
 }

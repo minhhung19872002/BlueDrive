@@ -16,6 +16,7 @@ import {
   type LibraryColumn,
 } from '@/api/libraries'
 import { useApiMutation } from '@/hooks/useApiMutation'
+import { AddFromSiteColumns } from '@/features/lists/SiteColumns'
 
 const TYPES: ColumnType[] = ['text', 'multiline_text', 'number', 'date_time', 'choice', 'multi_choice', 'boolean', 'person', 'catalog', 'link', 'tags']
 
@@ -75,6 +76,7 @@ export default function LibraryColumnsPanel({ workspaceId, libraryId }: { worksp
             <Button size="small" icon={<PlusOutlined />} onClick={() => open(true)}>
               {t('library.addColumn')}
             </Button>
+            <AddFromSiteColumns containerId={libraryId} kind="library" workspaceId={workspaceId} onAdded={() => void columns.refetch()} />
           </Space>
         }
         dataSource={columns.data ?? []}

@@ -140,6 +140,21 @@ public class ContentType : TenantEntity
     public int PublishedVersion { get; set; }
 }
 
+/// <summary>
+/// SP-246: a site column — one column definition kept at organisation, hub or site scope and added to many lists and libraries (each gets
+/// its own copy, linked by <see cref="LibraryColumn.SiteColumnId"/>, so a change can be pushed to them).
+/// </summary>
+public class SiteColumn : TenantEntity
+{
+    public ContentTypeScope Scope { get; set; }
+    /// <summary>The hub or site of a hub/site column.</summary>
+    public Guid? ScopeId { get; set; }
+    /// <summary>The group it is listed under ("Custom columns" when none is given).</summary>
+    public string? Group { get; set; }
+    /// <summary>jsonb: the column definition (same shape as a content type's column).</summary>
+    public string Definition { get; set; } = "{}";
+}
+
 /// <summary>A content type used by a list or a library, and the version last synced into its columns.</summary>
 public class ContentTypeLink
 {

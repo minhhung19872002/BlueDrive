@@ -2013,6 +2013,10 @@ namespace BlueDrive.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(40)")
                         .HasColumnName("result_type");
 
+                    b.Property<Guid?>("SiteColumnId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("site_column_id");
+
                     b.Property<int>("SortOrder")
                         .HasColumnType("integer")
                         .HasColumnName("sort_order");
@@ -2055,6 +2059,9 @@ namespace BlueDrive.Infrastructure.Persistence.Migrations
 
                     b.HasKey("Id")
                         .HasName("pk_library_columns");
+
+                    b.HasIndex("SiteColumnId")
+                        .HasDatabaseName("ix_library_columns_site_column_id");
 
                     b.HasIndex("TenantId", "LibraryId", "Key")
                         .IsUnique()
@@ -5890,6 +5897,66 @@ namespace BlueDrive.Infrastructure.Persistence.Migrations
                         .HasDatabaseName("ix_access_reviews_site_id_status");
 
                     b.ToTable("access_reviews", "site");
+                });
+
+            modelBuilder.Entity("BlueDrive.Domain.Entities.SiteColumn", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<string>("Definition")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("definition");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("deleted_at");
+
+                    b.Property<string>("Group")
+                        .HasMaxLength(255)
+                        .HasColumnType("character varying(255)")
+                        .HasColumnName("group");
+
+                    b.Property<string>("Scope")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("scope");
+
+                    b.Property<Guid?>("ScopeId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("scope_id");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid?>("UpdatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("updated_by");
+
+                    b.HasKey("Id")
+                        .HasName("pk_site_columns");
+
+                    b.HasIndex("Scope", "ScopeId")
+                        .HasDatabaseName("ix_site_columns_scope_scope_id");
+
+                    b.ToTable("site_columns", "schema");
                 });
 
             modelBuilder.Entity("BlueDrive.Domain.Entities.SiteFollow", b =>

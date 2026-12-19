@@ -1046,5 +1046,15 @@
  "Tệp chưa được duyệt: chỉ người tải lên, người sửa và người duyệt thấy.": "The file isn't approved: only the person who uploaded it, editors and approvers can see it.",
  "Tệp mới có bản nháp: chỉ người tạo, người sửa và người được xem bản nháp thấy.": "The file only has a draft: only its author, editors and people who can see drafts can see it.",
  "Tệp đang được người khác check-out: chỉ đọc.": "Someone else has the file checked out: read-only.",
- "Tổ chức không cho khách chia sẻ tiếp mục không do họ tạo: không chia sẻ, tạo liên kết hay quản lý quyền.": "Guests can't reshare items they didn't create: no sharing, links or permission changes."
+ "Tổ chức không cho khách chia sẻ tiếp mục không do họ tạo: không chia sẻ, tạo liên kết hay quản lý quyền.": "Guests can't reshare items they didn't create: no sharing, links or permission changes.",
+ "Cột site không nhận cột tính toán (tạo ở danh sách hoặc trong kiểu nội dung).": "A site column cannot be calculated (make it in the list or in a content type).",
+ "Không tìm thấy cột site.": "Site column not found.",
+ "Không tìm thấy site của cột site.": "The site of the site column was not found.",
+ "Bạn không có quyền tạo cột site ở phạm vi này.": "You don't have permission to create site columns at this scope.",
+ "Bạn không có quyền sửa cột site này.": "You don't have permission to edit this site column.",
+ "Cột site đang được danh sách hoặc thư viện dùng, không đổi kiểu được.": "The site column is used by a list or library; its type cannot be changed.",
+ "Bạn không có quyền xoá cột site này.": "You don't have permission to delete this site column.",
+ "Cột site không dùng được ở đây.": "This site column cannot be used here.",
+ "Cột site này đã có ở đây.": "This site column is already here.",
+ "Ở đây đã có một cột cùng mã.": "A column with the same code is already here."
 }

@@ -16,6 +16,7 @@ public partial class AppDbContext
     public DbSet<ListVisit> ListVisits => Set<ListVisit>();
     public DbSet<TermGroup> TermGroups => Set<TermGroup>();
     public DbSet<ContentType> ContentTypes => Set<ContentType>();
+    public DbSet<SiteColumn> SiteColumns => Set<SiteColumn>();
     public DbSet<ContentTypeLink> ContentTypeLinks => Set<ContentTypeLink>();
 
     private void ConfigureLists(ModelBuilder b)
@@ -166,6 +167,13 @@ public partial class AppDbContext
             e.Property(x => x.Description).HasMaxLength(2000);
             e.Property(x => x.Columns).HasColumnType(Json());
         });
+        b.Entity<SiteColumn>(e =>
+        {
+            e.ToTable("site_columns", Schema("schema"));
+            e.HasIndex(x => new { x.Scope, x.ScopeId });
+            e.Property(x => x.Group).HasMaxLength(255);
+            e.Property(x => x.Definition).HasColumnType(Json());
+        });
         b.Entity<ContentTypeLink>(e =>
         {
             e.ToTable("content_type_links", Schema("schema"));
@@ -175,6 +183,7 @@ public partial class AppDbContext
         });
         b.Entity<LibraryColumn>(e =>
         {
+            e.HasIndex(x => x.SiteColumnId);
             e.Property(x => x.Description).HasMaxLength(1000);
             e.Property(x => x.Format).HasColumnType(Json());
             e.Property(x => x.TitleTranslations).HasColumnType(Json());

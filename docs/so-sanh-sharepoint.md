@@ -43,14 +43,14 @@ Sổ đối chiếu chưa thử trên SharePoint thật (Z6) — mọi so sánh 
 | 5. Tin tức (news) | 12 | 0 | 0 | 0 | 2 | 14 |
 | 6. Thư viện tài liệu | 30 | 2 | 1 | 0 | 1 | 34 |
 | 7. Danh sách (lists) | 42 | 1 | 1 | 2 | 2 | 48 |
-| 8. Siêu dữ liệu (term store, kiểu nội dung) | 8 | 4 | 0 | 0 | 1 | 13 |
+| 8. Siêu dữ liệu (term store, kiểu nội dung) | 9 | 3 | 0 | 0 | 1 | 13 |
 | 9. Tìm kiếm | 14 | 0 | 1 | 1 | 1 | 17 |
 | 10. Thùng rác và lưu giữ | 7 | 0 | 1 | 0 | 0 | 8 |
 | 11. Điều hướng | 11 | 1 | 0 | 0 | 0 | 12 |
 | 12. Quản trị site (phần người dùng chạm tới của SharePoint admin center) | 19 | 1 | 3 | 3 | 1 | 27 |
 | 13. Quy trình duyệt và tự động hoá | 3 | 0 | 0 | 1 | 3 | 7 |
 | 14. Di động và trợ năng | 6 | 2 | 0 | 0 | 1 | 9 |
-| **Tổng** | **261** | **20** | **8** | **10** | **28** | **327** |
+| **Tổng** | **262** | **19** | **8** | **10** | **28** | **327** |
 
 ## 1. Trang bắt đầu SharePoint (start page / home)
 
@@ -336,7 +336,7 @@ Sổ đối chiếu chưa thử trên SharePoint thật (Z6) — mọi so sánh 
 | SP-243 | Content type gallery của tổ chức / hub | Có | S-601, S-602; `/sites/admin/content-types` | S-601 (ledger) |
 | SP-244 | Kiểu nội dung của site, kế thừa | Có | S-601; `TaxonomyTests.Content_types_inherit…` | S-601 (ledger) |
 | SP-245 | Xuất bản kiểu nội dung xuống site | Có | S-602 (Worker `bluesite-content-type-sync` mỗi 5 phút) | S-602 (ledger) |
-| SP-246 | Cột site (site columns dùng lại cho nhiều danh sách) | Một phần | Cột dùng chung đi qua kiểu nội dung (S-601); chưa thấy trang "Site columns" riêng | [LT] |
+| SP-246 | Cột site (site columns dùng lại cho nhiều danh sách) | Có | Cài đặt site › *Cột site* (người quản lý danh sách): cột của tổ chức, hub và site, xếp theo nhóm, số danh sách/thư viện đang dùng; *Thêm từ cột site* ở cài đặt cột của danh sách và thư viện; sửa cột site đẩy tên, bắt buộc, lựa chọn, tập thuật ngữ tới mọi nơi dùng (không đổi kiểu khi đang dùng), xoá thì cột trong danh sách giữ nguyên dữ liệu (`/site-columns`, `library_columns.site_column_id`, `TaxonomyTests.Site_columns_are_added…`). Cột site không nhận cột tính toán/tra cứu (tạo ở danh sách hoặc kiểu nội dung) | [LT] |
 | SP-247 | Gắn thẻ thuật ngữ tự động bằng AI (taxonomy tagging) | Ngoài phạm vi | S-X05 | L/microsoft-365/syntex † |
 
 ## 9. Tìm kiếm

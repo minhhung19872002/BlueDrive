@@ -20,6 +20,7 @@ public sealed record ReuseBody(Guid SourceTermId, Guid? ParentId);
 public sealed record ContentTypeBody(ContentTypeScope Scope, Guid? ScopeId, Guid? ParentId, string Name, string? Description, IReadOnlyList<CtColumn> Columns, Guid? DocumentTemplateFileId);
 
 public sealed record AttachBody(Guid ContentTypeId, ColumnOwnerKind Kind, Guid? WorkspaceId, bool IsDefault = false);
+public sealed record AddSiteColumnBody(Guid SiteColumnId, ColumnOwnerKind Kind, Guid? WorkspaceId);
 
 public sealed record TranslationBody(string Language, Guid? TranslatorId);
 
@@ -103,6 +104,31 @@ public class TaxonomyController : ApiControllerBase
         await Mediator.Send(new DeleteContentTypeCommand(id));
         return NoContent();
     }
+
+    /// <summary>SP-246: cột site dùng được ở một site (của tổ chức, hub, site).</summary>
+    [HttpGet("site-columns")]
+    public Task<IReadOnlyList<SiteColumnDto>> SiteColumns([FromQuery] Guid? siteId = null) => Mediator.Send(new ListSiteColumnsQuery(siteId));
+
+    [HttpPost("site-columns")]
+    public async Task<IActionResult> AddSiteColumn(SaveSiteColumnCommand cmd) => Ok(new { id = await Mediator.Send(cmd with { Id = null }) });
+
+    [HttpPut("site-columns/{id:guid}")]
+    public async Task<IActionResult> UpdateSiteColumn(Guid id, SaveSiteColumnCommand cmd) => Ok(new { id = await Mediator.Send(cmd with { Id = id }) });
+
+    [HttpDelete("site-columns/{id:guid}")]
+    public async Task<IActionResult> DeleteSiteColumn(Guid id)
+    {
+        await Mediator.Send(new DeleteSiteColumnCommand(id));
+        return NoContent();
+    }
+
+    [HttpGet("containers/{id:guid}/site-columns")]
+    public Task<IReadOnlyList<SiteColumnDto>> SiteColumnsFor(Guid id, [FromQuery] ColumnOwnerKind kind, [FromQuery] Guid? workspaceId = null) =>
+        Mediator.Send(new ContainerSiteColumnsQuery(id, kind, workspaceId));
+
+    /// <summary>Thêm cột site vào danh sách / thư viện.</summary>
+    [HttpPost("containers/{id:guid}/site-columns")]
+    public async Task<IActionResult> AddSiteColumnTo(Guid id, AddSiteColumnBody b) => Ok(new { id = await Mediator.Send(new AddSiteColumnCommand(id, b.Kind, b.WorkspaceId, b.SiteColumnId)) });
 
     [HttpGet("containers/{id:guid}/content-types")]
     public Task<IReadOnlyList<ContentTypeLinkDto>> Linked(Guid id, [FromQuery] ColumnOwnerKind kind, [FromQuery] Guid? workspaceId = null) =>

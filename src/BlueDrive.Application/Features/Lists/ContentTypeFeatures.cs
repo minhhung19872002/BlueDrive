@@ -40,7 +40,7 @@ public sealed record DetachContentTypeCommand(Guid ContainerId, Guid ContentType
 
 public sealed record ContainerContentTypesQuery(Guid ContainerId, ColumnOwnerKind Kind, Guid? WorkspaceId) : IRequest<IReadOnlyList<ContentTypeLinkDto>>;
 
-public sealed class ContentTypeHandlers(IAppDbContext db, ICurrentUser me, SiteAccess sites, ListAccess lists, IItemPermissionService engine, ContentTypeSync sync, IAuditLogger audit)
+public sealed partial class ContentTypeHandlers(IAppDbContext db, ICurrentUser me, SiteAccess sites, ListAccess lists, IItemPermissionService engine, ContentTypeSync sync, IAuditLogger audit)
     : IRequestHandler<ListContentTypesQuery, IReadOnlyList<ContentTypeDto>>, IRequestHandler<SaveContentTypeCommand, Guid>, IRequestHandler<PublishContentTypeCommand, int>,
       IRequestHandler<DeleteContentTypeCommand, Unit>, IRequestHandler<AttachContentTypeCommand, string?>, IRequestHandler<DetachContentTypeCommand, Unit>,
       IRequestHandler<ContainerContentTypesQuery, IReadOnlyList<ContentTypeLinkDto>>
