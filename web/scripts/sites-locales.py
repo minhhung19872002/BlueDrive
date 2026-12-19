@@ -132,7 +132,7 @@ L = {
       "statuses": {"pending": ("Waiting", "Chờ duyệt"), "approved": ("Approved", "Đã duyệt"), "rejected": ("Rejected", "Từ chối"), "cancelled": ("Cancelled", "Đã huỷ")},
     },
     "contents": {
-      "title": ("Site contents", "Nội dung site"), "trash": ("Recycle bin", "Thùng rác"), "usage": ("{{used}} of {{quota}} used", "Đã dùng {{used}} / {{quota}}"),
+      "title": ("Site contents", "Nội dung site"), "trash": ("Recycle bin", "Thùng rác"), "usage": ("{{used}} of {{quota}} used", "Đã dùng {{used}} / {{quota}}"), "storageMetrics": ("Storage metrics", "Dung lượng theo thư mục"),
       "name": ("Name", "Tên"), "kind": ("Type", "Loại"), "documentLibrary": ("Document library", "Thư viện tài liệu"), "items": ("Items", "Mục"),
       "size": ("Size", "Dung lượng"), "modified": ("Modified", "Sửa lần cuối"),
     },

@@ -159,6 +159,28 @@ export async function listStorageUsage(params: PageParams, workspaceId?: string 
   return data
 }
 
+export interface StorageFolderItem {
+  item: DriveItem
+  /** A folder with everything below it, with every kept version. */
+  totalBytes: number
+  files: number
+}
+
+export interface StorageFolderView {
+  items: Paged<StorageFolderItem>
+  /** From the drive down to the folder shown (the drive has no id). */
+  path: { id: string | null; name: string }[]
+  bytes: number
+}
+
+/** SP-054 storage metrics: what is directly in a folder, by the space each takes. */
+export async function storageByFolder(params: PageParams, workspaceId?: string | null, folderId?: string | null): Promise<StorageFolderView> {
+  const { data } = await api.get<StorageFolderView>('/storage/folders', {
+    params: { ...params, workspaceId: workspaceId ?? undefined, folderId: folderId ?? undefined },
+  })
+  return data
+}
+
 export async function pruneOldVersions(fileId: string): Promise<{ deleted: number; freedBytes: number }> {
   const { data } = await api.post<{ deleted: number; freedBytes: number }>(`/files/${fileId}/versions/prune`)
   return data

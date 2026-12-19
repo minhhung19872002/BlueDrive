@@ -315,6 +315,7 @@
       "title": "Nội dung site",
       "trash": "Thùng rác",
       "usage": "Đã dùng {{used}} / {{quota}}",
+      "storageMetrics": "Dung lượng theo thư mục",
       "name": "Tên",
       "kind": "Loại",
       "documentLibrary": "Thư viện tài liệu",

@@ -25,6 +25,18 @@ public sealed record StorageItemDto(DriveItemDto Item, long TotalBytes, int Vers
 /// <summary>"Bộ nhớ" (spec 8.2): the files of my drive — or of a Space I manage — by the space they take, largest first.</summary>
 public sealed record ListStorageQuery(Guid? WorkspaceId = null) : PageQuery, IRequest<PagedResult<StorageItemDto>>;
 
+/// <summary>
+/// SharePoint's "Storage metrics" (SP-054): what is directly in a folder of my drive — or of a Space / site I manage — with the space each
+/// folder takes with everything below it, largest first.
+/// </summary>
+public sealed record StorageByFolderQuery(Guid? WorkspaceId = null, Guid? FolderId = null) : PageQuery, IRequest<StorageFolderView>;
+
+/// <param name="Files">Files below it (itself for a file).</param>
+public sealed record StorageFolderItemDto(DriveItemDto Item, long TotalBytes, int Files);
+
+/// <param name="Bytes">What the folder (or the whole drive) takes.</param>
+public sealed record StorageFolderView(PagedResult<StorageFolderItemDto> Items, IReadOnlyList<Storage.BreadcrumbItem> Path, long Bytes);
+
 /// <summary>"Xóa phiên bản cũ": every version but the current and the published one goes (not while retained or held); the space comes back.</summary>
 public sealed record PruneOldVersionsCommand(Guid FileId) : IRequest<PruneOldVersionsResult>;
 
@@ -34,7 +46,7 @@ public sealed class ViewHandlers(IAppDbContext db, ICurrentUser me, IContentTick
     IPermissionService perms, Access.IItemPermissionService engine, Retention.RetentionService retention, IFileContentService content, Storage.QuotaService quota,
     IAuditLogger audit)
     : IRequestHandler<ListSharedByMeQuery, PagedResult<SharedByMeDto>>, IRequestHandler<ListStorageQuery, PagedResult<StorageItemDto>>,
-      IRequestHandler<PruneOldVersionsCommand, PruneOldVersionsResult>
+      IRequestHandler<PruneOldVersionsCommand, PruneOldVersionsResult>, IRequestHandler<StorageByFolderQuery, StorageFolderView>
 {
     public async Task<PagedResult<SharedByMeDto>> Handle(ListSharedByMeQuery q, CancellationToken ct)
     {
@@ -69,18 +81,65 @@ public sealed class ViewHandlers(IAppDbContext db, ICurrentUser me, IContentTick
             rows.Count, q.SafePage, q.SafePageSize);
     }
 
+    /// <summary>My personal drive, or a Space I manage (Space managers, site owners and workspace administrators).</summary>
+    private async Task<Guid?> DriveAsync(Guid uid, Guid? workspaceId, CancellationToken ct)
+    {
+        if (workspaceId is not { } wsId)
+            return await db.Workspaces.AsNoTracking().Where(w => w.OwnerId == uid && w.Type == WorkspaceType.Personal).Select(w => (Guid?)w.Id).FirstOrDefaultAsync(ct);
+        if (!await perms.HasAsync(uid, Security.Perm.WorkspaceAdmin, ct)
+            && !Domain.Permissions.AccessRights.Has(await engine.GetEffectiveAsync(uid, wsId, ct), Domain.Permissions.AccessRight.ManageSpace))
+            throw new ForbiddenException("Chỉ Quản lý Space xem được bộ nhớ của Space.");
+        return wsId;
+    }
+
+    public async Task<StorageFolderView> Handle(StorageByFolderQuery q, CancellationToken ct)
+    {
+        var uid = me.RequireUserId();
+        if (await DriveAsync(uid, q.WorkspaceId, ct) is not { } drive)
+            return new StorageFolderView(new PagedResult<StorageFolderItemDto>([], 0, q.SafePage, q.SafePageSize), [], 0);
+        var path = new List<Storage.BreadcrumbItem> { new(null, await db.Workspaces.AsNoTracking().Where(w => w.Id == drive).Select(w => w.Name).FirstAsync(ct)) };
+        var files = db.Files.AsNoTracking().Where(f => f.WorkspaceId == drive && !f.IsDeleted);
+        var folders = db.Folders.AsNoTracking().Where(f => f.WorkspaceId == drive && !f.IsDeleted);
+        IQueryable<Domain.Entities.StoredFile> below;
+        if (q.FolderId is { } folderId)
+        {
+            var folder = await folders.FirstOrDefaultAsync(f => f.Id == folderId, ct) ?? throw new NotFoundException("Không tìm thấy thư mục.");
+            var ids = folder.Path.Split('/', StringSplitOptions.RemoveEmptyEntries).Select(Guid.Parse).ToList();
+            var names = await folders.Where(f => ids.Contains(f.Id)).ToDictionaryAsync(f => f.Id, f => f.Name, ct);
+            path.AddRange(ids.Where(names.ContainsKey).Select(id => new Storage.BreadcrumbItem(id, names[id])));
+            below = files.Where(f => folders.Any(s => s.Id == f.FolderId && s.Path.StartsWith(folder.Path)));
+        }
+        else below = files;
+        // With every kept version, as the quota counts (a file without versions counts its own size).
+        static long Size(long? versions, long own) => versions ?? own;
+        var childFolders = await folders.Where(f => f.ParentId == q.FolderId)
+            .Select(f => new
+            {
+                f.Id,
+                Versions = db.FileVersions.Where(v => files.Any(x => x.Id == v.FileId && folders.Any(s => s.Id == x.FolderId && s.Path.StartsWith(f.Path)))).Sum(v => (long?)v.SizeBytes),
+                Bare = files.Where(x => folders.Any(s => s.Id == x.FolderId && s.Path.StartsWith(f.Path)) && !db.FileVersions.Any(v => v.FileId == x.Id)).Sum(x => (long?)x.SizeBytes),
+                Files = files.Count(x => folders.Any(s => s.Id == x.FolderId && s.Path.StartsWith(f.Path))),
+            }).ToListAsync(ct);
+        var childFiles = await files.Where(f => f.FolderId == q.FolderId)
+            .Select(f => new { f.Id, Versions = db.FileVersions.Where(v => v.FileId == f.Id).Sum(v => (long?)v.SizeBytes), f.SizeBytes }).ToListAsync(ct);
+        var rows = childFolders.Select(f => (f.Id, Folder: true, Total: (f.Versions ?? 0) + (f.Bare ?? 0), f.Files))
+            .Concat(childFiles.Select(f => (f.Id, Folder: false, Total: Size(f.Versions, f.SizeBytes), Files: 1)))
+            .OrderByDescending(r => r.Total).ThenBy(r => r.Id).ToList();
+        var bytes = (await db.FileVersions.Where(v => below.Any(x => x.Id == v.FileId)).SumAsync(v => (long?)v.SizeBytes, ct) ?? 0)
+                    + (await below.Where(x => !db.FileVersions.Any(v => v.FileId == x.Id)).SumAsync(x => (long?)x.SizeBytes, ct) ?? 0);
+        var page = rows.Skip((q.SafePage - 1) * q.SafePageSize).Take(q.SafePageSize).ToList();
+        var pageIds = page.Select(r => r.Id).ToList();
+        var items = ThumbnailUrls.Apply(await DriveProjection.Files(db, db.Files.AsNoTracking().Where(f => pageIds.Contains(f.Id)), uid).ToListAsync(ct), tickets, uid)
+            .Concat(await DriveProjection.Folders(db, db.Folders.AsNoTracking().Where(f => pageIds.Contains(f.Id)), uid).ToListAsync(ct)).ToDictionary(i => i.Id);
+        return new StorageFolderView(new PagedResult<StorageFolderItemDto>(
+            page.Where(r => items.ContainsKey(r.Id)).Select(r => new StorageFolderItemDto(items[r.Id], r.Total, r.Files)).ToList(), rows.Count, q.SafePage, q.SafePageSize),
+            path, bytes);
+    }
+
     public async Task<PagedResult<StorageItemDto>> Handle(ListStorageQuery q, CancellationToken ct)
     {
         var uid = me.RequireUserId();
-        Guid? drive;
-        if (q.WorkspaceId is { } wsId)
-        {
-            if (!await perms.HasAsync(uid, Security.Perm.WorkspaceAdmin, ct)
-                && !Domain.Permissions.AccessRights.Has(await engine.GetEffectiveAsync(uid, wsId, ct), Domain.Permissions.AccessRight.ManageSpace))
-                throw new ForbiddenException("Chỉ Quản lý Space xem được bộ nhớ của Space.");
-            drive = wsId;
-        }
-        else drive = await db.Workspaces.AsNoTracking().Where(w => w.OwnerId == uid && w.Type == WorkspaceType.Personal).Select(w => (Guid?)w.Id).FirstOrDefaultAsync(ct);
+        var drive = await DriveAsync(uid, q.WorkspaceId, ct);
         if (drive is null) return new PagedResult<StorageItemDto>([], 0, q.SafePage, q.SafePageSize);
         var sizes = db.Files.AsNoTracking().Where(f => f.WorkspaceId == drive && !f.IsDeleted)
             .Select(f => new

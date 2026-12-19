@@ -35,11 +35,12 @@ Bảng theo dõi: `docs/so-sanh-onedrive.md` và `docs/so-sanh-sharepoint.md`. K
 | SP-262 | Tìm trong nội dung RTF, trang web không lẫn thẻ/script; phép thử PDF | 3119c63 |
 | OD-171 | Email tóm tắt thông báo chưa đọc hằng ngày (7:00, tự bật) | fda79d9 |
 | SP-040 | Cài đặt site › Chia sẻ (chỉ chủ site được chia sẻ) | 13532b9 |
-| SP-246 | Cột site: tạo, thêm vào danh sách/thư viện, đẩy thay đổi | (commit này) |
+| SP-246 | Cột site: tạo, thêm vào danh sách/thư viện, đẩy thay đổi | 74f1740 |
+| SP-054 | Dung lượng theo thư mục (Bộ nhớ › Thư mục; Nội dung site cho chủ site) | (commit này) |
 
 Tổng còn lại sau đợt này:
 - OneDrive: 161 Có, 17 Một phần, 16 Chưa.
-- SharePoint: 262 Có, 19 Một phần, 8 Chưa.
+- SharePoint: 263 Có, 18 Một phần, 8 Chưa.
 
 ## Đang dở
 
@@ -47,8 +48,8 @@ Không có. Cây làm việc sạch, không có thay đổi chưa commit.
 
 ## Việc tiếp theo
 
-1. Rà các dòng "Một phần" dùng hằng ngày còn lại trong hai bảng, ví dụ SP-246 (trang "Cột site"), SP-240 (vai trò người đóng góp
-   tách khỏi người quản lý nhóm thuật ngữ), SP-262 (xác nhận chỉ mục chữ bên trong mọi định dạng tệp), OD-171 (email tóm tắt).
+1. Rà các dòng "Một phần" dùng hằng ngày còn lại trong hai bảng, trước tiên SP-240 (vai trò người đóng góp tách khỏi người quản lý
+   nhóm thuật ngữ).
 2. Bỏ qua SP-130 (nhập dữ liệu thủ công cho biểu đồ) vì đã quyết định không làm (S-317).
 3. Các mục "Chưa" còn lại phần lớn là việc lớn, cần chia nhỏ trước khi làm:
    - Photos (dòng thời gian, album).
@@ -81,8 +82,8 @@ Không có. Cây làm việc sạch, không có thay đổi chưa commit.
 - Web: `npm run lint`, `npm run build`, rồi `npx playwright test -c playwright.layout.config.ts --workers=3` (71 màn).
 - Chưa chạy E2E thật qua BlueID dev cho các mục trên.
 
-## Trạng thái 2026-12-16 (tạm dừng theo yêu cầu)
+## Trạng thái 2026-12-20
 
-Đã commit trên `main`, **chưa push** (chờ Hung OK để triển khai cả đợt): 3119c63 (SP-262), fda79d9 (OD-171), 13532b9 (SP-040), f555709
-(tài liệu) và SP-246 (2026-12-19). Mỗi commit đã qua `ci.ps1` phần máy chủ, phép thử tích hợp liên quan và phép đo bố cục 72/72. Không có việc dở.
-Việc tiếp theo: SP-054 (dung lượng theo thư mục cho chủ site), SP-240, rồi các dòng "Một phần" khác.
+Đợt 3119c63 (SP-262), fda79d9 (OD-171), 13532b9 (SP-040), f555709, 74f1740 (SP-246) đã push sau khi Hung gõ OK trong cửa sổ Drive và
+triển khai xanh (gitSha 74f1740 trên bluedrive.bluestar.com.vn). SP-054 commit trên `main`, **chưa push** (push/triển khai vẫn chờ Hung OK
+trong cửa sổ Drive). Việc tiếp theo: SP-240.

@@ -340,4 +340,43 @@ public class SiteTests(ApiFactory factory)
         (await member.PostAsJsonAsync("/api/v1/share-links", new { resourceType = "file", resourceId = file, scope = "organization", levelId = levels["viewer"], allowDownload = true })).IsSuccessStatusCode.Should().BeFalse("a link for the organization shares outside the site");
         (await owner.PostAsJsonAsync($"/api/v1/items/{file}/permissions", Grant())).IsSuccessStatusCode.Should().BeTrue("site owners still share");
     }
+    [Fact]
+    public async Task Site_owners_see_what_each_folder_takes()
+    {
+        // SP-054: storage metrics of the site — each folder with everything below it, largest first, opening a folder goes down.
+        await EnableSitesAsync(factory);
+        var (owner, _, _) = await factory.CreateUserClientAsync("bien_tap");
+        var (member, memberId, _) = await factory.CreateUserClientAsync("bien_tap");
+        var site = await CreateSiteAsync(owner, "Dung lượng");
+        var spaceId = site.GetProperty("spaceId").GetGuid();
+        (await owner.PostAsJsonAsync($"/api/v1/workspaces/{spaceId}/members", new { userIds = new[] { memberId }, role = "editor" })).IsSuccessStatusCode.Should().BeTrue();
+        async Task<Guid> Folder(Guid? parent, string name) =>
+            (await (await owner.PostAsJsonAsync("/api/v1/folders", new { workspaceId = spaceId, parentId = parent, name })).ReadJsonAsync()).GetProperty("id").GetGuid();
+        static byte[] Text(int n) => System.Text.Encoding.ASCII.GetBytes(new string('a', n));
+        var reports = await Folder(null, "Báo cáo");
+        var y2025 = await Folder(reports, "2025");
+        var small = await Folder(null, "Nhỏ");
+        await StorageTests.UploadAsync(owner, spaceId, y2025, "nam.txt", Text(3000));
+        await StorageTests.UploadAsync(owner, spaceId, reports, "tong.txt", Text(1000));
+        await StorageTests.UploadAsync(owner, spaceId, small, "it.txt", Text(10));
+        var loose = (await StorageTests.UploadAsync(owner, spaceId, null, "le.txt", Text(2000))).GetProperty("fileId").GetGuid();
+
+        var top = await (await owner.GetAsync($"/api/v1/storage/folders?workspaceId={spaceId}")).ReadJsonAsync();
+        var rows = top.GetProperty("items").GetProperty("items").EnumerateArray()
+            .Select(r => (Name: r.GetProperty("item").GetProperty("name").GetString(), Bytes: r.GetProperty("totalBytes").GetInt64(), Files: r.GetProperty("files").GetInt32())).ToList();
+        rows.Where(r => r.Name is "Báo cáo" or "le.txt" or "Nhỏ").Should().Equal(("Báo cáo", 4000L, 2), ("le.txt", 2000L, 1), ("Nhỏ", 10L, 1));
+        top.GetProperty("bytes").GetInt64().Should().BeGreaterThanOrEqualTo(6010);
+
+        var inside = await (await owner.GetAsync($"/api/v1/storage/folders?workspaceId={spaceId}&folderId={reports}")).ReadJsonAsync();
+        inside.GetProperty("bytes").GetInt64().Should().Be(4000);
+        inside.GetProperty("path").EnumerateArray().Select(c => c.GetProperty("name").GetString()).Skip(1).Should().Equal("Báo cáo");
+        inside.GetProperty("items").GetProperty("items").EnumerateArray().Select(r => r.GetProperty("item").GetProperty("name").GetString()).Should().Equal("2025", "tong.txt");
+
+        // A deleted file no longer counts; members without "manage" do not see the metrics.
+        (await owner.PostAsJsonAsync("/api/v1/items/delete", new { items = new[] { new { type = "file", id = loose } } })).IsSuccessStatusCode.Should().BeTrue();
+        (await (await owner.GetAsync($"/api/v1/storage/folders?workspaceId={spaceId}")).ReadJsonAsync()).GetProperty("items").GetProperty("items").EnumerateArray()
+            .Should().NotContain(r => r.GetProperty("item").GetProperty("id").GetGuid() == loose);
+        (await member.GetAsync($"/api/v1/storage/folders?workspaceId={spaceId}")).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        (await owner.GetAsync($"/api/v1/storage/folders?workspaceId={spaceId}&folderId={Guid.NewGuid()}")).StatusCode.Should().Be(HttpStatusCode.NotFound);
+    }
 }

@@ -84,7 +84,10 @@ function SiteContentsView({ site }: { site: Site }) {
       )}
       {c && (
         <Card size="small">
-          <Typography.Text>{t('sites.contents.usage', { used: formatBytes(c.usedBytes), quota: formatBytes(c.quotaBytes) })}</Typography.Text>
+          <Space style={{ justifyContent: 'space-between', width: '100%' }} wrap>
+            <Typography.Text>{t('sites.contents.usage', { used: formatBytes(c.usedBytes), quota: formatBytes(c.quotaBytes) })}</Typography.Text>
+            {site.rights.manage && <Link to={`/storage?workspaceId=${site.spaceId}&view=folders`}>{t('sites.contents.storageMetrics')}</Link>}
+          </Space>
           <Progress percent={percentOf(c.usedBytes, c.quotaBytes)} size="small" />
         </Card>
       )}

@@ -741,7 +741,17 @@
     "pruneConfirm": "Xóa các phiên bản cũ của \"{{name}}\" (giải phóng {{size}})? Phiên bản hiện tại và bản đã xuất bản được giữ lại.",
     "pruned": "Đã xóa {{count}} phiên bản cũ, giải phóng {{size}}.",
     "place": "Bộ nhớ của",
-    "empty": "Drive của tôi chưa có tệp nào."
+    "empty": "Drive của tôi chưa có tệp nào.",
+    "descriptionFolders": "Đã dùng {{used}} / {{quota}}. Thư mục và tệp theo dung lượng, kể cả các phiên bản được giữ.",
+    "byFile": "Tệp",
+    "byFolder": "Thư mục",
+    "thisSite": "Site này",
+    "folderOfQuota": "{{used}} / {{quota}}",
+    "folderTotal": "Tổng {{used}}",
+    "files_one": "{{count}} tệp",
+    "files_other": "{{count}} tệp",
+    "share": "Tỷ lệ trong thư mục",
+    "folderEmpty": "Ở đây chưa có gì chiếm dung lượng."
   },
   "accessLevels": {
     "description": "Mỗi cấp quyền là một tập quyền nguyên tử; khi chia sẻ hoặc thêm thành viên Space, người dùng chọn một cấp quyền.",

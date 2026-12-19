@@ -56,6 +56,10 @@ public class SharesController : ApiControllerBase
     [HttpGet("~/api/v1/storage/usage")]
     public Task<PagedResult<StorageItemDto>> Storage([FromQuery] ListStorageQuery query) => Mediator.Send(query);
 
+    /// <summary>SP-054: dung lượng theo thư mục (thư mục tính cả mọi thứ bên dưới), lớn nhất trước.</summary>
+    [HttpGet("~/api/v1/storage/folders")]
+    public Task<StorageFolderView> StorageByFolder([FromQuery] StorageByFolderQuery query) => Mediator.Send(query);
+
     /// <summary>Xóa phiên bản cũ của một tệp (giữ phiên bản hiện tại và bản đã xuất bản).</summary>
     [HttpPost("~/api/v1/files/{id:guid}/versions/prune")]
     public Task<PruneOldVersionsResult> PruneVersions(Guid id) => Mediator.Send(new PruneOldVersionsCommand(id));

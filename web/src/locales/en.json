@@ -753,7 +753,17 @@
     "pruneConfirm": "Delete the old versions of \"{{name}}\" (frees {{size}})? The current version and published versions are kept.",
     "pruned": "Deleted {{count}} old versions, freed {{size}}.",
     "place": "Storage of",
-    "empty": "My files has no files yet."
+    "empty": "My files has no files yet.",
+    "descriptionFolders": "{{used}} of {{quota}} used. Folders and files by the space they take, including kept versions.",
+    "byFile": "Files",
+    "byFolder": "Folders",
+    "thisSite": "This site",
+    "folderOfQuota": "{{used}} of {{quota}}",
+    "folderTotal": "{{used}} in all",
+    "files_one": "{{count}} file",
+    "files_other": "{{count}} files",
+    "share": "Share of the folder",
+    "folderEmpty": "Nothing here takes space."
   },
   "accessLevels": {
     "description": "Each permission level is a set of atomic permissions; when sharing or adding Space members, people choose a permission level.",

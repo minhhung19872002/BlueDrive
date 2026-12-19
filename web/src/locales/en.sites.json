@@ -315,6 +315,7 @@
       "title": "Site contents",
       "trash": "Recycle bin",
       "usage": "{{used}} of {{quota}} used",
+      "storageMetrics": "Storage metrics",
       "name": "Name",
       "kind": "Type",
       "documentLibrary": "Document library",
