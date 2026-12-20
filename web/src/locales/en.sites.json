@@ -1282,7 +1282,12 @@
     "saved": "Saved",
     "addGroup": "Add a term group",
     "managers": "Group managers",
-    "groupHint": "Site administrators create groups; the group's managers create its sets and terms.",
+    "groupHint": "Site administrators create groups and choose their managers; managers choose contributors; both create sets and terms.",
+    "editGroup": "Edit term group",
+    "groupDescription": "Description",
+    "contributors": "Contributors",
+    "contributorsHint": "Contributors edit the group's term sets and terms, not the group.",
+    "managersHint": "Only site administrators change the managers.",
     "import": {
       "button": "Import a term set",
       "title": "Import a term set from a CSV file",

@@ -116,8 +116,10 @@ public class TermGroup : TenantEntity
 {
     public string Name { get; set; } = "";
     public string? Description { get; set; }
-    /// <summary>Principals who manage the group's sets and terms (besides site administrators).</summary>
+    /// <summary>Principals who manage the group: its name, description and contributors, and everything contributors do (besides site administrators).</summary>
     public List<Guid> ManagerIds { get; set; } = [];
+    /// <summary>SharePoint's term group contributors (SP-240): they edit the group's term sets and terms, not the group itself.</summary>
+    public List<Guid> ContributorIds { get; set; } = [];
 }
 
 /// <summary>

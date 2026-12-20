@@ -1,10 +1,10 @@
 import { useState } from 'react'
 import { App, Button, Card, Checkbox, Col, Empty, Form, Input, InputNumber, Modal, Popconfirm, Row, Select, Space, Spin, Tag, Tree, Typography } from 'antd'
-import { DeleteOutlined, DownloadOutlined, PlusOutlined, UploadOutlined } from '@ant-design/icons'
+import { DeleteOutlined, DownloadOutlined, PlusOutlined, SettingOutlined, UploadOutlined } from '@ant-design/icons'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import type { DataNode } from 'antd/es/tree'
-import { deleteTerm, getTermSet, importTermSet, reuseTerm, saveTerm, saveTermGroup, saveTermSet, searchTerms, termLabel, termStore, type Term } from '@/api/taxonomy'
+import { deleteTerm, getTermSet, importTermSet, reuseTerm, saveTerm, saveTermGroup, saveTermSet, searchTerms, termLabel, termStore, type Term, type TermGroup } from '@/api/taxonomy'
 import PrincipalSelect from '@/features/sharing/PrincipalSelect'
 import { splitPrincipal, type PrincipalValue } from '@/features/sharing/levels'
 import { useApiMutation } from '@/hooks/useApiMutation'
@@ -159,6 +159,59 @@ function ImportSetModal({ groupId, onClose, onImported }: { groupId: string; onC
   )
 }
 
+/** SP-240: the group's name and description, its managers (site administrators choose them) and contributors (managers choose them). */
+function GroupEditor({ group, onClose }: { group: TermGroup; onClose: () => void }) {
+  const { t } = useTranslation()
+  const qc = useQueryClient()
+  const pick = (ids: string[]) =>
+    ids.map((id) => group.people.find((p) => p.id === id)).filter((p) => p !== undefined).map((p) => ({ value: `${p.kind}:${p.id}`, label: p.name }))
+  const [name, setName] = useState(group.name)
+  const [description, setDescription] = useState(group.description ?? '')
+  const [managers, setManagers] = useState<PrincipalValue[]>(() => pick(group.managerIds))
+  const [contributors, setContributors] = useState<PrincipalValue[]>(() => pick(group.contributorIds))
+  const ids = (list: PrincipalValue[]) => list.map((m) => splitPrincipal(m.value).id)
+  const save = useApiMutation(
+    () =>
+      saveTermGroup(
+        { name, description: description.trim() || null, managerIds: group.canEditManagers ? ids(managers) : undefined, contributorIds: ids(contributors) },
+        group.id,
+      ),
+    {
+      successMessage: t('taxonomy.saved'),
+      onSuccess: () => {
+        void qc.invalidateQueries({ queryKey: ['term-store'] })
+        onClose()
+      },
+    },
+  )
+  return (
+    <Modal open title={t('taxonomy.editGroup')} onCancel={onClose} onOk={() => save.mutate()} okButtonProps={{ disabled: !name.trim(), loading: save.isPending }}>
+      <Form layout="vertical">
+        <Form.Item label={t('taxonomy.name')} required>
+          <Input value={name} onChange={(e) => setName(e.target.value)} maxLength={255} />
+        </Form.Item>
+        <Form.Item label={t('taxonomy.groupDescription')}>
+          <Input.TextArea value={description} onChange={(e) => setDescription(e.target.value)} maxLength={2000} autoSize={{ minRows: 2, maxRows: 5 }} />
+        </Form.Item>
+        <Form.Item label={t('taxonomy.managers')} extra={group.canEditManagers ? undefined : t('taxonomy.managersHint')}>
+          {group.canEditManagers ? (
+            <PrincipalSelect multiple types={['user', 'group']} value={managers} onChange={setManagers} />
+          ) : (
+            <Space size={[4, 4]} wrap>
+              {managers.map((m) => (
+                <Tag key={m.value}>{m.label}</Tag>
+              ))}
+            </Space>
+          )}
+        </Form.Item>
+        <Form.Item label={t('taxonomy.contributors')} extra={t('taxonomy.contributorsHint')}>
+          <PrincipalSelect multiple types={['user', 'group']} value={contributors} onChange={setContributors} />
+        </Form.Item>
+      </Form>
+    </Modal>
+  )
+}
+
 export default function TermStoreScreen() {
   const { t } = useTranslation()
   const { modal } = App.useApp()
@@ -168,6 +221,7 @@ export default function TermStoreScreen() {
   const [groupName, setGroupName] = useState('')
   const [managers, setManagers] = useState<PrincipalValue[]>([])
   const [importing, setImporting] = useState<string | null>(null)
+  const [editing, setEditing] = useState<TermGroup | null>(null)
   const addGroup = useApiMutation(() => saveTermGroup({ name: groupName, managerIds: managers.map((m) => splitPrincipal(m.value).id) }), {
     successMessage: t('taxonomy.saved'),
     onSuccess: () => { setGroupName(''); setManagers([]); void qc.invalidateQueries({ queryKey: ['term-store'] }) },
@@ -192,8 +246,11 @@ export default function TermStoreScreen() {
         <Col xs={24} md={9}>
           <Space orientation="vertical" style={{ width: '100%' }}>
             {(store.data ?? []).map((g) => (
-              <Card key={g.id} size="small" title={g.name} extra={g.canManage && (
+              <Card key={g.id} size="small" title={g.name} extra={(g.canManage || g.canEditGroup) && (
                 <Space size={4}>
+                  {g.canEditGroup && (
+                    <Button size="small" icon={<SettingOutlined />} aria-label={t('taxonomy.editGroup')} title={t('taxonomy.editGroup')} onClick={() => setEditing(g)} />
+                  )}
                   <Button size="small" icon={<PlusOutlined />} onClick={() => addSet(g.id)}>{t('taxonomy.addSet')}</Button>
                   <Button size="small" icon={<UploadOutlined />} aria-label={t('taxonomy.import.button')} title={t('taxonomy.import.button')} onClick={() => setImporting(g.id)} />
                 </Space>
@@ -215,6 +272,7 @@ export default function TermStoreScreen() {
         </Col>
         <Col xs={24} md={15}>{setId ? <SetPanel key={setId} setId={setId} allSets={allSets} /> : <Empty description={t('taxonomy.chooseSet')} />}</Col>
       </Row>
+      {editing && <GroupEditor key={editing.id} group={editing} onClose={() => setEditing(null)} />}
       {importing && (
         <ImportSetModal groupId={importing} onClose={() => setImporting(null)} onImported={(id) => {
           setImporting(null)

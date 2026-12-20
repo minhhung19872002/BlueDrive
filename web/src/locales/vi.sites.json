@@ -1282,7 +1282,12 @@
     "saved": "Đã lưu",
     "addGroup": "Thêm nhóm thuật ngữ",
     "managers": "Người quản lý nhóm",
-    "groupHint": "Quản trị viên site tạo nhóm; người quản lý nhóm tạo tập và thuật ngữ.",
+    "groupHint": "Quản trị viên site tạo nhóm và chọn người quản lý; người quản lý chọn người đóng góp; cả hai tạo tập và thuật ngữ.",
+    "editGroup": "Sửa nhóm thuật ngữ",
+    "groupDescription": "Mô tả",
+    "contributors": "Người đóng góp",
+    "contributorsHint": "Người đóng góp sửa tập và thuật ngữ của nhóm, không sửa nhóm.",
+    "managersHint": "Chỉ quản trị viên site đổi được người quản lý.",
     "import": {
       "button": "Nhập tập thuật ngữ",
       "title": "Nhập tập thuật ngữ từ tệp CSV",

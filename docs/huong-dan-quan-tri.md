@@ -150,5 +150,7 @@ vài giây). Bảng điều khiển quản trị của BlueDrive hiện số **n
   Gói chạy cách ly trong khung không có quyền gì ngoài thẻ 10 phút mang đúng phạm vi đã duyệt (`docs/bluesite-api.md`).
 - **Hub, trang chủ tổ chức, điều hướng toàn cục, site tin tức chính thức, chủ đề, mẫu site, kiểu nội dung, kho thuật ngữ, cấu hình tìm kiếm**
   (đánh dấu theo từ khoá, dọc, lập lại chỉ mục): các nút trên trang *Site* và trong *Cài đặt site* của từng site.
+- **Kho thuật ngữ, vai trò**: quản trị site tạo nhóm thuật ngữ và chọn *Người quản lý nhóm*; người quản lý sửa tên, mô tả và chọn *Người đóng góp*;
+  người đóng góp tạo, sửa tập và thuật ngữ của nhóm nhưng không sửa nhóm.
 - **Việc nền** (Worker): chỉ mục tìm kiếm dựng lại 02:30, số liệu phân tích tính lại 01:15 (3 ngày gần nhất, từ dữ liệu gốc; quản trị có thể tính lại
   N ngày bằng `POST /api/v1/sites/analytics/recompute?days=N`), đồng bộ kiểu nội dung 5 phút, quy tắc ngày của danh sách mỗi giờ, webhook gửi lại 3 lần.

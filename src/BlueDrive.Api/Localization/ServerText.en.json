@@ -72,6 +72,8 @@
  "Bạn không phải người duyệt của bước này.": "You aren't an approver for this step.",
  "Bạn không phải người duyệt yêu cầu truy cập của mục này.": "You aren't an approver for access requests on this item.",
  "Bạn không quản lý nhóm thuật ngữ này.": "You don't manage this term group.",
+ "Chỉ quản trị site tạo được nhóm thuật ngữ.": "Only site administrators create term groups.",
+ "Chỉ quản trị site đổi được người quản lý nhóm thuật ngữ.": "Only site administrators change who manages a term group.",
  "Bạn không sửa được dạng xem này.": "You can't edit this view.",
  "Bạn không thể chia sẻ với quyền cao hơn quyền bạn đang có.": "You can't share with a higher permission than you have.",
  "Bạn không thể cấp quyền cao hơn quyền bạn đang có.": "You can't grant a higher permission than you have.",

@@ -2,7 +2,10 @@
 TAXONOMY = {
     "title": ("Term store", "Kho thuật ngữ"), "all": ("All", "Tất cả"), "name": ("Name", "Tên"), "saved": ("Saved", "Đã lưu"),
     "addGroup": ("Add a term group", "Thêm nhóm thuật ngữ"), "managers": ("Group managers", "Người quản lý nhóm"),
-    "groupHint": ("Site administrators create groups; the group's managers create its sets and terms.", "Quản trị viên site tạo nhóm; người quản lý nhóm tạo tập và thuật ngữ."),
+    "groupHint": ("Site administrators create groups and choose their managers; managers choose contributors; both create sets and terms.", "Quản trị viên site tạo nhóm và chọn người quản lý; người quản lý chọn người đóng góp; cả hai tạo tập và thuật ngữ."),
+    "editGroup": ("Edit term group", "Sửa nhóm thuật ngữ"), "groupDescription": ("Description", "Mô tả"), "contributors": ("Contributors", "Người đóng góp"),
+    "contributorsHint": ("Contributors edit the group's term sets and terms, not the group.", "Người đóng góp sửa tập và thuật ngữ của nhóm, không sửa nhóm."),
+    "managersHint": ("Only site administrators change the managers.", "Chỉ quản trị viên site đổi được người quản lý."),
     "import": {
         "button": ("Import a term set", "Nhập tập thuật ngữ"), "title": ("Import a term set from a CSV file", "Nhập tập thuật ngữ từ tệp CSV"),
         "hint": ("Use SharePoint's layout: the term set's name in \"Term Set Name\" on the first row, and each term in \"Level 1 Term\" … \"Level 7 Term\" with its upper levels repeated. Other columns are ignored.",

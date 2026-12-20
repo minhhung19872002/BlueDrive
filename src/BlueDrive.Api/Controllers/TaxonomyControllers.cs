@@ -9,7 +9,7 @@ namespace BlueDrive.Api.Controllers;
 
 public sealed record TermImportBody(string Csv);
 
-public sealed record TermGroupBody(string Name, string? Description, IReadOnlyList<Guid>? ManagerIds);
+public sealed record TermGroupBody(string Name, string? Description, IReadOnlyList<Guid>? ManagerIds, IReadOnlyList<Guid>? ContributorIds = null);
 
 public sealed record TermSetBody(Guid GroupId, string Name, string? Description, IReadOnlyDictionary<string, string>? Labels, bool CustomSort = false);
 
@@ -37,10 +37,10 @@ public class TaxonomyController : ApiControllerBase
     public Task<IReadOnlyList<TermGroupDto>> TermStore() => Mediator.Send(new TermStoreQuery());
 
     [HttpPost("term-groups")]
-    public async Task<IActionResult> AddGroup(TermGroupBody b) => Ok(new { id = await Mediator.Send(new SaveTermGroupCommand(null, b.Name, b.Description, b.ManagerIds)) });
+    public async Task<IActionResult> AddGroup(TermGroupBody b) => Ok(new { id = await Mediator.Send(new SaveTermGroupCommand(null, b.Name, b.Description, b.ManagerIds, b.ContributorIds)) });
 
     [HttpPut("term-groups/{id:guid}")]
-    public async Task<IActionResult> UpdateGroup(Guid id, TermGroupBody b) => Ok(new { id = await Mediator.Send(new SaveTermGroupCommand(id, b.Name, b.Description, b.ManagerIds)) });
+    public async Task<IActionResult> UpdateGroup(Guid id, TermGroupBody b) => Ok(new { id = await Mediator.Send(new SaveTermGroupCommand(id, b.Name, b.Description, b.ManagerIds, b.ContributorIds)) });
 
     [HttpDelete("term-groups/{id:guid}")]
     public async Task<IActionResult> DeleteGroup(Guid id)

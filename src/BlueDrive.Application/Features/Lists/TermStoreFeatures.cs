@@ -13,7 +13,13 @@ namespace BlueDrive.Application.Features.Lists;
 // Spec 6.6: the term store on top of catalogs — groups → term sets (catalogs of a group) → nested terms (catalog items) with labels in
 // other languages, synonyms, reuse across sets, deprecation and custom order.
 
-public sealed record TermGroupDto(Guid Id, string Name, string? Description, IReadOnlyList<Guid> ManagerIds, bool CanManage, IReadOnlyList<TermSetSummaryDto> Sets);
+/// <param name="CanManage">Edits the group's term sets and terms (contributors, managers, site administrators).</param>
+/// <param name="CanEditGroup">Changes the group's name, description and contributors (managers, site administrators).</param>
+/// <param name="CanEditManagers">Changes who manages the group (site administrators).</param>
+public sealed record TermGroupDto(Guid Id, string Name, string? Description, IReadOnlyList<Guid> ManagerIds, IReadOnlyList<Guid> ContributorIds,
+    IReadOnlyList<TermGroupPersonDto> People, bool CanManage, bool CanEditGroup, bool CanEditManagers, IReadOnlyList<TermSetSummaryDto> Sets);
+
+public sealed record TermGroupPersonDto(Guid Id, PrincipalKind Kind, string Name);
 
 public sealed record TermSetSummaryDto(Guid Id, string Name, string? Description, JsonElement? Labels, bool CustomSort, int TermCount);
 
@@ -24,7 +30,8 @@ public sealed record TermSetDto(TermSetSummaryDto Set, bool CanManage, IReadOnly
 
 public sealed record TermStoreQuery : IRequest<IReadOnlyList<TermGroupDto>>;
 
-public sealed record SaveTermGroupCommand(Guid? Id, string Name, string? Description, IReadOnlyList<Guid>? ManagerIds) : IRequest<Guid>;
+/// <summary>Null managers or contributors keep the current ones; only site administrators create groups or change managers.</summary>
+public sealed record SaveTermGroupCommand(Guid? Id, string Name, string? Description, IReadOnlyList<Guid>? ManagerIds, IReadOnlyList<Guid>? ContributorIds = null) : IRequest<Guid>;
 
 public sealed record DeleteTermGroupCommand(Guid Id) : IRequest<Unit>;
 
@@ -70,12 +77,24 @@ public sealed class TermStoreHandlers(IAppDbContext db, ICurrentUser me, SiteAcc
         return clean.Count == 0 ? null : JsonSerializer.Serialize(clean);
     }
 
-    private async Task<bool> ManagesAsync(TermGroup group, CancellationToken ct)
+    private enum Role { None, Contributor, Manager, Admin }
+
+    private async Task<Role> RoleAsync(TermGroup group, CancellationToken ct)
     {
-        if (await sites.IsSiteAdminAsync(ct)) return true;
-        if (group.ManagerIds.Count == 0) return false;
+        if (await sites.IsSiteAdminAsync(ct)) return Role.Admin;
+        if (group.ManagerIds.Count == 0 && group.ContributorIds.Count == 0) return Role.None;
         var viewer = await filter.ForAsync(me.RequireUserId(), ct);
-        return group.ManagerIds.Any(viewer.Principals.Contains);
+        return group.ManagerIds.Any(viewer.Principals.Contains) ? Role.Manager : group.ContributorIds.Any(viewer.Principals.Contains) ? Role.Contributor : Role.None;
+    }
+
+    /// <summary>Edits term sets and terms of the group.</summary>
+    private async Task<bool> ManagesAsync(TermGroup group, CancellationToken ct) => await RoleAsync(group, ct) >= Role.Contributor;
+
+    private async Task<List<Guid>> PrincipalsAsync(IReadOnlyList<Guid> ids, CancellationToken ct)
+    {
+        var list = ids.Distinct().Take(100).ToList();
+        if (await db.Principals.CountAsync(p => list.Contains(p.Id), ct) != list.Count) throw new AppException("Có người quản lý không tồn tại.");
+        return list;
     }
 
     private async Task<(Catalog Set, TermGroup Group)> SetAsync(Guid id, CancellationToken ct)
@@ -96,27 +115,42 @@ public sealed class TermStoreHandlers(IAppDbContext db, ICurrentUser me, SiteAcc
         var gids = groups.Select(g => g.Id).ToList();
         var sets = await db.Catalogs.AsNoTracking().Where(c => c.TermGroupId != null && gids.Contains(c.TermGroupId.Value)).OrderBy(c => c.SortOrder).ThenBy(c => c.Name)
             .Select(c => new { c.Id, c.TermGroupId, c.Name, c.Description, c.Labels, c.CustomSort, Count = c.Items.Count }).ToListAsync(ct);
+        var pids = groups.SelectMany(g => g.ManagerIds.Concat(g.ContributorIds)).Distinct().ToList();
+        var people = await db.Principals.AsNoTracking().Where(p => pids.Contains(p.Id)).ToDictionaryAsync(p => p.Id, p => new TermGroupPersonDto(p.Id, p.Kind, p.DisplayName), ct);
         var result = new List<TermGroupDto>();
         foreach (var g in groups)
-            result.Add(new TermGroupDto(g.Id, g.Name, g.Description, g.ManagerIds, await ManagesAsync(g, ct),
+        {
+            var role = await RoleAsync(g, ct);
+            result.Add(new TermGroupDto(g.Id, g.Name, g.Description, g.ManagerIds, g.ContributorIds,
+                g.ManagerIds.Concat(g.ContributorIds).Distinct().Where(people.ContainsKey).Select(id => people[id]).ToList(),
+                role >= Role.Contributor, role >= Role.Manager, role == Role.Admin,
                 sets.Where(s => s.TermGroupId == g.Id).Select(s => new TermSetSummaryDto(s.Id, s.Name, s.Description, Json(s.Labels), s.CustomSort, s.Count)).ToList()));
+        }
         return result;
     }
 
     public async Task<Guid> Handle(SaveTermGroupCommand cmd, CancellationToken ct)
     {
-        await sites.DemandAdminAsync(ct);
         var name = cmd.Name?.Trim() ?? "";
         if (name.Length is 0 or > 255) throw new AppException("Tên nhóm thuật ngữ từ 1 đến 255 ký tự.");
-        var managers = (cmd.ManagerIds ?? []).Distinct().Take(100).ToList();
-        if (await db.Principals.CountAsync(p => managers.Contains(p.Id), ct) != managers.Count) throw new AppException("Có người quản lý không tồn tại.");
         var group = cmd.Id is { } id ? await db.TermGroups.FirstOrDefaultAsync(g => g.Id == id && g.DeletedAt == null, ct) ?? throw new NotFoundException("Không tìm thấy nhóm thuật ngữ.") : null;
+        // Site administrators create groups and choose managers; managers change the rest of their group (SP-240).
+        var role = group is null ? (await sites.IsSiteAdminAsync(ct) ? Role.Admin : Role.None) : await RoleAsync(group, ct);
+        if (role < Role.Manager) throw new ForbiddenException(group is null ? "Chỉ quản trị site tạo được nhóm thuật ngữ." : "Bạn không quản lý nhóm thuật ngữ này.");
         if (group is null) db.TermGroups.Add(group = new TermGroup());
+        if (cmd.ManagerIds is { } m)
+        {
+            var managers = await PrincipalsAsync(m, ct);
+            if (role != Role.Admin && !managers.ToHashSet().SetEquals(group.ManagerIds))
+                throw new ForbiddenException("Chỉ quản trị site đổi được người quản lý nhóm thuật ngữ.");
+            group.ManagerIds = managers;
+        }
+        if (cmd.ContributorIds is { } c) group.ContributorIds = await PrincipalsAsync(c, ct);
         group.Name = name;
         group.Description = string.IsNullOrWhiteSpace(cmd.Description) ? null : cmd.Description.Trim();
-        group.ManagerIds = managers;
         await db.SaveChangesAsync(ct);
-        await audit.LogAsync(new AuditEntry(AuditAction.ConfigChange, ResourceType.Site, group.Id, name, null, new { termGroup = true, managers = managers.Count }), ct);
+        await audit.LogAsync(new AuditEntry(AuditAction.ConfigChange, ResourceType.Site, group.Id, name, null,
+            new { termGroup = true, managers = group.ManagerIds.Count, contributors = group.ContributorIds.Count }), ct);
         return group.Id;
     }
 

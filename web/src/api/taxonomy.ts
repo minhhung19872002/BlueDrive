@@ -15,7 +15,16 @@ export interface TermGroup {
   name: string
   description?: string | null
   managerIds: string[]
+  /** SP-240: they edit the group's term sets and terms. */
+  contributorIds: string[]
+  /** Managers and contributors with their names. */
+  people: { id: string; kind: string; name: string }[]
+  /** Edits the group's sets and terms. */
   canManage: boolean
+  /** Changes the name, description and contributors (managers, site administrators). */
+  canEditGroup: boolean
+  /** Changes the managers (site administrators). */
+  canEditManagers: boolean
   sets: TermSetSummary[]
 }
 
@@ -83,7 +92,7 @@ export interface ContentTypeLink {
 }
 
 export const termStore = async () => (await api.get<TermGroup[]>('/term-store')).data
-export const saveTermGroup = async (body: { name: string; description?: string; managerIds?: string[] }, id?: string) =>
+export const saveTermGroup = async (body: { name: string; description?: string | null; managerIds?: string[]; contributorIds?: string[] }, id?: string) =>
   id ? (await api.put<{ id: string }>(`/term-groups/${id}`, body)).data.id : (await api.post<{ id: string }>('/term-groups', body)).data.id
 export const deleteTermGroup = async (id: string) => {
   await api.delete(`/term-groups/${id}`)

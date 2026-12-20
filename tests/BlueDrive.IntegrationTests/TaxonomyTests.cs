@@ -58,6 +58,49 @@ public class TaxonomyTests(ApiFactory factory)
 
     /// <summary>S-601: a content type's calculated column (formula over the type's columns) reaches its lists and recomputes their items.</summary>
     [Fact]
+    public async Task Term_group_contributors_edit_terms_and_managers_choose_contributors()
+    {
+        // SP-240: site administrators choose a group's managers; managers choose its contributors; contributors edit its sets and terms.
+        await SiteTests.EnableSitesAsync(factory);
+        var admin = await factory.AdminClientAsync();
+        var (manager, managerId, _) = await factory.CreateUserClientAsync("bien_tap");
+        var (contributor, contributorId, _) = await factory.CreateUserClientAsync("bien_tap");
+        var (other, otherId, _) = await factory.CreateUserClientAsync("bien_tap");
+        var name = $"Vai trò {Guid.NewGuid():N}"[..20];
+        (await manager.PostAsJsonAsync("/api/v1/term-groups", new { name = "Không được tạo" })).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        var group = await IdAsync(await admin.PostAsJsonAsync("/api/v1/term-groups", new { name, managerIds = new[] { managerId } }));
+
+        (await manager.PutAsJsonAsync($"/api/v1/term-groups/{group}", new { name, description = "Thuật ngữ dùng chung", managerIds = new[] { managerId }, contributorIds = new[] { contributorId } }))
+            .IsSuccessStatusCode.Should().BeTrue("managers choose the contributors");
+        (await manager.PutAsJsonAsync($"/api/v1/term-groups/{group}", new { name, managerIds = new[] { managerId, otherId } }))
+            .StatusCode.Should().Be(HttpStatusCode.Forbidden, "only site administrators change the managers");
+        (await contributor.PutAsJsonAsync($"/api/v1/term-groups/{group}", new { name = "Đổi tên", contributorIds = new[] { contributorId, otherId } }))
+            .StatusCode.Should().Be(HttpStatusCode.Forbidden, "contributors do not change the group");
+
+        async Task<System.Text.Json.JsonElement> Seen(HttpClient c) =>
+            (await (await c.GetAsync("/api/v1/term-store")).ReadJsonAsync()).EnumerateArray().Single(g => g.GetProperty("id").GetGuid() == group);
+        var asManager = await Seen(manager);
+        (asManager.GetProperty("canManage").GetBoolean(), asManager.GetProperty("canEditGroup").GetBoolean(), asManager.GetProperty("canEditManagers").GetBoolean()).Should().Be((true, true, false));
+        asManager.GetProperty("description").GetString().Should().Be("Thuật ngữ dùng chung");
+        asManager.GetProperty("people").EnumerateArray().Select(p => p.GetProperty("id").GetGuid()).Should().BeEquivalentTo([managerId, contributorId]);
+        var asContributor = await Seen(contributor);
+        (asContributor.GetProperty("canManage").GetBoolean(), asContributor.GetProperty("canEditGroup").GetBoolean()).Should().Be((true, false));
+        var asOther = await Seen(other);
+        (asOther.GetProperty("canManage").GetBoolean(), asOther.GetProperty("canEditGroup").GetBoolean()).Should().Be((false, false));
+        (await Seen(admin)).GetProperty("canEditManagers").GetBoolean().Should().BeTrue();
+
+        var set = await IdAsync(await contributor.PostAsJsonAsync("/api/v1/term-sets", new { groupId = group, name = "Dự án" }));
+        var term = await IdAsync(await contributor.PostAsJsonAsync($"/api/v1/term-sets/{set}/terms", new { name = "Cổng dữ liệu" }));
+        (await contributor.PutAsJsonAsync($"/api/v1/term-sets/{set}/terms/{term}", new { name = "Cổng dữ liệu dân số" })).IsSuccessStatusCode.Should().BeTrue();
+        (await other.PostAsJsonAsync($"/api/v1/term-sets/{set}/terms", new { name = "Không được" })).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+
+        // Removed as contributor: no longer edits.
+        (await manager.PutAsJsonAsync($"/api/v1/term-groups/{group}", new { name, contributorIds = Array.Empty<Guid>() })).IsSuccessStatusCode.Should().BeTrue();
+        (await contributor.PostAsJsonAsync($"/api/v1/term-sets/{set}/terms", new { name = "Hết quyền" })).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        (await Seen(manager)).GetProperty("managerIds").EnumerateArray().Select(m => m.GetGuid()).Should().Equal(managerId);
+    }
+
+    [Fact]
     public async Task A_content_types_calculated_column_reaches_its_lists()
     {
         await SiteTests.EnableSitesAsync(factory);
