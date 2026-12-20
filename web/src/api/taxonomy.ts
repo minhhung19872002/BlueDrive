@@ -26,6 +26,8 @@ export interface TermGroup {
   /** Changes the managers (site administrators). */
   canEditManagers: boolean
   sets: TermSetSummary[]
+  /** SP-239: the site of a site's own term group. */
+  siteId?: string | null
 }
 
 export interface Term {
@@ -91,7 +93,10 @@ export interface ContentTypeLink {
   isDefault: boolean
 }
 
-export const termStore = async () => (await api.get<TermGroup[]>('/term-store')).data
+/** The organisation's term groups, and the site's own group when a site is given. */
+export const termStore = async (siteId?: string) => (await api.get<TermGroup[]>('/term-store', { params: { siteId } })).data
+/** SP-239: the site's own term group (made on first use by its owners). */
+export const ensureSiteTermGroup = async (siteId: string) => (await api.post<{ id: string }>(`/sites/${siteId}/term-group`)).data.id
 export const saveTermGroup = async (body: { name: string; description?: string | null; managerIds?: string[]; contributorIds?: string[] }, id?: string) =>
   id ? (await api.put<{ id: string }>(`/term-groups/${id}`, body)).data.id : (await api.post<{ id: string }>('/term-groups', body)).data.id
 export const deleteTermGroup = async (id: string) => {

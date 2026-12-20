@@ -61,8 +61,8 @@ function SiteColumnEditor({
   );
   const [push, setPush] = useState(true);
   const sets = useQuery({
-    queryKey: ["term-store"],
-    queryFn: termStore,
+    queryKey: ["term-store", siteId],
+    queryFn: () => termStore(siteId),
     enabled: def.type === "term",
   });
   const setOptions = (sets.data ?? []).flatMap((g) =>

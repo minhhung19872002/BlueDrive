@@ -15,13 +15,15 @@ public sealed record CatalogItemDto(Guid Id, Guid CatalogId, Guid? ParentId, str
 
 public sealed record CatalogWithItemsDto(Guid Id, string Code, string Name, IReadOnlyList<CatalogItemDto> Items);
 
-public sealed record ListCatalogsQuery(string? Q) : IRequest<IReadOnlyList<CatalogDto>>;
+/// <param name="SiteId">Also that site's own term sets (SP-239); other sites' term sets are never listed.</param>
+public sealed record ListCatalogsQuery(string? Q, Guid? SiteId = null) : IRequest<IReadOnlyList<CatalogDto>>;
 
 public sealed class ListCatalogsHandler(IAppDbContext db) : IRequestHandler<ListCatalogsQuery, IReadOnlyList<CatalogDto>>
 {
     public async Task<IReadOnlyList<CatalogDto>> Handle(ListCatalogsQuery q, CancellationToken ct)
     {
-        var query = db.Catalogs.AsNoTracking();
+        var query = db.Catalogs.AsNoTracking()
+            .Where(c => c.TermGroupId == null || !db.TermGroups.Any(g => g.Id == c.TermGroupId && g.SiteId != null && g.SiteId != q.SiteId));
         if (!string.IsNullOrWhiteSpace(q.Q))
         {
             var term = TextUtil.Unaccent(q.Q.Trim());
@@ -39,7 +41,8 @@ public sealed class GetCatalogOptionsHandler(IAppDbContext db) : IRequestHandler
 {
     public async Task<IReadOnlyList<CatalogWithItemsDto>> Handle(GetCatalogOptionsQuery q, CancellationToken ct)
     {
-        var cats = await db.Catalogs.AsNoTracking().OrderBy(c => c.SortOrder).ToListAsync(ct);
+        var cats = await db.Catalogs.AsNoTracking().Where(c => c.TermGroupId == null || !db.TermGroups.Any(g => g.Id == c.TermGroupId && g.SiteId != null))
+            .OrderBy(c => c.SortOrder).ToListAsync(ct);
         var items = await db.CatalogItems.AsNoTracking().Where(i => !q.ActiveOnly || i.IsActive).OrderBy(i => i.SortOrder).ThenBy(i => i.Name)
             .Select(i => new CatalogItemDto(i.Id, i.CatalogId, i.ParentId, i.Code, i.Name, i.SortOrder, i.IsActive, 0)).ToListAsync(ct);
         return cats.Select(c => new CatalogWithItemsDto(c.Id, c.Code, c.Name, items.Where(i => i.CatalogId == c.Id).ToList())).ToList();

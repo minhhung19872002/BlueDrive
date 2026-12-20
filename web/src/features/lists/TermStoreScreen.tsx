@@ -4,7 +4,7 @@ import { DeleteOutlined, DownloadOutlined, PlusOutlined, SettingOutlined, Upload
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import type { DataNode } from 'antd/es/tree'
-import { deleteTerm, getTermSet, importTermSet, reuseTerm, saveTerm, saveTermGroup, saveTermSet, searchTerms, termLabel, termStore, type Term, type TermGroup } from '@/api/taxonomy'
+import { deleteTerm, ensureSiteTermGroup, getTermSet, importTermSet, reuseTerm, saveTerm, saveTermGroup, saveTermSet, searchTerms, termLabel, termStore, type Term, type TermGroup } from '@/api/taxonomy'
 import PrincipalSelect from '@/features/sharing/PrincipalSelect'
 import { splitPrincipal, type PrincipalValue } from '@/features/sharing/levels'
 import { useApiMutation } from '@/hooks/useApiMutation'
@@ -212,11 +212,17 @@ function GroupEditor({ group, onClose }: { group: TermGroup; onClose: () => void
   )
 }
 
-export default function TermStoreScreen() {
+/**
+ * The term store (S-603). With a site (its settings, SP-239): only the site's own term group, which its owners make on first use;
+ * the organisation's sets stay available to reuse terms from.
+ */
+export default function TermStoreScreen({ siteId, canCreate = false }: { siteId?: string; canCreate?: boolean } = {}) {
   const { t } = useTranslation()
   const { modal } = App.useApp()
   const qc = useQueryClient()
-  const store = useQuery({ queryKey: ['term-store'], queryFn: termStore })
+  const store = useQuery({ queryKey: ['term-store', siteId], queryFn: () => termStore(siteId) })
+  const shown = (store.data ?? []).filter((g) => !siteId || g.siteId === siteId)
+  const ensure = useApiMutation(() => ensureSiteTermGroup(siteId!), { invalidate: [['term-store'], ['catalogs']] })
   const [setId, setSetId] = useState<string>()
   const [groupName, setGroupName] = useState('')
   const [managers, setManagers] = useState<PrincipalValue[]>([])
@@ -241,11 +247,24 @@ export default function TermStoreScreen() {
   const allSets = (store.data ?? []).flatMap((g) => g.sets.map((s) => ({ id: s.id, name: `${g.name} › ${s.name}` })))
   return (
     <Space orientation="vertical" size={16} style={{ width: '100%' }}>
-      <Typography.Title level={3} style={{ margin: 0 }}>{t('taxonomy.title')}</Typography.Title>
+      {siteId ? (
+        <Typography.Text type="secondary">{t('taxonomy.siteGroupHint')}</Typography.Text>
+      ) : (
+        <Typography.Title level={3} style={{ margin: 0 }}>{t('taxonomy.title')}</Typography.Title>
+      )}
       <Row gutter={16}>
         <Col xs={24} md={9}>
           <Space orientation="vertical" style={{ width: '100%' }}>
-            {(store.data ?? []).map((g) => (
+            {siteId && store.data && shown.length === 0 && (
+              <Empty description={t('taxonomy.noSiteGroup')}>
+                {canCreate && (
+                  <Button type="primary" icon={<PlusOutlined />} loading={ensure.isPending} onClick={() => ensure.mutate()}>
+                    {t('taxonomy.createSiteGroup')}
+                  </Button>
+                )}
+              </Empty>
+            )}
+            {shown.map((g) => (
               <Card key={g.id} size="small" title={g.name} extra={(g.canManage || g.canEditGroup) && (
                 <Space size={4}>
                   {g.canEditGroup && (
@@ -260,14 +279,14 @@ export default function TermStoreScreen() {
                 ))}
               </Card>
             ))}
-            <Card size="small" title={t('taxonomy.addGroup')}>
+            {!siteId && <Card size="small" title={t('taxonomy.addGroup')}>
               <Space orientation="vertical" style={{ width: '100%' }}>
                 <Input placeholder={t('taxonomy.name')} value={groupName} onChange={(e) => setGroupName(e.target.value)} />
                 <PrincipalSelect multiple types={['user', 'group']} value={managers} onChange={setManagers} placeholder={t('taxonomy.managers')} />
                 <Button type="primary" disabled={!groupName.trim()} loading={addGroup.isPending} onClick={() => addGroup.mutate()}>{t('taxonomy.addGroup')}</Button>
                 <Typography.Text type="secondary">{t('taxonomy.groupHint')}</Typography.Text>
               </Space>
-            </Card>
+            </Card>}
           </Space>
         </Col>
         <Col xs={24} md={15}>{setId ? <SetPanel key={setId} setId={setId} allSets={allSets} /> : <Empty description={t('taxonomy.chooseSet')} />}</Col>

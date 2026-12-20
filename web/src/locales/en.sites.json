@@ -1288,6 +1288,9 @@
     "contributors": "Contributors",
     "contributorsHint": "Contributors edit the group's term sets and terms, not the group.",
     "managersHint": "Only site administrators change the managers.",
+    "siteGroupHint": "The site's own term group: only this site sees and uses its term sets; the site's owners manage it.",
+    "noSiteGroup": "This site has no term group of its own yet.",
+    "createSiteGroup": "Create the site's term group",
     "import": {
       "button": "Import a term set",
       "title": "Import a term set from a CSV file",

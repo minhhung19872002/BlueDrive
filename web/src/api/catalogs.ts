@@ -10,8 +10,9 @@ import type {
 } from '@/types/admin'
 import type { ExportFormat, IdResponse } from '@/types/common'
 
-export async function listCatalogs(q?: string): Promise<CatalogDto[]> {
-  const { data } = await api.get<CatalogDto[]>('/catalogs', { params: cleanParams({ q }) })
+/** With a site, that site's own term sets too (SP-239). */
+export async function listCatalogs(q?: string, siteId?: string): Promise<CatalogDto[]> {
+  const { data } = await api.get<CatalogDto[]>('/catalogs', { params: cleanParams({ q, siteId }) })
   return data
 }
 

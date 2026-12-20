@@ -44,7 +44,7 @@ export function ColumnEditor({ list, column, onClose }: { list: SiteListInfo; co
   const set = (patch: Partial<ColumnInput>) => setC((x) => ({ ...x, ...patch }))
   const lists = useQuery({ queryKey: listKeys.site(list.siteId), queryFn: () => siteLists(list.siteId), enabled: c.type === 'lookup' })
   const targetColumns = useQuery({ queryKey: listKeys.columns(c.lookupListId ?? ''), queryFn: () => listColumns(c.lookupListId!), enabled: c.type === 'lookup' && !!c.lookupListId })
-  const catalogs = useQuery({ queryKey: ['catalogs', 'all'], queryFn: () => listCatalogs(), enabled: c.type === 'catalog' || c.type === 'term' })
+  const catalogs = useQuery({ queryKey: ['catalogs', 'all', list.siteId], queryFn: () => listCatalogs(undefined, list.siteId), enabled: c.type === 'catalog' || c.type === 'term' })
   const save = useApiMutation(() => saveColumn(list.id, c, column?.id), {
     successMessage: t('lists.columns.saved'),
     onSuccess: () => {

@@ -1288,6 +1288,9 @@
     "contributors": "Người đóng góp",
     "contributorsHint": "Người đóng góp sửa tập và thuật ngữ của nhóm, không sửa nhóm.",
     "managersHint": "Chỉ quản trị viên site đổi được người quản lý.",
+    "siteGroupHint": "Nhóm thuật ngữ riêng của site: chỉ site này thấy và dùng các tập thuật ngữ của nhóm; chủ site quản lý nhóm.",
+    "noSiteGroup": "Site này chưa có nhóm thuật ngữ riêng.",
+    "createSiteGroup": "Tạo nhóm thuật ngữ của site",
     "import": {
       "button": "Nhập tập thuật ngữ",
       "title": "Nhập tập thuật ngữ từ tệp CSV",

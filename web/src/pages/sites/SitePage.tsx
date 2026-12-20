@@ -34,6 +34,7 @@ import WorkspaceMembersDrawer from '@/features/workspaces/WorkspaceMembersDrawer
 import WorkspacePermissionsTab from '@/features/workspaces/WorkspacePermissionsTab'
 import WorkspaceSharingTab from '@/features/workspaces/WorkspaceSharingTab'
 import SiteColumnsScreen from '@/features/lists/SiteColumns'
+import TermStoreScreen from '@/features/lists/TermStoreScreen'
 import { formatBytes, formatDateTime, percentOf } from '@/utils/format'
 
 /** The default library ("Tài liệu") has no folder; libraries of their own are top folders. */
@@ -151,6 +152,7 @@ function SiteSettings({ site }: { site: Site }) {
       { key: 'approval', label: t('pages.flow.title'), children: <ApprovalFlowEditor site={site} /> },
       ...(site.rights.manageLists ? [{ key: 'types', label: t('taxonomy.contentTypes'), children: <ContentTypesScreen scope="site" siteId={site.id} /> }] : []),
       ...(site.rights.manageLists ? [{ key: 'columns', label: t('taxonomy.siteColumns.title'), children: <SiteColumnsScreen siteId={site.id} /> }] : []),
+      ...(site.rights.manage ? [{ key: 'terms', label: t('taxonomy.title'), children: <TermStoreScreen siteId={site.id} canCreate /> }] : []),
       ...(site.rights.administer ? [{ key: 'news', label: t('news.orgNewsTab'), children: <OrgNewsTab site={site} /> }] : []),
       ...(site.rights.manage || site.rights.administer || (site.isHub && site.rights.design) ? [{ key: 'hub', label: t('hubs.tab'), children: <SiteHubTab site={site} /> }] : []),
       { key: 'templates', label: t('sites.settings.templates'), children: <SiteTemplateTab site={site} /> },

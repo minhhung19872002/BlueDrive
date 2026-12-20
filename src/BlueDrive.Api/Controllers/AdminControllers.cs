@@ -144,7 +144,7 @@ public class PermissionsController : ApiControllerBase
 public class CatalogsController : ApiControllerBase
 {
     [HttpGet, HasPermission(Perm.CatalogView)]
-    public Task<IReadOnlyList<CatalogDto>> List([FromQuery] string? q) => Mediator.Send(new ListCatalogsQuery(q));
+    public Task<IReadOnlyList<CatalogDto>> List([FromQuery] string? q, [FromQuery] Guid? siteId) => Mediator.Send(new ListCatalogsQuery(q, siteId));
 
     /// <summary>Toàn bộ danh mục đang dùng kèm các mục (cho bộ lọc/nhập metadata).</summary>
     [HttpGet("options")]

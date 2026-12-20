@@ -13,9 +13,9 @@ import { useApiMutation } from '@/hooks/useApiMutation'
 const CT_TYPES: ColumnType[] = ['text', 'multiline_text', 'number', 'currency', 'date_time', 'boolean', 'choice', 'multi_choice', 'person', 'link', 'term', 'calculated']
 const RESULT_TYPES: ColumnType[] = ['text', 'number', 'currency', 'date_time', 'boolean']
 
-function ColumnRows({ value, onChange }: { value: CtColumn[]; onChange: (v: CtColumn[]) => void }) {
+function ColumnRows({ value, onChange, siteId }: { value: CtColumn[]; onChange: (v: CtColumn[]) => void; siteId?: string }) {
   const { t } = useTranslation()
-  const sets = useQuery({ queryKey: ['term-store'], queryFn: termStore })
+  const sets = useQuery({ queryKey: ['term-store', siteId], queryFn: () => termStore(siteId) })
   const setOptions = (sets.data ?? []).flatMap((g) => g.sets.map((s) => ({ value: s.id, label: `${g.name} › ${s.name}` })))
   const set = (i: number, patch: Partial<CtColumn>) => onChange(value.map((c, j) => (j === i ? { ...c, ...patch } : c)))
   return (
@@ -66,7 +66,7 @@ function TypeEditor({ type, scope, scopeId, all, onClose }: { type: ContentType 
         {type && type.inheritedColumns.length > 0 && (
           <Typography.Paragraph type="secondary">{t('taxonomy.inherited')}: {type.inheritedColumns.map((c) => c.name).join(', ')}</Typography.Paragraph>
         )}
-        <Form.Item label={t('taxonomy.ownColumns')}><ColumnRows value={columns} onChange={setColumns} /></Form.Item>
+        <Form.Item label={t('taxonomy.ownColumns')}><ColumnRows value={columns} onChange={setColumns} siteId={scope === 'site' ? scopeId : undefined} /></Form.Item>
       </Form>
     </Modal>
   )

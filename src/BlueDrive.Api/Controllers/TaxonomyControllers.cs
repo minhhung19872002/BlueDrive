@@ -34,7 +34,11 @@ public sealed record AudiencesBody(IReadOnlyList<Guid> Audiences);
 public class TaxonomyController : ApiControllerBase
 {
     [HttpGet("term-store")]
-    public Task<IReadOnlyList<TermGroupDto>> TermStore() => Mediator.Send(new TermStoreQuery());
+    public Task<IReadOnlyList<TermGroupDto>> TermStore([FromQuery] Guid? siteId) => Mediator.Send(new TermStoreQuery(siteId));
+
+    /// <summary>SP-239: nhóm thuật ngữ riêng của site (tạo khi chủ site dùng lần đầu).</summary>
+    [HttpPost("~/api/v1/sites/{siteId:guid}/term-group")]
+    public async Task<IActionResult> SiteTermGroup(Guid siteId) => Ok(new { id = await Mediator.Send(new EnsureSiteTermGroupCommand(siteId)) });
 
     [HttpPost("term-groups")]
     public async Task<IActionResult> AddGroup(TermGroupBody b) => Ok(new { id = await Mediator.Send(new SaveTermGroupCommand(null, b.Name, b.Description, b.ManagerIds, b.ContributorIds)) });

@@ -101,6 +101,43 @@ public class TaxonomyTests(ApiFactory factory)
     }
 
     [Fact]
+    public async Task A_sites_own_term_group_is_managed_by_its_owners_and_seen_only_there()
+    {
+        // SP-239: a site collection term group — made by the site's owners, used by its lists, unseen by other sites.
+        await SiteTests.EnableSitesAsync(factory);
+        var admin = await factory.AdminClientAsync();
+        var (owner, _, _) = await factory.CreateUserClientAsync("bien_tap");
+        var (member, memberId, _) = await factory.CreateUserClientAsync("bien_tap");
+        var (outsider, _, _) = await factory.CreateUserClientAsync("bien_tap");
+        var site = await SiteTests.CreateSiteAsync(owner, "Thuật ngữ riêng");
+        var siteId = site.GetProperty("id").GetGuid();
+        var spaceId = site.GetProperty("spaceId").GetGuid();
+        (await owner.PostAsJsonAsync($"/api/v1/workspaces/{spaceId}/members", new { userIds = new[] { memberId }, role = "editor" })).IsSuccessStatusCode.Should().BeTrue();
+
+        (await member.PostAsync($"/api/v1/sites/{siteId}/term-group", null)).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        var group = await IdAsync(await owner.PostAsync($"/api/v1/sites/{siteId}/term-group", null));
+        (await IdAsync(await owner.PostAsync($"/api/v1/sites/{siteId}/term-group", null))).Should().Be(group, "one group per site");
+        var set = await IdAsync(await owner.PostAsJsonAsync("/api/v1/term-sets", new { groupId = group, name = "Hạng mục" }));
+        await IdAsync(await owner.PostAsJsonAsync($"/api/v1/term-sets/{set}/terms", new { name = "Hạ tầng" }));
+        (await member.PostAsJsonAsync("/api/v1/term-sets", new { groupId = group, name = "Không được" })).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+
+        async Task<List<System.Text.Json.JsonElement>> Store(HttpClient c, Guid? at) =>
+            (await (await c.GetAsync(at is null ? "/api/v1/term-store" : $"/api/v1/term-store?siteId={at}")).ReadJsonAsync()).EnumerateArray().ToList();
+        var mine = (await Store(owner, siteId)).Single(g => g.GetProperty("id").GetGuid() == group);
+        (mine.GetProperty("siteId").GetGuid(), mine.GetProperty("canManage").GetBoolean(), mine.GetProperty("name").GetString()).Should().Be((siteId, true, "Thuật ngữ riêng"));
+        (await Store(member, siteId)).Single(g => g.GetProperty("id").GetGuid() == group).GetProperty("canManage").GetBoolean().Should().BeFalse();
+        (await (await member.GetAsync($"/api/v1/term-sets/{set}/search?query=h")).ReadJsonAsync()).GetArrayLength().Should().Be(1, "the site's lists use its terms");
+
+        // Elsewhere it does not exist: not in the organisation's term store, not among catalogs, not readable from outside the site.
+        (await Store(owner, null)).Should().NotContain(g => g.GetProperty("id").GetGuid() == group);
+        (await outsider.GetAsync($"/api/v1/term-store?siteId={siteId}")).IsSuccessStatusCode.Should().BeFalse();
+        (await outsider.GetAsync($"/api/v1/term-sets/{set}")).StatusCode.Should().Be(HttpStatusCode.NotFound);
+        (await (await admin.GetAsync("/api/v1/catalogs")).ReadJsonAsync()).EnumerateArray().Should().NotContain(c => c.GetProperty("id").GetGuid() == set);
+        (await (await admin.GetAsync($"/api/v1/catalogs?siteId={siteId}")).ReadJsonAsync()).EnumerateArray().Should().Contain(c => c.GetProperty("id").GetGuid() == set);
+        (await Store(admin, null)).Should().Contain(g => g.GetProperty("id").GetGuid() == group, "site administrators see every site's group");
+    }
+
+    [Fact]
     public async Task A_content_types_calculated_column_reaches_its_lists()
     {
         await SiteTests.EnableSitesAsync(factory);

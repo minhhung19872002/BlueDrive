@@ -6,6 +6,9 @@ TAXONOMY = {
     "editGroup": ("Edit term group", "Sửa nhóm thuật ngữ"), "groupDescription": ("Description", "Mô tả"), "contributors": ("Contributors", "Người đóng góp"),
     "contributorsHint": ("Contributors edit the group's term sets and terms, not the group.", "Người đóng góp sửa tập và thuật ngữ của nhóm, không sửa nhóm."),
     "managersHint": ("Only site administrators change the managers.", "Chỉ quản trị viên site đổi được người quản lý."),
+    "siteGroupHint": ("The site's own term group: only this site sees and uses its term sets; the site's owners manage it.", "Nhóm thuật ngữ riêng của site: chỉ site này thấy và dùng các tập thuật ngữ của nhóm; chủ site quản lý nhóm."),
+    "noSiteGroup": ("This site has no term group of its own yet.", "Site này chưa có nhóm thuật ngữ riêng."),
+    "createSiteGroup": ("Create the site's term group", "Tạo nhóm thuật ngữ của site"),
     "import": {
         "button": ("Import a term set", "Nhập tập thuật ngữ"), "title": ("Import a term set from a CSV file", "Nhập tập thuật ngữ từ tệp CSV"),
         "hint": ("Use SharePoint's layout: the term set's name in \"Term Set Name\" on the first row, and each term in \"Level 1 Term\" … \"Level 7 Term\" with its upper levels repeated. Other columns are ignored.",

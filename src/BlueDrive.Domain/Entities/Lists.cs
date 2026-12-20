@@ -120,6 +120,8 @@ public class TermGroup : TenantEntity
     public List<Guid> ManagerIds { get; set; } = [];
     /// <summary>SharePoint's term group contributors (SP-240): they edit the group's term sets and terms, not the group itself.</summary>
     public List<Guid> ContributorIds { get; set; } = [];
+    /// <summary>SharePoint's site collection term group (SP-239): only that site sees and uses it, and its owners manage it.</summary>
+    public Guid? SiteId { get; set; }
 }
 
 /// <summary>

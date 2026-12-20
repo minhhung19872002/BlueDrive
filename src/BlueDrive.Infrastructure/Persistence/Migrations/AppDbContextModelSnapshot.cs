@@ -7282,6 +7282,10 @@ namespace BlueDrive.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(255)")
                         .HasColumnName("name");
 
+                    b.Property<Guid?>("SiteId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("site_id");
+
                     b.Property<Guid>("TenantId")
                         .HasColumnType("uuid")
                         .HasColumnName("tenant_id");
@@ -7296,6 +7300,11 @@ namespace BlueDrive.Infrastructure.Persistence.Migrations
 
                     b.HasKey("Id")
                         .HasName("pk_term_groups");
+
+                    b.HasIndex("TenantId", "SiteId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_term_groups_site_id")
+                        .HasFilter("site_id IS NOT NULL AND deleted_at IS NULL");
 
                     b.ToTable("term_groups", "taxonomy");
                 });

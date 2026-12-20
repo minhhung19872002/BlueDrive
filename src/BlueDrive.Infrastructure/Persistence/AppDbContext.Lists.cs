@@ -147,6 +147,8 @@ public partial class AppDbContext
             e.ToTable("term_groups", Schema("taxonomy"));
             e.Property(x => x.Name).HasMaxLength(255);
             e.Property(x => x.Description).HasMaxLength(2000);
+            // One group of its own per site (SP-239).
+            e.HasIndex(x => x.SiteId).IsUnique().HasFilter(npgsql ? "site_id IS NOT NULL AND deleted_at IS NULL" : "SiteId IS NOT NULL AND DeletedAt IS NULL");
         });
         b.Entity<Catalog>(e =>
         {

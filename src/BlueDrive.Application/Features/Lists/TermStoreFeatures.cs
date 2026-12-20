@@ -5,6 +5,7 @@ using BlueDrive.Application.Features.Access;
 using BlueDrive.Application.Features.Sites;
 using BlueDrive.Domain.Entities;
 using BlueDrive.Domain.Enums;
+using BlueDrive.Domain.Permissions;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
 
@@ -16,8 +17,9 @@ namespace BlueDrive.Application.Features.Lists;
 /// <param name="CanManage">Edits the group's term sets and terms (contributors, managers, site administrators).</param>
 /// <param name="CanEditGroup">Changes the group's name, description and contributors (managers, site administrators).</param>
 /// <param name="CanEditManagers">Changes who manages the group (site administrators).</param>
+/// <param name="SiteId">The site of a site term group (SP-239).</param>
 public sealed record TermGroupDto(Guid Id, string Name, string? Description, IReadOnlyList<Guid> ManagerIds, IReadOnlyList<Guid> ContributorIds,
-    IReadOnlyList<TermGroupPersonDto> People, bool CanManage, bool CanEditGroup, bool CanEditManagers, IReadOnlyList<TermSetSummaryDto> Sets);
+    IReadOnlyList<TermGroupPersonDto> People, bool CanManage, bool CanEditGroup, bool CanEditManagers, IReadOnlyList<TermSetSummaryDto> Sets, Guid? SiteId = null);
 
 public sealed record TermGroupPersonDto(Guid Id, PrincipalKind Kind, string Name);
 
@@ -28,7 +30,11 @@ public sealed record TermDto(Guid Id, Guid SetId, Guid? ParentId, string Name, J
 
 public sealed record TermSetDto(TermSetSummaryDto Set, bool CanManage, IReadOnlyList<TermDto> Terms);
 
-public sealed record TermStoreQuery : IRequest<IReadOnlyList<TermGroupDto>>;
+/// <summary>The organisation's term groups, with the site's own group when a site is given (site administrators see every site's group without one).</summary>
+public sealed record TermStoreQuery(Guid? SiteId = null) : IRequest<IReadOnlyList<TermGroupDto>>;
+
+/// <summary>SP-239: the site's own term group, made on first use by someone who manages the site.</summary>
+public sealed record EnsureSiteTermGroupCommand(Guid SiteId) : IRequest<Guid>;
 
 /// <summary>Null managers or contributors keep the current ones; only site administrators create groups or change managers.</summary>
 public sealed record SaveTermGroupCommand(Guid? Id, string Name, string? Description, IReadOnlyList<Guid>? ManagerIds, IReadOnlyList<Guid>? ContributorIds = null) : IRequest<Guid>;
@@ -63,7 +69,7 @@ public sealed class TermStoreHandlers(IAppDbContext db, ICurrentUser me, SiteAcc
     : IRequestHandler<TermStoreQuery, IReadOnlyList<TermGroupDto>>, IRequestHandler<SaveTermGroupCommand, Guid>, IRequestHandler<DeleteTermGroupCommand, Unit>,
       IRequestHandler<SaveTermSetCommand, Guid>, IRequestHandler<GetTermSetQuery, TermSetDto>, IRequestHandler<SaveTermCommand, Guid>,
       IRequestHandler<ReuseTermCommand, Guid>, IRequestHandler<DeleteTermCommand, Unit>, IRequestHandler<SearchTermsQuery, IReadOnlyList<TermMatchDto>>,
-      IRequestHandler<ImportTermSetCommand, ImportTermSetResult>
+      IRequestHandler<ImportTermSetCommand, ImportTermSetResult>, IRequestHandler<EnsureSiteTermGroupCommand, Guid>
 {
     public const int MaxTerms = 30_000, MaxLevels = 7, MaxImportChars = 4 * 1024 * 1024;
 
@@ -82,6 +88,15 @@ public sealed class TermStoreHandlers(IAppDbContext db, ICurrentUser me, SiteAcc
     private async Task<Role> RoleAsync(TermGroup group, CancellationToken ct)
     {
         if (await sites.IsSiteAdminAsync(ct)) return Role.Admin;
+        if (group.SiteId is { } siteId)
+        {
+            // The owners of the site manage its group; nobody outside the site sees it.
+            var site = await db.Sites.AsNoTracking().FirstOrDefaultAsync(s => s.Id == siteId && s.DeletedAt == null, ct);
+            if (site is null) return Role.None;
+            var (rights, locked) = await sites.RightsAsync(site, ct);
+            if (!rights.Has(Domain.Permissions.AccessRight.ViewItems)) return Role.None;
+            if (!locked && rights.Has(Domain.Permissions.AccessRight.ManageSpace)) return Role.Manager;
+        }
         if (group.ManagerIds.Count == 0 && group.ContributorIds.Count == 0) return Role.None;
         var viewer = await filter.ForAsync(me.RequireUserId(), ct);
         return group.ManagerIds.Any(viewer.Principals.Contains) ? Role.Manager : group.ContributorIds.Any(viewer.Principals.Contains) ? Role.Contributor : Role.None;
@@ -97,10 +112,19 @@ public sealed class TermStoreHandlers(IAppDbContext db, ICurrentUser me, SiteAcc
         return list;
     }
 
+    /// <summary>A site's group only for people who see the site (and site administrators).</summary>
+    private async Task<bool> SeesAsync(TermGroup group, CancellationToken ct)
+    {
+        if (group.SiteId is not { } siteId || await sites.IsSiteAdminAsync(ct)) return true;
+        var site = await db.Sites.AsNoTracking().FirstOrDefaultAsync(s => s.Id == siteId && s.DeletedAt == null, ct);
+        return site is not null && (await sites.RightsAsync(site, ct)).Rights.Has(Domain.Permissions.AccessRight.ViewItems);
+    }
+
     private async Task<(Catalog Set, TermGroup Group)> SetAsync(Guid id, CancellationToken ct)
     {
         var set = await db.Catalogs.FirstOrDefaultAsync(c => c.Id == id && c.TermGroupId != null, ct) ?? throw new NotFoundException("Không tìm thấy tập thuật ngữ.");
         var group = await db.TermGroups.FirstAsync(g => g.Id == set.TermGroupId, ct);
+        if (!await SeesAsync(group, ct)) throw new NotFoundException("Không tìm thấy tập thuật ngữ.");
         return (set, group);
     }
 
@@ -111,7 +135,10 @@ public sealed class TermStoreHandlers(IAppDbContext db, ICurrentUser me, SiteAcc
 
     public async Task<IReadOnlyList<TermGroupDto>> Handle(TermStoreQuery q, CancellationToken ct)
     {
-        var groups = await db.TermGroups.AsNoTracking().Where(g => g.DeletedAt == null).OrderBy(g => g.Name).ToListAsync(ct);
+        if (q.SiteId is { } siteId) await sites.DemandReadAsync((await sites.LoadAsync(siteId, ct)).Site, ct);
+        var everySite = q.SiteId is null && await sites.IsSiteAdminAsync(ct);
+        var groups = await db.TermGroups.AsNoTracking().Where(g => g.DeletedAt == null && (g.SiteId == null || g.SiteId == q.SiteId || everySite))
+            .OrderBy(g => g.SiteId != null).ThenBy(g => g.Name).ToListAsync(ct);
         var gids = groups.Select(g => g.Id).ToList();
         var sets = await db.Catalogs.AsNoTracking().Where(c => c.TermGroupId != null && gids.Contains(c.TermGroupId.Value)).OrderBy(c => c.SortOrder).ThenBy(c => c.Name)
             .Select(c => new { c.Id, c.TermGroupId, c.Name, c.Description, c.Labels, c.CustomSort, Count = c.Items.Count }).ToListAsync(ct);
@@ -124,9 +151,21 @@ public sealed class TermStoreHandlers(IAppDbContext db, ICurrentUser me, SiteAcc
             result.Add(new TermGroupDto(g.Id, g.Name, g.Description, g.ManagerIds, g.ContributorIds,
                 g.ManagerIds.Concat(g.ContributorIds).Distinct().Where(people.ContainsKey).Select(id => people[id]).ToList(),
                 role >= Role.Contributor, role >= Role.Manager, role == Role.Admin,
-                sets.Where(s => s.TermGroupId == g.Id).Select(s => new TermSetSummaryDto(s.Id, s.Name, s.Description, Json(s.Labels), s.CustomSort, s.Count)).ToList()));
+                sets.Where(s => s.TermGroupId == g.Id).Select(s => new TermSetSummaryDto(s.Id, s.Name, s.Description, Json(s.Labels), s.CustomSort, s.Count)).ToList(), g.SiteId));
         }
         return result;
+    }
+
+    public async Task<Guid> Handle(EnsureSiteTermGroupCommand cmd, CancellationToken ct)
+    {
+        var (site, space) = await sites.LoadAsync(cmd.SiteId, ct);
+        await sites.DemandWriteAsync(site, Domain.Permissions.AccessRight.ManageSpace, "Chỉ chủ site tạo được nhóm thuật ngữ của site.", ct);
+        if (await db.TermGroups.Where(g => g.SiteId == site.Id && g.DeletedAt == null).Select(g => (Guid?)g.Id).FirstOrDefaultAsync(ct) is { } existing) return existing;
+        var group = new TermGroup { SiteId = site.Id, Name = space.Name.Length > 255 ? space.Name[..255] : space.Name };
+        db.TermGroups.Add(group);
+        await db.SaveChangesAsync(ct);
+        await audit.LogAsync(new AuditEntry(AuditAction.ConfigChange, ResourceType.Site, site.Id, space.Name, site.SpaceId, new { siteTermGroup = group.Id }), ct);
+        return group.Id;
     }
 
     public async Task<Guid> Handle(SaveTermGroupCommand cmd, CancellationToken ct)
@@ -273,6 +312,7 @@ public sealed class TermStoreHandlers(IAppDbContext db, ICurrentUser me, SiteAcc
 
     public async Task<IReadOnlyList<TermMatchDto>> Handle(SearchTermsQuery q, CancellationToken ct)
     {
+        await SetAsync(q.SetId, ct);
         var terms = await db.CatalogItems.AsNoTracking().Where(i => i.CatalogId == q.SetId && i.IsActive).ToListAsync(ct);
         var byId = terms.ToDictionary(t => t.Id);
         string Label(CatalogItem t) => t.Labels is { } l && JsonSerializer.Deserialize<Dictionary<string, string>>(l) is { } map && map.TryGetValue(q.Language, out var v) ? v : t.Name;
