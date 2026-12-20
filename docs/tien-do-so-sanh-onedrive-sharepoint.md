@@ -38,7 +38,7 @@ Bảng theo dõi: `docs/so-sanh-onedrive.md` và `docs/so-sanh-sharepoint.md`. K
 | SP-246 | Cột site: tạo, thêm vào danh sách/thư viện, đẩy thay đổi | 74f1740 |
 | SP-054 | Dung lượng theo thư mục (Bộ nhớ › Thư mục; Nội dung site cho chủ site) | d864e20 |
 | SP-240 | Người đóng góp của nhóm thuật ngữ, tách khỏi người quản lý | 110fb46 |
-| SP-239 | Nhóm thuật ngữ riêng của site (Cài đặt site › Kho thuật ngữ) | (commit này) |
+| SP-239 | Nhóm thuật ngữ riêng của site (Cài đặt site › Kho thuật ngữ) | 6784cac |
 
 Tổng còn lại sau đợt này:
 - OneDrive: 161 Có, 17 Một phần, 16 Chưa.
@@ -87,5 +87,6 @@ Không có. Cây làm việc sạch, không có thay đổi chưa commit.
 
 Đợt 3119c63 (SP-262), fda79d9 (OD-171), 13532b9 (SP-040), f555709, 74f1740 (SP-246) đã push sau khi Hung gõ OK trong cửa sổ Drive và
 triển khai xanh (gitSha 74f1740 trên bluedrive.bluestar.com.vn). SP-054 (d864e20) và SP-240 (110fb46, migration `TermGroupContributors`)
-đã push sau khi Hung gõ OK lần hai. SP-239 commit trên `main`, **chưa push** (migration `SiteTermGroups`; push/triển khai vẫn chờ Hung OK
-trong cửa sổ Drive).
+đã push sau khi Hung gõ OK lần hai. SP-054 và SP-240 triển khai xanh, máy thử nghiệm chạy gitSha 110fb46. SP-239 là 6784cac trên `main`, **chưa push** (migration
+`SiteTermGroups`; push/triển khai vẫn chờ Hung gõ OK trong cửa sổ Drive). Phiên tạm dừng theo yêu cầu (máy tắt): không có việc dở;
+việc kế tiếp là các dòng "Một phần" còn lại (SharePoint 16, OneDrive 17), bỏ qua OD-106 và SP-130.
