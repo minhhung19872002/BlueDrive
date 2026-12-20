@@ -33,6 +33,10 @@ public sealed class WorkspaceAccessMap
     private readonly Dictionary<Guid, SensitivityLabel?> _labels = [];
     private bool _inSpace;
     private AccessLevel _rootLevel;
+    /// <summary>SP-170: who sees drafts, by library (only libraries not left at "who can edit"); library folders of the workspace.</summary>
+    private Dictionary<Guid, DraftVisibility> _drafts = [];
+    private HashSet<Guid> _libraryFolders = [];
+    private Guid _defaultLibrary;
 
     public static async Task<WorkspaceAccessMap?> LoadAsync(IAppDbContext db, PrincipalSet p, IReadOnlySet<string> perms, Guid workspaceId, DateTime now, CancellationToken ct)
     {
@@ -85,6 +89,11 @@ public sealed class WorkspaceAccessMap
 
         // A Library sits between the workspace and its top folders: for the features, a top folder's parent is the workspace (null).
         var library = Access.PermissionProjection.LibraryOf(workspaceId);
+        map._defaultLibrary = library;
+        map._drafts = await db.LibrarySettings.AsNoTracking().Where(l => l.WorkspaceId == workspaceId && l.DraftVisibility != DraftVisibility.Editors)
+            .ToDictionaryAsync(l => l.Id, l => l.DraftVisibility, ct);
+        if (map._drafts.Count > 0)
+            map._libraryFolders = (await db.Folders.AsNoTracking().Where(f => f.WorkspaceId == workspaceId && f.IsLibrary).Select(f => f.Id).ToListAsync(ct)).ToHashSet();
         var rootRights = Domain.Permissions.AccessRight.None;
         foreach (var n in nodes)
         {
@@ -128,8 +137,18 @@ public sealed class WorkspaceAccessMap
     {
         if (!_fileNodes.TryGetValue(fileId, out var n) || _labels.GetValueOrDefault(fileId) is { BlockSync: true }) return AccessLevel.None;
         var level = Access.ReferencePermissionEvaluator.ToLevel(Rights(fileId, n.Scope, n.Owner,
-            new Access.Restrictions.FileFacts(createdBy, approval == ApprovalStatus.Approved, checkedOutBy, published)));
+            new Access.Restrictions.FileFacts(createdBy, approval == ApprovalStatus.Approved, checkedOutBy, published, Drafts: DraftsOf(folderId))));
         return level >= AccessLevel.Download ? level : AccessLevel.None;
+    }
+
+    /// <summary>Who sees drafts in the library of a folder (its top folder when that is a library of its own), as the engine decides.</summary>
+    private DraftVisibility DraftsOf(Guid? folderId)
+    {
+        if (_drafts.Count == 0) return DraftVisibility.Editors;
+        var top = folderId;
+        for (var hops = 0; top is { } id && _folders.TryGetValue(id, out var f) && f.Parent is { } parent && hops < 1000; hops++) top = parent;
+        var library = top is { } t && _libraryFolders.Contains(t) ? t : _defaultLibrary;
+        return _drafts.GetValueOrDefault(library, DraftVisibility.Editors);
     }
 
     /// <summary>Parent as seen by the user: a folder they cannot see is skipped (the item becomes top-level of the shared root).</summary>

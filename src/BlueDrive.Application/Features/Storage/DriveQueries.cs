@@ -225,7 +225,7 @@ public sealed class GetFileDetailHandler(IAppDbContext db, ICurrentUser me, IRes
         var users = await db.Users.AsNoTracking().Where(u => userIds.Contains(u.Id)).ToDictionaryAsync(u => u.Id, u => u.FullName, ct);
         // Drafts (minor versions) are listed only to who may see them (spec 1.4).
         var rights = await engine.GetEffectiveAsync(uid, f.Id, ct);
-        var drafts = Domain.Permissions.AccessRights.Has(rights, Domain.Permissions.AccessRight.ViewDrafts) || Domain.Permissions.AccessRights.Has(rights, Domain.Permissions.AccessRight.EditItems);
+        var drafts = Domain.Permissions.AccessRights.Has(rights, Domain.Permissions.AccessRight.ViewDrafts);
         var versions = await db.FileVersions.AsNoTracking().Where(v => v.FileId == f.Id && (drafts || v.IsPublished)).OrderByDescending(v => v.VersionNo)
             .Select(v => new FileVersionDto(v.Id, v.VersionNo, v.SizeBytes, v.ChangeNote, v.CreatedBy,
                 db.Users.Where(u => u.Id == v.CreatedBy).Select(u => u.FullName).FirstOrDefault(), v.CreatedAt, v.Id == f.CurrentVersionId, v.Major, v.Minor, v.IsPublished)).ToListAsync(ct);

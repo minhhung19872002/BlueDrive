@@ -50,8 +50,7 @@ public sealed class GetDownloadUrlHandler(IAppDbContext db, ICurrentUser me, IRe
         // Drafts (minor versions) only for who may see them; the others get the latest published version (spec 1.4).
         var rights = await engine.GetEffectiveAsync(uid, f.Id, ct);
         var versionId = q.VersionId ?? Libraries.Libraries.VersionFor(f, rights) ?? throw new NotFoundException("Không tìm thấy tài liệu.");
-        var seesDrafts = Domain.Permissions.AccessRights.Has(rights, Domain.Permissions.AccessRight.ViewDrafts)
-                         || Domain.Permissions.AccessRights.Has(rights, Domain.Permissions.AccessRight.EditItems);
+        var seesDrafts = Domain.Permissions.AccessRights.Has(rights, Domain.Permissions.AccessRight.ViewDrafts);
         if (q.VersionId.HasValue && !seesDrafts && !await db.FileVersions.AnyAsync(x => x.Id == q.VersionId && x.IsPublished, ct))
             throw new NotFoundException("Không tìm thấy phiên bản.");
         await ScanGate.EnsureAsync(db, f, versionId, uid, ct);

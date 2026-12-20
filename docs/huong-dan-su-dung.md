@@ -89,6 +89,8 @@ BlueDrive là hệ thống lưu trữ, tìm kiếm, khai thác và chia sẻ s�
 ## 8. Phê duyệt (#8, #54)
 Quản lý Space bật *Phê duyệt nội dung* trong cài đặt thư viện (tab **Cài đặt** của Space → *Thư viện tài liệu*). Tư liệu tải lên thư viện đó ở trạng thái chờ duyệt, chỉ người tải lên và người có quyền duyệt / sửa thấy. Người có vai trò **Phê duyệt** vào mục *Phê duyệt*: xem trước tư liệu chờ duyệt, **Duyệt** hoặc **Từ chối** (nhập lý do). Người tải lên nhận thông báo kết quả.
 
+*Ai thấy bản nháp* (cùng hộp cài đặt thư viện) chọn ai thấy bản nháp (phiên bản phụ) và tư liệu chờ duyệt: *Mọi người đọc được mục*, *Chỉ người sửa được mục* (mặc định) hoặc *Chỉ người duyệt được mục (và người tạo)* — mức cuối cần bật *Phê duyệt nội dung*. Người không được thấy chỉ nhận phiên bản chính mới nhất, hoặc không thấy tệp nếu tệp chưa có phiên bản chính.
+
 ![Phê duyệt](images/phe-duyet.png)
 
 ## 9. Tìm kiếm nâng cao (#20, #32, #50–51)

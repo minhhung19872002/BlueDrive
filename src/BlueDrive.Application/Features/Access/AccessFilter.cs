@@ -90,8 +90,26 @@ public sealed class AccessFilter(IAppDbContext db, IPermissionService rbac)
         var reviewing = Scopes(v, AccessRight.EditItems | AccessRight.ApproveItems | AccessRight.ViewDrafts);
         var reviewingSelf = SelfOnly(v, AccessRight.EditItems | AccessRight.ApproveItems | AccessRight.ViewDrafts);
         var reviewable = db.Securables.Where(s => s.OwnerUserId == v.UserId || reviewing.Contains(s.AclScopeId) || reviewingSelf.Contains(s.Id)).Select(s => s.Id);
+        // SP-170: a library may show drafts to every reader, or only to who may approve.
+        var approving = Scopes(v, AccessRight.ApproveItems);
+        var approvingSelf = SelfOnly(v, AccessRight.ApproveItems);
+        var approvers = db.Securables.Where(s => s.OwnerUserId == v.UserId || approving.Contains(s.AclScopeId) || approvingSelf.Contains(s.Id)).Select(s => s.Id);
+        var readersSee = FilesOfLibraries(DraftVisibility.Readers);
+        var approversOnly = FilesOfLibraries(DraftVisibility.Approvers);
         return q.Where(f => visible.Contains(f.Id)
-                            && ((f.ApprovalStatus == ApprovalStatus.Approved && f.PublishedVersionId != null) || f.CreatedBy == v.UserId || reviewable.Contains(f.Id)));
+                            && ((f.ApprovalStatus == ApprovalStatus.Approved && f.PublishedVersionId != null) || f.CreatedBy == v.UserId || readersSee.Contains(f.Id)
+                                || (approversOnly.Contains(f.Id) ? approvers.Contains(f.Id) : reviewable.Contains(f.Id))));
+    }
+
+    /// <summary>Files of the libraries whose drafts <paramref name="who"/> see: in a library folder of theirs, or in a default library's place.</summary>
+    private IQueryable<Guid> FilesOfLibraries(DraftVisibility who)
+    {
+        var settings = db.LibrarySettings.Where(l => l.DraftVisibility == who);
+        var tops = db.Folders.Where(t => t.IsLibrary);
+        return db.Files.Where(f => f.FolderId != null && tops.Any(t => settings.Any(l => l.Id == t.Id) && db.Folders.Any(x => x.Id == f.FolderId && x.Path.StartsWith(t.Path)))
+                                   || (settings.Any(l => l.IsDefault && l.WorkspaceId == f.WorkspaceId)
+                                       && !(f.FolderId != null && tops.Any(t => t.WorkspaceId == f.WorkspaceId && db.Folders.Any(x => x.Id == f.FolderId && x.Path.StartsWith(t.Path))))))
+            .Select(f => f.Id);
     }
 
     /// <summary>Workspaces (Spaces, drives) the user may open, or that hold something shared with them.</summary>

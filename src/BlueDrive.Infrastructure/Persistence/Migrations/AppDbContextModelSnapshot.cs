@@ -2167,6 +2167,12 @@ namespace BlueDrive.Infrastructure.Persistence.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("delete_versions_older_than_days");
 
+                    b.Property<string>("DraftVisibility")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("draft_visibility");
+
                     b.Property<bool>("IsDefault")
                         .HasColumnType("boolean")
                         .HasColumnName("is_default");

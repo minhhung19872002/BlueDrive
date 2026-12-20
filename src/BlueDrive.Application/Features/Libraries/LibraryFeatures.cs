@@ -19,7 +19,10 @@ namespace BlueDrive.Application.Features.Libraries;
 public sealed class Libraries(IAppDbContext db, IFileContentService content, QuotaService quota, TimeProvider clock, Retention.RetentionService retention)
 {
     /// <summary>The library of a place: the top folder when it is a library of its own, otherwise the Space's default library.</summary>
-    public async Task<LibrarySettings> ForAsync(Guid workspaceId, Guid? folderId, CancellationToken ct)
+    public Task<LibrarySettings> ForAsync(Guid workspaceId, Guid? folderId, CancellationToken ct) => ForAsync(db, workspaceId, folderId, ct);
+
+    /// <summary>The library of a place, for code without the service (the permission rules).</summary>
+    public static async Task<LibrarySettings> ForAsync(IAppDbContext db, Guid workspaceId, Guid? folderId, CancellationToken ct)
     {
         if (folderId is { } fid)
         {
@@ -145,12 +148,12 @@ public sealed class Libraries(IAppDbContext db, IFileContentService content, Quo
     }
 
     /// <summary>
-    /// The version someone gets: the current one for who may see drafts (or edit), otherwise the latest published one (null = nothing published
-    /// yet, the file is not theirs to read).
+    /// The version someone gets: the current one for who may see drafts, otherwise the latest published one (null = nothing published
+    /// yet, the file is not theirs to read). The engine gives a file's rights <see cref="AccessRight.ViewDrafts"/> by the library's
+    /// <see cref="DraftVisibility"/> (SP-170).
     /// </summary>
     public static Guid? VersionFor(StoredFile file, AccessRight rights) =>
-        file.CurrentVersionId == file.PublishedVersionId || rights.Has(AccessRight.ViewDrafts) || rights.Has(AccessRight.EditItems)
-            ? file.CurrentVersionId : file.PublishedVersionId;
+        file.CurrentVersionId == file.PublishedVersionId || rights.Has(AccessRight.ViewDrafts) ? file.CurrentVersionId : file.PublishedVersionId;
 
     /// <summary>Upload rules of the library (spec 1.4): its own file types and size, never wider than the system's.</summary>
     public async Task CheckUploadAsync(Guid workspaceId, Guid? folderId, string extension, long length, CancellationToken ct)
@@ -199,14 +202,16 @@ public sealed class Libraries(IAppDbContext db, IFileContentService content, Quo
 // ---------- API ----------
 
 public sealed record LibraryDto(Guid Id, Guid WorkspaceId, string Name, bool IsDefault, Guid? FolderId, VersioningMode Versioning, int MajorLimit, int MinorLimit,
-    int? DeleteVersionsOlderThanDays, bool RequireCheckout, bool ContentApproval, IReadOnlyList<string> AllowedExtensions, int? MaxFileSizeMb, bool CanManage);
+    int? DeleteVersionsOlderThanDays, bool RequireCheckout, bool ContentApproval, IReadOnlyList<string> AllowedExtensions, int? MaxFileSizeMb, bool CanManage,
+    DraftVisibility DraftVisibility);
 
 public sealed record ListLibrariesQuery(Guid WorkspaceId) : IRequest<IReadOnlyList<LibraryDto>>;
 
 public sealed record CreateLibraryCommand(Guid WorkspaceId, string Name) : IRequest<Guid>;
 
 public sealed record SaveLibrarySettingsCommand(Guid Id, Guid WorkspaceId, string Name, VersioningMode Versioning, int MajorLimit, int MinorLimit, int? DeleteVersionsOlderThanDays,
-    bool RequireCheckout, bool ContentApproval, IReadOnlyList<string>? AllowedExtensions, int? MaxFileSizeMb) : IRequest<Unit>;
+    bool RequireCheckout, bool ContentApproval, IReadOnlyList<string>? AllowedExtensions, int? MaxFileSizeMb,
+    DraftVisibility DraftVisibility = DraftVisibility.Editors) : IRequest<Unit>;
 
 public sealed class SaveLibrarySettingsValidator : AbstractValidator<SaveLibrarySettingsCommand>
 {
@@ -217,6 +222,8 @@ public sealed class SaveLibrarySettingsValidator : AbstractValidator<SaveLibrary
         RuleFor(x => x.MinorLimit).InclusiveBetween(0, 1_000).WithMessage("Số phiên bản phụ giữ lại từ 0 đến 1.000.");
         RuleFor(x => x.DeleteVersionsOlderThanDays).InclusiveBetween(1, 36_500).When(x => x.DeleteVersionsOlderThanDays.HasValue).WithMessage("Số ngày không hợp lệ.");
         RuleFor(x => x.MaxFileSizeMb).InclusiveBetween(1, 1_000_000).When(x => x.MaxFileSizeMb.HasValue).WithMessage("Dung lượng tối đa không hợp lệ.");
+        RuleFor(x => x.DraftVisibility).Must((c, d) => d != DraftVisibility.Approvers || c.ContentApproval)
+            .WithMessage("Bật phê duyệt nội dung trước khi chỉ cho người duyệt thấy bản nháp.");
     }
 }
 
@@ -244,7 +251,7 @@ public sealed class LibraryHandlers(IAppDbContext db, ICurrentUser me, IItemPerm
             if (folder is { } fid && !await engine.HasAsync(uid, fid, AccessRight.ViewItems, ct)) return;
             var name = folder is { } id ? folders.First(x => x.Id == id).Name : l.Name;
             list.Add(new LibraryDto(l.Id, q.WorkspaceId, name, l.IsDefault, folder, l.Versioning, l.MajorLimit, l.MinorLimit,
-                l.DeleteVersionsOlderThanDays, l.RequireCheckout, l.ContentApproval, l.AllowedExtensions, l.MaxFileSizeMb, can));
+                l.DeleteVersionsOlderThanDays, l.RequireCheckout, l.ContentApproval, l.AllowedExtensions, l.MaxFileSizeMb, can, l.DraftVisibility));
         }
         await Add(stored.GetValueOrDefault(defaultId) ?? Libraries.Default(defaultId, q.WorkspaceId, true), null);
         foreach (var f in folders) await Add(stored.GetValueOrDefault(f.Id) ?? Libraries.Default(f.Id, q.WorkspaceId, false), f.Id);
@@ -288,6 +295,7 @@ public sealed class LibraryHandlers(IAppDbContext db, ICurrentUser me, IItemPerm
         row.DeleteVersionsOlderThanDays = cmd.DeleteVersionsOlderThanDays;
         row.RequireCheckout = cmd.RequireCheckout;
         row.ContentApproval = cmd.ContentApproval;
+        row.DraftVisibility = cmd.DraftVisibility;
         row.AllowedExtensions = types;
         row.MaxFileSizeMb = cmd.MaxFileSizeMb;
         if (folder is not null) folder.Name = await StorageNames.UniqueFolderNameAsync(db, cmd.WorkspaceId, null, row.Name, folder.Id, ct);

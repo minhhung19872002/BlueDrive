@@ -41,7 +41,7 @@ Sổ đối chiếu chưa thử trên SharePoint thật (Z6) — mọi so sánh 
 | 3. Trang (pages) | 36 | 1 | 1 | 0 | 2 | 40 |
 | 4. Khối nội dung (web parts) | 31 | 1 | 0 | 1 | 10 | 43 |
 | 5. Tin tức (news) | 12 | 0 | 0 | 0 | 2 | 14 |
-| 6. Thư viện tài liệu | 30 | 2 | 1 | 0 | 1 | 34 |
+| 6. Thư viện tài liệu | 31 | 1 | 1 | 0 | 1 | 34 |
 | 7. Danh sách (lists) | 42 | 1 | 1 | 2 | 2 | 48 |
 | 8. Siêu dữ liệu (term store, kiểu nội dung) | 11 | 1 | 0 | 0 | 1 | 13 |
 | 9. Tìm kiếm | 14 | 0 | 1 | 1 | 1 | 17 |
@@ -50,7 +50,7 @@ Sổ đối chiếu chưa thử trên SharePoint thật (Z6) — mọi so sánh 
 | 12. Quản trị site (phần người dùng chạm tới của SharePoint admin center) | 19 | 1 | 3 | 3 | 1 | 27 |
 | 13. Quy trình duyệt và tự động hoá | 3 | 0 | 0 | 1 | 3 | 7 |
 | 14. Di động và trợ năng | 6 | 2 | 0 | 0 | 1 | 9 |
-| **Tổng** | **265** | **16** | **8** | **10** | **28** | **327** |
+| **Tổng** | **266** | **15** | **8** | **10** | **28** | **327** |
 
 ## 1. Trang bắt đầu SharePoint (start page / home)
 
@@ -250,7 +250,7 @@ Sổ đối chiếu chưa thử trên SharePoint thật (Z6) — mọi so sánh 
 | SP-167 | Phiên bản chính / phụ, giới hạn số phiên bản | Có | `VersioningMode`, `MajorLimit`/`MinorLimit`; `LibraryTests.Minor_versions_are_drafts_until_published_and_limits_hold` | [LVer] |
 | SP-168 | Giới hạn phiên bản theo thời gian (version history limits) | Có | `DeleteVersionsOlderThanDays` | [LVer] |
 | SP-169 | Lịch sử phiên bản tệp, khôi phục | Có | `features/versions`; `Versions_saved_at_the_same_moment_each_get_a_number` | [LVer] |
-| SP-170 | Ai thấy bản nháp (draft item security) | Một phần | Phiên bản phụ là bản nháp tới khi xuất bản (`PublishFileCommand`); chưa thấy lựa chọn 3 mức ai thấy nháp | [LVer] |
+| SP-170 | Ai thấy bản nháp (draft item security) | Có | Cài đặt thư viện › *Ai thấy bản nháp*: mọi người đọc được / chỉ người sửa được (mặc định) / chỉ người duyệt và người tạo (cần bật phê duyệt nội dung); áp cho bản nháp và tệp chờ duyệt ở bộ máy quyền, danh sách, phiên bản, tải xuống, đồng bộ (`DraftVisibility`); `LibraryTests.Draft_item_security_shows_drafts_to_readers_editors_or_only_approvers` | [LVer] |
 | SP-171 | Phê duyệt nội dung thư viện | Có | `ContentApproval` (`contentApprovalHint`); trang `/approvals` | [LA] |
 | SP-172 | Document sets (bộ tài liệu) | Chưa | Không có trong mã | S: "Introduction to Document Sets" † |
 | SP-173 | Mẫu tài liệu theo kiểu nội dung, nhiều kiểu nội dung/thư viện | Có | S-601; `TaxonomyTests.Content_types_inherit…` | S-601 (ledger) |

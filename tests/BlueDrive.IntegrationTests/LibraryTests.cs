@@ -74,6 +74,56 @@ public class LibraryTests(ApiFactory factory)
     }
 
     [Fact]
+    public async Task Draft_item_security_shows_drafts_to_readers_editors_or_only_approvers()
+    {
+        var (owner, _, _) = await factory.CreateUserClientAsync("bien_tap");
+        var (viewer, viewerId, _) = await factory.CreateUserClientAsync("chi_xem");
+        var (editor, editorId, _) = await factory.CreateUserClientAsync("bien_tap");
+        var (approver, approverId, _) = await factory.CreateUserClientAsync("phe_duyet");
+        var ws = (await (await owner.PostAsJsonAsync("/api/v1/workspaces", new { name = "Space bản nháp", type = "group" })).ReadJsonAsync()).GetProperty("id").GetGuid();
+        foreach (var (id, role) in new[] { (viewerId, "viewer"), (editorId, "editor"), (approverId, "approver") })
+            (await owner.PostAsJsonAsync($"/api/v1/workspaces/{ws}/members", new { userIds = new[] { id }, role })).IsSuccessStatusCode.Should().BeTrue();
+        var lib = (await (await owner.GetAsync($"/api/v1/workspaces/{ws}/libraries")).ReadJsonAsync()).EnumerateArray().Single();
+        lib.GetProperty("draftVisibility").GetString().Should().Be("editors");
+        var libId = lib.GetProperty("id").GetGuid();
+        Task<HttpResponseMessage> Save(string drafts, bool approval) => owner.PutAsJsonAsync($"/api/v1/workspaces/{ws}/libraries/{libId}", new
+        {
+            name = "Tài liệu", versioning = "major_minor", majorLimit = 100, minorLimit = 10, requireCheckout = false, contentApproval = approval, draftVisibility = drafts,
+        });
+        var file = Guid.Empty;
+        async Task<bool> Sees(HttpClient c) => (await c.GetAsync($"/api/v1/files/{file}")).StatusCode == HttpStatusCode.OK;
+        async Task<bool> Lists(HttpClient c) => (await (await c.GetAsync($"/api/v1/workspaces/{ws}/items")).ReadJsonAsync()).GetProperty("items").EnumerateArray()
+            .Any(i => i.GetProperty("id").GetGuid() == file);
+
+        // Any user who can read items: a reader gets the draft, in the list, by its address and in its versions.
+        (await Save("readers", false)).StatusCode.Should().Be(HttpStatusCode.NoContent);
+        file = (await StorageTests.UploadAsync(owner, ws, null, "nhap.png", Png(10))).GetProperty("fileId").GetGuid();
+        (await Sees(viewer)).Should().BeTrue();
+        (await Lists(viewer)).Should().BeTrue();
+        (await VersionsAsync(viewer, file)).Select(Label).Should().Equal("0.1");
+        (await (await viewer.GetAsync($"/api/v1/files/{file}/download-url?inline=true")).ReadJsonAsync()).GetProperty("sizeBytes").GetInt64().Should().Be(StorageTests.Png.Length + 10);
+
+        // Only users who can edit items (the default): the reader no longer sees it, an editor does.
+        (await Save("editors", false)).StatusCode.Should().Be(HttpStatusCode.NoContent);
+        (await Sees(viewer)).Should().BeFalse();
+        (await Lists(viewer)).Should().BeFalse();
+        (await Sees(editor)).Should().BeTrue();
+        (await Lists(editor)).Should().BeTrue();
+
+        // Only users who can approve items (and the author): needs content approval, as in SharePoint.
+        (await Save("approvers", false)).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await Save("approvers", true)).StatusCode.Should().Be(HttpStatusCode.NoContent);
+        (await Sees(editor)).Should().BeFalse();
+        (await Lists(editor)).Should().BeFalse();
+        (await Sees(viewer)).Should().BeFalse();
+        (await Sees(approver)).Should().BeTrue();
+        (await Lists(approver)).Should().BeTrue();
+        (await Sees(owner)).Should().BeTrue("the author always sees their draft");
+        (await (await owner.GetAsync($"/api/v1/workspaces/{ws}/libraries")).ReadJsonAsync()).EnumerateArray().Single()
+            .GetProperty("draftVisibility").GetString().Should().Be("approvers");
+    }
+
+    [Fact]
     public async Task Columns_views_quick_edit_and_templates()
     {
         var (owner, _, _) = await factory.CreateUserClientAsync("bien_tap");

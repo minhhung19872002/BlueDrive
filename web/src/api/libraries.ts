@@ -15,10 +15,14 @@ export interface Library {
   deleteVersionsOlderThanDays: number | null
   requireCheckout: boolean
   contentApproval: boolean
+  /** Who sees drafts and files waiting for approval, besides their author (SP-170). */
+  draftVisibility: DraftVisibility
   allowedExtensions: string[]
   maxFileSizeMb: number | null
   canManage: boolean
 }
+
+export type DraftVisibility = 'readers' | 'editors' | 'approvers'
 
 export async function listLibraries(workspaceId: string): Promise<Library[]> {
   const { data } = await api.get<Library[]>(`/workspaces/${workspaceId}/libraries`)

@@ -825,6 +825,13 @@
     "requireCheckoutHint": "Phải check-out trước khi sửa nội dung; trong lúc đó người khác chỉ xem.",
     "contentApproval": "Phê duyệt nội dung",
     "contentApprovalHint": "Tệp mới chờ người duyệt trước khi người khác thấy.",
+    "draftVisibilityLabel": "Ai thấy bản nháp",
+    "draftVisibilityHint": "Bản nháp (phiên bản phụ) và tệp đang chờ duyệt. Người tạo luôn thấy.",
+    "draftVisibility": {
+      "readers": "Mọi người đọc được mục",
+      "editors": "Chỉ người sửa được mục",
+      "approvers": "Chỉ người duyệt được mục (và người tạo)"
+    },
     "allowedExtensions": "Định dạng cho phép",
     "allowedExtensionsHint": "Để trống: theo hệ thống. Chỉ chọn được trong các định dạng hệ thống cho phép.",
     "asSystem": "Theo hệ thống",

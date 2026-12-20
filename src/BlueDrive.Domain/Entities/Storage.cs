@@ -327,6 +327,7 @@ public class LibrarySettings
     public int? DeleteVersionsOlderThanDays { get; set; }
     public bool RequireCheckout { get; set; }
     public bool ContentApproval { get; set; }
+    public DraftVisibility DraftVisibility { get; set; } = DraftVisibility.Editors;
     /// <summary>File types allowed in this library (empty = as the system); never wider than the system.</summary>
     public List<string> AllowedExtensions { get; set; } = [];
     public int? MaxFileSizeMb { get; set; }

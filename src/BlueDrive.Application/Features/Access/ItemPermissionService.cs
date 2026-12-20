@@ -142,6 +142,8 @@ public sealed class ItemPermissionService(IAppDbContext db, IPermissionService r
         if (node.Kind == SecurableKind.Page && facts is { Published: false }) restrictions.Add("Trang chưa xuất bản: chỉ người tạo, người sửa và người duyệt thấy.");
         else if (facts is { Approved: false }) restrictions.Add("Tệp chưa được duyệt: chỉ người tải lên, người sửa và người duyệt thấy.");
         if (node.Kind == SecurableKind.File && facts is { Published: false }) restrictions.Add("Tệp mới có bản nháp: chỉ người tạo, người sửa và người được xem bản nháp thấy.");
+        if (facts?.Drafts is DraftVisibility.Readers) restrictions.Add("Thư viện cho mọi người đọc được thấy bản nháp.");
+        else if (facts?.Drafts is DraftVisibility.Approvers) restrictions.Add("Thư viện chỉ cho người tạo và người duyệt thấy bản nháp.");
         if (facts?.CheckedOutBy is { } holder && holder != userId) restrictions.Add("Tệp đang được người khác check-out: chỉ đọc.");
         if (user.NoResharing && node.OwnerUserId != userId && facts?.CreatedBy != userId)
             restrictions.Add("Tổ chức không cho khách chia sẻ tiếp mục không do họ tạo: không chia sẻ, tạo liên kết hay quản lý quyền.");
@@ -270,8 +272,10 @@ public static class Restrictions
     /// <param name="ReadOwnOnly">A list set to "người dùng chỉ đọc mục của mình": other people's items need ManageLists (spec 6.4.6, like SharePoint's item-level permissions).</param>
     /// <param name="EditOwnOnly">A list set to "chỉ sửa mục của mình".</param>
     /// <param name="PrivateDraft">A BlueSite page created as a private draft and not published yet: its author only (S-201).</param>
+    /// <param name="Drafts">A file: who its library lets see drafts and files waiting for approval (SP-170); the rights then carry
+    /// <see cref="AccessRight.ViewDrafts"/> exactly when the person sees them. Null for pages and list items.</param>
     public sealed record FileFacts(Guid? CreatedBy, bool Approved, Guid? CheckedOutBy = null, bool Published = true, bool ReadOwnOnly = false, bool EditOwnOnly = false,
-        bool PrivateDraft = false);
+        bool PrivateDraft = false, DraftVisibility? Drafts = null);
 
     /// <summary>
     /// Facts of a file — and of a BlueSite page, under the same rule: a page never published (or unpublished) is seen only by its author and
@@ -279,13 +283,37 @@ public static class Restrictions
     /// </summary>
     public static async Task<FileFacts?> FactsAsync(IAppDbContext db, SecurableKind kind, Guid id, CancellationToken ct) => kind switch
     {
-        SecurableKind.File => await db.Files.AsNoTracking().Where(f => f.Id == id)
-            .Select(f => new FileFacts(f.CreatedBy, f.ApprovalStatus == ApprovalStatus.Approved, f.CheckedOutBy, f.PublishedVersionId != null)).FirstOrDefaultAsync(ct),
+        SecurableKind.File => await FileFactsAsync(db, id, ct),
         SecurableKind.Page => await db.Pages.AsNoTracking().Where(p => p.Id == id)
             .Select(p => new FileFacts(p.CreatedBy, true, null, p.PublishedVersionId != null, false, false, p.IsPrivateDraft && p.PublishedVersionId == null))
             .FirstOrDefaultAsync(ct),
         SecurableKind.ListItem => await ListItemFactsAsync(db, id, ct),
         _ => null,
+    };
+
+    private static async Task<FileFacts?> FileFactsAsync(IAppDbContext db, Guid id, CancellationToken ct)
+    {
+        var f = await db.Files.AsNoTracking().Where(f => f.Id == id)
+            .Select(f => new
+            {
+                f.CreatedBy, Approved = f.ApprovalStatus == ApprovalStatus.Approved, f.CheckedOutBy, Published = f.PublishedVersionId != null, f.WorkspaceId, f.FolderId,
+                // Most workspaces keep the default ("who can edit"): then the library need not be looked up.
+                Other = db.LibrarySettings.Any(l => l.WorkspaceId == f.WorkspaceId && l.DraftVisibility != DraftVisibility.Editors),
+            }).FirstOrDefaultAsync(ct);
+        if (f is null) return null;
+        var drafts = f.Other ? (await Libraries.Libraries.ForAsync(db, f.WorkspaceId, f.FolderId, ct)).DraftVisibility : DraftVisibility.Editors;
+        return new FileFacts(f.CreatedBy, f.Approved, f.CheckedOutBy, f.Published, Drafts: drafts);
+    }
+
+    /// <summary>
+    /// SharePoint "Draft item security" (SP-170): any reader, who can edit (and who may approve or see drafts), or only who may approve —
+    /// besides the author and the owner of a personal drive's item.
+    /// </summary>
+    public static bool SeesDrafts(DraftVisibility who, AccessRight rights) => who switch
+    {
+        DraftVisibility.Readers => rights.Has(AccessRight.ViewItems),
+        DraftVisibility.Approvers => rights.Has(AccessRight.ApproveItems),
+        _ => rights.Has(AccessRight.EditItems) || rights.Has(AccessRight.ApproveItems) || rights.Has(AccessRight.ViewDrafts),
     };
 
     private static async Task<FileFacts?> ListItemFactsAsync(IAppDbContext db, Guid id, CancellationToken ct)
@@ -308,9 +336,10 @@ public static class Restrictions
         {
             if (rights.Has(AccessRight.EditOwnItemsOnly) && file.CreatedBy == user.UserId)
                 rights |= AccessRight.EditItems | AccessRight.DeleteItems | AccessRight.RenameMove;
-            if ((!file.Approved || !file.Published) && file.CreatedBy != user.UserId && !owner
-                && !rights.Has(AccessRight.EditItems) && !rights.Has(AccessRight.ApproveItems) && !rights.Has(AccessRight.ViewDrafts))
-                return AccessRight.None;
+            var seesDrafts = file.CreatedBy == user.UserId || owner || SeesDrafts(file.Drafts ?? DraftVisibility.Editors, rights);
+            if (file.Drafts is not null && rights.Has(AccessRight.ViewItems))
+                rights = seesDrafts ? rights | AccessRight.ViewDrafts : rights & ~AccessRight.ViewDrafts;
+            if ((!file.Approved || !file.Published) && !seesDrafts) return AccessRight.None;
             // A private draft: no right of the site reaches it, only its author (and the owner of a personal drive's node).
             if (file.PrivateDraft && file.CreatedBy != user.UserId && !owner) return AccessRight.None;
             var mine = file.CreatedBy == user.UserId;

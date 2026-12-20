@@ -18,6 +18,7 @@ export default function LibrarySettingsCard({ workspaceId, canCreate }: { worksp
   const [creating, setCreating] = useState(false)
   const [name, setName] = useState('')
   const [form] = Form.useForm<SettingsForm>()
+  const approval = Form.useWatch('contentApproval', form)
   const key = ['libraries', workspaceId]
   const libraries = useQuery({ queryKey: key, queryFn: () => listLibraries(workspaceId) })
   const save = useApiMutation((v: SettingsForm) => saveLibrary(workspaceId, editing!.id, v), {
@@ -71,6 +72,7 @@ export default function LibrarySettingsCard({ workspaceId, canCreate }: { worksp
               <Tag color="blue">{t(`library.versioning.${l.versioning}`)}</Tag>
               {l.requireCheckout && <Tag>{t('library.requireCheckout')}</Tag>}
               {l.contentApproval && <Tag color="gold">{t('library.contentApproval')}</Tag>}
+              {l.draftVisibility !== 'editors' && <Tag>{t(`library.draftVisibility.${l.draftVisibility}`)}</Tag>}
               {l.allowedExtensions.length > 0 && <Tag>{l.allowedExtensions.join(', ')}</Tag>}
             </Space>
           </SimpleList.Item>
@@ -87,7 +89,15 @@ export default function LibrarySettingsCard({ workspaceId, canCreate }: { worksp
           onCancel={() => setEditing(null)}
           destroyOnHidden
         >
-          <Form<SettingsForm> form={form} layout="vertical" onFinish={(v) => save.mutate(v)}>
+          <Form<SettingsForm>
+            form={form}
+            layout="vertical"
+            onFinish={(v) => save.mutate(v)}
+            onValuesChange={(changed: Partial<SettingsForm>) => {
+              // "Only approvers" needs content approval (as in SharePoint).
+              if (changed.contentApproval === false && form.getFieldValue('draftVisibility') === 'approvers') form.setFieldValue('draftVisibility', 'editors')
+            }}
+          >
             <Form.Item name="name" label={t('library.name')} rules={[{ required: true, whitespace: true }]}>
               <Input maxLength={255} />
             </Form.Item>
@@ -115,6 +125,16 @@ export default function LibrarySettingsCard({ workspaceId, canCreate }: { worksp
             </Form.Item>
             <Form.Item name="contentApproval" label={t('library.contentApproval')} valuePropName="checked" extra={t('library.contentApprovalHint')}>
               <Switch />
+            </Form.Item>
+            <Form.Item name="draftVisibility" label={t('library.draftVisibilityLabel')} extra={t('library.draftVisibilityHint')}>
+              <Radio.Group
+                vertical
+                options={(['readers', 'editors', 'approvers'] as const).map((value) => ({
+                  value,
+                  label: t(`library.draftVisibility.${value}`),
+                  disabled: value === 'approvers' && !approval,
+                }))}
+              />
             </Form.Item>
             <Form.Item name="allowedExtensions" label={t('library.allowedExtensions')} extra={t('library.allowedExtensionsHint')}>
               <Select mode="tags" tokenSeparators={[',', ' ', ';']} placeholder={t('library.asSystem')} />

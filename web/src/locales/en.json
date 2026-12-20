@@ -840,6 +840,13 @@
     "requireCheckoutHint": "Files must be checked out before editing; meanwhile others can only view them.",
     "contentApproval": "Content approval",
     "contentApprovalHint": "New files wait for an approver before others can see them.",
+    "draftVisibilityLabel": "Who sees drafts",
+    "draftVisibilityHint": "Drafts (minor versions) and files waiting for approval. Their author always sees them.",
+    "draftVisibility": {
+      "readers": "Any user who can read items",
+      "editors": "Only users who can edit items",
+      "approvers": "Only users who can approve items (and the author)"
+    },
     "allowedExtensions": "Allowed file types",
     "allowedExtensionsHint": "Leave empty to use the system setting. You can only choose from the types the system allows.",
     "asSystem": "System default",
