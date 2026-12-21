@@ -728,4 +728,81 @@ public class SharingModelTests(ApiFactory factory)
         content.StatusCode.Should().Be(HttpStatusCode.Redirect);
         content.Headers.Location!.ToString().Should().Contain("/content/");
     }
+
+    /// <summary>
+    /// OD-199: the phone's "Share with people" sheet. It finds a person and a group by name, invites them and a guest by email in one go, changes
+    /// a level and removes access, reading only the fields below; someone who may only view sees who has access but cannot share.
+    /// </summary>
+    [Fact]
+    public async Task The_phone_share_sheet_invites_by_name_or_email_and_changes_or_removes_access()
+    {
+        var (owner, _, _) = await factory.CreateUserClientAsync("bien_tap");
+        var (colleague, colleagueId, colleagueName) = await factory.CreateUserClientAsync("bien_tap");
+        var guestPerson = FakeBlueId.Person.Member(["drive.standard"]) with { Guest = true };
+        (await factory.BearerClient(guestPerson).GetAsync("/api/v1/auth/me")).StatusCode.Should().Be(HttpStatusCode.OK);
+        var (member, memberId, _) = await factory.CreateUserClientAsync("bien_tap");
+        var groupName = $"Phong-ke-toan-{Guid.NewGuid():N}";
+        var group = await factory.CreateGroupAsync(groupName, memberId);
+        var ws = await StorageTests.PersonalWorkspaceAsync(owner);
+        var file = (await StorageTests.UploadAsync(owner, ws, null, "chia-se-tu-dien-thoai.png", StorageTests.Png)).GetProperty("fileId").GetGuid();
+
+        // Levels: the sheet offers every level but the owner's, by sortOrder, and picks "viewer" first.
+        var levelRows = (await (await owner.GetAsync("/api/v1/permission-levels")).ReadJsonAsync()).EnumerateArray().ToList();
+        levelRows.Should().OnlyContain(l => l.GetProperty("sortOrder").ValueKind == JsonValueKind.Number && l.GetProperty("name").GetString()!.Length > 0);
+        var levels = levelRows.ToDictionary(l => l.GetProperty("code").GetString()!, l => l.GetProperty("id").GetGuid());
+        levels.Should().ContainKeys("viewer", "editor");
+
+        // Find the colleague by name.
+        var found = (await (await owner.GetAsync($"/api/v1/users/lookup?q={Uri.EscapeDataString(colleagueName)}&take=20")).ReadJsonAsync()).EnumerateArray().ToList();
+        var hit = found.Should().ContainSingle(u => u.GetProperty("id").GetGuid() == colleagueId).Subject;
+        hit.GetProperty("username").GetString().Should().NotBeNullOrEmpty();
+        hit.TryGetProperty("fullName", out _).Should().BeTrue();
+        hit.TryGetProperty("organizationName", out _).Should().BeTrue();
+        // …and a group by name (the list is open to everyone signed in).
+        (await (await owner.GetAsync($"/api/v1/user-groups?q={groupName}&page=1&pageSize=20")).ReadJsonAsync()).GetProperty("items").EnumerateArray()
+            .Should().ContainSingle(g => g.GetProperty("id").GetGuid() == group).Which.GetProperty("name").GetString().Should().Be(groupName);
+
+        // Before sharing: the owner may share, the row list names the owner.
+        var before = await (await owner.GetAsync($"/api/v1/items/{file}/permissions")).ReadJsonAsync();
+        before.GetProperty("canShare").GetBoolean().Should().BeTrue();
+        before.GetProperty("ownerName").GetString().Should().NotBeNullOrEmpty();
+
+        // One send: the person and the group found and a guest typed by email, as Viewer, with a message.
+        var granted = await (await owner.PostAsJsonAsync($"/api/v1/items/{file}/permissions", new
+        {
+            targets = new[] { User(colleagueId), new { kind = "group", id = group } }, emails = new[] { guestPerson.Upn }, levelId = levels["viewer"], expiresAt = (DateTime?)null,
+            notify = true, message = "Gửi từ điện thoại",
+        })).ReadJsonAsync();
+        granted.GetProperty("granted").GetInt32().Should().Be(3);
+        (await member.GetAsync($"/api/v1/files/{file}")).StatusCode.Should().Be(HttpStatusCode.OK, "a member of the group");
+        (await colleague.GetAsync($"/api/v1/files/{file}")).StatusCode.Should().Be(HttpStatusCode.OK);
+        (await factory.BearerClient(guestPerson).GetAsync($"/api/v1/files/{file}")).StatusCode.Should().Be(HttpStatusCode.OK);
+
+        async Task<JsonElement?> RowOf(Guid principal) => (await (await owner.GetAsync($"/api/v1/items/{file}/permissions")).ReadJsonAsync())
+            .GetProperty("entries").EnumerateArray().Cast<JsonElement?>().FirstOrDefault(e => e!.Value.GetProperty("principalId").GetGuid() == principal);
+        var row = (await RowOf(colleagueId))!.Value;
+        row.GetProperty("principalKind").GetString().Should().Be("user");
+        row.GetProperty("principalName").GetString().Should().NotBeNullOrEmpty();
+        row.GetProperty("levelId").GetGuid().Should().Be(levels["viewer"]);
+        row.GetProperty("levelName").GetString().Should().NotBeNullOrEmpty();
+        row.GetProperty("origin").GetString().Should().Be("direct");
+        row.GetProperty("originLabel").ValueKind.Should().Be(JsonValueKind.String);
+        row.GetProperty("editable").GetBoolean().Should().BeTrue();
+        (await RowOf(guestPerson.Sub))!.Value.GetProperty("principalKind").GetString().Should().Be("guest");
+        (await RowOf(group))!.Value.GetProperty("principalKind").GetString().Should().Be("group");
+
+        // A viewer sees who has access, but the sheet offers no invite and the server refuses one.
+        var asViewer = await (await colleague.GetAsync($"/api/v1/items/{file}/permissions")).ReadJsonAsync();
+        asViewer.GetProperty("canShare").GetBoolean().Should().BeFalse();
+        (await colleague.PostAsJsonAsync($"/api/v1/items/{file}/permissions", new { targets = new[] { User(colleagueId) }, emails = Array.Empty<string>(), levelId = levels["editor"], notify = false }))
+            .StatusCode.Should().Be(HttpStatusCode.Forbidden);
+
+        // Change the colleague to Editor, then remove the access.
+        var entry = row.GetProperty("id").GetGuid();
+        (await owner.PatchAsJsonAsync($"/api/v1/items/{file}/permissions/{entry}", new { levelId = levels["editor"] })).StatusCode.Should().Be(HttpStatusCode.NoContent);
+        (await RowOf(colleagueId))!.Value.GetProperty("levelId").GetGuid().Should().Be(levels["editor"]);
+        (await owner.DeleteAsync($"/api/v1/items/{file}/permissions/{entry}")).StatusCode.Should().Be(HttpStatusCode.NoContent);
+        (await RowOf(colleagueId)).Should().BeNull();
+        (await colleague.GetAsync($"/api/v1/files/{file}")).StatusCode.Should().Be(HttpStatusCode.NotFound);
+    }
 }

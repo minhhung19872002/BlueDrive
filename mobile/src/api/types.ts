@@ -219,6 +219,57 @@ export interface ShareLink {
   status: string;
 }
 
+/** OD-199: someone found by name or email to share with. */
+export interface UserLookup {
+  id: string;
+  username: string;
+  fullName: string;
+  organizationName: string | null;
+}
+
+/** A directory group to share with. */
+export interface UserGroup {
+  id: string;
+  name: string;
+}
+
+/** Whom a grant goes to. */
+export interface ShareTarget {
+  kind: 'user' | 'group';
+  id: string;
+}
+
+/** A permission level offered when sharing (Viewer, Editor…). */
+export interface PermissionLevel {
+  id: string;
+  code: string;
+  name: string;
+  sortOrder: number;
+}
+
+/** One row of "who has access" of a file or folder. */
+export interface ItemPermission {
+  id: string;
+  principalKind: string;
+  principalId: string;
+  principalName: string;
+  detail: string | null;
+  levelId: string;
+  levelName: string;
+  expiresAt: string | null;
+  origin: 'direct' | 'inherited' | 'space';
+  originLabel: string;
+  editable: boolean;
+}
+
+export interface ItemPermissions {
+  itemId: string;
+  canShare: boolean;
+  canManage: boolean;
+  ownerName: string | null;
+  entries: ItemPermission[];
+}
+
 export interface OfficeConfig {
   provider: string;
   apiScriptUrl: string;

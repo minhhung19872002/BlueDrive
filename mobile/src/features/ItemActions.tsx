@@ -7,6 +7,7 @@ import { driveApi } from '@/api/endpoints';
 import type { DriveItem } from '@/api/types';
 import { FolderPickerModal } from '@/components/FolderPickerModal';
 import { PromptDialog } from '@/components/PromptDialog';
+import { ShareAccessSheet } from '@/components/ShareAccessSheet';
 import { ShareLinkDialog } from '@/components/ShareLinkDialog';
 import { Sheet, SheetItem } from '@/components/Sheet';
 import { t } from '@/i18n';
@@ -40,6 +41,7 @@ export function ItemActionsProvider({ children }: { children: ReactNode }) {
   const [sheet, setSheet] = useState(false);
   const [renameItem, setRenameItem] = useState<DriveItem | null>(null);
   const [shareItem, setShareItem] = useState<DriveItem | null>(null);
+  const [accessItem, setAccessItem] = useState<DriveItem | null>(null);
   const [picker, setPicker] = useState<{ item: DriveItem; mode: Mode } | null>(null);
 
   const refreshAll = useCallback(() => invalidateData(qc), [qc]);
@@ -101,6 +103,7 @@ export function ItemActionsProvider({ children }: { children: ReactNode }) {
               <SheetItem icon="information-outline" label={t('actions.detail')} onPress={() => run(() => openFileDetail(it.id, it.name))} />
             ) : null}
             {it.type === 'file' ? <SheetItem icon="download-outline" label={t('actions.download')} onPress={() => run(() => downloadFile(it))} /> : null}
+            <SheetItem icon="account-plus-outline" label={t('actions.manageAccess')} onPress={() => run(() => setAccessItem(it))} />
             <SheetItem icon="link-variant" label={t('actions.shareLink')} onPress={() => run(() => setShareItem(it))} />
             <SheetItem
               icon={it.isStarred ? 'star-off-outline' : 'star-outline'}
@@ -132,6 +135,7 @@ export function ItemActionsProvider({ children }: { children: ReactNode }) {
       />
 
       <ShareLinkDialog item={shareItem} onClose={() => setShareItem(null)} />
+      <ShareAccessSheet item={accessItem} onClose={() => setAccessItem(null)} />
 
       <FolderPickerModal
         visible={!!picker}

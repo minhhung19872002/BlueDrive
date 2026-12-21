@@ -1,8 +1,8 @@
 import { t } from '@/i18n';
 import { absoluteUrl, api, ApiError, parseError, USER_AGENT } from './client';
 import type {
-  DownloadUrl, DriveItem, FileDetail, FolderInfo, FolderTreeNode, ItemRef, OfficeConfig, Paged,
-  PersonalDashboard, SearchResult, SharedItem, ShareLink, UserProfile, Workspace, WorkspaceType,
+  DownloadUrl, DriveItem, FileDetail, FolderInfo, FolderTreeNode, ItemPermissions, ItemRef, OfficeConfig, Paged,
+  PermissionLevel, PersonalDashboard, SearchResult, SharedItem, ShareLink, ShareTarget, UserGroup, UserLookup, UserProfile, Workspace, WorkspaceType,
 } from './types';
 
 export const PAGE_SIZE = 30;
@@ -53,6 +53,20 @@ export const driveApi = {
       method: 'POST',
       body: { resourceType, resourceId, allowDownload, expiresAt: expiresAt ?? null, maxAccessCount: null, requireLogin: false },
     }),
+  // OD-199: invite people, change or remove their access (the same API as the web share dialog).
+  lookupUsers: (q: string, signal?: AbortSignal) => api<UserLookup[]>('/users/lookup', { query: { q, take: 20 }, signal }),
+  lookupGroups: (q: string, signal?: AbortSignal) => api<Paged<UserGroup>>('/user-groups', { query: { q, page: 1, pageSize: 20 }, signal }),
+  permissionLevels: () => api<PermissionLevel[]>('/permission-levels'),
+  itemPermissions: (itemId: string) => api<ItemPermissions>(`/items/${itemId}/permissions`),
+  grant: (itemId: string, targets: ShareTarget[], emails: string[], levelId: string, notify: boolean, message: string | null) =>
+    api<{ granted: number }>(`/items/${itemId}/permissions`, {
+      method: 'POST',
+      body: { targets, emails, levelId, expiresAt: null, notify, message },
+    }),
+  changeLevel: (itemId: string, entryId: string, levelId: string) =>
+    api<void>(`/items/${itemId}/permissions/${entryId}`, { method: 'PATCH', body: { levelId }, responseType: 'none' }),
+  revoke: (itemId: string, entryId: string) =>
+    api<void>(`/items/${itemId}/permissions/${entryId}`, { method: 'DELETE', responseType: 'none' }),
   officeConfig: (fileId: string) => api<OfficeConfig>(`/office/config/${fileId}`, { query: { view: true, mobile: true } }),
   dashboard: () => api<PersonalDashboard>('/dashboards/personal'),
   search: (q: string, page: number, workspaceId?: string) =>
