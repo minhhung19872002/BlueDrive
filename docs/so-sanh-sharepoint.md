@@ -49,8 +49,8 @@ Sổ đối chiếu chưa thử trên SharePoint thật (Z6) — mọi so sánh 
 | 11. Điều hướng | 11 | 1 | 0 | 0 | 0 | 12 |
 | 12. Quản trị site (phần người dùng chạm tới của SharePoint admin center) | 19 | 1 | 3 | 3 | 1 | 27 |
 | 13. Quy trình duyệt và tự động hoá | 3 | 0 | 0 | 1 | 3 | 7 |
-| 14. Di động và trợ năng | 6 | 2 | 0 | 0 | 1 | 9 |
-| **Tổng** | **266** | **15** | **8** | **10** | **28** | **327** |
+| 14. Di động và trợ năng | 7 | 1 | 0 | 0 | 1 | 9 |
+| **Tổng** | **267** | **14** | **8** | **10** | **28** | **327** |
 
 ## 1. Trang bắt đầu SharePoint (start page / home)
 
@@ -447,7 +447,7 @@ Sổ đối chiếu chưa thử trên SharePoint thật (Z6) — mọi so sánh 
 | SP-324 | Cảnh báo thiếu văn bản thay thế ảnh | Có | `accessibility.ts` (`imageAlt`, `galleryAlt`) | S: "Make your SharePoint site accessible" † |
 | SP-325 | Immersive Reader cho trang/tin | Có | Nút *Trình đọc chân thực* trên thanh của trang/tin: chỉ chữ của trang (tiêu đề, đoạn, mục liệt kê), cỡ chữ 4 mức, màu nền sáng/nâu nhạt/tối, giãn cách rộng, *Đọc to* bằng giọng của trình duyệt (tô sáng đoạn đang đọc, bấm một đoạn để đọc từ đó); lựa chọn lưu trong trình duyệt. Chưa có tách âm tiết / từ loại / từ điển hình như bản Microsoft | S: "Use Immersive Reader in SharePoint" † |
 | SP-326 | Ngôn ngữ giao diện (~50 ngôn ngữ) | Một phần | Giao diện en + vi; nội dung trang/điều hướng dịch được mọi ngôn ngữ (S-208) | [P] |
-| SP-327 | Chế độ tương phản cao của Windows | Một phần | Chưa xác nhận bằng phép thử | S: "Make your SharePoint site accessible" † |
+| SP-327 | Chế độ tương phản cao của Windows | Có | `global.css` "Windows high contrast" (`forced-colors: active`): mục đang chọn, dòng đang chọn, công tắc, radio/ô tích, thanh tab dùng màu hệ thống Highlight; ô nhập có viền focus. Phép thử `e2e/layout/contrast.layout.ts` (mô phỏng forced colors trên 11 màn) | S: "Make your SharePoint site accessible" † |
 
 ## Ưu tiên làm tiếp
 

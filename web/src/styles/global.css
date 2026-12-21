@@ -1592,3 +1592,103 @@ body {
 .bd-person-active { background: var(--bd-fill); }
 .bd-person-text { display: flex; flex-direction: column; min-width: 0; flex: 1; }
 .bd-person-filter { padding: 12px 16px; overflow-x: auto; }
+
+/* ---------- Windows high contrast (SP-327) ----------
+ * Forced colours drop backgrounds and box shadows: a state shown only by them (selected menu item, checked switch/radio, focus of
+ * a text box) vanishes. Such states take the system Highlight colours instead; focus gets an outline.
+ * Checked by e2e/layout/contrast.layout.ts. */
+@media (forced-colors: active) {
+  :is(
+      .ant-menu-item-selected,
+      .ant-segmented-item-selected,
+      .ant-radio-button-wrapper-checked,
+      .ant-select-item-option-selected,
+      .ant-pagination-item-active,
+      .ant-tree-node-selected,
+      .ant-picker-cell-selected .ant-picker-cell-inner,
+      .ant-table-row-selected > td,
+      tr.bd-row-selected > td,
+      .bd-tile-selected,
+      .bd-select-item-active,
+      .bd-picker-place-active,
+      .bd-person-active
+    ),
+  :is(
+      .ant-menu-item-selected,
+      .ant-segmented-item-selected,
+      .ant-radio-button-wrapper-checked,
+      .ant-select-item-option-selected,
+      .ant-pagination-item-active,
+      .ant-tree-node-selected,
+      .ant-table-row-selected > td,
+      tr.bd-row-selected > td,
+      .bd-tile-selected,
+      .bd-select-item-active,
+      .bd-picker-place-active,
+      .bd-person-active
+    )
+    * {
+    forced-color-adjust: none;
+    background-color: Highlight !important;
+    color: HighlightText !important;
+    border-color: HighlightText;
+  }
+
+  .ant-tabs-ink-bar,
+  .ant-switch-checked,
+  .ant-slider-track {
+    forced-color-adjust: none;
+    background: Highlight !important;
+  }
+
+  .ant-switch {
+    outline: 1px solid CanvasText;
+  }
+
+  .ant-switch .ant-switch-handle::before {
+    forced-color-adjust: none;
+    background: CanvasText;
+  }
+
+  .ant-switch-checked .ant-switch-handle::before {
+    background: HighlightText;
+  }
+
+  .ant-radio-checked,
+  .ant-checkbox-checked,
+  .ant-checkbox-indeterminate {
+    forced-color-adjust: none;
+    background-color: Highlight !important;
+    border-color: Highlight !important;
+  }
+
+  .ant-radio-checked::after,
+  .ant-checkbox-indeterminate::after {
+    forced-color-adjust: none;
+    background-color: HighlightText !important;
+  }
+
+  .ant-checkbox-checked::after {
+    forced-color-adjust: none;
+    border-color: HighlightText !important;
+  }
+
+  /* Text boxes show focus by a shadow: an outline instead. */
+  :focus-visible,
+  .ant-input-affix-wrapper:focus-within,
+  .ant-input-outlined:focus,
+  .ant-input-number-focused,
+  .ant-picker-focused,
+  .ant-select-focused .ant-select-selector,
+  .ant-select-focused.ant-select-outlined {
+    outline: 2px solid Highlight !important;
+    outline-offset: 1px;
+  }
+}
+
+@media (forced-colors: active) {
+  /* The box around it shows focus already. */
+  .ant-input-affix-wrapper :focus-visible {
+    outline: none !important;
+  }
+}
