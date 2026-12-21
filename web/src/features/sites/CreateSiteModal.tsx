@@ -5,6 +5,7 @@ import { GlobalOutlined, NotificationOutlined, TeamOutlined } from '@ant-design/
 import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router-dom'
+import { listLabels } from '@/api/labels'
 import { checkAlias, createSite, listSiteTemplates, siteKeys, type CreateSiteRequest, type SiteType } from '@/api/sites'
 import { useApiMutation } from '@/hooks/useApiMutation'
 import { useDebouncedValue } from '@/hooks/useDebouncedValue'
@@ -40,6 +41,8 @@ export default function CreateSiteModal({ open, onClose }: Props) {
   const zones = useMemo(() => timeZones(), [])
 
   const debouncedAlias = useDebouncedValue(alias ?? '')
+  // SP-053: the label is chosen when the site is made (also in Site settings › Site information).
+  const labels = useQuery({ queryKey: ['labels'], queryFn: listLabels, enabled: open })
   const aliasCheck = useQuery({ queryKey: ['sites', 'alias-check', debouncedAlias], queryFn: () => checkAlias(debouncedAlias), enabled: !!debouncedAlias, staleTime: 5_000 })
   const aliasState = {
     checking: !!alias && (alias !== debouncedAlias || aliasCheck.isFetching),
@@ -176,6 +179,11 @@ export default function CreateSiteModal({ open, onClose }: Props) {
                   </Form.Item>
                 </Col>
               </Row>
+              {(labels.data ?? []).length > 0 && (
+                <Form.Item name="classificationLabelId" label={t('sites.create.classification')} extra={t('sites.create.classificationHint')}>
+                  <Select allowClear options={(labels.data ?? []).map((l) => ({ value: l.id, label: l.name }))} />
+                </Form.Item>
+              )}
               {needsApproval && (
                 <>
                   <Alert type="info" showIcon title={t('sites.create.approvalNeeded')} style={{ marginBottom: 12 }} />

@@ -88,6 +88,8 @@
       "privacy": "Quyền riêng tư",
       "language": "Ngôn ngữ mặc định",
       "timeZone": "Múi giờ",
+      "classification": "Nhãn phân loại",
+      "classificationHint": "Tệp mới trong site được gắn nhãn này.",
       "reason": "Lý do cần site",
       "approvalNeeded": "Tổ chức duyệt site mới: quản trị viên sẽ xem xét yêu cầu của bạn.",
       "requestSent": "Đã gửi yêu cầu",

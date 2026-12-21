@@ -88,6 +88,8 @@
       "privacy": "Privacy",
       "language": "Default language",
       "timeZone": "Time zone",
+      "classification": "Classification label",
+      "classificationHint": "New files in the site get this label.",
       "reason": "Why do you need this site?",
       "approvalNeeded": "Your organisation approves new sites: an administrator will review your request.",
       "requestSent": "Request sent",

@@ -37,7 +37,7 @@ Sổ đối chiếu chưa thử trên SharePoint thật (Z6) — mọi so sánh 
 | Khu vực | Có | Một phần | Chưa | Cố ý khác | Ngoài phạm vi | Tổng |
 |---|---|---|---|---|---|---|
 | 1. Trang bắt đầu SharePoint (start page / home) | 10 | 0 | 0 | 0 | 2 | 12 |
-| 2. Site | 33 | 6 | 0 | 2 | 2 | 43 |
+| 2. Site | 34 | 5 | 0 | 2 | 2 | 43 |
 | 3. Trang (pages) | 36 | 1 | 1 | 0 | 2 | 40 |
 | 4. Khối nội dung (web parts) | 31 | 1 | 0 | 1 | 10 | 43 |
 | 5. Tin tức (news) | 12 | 0 | 0 | 0 | 2 | 14 |
@@ -50,7 +50,7 @@ Sổ đối chiếu chưa thử trên SharePoint thật (Z6) — mọi so sánh 
 | 12. Quản trị site (phần người dùng chạm tới của SharePoint admin center) | 19 | 1 | 3 | 3 | 1 | 27 |
 | 13. Quy trình duyệt và tự động hoá | 3 | 0 | 0 | 1 | 3 | 7 |
 | 14. Di động và trợ năng | 7 | 1 | 0 | 0 | 1 | 9 |
-| **Tổng** | **267** | **14** | **8** | **10** | **28** | **327** |
+| **Tổng** | **268** | **13** | **8** | **10** | **28** | **327** |
 
 ## 1. Trang bắt đầu SharePoint (start page / home)
 
@@ -113,7 +113,7 @@ Sổ đối chiếu chưa thử trên SharePoint thật (Z6) — mọi so sánh 
 | SP-050 | Hub lồng hub (3 cấp) | Có | `HubTests.Hubs_nest…` | [L], [H] |
 | SP-051 | Kết nối Microsoft 365 Group (site nhóm có Group, hộp thư, Planner) | Cố ý khác | Mỗi site là một Space; thành viên/nhóm lấy từ danh bạ BlueID (đặc tả 0.1, `docs/00` §3) | [C] |
 | SP-052 | Kết nối Microsoft Teams ("Add real-time chat") | Ngoài phạm vi | S-X09 (chờ BlueChat) | L/sharepoint/teams-connected-sites † |
-| SP-053 | Nhãn phân loại / nhạy cảm cho site | Một phần | Cột nhãn ở danh sách site quản trị (S-1001), nhãn tệp `/admin/labels`; chưa xác nhận chọn nhãn khi tạo site | L/purview/sensitivity-labels-teams-groups-sites † |
+| SP-053 | Nhãn phân loại / nhạy cảm cho site | Có | Chọn nhãn ngay ở hộp thoại *Tạo site* (`CreateSiteModal`) hoặc *Cài đặt site › Thông tin site*; tệp mới trong site nhận nhãn đó; cột nhãn ở danh sách site quản trị (S-1001). Phép thử `SiteTests.A_site_made_with_a_classification_label…` | L/purview/sensitivity-labels-teams-groups-sites † |
 | SP-054 | Storage metrics của site (dung lượng theo thư mục) | Có | *Nội dung site* › *Dung lượng theo thư mục* (người có quyền Quản lý Space, tức chủ site): trang Bộ nhớ chế độ *Thư mục* liệt kê thư mục và tệp ngay trong một thư mục, thư mục tính cả mọi thứ bên dưới (kể cả các phiên bản được giữ), lớn nhất trước, kèm tỉ lệ trong thư mục và đường dẫn để đi lên; mở thư mục để đi xuống; cũng dùng được cho Drive của tôi và Space mình quản lý (`SiteTests.Site_owners_see_what_each_folder_takes`) | S: "View storage metrics for your site" † |
 | SP-055 | Site settings cổ điển (`_layouts/settings.aspx`) | Ngoài phạm vi | S-X03 (trang/site kiểu cũ) | [S] |
 

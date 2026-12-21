@@ -379,4 +379,29 @@ public class SiteTests(ApiFactory factory)
         (await member.GetAsync($"/api/v1/storage/folders?workspaceId={spaceId}")).StatusCode.Should().Be(HttpStatusCode.Forbidden);
         (await owner.GetAsync($"/api/v1/storage/folders?workspaceId={spaceId}&folderId={Guid.NewGuid()}")).StatusCode.Should().Be(HttpStatusCode.NotFound);
     }
+
+    /// <summary>
+    /// SP-053: the classification label is chosen when the site is made (the create dialog): the site carries it and new files in
+    /// the site get it; an unknown label is refused.
+    /// </summary>
+    [Fact]
+    public async Task A_site_made_with_a_classification_label_gives_it_to_its_new_files()
+    {
+        await EnableSitesAsync(factory);
+        var (owner, _, _) = await factory.CreateUserClientAsync("bien_tap");
+        var labels = (await (await owner.GetAsync("/api/v1/labels")).ReadJsonAsync()).EnumerateArray().ToDictionary(l => l.GetProperty("name").GetString()!, l => l.GetProperty("id").GetGuid());
+        var restricted = labels["Hạn chế"];
+
+        var alias = "lbl" + Guid.NewGuid().ToString("N")[..12];
+        (await owner.PostAsJsonAsync("/api/v1/sites", new { type = "team", title = "Hồ sơ nhân sự", alias, privacy = "private", language = "vi", classificationLabelId = restricted }))
+            .EnsureSuccessStatusCode();
+        var site = (await (await owner.GetAsync($"/api/v1/sites/by-alias/{alias}")).ReadJsonAsync()).GetProperty("site");
+        site.GetProperty("classificationLabelId").GetGuid().Should().Be(restricted);
+
+        var file = (await StorageTests.UploadAsync(owner, site.GetProperty("spaceId").GetGuid(), null, "hop-dong.txt", System.Text.Encoding.UTF8.GetBytes("x"))).GetProperty("fileId").GetGuid();
+        (await (await owner.GetAsync($"/api/v1/items/{file}/label")).ReadJsonAsync()).GetProperty("label").GetProperty("id").GetGuid().Should().Be(restricted);
+
+        (await owner.PostAsJsonAsync("/api/v1/sites", new { type = "team", title = "Sai nhãn", alias = "lbl" + Guid.NewGuid().ToString("N")[..12], privacy = "private", classificationLabelId = Guid.NewGuid() }))
+            .StatusCode.Should().Be(HttpStatusCode.BadRequest);
+    }
 }

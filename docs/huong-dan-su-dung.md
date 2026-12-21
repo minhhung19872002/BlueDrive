@@ -128,7 +128,7 @@ Các báo cáo xuất Excel/PDF có khối lượng lớn được xử lý nề
 Menu **Site** mở trang bắt đầu: tin dành cho bạn, site theo dõi, site thường dùng, tệp gần đây, ô tìm kiếm toàn tổ chức.
 
 - **Tạo site**: *Tạo site* → chọn **site nhóm** (cùng làm việc: tài liệu, danh sách) hoặc **site truyền thông** (thông tin cho nhiều người đọc), đặt tên,
-  địa chỉ, quyền riêng tư, mẫu. Tuỳ chính sách, site tạo ngay hoặc gửi yêu cầu chờ quản trị duyệt (*Yêu cầu của tôi*).
+  địa chỉ, quyền riêng tư, mẫu, **nhãn phân loại** (tệp mới trong site được gắn nhãn này; đổi sau ở *Cài đặt site › Thông tin site*). Tuỳ chính sách, site tạo ngay hoặc gửi yêu cầu chờ quản trị duyệt (*Yêu cầu của tôi*).
 - **Trang**: *Trang* → *Mới*. Trình soạn có các phần (1–3 cột, toàn chiều rộng) và **khối**: văn bản, ảnh, hero, liên kết nhanh, tin, sự kiện,
   danh sách, thư viện, nhúng, khối tuỳ chỉnh đã duyệt… Lưu bản nháp, **Xuất bản** (hoặc hẹn giờ, hoặc gửi duyệt nếu site bật duyệt trang).
   Trang có phiên bản, so sánh, khôi phục; bản dịch sang ngôn ngữ khác của site; đối tượng (nhóm thấy trang trong khối Tin/Nội dung nổi bật).
