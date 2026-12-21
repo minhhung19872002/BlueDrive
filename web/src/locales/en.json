@@ -614,6 +614,8 @@
     "toDate": "To"
   },
   "info": {
+    "retention": "Retention",
+    "retainedUntil": "Kept until {{date}}",
     "selectHint": "Select a file or folder to see its details.",
     "type": "Type",
     "size": "Size",
@@ -1665,6 +1667,8 @@
     }
   },
   "labels": {
+    "keeps_one": "kept {{count}} year",
+    "keeps_other": "kept {{count}} years",
     "label": "Label",
     "none": "No label",
     "change": "Change label",

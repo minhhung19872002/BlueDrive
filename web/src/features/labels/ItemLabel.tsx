@@ -85,7 +85,16 @@ export default function ItemLabel({ itemId }: { itemId: string }) {
                 .filter((l) => l.isActive)
                 .map((l) => ({
                   value: l.id,
-                  label: <Tag color={l.color}>{l.name}</Tag>,
+                  label: (
+                    <Space size={4}>
+                      <Tag color={l.color}>{l.name}</Tag>
+                      {l.retentionYears ? (
+                        <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+                          {t("labels.keeps", { count: l.retentionYears })}
+                        </Typography.Text>
+                      ) : null}
+                    </Space>
+                  ),
                   title: l.description,
                 }))}
               aria-label={t("labels.label")}

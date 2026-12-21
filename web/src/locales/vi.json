@@ -607,6 +607,8 @@
     "toDate": "Đến ngày"
   },
   "info": {
+    "retention": "Lưu giữ",
+    "retainedUntil": "Được giữ đến {{date}}",
     "selectHint": "Chọn một tệp hoặc thư mục để xem thông tin.",
     "type": "Loại",
     "size": "Kích thước",
@@ -1625,6 +1627,8 @@
     }
   },
   "labels": {
+    "keeps_one": "lưu giữ {{count}} năm",
+    "keeps_other": "lưu giữ {{count}} năm",
     "label": "Nhãn",
     "none": "Không có nhãn",
     "change": "Đổi nhãn",

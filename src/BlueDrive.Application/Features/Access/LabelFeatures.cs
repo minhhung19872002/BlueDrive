@@ -13,7 +13,7 @@ namespace BlueDrive.Application.Features.Access;
 // Spec 7.1: sensitivity labels. NOT for state secrets: BlueDrive does not store information classified as state secret.
 
 public sealed record LabelDto(Guid Id, string Name, string Color, string Description, int Priority, bool BlockExternal, bool BlockAnyoneLinks, bool ViewOnlyOutsideSpace,
-    bool Watermark, bool BlockSync, bool IsActive);
+    bool Watermark, bool BlockSync, bool IsActive, int? RetentionYears = null);
 
 /// <summary>The label that applies to an item: its own, the nearest folder's above it, or the Space's default.</summary>
 public sealed record EffectiveLabel(SensitivityLabel Label, string Source);
@@ -100,8 +100,15 @@ public sealed class LabelHandlers(IAppDbContext db, ICurrentUser me, IItemPermis
     : IRequestHandler<ListLabelsQuery, IReadOnlyList<LabelDto>>, IRequestHandler<SaveLabelCommand, Guid>, IRequestHandler<SetLabelCommand, Unit>,
       IRequestHandler<GetItemLabelQuery, ItemLabelDto>
 {
-    public async Task<IReadOnlyList<LabelDto>> Handle(ListLabelsQuery q, CancellationToken ct) =>
-        (await db.SensitivityLabels.AsNoTracking().OrderBy(l => l.Priority).ThenBy(l => l.Name).ToListAsync(ct)).Select(Labels.ToDto).ToList();
+    public async Task<IReadOnlyList<LabelDto>> Handle(ListLabelsQuery q, CancellationToken ct)
+    {
+        // OD-145: a label an active retention policy is bound to keeps what carries it, like a retention label; the picker says for how long.
+        var kept = (await db.RetentionPolicies.AsNoTracking().Where(p => p.IsActive && p.ScopeKind == RetentionScope.Label)
+                .Select(p => new { p.ScopeId, p.Years }).ToListAsync(ct))
+            .GroupBy(p => p.ScopeId).ToDictionary(g => g.Key, g => g.Max(p => p.Years));
+        return (await db.SensitivityLabels.AsNoTracking().OrderBy(l => l.Priority).ThenBy(l => l.Name).ToListAsync(ct))
+            .Select(l => Labels.ToDto(l) with { RetentionYears = kept.TryGetValue(l.Id, out var years) ? years : null }).ToList();
+    }
 
     public async Task<Guid> Handle(SaveLabelCommand cmd, CancellationToken ct)
     {

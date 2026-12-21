@@ -13,7 +13,7 @@ import VersionsPanel from '@/features/versions/VersionsPanel'
 import { useAuthStore } from '@/stores/auth'
 import type { BreadcrumbItem, DriveItem, FolderInfo, ScanStatus } from '@/types/drive'
 import dayjs from 'dayjs'
-import { formatBytes, formatDateTime } from '@/utils/format'
+import { formatBytes, formatDateTime, parseUtc } from '@/utils/format'
 import FileTypeIcon from '../components/FileTypeIcon'
 import { useFileDetail } from '../hooks'
 import { APPROVAL_COLORS, folderUrl } from '../utils'
@@ -147,6 +147,12 @@ function FileInfo({ id, onManageAccess }: { id: string; onManageAccess?: InfoPan
             <Descriptions.Item label={t('labels.label')}>
               <ItemLabel itemId={f.id} />
             </Descriptions.Item>
+            {f.retainUntil && (
+              <Descriptions.Item label={t('info.retention')}>
+                {t('info.retainedUntil', { date: parseUtc(f.retainUntil).format('DD/MM/YYYY') })}
+                {f.retentionName && <Typography.Text type="secondary"> · {f.retentionName}</Typography.Text>}
+              </Descriptions.Item>
+            )}
             <Descriptions.Item label={t('info.versions')}>
               {t('info.versionsValue', { count: f.versions.length, current: current ? versionLabel(current) : '1' })}{' '}
               <Button type="link" size="small" icon={<HistoryOutlined />} onClick={() => setVersionsOpen(true)} style={{ padding: 0, height: 'auto' }}>

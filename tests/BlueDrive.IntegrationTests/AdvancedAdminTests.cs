@@ -101,6 +101,38 @@ public class AdvancedAdminTests(ApiFactory factory)
     }
 
     [Fact]
+    public async Task A_label_bound_to_retention_says_so_and_the_file_shows_until_when_it_is_kept()
+    {
+        var admin = await factory.AdminClientAsync();
+        var (owner, _, _) = await factory.CreateUserClientAsync("bien_tap");
+        var name = $"Hồ sơ lưu {Guid.NewGuid():N}"[..20];
+        var label = (await (await admin.PostAsJsonAsync("/api/v1/admin/labels", new { name, color = "#1677ff", priority = 5 })).ReadJsonAsync()).GetProperty("id").GetGuid();
+        var ws = await StorageTests.PersonalWorkspaceAsync(owner);
+        var kept = (await StorageTests.UploadAsync(owner, ws, null, "hop-dong.png", StorageTests.Png)).GetProperty("fileId").GetGuid();
+        var free = (await StorageTests.UploadAsync(owner, ws, null, "nhap.png", StorageTests.Png)).GetProperty("fileId").GetGuid();
+
+        async Task<JsonElement> LabelAsync() =>
+            (await (await owner.GetAsync("/api/v1/labels")).ReadJsonAsync()).EnumerateArray().Single(l => l.GetProperty("id").GetGuid() == label);
+        (await LabelAsync()).GetProperty("retentionYears").ValueKind.Should().Be(JsonValueKind.Null);
+
+        var policy = (await (await admin.PostAsJsonAsync("/api/v1/admin/retention/policies", new
+        {
+            name = "Hợp đồng 7 năm", scopeKind = "label", scopeId = label, years = 7, basis = "created", onExpiry = "review",
+        })).ReadJsonAsync()).GetProperty("id").GetGuid();
+        (await LabelAsync()).GetProperty("retentionYears").GetInt32().Should().Be(7);
+
+        // The user applies the label, like a retention label in OneDrive: the file now says it is kept, and until when.
+        (await owner.PutAsJsonAsync($"/api/v1/items/{kept}/label", new { labelId = label })).StatusCode.Should().Be(HttpStatusCode.NoContent);
+        var detail = await (await owner.GetAsync($"/api/v1/files/{kept}")).ReadJsonAsync();
+        detail.GetProperty("retentionName").GetString().Should().Be("Hợp đồng 7 năm");
+        detail.GetProperty("retainUntil").GetDateTime().Should().BeCloseTo(detail.GetProperty("createdAt").GetDateTime().AddYears(7), TimeSpan.FromSeconds(1));
+        (await (await owner.GetAsync($"/api/v1/files/{free}")).ReadJsonAsync()).GetProperty("retainUntil").ValueKind.Should().Be(JsonValueKind.Null);
+
+        (await admin.DeleteAsync($"/api/v1/admin/retention/policies/{policy}")).StatusCode.Should().Be(HttpStatusCode.NoContent);
+        (await (await owner.GetAsync($"/api/v1/files/{kept}")).ReadJsonAsync()).GetProperty("retainUntil").ValueKind.Should().Be(JsonValueKind.Null);
+    }
+
+    [Fact]
     public async Task A_hold_blocks_every_purge_and_retention_preserves_what_users_purge()
     {
         var admin = await factory.AdminClientAsync();

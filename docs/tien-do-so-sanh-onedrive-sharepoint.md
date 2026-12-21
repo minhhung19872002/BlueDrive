@@ -40,10 +40,11 @@ Bảng theo dõi: `docs/so-sanh-onedrive.md` và `docs/so-sanh-sharepoint.md`. K
 | SP-240 | Người đóng góp của nhóm thuật ngữ, tách khỏi người quản lý | 110fb46 |
 | SP-239 | Nhóm thuật ngữ riêng của site (Cài đặt site › Kho thuật ngữ) | 6784cac |
 | SP-170 | Ai thấy bản nháp: người đọc / người sửa / chỉ người duyệt (cài đặt thư viện) | 9d27389 |
-| OD-126 (một phần) | Xem nội dung tệp ZIP trong trình xem (PSD/AI còn lại, dòng vẫn Một phần) | (commit này) |
+| OD-126 (một phần) | Xem nội dung tệp ZIP trong trình xem (PSD/AI còn lại, dòng vẫn Một phần) | 553cd6b |
+| OD-145 | Nhãn kèm lưu giữ: ô chọn nhãn ghi thời hạn, Chi tiết hiện "được giữ đến" | (commit này) |
 
 Tổng còn lại sau đợt này:
-- OneDrive: 161 Có, 17 Một phần, 16 Chưa.
+- OneDrive: 162 Có, 16 Một phần, 16 Chưa.
 - SharePoint: 266 Có, 15 Một phần, 8 Chưa.
 
 ## Đang dở
@@ -92,4 +93,4 @@ triển khai xanh (gitSha 74f1740 trên bluedrive.bluestar.com.vn). SP-054 (d864
 đã push sau khi Hung gõ OK lần hai. SP-054 và SP-240 triển khai xanh, máy thử nghiệm chạy gitSha 110fb46. SP-239 là 6784cac trên `main`, **chưa push** (migration
 `SiteTermGroups`; push/triển khai vẫn chờ Hung gõ OK trong cửa sổ Drive). Sau khi máy khởi động lại: SP-170 commit tiếp trên `main`,
 **chưa push** (migration `LibraryDraftVisibility`). 2026-12-21 Hung gõ OK: 6784cac, 7906189, 9d27389 đã push (CI/CD run 50708918020).
-OD-126 phần ZIP commit tiếp, chưa push. Việc kế tiếp là các dòng "Một phần" còn lại (SharePoint 15, OneDrive 17), bỏ qua OD-106 và SP-130.
+OD-126 phần ZIP (553cd6b) push sau khi Hung gõ OK lần nữa. OD-145 commit tiếp, chưa push. Việc kế tiếp là các dòng "Một phần" còn lại (SharePoint 15, OneDrive 16), bỏ qua OD-106 và SP-130.

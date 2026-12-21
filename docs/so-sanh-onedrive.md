@@ -27,13 +27,13 @@ Chỉ ghi `Có` khi thấy bằng chứng trong mã; chỗ chưa xác nhận ghi
 | 5. Phiên bản và khôi phục | 7 | 0 | 1 | 0 | 0 | 8 |
 | 6. Đồng bộ (Desktop) | 16 | 2 | 1 | 0 | 0 | 19 |
 | 7. Xem và soạn thảo | 13 | 3 | 2 | 0 | 1 | 19 |
-| 8. Bảng chi tiết, hoạt động, thuộc tính, nhãn | 9 | 2 | 0 | 0 | 0 | 11 |
+| 8. Bảng chi tiết, hoạt động, thuộc tính, nhãn | 10 | 1 | 0 | 0 | 0 | 11 |
 | 9. Tìm kiếm, sắp xếp, lọc, dạng xem | 13 | 0 | 1 | 0 | 0 | 14 |
 | 10. Yêu thích, lối tắt, thư viện dùng chung | 6 | 0 | 0 | 0 | 0 | 6 |
 | 11. Thông báo, email, hoạt động | 10 | 0 | 1 | 0 | 0 | 11 |
 | 12. Liên quan quản trị (người dùng thấy) | 7 | 2 | 1 | 0 | 2 | 12 |
 | 13. Di động và máy tính | 8 | 2 | 4 | 0 | 0 | 14 |
-| **Tổng** | **161** | **17** | **16** | **2** | **8** | **204** |
+| **Tổng** | **162** | **16** | **16** | **2** | **8** | **204** |
 
 ## 1. Shell / điều hướng
 
@@ -218,7 +218,7 @@ Chỉ ghi `Có` khi thấy bằng chứng trong mã; chỗ chưa xác nhận ghi
 | OD-142 | Tags (OneDrive cá nhân: tự gắn thẻ ảnh) | Một phần | Thẻ do người dùng gõ (`drive.tags`, sửa hàng loạt); không tự gắn thẻ ảnh | S: Tag photos in OneDrive |
 | OD-143 | Mô tả / tiêu đề tệp | Có | `MetadataEditor`; `PUT /files/metadata` | S: See file details in OneDrive |
 | OD-144 | Sensitivity labels | Có | Nhãn phân loại của BlueDrive (`/admin/labels`, *Đổi nhãn*, kế thừa thư mục → Space); không phải Purview | L/purview/sensitivity-labels-sharepoint-onedrive-files |
-| OD-145 | Retention label trên từng tệp | Một phần | Chính sách lưu giữ & giữ pháp lý ở quản trị (`/admin/retention`); người dùng không tự gắn nhãn lưu giữ cho tệp (chưa xác nhận) | L/purview/retention |
+| OD-145 | Retention label trên từng tệp | Có | Quản trị gắn chính sách lưu giữ vào một nhãn (`/admin/retention`, phạm vi *Nhãn*); người sửa được tệp tự gắn nhãn đó (*Đổi nhãn*, ô chọn ghi "lưu giữ N năm", `LabelDto.RetentionYears`), bảng *Chi tiết* hiện *Lưu giữ: được giữ đến …* kèm tên chính sách (`FileDetailDto.RetainUntil`; giữ pháp lý không lộ cho người dùng). Tệp bị xoá trong thời hạn vào kho lưu giữ (`AdvancedAdminTests.A_label_bound_to_retention…`) | L/purview/retention |
 | OD-146 | Cột thông tin tùy biến | Có | Cột thư viện (`/libraries/{libraryId}/columns`, `GET /files/{id}/columns`) | S: Create a column in a list or library |
 | OD-147 | EXIF / vị trí ảnh | Có | Khi xử lý ảnh, Worker đọc EXIF (MetadataExtractor, Apache-2.0): ngày chụp (giờ của máy ảnh), máy ảnh, toạ độ GPS → bảng *Chi tiết* hiện *Ngày chụp*, *Máy ảnh*, *Nơi chụp* (liên kết mở bản đồ OpenStreetMap) (`PhotoMetadataTests`). Ảnh tải lên trước bản này chưa có (chỉ ảnh mới / phiên bản mới) | S: See file details in OneDrive |
 

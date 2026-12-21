@@ -204,7 +204,8 @@ public sealed record FileDetailDto(
     bool IsStarred, AccessFlags Access, bool IsDeleted, string? ThumbnailUrl = null, string? PreviewUrl = null, bool ContentBlocked = false,
     Guid? CheckedOutBy = null, string? CheckedOutByName = null, DateTime? CheckedOutAt = null, bool HasDraft = false, VersioningMode Versioning = VersioningMode.Major,
     bool RequireCheckout = false, string? LibraryName = null,
-    string? LabelName = null, string? LabelColor = null, bool Watermark = false, PhotoInfoDto? Photo = null);
+    string? LabelName = null, string? LabelColor = null, bool Watermark = false, PhotoInfoDto? Photo = null,
+    string? RetentionName = null, DateTime? RetainUntil = null);
 
 /// <summary>EXIF of a photo (OD-147). TakenAt is the camera's own clock without a zone ("yyyy-MM-ddTHH:mm:ss"), shown as written.</summary>
 public sealed record PhotoInfoDto(string? TakenAt, string? Camera, double? Latitude, double? Longitude);
@@ -212,7 +213,8 @@ public sealed record PhotoInfoDto(string? TakenAt, string? Camera, double? Latit
 public sealed record GetFileDetailQuery(Guid Id, bool RecordView = true) : IRequest<FileDetailDto>;
 
 public sealed class GetFileDetailHandler(IAppDbContext db, ICurrentUser me, IResourceAuthorizationService auth, IContentTicketService tickets, TimeProvider clock,
-    Libraries.Libraries libraries, Access.IItemPermissionService engine, Access.Labels labels, BlueDrive.Application.Abstractions.ISettingsService settings)
+    Libraries.Libraries libraries, Access.IItemPermissionService engine, Access.Labels labels, BlueDrive.Application.Abstractions.ISettingsService settings,
+    Retention.RetentionService retention)
     : IRequestHandler<GetFileDetailQuery, FileDetailDto>
 {
     public async Task<FileDetailDto> Handle(GetFileDetailQuery q, CancellationToken ct)
@@ -231,6 +233,8 @@ public sealed class GetFileDetailHandler(IAppDbContext db, ICurrentUser me, IRes
                 db.Users.Where(u => u.Id == v.CreatedBy).Select(u => u.FullName).FirstOrDefault(), v.CreatedAt, v.Id == f.CurrentVersionId, v.Major, v.Minor, v.IsPublished)).ToListAsync(ct);
         var library = await libraries.ForAsync(f.WorkspaceId, f.FolderId, ct);
         var label = (await labels.ForAsync(f.Id, ct))?.Label;
+        // OD-145: the retention that keeps the file (its label's, its library's…), as OneDrive shows a retention label; legal holds stay unsaid.
+        var kept = await retention.ForFileAsync(f.Id, ct);
         var catalogs = await db.FileCatalogItems.AsNoTracking().Where(c => c.FileId == f.Id)
             .Select(c => new CatalogTagDto(c.CatalogItemId, c.CatalogItem!.CatalogId, c.CatalogItem.Catalog!.Name, c.CatalogItem.Name)).ToListAsync(ct);
         var starred = await db.UserFavorites.AnyAsync(s => s.UserId == uid && s.ItemType == FavoriteItemType.File && s.ItemId == f.Id, ct);
@@ -258,7 +262,8 @@ public sealed class GetFileDetailHandler(IAppDbContext db, ICurrentUser me, IRes
             library.Versioning, library.RequireCheckout, library.Name,
             // Spec 11.9: a watermark for "Chỉ xem" and for labels requiring it.
             label?.Name, label?.Color, label?.Watermark == true || !access.CanDownload,
-            f.TakenAt is null && f.Camera is null && f.Latitude is null ? null : new PhotoInfoDto(f.TakenAt?.ToString("yyyy-MM-dd'T'HH:mm:ss", System.Globalization.CultureInfo.InvariantCulture), f.Camera, f.Latitude, f.Longitude));
+            f.TakenAt is null && f.Camera is null && f.Latitude is null ? null : new PhotoInfoDto(f.TakenAt?.ToString("yyyy-MM-dd'T'HH:mm:ss", System.Globalization.CultureInfo.InvariantCulture), f.Camera, f.Latitude, f.Longitude),
+            kept?.PolicyName, kept?.RetainUntil);
     }
 }
 

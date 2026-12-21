@@ -13,6 +13,8 @@ export interface Label {
   watermark: boolean;
   blockSync: boolean;
   isActive: boolean;
+  /** OD-145: years a retention policy keeps what carries this label. */
+  retentionYears?: number | null;
 }
 
 export interface ItemLabelInfo {

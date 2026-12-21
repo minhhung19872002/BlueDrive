@@ -141,6 +141,9 @@ export interface FileDetail {
   labelName?: string | null
   labelColor?: string | null
   watermark?: boolean
+  /** OD-145: the retention policy keeping the file (through its label, library…) and until when. */
+  retentionName?: string | null
+  retainUntil?: string | null
   /** EXIF of a photo (OD-147); takenAt is the camera's clock without a zone. */
   photo?: { takenAt: string | null; camera: string | null; latitude: number | null; longitude: number | null } | null
   /** Spec 1.4: check-out, drafts, the library's rules. */
