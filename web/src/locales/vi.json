@@ -694,7 +694,15 @@
     "loadFailed": "Không mở được tệp",
     "textFailed": "Không đọc được nội dung văn bản.",
     "textTruncated": "Tệp lớn: chỉ hiển thị 1 MB đầu tiên. Tải xuống để xem đầy đủ.",
-    "wrapLines": "Xuống dòng"
+    "wrapLines": "Xuống dòng",
+    "archiveSummary_one": "{{count}} tệp, {{size}} khi giải nén",
+    "archiveSummary_other": "{{count}} tệp, {{size}} khi giải nén",
+    "archiveTruncated": "Đang hiện {{shown}} trên {{total}} mục đầu tiên. Tải tệp nén xuống để xem hết.",
+    "archiveEmpty": "Tệp nén trống",
+    "archiveFailed": "Không đọc được tệp nén",
+    "archiveName": "Tên",
+    "archiveSize": "Kích thước",
+    "archiveModified": "Ngày sửa"
   },
   "accessRequests": {
     "description": "Duyệt hoặc từ chối yêu cầu quyền truy cập trên các mục bạn quản lý. Yêu cầu không được trả lời sẽ hết hạn sau 30 ngày.",

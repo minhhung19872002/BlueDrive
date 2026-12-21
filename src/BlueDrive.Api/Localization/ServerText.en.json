@@ -1051,6 +1051,8 @@
  "Thư viện cho mọi người đọc được thấy bản nháp.": "The library lets everyone who can read it see drafts.",
  "Thư viện chỉ cho người tạo và người duyệt thấy bản nháp.": "The library lets only the author and approvers see drafts.",
  "Bật phê duyệt nội dung trước khi chỉ cho người duyệt thấy bản nháp.": "Turn on content approval before letting only approvers see drafts.",
+ "Chỉ xem được nội dung của tệp .zip.": "Only the contents of a .zip file can be listed.",
+ "Không đọc được nội dung tệp nén (tệp hỏng hoặc không phải ZIP).": "The archive could not be read (it is damaged or not a ZIP).",
  "Tệp đang được người khác check-out: chỉ đọc.": "Someone else has the file checked out: read-only.",
  "Tổ chức không cho khách chia sẻ tiếp mục không do họ tạo: không chia sẻ, tạo liên kết hay quản lý quyền.": "Guests can't reshare items they didn't create: no sharing, links or permission changes.",
  "Cột site không nhận cột tính toán (tạo ở danh sách hoặc trong kiểu nội dung).": "A site column cannot be calculated (make it in the list or in a content type).",

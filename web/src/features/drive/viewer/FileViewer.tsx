@@ -30,6 +30,7 @@ import type { FileDetail } from '@/types/drive'
 import { useFileDetail, useInlineUrl } from '../hooks'
 import InfoPanel from '../info/InfoPanel'
 import { previewKind } from '../utils'
+import ArchivePreview from './ArchivePreview'
 import MediaPreview from './MediaPreview'
 import { preloadImage, stablePreviewUrl } from './stablePreview'
 import { printContent } from './printContent'
@@ -69,6 +70,8 @@ export default function FileViewer({ fileId, onClose, prevId, nextId, onNavigate
   const detail = useFileDetail(fileId, true)
   const f = detail.data
   const kind = f ? previewKind(f.mimeType, f.mediaType, f.extension) : 'none'
+  // OD-126: a .zip shows the files inside (read on the server), not the "no preview" page.
+  const isArchive = kind === 'none' && (f?.extension ?? '').toLowerCase().replace(/^\./, '') === 'zip'
   // Images use the server-generated preview JPEG when available; the original is loaded on demand.
   const previewUrl = f ? stablePreviewUrl(f) : null
   const usePreviewImage = kind === 'image' && !!previewUrl && !original
@@ -160,6 +163,20 @@ export default function FileViewer({ fileId, onClose, prevId, nextId, onNavigate
     />
   )
 
+  const fallbackActions = f && (
+    <Space wrap style={{ justifyContent: 'center' }}>
+      {office && (
+        <Button type="primary" icon={<FormOutlined />} onClick={openEditor}>
+          {officeLabel}
+        </Button>
+      )}
+      {f.access.canDownload && !f.contentBlocked && (
+        <Button type={office ? 'default' : 'primary'} icon={<DownloadOutlined />} onClick={startDownloadChecked} loading={download.isPending}>
+          {t('actions.download')}
+        </Button>
+      )}
+    </Space>
+  )
   const fallback = f && (
     <Result
       icon={
@@ -177,20 +194,7 @@ export default function FileViewer({ fileId, onClose, prevId, nextId, onNavigate
             : t('viewer.noPreview', { size: formatBytes(f.sizeBytes) })}
         </span>
       }
-      extra={
-        <Space wrap style={{ justifyContent: 'center' }}>
-          {office && (
-            <Button type="primary" icon={<FormOutlined />} onClick={openEditor}>
-              {officeLabel}
-            </Button>
-          )}
-          {f.access.canDownload && !f.contentBlocked && (
-            <Button type={office ? 'default' : 'primary'} icon={<DownloadOutlined />} onClick={startDownloadChecked} loading={download.isPending}>
-              {t('actions.download')}
-            </Button>
-          )}
-        </Space>
-      }
+      extra={fallbackActions}
     />
   )
 
@@ -198,7 +202,8 @@ export default function FileViewer({ fileId, onClose, prevId, nextId, onNavigate
   if (detail.isError) stage = <Result status="warning" title={t('viewer.loadFailed')} subTitle={getErrorMessage(detail.error)} />
   else if (f) {
     const src = usePreviewImage ? previewUrl! : inline.data?.url
-    if (kind === 'none' || f.contentBlocked) stage = <>{fallback}</>
+    if (isArchive && !f.contentBlocked) stage = <ArchivePreview fileId={f.id} versionId={currentVersionId} actions={fallbackActions} />
+    else if (kind === 'none' || f.contentBlocked) stage = <>{fallback}</>
     else if (inline.isError) stage = <Result status="warning" subTitle={getErrorMessage(inline.error)} />
     else if (src)
       stage = (

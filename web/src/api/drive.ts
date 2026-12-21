@@ -207,6 +207,26 @@ export async function getDownloadUrl(fileId: string, inline: boolean, versionId?
   return data
 }
 
+export interface ArchiveEntry {
+  path: string
+  isFolder: boolean
+  sizeBytes: number
+  compressedBytes: number
+  modifiedAt: string | null
+}
+
+export interface ArchiveListing {
+  entries: ArchiveEntry[]
+  total: number
+  truncated: boolean
+}
+
+/** What a .zip holds (OD-126): read on the server from the archive's directory, needs view access. */
+export async function getArchiveEntries(fileId: string): Promise<ArchiveListing> {
+  const { data } = await api.get<ArchiveListing>(`/files/${fileId}/archive`)
+  return data
+}
+
 export async function getZipUrl(items: ItemRef[]): Promise<DownloadUrl> {
   const { data } = await api.post<DownloadUrl>('/downloads/zip', { items })
   return data

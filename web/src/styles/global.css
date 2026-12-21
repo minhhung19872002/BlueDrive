@@ -750,6 +750,32 @@ body {
   border-left: 1px solid var(--bd-border);
 }
 
+.bd-viewer-archive {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  align-self: stretch;
+  width: min(960px, 100%);
+  margin: 0 auto;
+  padding: 16px;
+}
+
+.bd-viewer-archive-summary {
+  color: rgba(255, 255, 255, 0.65);
+}
+
+.bd-viewer-archive-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  max-width: min(560px, 60vw);
+}
+
+.bd-viewer-archive-actions {
+  display: flex;
+  justify-content: center;
+}
+
 .bd-viewer-fallback-img {
   max-width: min(420px, 80vw);
   max-height: 50vh;

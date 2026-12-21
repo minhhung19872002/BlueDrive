@@ -451,6 +451,10 @@ public class DriveController : ApiControllerBase
     public async Task<IActionResult> FileContent(Guid id, [FromQuery] bool inline = false) =>
         Redirect((await Mediator.Send(new GetDownloadUrlQuery(id, null, inline))).Url);
 
+    /// <summary>OD-126: the entries of a .zip (needs View), for the viewer.</summary>
+    [HttpGet("files/{id:guid}/archive")]
+    public Task<ArchiveListingDto> Archive(Guid id) => Mediator.Send(new GetArchiveEntriesQuery(id));
+
     [HttpGet("files/{id:guid}/download-url")]
     public Task<DownloadUrlDto> DownloadUrl(Guid id, [FromQuery] Guid? versionId, [FromQuery] bool inline = false) => Mediator.Send(new GetDownloadUrlQuery(id, versionId, inline));
 

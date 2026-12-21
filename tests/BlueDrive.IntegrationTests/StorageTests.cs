@@ -90,6 +90,46 @@ public class StorageTests(ApiFactory factory)
     }
 
     [Fact]
+    public async Task A_zip_lists_its_entries_for_who_may_view_it()
+    {
+        var (c, _, _) = await factory.CreateUserClientAsync("bien_tap");
+        var ws = await PersonalWorkspaceAsync(c);
+        using var buffer = new MemoryStream();
+        using (var zip = new ZipArchive(buffer, ZipArchiveMode.Create, leaveOpen: true))
+        {
+            foreach (var (path, body) in new[] { ("docs/a.txt", "alpha"), ("docs/sub/b.txt", "bravo bravo"), ("readme.md", "# hi") })
+            {
+                await using var w = new StreamWriter(zip.CreateEntry(path).Open());
+                await w.WriteAsync(body);
+            }
+            zip.CreateEntry("empty/");
+        }
+        var file = (await UploadAsync(c, ws, null, "bundle.zip", buffer.ToArray())).GetProperty("fileId").GetGuid();
+
+        var listing = await (await c.GetAsync($"/api/v1/files/{file}/archive")).ReadJsonAsync();
+        listing.GetProperty("total").GetInt32().Should().Be(4);
+        listing.GetProperty("truncated").GetBoolean().Should().BeFalse();
+        var entries = listing.GetProperty("entries").EnumerateArray()
+            .ToDictionary(e => e.GetProperty("path").GetString()!, e => (folder: e.GetProperty("isFolder").GetBoolean(), size: e.GetProperty("sizeBytes").GetInt64()));
+        entries.Should().BeEquivalentTo(new Dictionary<string, (bool, long)>
+        {
+            ["docs/a.txt"] = (false, 5), ["docs/sub/b.txt"] = (false, 11), ["empty/"] = (true, 0), ["readme.md"] = (false, 4),
+        });
+
+        // Someone without access to the file sees nothing of it.
+        var (other, _, _) = await factory.CreateUserClientAsync("bien_tap");
+        (await other.GetAsync($"/api/v1/files/{file}/archive")).IsSuccessStatusCode.Should().BeFalse();
+
+        // Only a .zip is listed, and a damaged one says so.
+        var text = (await UploadAsync(c, ws, null, "note.txt", "plain"u8.ToArray())).GetProperty("fileId").GetGuid();
+        (await c.GetAsync($"/api/v1/files/{text}/archive")).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        var damaged = (await UploadAsync(c, ws, null, "broken.zip", [0x50, 0x4B, 0x03, 0x04, 1, 2, 3, 4, 5, 6, 7, 8])).GetProperty("fileId").GetGuid();
+        var bad = await c.GetAsync($"/api/v1/files/{damaged}/archive");
+        bad.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await bad.Content.ReadAsStringAsync()).Should().Contain("ZIP");
+    }
+
+    [Fact]
     public async Task Blocked_and_mismatched_files_are_rejected()
     {
         var (c, _, _) = await factory.CreateUserClientAsync("bien_tap");

@@ -701,7 +701,15 @@
     "loadFailed": "Couldn't open the file",
     "textFailed": "Couldn't read the text content.",
     "textTruncated": "Large file: only the first 1 MB is shown. Download it to see everything.",
-    "wrapLines": "Wrap lines"
+    "wrapLines": "Wrap lines",
+    "archiveSummary_one": "{{count}} file, {{size}} uncompressed",
+    "archiveSummary_other": "{{count}} files, {{size}} uncompressed",
+    "archiveTruncated": "Showing the first {{shown}} of {{total}} entries. Download the archive to see everything.",
+    "archiveEmpty": "The archive is empty",
+    "archiveFailed": "Couldn't read the archive",
+    "archiveName": "Name",
+    "archiveSize": "Size",
+    "archiveModified": "Modified"
   },
   "accessRequests": {
     "description": "Approve or reject access requests on items you manage. Requests left unanswered expire after 30 days.",

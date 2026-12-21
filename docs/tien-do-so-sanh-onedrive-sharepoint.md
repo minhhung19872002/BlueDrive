@@ -39,7 +39,8 @@ Bảng theo dõi: `docs/so-sanh-onedrive.md` và `docs/so-sanh-sharepoint.md`. K
 | SP-054 | Dung lượng theo thư mục (Bộ nhớ › Thư mục; Nội dung site cho chủ site) | d864e20 |
 | SP-240 | Người đóng góp của nhóm thuật ngữ, tách khỏi người quản lý | 110fb46 |
 | SP-239 | Nhóm thuật ngữ riêng của site (Cài đặt site › Kho thuật ngữ) | 6784cac |
-| SP-170 | Ai thấy bản nháp: người đọc / người sửa / chỉ người duyệt (cài đặt thư viện) | (commit này) |
+| SP-170 | Ai thấy bản nháp: người đọc / người sửa / chỉ người duyệt (cài đặt thư viện) | 9d27389 |
+| OD-126 (một phần) | Xem nội dung tệp ZIP trong trình xem (PSD/AI còn lại, dòng vẫn Một phần) | (commit này) |
 
 Tổng còn lại sau đợt này:
 - OneDrive: 161 Có, 17 Một phần, 16 Chưa.
@@ -90,4 +91,5 @@ Không có. Cây làm việc sạch, không có thay đổi chưa commit.
 triển khai xanh (gitSha 74f1740 trên bluedrive.bluestar.com.vn). SP-054 (d864e20) và SP-240 (110fb46, migration `TermGroupContributors`)
 đã push sau khi Hung gõ OK lần hai. SP-054 và SP-240 triển khai xanh, máy thử nghiệm chạy gitSha 110fb46. SP-239 là 6784cac trên `main`, **chưa push** (migration
 `SiteTermGroups`; push/triển khai vẫn chờ Hung gõ OK trong cửa sổ Drive). Sau khi máy khởi động lại: SP-170 commit tiếp trên `main`,
-**chưa push** (migration `LibraryDraftVisibility`). Việc kế tiếp là các dòng "Một phần" còn lại (SharePoint 15, OneDrive 17), bỏ qua OD-106 và SP-130.
+**chưa push** (migration `LibraryDraftVisibility`). 2026-12-21 Hung gõ OK: 6784cac, 7906189, 9d27389 đã push (CI/CD run 50708918020).
+OD-126 phần ZIP commit tiếp, chưa push. Việc kế tiếp là các dòng "Một phần" còn lại (SharePoint 15, OneDrive 17), bỏ qua OD-106 và SP-130.
