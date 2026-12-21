@@ -24,6 +24,7 @@ public sealed class ShareEmails(IAppDbContext db, IUserEmailQueue queue, IConfig
             "hierarchy_manager" => "can manage structure",
             "editor" => "can edit",
             "contributor" => "can contribute",
+            "reviewer" => "can review",
             "commenter" => "can comment",
             "viewer" => "can view",
             "view_only" => "can view, no download",

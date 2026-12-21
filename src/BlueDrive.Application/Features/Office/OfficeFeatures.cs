@@ -54,6 +54,9 @@ public sealed class GetOfficeConfigHandler(IAppDbContext db, ICurrentUser me, IR
                          && (await perms.HasAsync(uid, Perm.DocEdit, ct)
                              || (await engine.ExplainAsync(uid, f.Id, ct)).Sources.Any(s => s.Origin != Domain.Enums.AclSource.SpaceDefault
                                                                                           && s.Rights.Has(Domain.Permissions.AccessRight.Comment)));
+        // OD-061: "Xem lại" suggests changes (tracked), which become a new version like comments — on the same terms, and only when the
+        // library would let them change the content.
+        var canReview = canComment && mayChange && rights.Has(Domain.Permissions.AccessRight.SuggestEdits) && office.CanEdit(f.Extension);
         // Spec 11.9: "Chỉ xem" or a label asking for it — a watermark, and no download, print or copy.
         var watermark = !access.CanDownload || (await labels.ForAsync(f.Id, ct))?.Label.Watermark == true;
         var name = await db.Users.Where(u => u.Id == uid).Select(u => u.FullName).FirstAsync(ct);
@@ -61,7 +64,7 @@ public sealed class GetOfficeConfigHandler(IAppDbContext db, ICurrentUser me, IR
         var config = office.BuildConfig(new OfficeEditorRequest(f.Id, versionId, f.Name, f.Extension,
             $"{office.CallbackBaseUrl}/api/v1/content/{Uri.EscapeDataString(docTicket)}", $"{office.CallbackBaseUrl}/api/office/callback/{f.Id}",
             canEdit, access.CanDownload && !watermark, uid, name, false, q.Mobile, null, canComment,
-            rights.Has(Domain.Permissions.AccessRight.Print) && !watermark, rights.Has(Domain.Permissions.AccessRight.CopyContent) && !watermark)) with { Watermark = watermark };
+            rights.Has(Domain.Permissions.AccessRight.Print) && !watermark, rights.Has(Domain.Permissions.AccessRight.CopyContent) && !watermark, canReview)) with { Watermark = watermark };
         await RecentTracker.TouchAsync(db, uid, f.Id, canEdit ? "edit" : "view", clock.GetUtcNow().UtcDateTime, ct);
         await audit.LogAsync(new AuditEntry(AuditAction.View, ResourceType.File, f.Id, f.Name, f.WorkspaceId, new { office = config.Mode }), ct);
         return config;

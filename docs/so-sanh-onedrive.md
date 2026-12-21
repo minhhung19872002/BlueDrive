@@ -22,7 +22,7 @@ Chỉ ghi `Có` khi thấy bằng chứng trong mã; chỗ chưa xác nhận ghi
 |---|---|---|---|---|---|---|
 | 1. Shell / điều hướng | 18 | 2 | 4 | 0 | 3 | 27 |
 | 2. Thao tác tệp | 22 | 1 | 1 | 1 | 2 | 27 |
-| 3. Chia sẻ | 24 | 2 | 0 | 1 | 0 | 27 |
+| 3. Chia sẻ | 25 | 1 | 0 | 1 | 0 | 27 |
 | 4. Quyền và truy cập | 8 | 1 | 0 | 0 | 0 | 9 |
 | 5. Phiên bản và khôi phục | 7 | 0 | 1 | 0 | 0 | 8 |
 | 6. Đồng bộ (Desktop) | 16 | 2 | 1 | 0 | 0 | 19 |
@@ -33,7 +33,7 @@ Chỉ ghi `Có` khi thấy bằng chứng trong mã; chỗ chưa xác nhận ghi
 | 11. Thông báo, email, hoạt động | 10 | 0 | 1 | 0 | 0 | 11 |
 | 12. Liên quan quản trị (người dùng thấy) | 7 | 2 | 1 | 0 | 2 | 12 |
 | 13. Di động và máy tính | 9 | 1 | 4 | 0 | 0 | 14 |
-| **Tổng** | **164** | **14** | **16** | **2** | **8** | **204** |
+| **Tổng** | **165** | **13** | **16** | **2** | **8** | **204** |
 
 ## 1. Shell / điều hướng
 
@@ -109,7 +109,7 @@ Chỉ ghi `Có` khi thấy bằng chứng trong mã; chỗ chưa xác nhận ghi
 | OD-058 | Link — Specific people | Có | *Người cụ thể* (`sharing.linkPeople`) | S: Create a shareable link / Change sharing permissions |
 | OD-059 | Link — People with existing access | Có | Mặc định `existing` tạo tự động khi mở hộp thoại | S: Create a shareable link / Change sharing permissions |
 | OD-060 | Quyền Can view / Can edit | Có | Chỉ xem, Chỉnh sửa (+ Quản lý nội dung, Đóng góp, Duyệt nội dung) | S: Create a shareable link / Change sharing permissions |
-| OD-061 | Quyền Can review (Word chỉ đề xuất sửa) | Một phần | Cấp *Bình luận* mở tài liệu ở chế độ chỉ bình luận; không có chế độ "đề xuất sửa" ép track changes | S: Create a shareable link / Change sharing permissions |
+| OD-061 | Quyền Can review (Word chỉ đề xuất sửa) | Có | Mức quyền *Xem lại* (`reviewer`, quyền `SuggestEdits`): ONLYOFFICE mở ở chế độ chỉ đề xuất (`edit=false`, `review=true`, mọi thay đổi được theo dõi), bình luận được; *Bình luận* vẫn chỉ bình luận. Phép thử `AdvancedAdminTests.Reviewer_opens_office_documents…` | S: Create a shareable link / Change sharing permissions |
 | OD-062 | Can't download / block download | Có | *Chỉ xem (không tải)* + hình mờ tên/tài khoản/giờ (`Watermark.tsx`), chặn đồng bộ desktop | S: Block download for sharing links |
 | OD-063 | Link expiration date | Có | Hạn dùng trong `LinkShareTab`; hạn tối đa của liên kết Bất kỳ ai (mặc định 30 ngày) ở cài đặt hệ thống | S: Create a shareable link / Change sharing permissions |
 | OD-064 | Link password | Cố ý khác | Quyết định 04/11/2026 (`docs/sharing-policies.md` §3, `migration-permissions.md` giả định 2): không mật khẩu, dùng *Người cụ thể*/*Trong đơn vị*; có thêm số lượt mở tối đa | S: Create a shareable link / Change sharing permissions |

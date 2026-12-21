@@ -40,6 +40,8 @@ public enum AccessRight : long
     Comment = 1L << 22,
     CheckOutOverride = 1L << 23,
     RestoreVersions = 1L << 24,
+    /// <summary>Sửa Office chỉ ở chế độ đề xuất (thay đổi được theo dõi; người có quyền sửa chấp nhận hoặc bỏ) — OneDrive "Can review".</summary>
+    SuggestEdits = 1L << 25,
 
     // Chia sẻ / Quản lý
     /// <summary>Chia sẻ cho người trong đơn vị.</summary>
@@ -78,7 +80,7 @@ public static class AccessRights
         AccessRight.ViewItems | AccessRight.OpenItems | AccessRight.Download | AccessRight.Print | AccessRight.CopyContent | AccessRight.ViewVersions
         | AccessRight.ViewDrafts | AccessRight.ViewActivity
         | AccessRight.AddItems | AccessRight.EditItems | AccessRight.EditOwnItemsOnly | AccessRight.DeleteItems | AccessRight.RenameMove
-        | AccessRight.CreateFolders | AccessRight.Comment | AccessRight.CheckOutOverride | AccessRight.RestoreVersions
+        | AccessRight.CreateFolders | AccessRight.Comment | AccessRight.CheckOutOverride | AccessRight.RestoreVersions | AccessRight.SuggestEdits
         | AccessRight.ShareInternal | AccessRight.ShareExternal | AccessRight.CreateLinks | AccessRight.ManagePermissions | AccessRight.ApproveItems
         | AccessRight.ManageLibrarySettings | AccessRight.ManageSpace | AccessRight.ManageRetention
         | AccessRight.AddAndCustomizePages | AccessRight.ManageSiteDesign | AccessRight.ManageLists | AccessRight.ManageHub | AccessRight.ApprovePages
@@ -87,7 +89,7 @@ public static class AccessRights
     /// <summary>Rights that change content, structure or access (taken away by a locked Space, a legal hold…).</summary>
     public const AccessRight Writes =
         AccessRight.AddItems | AccessRight.EditItems | AccessRight.EditOwnItemsOnly | AccessRight.DeleteItems | AccessRight.RenameMove
-        | AccessRight.CreateFolders | AccessRight.CheckOutOverride | AccessRight.RestoreVersions | AccessRight.ManagePermissions
+        | AccessRight.CreateFolders | AccessRight.CheckOutOverride | AccessRight.RestoreVersions | AccessRight.SuggestEdits | AccessRight.ManagePermissions
         | AccessRight.ApproveItems | AccessRight.ManageLibrarySettings | AccessRight.ManageSpace | AccessRight.ManageRetention
         | AccessRight.AddAndCustomizePages | AccessRight.ManageSiteDesign | AccessRight.ManageLists | AccessRight.ManageHub | AccessRight.ApprovePages;
 
@@ -116,6 +118,7 @@ public static class AccessRights
         [AccessRight.Comment] = "Bình luận",
         [AccessRight.CheckOutOverride] = "Hủy lấy ra (check-out) của người khác",
         [AccessRight.RestoreVersions] = "Khôi phục phiên bản",
+        [AccessRight.SuggestEdits] = "Đề xuất sửa tài liệu Office (thay đổi được theo dõi)",
         [AccessRight.ShareInternal] = "Chia sẻ cho người trong đơn vị",
         [AccessRight.ShareExternal] = "Chia sẻ cho khách, liên kết \"Bất kỳ ai\"",
         [AccessRight.CreateLinks] = "Tạo liên kết chia sẻ",
@@ -146,6 +149,8 @@ public static class SystemLevels
     public static readonly Guid Approver = new("0193f000-0000-7000-8000-000000000008");
     /// <summary>BlueSite: SharePoint "Manage Hierarchy" (sites, pages, lists, documents, permissions — not the Space itself).</summary>
     public static readonly Guid HierarchyManager = new("0193f000-0000-7000-8000-000000000009");
+    /// <summary>OD-061: OneDrive "Can review" — Office documents open to suggest changes only (tracked), the rest is read and comment.</summary>
+    public static readonly Guid Reviewer = new("0193f000-0000-7000-8000-00000000000a");
 
     /// <summary>What a site designer adds to editing (pages, lists, design): SharePoint "Design" over "Edit".</summary>
     private const AccessRight SiteContent = AccessRight.AddAndCustomizePages | AccessRight.ManageLists | AccessRight.ViewPageAnalytics;
@@ -164,6 +169,8 @@ public static class SystemLevels
             | AccessRight.CreateFolders | AccessRight.Comment | AccessRight.RestoreVersions | AccessRight.ShareInternal | SiteContent, 30),
         new(Contributor, "contributor", "Đóng góp", "Xem, thêm mới, chỉ sửa và xóa tệp do mình tạo, bình luận.",
             AccessRights.Read | AccessRight.AddItems | AccessRight.EditOwnItemsOnly | AccessRight.Comment, 40),
+        new(Reviewer, "reviewer", "Xem lại", "Xem, tải xuống, bình luận và đề xuất sửa tài liệu Office (thay đổi được theo dõi, người sửa chấp nhận hoặc bỏ).",
+            AccessRights.Read | AccessRight.Comment | AccessRight.SuggestEdits, 45),
         new(Commenter, "commenter", "Bình luận", "Xem, tải xuống và bình luận.", AccessRights.Read | AccessRight.Comment, 50),
         new(Viewer, "viewer", "Chỉ xem", "Xem, tải xuống, in, sao chép nội dung, xem phiên bản; không sửa, không bình luận.", AccessRights.Read, 60),
         new(ViewOnly, "view_only", "Chỉ xem (không tải)",

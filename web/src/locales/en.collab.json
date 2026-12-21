@@ -3,6 +3,7 @@
     "office": {
       "loading": "Opening the editor...",
       "modeEdit": "Editing",
+      "modeReview": "Suggesting",
       "modeView": "View only",
       "openInEditor": "Open in editor",
       "openInViewer": "Open in viewer",

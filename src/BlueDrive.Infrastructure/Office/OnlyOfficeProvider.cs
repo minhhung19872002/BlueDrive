@@ -53,7 +53,9 @@ public sealed class OnlyOfficeProvider(IOptions<OnlyOfficeOptions> options, IHtt
     {
         var edit = r.CanEdit && CanEdit(r.Extension);
         // Spec 11.8: "Bình luận" opens the document to comment only (no changes to the content).
-        var comment = !edit && r.CanComment && CanEdit(r.Extension);
+        // OD-061 "Can review": the document opens in review mode only — every change is tracked for an editor to accept or reject.
+        var review = !edit && r.CanReview && CanEdit(r.Extension);
+        var comment = !edit && (r.CanComment || review) && CanEdit(r.Extension);
         var config = new JsonObject
         {
             ["documentType"] = DocumentType(r.Extension),
@@ -74,7 +76,7 @@ public sealed class OnlyOfficeProvider(IOptions<OnlyOfficeOptions> options, IHtt
                     ["print"] = r.CanDownload && r.CanPrint,
                     ["copy"] = r.CanCopy,
                     ["comment"] = edit || comment,
-                    ["review"] = edit,
+                    ["review"] = edit || review,
                 },
             },
             ["editorConfig"] = new JsonObject
@@ -89,7 +91,7 @@ public sealed class OnlyOfficeProvider(IOptions<OnlyOfficeOptions> options, IHtt
         if ((edit || comment) && r.CallbackUrl is not null) config["editorConfig"]!["callbackUrl"] = r.CallbackUrl;
         config["token"] = Sign(JsonNode.Parse(config.ToJsonString())!.AsObject());
         return new OfficeEditorConfig("onlyoffice", $"{_o.PublicUrl.TrimEnd('/')}/web-apps/apps/api/documents/api.js",
-            JsonSerializer.Deserialize<JsonElement>(config.ToJsonString()), edit ? "edit" : comment ? "comment" : "view");
+            JsonSerializer.Deserialize<JsonElement>(config.ToJsonString()), edit ? "edit" : review ? "review" : comment ? "comment" : "view");
     }
 
     public OfficeCallback? ParseCallback(string body, string? authorizationHeader)

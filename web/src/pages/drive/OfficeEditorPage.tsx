@@ -50,6 +50,8 @@ export default function OfficeEditorPage() {
 
   const f = detail.data
   const editing = config.data?.mode === 'edit'
+  // OD-061: "Xem lại" opens to suggest changes only (tracked).
+  const reviewing = config.data?.mode === 'review'
 
   let body
   if (config.isError)
@@ -70,8 +72,8 @@ export default function OfficeEditorPage() {
           {f?.name ?? ''}
         </Typography.Text>
         {config.data && (
-          <Tag icon={editing ? <EditOutlined /> : <EyeOutlined />} color={editing ? 'blue' : 'default'} style={{ marginInlineEnd: 0 }}>
-            {editing ? t('collab.office.modeEdit') : t('collab.office.modeView')}
+          <Tag icon={editing || reviewing ? <EditOutlined /> : <EyeOutlined />} color={editing ? 'blue' : reviewing ? 'gold' : 'default'} style={{ marginInlineEnd: 0 }}>
+            {editing ? t('collab.office.modeEdit') : reviewing ? t('collab.office.modeReview') : t('collab.office.modeView')}
           </Tag>
         )}
         {editing && (

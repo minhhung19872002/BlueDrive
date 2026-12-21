@@ -416,6 +416,38 @@ public class AdvancedAdminTests(ApiFactory factory)
         vp.GetProperty("copy").GetBoolean().Should().BeFalse();
     }
 
+    /// <summary>
+    /// OD-061 (OneDrive "Can review"): "Xem lại" opens a Word document in review mode only — no plain editing, every change tracked —
+    /// and may comment; it does not rename, delete or share. A viewer of the same document still only views.
+    /// </summary>
+    [Fact]
+    public async Task Reviewer_opens_office_documents_to_suggest_changes_only()
+    {
+        var (owner, _, _) = await factory.CreateUserClientAsync("bien_tap");
+        var (reviewer, reviewerId, _) = await factory.CreateUserClientAsync("bien_tap");
+        var ws = await StorageTests.PersonalWorkspaceAsync(owner);
+        var file = (await (await owner.PostAsJsonAsync("/api/v1/office/new", new { workspaceId = ws, folderId = (Guid?)null, kind = "docx", name = "Đề án" })).ReadJsonAsync())
+            .GetProperty("fileId").GetGuid();
+        var levelRows = (await (await owner.GetAsync("/api/v1/permission-levels")).ReadJsonAsync()).EnumerateArray().ToList();
+        var level = levelRows.Single(l => l.GetProperty("code").GetString() == "reviewer");
+        level.GetProperty("rightNames").EnumerateArray().Select(r => r.GetString()).Should().Contain(["Comment", "SuggestEdits"]).And.NotContain("EditItems");
+        await (await owner.PostAsJsonAsync($"/api/v1/items/{file}/permissions", new { targets = new[] { new { kind = "user", id = reviewerId } }, levelId = level.GetProperty("id").GetGuid(), notify = false })).ReadJsonAsync();
+
+        var cfg = await (await reviewer.GetAsync($"/api/v1/office/config/{file}")).ReadJsonAsync();
+        cfg.GetProperty("mode").GetString().Should().Be("review");
+        var perms = cfg.GetProperty("config").GetProperty("document").GetProperty("permissions");
+        perms.GetProperty("edit").GetBoolean().Should().BeFalse("plain editing would not be tracked");
+        perms.GetProperty("review").GetBoolean().Should().BeTrue();
+        perms.GetProperty("comment").GetBoolean().Should().BeTrue();
+        cfg.GetProperty("config").GetProperty("editorConfig").GetProperty("mode").GetString().Should().Be("edit");
+        cfg.GetProperty("config").GetProperty("editorConfig").GetProperty("callbackUrl").GetString().Should().NotBeNullOrEmpty("suggestions are saved as a new version");
+
+        (await reviewer.PutAsJsonAsync($"/api/v1/files/{file}/name", new { name = "doi-ten.docx" })).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        var owners = await (await owner.GetAsync($"/api/v1/office/config/{file}")).ReadJsonAsync();
+        owners.GetProperty("mode").GetString().Should().Be("edit");
+        owners.GetProperty("config").GetProperty("document").GetProperty("permissions").GetProperty("edit").GetBoolean().Should().BeTrue();
+    }
+
     [Fact]
     public async Task An_older_version_opens_read_only_in_the_online_editor()
     {

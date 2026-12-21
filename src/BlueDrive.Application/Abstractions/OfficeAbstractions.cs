@@ -3,7 +3,7 @@ namespace BlueDrive.Application.Abstractions;
 public sealed record OfficeEditorRequest(
     Guid FileId, Guid VersionId, string FileName, string Extension, string DocumentUrl, string? CallbackUrl,
     bool CanEdit, bool CanDownload, Guid? UserId, string UserName, bool Embedded, bool Mobile = false, string? GuestId = null,
-    bool CanComment = false, bool CanPrint = true, bool CanCopy = true);
+    bool CanComment = false, bool CanPrint = true, bool CanCopy = true, bool CanReview = false);
 
 /// <summary>What the browser needs to start the editor: script URL + a signed config object.</summary>
 /// <param name="Watermark">Spec 11.9: the page lays the viewer's name, account and time over the editor.</param>

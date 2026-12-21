@@ -3,6 +3,7 @@
     "office": {
       "loading": "Đang mở trình soạn thảo...",
       "modeEdit": "Đang chỉnh sửa",
+      "modeReview": "Đề xuất sửa",
       "modeView": "Chỉ xem",
       "openInEditor": "Mở bằng trình soạn thảo",
       "openInViewer": "Xem bằng trình soạn thảo",
