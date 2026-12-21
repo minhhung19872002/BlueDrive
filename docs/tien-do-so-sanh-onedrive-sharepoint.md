@@ -42,10 +42,11 @@ Bảng theo dõi: `docs/so-sanh-onedrive.md` và `docs/so-sanh-sharepoint.md`. K
 | SP-170 | Ai thấy bản nháp: người đọc / người sửa / chỉ người duyệt (cài đặt thư viện) | 9d27389 |
 | OD-126 (một phần) | Xem nội dung tệp ZIP trong trình xem (PSD/AI còn lại, dòng vẫn Một phần) | 553cd6b |
 | OD-145 | Nhãn kèm lưu giữ: ô chọn nhãn ghi thời hạn, Chi tiết hiện "được giữ đến" | d200727 |
-| OD-199 | App di động: chia sẻ với người/nhóm/khách, đổi và gỡ quyền | (commit này) |
+| OD-199 | App di động: chia sẻ với người/nhóm/khách, đổi và gỡ quyền | 4070390 |
+| OD-121 | Ảnh RAW máy ảnh: ảnh thu nhỏ và xem trước từ JPEG nhúng | (commit này) |
 
 Tổng còn lại sau đợt này:
-- OneDrive: 163 Có, 15 Một phần, 16 Chưa.
+- OneDrive: 164 Có, 14 Một phần, 16 Chưa.
 - SharePoint: 266 Có, 15 Một phần, 8 Chưa.
 
 ## Đang dở
@@ -95,5 +96,5 @@ triển khai xanh (gitSha 74f1740 trên bluedrive.bluestar.com.vn). SP-054 (d864
 `SiteTermGroups`; push/triển khai vẫn chờ Hung gõ OK trong cửa sổ Drive). Sau khi máy khởi động lại: SP-170 commit tiếp trên `main`,
 **chưa push** (migration `LibraryDraftVisibility`). 2026-12-21 Hung gõ OK: 6784cac, 7906189, 9d27389 đã push (CI/CD run 50708918020).
 OD-126 phần ZIP (553cd6b) push sau khi Hung gõ OK lần nữa. OD-145 (d200727) push sau khi Hung gõ "ok, lần sau ko cần hỏi tui cứ push bình thường": từ đây phiên Drive tự push khi CI xanh
-(vẫn hỏi trước việc xoá dữ liệu production, tốn tiền, DNS gốc, ghi vào M365 thật, mật khẩu/MFA). OD-199 commit tiếp. Việc kế tiếp là các
-dòng "Một phần" còn lại (SharePoint 15, OneDrive 15), bỏ qua OD-106 và SP-130.
+(vẫn hỏi trước việc xoá dữ liệu production, tốn tiền, DNS gốc, ghi vào M365 thật, mật khẩu/MFA). OD-199 (4070390) đã lên, OD-121 commit tiếp. Việc kế tiếp là các
+dòng "Một phần" còn lại (SharePoint 15, OneDrive 14), bỏ qua OD-106 và SP-130.

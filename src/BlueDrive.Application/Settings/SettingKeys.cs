@@ -86,6 +86,8 @@ public static class SettingKeys
     public static readonly string[] DefaultAllowedExtensions =
     [
         "jpg", "jpeg", "png", "gif", "webp", "svg", "bmp", "tif", "tiff", "heic", "heif",
+        // Camera RAW (OD-121).
+        "cr2", "cr3", "nef", "nrw", "arw", "dng", "orf", "rw2", "raf", "pef", "srw",
         "mp4", "mov", "avi", "mkv", "webm", "m4v",
         "mp3", "wav", "aac", "m4a", "ogg", "flac",
         "doc", "docx", "xls", "xlsx", "ppt", "pptx", "pdf", "txt", "odt", "ods", "odp", "rtf", "csv",

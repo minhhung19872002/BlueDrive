@@ -8,7 +8,7 @@ import type { FileDetail } from '@/api/types';
 import { downloadFile } from '@/features/download';
 import { t } from '@/i18n';
 import { useColors } from '@/theme';
-import { mediaColor, mediaIcon, previewKind } from '@/utils/format';
+import { isRawPhoto, mediaColor, mediaIcon, previewKind } from '@/utils/format';
 import { Button, ErrorState, Icon, LoadingView } from '../ui';
 import { AudioPlayerView, VideoPlayerView } from './MediaPlayers';
 import { OfficeViewer } from './OfficeViewer';
@@ -72,7 +72,9 @@ export function FilePreview(props: { file: FileDetail; compact?: boolean; onOpen
 function PreviewBody({ file, compact, onOpenFull }: { file: FileDetail; compact?: boolean; onOpenFull?: () => void }) {
   const c = useColors();
   const kind = previewKind(file);
-  const needsUrl = kind === 'image' || kind === 'video' || kind === 'audio';
+  // OD-121: a camera RAW file is shown by the server's preview; the original (tens of MB) would not display anyway.
+  const previewOnly = kind === 'image' && isRawPhoto(file.extension) && !!file.previewUrl;
+  const needsUrl = (kind === 'image' && !previewOnly) || kind === 'video' || kind === 'audio';
   const url = useInlineUrl(file.id, needsUrl && !file.contentBlocked && !(compact && kind === 'image'));
 
   if (file.contentBlocked)
@@ -95,6 +97,8 @@ function PreviewBody({ file, compact, onOpenFull }: { file: FileDetail; compact?
       </Pressable>
     );
   }
+
+  if (previewOnly) return <ZoomableImage uri={absoluteUrl(file.previewUrl)!} />;
 
   if (needsUrl) {
     if (url.isLoading) return <LoadingView />;

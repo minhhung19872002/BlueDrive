@@ -196,6 +196,15 @@ public sealed class ThumbnailStep(IFileContentService content, PlainCopy plain, 
         try
         {
             PhotoMetadata.Apply(file, tmp);
+            if (RawPhoto.Extensions.Contains(file.Extension ?? ""))
+            {
+                using var raw = RawPhoto.ExtractPreview(tmp, PreviewSize, MaxDecodedPixels);
+                if (raw is null) return;
+                (file.Width, file.Height) = (raw.Width, raw.Height);
+                // Browsers show no RAW file: the preview is always made, it is what the viewer shows.
+                await StoreBitmapAsync(file, raw, true, ct);
+                return;
+            }
             SKBitmap? bmp = null;
             using (var codec = SKCodec.Create(tmp))
             {

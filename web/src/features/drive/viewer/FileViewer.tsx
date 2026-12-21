@@ -74,7 +74,9 @@ export default function FileViewer({ fileId, onClose, prevId, nextId, onNavigate
   const isArchive = kind === 'none' && (f?.extension ?? '').toLowerCase().replace(/^\./, '') === 'zip'
   // Images use the server-generated preview JPEG when available; the original is loaded on demand.
   const previewUrl = f ? stablePreviewUrl(f) : null
-  const usePreviewImage = kind === 'image' && !!previewUrl && !original
+  // OD-121: a picture the browser cannot show (camera RAW, HEIC, TIFF) is shown by the preview the server made of it.
+  const previewOnly = kind === 'none' && f?.mediaType === 'image' && !!previewUrl
+  const usePreviewImage = (kind === 'image' && !!previewUrl && !original) || previewOnly
   const needsInline = !!f && kind !== 'none' && !usePreviewImage && !f.contentBlocked
   const currentVersionId = f?.versions.find((v) => v.isCurrent)?.id
   const inline = useInlineUrl(fileId, needsInline, currentVersionId)
@@ -203,12 +205,12 @@ export default function FileViewer({ fileId, onClose, prevId, nextId, onNavigate
   else if (f) {
     const src = usePreviewImage ? previewUrl! : inline.data?.url
     if (isArchive && !f.contentBlocked) stage = <ArchivePreview fileId={f.id} versionId={currentVersionId} actions={fallbackActions} />
-    else if (kind === 'none' || f.contentBlocked) stage = <>{fallback}</>
+    else if ((kind === 'none' && !previewOnly) || f.contentBlocked) stage = <>{fallback}</>
     else if (inline.isError) stage = <Result status="warning" subTitle={getErrorMessage(inline.error)} />
     else if (src)
       stage = (
         <MediaPreview
-          kind={kind}
+          kind={previewOnly ? 'image' : kind}
           src={src}
           name={f.name}
           sizeBytes={f.sizeBytes}

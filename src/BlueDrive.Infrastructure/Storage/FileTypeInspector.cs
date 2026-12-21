@@ -18,6 +18,13 @@ public sealed class FileTypeInspector : IFileTypeInspector
         ["gif"] = ("image/gif", MediaType.Image), ["webp"] = ("image/webp", MediaType.Image), ["svg"] = ("image/svg+xml", MediaType.Image),
         ["bmp"] = ("image/bmp", MediaType.Image), ["tif"] = ("image/tiff", MediaType.Image), ["tiff"] = ("image/tiff", MediaType.Image),
         ["heic"] = ("image/heic", MediaType.Image), ["heif"] = ("image/heif", MediaType.Image),
+        // OD-121: camera RAW (the viewer shows the JPEG the camera stored inside).
+        ["cr2"] = ("image/x-canon-cr2", MediaType.Image), ["cr3"] = ("image/x-canon-cr3", MediaType.Image),
+        ["nef"] = ("image/x-nikon-nef", MediaType.Image), ["nrw"] = ("image/x-nikon-nrw", MediaType.Image),
+        ["arw"] = ("image/x-sony-arw", MediaType.Image), ["dng"] = ("image/x-adobe-dng", MediaType.Image),
+        ["orf"] = ("image/x-olympus-orf", MediaType.Image), ["rw2"] = ("image/x-panasonic-rw2", MediaType.Image),
+        ["raf"] = ("image/x-fuji-raf", MediaType.Image), ["pef"] = ("image/x-pentax-pef", MediaType.Image),
+        ["srw"] = ("image/x-samsung-srw", MediaType.Image),
         ["mp4"] = ("video/mp4", MediaType.Video), ["m4v"] = ("video/mp4", MediaType.Video), ["mov"] = ("video/quicktime", MediaType.Video),
         ["avi"] = ("video/x-msvideo", MediaType.Video), ["mkv"] = ("video/x-matroska", MediaType.Video), ["webm"] = ("video/webm", MediaType.Video),
         ["mp3"] = ("audio/mpeg", MediaType.Audio), ["wav"] = ("audio/wav", MediaType.Audio), ["aac"] = ("audio/aac", MediaType.Audio),
@@ -43,13 +50,17 @@ public sealed class FileTypeInspector : IFileTypeInspector
 
     private static readonly byte[] Zip = [0x50, 0x4B];
     private static readonly byte[] Ole = [0xD0, 0xCF, 0x11, 0xE0, 0xA1, 0xB1, 0x1A, 0xE1];
+    private static readonly byte[] Tiff = [0x49, 0x49, 0x2A, 0x00], TiffBe = [0x4D, 0x4D, 0x00, 0x2A];
 
     /// <summary>Accepted signatures per extension; empty = no reliable signature (text formats).</summary>
     private static readonly Dictionary<string, byte[][]> Signatures = new(StringComparer.OrdinalIgnoreCase)
     {
         ["jpg"] = [[0xFF, 0xD8, 0xFF]], ["jpeg"] = [[0xFF, 0xD8, 0xFF]], ["png"] = [[0x89, 0x50, 0x4E, 0x47]],
         ["gif"] = [[0x47, 0x49, 0x46, 0x38]], ["bmp"] = [[0x42, 0x4D]], ["tif"] = [[0x49, 0x49, 0x2A, 0x00], [0x4D, 0x4D, 0x00, 0x2A]],
-        ["tiff"] = [[0x49, 0x49, 0x2A, 0x00], [0x4D, 0x4D, 0x00, 0x2A]], ["pdf"] = [[0x25, 0x50, 0x44, 0x46]],
+        ["tiff"] = [[0x49, 0x49, 0x2A, 0x00], [0x4D, 0x4D, 0x00, 0x2A]],
+        ["cr2"] = [Tiff, TiffBe], ["nef"] = [Tiff, TiffBe], ["nrw"] = [Tiff, TiffBe], ["arw"] = [Tiff, TiffBe], ["dng"] = [Tiff, TiffBe],
+        ["pef"] = [Tiff, TiffBe], ["srw"] = [Tiff, TiffBe], ["orf"] = ["IIRO"u8.ToArray(), "IIRS"u8.ToArray(), "MMOR"u8.ToArray()],
+        ["rw2"] = [[0x49, 0x49, 0x55, 0x00]], ["raf"] = ["FUJIFILM"u8.ToArray()], ["pdf"] = [[0x25, 0x50, 0x44, 0x46]],
         ["zip"] = [Zip], ["docx"] = [Zip], ["xlsx"] = [Zip], ["pptx"] = [Zip], ["docm"] = [Zip], ["xlsm"] = [Zip], ["pptm"] = [Zip], ["odt"] = [Zip], ["ods"] = [Zip], ["odp"] = [Zip], ["epub"] = [Zip],
         ["doc"] = [Ole], ["xls"] = [Ole], ["ppt"] = [Ole], ["rar"] = [[0x52, 0x61, 0x72, 0x21]], ["7z"] = [[0x37, 0x7A, 0xBC, 0xAF]],
         ["psd"] = [[0x38, 0x42, 0x50, 0x53]], ["flac"] = [[0x66, 0x4C, 0x61, 0x43]], ["ogg"] = [[0x4F, 0x67, 0x67, 0x53]],
@@ -87,7 +98,7 @@ public sealed class FileTypeInspector : IFileTypeInspector
         return ext switch
         {
             // ISO-BMFF containers: "ftyp" at offset 4.
-            "mp4" or "m4v" or "mov" or "m4a" or "heic" or "heif" => header.Length >= 8 && header.Slice(4, 4).SequenceEqual("ftyp"u8) || ext == "mov" && header.Length >= 8 && (header.Slice(4, 4).SequenceEqual("moov"u8) || header.Slice(4, 4).SequenceEqual("wide"u8) || header.Slice(4, 4).SequenceEqual("mdat"u8))
+            "mp4" or "m4v" or "mov" or "m4a" or "heic" or "heif" or "cr3" => header.Length >= 8 && header.Slice(4, 4).SequenceEqual("ftyp"u8) || ext == "mov" && header.Length >= 8 && (header.Slice(4, 4).SequenceEqual("moov"u8) || header.Slice(4, 4).SequenceEqual("wide"u8) || header.Slice(4, 4).SequenceEqual("mdat"u8))
                 ? null : $"Nội dung tệp không khớp với định dạng .{ext}.",
             "avi" or "wav" or "webp" => header.Length >= 12 && header[..4].SequenceEqual("RIFF"u8) ? null : $"Nội dung tệp không khớp với định dạng .{ext}.",
             "svg" => LooksLikeText(header) ? null : "Tệp SVG không hợp lệ.",

@@ -307,6 +307,54 @@ public class CollaborationTests(ApiFactory factory)
         derived.GetProperty("thumbnailUrl").GetString().Should().NotBeNullOrEmpty();
     }
 
+    /// <summary>
+    /// OD-121: a camera RAW file shows the largest ordinary JPEG the camera stored in it: not the small thumbnail, and not the sensor
+    /// data (a lossless JPEG in CR2/DNG, larger than any picture).
+    /// </summary>
+    [Fact]
+    public async Task A_raw_photo_shows_the_largest_picture_the_camera_stored_in_it()
+    {
+        var (c, _, _) = await factory.CreateUserClientAsync("bien_tap");
+        var ws = await StorageTests.PersonalWorkspaceAsync(c);
+        static byte[] Jpeg(int w, int h, SKColor color)
+        {
+            using var bmp = new SKBitmap(w, h);
+            bmp.Erase(color);
+            return SKImage.FromBitmap(bmp).Encode(SKEncodedImageFormat.Jpeg, 90).ToArray();
+        }
+        // A lossless frame header (SOF3) claiming 6000 × 4000, as the sensor data of a CR2 starts.
+        byte[] sensor = [0xFF, 0xD8, 0xFF, 0xC3, 0x00, 0x0B, 0x0E, 0x0F, 0xA0, 0x17, 0x70, 0x01, 0x01, 0x11, 0x00, 0xFF, 0xD9];
+        using var raw = new MemoryStream();
+        raw.Write([0x49, 0x49, 0x2A, 0x00, 0x08, 0x00, 0x00, 0x00]);
+        raw.Write(new byte[4096]);
+        raw.Write(Jpeg(160, 120, SKColors.Blue));
+        raw.Write(new byte[1024]);
+        raw.Write(sensor);
+        raw.Write(Jpeg(1200, 800, SKColors.Red));
+        raw.Write(new byte[2048]);
+        var up = await StorageTests.UploadAsync(c, ws, null, "DSC_0042.NEF", raw.ToArray());
+        var fileId = up.GetProperty("fileId").GetGuid();
+        using (var scope = factory.Services.CreateScope())
+            await scope.ServiceProvider.GetRequiredService<IFileProcessor>().ProcessAsync(fileId, up.GetProperty("versionId").GetGuid(), CancellationToken.None);
+
+        var detail = await (await c.GetAsync($"/api/v1/files/{fileId}")).ReadJsonAsync();
+        detail.GetProperty("mediaType").GetString().Should().Be("image");
+        detail.GetProperty("mimeType").GetString().Should().Be("image/x-nikon-nef");
+        detail.GetProperty("width").GetInt32().Should().Be(1200);
+        detail.GetProperty("height").GetInt32().Should().Be(800);
+        using var preview = SKBitmap.Decode(await factory.CreateClient().GetByteArrayAsync(detail.GetProperty("previewUrl").GetString()!));
+        preview.Width.Should().Be(1200);
+        var px = preview.GetPixel(600, 400);
+        px.Red.Should().BeGreaterThan(200, "the large red picture, not the blue thumbnail");
+        px.Blue.Should().BeLessThan(60);
+        using var thumb = SKBitmap.Decode(await factory.CreateClient().GetByteArrayAsync(detail.GetProperty("thumbnailUrl").GetString()!));
+        thumb.Width.Should().Be(320);
+
+        // A file named .nef that is not one is refused, like any other format.
+        var fake = new MultipartFormDataContent { { new ByteArrayContent(Encoding.UTF8.GetBytes("not a raw photo")), "file", "gia.nef" }, { new StringContent(ws.ToString()), "workspaceId" } };
+        (await c.PostAsync("/api/v1/files/upload", fake)).IsSuccessStatusCode.Should().BeFalse("the content is no RAW file");
+    }
+
     [Fact]
     public async Task Transparent_png_thumbnail_has_white_background()
     {

@@ -107,6 +107,10 @@ export type PreviewKind = 'image' | 'video' | 'audio' | 'office' | 'text' | 'non
 const TEXT_EXT = new Set(['txt', 'md', 'csv', 'log', 'json', 'xml', 'yml', 'yaml', 'ini', 'conf', 'srt', 'vtt', 'tsv']);
 const OFFICE_EXT = new Set(['doc', 'docx', 'xls', 'xlsx', 'ppt', 'pptx', 'pdf', 'odt', 'ods', 'odp', 'rtf', 'epub', 'csv', 'txt', 'docm', 'xlsm', 'pptm']);
 const IMAGE_EXT = new Set(['jpg', 'jpeg', 'png', 'gif', 'webp', 'bmp', 'heic', 'heif']);
+const RAW_EXT = new Set(['cr2', 'cr3', 'nef', 'nrw', 'arw', 'dng', 'orf', 'rw2', 'raf', 'pef', 'srw']);
+
+/** Camera RAW (OD-121): only the server's preview of it can be shown. */
+export const isRawPhoto = (extension?: string | null) => RAW_EXT.has((extension ?? '').toLowerCase().replace(/^\./, ''));
 
 export function previewKind(item: { mediaType?: MediaType | null; extension?: string | null; mimeType?: string | null }): PreviewKind {
   const ext = (item.extension ?? '').toLowerCase().replace(/^\./, '');

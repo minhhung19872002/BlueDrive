@@ -26,14 +26,14 @@ Chỉ ghi `Có` khi thấy bằng chứng trong mã; chỗ chưa xác nhận ghi
 | 4. Quyền và truy cập | 8 | 1 | 0 | 0 | 0 | 9 |
 | 5. Phiên bản và khôi phục | 7 | 0 | 1 | 0 | 0 | 8 |
 | 6. Đồng bộ (Desktop) | 16 | 2 | 1 | 0 | 0 | 19 |
-| 7. Xem và soạn thảo | 13 | 3 | 2 | 0 | 1 | 19 |
+| 7. Xem và soạn thảo | 14 | 2 | 2 | 0 | 1 | 19 |
 | 8. Bảng chi tiết, hoạt động, thuộc tính, nhãn | 10 | 1 | 0 | 0 | 0 | 11 |
 | 9. Tìm kiếm, sắp xếp, lọc, dạng xem | 13 | 0 | 1 | 0 | 0 | 14 |
 | 10. Yêu thích, lối tắt, thư viện dùng chung | 6 | 0 | 0 | 0 | 0 | 6 |
 | 11. Thông báo, email, hoạt động | 10 | 0 | 1 | 0 | 0 | 11 |
 | 12. Liên quan quản trị (người dùng thấy) | 7 | 2 | 1 | 0 | 2 | 12 |
 | 13. Di động và máy tính | 9 | 1 | 4 | 0 | 0 | 14 |
-| **Tổng** | **163** | **15** | **16** | **2** | **8** | **204** |
+| **Tổng** | **164** | **14** | **16** | **2** | **8** | **204** |
 
 ## 1. Shell / điều hướng
 
@@ -189,7 +189,7 @@ Chỉ ghi `Có` khi thấy bằng chứng trong mã; chỗ chưa xác nhận ghi
 | OD-118 | Preview Word/Excel/PowerPoint | Có | `FileViewer` → ONLYOFFICE (`/files/:id/edit`) hoặc BlueOffice WOPI (`/files/:id/office`); `WopiTests` | S: File types that you can preview in OneDrive |
 | OD-119 | Preview PDF | Có | PDF mở ở chế độ xem (`officeFiles.ts` `VIEW_ONLY`) | S: File types that you can preview in OneDrive |
 | OD-120 | Ảnh: phóng to, xoay | Có | `ImageViewer` (`viewer.zoomIn/rotateLeft`) | S: File types that you can preview in OneDrive |
-| OD-121 | Ảnh HEIC / RAW | Một phần | HEIC có trong danh sách định dạng; RAW (CR2, NEF…) chưa thấy bản xem trước | S: File types that you can preview in OneDrive |
+| OD-121 | Ảnh HEIC / RAW | Có | HEIC/TIFF qua ffmpeg; RAW (CR2, CR3, NEF, NRW, ARW, DNG, ORF, RW2, RAF, PEF, SRW) lấy ảnh JPEG lớn nhất máy ảnh nhúng trong tệp (`RawPhoto`, bỏ dữ liệu cảm biến lossless); trình xem web/app hiện ảnh xem trước của máy chủ (phép thử `CollaborationTests.A_raw_photo_shows…`) | S: File types that you can preview in OneDrive |
 | OD-122 | Phát video | Có | `MediaPreview` (tua tự do) | S: Play videos in OneDrive |
 | OD-123 | Phát âm thanh | Có | `MediaPreview`; mobile có màn nghe âm thanh | S: File types that you can preview in OneDrive |
 | OD-124 | Preview mô hình 3D | Có | Trình xem hiện tệp `.glb`, `.gltf` (tự chứa), `.stl`, `.obj` bằng three.js (MIT, nạp lười khi mở): kéo để xoay, cuộn/chụm để phóng to, tự canh giữa; tệp không đọc được thì báo và gợi ý tải xuống | S: File types that you can preview in OneDrive |
