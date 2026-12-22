@@ -34,6 +34,7 @@ export const vi = {
     more: 'Thêm',
   },
   titles: {
+    shareIn: 'Lưu vào BlueDrive',
     offline: 'Tệp trên thiết bị',
     feedback: 'Góp ý về BlueDrive',
     myFiles: 'Tài liệu của tôi',
@@ -157,6 +158,12 @@ export const vi = {
     summary: '{count} tệp, {size}. Kéo xuống để cập nhật.',
     gone: 'Tệp không còn trên thiết bị.',
     noApp: 'Thiết bị chưa có ứng dụng mở được loại tệp này.',
+  },
+  incoming: {
+    note: 'Ghi chú',
+    choose: 'Chọn nơi lưu',
+    where: 'Lưu vào BlueDrive',
+    empty: 'Không có gì để lưu',
   },
   share: {
     title: 'Tạo liên kết chia sẻ',

@@ -48,6 +48,26 @@
     "plugins": [
       "expo-router",
       "expo-secure-store",
+      [
+        "expo-sharing",
+        {
+          "ios": {
+            "enabled": true,
+            "activationRule": {
+              "supportsText": true,
+              "supportsWebUrlWithMaxCount": 1,
+              "supportsImageWithMaxCount": 30,
+              "supportsMovieWithMaxCount": 30,
+              "supportsFileWithMaxCount": 30
+            }
+          },
+          "android": {
+            "enabled": true,
+            "singleShareMimeTypes": ["*/*"],
+            "multipleShareMimeTypes": ["*/*"]
+          }
+        }
+      ],
       "expo-video",
       [
         "expo-audio",

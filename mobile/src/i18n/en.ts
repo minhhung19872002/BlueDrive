@@ -36,6 +36,7 @@ export const en: typeof vi = {
     more: 'More',
   },
   titles: {
+    shareIn: 'Save to BlueDrive',
     offline: 'Offline files',
     feedback: 'BlueDrive feedback',
     myFiles: 'My files',
@@ -159,6 +160,12 @@ export const en: typeof vi = {
     summary: '{count} files, {size}. Pull down to update.',
     gone: 'The file is no longer on this device.',
     noApp: 'No app on this device opens this type of file.',
+  },
+  incoming: {
+    note: 'Note',
+    choose: 'Choose where to save',
+    where: 'Save to BlueDrive',
+    empty: 'Nothing to save',
   },
   share: {
     title: 'Create share link',

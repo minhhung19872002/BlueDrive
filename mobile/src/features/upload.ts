@@ -100,9 +100,10 @@ async function uploadOne(src: UploadSource, workspaceId: string, folderId: strin
 
 let busy = false;
 
-/** Uploads files sequentially to POST /api/v1/files/upload (multipart, up to 512 MB), with progress + cancel. */
-export async function uploadFiles(sources: UploadSource[], workspaceId: string, folderId: string | null) {
-  if (sources.length === 0) return;
+/** Uploads files sequentially to POST /api/v1/files/upload (multipart, up to 512 MB), with progress + cancel. Returns those not uploaded. */
+export async function uploadFiles(sources: UploadSource[], workspaceId: string, folderId: string | null): Promise<UploadSource[]> {
+  if (sources.length === 0) return [];
+  const failed: UploadSource[] = [];
   const transferId = newTransferId();
   useTransfers.getState().start({ id: transferId, kind: 'upload', name: '', progress: 0, label: '' });
   busy = true;
@@ -117,8 +118,10 @@ export async function uploadFiles(sources: UploadSource[], workspaceId: string, 
       } catch (e) {
         if ((e as Error)?.name === 'AbortError') {
           toast.info(t('upload.cancelled'));
+          failed.push(...sources.slice(i));
           break;
         }
+        failed.push(src);
         const name = src.name || defaultName(src);
         toast.error(t('upload.failed', { name, error: e instanceof Error ? e.message : String(e) }));
       }
@@ -131,6 +134,7 @@ export async function uploadFiles(sources: UploadSource[], workspaceId: string, 
       await invalidateData();
     }
   }
+  return failed;
 }
 
 export const isUploading = () => busy;

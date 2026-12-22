@@ -32,8 +32,8 @@ Chỉ ghi `Có` khi thấy bằng chứng trong mã; chỗ chưa xác nhận ghi
 | 10. Yêu thích, lối tắt, thư viện dùng chung | 6 | 0 | 0 | 0 | 0 | 6 |
 | 11. Thông báo, email, hoạt động | 10 | 0 | 1 | 0 | 0 | 11 |
 | 12. Liên quan quản trị (người dùng thấy) | 8 | 2 | 0 | 0 | 2 | 12 |
-| 13. Di động và máy tính | 10 | 1 | 3 | 0 | 0 | 14 |
-| **Tổng** | **172** | **12** | **10** | **2** | **8** | **204** |
+| 13. Di động và máy tính | 11 | 1 | 2 | 0 | 0 | 14 |
+| **Tổng** | **173** | **12** | **9** | **2** | **8** | **204** |
 
 ## 1. Shell / điều hướng
 
@@ -301,7 +301,7 @@ Chỉ ghi `Có` khi thấy bằng chứng trong mã; chỗ chưa xác nhận ghi
 | OD-200 | Thao tác tệp trên di động (đổi tên, di chuyển, xoá, yêu thích) | Có | `file/[id].tsx`, cây thư mục `tree/[workspaceId].tsx` | S: Use OneDrive on Android / iOS |
 | OD-201 | Khoá app bằng vân tay/Face ID | Có | `settings.biometric` | S: Use OneDrive on Android / iOS |
 | OD-202 | Dark mode trên di động | Có | `settings.darkMode` | S: Use OneDrive on Android / iOS |
-| OD-203 | Chia sẻ vào OneDrive từ app khác (share extension) | Chưa | Không có share intent/extension trong `mobile/` | S: Use OneDrive on Android / iOS |
+| OD-203 | Chia sẻ vào OneDrive từ app khác (share extension) | Có | Chọn BlueDrive ở bảng chia sẻ của app khác (Android: mọi loại tệp; iOS: ảnh, video, tệp, văn bản, liên kết) → màn *Lưu vào BlueDrive* chọn thư mục rồi tải lên; văn bản và liên kết thành tệp `.txt`; chưa đăng nhập thì lưu tiếp sau khi đăng nhập (`share-in.tsx`, `mobile/tests/nativeIntent.test.mjs`) | S: Use OneDrive on Android / iOS |
 | OD-204 | Ứng dụng máy Mac/Windows (cài đơn lẻ, tự cập nhật) | Có | Velopack (Windows), `BlueDrive.pkg` (macOS), kênh beta; Linux .deb/AppImage (ngoài OneDrive) | S: Sync files with OneDrive in Windows |
 
 ## Ưu tiên làm tiếp

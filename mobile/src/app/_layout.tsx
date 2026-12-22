@@ -12,6 +12,7 @@ import { Button, Icon, ToastHost } from '@/components/ui';
 import { bootstrapSession, signOut } from '@/features/bootstrap';
 import { ItemActionsProvider } from '@/features/ItemActions';
 import { LockScreen, useAutoLock } from '@/features/LockScreen';
+import { hasIncoming } from '@/features/incoming';
 import { useOfflineChecks } from '@/features/offline';
 import { loadLanguage, t, useLanguage } from '@/i18n';
 import { useAuth } from '@/store/auth';
@@ -69,6 +70,10 @@ export default function RootLayout() {
   useEffect(() => {
     if (signedIn && startOffline) router.push('/offline');
   }, [signedIn, startOffline]);
+  // Shared from another app before the sign-in was there (OD-203); with a session the link itself opens the screen.
+  useEffect(() => {
+    if (signedIn && hasIncoming()) router.navigate('/share-in');
+  }, [signedIn]);
   const base = c.dark ? DarkTheme : DefaultTheme;
   const theme = {
     ...base,
@@ -103,6 +108,7 @@ export default function RootLayout() {
                   <Stack.Screen name="viewer/[id]" options={{ title: t('titles.viewer') }} />
                   <Stack.Screen name="offline/index" options={{ title: t('titles.offline') }} />
                   <Stack.Screen name="offline/[id]" options={{ title: '' }} />
+                  <Stack.Screen name="share-in" options={{ title: t('titles.shareIn') }} />
                   <Stack.Screen name="recent" options={{ title: t('titles.recent') }} />
                   <Stack.Screen name="search" options={{ title: t('titles.search') }} />
                   <Stack.Screen name="starred" options={{ title: t('titles.starred') }} />
