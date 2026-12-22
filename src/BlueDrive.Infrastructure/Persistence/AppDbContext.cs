@@ -113,6 +113,10 @@ public partial class AppDbContext : DbContext, IAppDbContext, IDataProtectionKey
     public DbSet<SystemLog> SystemLogs => Set<SystemLog>();
     public DbSet<ChangeJournalEntry> ChangeJournal => Set<ChangeJournalEntry>();
     public DbSet<SuspiciousChange> SuspiciousChanges => Set<SuspiciousChange>();
+    public DbSet<PhotoAlbum> PhotoAlbums => Set<PhotoAlbum>();
+    public DbSet<PhotoAlbumItem> PhotoAlbumItems => Set<PhotoAlbumItem>();
+    public DbSet<PhotoAlbumMember> PhotoAlbumMembers => Set<PhotoAlbumMember>();
+    public DbSet<PhotoAlbumGrant> PhotoAlbumGrants => Set<PhotoAlbumGrant>();
     public DbSet<SyncDevice> Devices => Set<SyncDevice>();
     public DbSet<DataProtectionKey> DataProtectionKeys => Set<DataProtectionKey>();
 
@@ -214,6 +218,35 @@ public partial class AppDbContext : DbContext, IAppDbContext, IDataProtectionKey
             e.Property(x => x.Name).HasMaxLength(255);
             e.Property(x => x.PreviousName).HasMaxLength(255);
             e.Property(x => x.ContentHash).HasMaxLength(64);
+        });
+        b.Entity<PhotoAlbum>(e =>
+        {
+            e.ToTable("photo_albums");
+            e.HasIndex(x => x.OwnerId);
+            e.HasOne<User>().WithMany().HasForeignKey(x => x.OwnerId).OnDelete(DeleteBehavior.Cascade);
+            e.Property(x => x.Name).HasMaxLength(100);
+        });
+        b.Entity<PhotoAlbumItem>(e =>
+        {
+            e.ToTable("photo_album_items");
+            e.HasIndex(x => new { x.AlbumId, x.FileId }).IsUnique();
+            e.HasOne<PhotoAlbum>().WithMany().HasForeignKey(x => x.AlbumId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne<StoredFile>().WithMany().HasForeignKey(x => x.FileId).OnDelete(DeleteBehavior.Cascade);
+        });
+        b.Entity<PhotoAlbumMember>(e =>
+        {
+            e.ToTable("photo_album_members");
+            e.HasIndex(x => new { x.AlbumId, x.UserId }).IsUnique();
+            e.HasOne<PhotoAlbum>().WithMany().HasForeignKey(x => x.AlbumId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne<User>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
+        });
+        b.Entity<PhotoAlbumGrant>(e =>
+        {
+            e.ToTable("photo_album_grants");
+            e.HasIndex(x => new { x.AlbumId, x.FileId, x.UserId }).IsUnique();
+            e.HasOne<PhotoAlbum>().WithMany().HasForeignKey(x => x.AlbumId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne<StoredFile>().WithMany().HasForeignKey(x => x.FileId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne<User>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
         });
         b.Entity<SuspiciousChange>(e =>
         {

@@ -4450,6 +4450,180 @@ namespace BlueDrive.Infrastructure.Persistence.Migrations
                     b.ToTable("personal_drives", (string)null);
                 });
 
+            modelBuilder.Entity("BlueDrive.Domain.Entities.PhotoAlbum", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid?>("CoverFileId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("cover_file_id");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("deleted_at");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("name");
+
+                    b.Property<Guid>("OwnerId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("owner_id");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid?>("UpdatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("updated_by");
+
+                    b.HasKey("Id")
+                        .HasName("pk_photo_albums");
+
+                    b.HasIndex("OwnerId")
+                        .HasDatabaseName("ix_photo_albums_owner_id");
+
+                    b.ToTable("photo_albums", (string)null);
+                });
+
+            modelBuilder.Entity("BlueDrive.Domain.Entities.PhotoAlbumGrant", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("AlbumId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("album_id");
+
+                    b.Property<Guid>("FileId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("file_id");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_photo_album_grants");
+
+                    b.HasIndex("AlbumId")
+                        .HasDatabaseName("ix_photo_album_grants_album_id");
+
+                    b.HasIndex("FileId")
+                        .HasDatabaseName("ix_photo_album_grants_file_id");
+
+                    b.HasIndex("UserId")
+                        .HasDatabaseName("ix_photo_album_grants_user_id");
+
+                    b.HasIndex("TenantId", "AlbumId", "FileId", "UserId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_photo_album_grants_album_id_file_id_user_id");
+
+                    b.ToTable("photo_album_grants", (string)null);
+                });
+
+            modelBuilder.Entity("BlueDrive.Domain.Entities.PhotoAlbumItem", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTime>("AddedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("added_at");
+
+                    b.Property<Guid>("AlbumId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("album_id");
+
+                    b.Property<Guid>("FileId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("file_id");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_photo_album_items");
+
+                    b.HasIndex("AlbumId")
+                        .HasDatabaseName("ix_photo_album_items_album_id");
+
+                    b.HasIndex("FileId")
+                        .HasDatabaseName("ix_photo_album_items_file_id");
+
+                    b.HasIndex("TenantId", "AlbumId", "FileId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_photo_album_items_album_id_file_id");
+
+                    b.ToTable("photo_album_items", (string)null);
+                });
+
+            modelBuilder.Entity("BlueDrive.Domain.Entities.PhotoAlbumMember", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTime>("AddedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("added_at");
+
+                    b.Property<Guid>("AlbumId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("album_id");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_photo_album_members");
+
+                    b.HasIndex("AlbumId")
+                        .HasDatabaseName("ix_photo_album_members_album_id");
+
+                    b.HasIndex("UserId")
+                        .HasDatabaseName("ix_photo_album_members_user_id");
+
+                    b.HasIndex("TenantId", "AlbumId", "UserId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_photo_album_members_album_id_user_id");
+
+                    b.ToTable("photo_album_members", (string)null);
+                });
+
             modelBuilder.Entity("BlueDrive.Domain.Entities.Principal", b =>
                 {
                     b.Property<Guid>("TenantId")
@@ -8430,6 +8604,74 @@ namespace BlueDrive.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_page_versions_pages_page_id");
+                });
+
+            modelBuilder.Entity("BlueDrive.Domain.Entities.PhotoAlbum", b =>
+                {
+                    b.HasOne("BlueDrive.Domain.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("OwnerId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_photo_albums_users_owner_id");
+                });
+
+            modelBuilder.Entity("BlueDrive.Domain.Entities.PhotoAlbumGrant", b =>
+                {
+                    b.HasOne("BlueDrive.Domain.Entities.PhotoAlbum", null)
+                        .WithMany()
+                        .HasForeignKey("AlbumId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_photo_album_grants_photo_albums_album_id");
+
+                    b.HasOne("BlueDrive.Domain.Entities.StoredFile", null)
+                        .WithMany()
+                        .HasForeignKey("FileId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_photo_album_grants_files_file_id");
+
+                    b.HasOne("BlueDrive.Domain.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_photo_album_grants_users_user_id");
+                });
+
+            modelBuilder.Entity("BlueDrive.Domain.Entities.PhotoAlbumItem", b =>
+                {
+                    b.HasOne("BlueDrive.Domain.Entities.PhotoAlbum", null)
+                        .WithMany()
+                        .HasForeignKey("AlbumId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_photo_album_items_photo_albums_album_id");
+
+                    b.HasOne("BlueDrive.Domain.Entities.StoredFile", null)
+                        .WithMany()
+                        .HasForeignKey("FileId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_photo_album_items_files_file_id");
+                });
+
+            modelBuilder.Entity("BlueDrive.Domain.Entities.PhotoAlbumMember", b =>
+                {
+                    b.HasOne("BlueDrive.Domain.Entities.PhotoAlbum", null)
+                        .WithMany()
+                        .HasForeignKey("AlbumId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_photo_album_members_photo_albums_album_id");
+
+                    b.HasOne("BlueDrive.Domain.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_photo_album_members_users_user_id");
                 });
 
             modelBuilder.Entity("BlueDrive.Domain.Entities.RolePermission", b =>

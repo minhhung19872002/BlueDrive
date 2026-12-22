@@ -32,6 +32,7 @@ function screens(): string[] {
     const filled = p
       .replace(/^\/?/, '/')
       .replace('workspaces/:id', `workspaces/${IDS.workspace}`)
+      .replace('photos/albums/:id', `photos/albums/${IDS.file}`)
       .replace('files/:id', `files/${IDS.file}`)
       .replace('sites/:alias/*', `sites/${IDS.site}`)
       .replace('s/:token', 's/public-link-token')

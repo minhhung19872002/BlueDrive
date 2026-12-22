@@ -18,6 +18,14 @@ using tusdotnet.Stores;
 
 namespace BlueDrive.Api.Controllers;
 
+public sealed record PhotoAlbumBody(string Name, IReadOnlyList<Guid>? FileIds);
+
+public sealed record PhotoAlbumUpdateBody(string? Name, Guid? CoverFileId);
+
+public sealed record PhotoAlbumFilesBody(IReadOnlyList<Guid> FileIds);
+
+public sealed record PhotoAlbumMembersBody(IReadOnlyList<Guid> UserIds);
+
 /// <summary>Thư viện tài liệu của Space: cài đặt phiên bản, check-out, phê duyệt, định dạng.</summary>
 [Route("api/v1")]
 public class LibrariesController : ApiControllerBase
@@ -460,6 +468,39 @@ public class DriveController : ApiControllerBase
     /// <summary>Ảnh chụp đúng ngày này những năm trước.</summary>
     [HttpGet("photos/on-this-day")]
     public Task<IReadOnlyList<PhotoDto>> PhotosOnThisDay([FromQuery] DateOnly date) => Mediator.Send(new PhotosOnThisDayQuery(date));
+
+    /// <summary>Album ảnh của tôi và album được chia sẻ với tôi.</summary>
+    [HttpGet("photos/albums")]
+    public Task<IReadOnlyList<PhotoAlbumDto>> PhotoAlbums() => Mediator.Send(new ListPhotoAlbumsQuery());
+
+    [HttpGet("photos/albums/{id:guid}")]
+    public Task<PhotoAlbumDetailDto> PhotoAlbum(Guid id) => Mediator.Send(new GetPhotoAlbumQuery(id));
+
+    [HttpPost("photos/albums")]
+    public async Task<IActionResult> CreatePhotoAlbum(PhotoAlbumBody body) => Ok(new { id = await Mediator.Send(new CreatePhotoAlbumCommand(body.Name, body.FileIds ?? [])) });
+
+    [HttpPut("photos/albums/{id:guid}")]
+    public async Task<IActionResult> UpdatePhotoAlbum(Guid id, PhotoAlbumUpdateBody body)
+    {
+        await Mediator.Send(new UpdatePhotoAlbumCommand(id, body.Name, body.CoverFileId));
+        return NoContent();
+    }
+
+    /// <summary>Các lời gọi đổi album trả more = true khi còn quyền phải cấp / thu hồi: gọi tiếp /access cho đến khi hết.</summary>
+    [HttpDelete("photos/albums/{id:guid}")]
+    public Task<PhotoAlbumAccessDto> DeletePhotoAlbum(Guid id) => Mediator.Send(new DeletePhotoAlbumCommand(id));
+
+    [HttpPost("photos/albums/{id:guid}/photos")]
+    public Task<PhotoAlbumAccessDto> AddToPhotoAlbum(Guid id, PhotoAlbumFilesBody body) => Mediator.Send(new ChangePhotoAlbumItemsCommand(id, body.FileIds, true));
+
+    [HttpPost("photos/albums/{id:guid}/photos/remove")]
+    public Task<PhotoAlbumAccessDto> RemoveFromPhotoAlbum(Guid id, PhotoAlbumFilesBody body) => Mediator.Send(new ChangePhotoAlbumItemsCommand(id, body.FileIds, false));
+
+    [HttpPut("photos/albums/{id:guid}/members")]
+    public Task<PhotoAlbumAccessDto> SharePhotoAlbum(Guid id, PhotoAlbumMembersBody body) => Mediator.Send(new SharePhotoAlbumCommand(id, body.UserIds));
+
+    [HttpPost("photos/albums/{id:guid}/access")]
+    public Task<PhotoAlbumAccessDto> ContinuePhotoAlbumAccess(Guid id) => Mediator.Send(new ContinuePhotoAlbumAccessCommand(id));
 
     [HttpGet("favorites")]
     public Task<IReadOnlyList<DriveItemDto>> Favorites() => Mediator.Send(new ListStarredQuery());

@@ -131,6 +131,10 @@ public interface IAppDbContext
     DbSet<SystemLog> SystemLogs { get; }
     DbSet<ChangeJournalEntry> ChangeJournal { get; }
     DbSet<SuspiciousChange> SuspiciousChanges { get; }
+    DbSet<PhotoAlbum> PhotoAlbums { get; }
+    DbSet<PhotoAlbumItem> PhotoAlbumItems { get; }
+    DbSet<PhotoAlbumMember> PhotoAlbumMembers { get; }
+    DbSet<PhotoAlbumGrant> PhotoAlbumGrants { get; }
     DbSet<SyncDevice> Devices { get; }
     DatabaseFacade Database { get; }
     Microsoft.EntityFrameworkCore.ChangeTracking.ChangeTracker ChangeTracker { get; }

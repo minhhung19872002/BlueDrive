@@ -32,6 +32,7 @@ export const qk = {
   file: (id: string) => ['drive', 'file', id] as const,
   recent: ['drive', 'recent'] as const,
   photos: ['drive', 'photos'] as const,
+  photoAlbums: ['drive', 'photo-albums'] as const,
   favorites: ['drive', 'favorites'] as const,
   pointRestore: (workspaceId: string) => ['drive', 'point-restore', workspaceId] as const,
   trash: (workspaceId: string) => ['drive', 'trash', workspaceId] as const,

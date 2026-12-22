@@ -14,6 +14,73 @@ namespace BlueDrive.IntegrationTests;
 public class PhotoTests(ApiFactory factory)
 {
     [Fact]
+    public async Task An_album_shows_its_photos_to_the_people_it_is_shared_with_and_takes_the_access_back()
+    {
+        // OD-010.
+        var (me, _, _) = await factory.CreateUserClientAsync("bien_tap");
+        var (friend, friendId, _) = await factory.CreateUserClientAsync("bien_tap");
+        var (stranger, _, _) = await factory.CreateUserClientAsync("bien_tap");
+        var drive = await StorageTests.PersonalWorkspaceAsync(me);
+        async Task<Guid> Photo(HttpClient who, Guid ws, string name) => (await StorageTests.UploadAsync(who, ws, null, name, StorageTests.Png)).GetProperty("fileId").GetGuid();
+        var (a, b, c) = (await Photo(me, drive, "a.png"), await Photo(me, drive, "b.png"), await Photo(me, drive, "c.png"));
+        var foreign = await Photo(stranger, await StorageTests.PersonalWorkspaceAsync(stranger), "theirs.png");
+        var note = (await StorageTests.UploadAsync(me, drive, null, "note.txt", "x"u8.ToArray())).GetProperty("fileId").GetGuid();
+
+        async Task<Guid> CreateAsync(string name, params Guid[] files) =>
+            (await (await me.PostAsJsonAsync("/api/v1/photos/albums", new { name, fileIds = files })).ReadJsonAsync()).GetProperty("id").GetGuid();
+        async Task<JsonElement> AlbumAsync(HttpClient who, Guid id) => await (await who.GetAsync($"/api/v1/photos/albums/{id}")).ReadJsonAsync();
+        async Task<HttpStatusCode> OpenAsync(HttpClient who, Guid file) => (await who.GetAsync($"/api/v1/files/{file}")).StatusCode;
+        async Task ShareAsync(Guid id, params Guid[] users)
+        {
+            var r = await (await me.PutAsJsonAsync($"/api/v1/photos/albums/{id}/members", new { userIds = users })).ReadJsonAsync();
+            r.GetProperty("more").GetBoolean().Should().BeFalse();
+            r.GetProperty("refused").GetInt32().Should().Be(0);
+        }
+
+        foreach (var bad in new[] { foreign, note })
+            (await me.PostAsJsonAsync("/api/v1/photos/albums", new { name = "x", fileIds = new[] { bad } })).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await me.PostAsJsonAsync("/api/v1/photos/albums", new { name = " " })).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        var trip = await CreateAsync("Đà Lạt", a, b);
+        (await friend.GetAsync($"/api/v1/photos/albums/{trip}")).StatusCode.Should().Be(HttpStatusCode.NotFound);
+        (await me.PutAsJsonAsync($"/api/v1/photos/albums/{trip}", new { name = "Đà Lạt 2026", coverFileId = a })).StatusCode.Should().Be(HttpStatusCode.NoContent);
+        (await me.PutAsJsonAsync($"/api/v1/photos/albums/{trip}", new { coverFileId = c })).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+
+        // Shared: the friend sees the album and opens its photos, nothing else of the drive.
+        await ShareAsync(trip, friendId);
+        var seen = await AlbumAsync(friend, trip);
+        seen.GetProperty("album").GetProperty("name").GetString().Should().Be("Đà Lạt 2026");
+        seen.GetProperty("album").GetProperty("isMine").GetBoolean().Should().BeFalse();
+        Ids(seen.GetProperty("photos")).Should().BeEquivalentTo([a, b]);
+        seen.GetProperty("members").GetArrayLength().Should().Be(0, "who else sees it is the owner's to know");
+        (await OpenAsync(friend, a)).Should().Be(HttpStatusCode.OK);
+        (await OpenAsync(friend, c)).Should().Be(HttpStatusCode.NotFound);
+        (await friend.PostAsJsonAsync($"/api/v1/photos/albums/{trip}/photos", new { fileIds = new[] { c } })).StatusCode.Should().Be(HttpStatusCode.NotFound);
+        (await (await friend.GetAsync("/api/v1/photos/albums")).ReadJsonAsync()).EnumerateArray().Single().GetProperty("count").GetInt32().Should().Be(2);
+
+        // Photos added later are shared too; a photo taken out is closed again.
+        await (await me.PostAsJsonAsync($"/api/v1/photos/albums/{trip}/photos", new { fileIds = new[] { a, c } })).ReadJsonAsync();
+        (await OpenAsync(friend, c)).Should().Be(HttpStatusCode.OK);
+        await (await me.PostAsJsonAsync($"/api/v1/photos/albums/{trip}/photos/remove", new { fileIds = new[] { a } })).ReadJsonAsync();
+        (await OpenAsync(friend, a)).Should().Be(HttpStatusCode.NotFound);
+        Ids((await AlbumAsync(me, trip)).GetProperty("photos")).Should().BeEquivalentTo([b, c]);
+
+        // A photo shared by hand before stays shared after the album; one in another shared album too, until that one ends.
+        var levels = (await (await me.GetAsync("/api/v1/permission-levels")).ReadJsonAsync()).EnumerateArray().ToDictionary(l => l.GetProperty("code").GetString()!, l => l.GetProperty("id").GetGuid());
+        (await me.PostAsJsonAsync($"/api/v1/items/{a}/permissions", new { targets = new[] { new { kind = "user", id = friendId } }, levelId = levels["viewer"], notify = false })).IsSuccessStatusCode.Should().BeTrue();
+        var second = await CreateAsync("Khác", a, b);
+        await ShareAsync(second, friendId);
+        (await me.DeleteAsync($"/api/v1/photos/albums/{trip}")).IsSuccessStatusCode.Should().BeTrue();
+        (await OpenAsync(friend, b)).Should().Be(HttpStatusCode.OK);
+        (await OpenAsync(friend, c)).Should().Be(HttpStatusCode.NotFound);
+        await ShareAsync(second);
+        (await OpenAsync(friend, b)).Should().Be(HttpStatusCode.NotFound);
+        (await OpenAsync(friend, a)).Should().Be(HttpStatusCode.OK);
+        (await OpenAsync(me, b)).Should().Be(HttpStatusCode.OK, "albums never touch the files");
+        (await (await me.GetAsync("/api/v1/photos/albums")).ReadJsonAsync()).EnumerateArray().Select(x => x.GetProperty("id").GetGuid()).Should().Equal(second);
+        (await (await friend.GetAsync("/api/v1/photos/albums")).ReadJsonAsync()).GetArrayLength().Should().Be(0);
+    }
+
+    [Fact]
     public async Task Photos_of_my_files_come_by_date_taken_newest_first()
     {
         var (me, _, _) = await factory.CreateUserClientAsync("bien_tap");

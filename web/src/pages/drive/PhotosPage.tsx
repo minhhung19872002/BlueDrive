@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
-import { Button, Checkbox, Empty, Result, Select, Space, Spin, Typography, type MenuProps } from 'antd'
-import { MoreOutlined, PlayCircleFilled, ReloadOutlined } from '@ant-design/icons'
+import { Button, Empty, Result, Select, Space, Spin, Typography, type MenuProps } from 'antd'
+import { FolderAddOutlined, MoreOutlined, ReloadOutlined } from '@ant-design/icons'
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
 import dayjs from 'dayjs'
 import { useTranslation } from 'react-i18next'
@@ -10,23 +10,21 @@ import { qk } from '@/api/queryKeys'
 import PageHeader from '@/components/PageHeader'
 import { useDriveActions } from '@/features/drive/actions/useDriveActions'
 import FitDropdown from '@/features/drive/components/FitDropdown'
-import Thumbnail from '@/features/drive/components/Thumbnail'
+import AddToAlbumModal from '@/features/photos/AddToAlbumModal'
+import PhotoTabs from '@/features/photos/PhotoTabs'
+import PhotoTile from '@/features/photos/PhotoTile'
 import type { DriveItem } from '@/types/drive'
 import { parseUtc } from '@/utils/format'
 
 /** The date a photo stands under: the camera's clock as written, else the upload in the viewer's own zone. */
 const dayOf = (p: Photo) => (p.takenAt ? dayjs(p.takenAt) : parseUtc(p.item.createdAt)).format('YYYY-MM-DD')
 
-const duration = (seconds: number) => {
-  const s = Math.round(seconds)
-  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
-}
-
 /** "Photos" (OD-009): photos and videos of "My files" on a timeline, with those of this day in earlier years on top (OD-011). */
 export default function PhotosPage() {
   const { t } = useTranslation()
   const [month, setMonth] = useState<string | null>(null)
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set())
+  const [adding, setAdding] = useState(false)
   const today = dayjs().format('YYYY-MM-DD')
   const photos = useInfiniteQuery({
     queryKey: [...qk.photos, month],
@@ -61,37 +59,15 @@ export default function PhotosPage() {
     },
   })
 
-  const tile = (p: Photo, selectable: boolean) => {
-    const { item } = p
-    const isSelected = selectable && selected.has(item.id)
-    return (
-      <div key={item.id} role="listitem" className={`bd-tile bd-photo ${isSelected ? 'bd-tile-selected' : ''}`} title={item.name}>
-        {selectable && (
-          <Checkbox className="bd-tile-check" checked={isSelected} aria-label={item.name}
-            onChange={(e) => {
-              const next = new Set(selected)
-              if (e.target.checked) next.add(item.id)
-              else next.delete(item.id)
-              setSelected(next)
-            }}
-          />
-        )}
-        <span className="bd-row-actions bd-tile-menu">
-          <FitDropdown menu={menuOf([item])}>
-            <Button type="text" size="small" icon={<MoreOutlined />} aria-label={t('common.actions')} />
-          </FitDropdown>
-        </span>
-        <button type="button" className="bd-photo-open" onClick={() => actions.open(item)} aria-label={item.name}>
-          <Thumbnail item={item} />
-          {item.mediaType === 'video' && (
-            <span className="bd-photo-video">
-              <PlayCircleFilled /> {p.durationSeconds ? duration(p.durationSeconds) : null}
-            </span>
-          )}
-        </button>
-      </div>
-    )
-  }
+  const tile = (p: Photo, selectable: boolean) => (
+    <PhotoTile key={p.item.id} photo={p} menu={menuOf([p.item])} onOpen={() => actions.open(p.item)} selected={selectable && selected.has(p.item.id)}
+      onSelect={selectable ? (on) => {
+        const next = new Set(selected)
+        if (on) next.add(p.item.id)
+        else next.delete(p.item.id)
+        setSelected(next)
+      } : undefined} />
+  )
 
   return (
     <>
@@ -131,9 +107,13 @@ export default function PhotosPage() {
           </Space>
         }
       />
+      <PhotoTabs active="timeline" />
       {picked.length > 0 && (
         <div className="bd-photo-bar">
           <Typography.Text strong>{t('photos.selected', { count: picked.length })}</Typography.Text>
+          <Button icon={<FolderAddOutlined />} onClick={() => setAdding(true)}>
+            {t('photos.addToAlbum')}
+          </Button>
           <FitDropdown menu={menuOf(picked)} align="left">
             <Button icon={<MoreOutlined />}>{t('common.actions')}</Button>
           </FitDropdown>
@@ -179,6 +159,16 @@ export default function PhotosPage() {
             {t('photos.more')}
           </Button>
         </div>
+      )}
+      {adding && (
+        <AddToAlbumModal
+          fileIds={picked.map((i) => i.id)}
+          onClose={() => setAdding(false)}
+          onDone={() => {
+            setAdding(false)
+            setSelected(new Set())
+          }}
+        />
       )}
       {actions.dialogs}
     </>

@@ -32,9 +32,7 @@ public sealed class PhotoHandlers(IAppDbContext db, ICurrentUser me, IContentTic
     : IRequestHandler<ListPhotosQuery, PhotoPageDto>, IRequestHandler<ListPhotoMonthsQuery, IReadOnlyList<PhotoMonthDto>>, IRequestHandler<PhotosOnThisDayQuery, IReadOnlyList<PhotoDto>>
 {
     /// <summary>The caller's own drive only: nothing in it is hidden from its owner.</summary>
-    private IQueryable<StoredFile> Mine(Guid uid) => db.Files.AsNoTracking()
-        .Where(f => !f.IsDeleted && (f.MediaType == MediaType.Image || f.MediaType == MediaType.Video)
-                    && db.Workspaces.Any(w => w.Id == f.WorkspaceId && w.OwnerId == uid && w.Type == WorkspaceType.Personal));
+    private IQueryable<StoredFile> Mine(Guid uid) => PhotoQueries.Mine(db, uid);
 
     public async Task<PhotoPageDto> Handle(ListPhotosQuery q, CancellationToken ct)
     {
@@ -57,11 +55,11 @@ public sealed class PhotoHandlers(IAppDbContext db, ICurrentUser me, IContentTic
             photos = photos.Where(f => (f.TakenAt ?? f.CreatedAt) < at || ((f.TakenAt ?? f.CreatedAt) == at && f.Id.CompareTo(id) < 0));
         }
         var rows = await photos.OrderByDescending(f => f.TakenAt ?? f.CreatedAt).ThenByDescending(f => f.Id).Take(take + 1)
-            .Select(f => new Row(f.Id, f.TakenAt, f.CreatedAt, f.DurationSeconds)).ToListAsync(ct);
+            .Select(f => new PhotoQueries.Row(f.Id, f.TakenAt, f.CreatedAt, f.DurationSeconds)).ToListAsync(ct);
         var more = rows.Count > take;
         if (more) rows.RemoveAt(take);
         var last = rows.LastOrDefault();
-        return new PhotoPageDto(await DtosAsync(rows, uid, ct), more ? $"{(last!.TakenAt ?? last.CreatedAt).Ticks}_{last.Id:N}" : null);
+        return new PhotoPageDto(await PhotoQueries.DtosAsync(db, tickets, rows, uid, ct), more ? $"{(last!.TakenAt ?? last.CreatedAt).Ticks}_{last.Id:N}" : null);
     }
 
     public async Task<IReadOnlyList<PhotoMonthDto>> Handle(ListPhotoMonthsQuery q, CancellationToken ct)
@@ -79,13 +77,21 @@ public sealed class PhotoHandlers(IAppDbContext db, ICurrentUser me, IContentTic
         // Only a date taken counts: the day of an upload is no memory.
         var rows = await Mine(uid).Where(f => f.TakenAt != null && f.TakenAt.Value.Month == month && f.TakenAt.Value.Day == day && f.TakenAt.Value.Year < year)
             .OrderByDescending(f => f.TakenAt).ThenByDescending(f => f.Id).Take(PhotosOnThisDayQuery.Limit)
-            .Select(f => new Row(f.Id, f.TakenAt, f.CreatedAt, f.DurationSeconds)).ToListAsync(ct);
-        return await DtosAsync(rows, uid, ct);
+            .Select(f => new PhotoQueries.Row(f.Id, f.TakenAt, f.CreatedAt, f.DurationSeconds)).ToListAsync(ct);
+        return await PhotoQueries.DtosAsync(db, tickets, rows, uid, ct);
     }
+}
 
-    private sealed record Row(Guid Id, DateTime? TakenAt, DateTime CreatedAt, double? DurationSeconds);
+public static class PhotoQueries
+{
+    /// <summary>Photos and videos of the person's own drive.</summary>
+    public static IQueryable<StoredFile> Mine(IAppDbContext db, Guid uid) => db.Files.AsNoTracking()
+        .Where(f => !f.IsDeleted && (f.MediaType == MediaType.Image || f.MediaType == MediaType.Video)
+                    && db.Workspaces.Any(w => w.Id == f.WorkspaceId && w.OwnerId == uid && w.Type == WorkspaceType.Personal));
 
-    private async Task<IReadOnlyList<PhotoDto>> DtosAsync(List<Row> rows, Guid uid, CancellationToken ct)
+    public sealed record Row(Guid Id, DateTime? TakenAt, DateTime CreatedAt, double? DurationSeconds);
+
+    public static async Task<IReadOnlyList<PhotoDto>> DtosAsync(IAppDbContext db, IContentTicketService tickets, List<Row> rows, Guid uid, CancellationToken ct)
     {
         var ids = rows.Select(r => r.Id).ToList();
         var items = ThumbnailUrls.Apply(await DriveProjection.Files(db, db.Files.AsNoTracking().Where(f => ids.Contains(f.Id)), uid).ToListAsync(ct), tickets, uid).ToDictionary(i => i.Id);

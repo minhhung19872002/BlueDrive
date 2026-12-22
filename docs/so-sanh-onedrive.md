@@ -20,7 +20,7 @@ Chỉ ghi `Có` khi thấy bằng chứng trong mã; chỗ chưa xác nhận ghi
 
 | Khu vực | Có | Một phần | Chưa | Cố ý khác | Ngoài phạm vi | Tổng |
 |---|---|---|---|---|---|---|
-| 1. Shell / điều hướng | 20 | 2 | 2 | 0 | 3 | 27 |
+| 1. Shell / điều hướng | 21 | 2 | 1 | 0 | 3 | 27 |
 | 2. Thao tác tệp | 22 | 1 | 1 | 1 | 2 | 27 |
 | 3. Chia sẻ | 25 | 1 | 0 | 1 | 0 | 27 |
 | 4. Quyền và truy cập | 8 | 1 | 0 | 0 | 0 | 9 |
@@ -33,7 +33,7 @@ Chỉ ghi `Có` khi thấy bằng chứng trong mã; chỗ chưa xác nhận ghi
 | 11. Thông báo, email, hoạt động | 10 | 0 | 1 | 0 | 0 | 11 |
 | 12. Liên quan quản trị (người dùng thấy) | 8 | 2 | 0 | 0 | 2 | 12 |
 | 13. Di động và máy tính | 9 | 1 | 4 | 0 | 0 | 14 |
-| **Tổng** | **170** | **12** | **12** | **2** | **8** | **204** |
+| **Tổng** | **171** | **12** | **11** | **2** | **8** | **204** |
 
 ## 1. Shell / điều hướng
 
@@ -48,7 +48,7 @@ Chỉ ghi `Có` khi thấy bằng chứng trong mã; chỗ chưa xác nhận ghi
 | OD-007 | People — duyệt tệp theo người cộng tác | Có | Trang `/people` (*Mọi người*): người đã chia sẻ thẳng cho mình hoặc mình đã chia sẻ cho, mới nhất trước, kèm số mục mỗi chiều; chọn một người thấy *Đã chia sẻ với bạn* và *Bạn đã chia sẻ* (đủ thao tác như các danh sách tệp; `GET /shares/people`, `GET /shares/by-me?with=`, `FileActivityTests.People_lists_who_I_share_with_both_ways`); công tắc *Nhóm theo người chia sẻ* ở `/shared` | S: Browse files by people in OneDrive |
 | OD-008 | Meetings — tệp theo cuộc họp (Teams/Outlook) | Ngoài phạm vi | Gắn với lịch Outlook/Teams; BlueDrive không có lịch họp | S: Browse files by meetings in OneDrive |
 | OD-009 | Photos — dạng xem ảnh theo dòng thời gian | Có | `/photos` (*Ảnh*): ảnh và video ở mọi thư mục của Drive của tôi, xếp theo ngày chụp (EXIF; không có thì ngày tải lên), nhảy đến tháng, chọn nhiều ảnh rồi thao tác; web (app di động chưa có) (`PhotoTests`, `photos.layout.ts`) | S: View your photos in OneDrive |
-| OD-010 | Photos — Albums | Chưa | Không có khái niệm album | S: Create and share an album in OneDrive |
+| OD-010 | Photos — Albums | Có | *Ảnh* → *Album*: gom ảnh/video của Drive của tôi (tối đa 1000, tệp không chuyển chỗ), đổi tên, ảnh bìa, chia sẻ cho tối đa 20 người; người được chia sẻ xem và tải được cả ảnh thêm sau, bỏ ảnh hoặc bỏ người thì quyền thu hồi (quyền có từ trước giữ nguyên). Chia sẻ theo người, chưa có liên kết cho cả album (`PhotoTests`, `albums.layout.ts`) | S: Create and share an album in OneDrive |
 | OD-011 | Photos — On this day / Memories (OneDrive cá nhân) | Có | Đầu màn *Ảnh*: *Ngày này năm xưa*, ảnh có ngày chụp trùng ngày/tháng hôm nay của các năm trước; không ghép video kỷ niệm (`PhotoTests`) | S: OneDrive memories / On this day |
 | OD-012 | Recycle bin | Có | `/trash` — `TrashPage`: 2 tầng, 93 ngày, khôi phục về vị trí cũ (tạo lại thư mục cha); API `GET /trash/mine`, `POST /trash/restore`, `POST /trash/purge` | S: Restore deleted files or folders in OneDrive |
 | OD-013 | Personal Vault (vùng khoá bằng xác thực bước 2, tự khoá) | Chưa | Không có vùng riêng tự khoá; gần nhất là nhãn *Hạn chế* (`/admin/labels`) + MFA của BlueID | S: Protect your OneDrive files in Personal Vault |

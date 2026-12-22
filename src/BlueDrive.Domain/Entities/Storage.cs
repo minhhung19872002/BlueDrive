@@ -646,3 +646,37 @@ public class LibraryRule : Entity
     public DateTime CreatedAt { get; set; }
     public long LastAuditId { get; set; }
 }
+
+/// <summary>OD-010: an album of photos and videos of its owner's drive; the files stay where they are.</summary>
+public class PhotoAlbum : AuditableEntity
+{
+    public Guid OwnerId { get; set; }
+    public string Name { get; set; } = "";
+    /// <summary>Null = the first photo.</summary>
+    public Guid? CoverFileId { get; set; }
+    /// <summary>Being deleted: hidden from everyone while the access it gave is taken back.</summary>
+    public DateTime? DeletedAt { get; set; }
+}
+
+public class PhotoAlbumItem : Entity
+{
+    public Guid AlbumId { get; set; }
+    public Guid FileId { get; set; }
+    public DateTime AddedAt { get; set; }
+}
+
+/// <summary>Someone the album is shared with.</summary>
+public class PhotoAlbumMember : Entity
+{
+    public Guid AlbumId { get; set; }
+    public Guid UserId { get; set; }
+    public DateTime AddedAt { get; set; }
+}
+
+/// <summary>A permission the album gave (the person could not see the photo before): only those are taken back when the photo or the person leaves.</summary>
+public class PhotoAlbumGrant : Entity
+{
+    public Guid AlbumId { get; set; }
+    public Guid FileId { get; set; }
+    public Guid UserId { get; set; }
+}
