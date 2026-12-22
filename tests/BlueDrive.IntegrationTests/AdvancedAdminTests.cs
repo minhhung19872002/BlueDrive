@@ -416,6 +416,38 @@ public class AdvancedAdminTests(ApiFactory factory)
         vp.GetProperty("copy").GetBoolean().Should().BeFalse();
     }
 
+    /// <summary>OD-133: a PDF opens to edit, to mark up ("Bình luận" and "Xem lại" alike: it has no tracked changes) or to view, by rights.</summary>
+    [Fact]
+    public async Task Pdf_opens_to_edit_mark_up_or_view_by_rights()
+    {
+        var (owner, _, _) = await factory.CreateUserClientAsync("bien_tap");
+        var ws = await StorageTests.PersonalWorkspaceAsync(owner);
+        var pdf = System.Text.Encoding.ASCII.GetBytes("%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n2 0 obj<</Type/Pages/Kids[]/Count 0>>endobj\ntrailer<</Root 1 0 R>>\n%%EOF");
+        var file = (await StorageTests.UploadAsync(owner, ws, null, "hop-dong.pdf", pdf)).GetProperty("fileId").GetGuid();
+        var levels = (await (await owner.GetAsync("/api/v1/permission-levels")).ReadJsonAsync()).EnumerateArray().ToDictionary(l => l.GetProperty("code").GetString()!, l => l.GetProperty("id").GetGuid());
+
+        async Task<(string? Mode, bool Edit, bool Comment, bool Review, bool FillForms, bool Saves)> Opens(HttpClient c)
+        {
+            var cfg = await (await c.GetAsync($"/api/v1/office/config/{file}")).ReadJsonAsync();
+            var config = cfg.GetProperty("config");
+            config.GetProperty("documentType").GetString().Should().Be("pdf");
+            var p = config.GetProperty("document").GetProperty("permissions");
+            bool On(string right) => p.GetProperty(right).GetBoolean();
+            return (cfg.GetProperty("mode").GetString(), On("edit"), On("comment"), On("review"), On("fillForms"), config.GetProperty("editorConfig").TryGetProperty("callbackUrl", out _));
+        }
+        async Task<HttpClient> With(string level)
+        {
+            var (c, id, _) = await factory.CreateUserClientAsync("bien_tap");
+            await (await owner.PostAsJsonAsync($"/api/v1/items/{file}/permissions", new { targets = new[] { new { kind = "user", id } }, levelId = levels[level], notify = false })).ReadJsonAsync();
+            return c;
+        }
+
+        (await Opens(owner)).Should().Be(("edit", true, true, false, true, true));
+        (await Opens(await With("commenter"))).Should().Be(("comment", false, true, false, true, true));
+        (await Opens(await With("reviewer"))).Should().Be(("comment", false, true, false, true, true));
+        (await Opens(await With("viewer"))).Should().Be(("view", false, false, false, false, false));
+    }
+
     /// <summary>
     /// OD-061 (OneDrive "Can review"): "Xem lại" opens a Word document in review mode only — no plain editing, every change tracked —
     /// and may comment; it does not rename, delete or share. A viewer of the same document still only views.

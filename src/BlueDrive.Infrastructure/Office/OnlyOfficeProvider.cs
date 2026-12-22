@@ -25,7 +25,7 @@ public sealed class OnlyOfficeOptions
 public sealed class OnlyOfficeProvider(IOptions<OnlyOfficeOptions> options, IHttpClientFactory http, ILogger<OnlyOfficeProvider> logger) : IOfficeEditorProvider
 {
     private readonly OnlyOfficeOptions _o = options.Value;
-    private static readonly HashSet<string> Editable = new(StringComparer.OrdinalIgnoreCase) { "docx", "xlsx", "pptx", "txt", "odt", "ods", "odp", "csv", "rtf" };
+    private static readonly HashSet<string> Editable = new(StringComparer.OrdinalIgnoreCase) { "docx", "xlsx", "pptx", "txt", "odt", "ods", "odp", "csv", "rtf", "pdf" };
     private static readonly HashSet<string> Viewable = new(StringComparer.OrdinalIgnoreCase) { "doc", "xls", "ppt", "pdf", "epub", "docx", "xlsx", "pptx", "txt", "odt", "ods", "odp", "csv", "rtf", "docm", "xlsm", "pptm" };
 
     public string CallbackBaseUrl => _o.CallbackBaseUrl.TrimEnd('/');
@@ -54,8 +54,10 @@ public sealed class OnlyOfficeProvider(IOptions<OnlyOfficeOptions> options, IHtt
         var edit = r.CanEdit && CanEdit(r.Extension);
         // Spec 11.8: "Bình luận" opens the document to comment only (no changes to the content).
         // OD-061 "Can review": the document opens in review mode only — every change is tracked for an editor to accept or reject.
-        var review = !edit && r.CanReview && CanEdit(r.Extension);
-        var comment = !edit && (r.CanComment || review) && CanEdit(r.Extension);
+        // A PDF has no tracked changes: "Can review" marks it up like "Bình luận" (OD-133).
+        var pdf = r.Extension.Equals("pdf", StringComparison.OrdinalIgnoreCase);
+        var review = !edit && r.CanReview && CanEdit(r.Extension) && !pdf;
+        var comment = !edit && (r.CanComment || r.CanReview) && CanEdit(r.Extension);
         var config = new JsonObject
         {
             ["documentType"] = DocumentType(r.Extension),
@@ -76,7 +78,8 @@ public sealed class OnlyOfficeProvider(IOptions<OnlyOfficeOptions> options, IHtt
                     ["print"] = r.CanDownload && r.CanPrint,
                     ["copy"] = r.CanCopy,
                     ["comment"] = edit || comment,
-                    ["review"] = edit || review,
+                    ["review"] = (edit || review) && !pdf,
+                    ["fillForms"] = edit || comment,
                 },
             },
             ["editorConfig"] = new JsonObject
