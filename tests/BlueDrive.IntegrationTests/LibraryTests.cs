@@ -124,6 +124,26 @@ public class LibraryTests(ApiFactory factory)
     }
 
     [Fact]
+    public async Task Tags_of_files_share_the_keywords_of_the_organisation()
+    {
+        var run = Guid.NewGuid().ToString("N")[..8];
+        var (owner, _, _) = await factory.CreateUserClientAsync("bien_tap");
+        var ws = (await (await owner.PostAsJsonAsync("/api/v1/workspaces", new { name = "Space từ khoá", type = "group" })).ReadJsonAsync()).GetProperty("id").GetGuid();
+        var lib = (await (await owner.GetAsync($"/api/v1/workspaces/{ws}/libraries")).ReadJsonAsync()).EnumerateArray().Single().GetProperty("id").GetGuid();
+        await (await owner.PostAsJsonAsync($"/api/v1/workspaces/{ws}/libraries/{lib}/columns", new { name = "Thẻ", type = "tags" })).ReadJsonAsync();
+        var a = (await StorageTests.UploadAsync(owner, ws, null, "a.png", Png(1))).GetProperty("fileId").GetGuid();
+        var b = (await StorageTests.UploadAsync(owner, ws, null, "b.png", Png(2))).GetProperty("fileId").GetGuid();
+        (await owner.PutAsJsonAsync("/api/v1/files/columns", new { fileIds = new[] { a }, values = new { the = new[] { $"Hợp đồng {run}" } } })).EnsureSuccessStatusCode();
+        (await owner.PutAsJsonAsync("/api/v1/files/columns", new { fileIds = new[] { b }, values = new { the = new[] { $"HỢP ĐỒNG {run}" } } })).EnsureSuccessStatusCode();
+        (await (await owner.GetAsync($"/api/v1/files/{b}/columns")).ReadJsonAsync()).EnumerateArray().Single(x => x.GetProperty("column").GetProperty("key").GetString() == "the")
+            .GetProperty("value").EnumerateArray().Select(x => x.GetString()).Should().Equal($"Hợp đồng {run}");
+        (await (await owner.GetAsync($"/api/v1/keywords?q={Uri.EscapeDataString($"hop dong {run}")}")).ReadJsonAsync()).EnumerateArray().Select(x => x.GetString())
+            .Should().Equal($"Hợp đồng {run}");
+        // The options every form loads stay without them.
+        (await (await owner.GetAsync("/api/v1/catalogs/options")).Content.ReadAsStringAsync()).Should().NotContain(run);
+    }
+
+    [Fact]
     public async Task Columns_views_quick_edit_and_templates()
     {
         var (owner, _, _) = await factory.CreateUserClientAsync("bien_tap");

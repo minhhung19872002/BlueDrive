@@ -143,6 +143,38 @@ public class ListTests(ApiFactory factory)
     }
 
     [Fact]
+    public async Task Tags_become_keywords_offered_to_everyone()
+    {
+        // SP-242: words of this run only, the keyword set is the whole organisation's.
+        var run = Guid.NewGuid().ToString("N")[..8];
+        var c = await SiteAsync();
+        var listId = await CreateListAsync(c.Owner, c.SiteId, "Từ khoá");
+        await AddColumnAsync(c.Owner, listId, new { name = "Labels", type = "tags" });
+        async Task<string?[]> SuggestAsync(string q) =>
+            (await (await c.Owner.GetAsync($"/api/v1/keywords?q={Uri.EscapeDataString(q)}")).ReadJsonAsync()).EnumerateArray().Select(x => x.GetString()).ToArray();
+        static string?[] Labels(JsonElement item) => item.GetProperty("values").GetProperty("labels").EnumerateArray().Select(x => x.GetString()).ToArray();
+
+        (await SuggestAsync($"{run}")).Should().BeEmpty();
+        await AddItemAsync(c.Member, listId, new { title = "X", labels = new[] { $"Đấu thầu {run}", $"Gói {run}" } });
+        // Someone else is offered the word, typed without accents.
+        (await SuggestAsync($"dau thau {run}")).Should().Equal($"Đấu thầu {run}");
+        // Another case of the same word is that word, and the same word twice is one tag.
+        Labels(await AddItemAsync(c.Owner, listId, new { title = "Y", labels = new[] { $"đấu THẦU {run}", $"Đấu thầu {run}" } })).Should().Equal($"Đấu thầu {run}");
+        (await SuggestAsync(run)).Should().BeEquivalentTo([$"Đấu thầu {run}", $"Gói {run}"]);
+
+        // The set is in the term store: renaming a term there renames what is written from then on; a deprecated one is not offered.
+        var admin = await factory.AdminClientAsync();
+        var set = (await (await admin.GetAsync("/api/v1/term-store")).ReadJsonAsync()).EnumerateArray()
+            .SelectMany(g => g.GetProperty("sets").EnumerateArray()).Single(s => s.GetProperty("name").GetString() == "Keywords").GetProperty("id").GetGuid();
+        var terms = (await (await admin.GetAsync($"/api/v1/term-sets/{set}")).ReadJsonAsync()).GetProperty("terms").EnumerateArray().ToList();
+        Guid Term(string name) => terms.Single(t => t.GetProperty("name").GetString() == name).GetProperty("id").GetGuid();
+        (await admin.PutAsJsonAsync($"/api/v1/term-sets/{set}/terms/{Term($"Đấu thầu {run}")}", new { name = $"Mua sắm {run}" })).EnsureSuccessStatusCode();
+        (await admin.PutAsJsonAsync($"/api/v1/term-sets/{set}/terms/{Term($"Gói {run}")}", new { name = $"Gói {run}", isDeprecated = true })).EnsureSuccessStatusCode();
+        Labels(await AddItemAsync(c.Owner, listId, new { title = "Z", labels = new[] { $"Đấu thầu {run}", $"MUA SẮM {run}" } })).Should().Equal($"Mua sắm {run}");
+        (await SuggestAsync(run)).Should().Equal($"Mua sắm {run}");
+    }
+
+    [Fact]
     public async Task A_list_created_on_the_navigation_says_so_in_its_settings()
     {
         // The settings page reads the list's own setting: unset, saving that page took the list off the navigation.

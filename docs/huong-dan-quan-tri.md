@@ -157,6 +157,7 @@ gì, kể cả liên kết công khai; ứng dụng desktop tạm dừng và t�
   (đánh dấu theo từ khoá, dọc, lập lại chỉ mục): các nút trên trang *Site* và trong *Cài đặt site* của từng site.
 - **Kho thuật ngữ, vai trò**: quản trị site tạo nhóm thuật ngữ và chọn *Người quản lý nhóm*; người quản lý sửa tên, mô tả và chọn *Người đóng góp*;
   người đóng góp tạo, sửa tập và thuật ngữ của nhóm nhưng không sửa nhóm.
+  Từ gõ vào các cột *Thẻ* tự gom vào tập *Keywords* của nhóm *System*: đổi tên một từ ở đó thì lần nhập sau dùng tên mới, *Không dùng nữa* thì từ đó thôi được gợi ý.
   Mỗi site có thể có một nhóm riêng (*Cài đặt site* › *Kho thuật ngữ*, do chủ site tạo và quản lý): chỉ site đó thấy và dùng các tập của nhóm.
 - **Việc nền** (Worker): chỉ mục tìm kiếm dựng lại 02:30, số liệu phân tích tính lại 01:15 (3 ngày gần nhất, từ dữ liệu gốc; quản trị có thể tính lại
   N ngày bằng `POST /api/v1/sites/analytics/recompute?days=N`), đồng bộ kiểu nội dung 5 phút, quy tắc ngày của danh sách mỗi giờ, webhook gửi lại 3 lần.

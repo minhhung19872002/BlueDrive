@@ -150,6 +150,10 @@ public class CatalogsController : ApiControllerBase
     [HttpGet("options")]
     public Task<IReadOnlyList<CatalogWithItemsDto>> Options() => Mediator.Send(new GetCatalogOptionsQuery());
 
+    /// <summary>SP-242: từ khoá của tổ chức để gợi ý khi gõ vào cột thẻ của danh sách, thư viện.</summary>
+    [HttpGet("~/api/v1/keywords")]
+    public Task<IReadOnlyList<string>> Keywords([FromQuery] string? q, [FromQuery] int take = 20) => Mediator.Send(new Application.Features.Lists.SuggestKeywordsQuery(q, take));
+
     [HttpPost, HasPermission(Perm.CatalogCreate)]
     public async Task<IActionResult> Create(SaveCatalogCommand cmd) => Ok(new { id = await Mediator.Send(cmd with { Id = null }) });
 

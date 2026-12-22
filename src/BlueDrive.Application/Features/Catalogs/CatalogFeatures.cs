@@ -41,9 +41,10 @@ public sealed class GetCatalogOptionsHandler(IAppDbContext db) : IRequestHandler
 {
     public async Task<IReadOnlyList<CatalogWithItemsDto>> Handle(GetCatalogOptionsQuery q, CancellationToken ct)
     {
-        var cats = await db.Catalogs.AsNoTracking().Where(c => c.TermGroupId == null || !db.TermGroups.Any(g => g.Id == c.TermGroupId && g.SiteId != null))
+        // Keywords (SP-242) are thousands of free words with a picker of their own: not part of the options every form loads.
+        var cats = await db.Catalogs.AsNoTracking().Where(c => c.Code != Lists.Keywords.SetCode).Where(c => c.TermGroupId == null || !db.TermGroups.Any(g => g.Id == c.TermGroupId && g.SiteId != null))
             .OrderBy(c => c.SortOrder).ToListAsync(ct);
-        var items = await db.CatalogItems.AsNoTracking().Where(i => !q.ActiveOnly || i.IsActive).OrderBy(i => i.SortOrder).ThenBy(i => i.Name)
+        var items = await db.CatalogItems.AsNoTracking().Where(i => i.Catalog!.Code != Lists.Keywords.SetCode).Where(i => !q.ActiveOnly || i.IsActive).OrderBy(i => i.SortOrder).ThenBy(i => i.Name)
             .Select(i => new CatalogItemDto(i.Id, i.CatalogId, i.ParentId, i.Code, i.Name, i.SortOrder, i.IsActive, 0)).ToListAsync(ct);
         return cats.Select(c => new CatalogWithItemsDto(c.Id, c.Code, c.Name, items.Where(i => i.CatalogId == c.Id).ToList())).ToList();
     }

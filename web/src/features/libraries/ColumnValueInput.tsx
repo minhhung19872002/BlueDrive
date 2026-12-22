@@ -2,6 +2,7 @@ import { DatePicker, Input, InputNumber, Select, Switch } from 'antd'
 import dayjs from 'dayjs'
 import { useTranslation } from 'react-i18next'
 import type { ColumnValue, LibraryColumn } from '@/api/libraries'
+import KeywordInput from '@/components/KeywordInput'
 import PrincipalSelect from '@/features/sharing/PrincipalSelect'
 import { useCatalogItems } from '@/hooks/useLookups'
 
@@ -44,7 +45,7 @@ export function ColumnValueInput({
     case 'multi_choice':
       return <Select size={s} mode="multiple" style={{ width: '100%' }} value={(value as string[]) ?? []} onChange={(v) => onChange(v.length ? v : null)} options={column.choices.map((c) => ({ value: c, label: c }))} aria-label={column.name} />
     case 'tags':
-      return <Select size={s} mode="tags" style={{ width: '100%' }} value={(value as string[]) ?? []} onChange={(v) => onChange(v.length ? v : null)} aria-label={column.name} />
+      return <KeywordInput size={s} label={column.name} value={(value as string[]) ?? []} onChange={onChange} />
     case 'catalog':
       return (
         <Select

@@ -43,14 +43,14 @@ Sổ đối chiếu chưa thử trên SharePoint thật (Z6) — mọi so sánh 
 | 5. Tin tức (news) | 12 | 0 | 0 | 0 | 2 | 14 |
 | 6. Thư viện tài liệu | 32 | 0 | 1 | 0 | 1 | 34 |
 | 7. Danh sách (lists) | 42 | 1 | 1 | 2 | 2 | 48 |
-| 8. Siêu dữ liệu (term store, kiểu nội dung) | 11 | 1 | 0 | 0 | 1 | 13 |
+| 8. Siêu dữ liệu (term store, kiểu nội dung) | 12 | 0 | 0 | 0 | 1 | 13 |
 | 9. Tìm kiếm | 15 | 0 | 0 | 1 | 1 | 17 |
 | 10. Thùng rác và lưu giữ | 8 | 0 | 0 | 0 | 0 | 8 |
 | 11. Điều hướng | 11 | 1 | 0 | 0 | 0 | 12 |
 | 12. Quản trị site (phần người dùng chạm tới của SharePoint admin center) | 21 | 1 | 1 | 3 | 1 | 27 |
 | 13. Quy trình duyệt và tự động hoá | 3 | 0 | 0 | 1 | 3 | 7 |
 | 14. Di động và trợ năng | 7 | 1 | 0 | 0 | 1 | 9 |
-| **Tổng** | **277** | **8** | **4** | **10** | **28** | **327** |
+| **Tổng** | **278** | **7** | **4** | **10** | **28** | **327** |
 
 ## 1. Trang bắt đầu SharePoint (start page / home)
 
@@ -332,7 +332,7 @@ Sổ đối chiếu chưa thử trên SharePoint thật (Z6) — mọi so sánh 
 | SP-239 | Nhóm thuật ngữ riêng của site (local term group) | Có | *Cài đặt site* › *Kho thuật ngữ* (chủ site): *Tạo nhóm thuật ngữ của site* (một nhóm mỗi site, mang tên site); chủ site là người quản lý nhóm, thêm người đóng góp như nhóm thường; tập thuật ngữ của nhóm chỉ hiện trong site đó (cột thuật ngữ của danh sách, kiểu nội dung, cột site của site), không hiện ở kho thuật ngữ chung, danh mục hay site khác, người ngoài site đọc là 404; quản trị site thấy mọi nhóm (`TaxonomyTests.A_sites_own_term_group_is_managed_by_its_owners_and_seen_only_there`) | [TS] |
 | SP-240 | Quyền đóng góp / quản lý nhóm thuật ngữ | Có | Kho thuật ngữ › nút *Sửa nhóm thuật ngữ*: quản trị site tạo nhóm và chọn *Người quản lý nhóm*; người quản lý sửa tên, mô tả và chọn *Người đóng góp* (không đổi được người quản lý); người đóng góp tạo, sửa tập và thuật ngữ của nhóm, không sửa nhóm; người dùng hoặc nhóm người dùng (`TaxonomyTests.Term_group_contributors_edit_terms_and_managers_choose_contributors`) | [TS] |
 | SP-241 | Điều hướng theo siêu dữ liệu trong thư viện/danh sách | Có | S-604 (`MetadataTree`) | [TS] |
-| SP-242 | Enterprise keywords (từ khoá tự do) | Một phần | Có kiểu cột `Tags` (thẻ tự do); chưa gom vào kho từ khoá chung như SharePoint | [TS] |
+| SP-242 | Enterprise keywords (từ khoá tự do) | Có | Cột kiểu *Thẻ* của danh sách và thư viện: mỗi từ gõ vào được gom một lần vào tập *Keywords* (nhóm *System*) của kho thuật ngữ và gợi ý cho mọi người trong tổ chức khi gõ (không cần dấu; khách không được gợi ý); cùng từ khác chữ hoa/thường được viết theo cách đã có; quản trị site đổi tên hoặc ngừng dùng một từ ở kho thuật ngữ. `Keywords`; `GET /keywords`; `ListTests.Tags_become_keywords…`, `LibraryTests.Tags_of_files_share…`, `keywords.layout.ts` | [TS] |
 | SP-243 | Content type gallery của tổ chức / hub | Có | S-601, S-602; `/sites/admin/content-types` | S-601 (ledger) |
 | SP-244 | Kiểu nội dung của site, kế thừa | Có | S-601; `TaxonomyTests.Content_types_inherit…` | S-601 (ledger) |
 | SP-245 | Xuất bản kiểu nội dung xuống site | Có | S-602 (Worker `bluesite-content-type-sync` mỗi 5 phút) | S-602 (ledger) |

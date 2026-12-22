@@ -16,7 +16,8 @@ namespace BlueDrive.Application.Features.Libraries;
 /// Document libraries (spec 1.4): which library a place belongs to, and what its settings make of versions — major only (1, 2, 3…) or major
 /// and minor (0.1, 0.2 → "Xuất bản" 1.0): a minor version is a draft that only people allowed to see drafts get; limits of versions kept.
 /// </summary>
-public sealed class Libraries(IAppDbContext db, IFileContentService content, QuotaService quota, TimeProvider clock, Retention.RetentionService retention)
+public sealed class Libraries(IAppDbContext db, IFileContentService content, QuotaService quota, TimeProvider clock, Retention.RetentionService retention,
+    Lists.Keywords keywords)
 {
     /// <summary>The library of a place: the top folder when it is a library of its own, otherwise the Space's default library.</summary>
     public Task<LibrarySettings> ForAsync(Guid workspaceId, Guid? folderId, CancellationToken ct) => ForAsync(db, workspaceId, folderId, ct);
@@ -194,6 +195,8 @@ public sealed class Libraries(IAppDbContext db, IFileContentService content, Quo
     public async Task<bool> SetValueAsync(StoredFile file, LibraryColumn column, System.Text.Json.JsonElement raw, CancellationToken ct)
     {
         var (json, text, number, date) = ColumnValues.Normalize(column, raw);
+        if (column.Type == ColumnType.Tags && json != "null" && System.Text.Json.JsonSerializer.Deserialize<List<string>>(json) is { Count: > 0 } tags)
+            (json, text, number, date) = ColumnValues.Normalize(column, System.Text.Json.JsonSerializer.SerializeToElement(await keywords.UseAsync(tags, ct)));
         if (column.Unique && text is not null && await db.FileColumnValues.AnyAsync(v => v.ColumnId == column.Id && v.FileId != file.Id && v.TextValue == text, ct))
             throw new ConflictException($"Giá trị \"{text}\" đã có ở tệp khác trong cột \"{column.Name}\" (cột không cho trùng).");
         var row = await db.FileColumnValues.FirstOrDefaultAsync(v => v.FileId == file.Id && v.ColumnId == column.Id, ct);

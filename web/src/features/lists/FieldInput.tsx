@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { Button, Checkbox, DatePicker, Input, Rate, Select, Space, Upload } from 'antd'
+import KeywordInput from '@/components/KeywordInput'
 import { AddonInputNumber } from '@/components/WithAddon'
 import { UploadOutlined } from '@ant-design/icons'
 import { useQuery } from '@tanstack/react-query'
@@ -177,7 +178,7 @@ export default function FieldInput({ column, value, onChange, env, autoFocus }: 
     case 'multi_choice':
       return <Select {...common} mode="multiple" allowClear style={{ width: '100%' }} value={(value as string[]) ?? []} onChange={(v) => onChange(v.length ? v : null)} options={column.choices.map((c) => ({ value: c, label: c }))} />
     case 'tags':
-      return <Select {...common} mode="tags" style={{ width: '100%' }} value={(value as string[]) ?? []} onChange={(v) => onChange(v.length ? v : null)} />
+      return <KeywordInput label={column.name} autoFocus={autoFocus} value={(value as string[]) ?? []} onChange={onChange} />
     case 'person':
       return <PersonInput column={column} value={value} onChange={onChange} env={env} />
     case 'lookup':

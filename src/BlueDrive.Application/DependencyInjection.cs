@@ -57,6 +57,7 @@ public static class DependencyInjection
         services.AddScoped<Features.Lists.ListAccess>();
         services.AddScoped<Features.Lists.ListSchema>();
         services.AddScoped<Features.Lists.ListItemStore>();
+        services.AddScoped<Features.Lists.Keywords>();
         services.AddScoped<Features.M365.M365Lists>();
         services.AddScoped<Features.M365.M365Pages>();
         services.AddScoped<Features.M365.M365Permissions>();

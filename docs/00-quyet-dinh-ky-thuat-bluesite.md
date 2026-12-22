@@ -1561,3 +1561,9 @@ Mã ở `src/BlueDrive.Api/BlueAdmin/`, phép thử `BlueAdminContractTests`.
   của máy chủ cạnh API (ONLYOFFICE, WOPI, vé nội dung đã ký, sống ngắn và chỉ phát cho người trong mạng). Kết nối realtime đang mở không bị cắt,
   nhưng kết nối lại thì bị từ chối. Desktop nhận 503 thay 403 vì 403 bị hiểu là máy chủ từ chối từng tệp. Lối thoát cho người vận hành:
   `NetworkLocation:Disabled`.
+- **SP-242 từ khoá của tổ chức (2026-12-22).** Giá trị cột thẻ vẫn là chữ (không đổi sang mã thuật ngữ như SharePoint): lọc, nhóm, xuất, công thức
+  và dữ liệu cũ không đổi; đổi lại, đổi tên từ khoá chỉ áp cho lần nhập sau. Mỗi từ là một `catalog_items` của tập `enterprise_keywords`
+  (nhóm *System*, id cố định theo tenant, tạo ở lần dùng đầu), mã là băm của từ viết thường nên hai người thêm cùng lúc chỉ ra một dòng
+  (`ON CONFLICT DO NOTHING`). Gom ở hai nơi ghi duy nhất: `ListItemStore.FinishAsync` và `Libraries.SetValueAsync`. Tập dừng ở 30.000 từ (giá trị vẫn
+  lưu, chỉ không gợi ý thêm). Tập này không nằm trong `/catalogs/options` vì mọi biểu mẫu tải danh sách đó. Khách không được gợi ý. Dữ liệu
+  thẻ đã có từ trước chỉ vào kho khi được nhập lại.

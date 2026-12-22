@@ -62,6 +62,12 @@ export function exportCatalogItems(catalogId: string, format: ExportFormat): Pro
   return downloadFile(`/catalogs/${catalogId}/items/export`, { format }, `danh-muc.${format}`)
 }
 
+/** SP-242: keywords of the organisation, offered while a tag is typed. */
+export async function suggestKeywords(q: string): Promise<string[]> {
+  const { data } = await api.get<string[]>('/keywords', { params: { q } })
+  return data
+}
+
 export async function getCatalogOptions(): Promise<CatalogWithItemsDto[]> {
   const { data } = await api.get<CatalogWithItemsDto[]>('/catalogs/options')
   return data

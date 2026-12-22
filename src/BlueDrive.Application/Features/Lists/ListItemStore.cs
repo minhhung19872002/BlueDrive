@@ -16,7 +16,7 @@ namespace BlueDrive.Application.Features.Lists;
 /// here so the column rules, calculated columns, validation, uniqueness, lookups, versions, approval and rules are the same on every path.
 /// </summary>
 public sealed class ListItemStore(IAppDbContext db, AclEditor acl, ListRuleEngine rules, IAuditLogger audit, Search.ISearchIndexer search,
-    Extensibility.ListWebhookDispatcher webhooks)
+    Extensibility.ListWebhookDispatcher webhooks, Keywords keywords)
 {
     public sealed record Context(SiteList List, Site Site, IReadOnlyList<LibraryColumn> Columns, ListValues.Clock Clock, Guid UserId, string UserName, bool CanApprove)
     {
@@ -280,6 +280,10 @@ public sealed class ListItemStore(IAppDbContext db, AclEditor acl, ListRuleEngin
     /// <summary>Calculated columns, required, column validation, item validation, uniqueness — on the item as it will be saved.</summary>
     private async Task FinishAsync(Context c, ListItem item, JsonObject? before, JsonObject values, ListValues.ItemFields fields, CancellationToken ct)
     {
+        // SP-242: tags are the organisation's keywords, whoever set them (the form, an import, a rule).
+        foreach (var col in c.Columns.Where(x => x.Type == ColumnType.Tags))
+            if (values[col.Key] is JsonArray { Count: > 0 } tags && (before is null || !JsonNode.DeepEquals(before[col.Key], tags)))
+                values[col.Key] = JsonSerializer.SerializeToNode(await keywords.UseAsync(tags.Select(x => x!.ToString()).ToList(), ct));
         ListValues.Calculate(c.Columns, values, fields, c.Clock);
         foreach (var col in c.Columns.Where(x => x.Required && x.Type != ColumnType.Calculated))
             if (values[col.Key] is null || values[col.Key] is JsonArray { Count: 0 } || values[col.Key] is JsonValue jv && jv.GetValueKind() == JsonValueKind.String && jv.GetValue<string>().Length == 0)
