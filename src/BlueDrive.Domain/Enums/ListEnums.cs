@@ -3,7 +3,7 @@ namespace BlueDrive.Domain.Enums;
 // BlueSite lists (PROMPT_BlueSite_ClaudeCode.md 6.4). Stored as snake_case strings like the other enums of this namespace.
 
 /// <summary>Built-in list templates (BlueSite's own designs) or a custom list.</summary>
-public enum ListTemplate { Custom, Events, Issues, Assets, Onboarding, Requests, WorkProgress }
+public enum ListTemplate { Custom, Events, Issues, Assets, Onboarding, Requests, WorkProgress, ContentScheduler, EventItinerary, Recruitment, TravelRequests }
 
 /// <summary>Content approval of a list item (spec 6.4.6).</summary>
 public enum ItemApprovalStatus { Approved, Pending, Rejected, Draft }

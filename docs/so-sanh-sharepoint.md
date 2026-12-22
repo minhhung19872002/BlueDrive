@@ -42,7 +42,7 @@ Sổ đối chiếu chưa thử trên SharePoint thật (Z6) — mọi so sánh 
 | 4. Khối nội dung (web parts) | 31 | 1 | 0 | 1 | 10 | 43 |
 | 5. Tin tức (news) | 12 | 0 | 0 | 0 | 2 | 14 |
 | 6. Thư viện tài liệu | 32 | 0 | 1 | 0 | 1 | 34 |
-| 7. Danh sách (lists) | 42 | 1 | 1 | 2 | 2 | 48 |
+| 7. Danh sách (lists) | 43 | 0 | 1 | 2 | 2 | 48 |
 | 8. Siêu dữ liệu (term store, kiểu nội dung) | 12 | 0 | 0 | 0 | 1 | 13 |
 | 9. Tìm kiếm | 15 | 0 | 0 | 1 | 1 | 17 |
 | 10. Thùng rác và lưu giữ | 8 | 0 | 0 | 0 | 0 | 8 |
@@ -50,7 +50,7 @@ Sổ đối chiếu chưa thử trên SharePoint thật (Z6) — mọi so sánh 
 | 12. Quản trị site (phần người dùng chạm tới của SharePoint admin center) | 21 | 1 | 1 | 3 | 1 | 27 |
 | 13. Quy trình duyệt và tự động hoá | 3 | 0 | 0 | 1 | 3 | 7 |
 | 14. Di động và trợ năng | 7 | 1 | 0 | 0 | 1 | 9 |
-| **Tổng** | **279** | **6** | **4** | **10** | **28** | **327** |
+| **Tổng** | **280** | **5** | **4** | **10** | **28** | **327** |
 
 ## 1. Trang bắt đầu SharePoint (start page / home)
 
@@ -273,7 +273,7 @@ Sổ đối chiếu chưa thử trên SharePoint thật (Z6) — mọi so sánh 
 | # | Chức năng SharePoint | BlueSite | Bằng chứng / còn thiếu | Nguồn |
 |---|---|---|---|---|
 | SP-187 | Tạo danh sách trống | Có | S-401; `POST sites/{id}/lists` (`CreateListModal`) | [LC] |
-| SP-188 | Tạo từ mẫu của Microsoft (Issue tracker, Asset manager, Travel requests…) | Một phần | S-401: 6 mẫu riêng của BlueSite, không theo bộ mẫu Microsoft | [LC] |
+| SP-188 | Tạo từ mẫu của Microsoft (Issue tracker, Asset manager, Travel requests…) | Có | 10 mẫu, đủ 8 mẫu của Microsoft với cột tương ứng (thêm Events, Requests riêng); kèm quy tắc báo người được giao. Tệp đính kèm dùng đính kèm của mục, không phải cột riêng (`ListTests.Every_built_in_template…`) | [LC] |
 | SP-189 | Tạo từ Excel / CSV | Có | S-401 (tới 50.000 dòng); `ListTests.A_list_is_created_from_a_CSV_file…` | [LX] |
 | SP-190 | Tạo từ danh sách có sẵn | Có | S-401 | [LE] |
 | SP-191 | Cột văn bản một dòng / nhiều dòng | Có | `ColumnType.Text`, `MultilineText` | [LT] |

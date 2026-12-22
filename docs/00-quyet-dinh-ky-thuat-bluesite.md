@@ -1571,3 +1571,7 @@ Mã ở `src/BlueDrive.Api/BlueAdmin/`, phép thử `BlueAdminContractTests`.
   (không chép sang `navigation_nodes`) nên sửa kho thuật ngữ là mọi site đổi ngay. `catalog_items.navigation_url` kiểm bằng cùng `CheckUrl` với liên
   kết của site. Chỉ nhận tập của tổ chức hoặc của chính site đó; xoá tập thì khoá ngoại đặt lại NULL và site về liên kết riêng. Chỉ áp cho điều
   hướng của site, không cho chân trang, hub hay điều hướng toàn cục.
+- **SP-188 mẫu danh sách (2026-12-22).** Bộ mẫu nay phủ đủ 8 mẫu của Microsoft Lists; tên cột và lựa chọn theo trang hỗ trợ của họ, chế độ xem tự
+  thiết kế vì trang đó không nêu. Cột "tệp đính kèm" không tạo riêng: mọi mục đã có đính kèm. Cột tra cứu trong mẫu trỏ về chính danh sách
+  (*Vấn đề liên quan*). Mẫu tạo sẵn quy tắc báo người trong cột Người; danh sách đã có không đổi. Từ đây quy tắc báo "người trong cột" không báo
+  cho chính người vừa sửa, trừ khi họ được chọn đích danh làm người nhận.

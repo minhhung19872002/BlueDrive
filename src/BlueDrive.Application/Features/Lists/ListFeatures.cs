@@ -226,6 +226,8 @@ public sealed class ListSchema(IAppDbContext db, AclEditor acl, ICurrentUser me)
             c.ResultType = spec.ResultType;
             c.Currency = spec.Currency;
             c.IsIndexed = spec.Indexed;
+            c.Multi = spec.Multi;
+            if (spec.Type == ColumnType.Lookup) c.LookupListId = list.Id;
             db.LibraryColumns.Add(c);
             created.Add(c);
         }
@@ -240,6 +242,14 @@ public sealed class ListSchema(IAppDbContext db, AclEditor acl, ICurrentUser me)
             });
             first = false;
         }
+        foreach (var r in t.Rules ?? [])
+            db.ListRules.Add(new ListRule
+            {
+                ListId = list.Id, TenantId = list.TenantId, Name = vi ? r.Vi : r.En, Action = ListRuleAction.Notify,
+                Trigger = r.Column is null ? ListRuleTrigger.ItemCreated : ListRuleTrigger.ColumnChanged,
+                Condition = r.Column is null ? "{}" : JsonSerializer.Serialize(new { column = r.Column }),
+                Recipients = JsonSerializer.Serialize(new { personColumn = r.PersonColumn, email = true }),
+            });
         await db.SaveChangesAsync(ct);
         foreach (var c in created.Where(c => c.IsIndexed)) await CreateIndexAsync(list, c, ct);
     }

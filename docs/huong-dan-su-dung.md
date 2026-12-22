@@ -43,6 +43,8 @@ BlueDrive là hệ thống lưu trữ, tìm kiếm, khai thác và chia sẻ s�
 - **Ảnh** (menu trái): mọi ảnh và video trong Drive của tôi, xếp theo ngày chụp; chọn *Đến tháng* để nhảy tới một tháng, tích nhiều ảnh rồi bấm *Thao tác*. *Ngày này năm xưa* hiện ảnh chụp đúng ngày này các năm trước.
 - **Album** (thẻ *Album* trong mục Ảnh): chọn ảnh ở dòng thời gian rồi bấm *Thêm vào album*; ảnh vẫn ở chỗ cũ. Mở album → *Chia sẻ* để người khác xem cả album, kể cả ảnh thêm sau; bỏ ảnh hoặc bỏ người thì họ không xem được nữa.
 - Mở tệp: ảnh (phóng to, xoay; ảnh RAW của máy ảnh — CR2, CR3, NEF, ARW, DNG, ORF, RW2, RAF… — hiện bằng ảnh xem trước máy ảnh lưu sẵn trong tệp; muốn ảnh gốc thì tải xuống; tệp thiết kế PSD, AI, INDD cũng hiện bằng ảnh xem trước), video/âm thanh (tua tự do), PDF, văn bản. Tệp **.zip** hiện danh sách tệp và thư mục bên trong (kích thước, ngày sửa) mà không phải tải về; tệp nén rất lớn chỉ hiện 2 000 mục đầu. Tài liệu Office: bấm **Mở bằng trình soạn thảo** để sửa trực tuyến; **nhiều người có thể cùng soạn thảo** một tài liệu, thấy thay đổi của nhau theo thời gian thực. Mỗi lần lưu tạo một phiên bản mới. Người được cấp *Bình luận* mở tài liệu ở chế độ chỉ bình luận; người được cấp *Xem lại* mở ở chế độ **đề xuất sửa** (mọi thay đổi được theo dõi để người có quyền sửa chấp nhận hoặc bỏ); người *Chỉ xem* (hoặc tệp có nhãn yêu cầu) thấy hình mờ ghi tên, tài khoản và thời gian, không tải xuống, in hay sao chép được — trên web, ứng dụng điện thoại và trình soạn thảo. Tệp *Chỉ xem* không được đồng bộ xuống máy tính bằng BlueDrive Desktop.
+- **Sửa ảnh** (JPG, PNG, WebP; cần quyền sửa và tải xuống): mở ảnh → *Sửa ảnh* để xoay, lật, cắt, chọn bộ lọc, chỉnh độ sáng. *Lưu* tạo phiên bản mới (bản cũ còn trong *Phiên bản*), *Lưu bản sao* tạo tệp mới bên cạnh.
+- **Chú thích, sửa PDF**: mở PDF → *Mở bằng trình soạn thảo* → thẻ *Bình luận* để tô sáng, vẽ, đóng dấu, ghi chú; *Sửa PDF* để sửa chữ, thêm hình, xoay hoặc xoá trang. Đóng lại là có phiên bản mới. Người có mức *Bình luận* chỉ đánh dấu và điền biểu mẫu.
 - Tab **Phiên bản**: số phiên bản, người sửa, thời gian, dung lượng, ghi chú; xem/tải phiên bản cũ; **Khôi phục** một phiên bản cũ (tạo phiên bản mới); **Tải lên phiên bản mới**.
 - Tab **Thảo luận**: bình luận, trả lời, **@nhắc tên** đồng nghiệp (người được nhắc nhận thông báo), đính kèm tệp, sửa/xóa bình luận của mình. Chỉ người có quyền xem tài liệu mới thấy thảo luận.
 
@@ -51,6 +53,7 @@ BlueDrive là hệ thống lưu trữ, tìm kiếm, khai thác và chia sẻ s�
 - Chuột phải > **Chia sẻ**:
   - **Người có quyền truy cập**: thêm người dùng, nhóm người dùng hoặc đơn vị (gồm cả đơn vị con) với một cấp quyền (*Quản lý nội dung*, *Chỉnh sửa*, *Đóng góp*, *Xem lại*, *Bình luận*, *Chỉ xem*, *Chỉ xem (không tải)*, *Duyệt nội dung*), có thể đặt ngày hết hạn và lời nhắn; người nhận được thông báo. Danh sách bên dưới cho biết mỗi người có quyền từ đâu (*Trực tiếp*, *Kế thừa từ …*, *Thành viên Space*); quyền trực tiếp đổi cấp, đổi hạn hoặc gỡ ngay tại chỗ. **Quyền truy cập chung**: *Hạn chế* (chỉ người có tên ở trên) hoặc *Tất cả trong tổ chức* với một cấp quyền. Mục **Kế thừa quyền**: *Ngừng kế thừa* (giữ bản sao quyền hiện tại hoặc bắt đầu trống) và *Khôi phục kế thừa* (cho riêng mục này hoặc cả các mục con).
   - **Liên kết của tài liệu** (giống Google Drive, ngay bên dưới trong cùng hộp thoại): mở hộp thoại là có ngay liên kết của tài liệu — bấm **Sao chép** hoặc **mã QR**. Mặc định liên kết chỉ người đã đăng nhập *và có quyền* với tư liệu mới mở được (không cấp thêm quyền). Ai mở được tài liệu chọn ở **Quyền truy cập chung**: *Hạn chế* (chỉ những người được thêm ở trên), *Tất cả trong tổ chức* (kèm cấp quyền) hoặc *Bất kỳ ai có liên kết* — ai có liên kết mở được, không cần đăng nhập, với quyền chọn ở ô bên cạnh: *Chỉ xem* (xem và tải), *Chỉ xem (không tải)*, *Bình luận* hoặc *Chỉnh sửa*. Với *Hạn chế* và *Tất cả trong tổ chức*, mở qua liên kết vẫn theo đúng quyền của người mở (ví dụ người có quyền *Chỉ xem (không tải)* không thấy nút tải xuống); lựa chọn này bị khóa và ghi rõ lý do nếu quản trị, Space, thư mục phía trên hoặc nhãn không cho chia sẻ ra ngoài. Bấm nút **thu hồi** (biểu tượng cấm, cạnh mã QR) khi không cần liên kết nữa (liên kết cũ còn hiệu lực hiện thành một dòng nhắc để thu hồi). Thu hồi liên kết là mọi quyền nó cấp mất ngay. Liên kết tạo trước khi hệ thống chỉ lưu mã băm được tự thay bằng liên kết mới cùng thiết lập khi người quản lý mở hộp thoại.
+  - **Nhúng vào website**: khi liên kết mở cho *Bất kỳ ai có liên kết*, bấm nút *Nhúng* cạnh liên kết, chọn kích thước, *Sao chép mã* rồi dán vào trang web hoặc blog. Thu hồi liên kết thì phần nhúng ngừng hiện.
 - Mục **Được chia sẻ**: tư liệu người khác chia sẻ với bạn, lọc theo người chia sẻ, thời gian; tab *Tệp đính kèm* liệt kê tệp đính kèm trong các thảo luận.
 
 ![Được chia sẻ](images/duoc-chia-se.png)
@@ -125,6 +128,7 @@ Các báo cáo xuất Excel/PDF có khối lượng lớn được xử lý nề
 
 - **Đọc khi không có mạng**: menu của tệp → *Giữ trên thiết bị*; xem lại ở *Thêm → Tệp trên thiết bị*. Có mạng thì bản lưu tự cập nhật; mất quyền với tệp thì bản lưu bị xoá; đăng xuất xoá hết.
 - **Lưu từ ứng dụng khác**: ở ứng dụng ảnh, Zalo, email… bấm *Chia sẻ* → **BlueDrive** → *Chọn nơi lưu*.
+- **Tự động tải ảnh** (*Thêm → Tự động tải ảnh*): ảnh và video chụp bằng máy tự vào thư mục *Camera roll*, chia theo tháng; mặc định chỉ khi có Wi-Fi. Xoá ảnh trên máy không xoá bản trong BlueDrive.
 
   | Trang chủ | Tìm kiếm không dấu | Xem PDF/Office | Chia sẻ liên kết |
   |---|---|---|---|
@@ -153,9 +157,10 @@ danh sách gần đây (và điều hướng toàn cục của tổ chức, nế
   Chủ hub có thể chọn *Khách xem của hub* (tối đa 10 người, nhóm hoặc đơn vị); chủ từng site bật *Cho khách xem của hub xem site này* thì họ xem được site đó.
 - **Tin tức**: *Tin* → *Thêm tin* (trang tin hoặc liên kết). Tin hiện ở khối Tin của site, hub và trang bắt đầu; người có quyền có thể **ghim** tin
   lên đầu đến một ngày. Có thể gửi thư tóm tắt tin.
-- **Danh sách**: *Nội dung site* → *Danh sách mới* (trống, từ mẫu, từ Excel/CSV, sao chép danh sách khác). Thêm cột (chữ, số, tiền, ngày,
+- **Danh sách**: *Nội dung site* → *Danh sách mới* (trống, từ mẫu như theo dõi vấn đề, tài sản, tuyển dụng, yêu cầu công tác, lịch nội dung…; từ Excel/CSV, sao chép danh sách khác). Thêm cột (chữ, số, tiền, ngày,
   lựa chọn, người, tra cứu, thuật ngữ, ảnh, công thức…), dạng xem (bảng, thư viện ảnh, bảng Kanban, lịch), lọc, nhóm, tổng; sửa nhanh trên lưới;
   quy tắc (báo tin, đặt giá trị); biểu mẫu công khai; phiên bản và phê duyệt nội dung. Hàm công thức: `docs/bluesite-ham-cong-thuc.md`.
+  Cột kiểu *Thẻ* (danh sách và thư viện) nhận từ bất kỳ; khi gõ, các từ người khác trong tổ chức đã dùng hiện ra để chọn.
 - **Tìm kiếm**: ô tìm ở đầu mỗi site (mặc định trong site đó; đổi sang hub hoặc toàn tổ chức ở trang kết quả). Kết quả gồm trang, tin, mục danh sách,
   tệp, site, người; lọc theo loại, site, tác giả, ngày sửa; gõ không dấu, gợi ý khi gõ. Ô vàng **Gợi ý** là kết quả quản trị đặt cho từ khoá.
   Bạn chỉ thấy những gì bạn có quyền xem.

@@ -139,8 +139,8 @@ public sealed class ListRuleEngine(IAppDbContext db, IItemPermissionService engi
                     if (Guid.TryParse(s, out var g)) people.Add(g);
             foreach (var p in people)
             {
-                // A personal alert never tells its owner about their own change (SharePoint "changes made by others" default).
-                if (p == c.ActorId && r.OwnerUserId == p) continue;
+                // Someone reached by a personal alert or as the item's person is not told about their own change (SharePoint "changes made by others" default).
+                if (p == c.ActorId && (r.OwnerUserId == p || !t.UserIds.Contains(p))) continue;
                 if (!told.Contains(p) && await engine.HasAsync(p, visibleNode, AccessRight.ViewItems, ct))
                 {
                     told.Add(p);

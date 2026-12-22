@@ -2,6 +2,7 @@ import { api } from './client'
 import { downloadFile } from './http'
 
 export type ListTemplate = 'custom' | 'events' | 'issues' | 'assets' | 'onboarding' | 'requests' | 'work_progress'
+  | 'content_scheduler' | 'event_itinerary' | 'recruitment' | 'travel_requests'
 export type ColumnType =
   | 'text' | 'multiline_text' | 'number' | 'date_time' | 'boolean' | 'choice' | 'multi_choice' | 'person' | 'link' | 'tags' | 'catalog'
   | 'currency' | 'image' | 'lookup' | 'calculated' | 'term' | 'rating' | 'location'

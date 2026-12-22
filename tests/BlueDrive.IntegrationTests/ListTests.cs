@@ -131,6 +131,57 @@ public class ListTests(ApiFactory factory)
     }
 
     [Fact]
+    public async Task Every_built_in_template_makes_a_working_list()
+    {
+        // SP-188: the Microsoft Lists set. Each template's columns, views and rules fit together and take an item.
+        var c = await SiteAsync();
+        var templates = (await (await c.Owner.GetAsync("/api/v1/list-templates")).ReadJsonAsync()).EnumerateArray().Select(t => t.GetProperty("template").GetString()!).ToList();
+        templates.Should().Contain(["issues", "assets", "onboarding", "work_progress", "content_scheduler", "event_itinerary", "recruitment", "travel_requests"]);
+        var lists = new Dictionary<string, Guid>();
+        foreach (var t in templates)
+        {
+            var id = lists[t] = await CreateListAsync(c.Owner, c.SiteId, $"Mẫu {t}", t);
+            var keys = (await (await c.Owner.GetAsync($"/api/v1/lists/{id}/columns")).ReadJsonAsync()).EnumerateArray().Select(x => x.GetProperty("key").GetString()).ToHashSet();
+            foreach (var v in (await (await c.Owner.GetAsync($"/api/v1/lists/{id}/views")).ReadJsonAsync()).EnumerateArray())
+            {
+                v.GetProperty("columns").EnumerateArray().Select(x => x.GetString()).Should().BeSubsetOf(keys, t);
+                foreach (var used in new[] { "sortBy", "groupBy", "boardColumn", "calendarStart", "calendarEnd" })
+                    if (v.TryGetProperty(used, out var k) && k.GetString() is { } key) keys.Should().Contain(key, $"{used} of {t}");
+            }
+        }
+
+        var trip = await AddItemAsync(c.Owner, lists["travel_requests"], new
+        {
+            title = "Đà Nẵng", reason = "Khảo sát", requester = c.MemberId, start = "2026-12-01T01:00:00Z", end = "2026-12-03T10:00:00Z", airfare = 3200000,
+        });
+        trip.GetProperty("values").GetProperty("days").GetDouble().Should().Be(3);
+        var session = await AddItemAsync(c.Owner, lists["event_itinerary"], new
+        {
+            title = "Khai mạc", start = "2026-12-01T01:00:00Z", end = "2026-12-01T02:30:00Z", speakers = new[] { c.MemberId, c.VisitorId },
+        });
+        session.GetProperty("values").GetProperty("minutes").GetDouble().Should().Be(90);
+        session.GetProperty("values").GetProperty("speakers").GetArrayLength().Should().Be(2);
+
+        // The issue tracker links issues of the same list, and tells the assigned person — but not about their own change.
+        async Task<int> ToldAsync()
+        {
+            using var scope = factory.Services.CreateScope();
+            return await scope.ServiceProvider.GetRequiredService<AppDbContext>().Notifications.CountAsync(n => n.UserId == c.MemberId && n.Type == "list_rule");
+        }
+        var issues = lists["issues"];
+        var first = (await AddItemAsync(c.Owner, issues, new { title = "Mất mạng", status = "New", assigned_to = c.MemberId })).GetProperty("id").GetGuid();
+        (await ToldAsync()).Should().Be(1);
+        await AddItemAsync(c.Owner, issues, new { title = "Mất mạng tầng 2", status = "Duplicate", related_issue = first });
+        (await ToldAsync()).Should().Be(1);
+        async Task StatusAsync(HttpClient who, string status) =>
+            (await who.PatchAsJsonAsync($"/api/v1/list-items/{first}", new { values = new { status } })).StatusCode.Should().Be(HttpStatusCode.OK);
+        await StatusAsync(c.Member, "In progress");
+        (await ToldAsync()).Should().Be(1);
+        await StatusAsync(c.Owner, "Blocked");
+        (await ToldAsync()).Should().Be(2);
+    }
+
+    [Fact]
     public async Task Multiple_choices_and_tags_are_saved_as_text_not_as_references()
     {
         var c = await SiteAsync();
