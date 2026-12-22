@@ -33,6 +33,8 @@ public sealed class AppSettings
     public string? ProxyAddress { get; set; }
     /// <summary>Files On-Demand: free the space of files not used for this many days (0 = never), like Storage Sense.</summary>
     public int FreeUpAfterDays { get; set; }
+    /// <summary>"Sao lưu thư mục máy tính" (OD-107): Desktop, Documents, Pictures kept in BlueDrive.</summary>
+    public IReadOnlyList<FolderBackupState> FolderBackups { get; set; } = [];
     /// <summary>Pause on a metered connection / on battery below 20 % (spec 6.5).</summary>
     public bool PauseOnMetered { get; set; } = true;
     public bool PauseOnLowBattery { get; set; } = true;
@@ -46,6 +48,8 @@ public sealed class AppSettings
     public bool OnlyOfficeSetupDone { get; set; }
     /// <summary>Update channel: "stable" or "beta".</summary>
     public string UpdateChannel { get; set; } = "stable";
+
+    private static readonly object SaveGate = new();
 
     private static readonly JsonSerializerOptions Json = new() { WriteIndented = true, Converters = { new System.Text.Json.Serialization.JsonStringEnumConverter() } };
 
@@ -68,10 +72,13 @@ public sealed class AppSettings
 
     public void Save(string dir)
     {
-        Directory.CreateDirectory(dir);
-        var path = Path.Combine(dir, "settings.json");
-        File.WriteAllText(path + ".tmp", JsonSerializer.Serialize(this, Json));
-        File.Move(path + ".tmp", path, overwrite: true);
+        lock (SaveGate) // the settings window and the folder backup save from their own threads
+        {
+            Directory.CreateDirectory(dir);
+            var path = Path.Combine(dir, "settings.json");
+            File.WriteAllText(path + ".tmp", JsonSerializer.Serialize(this, Json));
+            File.Move(path + ".tmp", path, overwrite: true);
+        }
     }
 
     private static readonly IWebProxy SystemProxy = HttpClient.DefaultProxy;

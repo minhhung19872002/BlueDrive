@@ -78,6 +78,33 @@
           </StackPanel>
         </ScrollViewer>
       </TabItem>
+      <TabItem Header="Sao lưu" IsVisible="{Binding BackupAvailable}">
+        <ScrollViewer>
+          <StackPanel Spacing="12">
+            <TextBlock Text="Sao lưu thư mục máy tính" Classes="h2" />
+            <TextBlock TextWrapping="Wrap"
+                       Text="Giữ các thư mục hay dùng của Windows trong BlueDrive: tệp được bảo vệ khi máy hỏng hoặc mất, và mở được trên web, điện thoại, máy khác." />
+            <ItemsControl ItemsSource="{Binding Backups}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:BackupRow">
+                  <Border BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}" BorderThickness="1" CornerRadius="8" Padding="14,10" Margin="0,0,0,8">
+                    <Grid ColumnDefinitions="*,Auto">
+                      <StackPanel Spacing="2" VerticalAlignment="Center">
+                        <TextBlock Text="{Binding Name}" FontWeight="SemiBold" />
+                        <TextBlock Text="{Binding Detail}" Classes="muted" FontSize="12" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Detail}" />
+                      </StackPanel>
+                      <ToggleSwitch Grid.Column="1" IsChecked="{Binding On}" OnContent="Đang sao lưu" OffContent="Không sao lưu" AutomationProperties.Name="{Binding Name}"
+                                    IsEnabled="{Binding #Root.((vm:SettingsViewModel)DataContext).Busy, Converter={x:Static BoolConverters.Not}}" />
+                    </Grid>
+                  </Border>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <TextBlock Classes="muted" FontSize="12" Text="Do đơn vị quản lý (chính sách): không bật thêm được." IsVisible="{Binding BackupBlocked}" />
+            <TextBlock Text="{Binding BackupMessage}" TextWrapping="Wrap" Foreground="#0b5394" />
+          </StackPanel>
+        </ScrollViewer>
+      </TabItem>
       <TabItem Header="Mạng">
         <StackPanel Spacing="12">
           <TextBlock Text="Giới hạn băng thông (KB/giây, 0 = không giới hạn)" Classes="h2" />

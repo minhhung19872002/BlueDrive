@@ -21,19 +21,19 @@ Chỉ ghi `Có` khi thấy bằng chứng trong mã; chỗ chưa xác nhận ghi
 | Khu vực | Có | Một phần | Chưa | Cố ý khác | Ngoài phạm vi | Tổng |
 |---|---|---|---|---|---|---|
 | 1. Shell / điều hướng | 21 | 2 | 1 | 0 | 3 | 27 |
-| 2. Thao tác tệp | 22 | 1 | 1 | 1 | 2 | 27 |
+| 2. Thao tác tệp | 23 | 1 | 0 | 1 | 2 | 27 |
 | 3. Chia sẻ | 25 | 1 | 0 | 1 | 0 | 27 |
 | 4. Quyền và truy cập | 8 | 1 | 0 | 0 | 0 | 9 |
 | 5. Phiên bản và khôi phục | 8 | 0 | 0 | 0 | 0 | 8 |
-| 6. Đồng bộ (Desktop) | 16 | 2 | 1 | 0 | 0 | 19 |
-| 7. Xem và soạn thảo | 15 | 1 | 2 | 0 | 1 | 19 |
+| 6. Đồng bộ (Desktop) | 17 | 2 | 0 | 0 | 0 | 19 |
+| 7. Xem và soạn thảo | 17 | 1 | 0 | 0 | 1 | 19 |
 | 8. Bảng chi tiết, hoạt động, thuộc tính, nhãn | 10 | 1 | 0 | 0 | 0 | 11 |
 | 9. Tìm kiếm, sắp xếp, lọc, dạng xem | 13 | 0 | 1 | 0 | 0 | 14 |
 | 10. Yêu thích, lối tắt, thư viện dùng chung | 6 | 0 | 0 | 0 | 0 | 6 |
 | 11. Thông báo, email, hoạt động | 10 | 0 | 1 | 0 | 0 | 11 |
 | 12. Liên quan quản trị (người dùng thấy) | 8 | 2 | 0 | 0 | 2 | 12 |
-| 13. Di động và máy tính | 11 | 1 | 2 | 0 | 0 | 14 |
-| **Tổng** | **173** | **12** | **9** | **2** | **8** | **204** |
+| 13. Di động và máy tính | 12 | 1 | 1 | 0 | 0 | 14 |
+| **Tổng** | **178** | **12** | **4** | **2** | **8** | **204** |
 
 ## 1. Shell / điều hướng
 
@@ -95,7 +95,7 @@ Chỉ ghi `Có` khi thấy bằng chứng trong mã; chỗ chưa xác nhận ghi
 | OD-049 | Restore từ Recycle bin | Có | `POST /api/v1/trash/restore`, giữ quyền riêng của mục | S: Restore deleted files or folders in OneDrive |
 | OD-050 | Empty recycle bin / xoá vĩnh viễn | Có | `POST /trash/purge`, `POST /workspaces/{id}/trash/empty`; tầng 2 cho quản lý Space | S: Restore deleted files or folders in OneDrive |
 | OD-051 | File request (thu tệp từ người khác vào thư mục) | Có | Lệnh *Yêu cầu tệp* trên thư mục (cần quyền tải lên + chia sẻ, chính sách cho liên kết *Bất kỳ ai*): liên kết `/r/{token}` chỉ để tải lên, người gửi nhập tên, tệp lưu là của người yêu cầu với tên người gửi ở đầu, người yêu cầu được báo; dừng = thu hồi liên kết; quyền người yêu cầu mất là yêu cầu đóng. Phép thử `FileRequestTests`, E2E `flows.spec.ts` | S: Create a file request |
-| OD-052 | Embed (mã nhúng tệp — OneDrive cá nhân) | Chưa | Không có mã nhúng cho tệp; BlueSite có web part *embed* trong trang | S: Embed files directly into your website or blog |
+| OD-052 | Embed (mã nhúng tệp — OneDrive cá nhân) | Có | Hộp thoại chia sẻ → *Nhúng* (khi liên kết mở cho bất kỳ ai): mã `<iframe>` theo kích thước chọn; trang `/embed/{token}` hiện tệp hoặc thư mục và lối mở trong BlueDrive. Chỉ trang này cho site khác đóng khung; thu hồi hoặc hết hạn liên kết thì phần nhúng ngừng hiện (`embed.layout.ts`, `StorageTests.A_public_link_may_be_framed…`) | S: Embed files directly into your website or blog |
 | OD-053 | Quét mã độc khi tải lên | Có | `ScanStatus`, `info.scanPending/infected`; phép thử `ScanGateTests` | S: Virus detection in OneDrive |
 | OD-054 | File picker cho ứng dụng khác | Có | `/picker` — `PickerPage` (BlueMail), E2E `picker.spec.ts` | L/onedrive/developer/controls/file-pickers |
 
@@ -170,7 +170,7 @@ Chỉ ghi `Có` khi thấy bằng chứng trong mã; chỗ chưa xác nhận ghi
 | OD-104 | Chọn thư mục đồng bộ | Có | Cài đặt → Đồng bộ → chọn thư mục (`SettingsViewModel`, `SyncEngine`) | S: Choose which OneDrive folders to sync |
 | OD-105 | Đồng bộ thư viện dùng chung / mục được chia sẻ | Có | Explorer: *Tài liệu của tôi*, *Nhóm*, *Được chia sẻ với tôi* | S: Sync SharePoint files and folders |
 | OD-106 | Nút Sync trên web | Một phần | Web chỉ có trang `/desktop-app` tải ứng dụng; không có nút *Sync* mở đúng thư viện/thư mục trong ứng dụng Desktop | S: Sync SharePoint files and folders |
-| OD-107 | Known Folder Move (sao lưu Desktop/Documents/Pictures) | Chưa | Không có trong `desktop/src` (không có KnownFolder) | S: Back up your folders with OneDrive |
+| OD-107 | Known Folder Move (sao lưu Desktop/Documents/Pictures) | Có | Cài đặt → *Sao lưu* (`FolderBackup`, `WindowsKnownFolders`): chuyển thư mục và trỏ Windows vào *Tài liệu của tôi*; tệp đang mở chuyển sau; dừng, hủy liên kết, gỡ cài đặt đều trả thư mục về chỗ cũ; chính sách `FolderBackup`. Chỉ Windows (`FolderBackupTests`; chưa chạy trên một máy Windows thật) | S: Back up your folders with OneDrive |
 | OD-108 | Pause / resume sync | Có | `AccountSession`/`AppHost` (Pause), khay hệ thống | S: How to pause and resume sync in OneDrive |
 | OD-109 | Giới hạn băng thông, dừng khi mạng tính phí/pin yếu | Có | Cài đặt → Mạng (`ConditionsMonitor`, `Transfer.cs`) | S: Change the OneDrive sync app upload or download rate |
 | OD-110 | Xử lý xung đột (Keep both) | Có | `ConflictWindow` — Giữ cả hai / Giữ bản trên máy / Giữ bản trên BlueDrive | S: Fix OneDrive sync problems |
@@ -201,10 +201,10 @@ Chỉ ghi `Có` khi thấy bằng chứng trong mã; chỗ chưa xác nhận ghi
 | OD-130 | Open in desktop app | Một phần | Mở bằng ONLYOFFICE Desktop Editors (`/oo-desktop`, E2E `oo-desktop.spec.ts`); không mở Word/Excel desktop qua `ms-word:` URI | S: Open a file in the desktop app |
 | OD-131 | Comments trên tệp | Có | Tab *Thảo luận* (`DiscussionPanel`); API `GET/POST /files/{fileId}/comments`, `PUT/DELETE /comments/{id}`, đính kèm tệp | S: Add comments to files in OneDrive |
 | OD-132 | @mentions | Có | `collab.discussion.placeholder` (gõ @), người được nhắc nhận thông báo | S: Use @mentions in comments |
-| OD-133 | Chú thích / sửa PDF (annotate) | Chưa | PDF chỉ xem (`VIEW_ONLY`); không có công cụ đánh dấu, ký, điền biểu mẫu PDF trên web | S: Edit and annotate PDFs in OneDrive |
+| OD-133 | Chú thích / sửa PDF (annotate) | Có | Trình xem → *Mở bằng trình soạn thảo*: trình PDF của ONLYOFFICE — tô sáng, gạch chân, vẽ tay, con dấu, ghi chú, điền biểu mẫu, sửa chữ, xoay / thêm / xoá trang; lưu thành phiên bản mới, vẫn là PDF. Mức *Bình luận*, *Xem lại* chỉ đánh dấu và điền biểu mẫu (`AdvancedAdminTests.Pdf_opens_to_edit…`; đã sửa và lưu thử với Document Server 9.2) | S: Edit and annotate PDFs in OneDrive |
 | OD-134 | In từ trình xem | Có | Nút *In* trên thanh của trình xem cho ảnh và tệp văn bản (in riêng nội dung qua khung ẩn, `printContent`; chỉ khi được tải xuống và tệp không có hình mờ); PDF in từ thanh công cụ PDF của trình duyệt; Office in từ trình soạn ONLYOFFICE | S: Print from OneDrive |
 | OD-135 | Bản ghi lời / phụ đề video (Stream) | Ngoài phạm vi | Microsoft Stream | S: View transcripts and captions in OneDrive |
-| OD-136 | Sửa ảnh (cắt, lọc) — OneDrive cá nhân | Chưa | Không có trình sửa ảnh | S: Edit photos in OneDrive |
+| OD-136 | Sửa ảnh (cắt, lọc) — OneDrive cá nhân | Có | Trình xem → *Sửa ảnh* (JPG, PNG, WebP): xoay, lật, cắt tự do hoặc theo tỷ lệ (chuột, chạm, bàn phím), 6 bộ lọc, độ sáng / tương phản / màu; *Lưu* thành phiên bản mới, *Lưu bản sao* để giữ bản gốc; JPEG giữ ngày chụp và nơi chụp (`web/src/features/drive/imageEditor`, `imageEditor.layout.ts`) | S: Edit photos in OneDrive |
 
 ## 8. Bảng chi tiết, hoạt động, thuộc tính, nhãn
 
@@ -294,7 +294,7 @@ Chỉ ghi `Có` khi thấy bằng chứng trong mã; chỗ chưa xác nhận ghi
 | OD-193 | Sửa Office trên di động | Một phần | Chỉ xem Office; không có trình soạn trong app | S: Use OneDrive on Android / iOS |
 | OD-194 | Tải lên từ di động (tệp, thư viện ảnh) | Có | `AddMenu.tsx` (`expo-document-picker`, `expo-image-picker`), tạo thư mục | S: Upload files and photos to OneDrive |
 | OD-195 | Chụp ảnh/quay video rồi tải lên | Có | `upload.camera` (`launchCameraAsync`) | S: Upload files and photos to OneDrive |
-| OD-196 | Camera upload tự động (sao lưu ảnh) | Chưa | Không có tải nền thư viện ảnh | S: Automatically save photos and videos with OneDrive |
+| OD-196 | Camera upload tự động (sao lưu ảnh) | Có | *Thêm → Tự động tải ảnh*: ảnh và video máy chụp vào `Camera roll/năm/tháng` của Drive của tôi, từ bây giờ hoặc cả ảnh đã có, chỉ Wi-Fi (mặc định) hoặc cả dữ liệu di động; tên có giờ chụp nên cài lại app không tải trùng; chạy khi mở app và ở nền theo lịch của hệ điều hành (`mobile/tests/cameraPlan.test.mjs`, `StorageTests.The_phone_uploads_photos…`). Tệp trên 512 MB không tải | S: Automatically save photos and videos with OneDrive |
 | OD-197 | Scan documents | Chưa | Không có quét tài liệu (cắt góc, PDF) | S: Scan a document, whiteboard, or business card with OneDrive |
 | OD-198 | Tệp offline trên di động | Có | Menu của tệp → *Giữ trên thiết bị*; màn *Tệp trên thiết bị* mở được khi không có mạng (kể cả lúc khởi động app): ảnh, video, âm thanh, văn bản trong app, Office/PDF bằng app của máy. Có phiên bản mới thì tải lại, mất quyền hoặc tệp bị xoá thì bản lưu bị xoá, đăng xuất xoá hết. Từng tệp, chưa giữ cả thư mục (`mobile/tests/offlinePlan.test.mjs`) | S: Read OneDrive files offline |
 | OD-199 | Chia sẻ từ di động | Có | Liên kết chia sẻ (`share.create`) và *Chia sẻ với mọi người* (`ShareAccessSheet`): mời người/nhóm theo tên, khách theo email, chọn quyền, thông báo kèm lời nhắn; danh sách người có quyền, đổi/gỡ (`/items/{id}/permissions`, phép thử `SharingModelTests.The_phone_share_sheet…`) | S: Share OneDrive files and folders |
@@ -318,8 +318,8 @@ Các dòng `Chưa`/`Một phần` người dùng thường gặp hằng ngày, x
 | 6 | OD-198 | Tệp offline trên di động — **xong 22/12** | Nút *Giữ offline* trong `file/[id].tsx`: lưu vào `FileSystem.documentDirectory`, đồng bộ lại theo `sync/changes`, màn *Offline*. |
 | 7 | OD-172 | Thông báo đẩy trên điện thoại | `expo-notifications` + bảng `push_tokens`, `POST /me/push-tokens`; `DbNotificationPublisher` gửi thêm qua Expo Push. |
 | 8 | OD-107 | Known Folder Move (sao lưu Desktop/Documents/Pictures) | Desktop: bước *Sao lưu thư mục máy tính* trong Cài đặt → chuyển thư mục đặc biệt (SHSetKnownFolderPath) vào `Tài liệu của tôi/Desktop…`. |
-| 9 | OD-196 | Camera upload tự động (sao lưu ảnh) | App: bật *Tải ảnh tự động* → `expo-media-library` + `expo-background-task`, tải tus vào thư mục `Pictures/Camera Roll` (`me/special-folders/camera-roll`). |
-| 10 | OD-133 | Chú thích / sửa PDF (annotate) | Mở PDF ở chế độ sửa của ONLYOFFICE (bỏ `pdf` khỏi `VIEW_ONLY`, ONLYOFFICE ≥8 có PDF editor) để đánh dấu, ký, điền biểu mẫu. |
+| 9 | OD-196 | Camera upload tự động (sao lưu ảnh) — **xong 22/12** | App: bật *Tải ảnh tự động* → `expo-media-library` + `expo-background-task`, tải tus vào thư mục `Pictures/Camera Roll` (`me/special-folders/camera-roll`). |
+| 10 | OD-133 | Chú thích / sửa PDF (annotate) — **xong 22/12** | Mở PDF ở chế độ sửa của ONLYOFFICE (bỏ `pdf` khỏi `VIEW_ONLY`, ONLYOFFICE ≥8 có PDF editor) để đánh dấu, ký, điền biểu mẫu. |
 | 11 | OD-009 | Photos — dạng xem ảnh theo dòng thời gian — **xong 22/12** | Trang `/photos`: API `GET /me/photos?cursor=` (ảnh/video mọi thư mục, theo ngày chụp/tải), lưới ảo `Listy` nhóm theo tháng. |
 | 12 | OD-051 | File request (thu tệp từ người khác vào thư mục) — **xong 15/12** | Loại liên kết *Chỉ tải lên* trên thư mục (`POST /share-links` `kind=request`), trang ẩn danh `/r/:token` nhập tên + kéo thả, tệp vào thư mục, báo chủ. |
 | 13 | OD-020 | Dark mode (web) — **xong 15/12** | Công tắc giao diện ở menu tài khoản; `ConfigProvider` `theme.darkAlgorithm` + biến CSS, nhớ lựa chọn, theo hệ thống mặc định. |

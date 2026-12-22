@@ -60,12 +60,20 @@ Bảng theo dõi: `docs/so-sanh-onedrive.md` và `docs/so-sanh-sharepoint.md`. K
 | SP-310 | Giới hạn truy cập site theo nhóm, ẩn site khỏi tìm kiếm toàn tổ chức | 1278aaf |
 | OD-010 | Album ảnh, chia sẻ cả album | 3b8151c |
 | SP-297 | Giới hạn truy cập theo địa chỉ mạng | e8cba43 |
-| OD-198 | Tệp giữ offline trên di động (mới kiểm bằng phép thử và đóng gói Metro, chưa chạy trên máy Android) | 8b160a5 |
-| OD-203 | Nhận tệp chia sẻ từ ứng dụng khác (cũng chưa chạy trên máy Android, iOS) | (commit này) |
+| OD-198 | Tệp giữ offline trên di động (đã chạy trên máy ảo Android 16; chưa chạy iOS) | 8b160a5 |
+| OD-203 | Nhận tệp chia sẻ từ ứng dụng khác (cũng chưa chạy trên máy Android, iOS) | c910c90 |
+| OD-196 | Tự động tải ảnh chụp lên Camera roll | (commit trước) |
+| OD-136 | Sửa ảnh trong trình xem | 5f9276f |
+| OD-052 | Nhúng tệp vào trang web khác | b090884 |
+| OD-133 | Chú thích, sửa PDF trong trình duyệt | 9a32a64 |
+| SP-242 | Từ khoá tự do gom vào kho chung, gợi ý khi gõ | e4e0170 |
+| SP-284 | Điều hướng của site lấy từ tập thuật ngữ | 19103b7 |
+| SP-188 | Đủ bộ mẫu danh sách của Microsoft Lists | (xem `git log`) |
+| OD-107 | Sao lưu Desktop, Documents, Pictures vào BlueDrive (chưa chạy trên một máy Windows thật) | (xem `git log`) |
 
 Tổng còn lại sau đợt này:
-- OneDrive: 173 Có, 12 Một phần, 9 Chưa.
-- SharePoint: 277 Có, 8 Một phần, 4 Chưa.
+- OneDrive: 178 Có, 12 Một phần, 4 Chưa.
+- SharePoint: 280 Có, 5 Một phần, 4 Chưa.
 
 ## Đang dở
 

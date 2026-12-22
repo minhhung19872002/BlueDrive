@@ -11,7 +11,7 @@ public sealed record TransferInfo(string Name, bool Upload, long Done, long Tota
 }
 
 /// <summary>One signed-in account while the app runs: its config, agent, and a read-only view of its state for the UI.</summary>
-public sealed class AccountSession : IAsyncDisposable
+public sealed class AccountSession : IAsyncDisposable, IBackupAccount
 {
     private readonly AccountStore _store;
     private readonly object _readGate = new();
@@ -296,6 +296,19 @@ public sealed class AccountSession : IAsyncDisposable
 
     /// <summary>The BlueDrive item at a path of this account's folder (context menu commands), or null when not synced (yet).</summary>
     public LocalIndex.Hit? FindItem(string absPath) => Read(db => LocalIndex.Find(db, Config.SyncFolder, absPath), null);
+
+    // ---------------------------------------------------------------- folder backup (OD-107)
+
+    Guid IBackupAccount.Id => Config.Id;
+    string IBackupAccount.SyncFolder => Config.SyncFolder;
+    string? IBackupAccount.PersonalFolder => Personal is { } p && RootStates().FirstOrDefault(r => r.RootId == p.RootId && r.Enabled) is { LocalPath.Length: > 0 } r
+        ? Path.Combine(Path.GetFullPath(Config.SyncFolder), r.LocalPath.Replace('/', Path.DirectorySeparatorChar))
+        : null;
+    long? IBackupAccount.FreeBytes => Personal is { QuotaBytes: > 0 } p ? p.QuotaBytes - p.UsedBytes : null;
+    bool IBackupAccount.IsExcluded(string name) => Personal is { } p && ExcludedFoldersOf(p.RootId) is { Count: > 0 } excluded
+        && FoldersOf(p.RootId).Any(f => excluded.Contains(f.Id) && string.Equals(f.Name, name, StringComparison.OrdinalIgnoreCase));
+    string? IBackupAccount.RemoteIdOf(string path) => FindItem(path)?.Item.RemoteId;
+    string? IBackupAccount.PathOf(string remoteId) => Read(db => LocalIndex.AbsPathOf(db, Config.SyncFolder, remoteId), null);
 
     public bool Owns(string absPath)
     {

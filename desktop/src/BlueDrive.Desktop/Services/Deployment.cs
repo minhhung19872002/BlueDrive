@@ -20,6 +20,8 @@ public sealed record Deployment(string? Server, bool? InstallOnlyOffice, string?
     public IReadOnlyList<string> CertificatePins { get; init; } = [];
     /// <summary>"Đồng bộ trong mạng LAN" set by policy <c>LanSync</c> (DWORD 0/1); null = the user decides. Not part of equality.</summary>
     public bool? LanSync { get; init; }
+    /// <summary>"Sao lưu thư mục máy tính" forbidden by policy <c>FolderBackup</c> (DWORD 0); backups already running go on. Not part of equality.</summary>
+    public bool FolderBackupBlocked { get; init; }
 
     public bool Equals(Deployment? other) => other is not null && (Server, InstallOnlyOffice, Channel, UpdatesDisabled) == (other.Server, other.InstallOnlyOffice, other.Channel, other.UpdatesDisabled);
 
@@ -93,6 +95,7 @@ public sealed record Deployment(string? Server, bool? InstallOnlyOffice, string?
             if (key.GetValue("UpdateChannel") is string c) d = d with { Channel = NormalizeChannel(c) };
             if (key.GetValue("DisableUpdates") is int off && off != 0) d = d with { UpdatesDisabled = true };
             if (key.GetValue("LanSync") is int lan) d = d with { LanSync = lan != 0 };
+            if (key.GetValue("FolderBackup") is 0) d = d with { FolderBackupBlocked = true };
             if (key.GetValue("CertificatePins") switch { string[] many => many, string one => one.Split(';'), _ => null } is { Length: > 0 } pins)
                 d = d with { CertificatePins = pins };
             break; // machine policy wins over user policy

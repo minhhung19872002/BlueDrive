@@ -15,6 +15,8 @@ public sealed class AppHost : IAsyncDisposable
     public ObservableCollection<AccountSession> Sessions { get; } = [];
     public BandwidthLimiter UploadLimit { get; } = new();
     public BandwidthLimiter DownloadLimit { get; } = new();
+    /// <summary>"Sao lưu thư mục máy tính" (OD-107).</summary>
+    public FolderBackup Backup { get; }
 
     /// <summary>(title, text) to show as a Windows notification (when enabled in settings).</summary>
     public event Action<string, string>? Notification;
@@ -26,8 +28,9 @@ public sealed class AppHost : IAsyncDisposable
     private readonly Timer _freeUp;
     private bool _confirmed;
 
-    public AppHost(string? baseDir = null)
+    public AppHost(string? baseDir = null, IKnownFolders? knownFolders = null)
     {
+        Backup = new FolderBackup(() => Settings!, () => Settings!.Save(Store!.BaseDir), knownFolders ?? new WindowsKnownFolders());
         Store = new AccountStore(baseDir);
         LogsDir = Path.Combine(Store.BaseDir, "logs");
         // Before the first run's wizard there is no settings file: nothing is written to the registry until the user confirms.
@@ -69,6 +72,11 @@ public sealed class AppHost : IAsyncDisposable
             Log.Information("Mở bản trên máy của tài liệu đang cùng soạn: {Path}", path);
             CoEditWarning?.Invoke(path, editors);
         };
+        s.Agent.StatusChanged += st =>
+        {
+            if (st.State == AgentState.Idle) VerifyBackup(s);
+            else if (st.State == AgentState.Wiped) Backup.StopAll(acc.Id, pointer: false);
+        };
         Sessions.Add(s);
         RegisterShell();
         if (_autoPause is not null) s.Agent.SetAutoPause(_autoPause);
@@ -79,6 +87,19 @@ public sealed class AppHost : IAsyncDisposable
         }
         Changed?.Invoke();
         return s;
+    }
+
+    private int _verifying;
+
+    private void VerifyBackup(AccountSession s)
+    {
+        if (Backup.For(s.Config.Id).Count == 0 || Interlocked.Exchange(ref _verifying, 1) == 1) return;
+        _ = Task.Run(() =>
+        {
+            try { Backup.Verify(s); }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { Log.Warning(ex, "Kiểm tra thư mục sao lưu"); }
+            finally { Interlocked.Exchange(ref _verifying, 0); }
+        });
     }
 
     /// <summary>Wizard finished: the account is saved (tokens already in its store) and starts syncing.</summary>
@@ -98,6 +119,7 @@ public sealed class AppHost : IAsyncDisposable
     public async Task RemoveAccountAsync(AccountSession s, bool deleteFiles)
     {
         Sessions.Remove(s);
+        Backup.StopAll(s.Config.Id, pointer: !deleteFiles);
         var dehydrated = s.Config.OnDemand && Directory.Exists(s.Config.SyncFolder)
             ? Directory.EnumerateFiles(s.Config.SyncFolder, "*", new EnumerationOptions { RecurseSubdirectories = true, IgnoreInaccessible = true })
                 .Where(CloudFiles.IsDehydrated).ToList()
@@ -184,6 +206,7 @@ public sealed class AppHost : IAsyncDisposable
         progress?.Report("Đang dừng đồng bộ…");
         Sessions.Remove(s);
         await s.DisposeAsync();
+        Backup.Suspend(s.Config.Id);
         var onDemand = s.Config.OnDemand;
         if (onDemand)
         {
@@ -213,11 +236,16 @@ public sealed class AppHost : IAsyncDisposable
         {
             // A file open in another program, no space…: the account carries on where it was (a new registration puts placeholders back).
             Log.Warning(ex, "Không chuyển được thư mục BlueDrive {From} → {To}", from, to);
-            if (Directory.Exists(from)) await StartSessionAsync(s.Config);
+            if (Directory.Exists(from))
+            {
+                Backup.Resume(s.Config.Id, from, from);
+                await StartSessionAsync(s.Config);
+            }
             throw new IOException($"Không chuyển được thư mục: {ex.Message} Đồng bộ tiếp tục ở vị trí cũ.", ex);
         }
         var acc = s.Config with { SyncFolder = to, OnDemand = onDemand && OnDemandSupport.IsSupported(to) };
         Store.Save(acc);
+        Backup.Resume(acc.Id, from, to);
         if (Directory.Exists(from))
         {
             try { Uninstaller.DeleteTree(from); }

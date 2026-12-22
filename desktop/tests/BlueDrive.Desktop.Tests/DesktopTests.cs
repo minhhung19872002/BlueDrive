@@ -325,7 +325,7 @@ public sealed class DesktopTests : IDisposable
         var settings = new SettingsWindow(new SettingsViewModel(host, null));
         settings.Show();
         settings.GetVisualDescendants().OfType<TabItem>().Select(t => t.Header).Should()
-            .Equal("Tài khoản", "Đồng bộ", "Mạng", "Chung", "Vấn đề", "Giới thiệu");
+            .Equal("Tài khoản", "Đồng bộ", "Sao lưu", "Mạng", "Chung", "Vấn đề", "Giới thiệu");
         settings.Close();
     }
 }

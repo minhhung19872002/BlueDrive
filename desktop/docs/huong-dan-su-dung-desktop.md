@@ -117,6 +117,18 @@ Vào **Cài đặt → Vấn đề → Xử lý xung đột…** để so sánh 
 | Vấn đề | Danh sách xung đột và mục chưa đồng bộ được, với **Xử lý xung đột…**, **Giữ cả hai**, **Thử lại**, **Bỏ qua** (ẩn mục đó cho tới khi lỗi thay đổi), **Mở vị trí**. |
 | Giới thiệu | Phiên bản, **Xuất gói chẩn đoán…** (nhật ký + thông tin hệ thống, đã ẩn mã đăng nhập, không chứa nội dung tệp) để gửi bộ phận hỗ trợ, **Gửi yêu cầu hỗ trợ** (nhập tiêu đề, mô tả, chọn Khẩn cấp; ứng dụng gửi kèm phiên bản, tên máy và các vấn đề đang có, rồi báo mã yêu cầu; theo dõi kết quả ở trang Hỗ trợ trên web — nút **Mở trang hỗ trợ trên web**); trạng thái ONLYOFFICE Desktop Editors, nút **Cài BlueDrive vào ONLYOFFICE** và **Cài / cập nhật ONLYOFFICE Desktop Editors** (cần quyền quản trị), thông tin giấy phép AGPL v3 của ONLYOFFICE; **Cập nhật**: tình trạng, **Kiểm tra bản cập nhật**, **Khởi động lại để cập nhật**, nhận bản thử nghiệm (beta). |
 
+### Sao lưu thư mục máy tính (Windows)
+
+*Cài đặt* → **Sao lưu**: bật cho *Màn hình nền*, *Tài liệu*, *Ảnh*. Tệp được chuyển vào *Tài liệu của tôi* (thư mục `Desktop`, `Documents`,
+`Pictures`), Windows và các ứng dụng dùng luôn thư mục mới nên bạn vẫn mở như trước.
+
+- Tệp đang mở ở lại thư mục cũ và được chuyển ở lần đồng bộ sau. Tệp dữ liệu Outlook (`.pst`) luôn ở lại để hộp thư vẫn mở được.
+- Hai máy cùng sao lưu thì dùng chung một thư mục; tệp trùng tên được giữ cả hai, bản sau thêm `(1)`.
+- Đang dùng sao lưu của OneDrive thì phải dừng ở OneDrive trước.
+- **Dừng sao lưu**: Windows trở về thư mục cũ, tệp vẫn ở trong BlueDrive; thư mục cũ có lối tắt *Tệp của bạn ở BlueDrive*. Hủy liên kết máy
+  hoặc gỡ BlueDrive Desktop cũng trả thư mục về chỗ cũ.
+- Quản trị viên xóa dữ liệu từ xa thì tệp trong các thư mục đang sao lưu trên máy này cũng bị xóa (bản trên BlueDrive còn).
+
 ## 6. Câu hỏi thường gặp
 
 - **Tệp đang mở trong Word có đồng bộ không?** Có — BlueDrive chờ tới khi bạn lưu và đóng tệp rồi mới tải lên (thông báo "sẽ đồng bộ khi tệp

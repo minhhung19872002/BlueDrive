@@ -36,6 +36,29 @@ public partial class RootToggle(SettingsViewModel owner, string id, string name,
     }
 }
 
+/// <summary>A row of "Sao lưu" (OD-107): one special folder of Windows.</summary>
+public partial class BackupRow(SettingsViewModel owner, BackupFolder folder) : ObservableObject
+{
+    public BackupFolder Folder { get; } = folder;
+    public string Name { get; } = FolderBackup.Name(folder);
+    private bool _loading;
+    [ObservableProperty] private bool _on;
+    [ObservableProperty] private string _detail = "";
+
+    public void Show(bool on, string detail)
+    {
+        _loading = true;
+        On = on;
+        Detail = detail;
+        _loading = false;
+    }
+
+    partial void OnOnChanged(bool value)
+    {
+        if (!_loading) _ = owner.ToggleBackupAsync(this, value);
+    }
+}
+
 /// <summary>A row of "Vấn đề": a conflict or an item that could not be synced.</summary>
 public sealed record ProblemItem(AccountSession Session, string Title, string Detail, string Path, ConflictEntry? Conflict, string? Raw = null)
 {
@@ -75,6 +98,7 @@ public partial class SettingsViewModel : ObservableObject
         _doubleClickIndex = s.CoEditOnDoubleClick ? 1 : 0;
         _lanSync = s.LanSync;
         Version = $"BlueDrive Desktop {host.AppVersion}";
+        Backups = Enum.GetValues<BackupFolder>().Select(f => new BackupRow(this, f)).ToList();
         Refresh();
         RefreshOnlyOffice();
         RefreshUpdate();
@@ -135,6 +159,7 @@ public partial class SettingsViewModel : ObservableObject
         }
         SelectedAccount = Accounts.FirstOrDefault(a => a.Session.Config.Id == selectedId) ?? Accounts.FirstOrDefault();
         LoadProblems();
+        ShowBackups();
     }
 
     partial void OnSelectedAccountChanged(AccountRow? value)
@@ -155,6 +180,87 @@ public partial class SettingsViewModel : ObservableObject
             t.Loaded();
             RootToggles.Add(t);
         }
+    }
+
+    // ---------------------------------------------------------------- folder backup (OD-107)
+
+    public IReadOnlyList<BackupRow> Backups { get; }
+    public bool BackupAvailable => _host.Backup.Available;
+    public bool BackupBlocked { get; } = Deployment.Current([]).FolderBackupBlocked;
+    [ObservableProperty] private string? _backupMessage;
+
+    private void ShowBackups()
+    {
+        foreach (var row in Backups)
+        {
+            var b = _host.Backup.Of(row.Folder);
+            var account = b is null ? null : Accounts.FirstOrDefault(a => a.Session.Config.Id == b.AccountId);
+            row.Show(b is not null, b is null ? _host.Backup.Where(row.Folder) ?? "" : $"{b.Target}{(account is null ? "" : $" — {account.Name}")}");
+        }
+    }
+
+    public async Task ToggleBackupAsync(BackupRow row, bool on)
+    {
+        BackupMessage = null;
+        try
+        {
+            if (on) await StartBackupAsync(row);
+            else if (Confirm is null || await Confirm("Dừng sao lưu", $"Từ giờ \"{row.Name}\" trở về thư mục cũ trên máy này. Các tệp đã sao lưu vẫn ở trong BlueDrive, "
+                         + "không tự chuyển về; trong thư mục cũ có một lối tắt tới chúng.", "Dừng sao lưu"))
+            {
+                Busy = true;
+                await Task.Run(() => _host.Backup.Stop(row.Folder));
+                BackupMessage = $"Đã dừng sao lưu \"{row.Name}\".";
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { BackupMessage = ex.Message; }
+        finally
+        {
+            Busy = false;
+            ShowBackups();
+        }
+    }
+
+    private async Task StartBackupAsync(BackupRow row)
+    {
+        if (BackupBlocked)
+        {
+            BackupMessage = "Đơn vị không cho phép sao lưu thư mục máy tính (chính sách).";
+            return;
+        }
+        if (SelectedAccount?.Session is not { } session)
+        {
+            BackupMessage = "Chưa có tài khoản BlueDrive nào trên máy này.";
+            return;
+        }
+        Busy = true;
+        if (await Task.Run(() => _host.Backup.Problem(row.Folder, session)) is { } problem)
+        {
+            BackupMessage = problem;
+            return;
+        }
+        if (Confirm is not null && !await Confirm($"Sao lưu \"{row.Name}\"", $"Các tệp trong:\n{_host.Backup.Where(row.Folder)}\n\nđược chuyển vào \"Tài liệu của tôi\\{row.Folder}\" "
+                + "của BlueDrive và đồng bộ lên máy chủ. Windows và các ứng dụng dùng thư mục mới này; bạn vẫn mở như trước.", "Sao lưu")) return;
+        BackupMessage = $"Đang chuyển tệp của \"{row.Name}\"…";
+        var r = await Task.Run(() => _host.Backup.Start(row.Folder, session));
+        session.Agent.SyncNow();
+        BackupMessage = $"Đang sao lưu \"{row.Name}\"."
+                        + (r.Left == 0 ? "" : $" {r.Left} mục đang mở nên còn ở thư mục cũ, sẽ được chuyển sau.")
+                        + (r.Outlook == 0 ? "" : $" {r.Outlook} tệp dữ liệu Outlook (.pst) được giữ ở thư mục cũ để hộp thư vẫn mở được.");
+    }
+
+    /// <summary>A folder Windows uses as its Desktop, Documents or Pictures cannot leave this computer.</summary>
+    private bool HoldsBackup(RootToggle t)
+    {
+        if (SelectedAccount?.Session is not { } s || _host.Backup.For(s.Config.Id) is not { Count: > 0 } backups) return false;
+        var blocking = t.RootId is null
+            ? backups.FirstOrDefault(_ => s.Personal?.RootId == t.Id)
+            : backups.FirstOrDefault(b => ((IBackupAccount)s).PathOf(t.Id) is { } path
+                                          && (b.Target + Path.DirectorySeparatorChar).StartsWith(path + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase));
+        if (blocking is null) return false;
+        SyncMessage = $"\"{t.Name}\" chứa thư mục \"{FolderBackup.Name(blocking.Folder)}\" đang được sao lưu. Hãy dừng sao lưu trước khi bỏ đồng bộ.";
+        t.Reset(true);
+        return true;
     }
 
     private bool _suppressMode;
@@ -194,6 +300,7 @@ public partial class SettingsViewModel : ObservableObject
     public async Task ToggleFolderAsync(RootToggle t, bool include)
     {
         if (SelectedAccount is null || t.RootId is null) return;
+        if (!include && HoldsBackup(t)) return;
         if (!include && Confirm is not null && !await Confirm("Bỏ đồng bộ thư mục",
                 $"Thư mục \"{t.Name}\" và mọi thứ bên trong sẽ được gỡ khỏi máy này (vào Thùng rác) sau khi các thay đổi đã lên BlueDrive. Tư liệu trên BlueDrive không bị ảnh hưởng.", "Bỏ đồng bộ"))
         {
@@ -216,6 +323,7 @@ public partial class SettingsViewModel : ObservableObject
     public async Task ToggleRootAsync(RootToggle t, bool include)
     {
         if (SelectedAccount is null) return;
+        if (!include && HoldsBackup(t)) return;
         if (!include && Confirm is not null && !await Confirm("Bỏ đồng bộ thư mục",
                 $"\"{t.Name}\" sẽ được gỡ khỏi máy này (vào Thùng rác) sau khi mọi thay đổi đã lên BlueDrive. Tư liệu trên BlueDrive không bị ảnh hưởng.", "Bỏ đồng bộ"))
         {

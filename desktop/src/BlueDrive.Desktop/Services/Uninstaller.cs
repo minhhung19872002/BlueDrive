@@ -18,18 +18,21 @@ public static class Uninstaller
     public sealed record Result(int Accounts, bool FilesDeleted, bool ProviderRemoved, bool OnlyOfficeRemoved);
 
     /// <param name="registry">False in tests: leaves this computer's Explorer menu and Run key alone.</param>
-    public static Result Run(string baseDir, Ask ask, string? editorsExe = null, bool registry = true)
+    public static Result Run(string baseDir, Ask ask, string? editorsExe = null, bool registry = true, IKnownFolders? knownFolders = null)
     {
         var store = new AccountStore(baseDir);
         var settings = AppSettings.Load(baseDir);
         var accounts = store.Load();
+        var backup = new FolderBackup(() => settings, () => settings.Save(baseDir), knownFolders ?? new WindowsKnownFolders());
+        var backedUp = settings.FolderBackups.Count == 0 ? "" : $"\n\nTrong đó có {string.Join(", ", settings.FolderBackups.Select(b => FolderBackup.Name(b.Folder)))} của máy này đang được sao lưu.";
         var deleteFiles = accounts.Count > 0 && !ask(
             "Giữ lại các tệp đã tải về trong thư mục BlueDrive trên máy này?\n\n" +
-            string.Join("\n", accounts.Select(a => "• " + a.SyncFolder)) +
+            string.Join("\n", accounts.Select(a => "• " + a.SyncFolder)) + backedUp +
             "\n\nCó: giữ lại (mặc định). Không: xóa thư mục khỏi máy (tệp vẫn còn trên BlueDrive).", true);
 
         foreach (var acc in accounts)
         {
+            backup.StopAll(acc.Id, pointer: !deleteFiles); // Windows gets its own Desktop, Documents, Pictures back first
             try { RemoveAccount(acc, deleteFiles); }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or COMException) { Log.Warning(ex, "Gỡ tài khoản {Account}", acc.Username); }
         }
