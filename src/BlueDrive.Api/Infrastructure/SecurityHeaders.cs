@@ -3,6 +3,9 @@ namespace BlueDrive.Api.Infrastructure;
 /// <summary>Defensive headers on every API response (the SPA/nginx and Caddy add their own for static content).</summary>
 public static class SecurityHeaders
 {
+    /// <summary>Set in <see cref="HttpContext.Items"/> by an answer that pages of other sites may frame (OD-052: content of an embedded link).</summary>
+    public static readonly object Embeddable = new();
+
     public static IApplicationBuilder UseBlueDriveSecurityHeaders(this IApplicationBuilder app) => app.Use((ctx, next) =>
     {
         ctx.Response.OnStarting(() =>
@@ -10,7 +13,7 @@ public static class SecurityHeaders
             var h = ctx.Response.Headers;
             h["X-Content-Type-Options"] = "nosniff";
             h["Referrer-Policy"] = "strict-origin-when-cross-origin";
-            h["X-Frame-Options"] = "SAMEORIGIN";
+            if (!ctx.Items.ContainsKey(Embeddable)) h["X-Frame-Options"] = "SAMEORIGIN";
             h["Permissions-Policy"] = "geolocation=(), microphone=(), camera=()";
             h["Cross-Origin-Opener-Policy"] = "same-origin";
             // JSON responses never need to load anything; content streams set their own (sandboxed) CSP.

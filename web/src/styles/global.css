@@ -1330,6 +1330,35 @@ body {
   color: rgba(255, 255, 255, 0.85);
 }
 
+/* A shared file inside a page of another site (/embed/:token): the preview, and one slim line under it. */
+.bd-public.bd-embed {
+  height: 100vh;
+  min-height: 0;
+}
+
+.bd-embed .bd-public-main {
+  padding: 0;
+  min-height: 0;
+  overflow: auto;
+}
+
+.bd-embed .bd-public-stage {
+  max-width: none;
+  height: 100%;
+  min-height: 0;
+  border-radius: 0;
+}
+
+.bd-embed-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 4px 12px;
+  background: var(--bd-surface);
+  border-top: 1px solid var(--bd-border);
+}
+
 .bd-public-preview {
   display: flex;
   align-items: center;

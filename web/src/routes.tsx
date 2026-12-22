@@ -123,6 +123,7 @@ export default function AppRoutes() {
         <Route path="/login" element={<Navigate to="/" replace />} />
         {/* Public share links: anonymous, outside the authenticated layout. */}
         <Route path="/s/:token" element={<PublicSharePage />} />
+        <Route path="/embed/:token" element={<PublicSharePage embedded />} />
         <Route path="/r/:token" element={<FileRequestPage />} />
         {/* ONLYOFFICE Desktop Editors provider: entry page (signed in), logout. */}
         <Route

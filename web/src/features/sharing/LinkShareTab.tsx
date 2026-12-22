@@ -16,7 +16,7 @@ import {
   Tooltip,
   Typography,
 } from 'antd'
-import { CopyOutlined, LinkOutlined, QrcodeOutlined, SaveOutlined, StopOutlined } from '@ant-design/icons'
+import { CodeOutlined, CopyOutlined, LinkOutlined, QrcodeOutlined, SaveOutlined, StopOutlined } from '@ant-design/icons'
 import { useQuery } from '@tanstack/react-query'
 import dayjs, { type Dayjs } from 'dayjs'
 import { useTranslation } from 'react-i18next'
@@ -28,6 +28,7 @@ import { useApiMutation } from '@/hooks/useApiMutation'
 import type { ResourceType, SaveShareLinkRequest, ShareLink, ShareLinkScope } from '@/types/sharing'
 import { copyText } from '@/utils/clipboard'
 import { type PrincipalValue } from './levels'
+import EmbedModal from './EmbedModal'
 import ShareLinkQrModal from './ShareLinkQrModal'
 
 interface LinkShareTabProps {
@@ -64,6 +65,7 @@ export default function LinkShareTab({ resourceType, resourceId, canDownload }: 
   const canShare = !!itemAccess.data?.canShare
   const [form] = Form.useForm<LinkForm>()
   const [qrId, setQrId] = useState<string | null>(null)
+  const [embedding, setEmbedding] = useState(false)
   const audience: ShareLinkScope = Form.useWatch('audience', form) ?? 'existing'
   const levels = useQuery({ queryKey: ['permission-levels'], queryFn: listPermissionLevels, staleTime: 5 * 60_000 })
   const linkLevels = (levels.data ?? []).filter((l) => LINK_LEVELS.includes(l.code))
@@ -190,6 +192,12 @@ export default function LinkShareTab({ resourceType, resourceId, canDownload }: 
             <Tooltip title={t('sharing.qr')}>
               <Button icon={<QrcodeOutlined />} onClick={() => setQrId(current.id)} aria-label={t('sharing.qr')} />
             </Tooltip>
+            {/* OD-052: only a link for anyone shows anything inside another site. */}
+            {current.scope === 'anyone' && (
+              <Tooltip title={t('sharing.embed.title')}>
+                <Button icon={<CodeOutlined />} onClick={() => setEmbedding(true)} aria-label={t('sharing.embed.title')} />
+              </Tooltip>
+            )}
             {canShare && (
               <Popconfirm
                 title={t('sharing.revokeConfirm')}
@@ -306,6 +314,7 @@ export default function LinkShareTab({ resourceType, resourceId, canDownload }: 
           }
         />
       )}
+      {embedding && current?.url && <EmbedModal url={currentUrl} onClose={() => setEmbedding(false)} />}
       {qrId && <ShareLinkQrModal linkId={qrId} onClose={() => setQrId(null)} />}
     </>
   )

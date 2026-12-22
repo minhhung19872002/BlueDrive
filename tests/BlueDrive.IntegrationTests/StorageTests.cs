@@ -522,6 +522,64 @@ public class StorageTests(ApiFactory factory)
         (await c.PostAsync("/api/v1/files/upload", form)).IsSuccessStatusCode.Should().BeFalse();
     }
 
+    /// <summary>OD-196: the phone sends each photo once — a name already in the month's folder is refused, never kept twice.</summary>
+    [Fact]
+    public async Task The_phone_uploads_photos_to_the_camera_roll_once()
+    {
+        var (c, _, _) = await factory.CreateUserClientAsync("bien_tap");
+        var folder = await (await c.PostAsync("/api/v1/me/special-folders/camera-roll", null)).ReadJsonAsync();
+        folder.GetProperty("name").GetString().Should().Be("Camera roll");
+        var (ws, id) = (folder.GetProperty("workspaceId").GetGuid(), folder.GetProperty("id").GetGuid());
+
+        async Task<HttpResponseMessage> Send(string path)
+        {
+            var photo = new ByteArrayContent(Png);
+            photo.Headers.ContentType = new("image/png");
+            using var form = new MultipartFormDataContent
+            {
+                { new StringContent(ws.ToString()), "workspaceId" }, { new StringContent(id.ToString()), "folderId" },
+                { new StringContent(path), "relativePath" }, { new StringContent("fail"), "conflict" }, { photo, "file", path.Split('/')[^1] },
+            };
+            return await c.PostAsync("/api/v1/files/upload", form);
+        }
+
+        (await Send("2026/12/20261222_101530_IMG_0001.png")).StatusCode.Should().Be(HttpStatusCode.OK);
+        (await Send("2026/12/20261222_101530_IMG_0001.png")).StatusCode.Should().Be(HttpStatusCode.Conflict);
+        (await Send("2026/12/20261222_101531_IMG_0001.png")).StatusCode.Should().Be(HttpStatusCode.OK);
+
+        var year = (await (await c.GetAsync($"/api/v1/workspaces/{ws}/items?folderId={id}")).ReadJsonAsync()).GetProperty("items").EnumerateArray().Single();
+        year.GetProperty("name").GetString().Should().Be("2026");
+        var month = (await (await c.GetAsync($"/api/v1/workspaces/{ws}/items?folderId={year.GetProperty("id").GetGuid()}")).ReadJsonAsync()).GetProperty("items").EnumerateArray().Single();
+        (await (await c.GetAsync($"/api/v1/workspaces/{ws}/items?folderId={month.GetProperty("id").GetGuid()}")).ReadJsonAsync()).GetProperty("total").GetInt32().Should().Be(2);
+    }
+
+    /// <summary>OD-052: only the content of a link for anyone, asked for by the embedded page, may be framed by another site.</summary>
+    [Fact]
+    public async Task A_public_link_may_be_framed_by_another_site_only_when_embedded()
+    {
+        var (c, _, _) = await factory.CreateUserClientAsync("bien_tap");
+        var ws = await PersonalWorkspaceAsync(c);
+        var file = (await UploadAsync(c, ws, null, "nhung.png", Png)).GetProperty("fileId").GetGuid();
+
+        async Task<string> Content(bool requireLogin, HttpClient visitor)
+        {
+            var link = await (await c.PostAsJsonAsync("/api/v1/share-links", new { resourceType = "file", resourceId = file, allowDownload = false, requireLogin, scope = requireLogin ? "existing" : "anyone" })).ReadJsonAsync();
+            var token = link.GetProperty("url").GetString()!.Split('/')[^1];
+            var access = (await (await visitor.PostAsJsonAsync($"/api/v1/public/s/{token}/open", new { })).ReadJsonAsync()).GetProperty("accessToken").GetString()!;
+            return $"/api/v1/public/s/{token}/content?access={Uri.EscapeDataString(access)}";
+        }
+
+        var anon = factory.CreateClient();
+        var open = await Content(requireLogin: false, anon);
+        (await anon.GetAsync(open)).Headers.GetValues("X-Frame-Options").Should().Equal("SAMEORIGIN");
+        var framed = await anon.GetAsync(open + "&embed=true");
+        framed.StatusCode.Should().Be(HttpStatusCode.OK);
+        framed.Headers.Contains("X-Frame-Options").Should().BeFalse();
+
+        var signedIn = await Content(requireLogin: true, c);
+        (await c.GetAsync(signedIn + "&embed=true")).Headers.GetValues("X-Frame-Options").Should().Equal("SAMEORIGIN");
+    }
+
     [Fact]
     public async Task Another_product_saves_attachments_in_a_special_folder_with_a_plain_put()
     {

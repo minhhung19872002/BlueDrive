@@ -1253,6 +1253,14 @@
     "gone": "Tư liệu không còn tồn tại"
   },
   "sharing": {
+    "embed": {
+      "title": "Nhúng",
+      "hint": "Dán mã này vào một trang của website hoặc blog. Ai xem được trang đó đều thấy mục này, cho đến khi liên kết bị thu hồi hoặc hết hạn.",
+      "size": "Kích thước",
+      "fullWidth": "Hết chiều ngang × {{height}}",
+      "code": "Mã nhúng",
+      "copy": "Sao chép mã"
+    },
     "copyLink": "Sao chép liên kết",
     "linkCopiedTitle": "Đã sao chép liên kết",
     "linkSettings": "Cài đặt liên kết",
@@ -1695,6 +1703,7 @@
     }
   },
   "publicShare": {
+    "openInBlueDrive": "Mở trong BlueDrive",
     "goneTitle": "Liên kết không còn hiệu lực",
     "notFoundTitle": "Liên kết không tồn tại",
     "notFound": "Liên kết chia sẻ không tồn tại hoặc đã bị gõ sai.",

@@ -1293,6 +1293,14 @@
     "gone": "This item no longer exists"
   },
   "sharing": {
+    "embed": {
+      "title": "Embed",
+      "hint": "Paste this code into a page of your website or blog. Anyone who can see that page sees this item, until the link is revoked or expires.",
+      "size": "Size",
+      "fullWidth": "Full width × {{height}}",
+      "code": "Code",
+      "copy": "Copy code"
+    },
     "copyLink": "Copy link",
     "linkCopiedTitle": "Link copied",
     "linkSettings": "Link settings",
@@ -1734,6 +1742,7 @@
     }
   },
   "publicShare": {
+    "openInBlueDrive": "Open in BlueDrive",
     "goneTitle": "This link is no longer valid",
     "notFoundTitle": "Link not found",
     "notFound": "The sharing link doesn't exist or was mistyped.",

@@ -49,10 +49,15 @@ export async function sendToFileRequest(token: string, file: File, senderName: s
   return data
 }
 
+/** This page is the one other sites frame (/embed/:token, OD-052). */
+export const isEmbedded = () => window.location.pathname.startsWith('/embed/')
+
 /** Direct URL of a shared file's content (Range-enabled). */
 export function publicContentUrl(token: string, access: string, fileId?: string | null, download = false): string {
   const params = new URLSearchParams({ access })
   if (fileId) params.set('fileId', fileId)
   if (download) params.set('download', 'true')
+  // The browser's PDF viewer is a frame in the frame: the answer must allow the other site as well.
+  if (isEmbedded()) params.set('embed', 'true')
   return `${API_BASE_URL}${base(token)}/content?${params.toString()}`
 }

@@ -128,9 +128,9 @@ public class PublicShareController(IAppDbContext db, IPublicLinkTickets tickets,
     [HttpGet("items")]
     public Task<PublicFolderListing> Items(string token, [FromQuery] string access, [FromQuery] Guid? folderId) => Mediator.Send(new ListPublicShareItemsQuery(token, access, folderId));
 
-    /// <summary>Nội dung tệp (Range). download=true chỉ khi liên kết cho phép tải xuống.</summary>
+    /// <summary>Nội dung tệp (Range). download=true chỉ khi liên kết cho phép tải xuống. embed=true: trang nhúng /embed/{token} ở site khác (OD-052).</summary>
     [HttpGet("content")]
-    public async Task Content(string token, [FromQuery] string access, [FromQuery] Guid? fileId, [FromQuery] bool download = false)
+    public async Task Content(string token, [FromQuery] string access, [FromQuery] Guid? fileId, [FromQuery] bool download = false, [FromQuery] bool embed = false)
     {
         var link = await PublicLinks.LoadActiveAsync(db, token, clock.GetUtcNow().UtcDateTime, HttpContext.RequestAborted);
         if (tickets.Read(access) is not { } t || t.LinkId != link.Id) throw new AppException("Phiên xem liên kết đã hết hạn. Vui lòng mở lại liên kết.", 401);
@@ -142,6 +142,7 @@ public class PublicShareController(IAppDbContext db, IPublicLinkTickets tickets,
         var range = Request.Headers.Range.ToString();
         if (download && (string.IsNullOrEmpty(range) || range.StartsWith("bytes=0-")))
             await audit.LogAsync(new AuditEntry(AuditAction.Download, ResourceType.File, file.Id, file.Name, file.WorkspaceId, new { shareLink = link.Id, via = "public_link" }, t.UserId));
+        if (embed && !link.RequireLogin) HttpContext.Items[SecurityHeaders.Embeddable] = true;
         await ContentStreaming.WriteFileAsync(HttpContext, content, version, file.Name, file.MimeType, !download);
     }
 

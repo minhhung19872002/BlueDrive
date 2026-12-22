@@ -1,6 +1,6 @@
 import { useEffect } from 'react'
 import { Button, Result, Spin, Typography } from 'antd'
-import { DownloadOutlined, LoginOutlined } from '@ant-design/icons'
+import { DownloadOutlined, ExportOutlined, LoginOutlined } from '@ant-design/icons'
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { Link, useParams } from 'react-router-dom'
@@ -71,8 +71,11 @@ function FileView({ token, access, info, allowDownload }: { token: string; acces
   )
 }
 
-/** Public page /s/:token (#49): login / access gate for restricted links, then file preview or folder browsing. */
-export default function PublicSharePage() {
+/**
+ * Public page /s/:token (#49): login / access gate for restricted links, then file preview or folder browsing.
+ * `embedded`: the same inside a page of another site (/embed/:token, OD-052) — a slim bar, and BlueDrive opens in a tab of its own.
+ */
+export default function PublicSharePage({ embedded = false }: { embedded?: boolean }) {
   const { token = '' } = useParams<{ token: string }>()
   const { t } = useTranslation()
   const branding = useBranding()
@@ -101,9 +104,15 @@ export default function PublicSharePage() {
         title={t('publicShare.loginTitle')}
         subTitle={t('publicShare.loginHint')}
         extra={
-          <Button type="primary" icon={<LoginOutlined />} onClick={() => bffSignIn()}>
-            {t('auth.login')}
-          </Button>
+          embedded ? (
+            <Button type="primary" href={`/s/${token}`} target="_blank">
+              {t('publicShare.openInBlueDrive')}
+            </Button>
+          ) : (
+            <Button type="primary" icon={<LoginOutlined />} onClick={() => bffSignIn()}>
+              {t('auth.login')}
+            </Button>
+          )
         }
       />
     )
@@ -116,6 +125,23 @@ export default function PublicSharePage() {
         <FileView token={token} access={access} info={data} allowDownload={canDownload} />
       )
   else body = <Spin size="large" />
+
+  if (embedded)
+    return (
+      <div className="bd-public bd-embed">
+        <main className="bd-public-main">{body}</main>
+        {data && (
+          <footer className="bd-embed-bar">
+            <Typography.Text ellipsis title={data.name}>
+              <FileTypeIcon type={data.resourceType === 'folder' ? 'folder' : 'file'} mediaType={data.mediaType} extension={data.extension} size={16} /> {data.name}
+            </Typography.Text>
+            <Button size="small" type="link" href={`/s/${token}`} target="_blank" icon={<ExportOutlined />}>
+              {t('publicShare.openInBlueDrive')}
+            </Button>
+          </footer>
+        )}
+      </div>
+    )
 
   return (
     <div className="bd-public">
