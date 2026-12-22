@@ -38,7 +38,7 @@ Sổ đối chiếu chưa thử trên SharePoint thật (Z6) — mọi so sánh 
 |---|---|---|---|---|---|---|
 | 1. Trang bắt đầu SharePoint (start page / home) | 10 | 0 | 0 | 0 | 2 | 12 |
 | 2. Site | 38 | 1 | 0 | 2 | 2 | 43 |
-| 3. Trang (pages) | 36 | 1 | 1 | 0 | 2 | 40 |
+| 3. Trang (pages) | 37 | 1 | 0 | 0 | 2 | 40 |
 | 4. Khối nội dung (web parts) | 31 | 1 | 0 | 1 | 10 | 43 |
 | 5. Tin tức (news) | 12 | 0 | 0 | 0 | 2 | 14 |
 | 6. Thư viện tài liệu | 33 | 0 | 0 | 0 | 1 | 34 |
@@ -50,7 +50,7 @@ Sổ đối chiếu chưa thử trên SharePoint thật (Z6) — mọi so sánh 
 | 12. Quản trị site (phần người dùng chạm tới của SharePoint admin center) | 21 | 1 | 1 | 3 | 1 | 27 |
 | 13. Quy trình duyệt và tự động hoá | 3 | 0 | 0 | 1 | 3 | 7 |
 | 14. Di động và trợ năng | 7 | 1 | 0 | 0 | 1 | 9 |
-| **Tổng** | **282** | **5** | **2** | **10** | **28** | **327** |
+| **Tổng** | **283** | **5** | **1** | **10** | **28** | **327** |
 
 ## 1. Trang bắt đầu SharePoint (start page / home)
 
@@ -130,7 +130,7 @@ Sổ đối chiếu chưa thử trên SharePoint thật (Z6) — mọi so sánh 
 | SP-062 | Phần dọc (vertical section) | Có | `vertical` (tối đa một phần dọc, kiểm ở máy chủ) | [P] |
 | SP-063 | Nền phần (màu nhấn, ảnh) | Có | `BackgroundSchema` none/neutral/soft/strong/image; cảnh báo tương phản `sectionImageContrast` | [P] |
 | SP-064 | Phần thu gọn được (collapsible section) | Có | `CollapsibleSchema` (tiêu đề, mở sẵn, đường chia) | [P] |
-| SP-065 | Flexible section (đặt khối tự do trên lưới) | Chưa | Chỉ có bố cục cột cố định | S: "Add sections and columns on a SharePoint modern page" † |
+| SP-065 | Flexible section (đặt khối tự do trên lưới) | Có | Bố cục *Linh hoạt*: lưới 12 cột, kéo và đổi cỡ khối bằng chuột, bằng bàn phím (Alt+mũi tên, thêm Shift để đổi cỡ) hoặc ô số trong ngăn thuộc tính; khối bị đè tự nhường xuống dưới, khối cao hơn chỗ của nó không bị cắt, màn hẹp xếp một cột theo thứ tự đọc (`FlexibleSection`, `PageContentTests.A_flexible_section…`, `flexible.layout.ts`). Chưa kéo được khối sang phần khác | S: "Add sections and columns on a SharePoint modern page" † |
 | SP-066 | Trình soạn: thêm/chép/di chuyển/xoá khối, hoàn tác, tự lưu | Có | S-204; kéo thả bằng bàn phím (Alt+mũi tên) | [P] |
 | SP-067 | Xem trước trang theo thiết bị (điện thoại/máy tính bảng) | Có | Trình soạn trang (S-204): nút *Xem trên máy tính*, *Xem trên máy tính bảng* (768 px) và *Xem trên điện thoại* (375 px, một cột như trên điện thoại thật) | [P] |
 | SP-068 | Soạn chung thời gian thực (co-authoring) | Có | S-206; `PageTests.Editors_edit_a_page_together_through_the_live_session`, E2E "two editors write the same page together" | [P] |
@@ -471,7 +471,7 @@ Các dòng `Chưa` / `Một phần` mà người dùng hằng ngày gặp, xếp
 | 14 | SP-230 | Trang "Danh sách của tôi" | Route `/lists` gom danh sách gần đây/yêu thích giữa các site (bảng `recent_items` có sẵn), cắt quyền — **xong 15/12** |
 | 15 | SP-184 | Files that need attention | Truy vấn tệp thiếu cột bắt buộc của kiểu nội dung, đếm ở đầu thư viện, lọc nhanh để điền — **xong 15/12** |
 | 16 | SP-172 | Document sets | Thư mục có kiểu nội dung "bộ tài liệu": cột chung đẩy xuống tệp, trang chào, phiên bản cả bộ — **xong 23/12** |
-| 17 | SP-065 | Flexible section | Kiểu phần `flex` lưới 12 cột × hàng, khối có toạ độ (x, y, w, h), kiểm chồng lấn ở `PageContent`, Yjs giữ toạ độ như thuộc tính khối |
+| 17 | SP-065 | Flexible section — **xong 23/12** | Kiểu phần `flex` lưới 12 cột × hàng, khối có toạ độ (x, y, w, h), kiểm chồng lấn ở `PageContent`, Yjs giữ toạ độ như thuộc tính khối |
 | 18 | SP-026 | App bar | Thanh trái của BlueDrive thêm ngăn "Site của tôi / Tin của tôi / Tệp" dùng API sẵn có |
 | 19 | SP-280 | Sửa điều hướng tại chỗ | Nút "Sửa" trên `SiteNavMenu` mở `NavigationEditor` dạng ngăn kéo ngay trên site |
 | 20 | SP-040 / SP-038 | Cài đặt chia sẻ site, Check Permissions cho chủ site | Tab Quyền của site: "chỉ chủ site được chia sẻ" (thu hẹp `SharingPolicy`) và ô "kiểm quyền của một người" gọi bộ máy quyền hiện có |

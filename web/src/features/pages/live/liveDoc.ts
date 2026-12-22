@@ -2,7 +2,9 @@ import * as Y from 'yjs'
 import { DOMParser as PmDomParser } from '@tiptap/pm/model'
 import { getHTMLFromFragment } from '@tiptap/core'
 import { prosemirrorToYXmlFragment, yXmlFragmentToProseMirrorRootNode } from '@tiptap/y-tiptap'
-import type { PageContent, PageSection, SectionLayout, TitleArea, WebPart } from '@/api/pages'
+import type { GridBox, PageContent, PageSection, SectionLayout, TitleArea, WebPart } from '@/api/pages'
+import { arrange, fromColumns, step, type Direction, type Placed } from '../flexGrid'
+import { COLUMN_COUNT, COLUMN_SHARES } from '../pageLayout'
 import { textSchema } from '../richText'
 
 /*
@@ -10,7 +12,7 @@ import { textSchema } from '../richText'
  *   meta      Y.Map    top-level values of the content except the sections (schemaVersion, titleArea …), plain JSON
  *   title     Y.Text   the page title (merged character by character)
  *   sections  Y.Array  of section maps: plain values + "columns" (Y.Array of Y.Array of web part maps)
- *   web part  Y.Map    plain values (id, type, audiences) + "props" (Y.Map of plain JSON, merged key by key)
+ *   web part  Y.Map    plain values (id, type, audiences, grid) + "props" (Y.Map of plain JSON, merged key by key)
  *                      + "body" (Y.XmlFragment: the rich text of inline web parts, merged character by character by TipTap)
  * The server never reads it: editors turn it back into the page content (toContent) and auto-save that.
  */
@@ -21,7 +23,6 @@ export const SEED_CLIENT = 1
 export const LOCAL = 'local'
 
 const INLINE_TYPES = new Set(['text'])
-const COLUMN_COUNT: Record<SectionLayout, number> = { one: 1, two: 2, three: 3, oneThirdLeft: 2, oneThirdRight: 2, fullWidth: 1 }
 
 type Json = unknown
 const same = (a: Json, b: Json) => JSON.stringify(a) === JSON.stringify(b)
@@ -219,7 +220,29 @@ export function updateSection(doc: Y.Doc, id: string, patch: Partial<PageSection
   }, LOCAL)
 }
 
-/** A new layout keeps every web part: extra columns fold into the last kept one. */
+type PartMaps = Y.Array<Y.Map<unknown>>
+
+/** What placing web parts needs to know of them. */
+const boxesOf = (col: PartMaps) => col.toArray().map((m) => ({ id: m.get('id'), grid: m.get('grid') }) as WebPart)
+
+function setPlaces(col: PartMaps, places: Map<string, GridBox>) {
+  col.forEach((m) => {
+    const grid = places.get(String(m.get('id')))
+    if (grid && !same(m.get('grid'), grid)) m.set('grid', plain(grid))
+  })
+}
+
+const placesOf = (placed: Placed[]) => new Map(placed.map((p) => [p.wp.id, p.grid]))
+
+/** Puts one web part of a flexible section somewhere (dragged, resized); the ones in the way go below it. */
+export function placeWebPart(doc: Y.Doc, id: string, grid: GridBox) {
+  doc.transact(() => {
+    const at = locate(doc, id)
+    if (at) setPlaces(at.col, placesOf(arrange(boxesOf(at.col), { id, grid })))
+  }, LOCAL)
+}
+
+/** A new layout keeps every web part: extra columns fold into the last kept one; a flexible section starts from where they stood. */
 export function relayoutSection(doc: Y.Doc, id: string, layout: SectionLayout) {
   doc.transact(() => {
     const i = sectionIndex(doc, id)
@@ -227,6 +250,19 @@ export function relayoutSection(doc: Y.Doc, id: string, layout: SectionLayout) {
     const map = sectionsOf(doc).get(i)
     const columns = map.get('columns') as Y.Array<Y.Array<Y.Map<unknown>>>
     const n = COLUMN_COUNT[layout]
+    const from = map.get('layout') as SectionLayout
+    if (from === layout) return
+    const places = layout === 'flexible' ? fromColumns(columns.toArray().map((c) => ({ webParts: boxesOf(c) })), COLUMN_SHARES[from]) : null
+    if (from === 'flexible') {
+      const col = columns.get(0)
+      const inOrder = arrange(boxesOf(col)).map((p) => {
+        const copy = cloneWebPart(col.toArray().find((m) => m.get('id') === p.wp.id)!)
+        copy.delete('grid')
+        return copy
+      })
+      col.delete(0, col.length)
+      col.push(inOrder)
+    }
     while (columns.length < n) columns.push([new Y.Array<Y.Map<unknown>>()])
     if (columns.length > n) {
       const last = columns.get(n - 1)
@@ -234,6 +270,7 @@ export function relayoutSection(doc: Y.Doc, id: string, layout: SectionLayout) {
       if (moved.length > 0) last.push(moved)
       columns.delete(n, columns.length - n)
     }
+    if (places) setPlaces(columns.get(0), places)
     map.set('layout', layout)
   }, LOCAL)
 }
@@ -302,11 +339,15 @@ export function updateWebPart(doc: Y.Doc, id: string, patch: Partial<WebPart>) {
   }, LOCAL)
 }
 
-export function moveWebPart(doc: Y.Doc, id: string, dir: 'up' | 'down' | 'left' | 'right') {
+export function moveWebPart(doc: Y.Doc, id: string, dir: Direction) {
   doc.transact(() => {
     const at = locate(doc, id)
     if (!at) return
     const sections = sectionsOf(doc)
+    if (sections.get(at.s).get('layout') === 'flexible') {
+      setPlaces(at.col, placesOf(step(boxesOf(at.col), id, dir)))
+      return
+    }
     const copy = cloneWebPart(at.map)
     const put = (col: Y.Array<Y.Map<unknown>>, i: number) => col.insert(i, [copy])
     if (dir === 'up' || dir === 'down') {

@@ -124,6 +124,30 @@ public class PageContentTests
         FluentActions.Invoking(() => PageContent.Validate(twoVertical, S, Ctx)).Should().Throw<AppException>().WithMessage("*một phần dọc*");
     }
 
+    /// <summary>SP-065: web parts anywhere on 12 columns; overlaps left by two editors are arranged, not refused.</summary>
+    [Fact]
+    public void A_flexible_section_gives_every_part_its_own_place_in_reading_order()
+    {
+        JsonObject Part(string id, JsonNode? grid)
+        {
+            var wp = PageContent.WebPart("text", new JsonObject { ["html"] = $"<p>{id}</p>" });
+            wp["id"] = id;
+            if (grid is not null) wp["grid"] = grid;
+            return wp;
+        }
+        JsonObject At(int x, int y, int w, int h) => new() { ["x"] = x, ["y"] = y, ["w"] = w, ["h"] = h };
+        List<string> Places(string layout, params JsonObject[] parts) =>
+            PageContent.Validate(PageContent.New(null, [PageContent.Section(layout, [parts])]), S, Ctx)["sections"]![0]!["columns"]![0]!["webParts"]!.AsArray()
+                .Select(w => $"{w!["id"]} {w["grid"]?["x"]},{w["grid"]?["y"]} {w["grid"]?["w"]}x{w["grid"]?["h"]}").ToList();
+
+        Places("flexible", Part("right", At(6, 0, 6, 4)), Part("none", null), Part("left", At(0, 0, 6, 8)), Part("over", At(4, 2, 4, 3)), Part("wide", At(9, 20, 8, 2)))
+            .Should().Equal("left 0,0 6x8", "right 6,0 6x4", "over 4,8 4x3", "wide 4,20 8x2", "none 0,22 6x6");
+        Places("flexible").Should().BeEmpty();
+        Places("one", Part("a", At(1, 1, 1, 1))).Should().Equal("a , x");
+        FluentActions.Invoking(() => Places("flexible", Part("a", At(12, 0, 1, 1)))).Should().Throw<AppException>().WithMessage("*grid*");
+        FluentActions.Invoking(() => Places("flexible", Part("a", "x"))).Should().Throw<AppException>().WithMessage("*grid*");
+    }
+
     [Fact]
     public void An_events_part_reads_a_list_or_the_site_hub()
     {

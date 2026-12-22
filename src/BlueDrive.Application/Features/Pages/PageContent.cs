@@ -9,7 +9,7 @@ namespace BlueDrive.Application.Features.Pages;
 
 /// <summary>
 /// A page's canonical JSON (spec 2.2): <c>{ schemaVersion, titleArea, sections: [{ id, layout, vertical, background, collapsible, audiences,
-/// columns: [{ webParts: [{ id, type, props, audiences }] }] }] }</c>. Checked and cleaned on the server before saving; upgraded to the current
+/// columns: [{ webParts: [{ id, type, props, audiences, grid }] }] }] }</c>. Checked and cleaned on the server before saving; upgraded to the current
 /// schema version when an older page is read; trimmed to the viewer's audiences.
 /// </summary>
 public static class PageContent
@@ -20,7 +20,7 @@ public static class PageContent
     /// <summary>Columns per section layout (S-203).</summary>
     public static readonly IReadOnlyDictionary<string, int> SectionLayouts = new Dictionary<string, int>
     {
-        ["one"] = 1, ["two"] = 2, ["three"] = 3, ["oneThirdLeft"] = 2, ["oneThirdRight"] = 2, ["fullWidth"] = 1,
+        ["one"] = 1, ["two"] = 2, ["three"] = 3, ["oneThirdLeft"] = 2, ["oneThirdRight"] = 2, ["fullWidth"] = 1, [FlexibleSection.Layout] = 1,
     };
 
     /// <summary>Web parts a full-width section accepts (wide media and simple blocks).</summary>
@@ -143,6 +143,8 @@ public static class PageContent
                     if (layout == "fullWidth" && !FullWidthTypes.Contains(type.Key)) errors.Add($"{wpath}: khối \"{type.Key}\" không đặt được trong phần toàn chiều rộng");
                     if (wp["id"]?.GetValue<string>() is not { Length: > 0 and <= 40 } wid || !ids.Add(wid)) wp["id"] = Guid.NewGuid().ToString("N")[..12];
                     CheckAudiences(wp, wpath, errors);
+                    if (layout != FlexibleSection.Layout) wp.Remove("grid");
+                    else if (wp["grid"] is { } grid) errors.AddRange(JsonSchemaLite.Validate(FlexibleSection.GridSchema, grid, $"{wpath}.grid"));
                     var props = wp["props"] as JsonObject ?? new JsonObject();
                     wp["props"] = props;
                     var found = JsonSchemaLite.Validate(type.Schema, props, $"{wpath}.props");
@@ -150,6 +152,7 @@ public static class PageContent
                     try { type.Clean?.Invoke(props, sanitizer, ctx); }
                     catch (AppException ex) { errors.Add($"{wpath}: {ex.Message}"); }
                 }
+                if (layout == FlexibleSection.Layout && errors.Count == 0) FlexibleSection.Arrange(webParts);
             }
         }
         if (errors.Count > 0) throw new AppException("Nội dung trang không hợp lệ: " + string.Join("; ", errors.Take(10)));

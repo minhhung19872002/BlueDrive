@@ -76,7 +76,8 @@ Bảng theo dõi: `docs/so-sanh-onedrive.md` và `docs/so-sanh-sharepoint.md`. K
 | OD-187 | Tự gắn nhãn theo nội dung (DLP); nhãn cắt liên kết và khách đã có | 05dc2cd |
 | OD-182 | Vụ việc eDiscovery: tìm, giữ, xuất | 50f0a96 |
 | SP-172 | Bộ tài liệu: cột dùng chung, phiên bản cả bộ | dff7cf3 |
-| OD-130 | Mở và lưu bằng Word, Excel, PowerPoint trên máy | (xem `git log`) |
+| OD-130 | Mở và lưu bằng Word, Excel, PowerPoint trên máy | d90be83 |
+| SP-065 | Phần linh hoạt: đặt khối tự do trên lưới 12 cột | (xem `git log`) |
 
 Tổng còn lại sau đợt này:
 - OneDrive: 178 Có, 12 Một phần, 4 Chưa.

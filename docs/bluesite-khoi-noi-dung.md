@@ -10,14 +10,16 @@ bảo đảm hai sổ có cùng khoá. API trả danh sách lược đồ: `GET 
 { "schemaVersion": 1,
   "titleArea": { "style": "image|plain|colorBlock|overlap", "imageFileId": "…", "focalX": 50, "focalY": 50, "alignment": "left|center",
                  "showAuthor": true, "authorName": "…", "showPublishedDate": true, "topicHeader": "≤ 40 ký tự", "showTopicHeader": true, "hidden": false },
-  "sections": [ { "id": "…", "layout": "one|two|three|oneThirdLeft|oneThirdRight|fullWidth", "vertical": false,
+  "sections": [ { "id": "…", "layout": "one|two|three|oneThirdLeft|oneThirdRight|fullWidth|flexible", "vertical": false,
                   "background": { "kind": "none|neutral|soft|strong|image", "imageFileId": "…", "overlay": 40 },
                   "collapsible": { "enabled": true, "title": "…", "expanded": true }, "audiences": ["principal id"],
-                  "columns": [ { "webParts": [ { "id": "…", "type": "text", "props": { }, "audiences": [] } ] } ] } ] }
+                  "columns": [ { "webParts": [ { "id": "…", "type": "text", "props": { }, "audiences": [], "grid": { "x": 0, "y": 0, "w": 6, "h": 6 } } ] } ] } ] }
 ```
 
 - Tối đa 100 phần, 300 khối; số cột phải khớp bố cục; một phần dọc (bố cục `one`) bên phải; phần toàn chiều rộng chỉ nhận `hero`, `image`,
   `imageGallery`, `banner`, `embed`, `spacer`, `divider`, `text`, `callToAction`.
+- `grid`: chỉ có trong phần `flexible` (một cột); vị trí và cỡ của khối theo ô của lưới 12 cột. Máy chủ xếp lại khi lưu: khối đè lên khối khác bị đẩy xuống dưới,
+  khối thiếu `grid` xuống cuối, và mảng được sắp theo thứ tự đọc.
 - `audiences`: phần/khối chỉ gửi cho người thuộc một trong các đối tượng (lọc ở máy chủ, người soạn thấy tất cả).
 - Thuộc tính lạ bị từ chối (`additionalProperties: false`); văn bản thuần (tiêu đề, chú thích, nhãn) bị bỏ thẻ; liên kết chỉ http(s), mailto,
   đường dẫn bắt đầu bằng `/` hoặc neo `#`.

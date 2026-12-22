@@ -430,7 +430,15 @@
       "three": "Three columns",
       "oneThirdLeft": "One-third left",
       "oneThirdRight": "One-third right",
-      "fullWidth": "Full width"
+      "fullWidth": "Full width",
+      "flexible": "Flexible"
+    },
+    "flex": {
+      "place": "Position and size",
+      "column": "Column (1–12)",
+      "row": "Row",
+      "width": "Width (columns)",
+      "height": "Height (rows)"
     },
     "pageLayouts": {
       "article": "Article",

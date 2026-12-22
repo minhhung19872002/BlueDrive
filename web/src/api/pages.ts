@@ -3,13 +3,23 @@ import { cleanParams } from './http'
 
 export type PageLayout = 'article' | 'home' | 'blank' | 'app'
 export type PageStatus = 'draft' | 'published' | 'scheduled' | 'pending_approval'
-export type SectionLayout = 'one' | 'two' | 'three' | 'oneThirdLeft' | 'oneThirdRight' | 'fullWidth'
+export type SectionLayout = 'one' | 'two' | 'three' | 'oneThirdLeft' | 'oneThirdRight' | 'fullWidth' | 'flexible'
+
+/** A web part's place in a flexible section, in cells of its 12 columns (SP-065). */
+export interface GridBox {
+  x: number
+  y: number
+  w: number
+  h: number
+}
 
 export interface WebPart {
   id: string
   type: string
   props: Record<string, unknown>
   audiences?: string[]
+  /** In a flexible section only. */
+  grid?: GridBox
 }
 
 export interface PageSection {

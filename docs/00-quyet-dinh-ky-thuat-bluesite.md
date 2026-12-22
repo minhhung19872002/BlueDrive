@@ -1593,3 +1593,7 @@ Mã ở `src/BlueDrive.Api/BlueAdmin/`, phép thử `BlueAdminContractTests`.
   được khoá khi có người đang soạn trên web. Lưu chỉ được ghi đè đúng phiên bản Office đã đọc (412 nếu khác). GET **phải** trả 304 theo
   `If-None-Match`: nếu trả lại cả tệp, "Enable Editing" ở Protected View lặp vô hạn (thấy khi thử với Word thật; WebDAV mẫu trả 304). Nhãn có dấu
   chìm và quyền *Chỉ xem* không mở được bằng Office vì tệp phải xuống máy.
+- **SP-065 phần linh hoạt (2026-12-23).** Kiểu phần `flexible` là một cột mà mỗi khối mang `grid` (x, y, w, h theo ô của lưới 12 cột). Khối chồng nhau
+  được xếp lại chứ không bị từ chối: hai người cùng kéo có thể để lại hai khối đè nhau, và từ chối thì trang không tự lưu được nữa. Luật xếp viết hai
+  lần (`FlexibleSection.Arrange` và `flexGrid.ts`), phải sửa cùng nhau. Chiều cao là tối thiểu (`grid-auto-rows: minmax(24px, auto)`) nên nội dung dài
+  đẩy phần dưới xuống thay vì bị cắt. Máy chủ lưu khối theo thứ tự đọc để tìm kiếm, đọc to và màn hẹp không phải biết về lưới.

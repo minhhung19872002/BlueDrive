@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next'
 import type { Page, PageContent, PageSection, TitleArea, WebPart } from '@/api/pages'
 import type { Site } from '@/api/sites'
 import { formatDateTime } from '@/utils/format'
+import { arrange, gridStyle } from './flexGrid'
 import { SECTION_COLUMNS, withAnchors } from './pageLayout'
 import { useFileUrl, WebPartEnvContext, type WebPartEnv } from './webparts/context'
 import { webParts } from './webparts/registry'
@@ -42,7 +43,17 @@ export function TitleAreaView({ area, page, title, editTitle }: { area: TitleAre
 function SectionView({ section }: { section: PageSection }) {
   const bg = section.background?.kind && section.background.kind !== 'none' ? `bs-bg-${section.background.kind}` : ''
   const image = useFileUrl(section.background?.kind === 'image' ? section.background.imageFileId : undefined)
-  const body = (
+  const body = section.layout === 'flexible' ? (
+    <div className="bs-flex-grid">
+      {arrange(section.columns.flatMap((c) => c.webParts)).map(({ wp, grid }) => (
+        <div key={wp.id} className="bs-flex-item" style={gridStyle(grid)}>
+          <div className="bs-webpart" data-type={wp.type}>
+            <WebPartView wp={wp} />
+          </div>
+        </div>
+      ))}
+    </div>
+  ) : (
     <div className={`bs-section-grid bs-section-${section.layout}`} style={{ gridTemplateColumns: SECTION_COLUMNS[section.layout] }}>
       {section.columns.map((c, i) => (
         <div key={i} className="bs-column">

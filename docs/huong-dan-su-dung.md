@@ -151,6 +151,8 @@ danh sách gần đây (và điều hướng toàn cục của tổ chức, nế
 - **Trang**: *Trang* → *Mới*. Trình soạn có các phần (1–3 cột, toàn chiều rộng) và **khối**: văn bản, ảnh, hero, liên kết nhanh, tin, sự kiện,
   danh sách, thư viện, nhúng, khối tuỳ chỉnh đã duyệt… Lưu bản nháp, **Xuất bản** (hoặc hẹn giờ, hoặc gửi duyệt nếu site bật duyệt trang).
   Trang có phiên bản, so sánh, khôi phục; bản dịch sang ngôn ngữ khác của site; đối tượng (nhóm thấy trang trong khối Tin/Nội dung nổi bật).
+- **Phần linh hoạt**: khi soạn trang, chọn bố cục *Linh hoạt* rồi kéo khối bằng tay nắm ở góc trên trái, đổi cỡ ở góc dưới phải. Bằng bàn phím: *Alt + mũi tên*
+  để dời, *Alt + Shift + mũi tên* để đổi cỡ. Trên điện thoại các khối xếp thành một cột.
 - **Cùng soạn trang**: nhiều người có quyền sửa mở cùng một trang và soạn cùng lúc: chữ, khối, phần, tiêu đề của người khác hiện ra ngay;
   thanh công cụ hiện *Đang sửa cùng* với ảnh đại diện từng người, khối người khác đang chọn có viền màu kèm tên, con trỏ của họ hiện trong khối
   văn bản. *Hoàn tác* chỉ lùi thay đổi của chính bạn. *Bỏ thay đổi* bỏ cả thay đổi chưa lưu bản nháp của người cùng sửa (trình soạn của họ tải lại).

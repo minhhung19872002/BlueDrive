@@ -430,7 +430,15 @@
       "three": "Ba cột",
       "oneThirdLeft": "Một phần ba trái",
       "oneThirdRight": "Một phần ba phải",
-      "fullWidth": "Toàn chiều rộng"
+      "fullWidth": "Toàn chiều rộng",
+      "flexible": "Linh hoạt"
+    },
+    "flex": {
+      "place": "Vị trí và kích thước",
+      "column": "Cột (1–12)",
+      "row": "Hàng",
+      "width": "Chiều rộng (cột)",
+      "height": "Chiều cao (hàng)"
     },
     "pageLayouts": {
       "article": "Bài viết",

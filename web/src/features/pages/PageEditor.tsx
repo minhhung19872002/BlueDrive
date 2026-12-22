@@ -35,6 +35,7 @@ import {
   releasePage,
   saveDraft,
   type Page,
+  type GridBox,
   type PageContent,
   type PageSection,
   type SectionLayout,
@@ -43,7 +44,9 @@ import {
 import type { Site } from '@/api/sites'
 import { checkAccessibility } from './accessibility'
 import PageRenderer, { TitleAreaView, WebPartView } from './PageRenderer'
-import { SECTION_COLUMNS, withAnchors } from './pageLayout'
+import FlexCanvas from './FlexCanvas'
+import { arrange, fit, freePlace, GRID_COLUMNS } from './flexGrid'
+import { COLUMN_COUNT, SECTION_COLUMNS, withAnchors } from './pageLayout'
 import RichTextEditor from './RichTextEditor'
 import { WebPartEnvContext } from './webparts/context'
 import { AudiencePicker, PropertyPane } from './webparts/panes'
@@ -53,8 +56,7 @@ import { applyServerHtml, bodyOf, LOCAL, metaOf, sectionsOf, titleOf, toContent 
 import { useLiveSession, type LivePerson } from './live/useLiveSession'
 
 const newId = () => Math.random().toString(36).slice(2, 14)
-const LAYOUTS: SectionLayout[] = ['one', 'two', 'three', 'oneThirdLeft', 'oneThirdRight', 'fullWidth']
-const COLUMN_COUNT: Record<SectionLayout, number> = { one: 1, two: 2, three: 3, oneThirdLeft: 2, oneThirdRight: 2, fullWidth: 1 }
+const LAYOUTS: SectionLayout[] = ['one', 'two', 'three', 'oneThirdLeft', 'oneThirdRight', 'fullWidth', 'flexible']
 const FULL_WIDTH_TYPES = ['hero', 'image', 'imageGallery', 'banner', 'embed', 'spacer', 'divider', 'text', 'callToAction']
 const clone = <T,>(v: T): T => JSON.parse(JSON.stringify(v)) as T
 
@@ -340,7 +342,7 @@ export default function PageEditor({ site, page, onExit }: { site: Site; page: P
     const section = sections[s]
     if (!doc || !section) return
     const def = webParts[type]!
-    const wp: WebPart = { id: newId(), type, props: def.defaults() }
+    const wp: WebPart = { id: newId(), type, props: def.defaults(), ...(section.layout === 'flexible' ? { grid: freePlace(section.columns[0]!.webParts) } : {}) }
     live.insertWebPart(doc, section.id, c, at, wp)
     setSelection({ kind: 'webPart', id: wp.id })
     focusWebPart(wp.id, false)
@@ -369,7 +371,7 @@ export default function PageEditor({ site, page, onExit }: { site: Site; page: P
     return p ? { style: { outline: `2px solid ${p.color}`, outlineOffset: 2 }, label: <span className="bs-live-tag" style={{ background: p.color }}>{p.name}</span> } : null
   }
 
-  // Keyboard (spec 8): Alt+↑/↓/←/→ moves the selected web part, Alt+Shift+↑/↓ its section; Ctrl+Z / Ctrl+Y.
+  // Keyboard (spec 8): Alt+↑/↓/←/→ moves the selected web part (Alt+Shift: its size in a flexible section) or section; Ctrl+Z / Ctrl+Y.
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
     const target = e.target as HTMLElement
     const typing = target.isContentEditable || ['INPUT', 'TEXTAREA'].includes(target.tagName)
@@ -387,10 +389,23 @@ export default function PageEditor({ site, page, onExit }: { site: Site; page: P
     if (!dir) return
     e.preventDefault()
     if (selection.kind === 'webPart' && !e.shiftKey) moveWebPart(selection.id, dir)
+    if (selection.kind === 'webPart' && e.shiftKey && selectedPlace)
+      placeSelected({ w: selectedPlace.w + (dir === 'left' ? -1 : dir === 'right' ? 1 : 0), h: selectedPlace.h + (dir === 'up' ? -1 : dir === 'down' ? 1 : 0) })
     if (selection.kind === 'section' && (dir === 'up' || dir === 'down')) moveSection(sections.findIndex((s) => s.id === selection.id), dir === 'up' ? -1 : 1)
   }
 
   const selectedWp = selection?.kind === 'webPart' ? (() => { const at = locate(content, selection.id); return at ? content.sections[at.s]!.columns[at.c]!.webParts[at.i]! : null })() : null
+  // Its place, when it stands in a flexible section.
+  const selectedPlace = (() => {
+    const at = selectedWp && locate(content, selectedWp.id)
+    const section = at ? sections[at.s]! : null
+    return section?.layout === 'flexible' ? arrange(section.columns[0]!.webParts).find((p) => p.wp.id === selectedWp!.id)!.grid : null
+  })()
+  const placeSelected = (patch: Partial<GridBox>) => {
+    if (!doc || !selectedWp || !selectedPlace) return
+    const next = { ...selectedPlace, ...patch }
+    live.placeWebPart(doc, selectedWp.id, fit({ ...next, w: Math.min(next.w, GRID_COLUMNS - next.x) }))
+  }
   const selectedSection = selection?.kind === 'section' ? sections.find((s) => s.id === selection.id) : undefined
   const issues = useMemo(() => (checking ? checkAccessibility(content, title) : []), [checking, content, title])
   const prepared = useMemo(() => withAnchors(content), [content])
@@ -407,6 +422,54 @@ export default function PageEditor({ site, page, onExit }: { site: Site; page: P
       </Space>
     )
   if (!session) return <Spin style={{ display: 'block', margin: '48px auto' }} description={t('pages.live.joining')}><div /></Spin>
+
+  const webPartBox = (wp: WebPart, section: PageSection) => {
+    const def = webParts[wp.type]
+    const selected = selection?.kind === 'webPart' && selection.id === wp.id
+    return (
+      <div
+        className={`bs-webpart bs-editable ${selected ? 'bs-selected' : ''}`}
+        tabIndex={0}
+        role="group"
+        data-wp-id={wp.id}
+        aria-label={def ? t(def.label) : wp.type}
+        onFocus={() => !quietFocus.current && setSelection({ kind: 'webPart', id: wp.id })}
+        onClick={(e) => (e.stopPropagation(), setSelection({ kind: 'webPart', id: wp.id }))}
+        style={otherMark(wp.id)?.style}
+      >
+        {otherMark(wp.id)?.label}
+        {selected && (
+          <div className="bs-webpart-toolbar">
+            <Button
+              size="small"
+              icon={<SettingOutlined />}
+              aria-label={t('pages.editor.properties')}
+              onClick={() => {
+                setSelection({ kind: 'webPart', id: wp.id })
+                focusPane()
+              }}
+            />
+            <Button size="small" icon={<ArrowUpOutlined />} aria-label={t('sites.nav.moveUp')} onClick={() => moveWebPart(wp.id, 'up')} />
+            <Button size="small" icon={<ArrowDownOutlined />} aria-label={t('sites.nav.moveDown')} onClick={() => moveWebPart(wp.id, 'down')} />
+            {(section.columns.length > 1 || section.layout === 'flexible') && (
+              <>
+                <Button size="small" icon={<ArrowLeftOutlined />} aria-label={t('pages.editor.moveLeft')} onClick={() => moveWebPart(wp.id, 'left')} />
+                <Button size="small" icon={<ArrowRightOutlined />} aria-label={t('pages.editor.moveRight')} onClick={() => moveWebPart(wp.id, 'right')} />
+              </>
+            )}
+            <Button size="small" icon={<CopyOutlined />} aria-label={t('pages.editor.duplicate')} onClick={() => duplicate(wp.id)} />
+            <Button size="small" danger icon={<DeleteOutlined />} aria-label={t('common.delete')} onClick={() => remove(wp.id)} />
+          </div>
+        )}
+        {def?.inline ? (
+          <RichTextEditor html={String(wp.props.html ?? '')} label={t(def.label)}
+            live={(() => { const fragment = bodyOf(session.doc, wp.id); return fragment ? { fragment, awareness: session.awareness, user: session.me } : undefined })()} />
+        ) : (
+          <WebPartView wp={wp} />
+        )}
+      </div>
+    )
+  }
 
   return (
     <WebPartEnvContext.Provider value={env}>
@@ -524,57 +587,24 @@ export default function PageEditor({ site, page, onExit }: { site: Site; page: P
                   {section.audiences && section.audiences.length > 0 && <Tag>{t('pages.editor.audienced')}</Tag>}
                 </div>
                 {section.collapsible?.enabled && <Typography.Title level={4}>{section.collapsible.title || t('pages.editor.collapsibleTitle')}</Typography.Title>}
+                {section.layout === 'flexible' ? (
+                  <div className="bs-column-edit">
+                    <InsertButton fullWidth={false} onPick={(k) => insertWebPart(si, 0, Infinity, k)} label={t('pages.editor.addWebPart')} />
+                    {section.columns[0]!.webParts.length === 0 && <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t('pages.editor.emptyColumn')} />}
+                    <FlexCanvas webParts={section.columns[0]!.webParts} onPlace={(id, grid) => doc && live.placeWebPart(doc, id, grid)}>
+                      {(wp) => webPartBox(wp, section)}
+                    </FlexCanvas>
+                  </div>
+                ) : (
                 <div className="bs-section-grid" style={{ gridTemplateColumns: SECTION_COLUMNS[section.layout] }}>
                   {section.columns.map((col, ci) => (
                     <div key={ci} className="bs-column bs-column-edit">
                       <InsertButton fullWidth={section.layout === 'fullWidth'} onPick={(k) => insertWebPart(si, ci, 0, k)} label={t('pages.editor.addWebPart')} />
                       {col.webParts.length === 0 && <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t('pages.editor.emptyColumn')} />}
                       {col.webParts.map((wp, wi) => {
-                        const def = webParts[wp.type]
-                        const selected = selection?.kind === 'webPart' && selection.id === wp.id
                         return (
                           <div key={wp.id}>
-                            <div
-                              className={`bs-webpart bs-editable ${selected ? 'bs-selected' : ''}`}
-                              tabIndex={0}
-                              role="group"
-                              data-wp-id={wp.id}
-                              aria-label={def ? t(def.label) : wp.type}
-                              onFocus={() => !quietFocus.current && setSelection({ kind: 'webPart', id: wp.id })}
-                              onClick={(e) => (e.stopPropagation(), setSelection({ kind: 'webPart', id: wp.id }))}
-                              style={otherMark(wp.id)?.style}
-                            >
-                              {otherMark(wp.id)?.label}
-                              {selected && (
-                                <div className="bs-webpart-toolbar">
-                                  <Button
-                                    size="small"
-                                    icon={<SettingOutlined />}
-                                    aria-label={t('pages.editor.properties')}
-                                    onClick={() => {
-                                      setSelection({ kind: 'webPart', id: wp.id })
-                                      focusPane()
-                                    }}
-                                  />
-                                  <Button size="small" icon={<ArrowUpOutlined />} aria-label={t('sites.nav.moveUp')} onClick={() => moveWebPart(wp.id, 'up')} />
-                                  <Button size="small" icon={<ArrowDownOutlined />} aria-label={t('sites.nav.moveDown')} onClick={() => moveWebPart(wp.id, 'down')} />
-                                  {section.columns.length > 1 && (
-                                    <>
-                                      <Button size="small" icon={<ArrowLeftOutlined />} aria-label={t('pages.editor.moveLeft')} onClick={() => moveWebPart(wp.id, 'left')} />
-                                      <Button size="small" icon={<ArrowRightOutlined />} aria-label={t('pages.editor.moveRight')} onClick={() => moveWebPart(wp.id, 'right')} />
-                                    </>
-                                  )}
-                                  <Button size="small" icon={<CopyOutlined />} aria-label={t('pages.editor.duplicate')} onClick={() => duplicate(wp.id)} />
-                                  <Button size="small" danger icon={<DeleteOutlined />} aria-label={t('common.delete')} onClick={() => remove(wp.id)} />
-                                </div>
-                              )}
-                              {def?.inline ? (
-                                <RichTextEditor html={String(wp.props.html ?? '')} label={t(def.label)}
-                                  live={(() => { const fragment = bodyOf(session.doc, wp.id); return fragment ? { fragment, awareness: session.awareness, user: session.me } : undefined })()} />
-                              ) : (
-                                <WebPartView wp={wp} />
-                              )}
-                            </div>
+                            {webPartBox(wp, section)}
                             <InsertButton fullWidth={section.layout === 'fullWidth'} onPick={(k) => insertWebPart(si, ci, wi + 1, k)} label={t('pages.editor.addWebPart')} />
                           </div>
                         )
@@ -582,6 +612,7 @@ export default function PageEditor({ site, page, onExit }: { site: Site; page: P
                     </div>
                   ))}
                 </div>
+                )}
               </div>
               <SectionInsert onAdd={(l) => addSection(si + 1, l)} />
             </div>
@@ -605,6 +636,24 @@ export default function PageEditor({ site, page, onExit }: { site: Site; page: P
           {selectedWp && (
             <Space orientation="vertical" style={{ width: '100%' }} size={16}>
               <PropertyPane fields={webParts[selectedWp.type]?.fields ?? []} props={selectedWp.props} onChange={(props) => updateWebPart(selectedWp.id, { props })} />
+              {selectedPlace && (
+                <div>
+                  <Typography.Text strong>{t('pages.flex.place')}</Typography.Text>
+                  <PropertyPane
+                    fields={[
+                      { key: 'column', label: 'pages.flex.column', kind: 'number', min: 1, max: GRID_COLUMNS },
+                      { key: 'row', label: 'pages.flex.row', kind: 'number', min: 1, max: 1000 },
+                      { key: 'w', label: 'pages.flex.width', kind: 'number', min: 1, max: GRID_COLUMNS },
+                      { key: 'h', label: 'pages.flex.height', kind: 'number', min: 1, max: 200 },
+                    ]}
+                    props={{ column: selectedPlace.x + 1, row: selectedPlace.y + 1, w: selectedPlace.w, h: selectedPlace.h }}
+                    onChange={(p) => {
+                      const n = (k: string, now: number) => (typeof p[k] === 'number' ? (p[k] as number) : now)
+                      placeSelected({ x: n('column', selectedPlace.x + 1) - 1, y: n('row', selectedPlace.y + 1) - 1, w: n('w', selectedPlace.w), h: n('h', selectedPlace.h) })
+                    }}
+                  />
+                </div>
+              )}
               <div>
                 <Typography.Text strong>{t('sites.nav.audiences')}</Typography.Text>
                 <AudiencePicker value={selectedWp.audiences ?? []} onChange={(a) => updateWebPart(selectedWp.id, { audiences: a })} />
