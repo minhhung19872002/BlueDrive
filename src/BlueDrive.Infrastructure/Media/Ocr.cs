@@ -131,10 +131,17 @@ public sealed class Ocr(IOptions<OcrOptions> options, ILogger<Ocr> logger)
         {
             var c = line.TrimEnd('\r').Split('\t');
             if (c.Length < 12 || c[0] != "5" || !double.TryParse(c[10], CultureInfo.InvariantCulture, out var confidence) || confidence < MinConfidence) continue;
-            if (c[11].Any(char.IsLetterOrDigit)) sb.Append(c[11]).Append(' ');
+            if (c[11].Any(char.IsLetterOrDigit)) sb.Append(Digits(c[11])).Append(' ');
         }
         return sb.ToString().TrimEnd();
     }
+
+    /// <summary>
+    /// With the Vietnamese data, a 6 in a number is often read as "ó" ("202ó", "8ó500447"; 1 number of eight digits in 10), with confidence 90. No
+    /// word is made of digits and "ó" alone, so there it is the digit: else the pictures of 2026 would not be found by their year.
+    /// </summary>
+    private static string Digits(string word) =>
+        word.IndexOfAny(['ó', 'Ó']) >= 0 && word.Any(char.IsAsciiDigit) && word.All(ch => ch is 'ó' or 'Ó' || !char.IsLetter(ch)) ? word.Replace('ó', '6').Replace('Ó', '6') : word;
 
     private static async Task<(int ExitCode, string Output, string Error)> RunAsync(string program, IEnumerable<string> args, CancellationToken ct)
     {

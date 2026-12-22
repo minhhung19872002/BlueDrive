@@ -167,6 +167,8 @@ public class DocumentTextTests : IDisposable
         static string Row(int level, double confidence, string text) => $"{level}\t1\t1\t1\t1\t1\t0\t0\t9\t9\t{confidence.ToString(System.Globalization.CultureInfo.InvariantCulture)}\t{text}";
         Ocr.Words(string.Join('\n', "level\tpage_num", Row(4, -1, ""), Row(5, 96.2, "Hóa"), Row(5, 93, "-"), Row(5, 41.7, "Qs"), Row(5, 60, "đơn")))
             .Should().Be("Hóa đơn");
+        // A 6 at the end of a number comes back as "ó"; a word keeps its letters.
+        Ocr.Words(string.Join('\n', new[] { "1823200ó", "24/12/202ó.", "2ó", "có", "A4ó", "2026" }.Select(w => Row(5, 90, w)))).Should().Be("18232006 24/12/2026. 26 có A4ó 2026");
     }
 
     private static bool PdftotextInstalled() => Installed("pdftotext");

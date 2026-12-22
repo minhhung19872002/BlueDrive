@@ -132,7 +132,7 @@ public class SearchTests(ApiFactory factory)
     {
         var (owner, _, _) = await factory.CreateUserClientAsync("bien_tap");
         var ws = await StorageTests.PersonalWorkspaceAsync(owner);
-        var number = Random.Shared.Next(10000000, 99999999).ToString();
+        var number = Random.Shared.Next(1000000, 9999999) + "6"; // the digit it reads as "ó"
         BlueDrive.Infrastructure.Reporting.PdfFonts.EnsureRegistered();
         var picture = Document.Create(d => d.Page(p => { p.Size(500, 200); p.Margin(40); p.Content().Text($"Biên nhận số {number}"); })).GenerateImages().Single();
         var up = await StorageTests.UploadAsync(owner, ws, null, "bien-nhan.png", picture);
@@ -150,6 +150,7 @@ public class SearchTests(ApiFactory factory)
             return;
         }
         while (await db.FileTexts.AnyAsync(t => t.FileId == fileId && t.NeedsOcr)) (await job.RunAsync(CancellationToken.None)).Should().BePositive();
+        (await db.FileTexts.AsNoTracking().SingleAsync(t => t.FileId == fileId)).Text.Should().Be($"Biên nhận số {number}");
         (await Search(owner, new { q = $"bien nhan {number}" })).GetProperty("items").EnumerateArray().Single()
             .GetProperty("item").GetProperty("id").GetGuid().Should().Be(fileId);
     }
