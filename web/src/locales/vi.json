@@ -38,6 +38,7 @@
     "home": "Trang chủ",
     "myDrive": "Tài liệu của tôi",
     "shared": "Được chia sẻ",
+    "photos": "Ảnh",
     "recent": "Gần đây",
     "starred": "Quan trọng",
     "workspaces": "Nhóm",
@@ -132,6 +133,19 @@
     "status503": "Hệ thống đang bảo trì hoặc quá tải. Vui lòng thử lại sau.",
     "notFoundTitle": "Không tìm thấy trang",
     "notFoundDescription": "Trang bạn truy cập không tồn tại hoặc đã bị di chuyển."
+  },
+  "photos": {
+    "hint": "Ảnh và video ở mọi thư mục của Drive của tôi, theo ngày chụp.",
+    "onThisDay": "Ngày này năm xưa",
+    "yearsAgo_one": "{{count}} năm trước",
+    "yearsAgo_other": "{{count}} năm trước",
+    "jump": "Đến tháng",
+    "month": "{{month}} ({{count}})",
+    "more": "Xem thêm",
+    "empty": "Chưa có ảnh. Ảnh và video bạn thêm vào Drive của tôi sẽ hiện ở đây.",
+    "selected_one": "Đã chọn {{count}}",
+    "selected_other": "Đã chọn {{count}}",
+    "clear": "Bỏ chọn"
   },
   "empty": {
     "myDrive": "Chưa có tài liệu nào. Bấm \"Tải lên\" hoặc \"Mới\" để thêm tệp, thư mục đầu tiên.",

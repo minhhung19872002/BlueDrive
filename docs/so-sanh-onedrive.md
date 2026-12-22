@@ -20,7 +20,7 @@ Chỉ ghi `Có` khi thấy bằng chứng trong mã; chỗ chưa xác nhận ghi
 
 | Khu vực | Có | Một phần | Chưa | Cố ý khác | Ngoài phạm vi | Tổng |
 |---|---|---|---|---|---|---|
-| 1. Shell / điều hướng | 18 | 2 | 4 | 0 | 3 | 27 |
+| 1. Shell / điều hướng | 20 | 2 | 2 | 0 | 3 | 27 |
 | 2. Thao tác tệp | 22 | 1 | 1 | 1 | 2 | 27 |
 | 3. Chia sẻ | 25 | 1 | 0 | 1 | 0 | 27 |
 | 4. Quyền và truy cập | 8 | 1 | 0 | 0 | 0 | 9 |
@@ -33,7 +33,7 @@ Chỉ ghi `Có` khi thấy bằng chứng trong mã; chỗ chưa xác nhận ghi
 | 11. Thông báo, email, hoạt động | 10 | 0 | 1 | 0 | 0 | 11 |
 | 12. Liên quan quản trị (người dùng thấy) | 7 | 2 | 1 | 0 | 2 | 12 |
 | 13. Di động và máy tính | 9 | 1 | 4 | 0 | 0 | 14 |
-| **Tổng** | **166** | **12** | **16** | **2** | **8** | **204** |
+| **Tổng** | **168** | **12** | **14** | **2** | **8** | **204** |
 
 ## 1. Shell / điều hướng
 
@@ -47,9 +47,9 @@ Chỉ ghi `Có` khi thấy bằng chứng trong mã; chỗ chưa xác nhận ghi
 | OD-006 | Favorites | Có | `/starred` — `StarredPage`; API `GET/PUT /api/v1/favorites` | S: Mark files and folders as favorites in OneDrive |
 | OD-007 | People — duyệt tệp theo người cộng tác | Có | Trang `/people` (*Mọi người*): người đã chia sẻ thẳng cho mình hoặc mình đã chia sẻ cho, mới nhất trước, kèm số mục mỗi chiều; chọn một người thấy *Đã chia sẻ với bạn* và *Bạn đã chia sẻ* (đủ thao tác như các danh sách tệp; `GET /shares/people`, `GET /shares/by-me?with=`, `FileActivityTests.People_lists_who_I_share_with_both_ways`); công tắc *Nhóm theo người chia sẻ* ở `/shared` | S: Browse files by people in OneDrive |
 | OD-008 | Meetings — tệp theo cuộc họp (Teams/Outlook) | Ngoài phạm vi | Gắn với lịch Outlook/Teams; BlueDrive không có lịch họp | S: Browse files by meetings in OneDrive |
-| OD-009 | Photos — dạng xem ảnh theo dòng thời gian | Chưa | Không có màn Photos; chỉ có chế độ lưới ảnh thu nhỏ trong từng thư mục (`ItemGridView`) | S: View your photos in OneDrive |
+| OD-009 | Photos — dạng xem ảnh theo dòng thời gian | Có | `/photos` (*Ảnh*): ảnh và video ở mọi thư mục của Drive của tôi, xếp theo ngày chụp (EXIF; không có thì ngày tải lên), nhảy đến tháng, chọn nhiều ảnh rồi thao tác; web (app di động chưa có) (`PhotoTests`, `photos.layout.ts`) | S: View your photos in OneDrive |
 | OD-010 | Photos — Albums | Chưa | Không có khái niệm album | S: Create and share an album in OneDrive |
-| OD-011 | Photos — On this day / Memories (OneDrive cá nhân) | Chưa | Không có | S: OneDrive memories / On this day |
+| OD-011 | Photos — On this day / Memories (OneDrive cá nhân) | Có | Đầu màn *Ảnh*: *Ngày này năm xưa*, ảnh có ngày chụp trùng ngày/tháng hôm nay của các năm trước; không ghép video kỷ niệm (`PhotoTests`) | S: OneDrive memories / On this day |
 | OD-012 | Recycle bin | Có | `/trash` — `TrashPage`: 2 tầng, 93 ngày, khôi phục về vị trí cũ (tạo lại thư mục cha); API `GET /trash/mine`, `POST /trash/restore`, `POST /trash/purge` | S: Restore deleted files or folders in OneDrive |
 | OD-013 | Personal Vault (vùng khoá bằng xác thực bước 2, tự khoá) | Chưa | Không có vùng riêng tự khoá; gần nhất là nhãn *Hạn chế* (`/admin/labels`) + MFA của BlueID | S: Protect your OneDrive files in Personal Vault |
 | OD-014 | Shared libraries / Quick access trong menu trái | Có | `/workspaces` (Nhóm = Space) + `/workspaces/:id`; BlueSite `/sites` khi có giấy phép | S: Quick access in OneDrive |
@@ -320,7 +320,7 @@ Các dòng `Chưa`/`Một phần` người dùng thường gặp hằng ngày, x
 | 8 | OD-107 | Known Folder Move (sao lưu Desktop/Documents/Pictures) | Desktop: bước *Sao lưu thư mục máy tính* trong Cài đặt → chuyển thư mục đặc biệt (SHSetKnownFolderPath) vào `Tài liệu của tôi/Desktop…`. |
 | 9 | OD-196 | Camera upload tự động (sao lưu ảnh) | App: bật *Tải ảnh tự động* → `expo-media-library` + `expo-background-task`, tải tus vào thư mục `Pictures/Camera Roll` (`me/special-folders/camera-roll`). |
 | 10 | OD-133 | Chú thích / sửa PDF (annotate) | Mở PDF ở chế độ sửa của ONLYOFFICE (bỏ `pdf` khỏi `VIEW_ONLY`, ONLYOFFICE ≥8 có PDF editor) để đánh dấu, ký, điền biểu mẫu. |
-| 11 | OD-009 | Photos — dạng xem ảnh theo dòng thời gian | Trang `/photos`: API `GET /me/photos?cursor=` (ảnh/video mọi thư mục, theo ngày chụp/tải), lưới ảo `Listy` nhóm theo tháng. |
+| 11 | OD-009 | Photos — dạng xem ảnh theo dòng thời gian — **xong 22/12** | Trang `/photos`: API `GET /me/photos?cursor=` (ảnh/video mọi thư mục, theo ngày chụp/tải), lưới ảo `Listy` nhóm theo tháng. |
 | 12 | OD-051 | File request (thu tệp từ người khác vào thư mục) — **xong 15/12** | Loại liên kết *Chỉ tải lên* trên thư mục (`POST /share-links` `kind=request`), trang ẩn danh `/r/:token` nhập tên + kéo thả, tệp vào thư mục, báo chủ. |
 | 13 | OD-020 | Dark mode (web) — **xong 15/12** | Công tắc giao diện ở menu tài khoản; `ConfigProvider` `theme.darkAlgorithm` + biến CSS, nhớ lựa chọn, theo hệ thống mặc định. |
 | 14 | OD-098 | Restore your OneDrive (về một thời điểm, 30 ngày) | Trang `/settings/restore`: biểu đồ thay đổi theo ngày từ audit, chọn thời điểm → lệnh nền khôi phục phiên bản/thùng rác/đổi tên của Drive của tôi. |

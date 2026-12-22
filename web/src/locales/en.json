@@ -38,6 +38,7 @@
     "home": "Home",
     "myDrive": "My files",
     "shared": "Shared with me",
+    "photos": "Photos",
     "recent": "Recent",
     "starred": "Starred",
     "workspaces": "Groups",
@@ -132,6 +133,19 @@
     "status503": "The system is under maintenance or overloaded. Please try again later.",
     "notFoundTitle": "Page not found",
     "notFoundDescription": "The page you're looking for doesn't exist or has been moved."
+  },
+  "photos": {
+    "hint": "Photos and videos from all folders of My files, by the date they were taken.",
+    "onThisDay": "On this day",
+    "yearsAgo_one": "{{count}} year ago",
+    "yearsAgo_other": "{{count}} years ago",
+    "jump": "Go to month",
+    "month": "{{month}} ({{count}})",
+    "more": "Show more",
+    "empty": "No photos yet. Photos and videos you add to My files appear here.",
+    "selected_one": "{{count}} selected",
+    "selected_other": "{{count}} selected",
+    "clear": "Clear selection"
   },
   "empty": {
     "myDrive": "No files yet. Click \"Upload\" or \"New\" to add your first file or folder.",

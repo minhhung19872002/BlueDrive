@@ -31,6 +31,7 @@ export const qk = {
   folderTree: (workspaceId: string) => ['drive', 'folder-tree', workspaceId] as const,
   file: (id: string) => ['drive', 'file', id] as const,
   recent: ['drive', 'recent'] as const,
+  photos: ['drive', 'photos'] as const,
   favorites: ['drive', 'favorites'] as const,
   trash: (workspaceId: string) => ['drive', 'trash', workspaceId] as const,
   sharedWithMe: ['drive', 'shared-with-me'] as const,

@@ -35,6 +35,7 @@ import {
   TeamOutlined,
   UsergroupAddOutlined,
   UserOutlined,
+  PictureOutlined,
 } from '@ant-design/icons'
 
 export interface NavItem {
@@ -54,6 +55,7 @@ export const mainNav: NavItem[] = [
   { path: '/shared', labelKey: 'menu.shared', icon: ShareAltOutlined },
   { path: '/shared-by-me', labelKey: 'menu.sharedByMe', icon: SendOutlined },
   { path: '/people', labelKey: 'menu.people', icon: ContactsOutlined },
+  { path: '/photos', labelKey: 'menu.photos', icon: PictureOutlined },
   { path: '/recent', labelKey: 'menu.recent', icon: ClockCircleOutlined },
   { path: '/starred', labelKey: 'menu.starred', icon: StarOutlined },
   { path: '/workspaces', labelKey: 'menu.workspaces', icon: TeamOutlined },

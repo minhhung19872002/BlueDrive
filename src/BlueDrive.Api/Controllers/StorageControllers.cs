@@ -434,6 +434,17 @@ public class DriveController : ApiControllerBase
     [HttpGet("recent")]
     public Task<IReadOnlyList<DriveItemDto>> Recent([FromQuery] int take = 50) => Mediator.Send(new ListRecentQuery(take));
 
+    /// <summary>Ảnh và video trong Drive của tôi theo ngày chụp (không có thì ngày tải lên), mới nhất trước.</summary>
+    [HttpGet("photos")]
+    public Task<PhotoPageDto> Photos([FromQuery] string? month, [FromQuery] string? cursor, [FromQuery] int take = 100) => Mediator.Send(new ListPhotosQuery(month, cursor, take));
+
+    [HttpGet("photos/months")]
+    public Task<IReadOnlyList<PhotoMonthDto>> PhotoMonths() => Mediator.Send(new ListPhotoMonthsQuery());
+
+    /// <summary>Ảnh chụp đúng ngày này những năm trước.</summary>
+    [HttpGet("photos/on-this-day")]
+    public Task<IReadOnlyList<PhotoDto>> PhotosOnThisDay([FromQuery] DateOnly date) => Mediator.Send(new PhotosOnThisDayQuery(date));
+
     [HttpGet("favorites")]
     public Task<IReadOnlyList<DriveItemDto>> Favorites() => Mediator.Send(new ListStarredQuery());
 

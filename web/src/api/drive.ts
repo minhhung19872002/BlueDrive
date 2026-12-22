@@ -46,6 +46,41 @@ export async function getFolderTree(workspaceId: string): Promise<FolderTreeNode
   return data
 }
 
+/** OD-009: a photo or video of "My files". */
+export interface Photo {
+  item: DriveItem
+  /** The camera's clock without a zone; null: unknown (the upload date counts). */
+  takenAt: string | null
+  durationSeconds: number | null
+}
+
+export interface PhotoPage {
+  items: Photo[]
+  nextCursor: string | null
+}
+
+export interface PhotoMonth {
+  year: number
+  month: number
+  count: number
+}
+
+export async function listPhotos(month: string | null, cursor: string | null): Promise<PhotoPage> {
+  const { data } = await api.get<PhotoPage>('/photos', { params: cleanParams({ month, cursor }) })
+  return data
+}
+
+export async function listPhotoMonths(): Promise<PhotoMonth[]> {
+  const { data } = await api.get<PhotoMonth[]>('/photos/months')
+  return data
+}
+
+/** Photos taken on this day (yyyy-MM-dd, the viewer's own) of earlier years. */
+export async function photosOnThisDay(date: string): Promise<Photo[]> {
+  const { data } = await api.get<Photo[]>('/photos/on-this-day', { params: { date } })
+  return data
+}
+
 export async function listRecent(take = 50): Promise<DriveItem[]> {
   const { data } = await api.get<DriveItem[]>('/recent', { params: { take } })
   return data
