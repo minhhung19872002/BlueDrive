@@ -1837,6 +1837,26 @@ namespace BlueDrive.Infrastructure.Persistence.Migrations
                     b.ToTable("hub_permissions", "site");
                 });
 
+            modelBuilder.Entity("BlueDrive.Domain.Entities.HubVisitor", b =>
+                {
+                    b.Property<Guid>("HubSiteId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("hub_site_id");
+
+                    b.Property<Guid>("PrincipalId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("principal_id");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.HasKey("HubSiteId", "PrincipalId")
+                        .HasName("pk_hub_visitors");
+
+                    b.ToTable("hub_visitors", "site");
+                });
+
             modelBuilder.Entity("BlueDrive.Domain.Entities.IncidentEvent", b =>
                 {
                     b.Property<Guid>("Id")
@@ -5736,6 +5756,10 @@ namespace BlueDrive.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
+                    b.Property<bool>("AcceptsHubVisitors")
+                        .HasColumnType("boolean")
+                        .HasColumnName("accepts_hub_visitors");
+
                     b.Property<Guid?>("AssetsLibraryId")
                         .HasColumnType("uuid")
                         .HasColumnName("assets_library_id");
@@ -5856,6 +5880,10 @@ namespace BlueDrive.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("SpaceId")
                         .HasColumnType("uuid")
                         .HasColumnName("space_id");
+
+                    b.Property<bool>("SyncsHubVisitors")
+                        .HasColumnType("boolean")
+                        .HasColumnName("syncs_hub_visitors");
 
                     b.Property<Guid?>("TemplateId")
                         .HasColumnType("uuid")
@@ -8143,6 +8171,16 @@ namespace BlueDrive.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_hub_permissions_sites_hub_site_id");
+                });
+
+            modelBuilder.Entity("BlueDrive.Domain.Entities.HubVisitor", b =>
+                {
+                    b.HasOne("BlueDrive.Domain.Entities.Site", null)
+                        .WithMany()
+                        .HasForeignKey("HubSiteId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_hub_visitors_sites_hub_site_id");
                 });
 
             modelBuilder.Entity("BlueDrive.Domain.Entities.IncidentEvent", b =>

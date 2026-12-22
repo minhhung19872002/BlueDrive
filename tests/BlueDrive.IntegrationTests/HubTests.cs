@@ -1,8 +1,10 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
+using BlueDrive.Application.Features.Access;
 using BlueDrive.IntegrationTests.Infrastructure;
 using FluentAssertions;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace BlueDrive.IntegrationTests;
 
@@ -223,5 +225,77 @@ public class HubTests(ApiFactory factory)
         lists.EnumerateArray().Should().Contain(l => l.GetProperty("title").GetString() == "Sự cố");
         var after = await (await owner.GetAsync($"/api/v1/sites/{siteId}")).ReadJsonAsync();
         after.GetProperty("hub").GetProperty("id").GetGuid().Should().Be(hub.GetProperty("id").GetGuid());
+    }
+
+    /// <summary>SP-049: the hub's visitors read the hub and the joined sites that accept them — people and groups, and no longer than that.</summary>
+    [Fact]
+    public async Task Visitors_of_a_hub_read_the_sites_that_accept_them()
+    {
+        await SiteTests.EnableSitesAsync(factory);
+        var admin = await factory.AdminClientAsync();
+        var (hubOwner, _, _) = await factory.CreateUserClientAsync("bien_tap");
+        var (siteOwner, _, _) = await factory.CreateUserClientAsync("bien_tap");
+        var (visitor, visitorId, _) = await factory.CreateUserClientAsync("chi_xem");
+        var (grouped, groupedId, _) = await factory.CreateUserClientAsync("chi_xem");
+        var (outsider, _, _) = await factory.CreateUserClientAsync("chi_xem");
+        var groupId = await factory.CreateGroupAsync("Nhóm khách hub", groupedId);
+        var hubId = (await SiteTests.CreateSiteAsync(hubOwner, "Hub khách xem", type: "communication", privacy: "private")).GetProperty("id").GetGuid();
+        (await admin.PutAsJsonAsync($"/api/v1/sites/{hubId}/hub-registration", new { on = true })).StatusCode.Should().Be(HttpStatusCode.NoContent);
+        var site = await SiteTests.CreateSiteAsync(siteOwner, "Phòng kín", privacy: "private");
+        var siteId = site.GetProperty("id").GetGuid();
+        // Joined by an administrator: the site's owner cannot open the private hub.
+        (await admin.PutAsJsonAsync($"/api/v1/sites/{siteId}/hub", new { hubId })).StatusCode.Should().Be(HttpStatusCode.NoContent);
+
+        async Task<bool> Reads(HttpClient who, Guid id) => (await who.GetAsync($"/api/v1/sites/{id}")).IsSuccessStatusCode;
+        Task<HttpResponseMessage> Share(HttpClient who, bool on, params Guid[] ids) => who.PutAsJsonAsync($"/api/v1/hubs/{hubId}/visitors", new { on, principalIds = ids });
+        Task<HttpResponseMessage> Accept(HttpClient who, bool on) => who.PutAsJsonAsync($"/api/v1/sites/{siteId}/hub-visitors", new { on });
+
+        (await Accept(siteOwner, true)).StatusCode.Should().Be(HttpStatusCode.BadRequest, "the hub does not share its visitors yet");
+        (await Share(siteOwner, true, visitorId)).IsSuccessStatusCode.Should().BeFalse("only the hub's managers choose its visitors");
+        (await Share(hubOwner, true, Enumerable.Range(0, 11).Select(_ => Guid.NewGuid()).ToArray())).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await Share(hubOwner, true, visitorId, groupId)).StatusCode.Should().Be(HttpStatusCode.NoContent);
+        (await Reads(visitor, hubId)).Should().BeTrue();
+        (await Reads(grouped, hubId)).Should().BeTrue();
+        (await Reads(visitor, siteId)).Should().BeFalse("the site's owner has not accepted them");
+
+        (await Accept(visitor, true)).IsSuccessStatusCode.Should().BeFalse();
+        (await Accept(siteOwner, true)).StatusCode.Should().Be(HttpStatusCode.NoContent);
+        var seen = await (await siteOwner.GetAsync($"/api/v1/sites/{siteId}/hub-visitors")).ReadJsonAsync();
+        seen.GetProperty("accepted").GetBoolean().Should().BeTrue();
+        seen.GetProperty("visitors").EnumerateArray().Select(v => v.GetProperty("id").GetGuid()).Should().BeEquivalentTo([visitorId, groupId]);
+        (await Reads(visitor, siteId)).Should().BeTrue();
+        (await Reads(grouped, siteId)).Should().BeTrue();
+        (await Reads(outsider, siteId)).Should().BeFalse();
+        var card = (await (await visitor.GetAsync($"/api/v1/sites/{siteId}")).ReadJsonAsync()).GetProperty("rights");
+        card.GetProperty("design").GetBoolean().Should().BeFalse("visitors only read");
+        (await visitor.GetAsync($"/api/v1/sites/{siteId}/hub-visitors")).IsSuccessStatusCode.Should().BeFalse();
+
+        // A full rebuild of the permission model keeps them.
+        using (var scope = factory.Services.CreateScope())
+            await scope.ServiceProvider.GetRequiredService<PermissionProjection>().RebuildAsync(CancellationToken.None);
+        (await Reads(visitor, siteId)).Should().BeTrue();
+
+        // Taken off the hub's list: out of the sites too.
+        (await Share(hubOwner, true, groupId)).StatusCode.Should().Be(HttpStatusCode.NoContent);
+        (await Reads(visitor, siteId)).Should().BeFalse();
+        (await Reads(visitor, hubId)).Should().BeFalse();
+        (await Reads(grouped, siteId)).Should().BeTrue();
+
+        // Off and on again at the hub, then the site leaves: the owners' yes does not follow it back.
+        (await Share(hubOwner, false, groupId)).StatusCode.Should().Be(HttpStatusCode.NoContent);
+        (await Reads(grouped, siteId)).Should().BeFalse();
+        (await Share(hubOwner, true, groupId)).StatusCode.Should().Be(HttpStatusCode.NoContent);
+        (await Reads(grouped, siteId)).Should().BeTrue();
+        (await siteOwner.PutAsJsonAsync($"/api/v1/sites/{siteId}/hub", new { hubId = (Guid?)null })).StatusCode.Should().Be(HttpStatusCode.NoContent);
+        (await Reads(grouped, siteId)).Should().BeFalse();
+        (await admin.PutAsJsonAsync($"/api/v1/sites/{siteId}/hub", new { hubId })).StatusCode.Should().Be(HttpStatusCode.NoContent);
+        (await Reads(grouped, siteId)).Should().BeFalse();
+
+        // The hub is no hub any more: its visitors leave everywhere.
+        (await Accept(siteOwner, true)).StatusCode.Should().Be(HttpStatusCode.NoContent);
+        (await Reads(grouped, siteId)).Should().BeTrue();
+        (await admin.PutAsJsonAsync($"/api/v1/sites/{hubId}/hub-registration", new { on = false })).StatusCode.Should().Be(HttpStatusCode.NoContent);
+        (await Reads(grouped, siteId)).Should().BeFalse();
+        (await Reads(grouped, hubId)).Should().BeFalse();
     }
 }

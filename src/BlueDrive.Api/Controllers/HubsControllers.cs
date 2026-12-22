@@ -11,6 +11,8 @@ public sealed record HubAssociationBody(Guid? HubId);
 
 public sealed record HubJoinDecisionBody(bool Approve, string? Note);
 
+public sealed record HubVisitorsBody(bool On, IReadOnlyList<Guid> PrincipalIds);
+
 public sealed record PrincipalsBody(IReadOnlyList<Guid> PrincipalIds);
 
 public sealed record GlobalNavigationBody(IReadOnlyList<NavigationNodeInput> Nodes);
@@ -69,6 +71,24 @@ public class HubsController : ApiControllerBase
     public async Task<IActionResult> SetPermissions(Guid id, PrincipalsBody body)
     {
         await Mediator.Send(new SetHubPermissionsCommand(id, body.PrincipalIds));
+        return NoContent();
+    }
+
+    /// <summary>Visitors a hub shares with its sites, seen from the hub or from a joined site.</summary>
+    [HttpGet("sites/{id:guid}/hub-visitors")]
+    public Task<HubVisitorsDto> HubVisitors(Guid id) => Mediator.Send(new GetHubVisitorsQuery(id));
+
+    [HttpPut("sites/{id:guid}/hub-visitors")]
+    public async Task<IActionResult> AcceptHubVisitors(Guid id, OnBody body)
+    {
+        await Mediator.Send(new AcceptHubVisitorsCommand(id, body.On));
+        return NoContent();
+    }
+
+    [HttpPut("hubs/{id:guid}/visitors")]
+    public async Task<IActionResult> SetVisitors(Guid id, HubVisitorsBody body)
+    {
+        await Mediator.Send(new SetHubVisitorsCommand(id, body.On, body.PrincipalIds));
         return NoContent();
     }
 

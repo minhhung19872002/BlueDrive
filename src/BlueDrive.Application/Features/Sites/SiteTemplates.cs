@@ -328,8 +328,12 @@ public sealed class SiteTemplateRunner(IAppDbContext db, TimeProvider clock, ISe
                     await joins.CreateAsync(site, hub, requester, ct);
                     return new Entry(verb, alias, "done", "waiting for approval");
                 }
+                // The previous hub's visitors (SP-049) leave with it.
+                var visited = site.AcceptsHubVisitors;
+                site.AcceptsHubVisitors = false;
                 site.HubId = hub.Id;
                 await db.SaveChangesAsync(ct);
+                if (visited) await ((Access.PermissionProjection)services.GetService(typeof(Access.PermissionProjection))!).SyncHubVisitorsAsync([site.SpaceId], ct);
                 return new Entry(verb, alias, "done", null);
             }
         }

@@ -46,6 +46,20 @@ public sealed record GetSiteHubRequestQuery(Guid SiteId) : IRequest<IReadOnlyLis
 
 public sealed record CancelSiteHubRequestCommand(Guid SiteId) : IRequest<Unit>;
 
+public sealed record HubVisitorDto(Guid Id, PrincipalKind Kind, string Name);
+
+/// <param name="On">The hub shares its visitors with its sites.</param>
+/// <param name="Accepted">This site lets them in (always true for the hub itself while <paramref name="On"/>).</param>
+public sealed record HubVisitorsDto(bool On, bool Accepted, IReadOnlyList<HubVisitorDto> Visitors);
+
+/// <summary>The visitors of a hub, seen from the hub or from a joined site, for who manages that site (SP-049).</summary>
+public sealed record GetHubVisitorsQuery(Guid SiteId) : IRequest<HubVisitorsDto>;
+
+/// <summary>Up to 10 people, groups or units who read the hub and its sites that accept them (SharePoint's "Sync hub permissions").</summary>
+public sealed record SetHubVisitorsCommand(Guid HubId, bool On, IReadOnlyList<Guid> PrincipalIds) : IRequest<Unit>;
+
+public sealed record AcceptHubVisitorsCommand(Guid SiteId, bool On) : IRequest<Unit>;
+
 public sealed record SetHomeSiteCommand(Guid SiteId, bool On) : IRequest<Unit>;
 
 public sealed record GlobalNavigationDto(Guid? HomeSiteId, string? HomeSiteAlias, string? HomeSiteTitle, IReadOnlyList<NavigationNodeDto> Nodes);
@@ -78,14 +92,15 @@ public sealed class HubJoinRequests(IAppDbContext db, IUserNotifier notifier, IA
 }
 
 public sealed class HubHandlers(IAppDbContext db, SiteAccess access, AccessFilter filter, IItemPermissionService engine, IAuditLogger audit, HubJoinRequests joins,
-    IUserNotifier notifier, TimeProvider clock)
+    IUserNotifier notifier, TimeProvider clock, PermissionProjection projection)
     : IRequestHandler<RegisterHubCommand, Unit>, IRequestHandler<ListHubsQuery, IReadOnlyList<HubCardDto>>, IRequestHandler<GetHubPermissionsQuery, IReadOnlyList<Guid>>,
       IRequestHandler<SetHubPermissionsCommand, Unit>, IRequestHandler<AssociateHubCommand, bool>, IRequestHandler<SetHomeSiteCommand, Unit>,
       IRequestHandler<SetHubApprovalCommand, Unit>, IRequestHandler<ListHubJoinRequestsQuery, IReadOnlyList<HubJoinRequestDto>>, IRequestHandler<DecideHubJoinCommand, Unit>,
       IRequestHandler<GetSiteHubRequestQuery, IReadOnlyList<HubJoinRequestDto>>, IRequestHandler<CancelSiteHubRequestCommand, Unit>,
+      IRequestHandler<GetHubVisitorsQuery, HubVisitorsDto>, IRequestHandler<SetHubVisitorsCommand, Unit>, IRequestHandler<AcceptHubVisitorsCommand, Unit>,
       IRequestHandler<GetGlobalNavigationQuery, GlobalNavigationDto>, IRequestHandler<SaveGlobalNavigationCommand, int>
 {
-    public const int MaxHubDepth = 3, MaxHubs = 2000;
+    public const int MaxHubDepth = 3, MaxHubs = 2000, MaxHubVisitors = 10;
 
     /// <summary>The hub of a site and its shared navigation (audience-trimmed for the viewer), or null.</summary>
     public static async Task<HubInfoDto?> HubOfAsync(IAppDbContext db, Site site, IReadOnlyCollection<Guid> principals, CancellationToken ct)
@@ -117,25 +132,29 @@ public sealed class HubHandlers(IAppDbContext db, SiteAccess access, AccessFilte
         await access.DemandAdminAsync(ct);
         var (site, _) = await access.LoadAsync(cmd.SiteId, ct);
         if (site.IsHub == cmd.On) return Unit.Value;
+        var visited = cmd.On ? [] : await VisitedSpacesAsync(site, ct);
         if (cmd.On)
         {
             if (await db.Sites.CountAsync(s => s.IsHub && s.DeletedAt == null, ct) >= MaxHubs) throw new AppException($"Tổ chức có tối đa {MaxHubs:N0} hub.");
             site.IsHub = true;
             // A site associated with a hub becomes a nested hub of it.
-            if (site.HubId is { } parent && await DepthAsync(parent, ct) >= MaxHubDepth) site.HubId = null;
+            if (site.HubId is { } parent && await DepthAsync(parent, ct) >= MaxHubDepth) await MoveToHubAsync(site, null, ct);
         }
         else
         {
             // Unregistering detaches its sites and nested hubs (SharePoint does the same).
-            await db.Sites.Where(s => s.HubId == site.Id).ExecuteUpdateAsync(u => u.SetProperty(s => s.HubId, (Guid?)null), ct);
+            await db.Sites.Where(s => s.HubId == site.Id).ExecuteUpdateAsync(u => u.SetProperty(s => s.HubId, (Guid?)null).SetProperty(s => s.AcceptsHubVisitors, false), ct);
+            await db.HubVisitors.Where(p => p.HubSiteId == site.Id).ExecuteDeleteAsync(ct);
             await db.NavigationNodes.Where(n => n.SiteId == site.Id && n.Area == NavigationArea.Hub).ExecuteDeleteAsync(ct);
             await db.HubPermissions.Where(p => p.HubSiteId == site.Id).ExecuteDeleteAsync(ct);
             await db.HubJoinRequests.Where(r => r.HubSiteId == site.Id && r.Status == SiteRequestStatus.Pending)
                 .ExecuteUpdateAsync(u => u.SetProperty(r => r.Status, SiteRequestStatus.Cancelled), ct);
             site.IsHub = false;
             site.HubRequiresApproval = false;
+            site.SyncsHubVisitors = false;
         }
         await db.SaveChangesAsync(ct);
+        await projection.SyncHubVisitorsAsync(visited, ct);
         await audit.LogAsync(new AuditEntry(AuditAction.ConfigChange, ResourceType.Site, site.Id, site.UrlAlias, site.SpaceId, new { hub = cmd.On }), ct);
         return Unit.Value;
     }
@@ -205,6 +224,71 @@ public sealed class HubHandlers(IAppDbContext db, SiteAccess access, AccessFilte
         db.HubPermissions.AddRange(ids.Select(p => new HubPermission { HubSiteId = hub.Id, PrincipalId = p }));
         await db.SaveChangesAsync(ct);
         await audit.LogAsync(new AuditEntry(AuditAction.PermissionChange, ResourceType.Site, hub.Id, hub.UrlAlias, hub.SpaceId, new { hubPermissions = ids.Count }), ct);
+        return Unit.Value;
+    }
+
+    /// <summary>The Spaces the hub's visitors read: the hub's own and those of the sites that accept them.</summary>
+    private Task<List<Guid>> VisitedSpacesAsync(Site hub, CancellationToken ct) =>
+        db.Sites.AsNoTracking().Where(s => s.Id == hub.Id || (s.HubId == hub.Id && s.AcceptsHubVisitors)).Select(s => s.SpaceId).ToListAsync(ct);
+
+    /// <summary>Another hub (or none): the visitors of the previous one leave, and the owners decide anew about the next one's.</summary>
+    private async Task MoveToHubAsync(Site site, Guid? hubId, CancellationToken ct)
+    {
+        var accepted = site.AcceptsHubVisitors && site.HubId != hubId;
+        if (accepted) site.AcceptsHubVisitors = false;
+        site.HubId = hubId;
+        await db.SaveChangesAsync(ct);
+        if (accepted) await projection.SyncHubVisitorsAsync([site.SpaceId], ct);
+    }
+
+    public async Task<HubVisitorsDto> Handle(GetHubVisitorsQuery q, CancellationToken ct)
+    {
+        var (site, _) = await access.LoadAsync(q.SiteId, ct);
+        if (site.IsHub) await DemandHubManagerAsync(site, ct);
+        else await DemandSiteManagerAsync(site, ct);
+        var hub = site.IsHub ? site : await db.Sites.AsNoTracking().FirstOrDefaultAsync(s => s.Id == site.HubId && s.IsHub && s.DeletedAt == null, ct);
+        // A site sees whom it would let in only while the hub shares its visitors.
+        if (hub is null || (!site.IsHub && !hub.SyncsHubVisitors)) return new HubVisitorsDto(false, false, []);
+        var rows = await db.HubVisitors.AsNoTracking().Where(v => v.HubSiteId == hub.Id)
+            .Join(db.Principals, v => v.PrincipalId, p => p.Id, (v, p) => new { p.Id, p.Kind, p.DisplayName }).OrderBy(p => p.DisplayName).ToListAsync(ct);
+        return new HubVisitorsDto(hub.SyncsHubVisitors, site.IsHub ? hub.SyncsHubVisitors : site.AcceptsHubVisitors, rows.Select(p => new HubVisitorDto(p.Id, p.Kind, p.DisplayName)).ToList());
+    }
+
+    public async Task<Unit> Handle(SetHubVisitorsCommand cmd, CancellationToken ct)
+    {
+        var hub = await HubAsync(cmd.HubId, ct);
+        await DemandHubManagerAsync(hub, ct);
+        var ids = cmd.PrincipalIds.Distinct().ToList();
+        if (ids.Count > MaxHubVisitors) throw new AppException($"Khách xem của hub tối đa {MaxHubVisitors} người, nhóm hoặc đơn vị.");
+        var kinds = await db.Principals.AsNoTracking().Where(p => ids.Contains(p.Id)).ToDictionaryAsync(p => p.Id, p => p.Kind, ct);
+        if (kinds.Count != ids.Count) throw new AppException("Có người hoặc nhóm không tồn tại.");
+        // Guests only see what is shared with them directly.
+        if (kinds.Values.Any(k => k is not (PrincipalKind.User or PrincipalKind.Group or PrincipalKind.OrgUnit or PrincipalKind.OrgUnitTree)))
+            throw new AppException("Khách xem của hub là người dùng, nhóm hoặc đơn vị trong tổ chức.");
+        // A unit stands for its sub-units too, as wherever a unit is given access.
+        ids = ids.Select(id => kinds[id] == PrincipalKind.OrgUnit ? PermissionProjection.UnitTreeOf(id) : id).Distinct().ToList();
+        await using var tx = await db.Database.BeginTransactionAsync(ct);
+        await db.HubVisitors.Where(v => v.HubSiteId == hub.Id).ExecuteDeleteAsync(ct);
+        db.HubVisitors.AddRange(ids.Select(id => new HubVisitor { HubSiteId = hub.Id, PrincipalId = id }));
+        hub.SyncsHubVisitors = cmd.On;
+        await db.SaveChangesAsync(ct);
+        await projection.SyncHubVisitorsAsync(await VisitedSpacesAsync(hub, ct), ct);
+        await audit.LogAsync(new AuditEntry(AuditAction.PermissionChange, ResourceType.Site, hub.Id, hub.UrlAlias, hub.SpaceId, new { hubVisitors = ids, on = cmd.On }), ct);
+        await tx.CommitAsync(ct);
+        return Unit.Value;
+    }
+
+    public async Task<Unit> Handle(AcceptHubVisitorsCommand cmd, CancellationToken ct)
+    {
+        var (site, _) = await access.LoadAsync(cmd.SiteId, ct);
+        await DemandSiteManagerAsync(site, ct);
+        if (cmd.On && !await db.Sites.AnyAsync(h => h.Id == site.HubId && h.IsHub && h.SyncsHubVisitors && h.DeletedAt == null, ct))
+            throw new AppException("Hub của site chưa bật đồng bộ khách xem.");
+        if (site.AcceptsHubVisitors == cmd.On) return Unit.Value;
+        site.AcceptsHubVisitors = cmd.On;
+        await db.SaveChangesAsync(ct);
+        await projection.SyncHubVisitorsAsync([site.SpaceId], ct);
+        await audit.LogAsync(new AuditEntry(AuditAction.PermissionChange, ResourceType.Site, site.Id, site.UrlAlias, site.SpaceId, new { acceptsHubVisitors = cmd.On, site.HubId }), ct);
         return Unit.Value;
     }
 
@@ -281,11 +365,7 @@ public sealed class HubHandlers(IAppDbContext db, SiteAccess access, AccessFilte
         var taken = await db.HubJoinRequests.Where(r => r.Id == request.Id && r.Status == SiteRequestStatus.Pending)
             .ExecuteUpdateAsync(u => u.SetProperty(r => r.Status, status).SetProperty(r => r.DecidedBy, uid).SetProperty(r => r.DecidedAt, now).SetProperty(r => r.DecisionNote, note), ct);
         if (taken == 0) throw new ConflictException("Yêu cầu không còn chờ duyệt.");
-        if (cmd.Approve)
-        {
-            site.HubId = hub.Id;
-            await db.SaveChangesAsync(ct);
-        }
+        if (cmd.Approve) await MoveToHubAsync(site, hub.Id, ct);
         await audit.LogAsync(new AuditEntry(cmd.Approve ? AuditAction.Approve : AuditAction.Reject, ResourceType.Site, site.Id, site.UrlAlias, site.SpaceId, new { hubId = hub.Id, requestId = request.Id, note }), ct);
         var hubTitle = await db.Workspaces.AsNoTracking().Where(w => w.Id == hub.SpaceId).Select(w => w.Name).FirstAsync(ct);
         await notifier.NotifyUserAsync(request.RequesterId, "hub_join", cmd.Approve
@@ -327,8 +407,7 @@ public sealed class HubHandlers(IAppDbContext db, SiteAccess access, AccessFilte
             }
         }
         await joins.CancelAsync(site.Id, ct);
-        site.HubId = cmd.HubId;
-        await db.SaveChangesAsync(ct);
+        await MoveToHubAsync(site, cmd.HubId, ct);
         await audit.LogAsync(new AuditEntry(AuditAction.ConfigChange, ResourceType.Site, site.Id, site.UrlAlias, site.SpaceId, new { hubId = cmd.HubId }), ct);
         return false;
     }

@@ -37,7 +37,7 @@ Sổ đối chiếu chưa thử trên SharePoint thật (Z6) — mọi so sánh 
 | Khu vực | Có | Một phần | Chưa | Cố ý khác | Ngoài phạm vi | Tổng |
 |---|---|---|---|---|---|---|
 | 1. Trang bắt đầu SharePoint (start page / home) | 10 | 0 | 0 | 0 | 2 | 12 |
-| 2. Site | 37 | 2 | 0 | 2 | 2 | 43 |
+| 2. Site | 38 | 1 | 0 | 2 | 2 | 43 |
 | 3. Trang (pages) | 36 | 1 | 1 | 0 | 2 | 40 |
 | 4. Khối nội dung (web parts) | 31 | 1 | 0 | 1 | 10 | 43 |
 | 5. Tin tức (news) | 12 | 0 | 0 | 0 | 2 | 14 |
@@ -50,7 +50,7 @@ Sổ đối chiếu chưa thử trên SharePoint thật (Z6) — mọi so sánh 
 | 12. Quản trị site (phần người dùng chạm tới của SharePoint admin center) | 19 | 1 | 3 | 3 | 1 | 27 |
 | 13. Quy trình duyệt và tự động hoá | 3 | 0 | 0 | 1 | 3 | 7 |
 | 14. Di động và trợ năng | 7 | 1 | 0 | 0 | 1 | 9 |
-| **Tổng** | **272** | **9** | **8** | **10** | **28** | **327** |
+| **Tổng** | **273** | **8** | **8** | **10** | **28** | **327** |
 
 ## 1. Trang bắt đầu SharePoint (start page / home)
 
@@ -109,7 +109,7 @@ Sổ đối chiếu chưa thử trên SharePoint thật (Z6) — mọi so sánh 
 | SP-046 | Hub — quyền gắn hub | Có | `GET/PUT hubs/{id}/permissions` | [H] |
 | SP-047 | Hub — duyệt yêu cầu gắn hub (luồng duyệt) | Có | Cài đặt site › Hub › *Gắn vào hub phải được duyệt*: site xin gắn chờ chủ hub duyệt/từ chối (kèm lý do), hai bên được báo trong ứng dụng, người xin huỷ được; mẫu site `joinHubSite` cũng phải xin; site của chủ hub gắn ngay (`HubTests.Joining_a_hub_waits…`, `hubjoin.layout.ts`) | [H] |
 | SP-048 | Hub — site dùng chủ đề, điều hướng chung của hub | Có | S-701 | [H] |
-| SP-049 | Hub — đồng bộ quyền hub (thêm khách xem của hub vào site) | Một phần | Chưa thấy trong mã/sổ đối chiếu (quyền của hub hiện chỉ là quyền gắn) | [H] |
+| SP-049 | Hub — đồng bộ quyền hub (thêm khách xem của hub vào site) | Có | *Cài đặt site › Hub › Khách xem của hub*: chủ hub chọn tối đa 10 người/nhóm/đơn vị và bật chia sẻ; chủ mỗi site gắn trực tiếp tự quyết định cho vào. Họ vào nhóm *Khách xem* của site (SharePoint tạo nhóm riêng); đổi hub thì phải đồng ý lại (`HubTests.Visitors_of_a_hub_read_the_sites_that_accept_them`, `hubvisitors.layout.ts`) | [H] |
 | SP-050 | Hub lồng hub (3 cấp) | Có | `HubTests.Hubs_nest…` | [L], [H] |
 | SP-051 | Kết nối Microsoft 365 Group (site nhóm có Group, hộp thư, Planner) | Cố ý khác | Mỗi site là một Space; thành viên/nhóm lấy từ danh bạ BlueID (đặc tả 0.1, `docs/00` §3) | [C] |
 | SP-052 | Kết nối Microsoft Teams ("Add real-time chat") | Ngoài phạm vi | S-X09 (chờ BlueChat) | L/sharepoint/teams-connected-sites † |

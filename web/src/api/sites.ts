@@ -462,6 +462,19 @@ export const hubPermissions = async (hubId: string) => (await api.get<string[]>(
 export const setHubPermissions = async (hubId: string, principalIds: string[]) => {
   await api.put(`/hubs/${hubId}/permissions`, { principalIds })
 }
+export interface HubVisitors {
+  on: boolean
+  accepted: boolean
+  visitors: { id: string; kind: string; name: string }[]
+}
+/** SP-049: the visitors a hub shares with its sites, seen from the hub or from a joined site. */
+export const hubVisitors = async (siteId: string) => (await api.get<HubVisitors>(`/sites/${siteId}/hub-visitors`)).data
+export const setHubVisitors = async (hubId: string, on: boolean, principalIds: string[]) => {
+  await api.put(`/hubs/${hubId}/visitors`, { on, principalIds })
+}
+export const acceptHubVisitors = async (siteId: string, on: boolean) => {
+  await api.put(`/sites/${siteId}/hub-visitors`, { on })
+}
 export const setHomeSite = async (siteId: string, on: boolean) => {
   await api.put(`/sites/${siteId}/home-site`, { on })
 }

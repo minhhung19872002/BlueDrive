@@ -61,6 +61,51 @@ public sealed class PermissionProjection(IAppDbContext db, TimeProvider clock, A
 
     public static string Label(Guid id) => id.ToString("N");
 
+    private sealed record SpaceVisitor(Guid SpaceId, Guid PrincipalId);
+
+    /// <summary>Visitors a hub gives to itself and to its sites that accept them (SP-049).</summary>
+    private IQueryable<SpaceVisitor> HubVisitorsOf(IQueryable<Site> sites) =>
+        from h in db.Sites.AsNoTracking().Where(h => h.IsHub && h.SyncsHubVisitors)
+        join v in db.HubVisitors.AsNoTracking() on h.Id equals v.HubSiteId
+        from s in sites.Where(s => s.Id == h.Id || (s.HubId == h.Id && s.AcceptsHubVisitors))
+        select new SpaceVisitor(s.SpaceId, v.PrincipalId);
+
+    /// <summary>
+    /// Brings the visitor groups of these Spaces in step after a change of a hub, its visitors or its sites. Only the members that differ
+    /// and the memberships of the people behind them are written: a hub may have hundreds of sites, whose files need no new projection.
+    /// </summary>
+    public async Task SyncHubVisitorsAsync(IReadOnlyCollection<Guid> spaceIds, CancellationToken ct)
+    {
+        if (spaceIds.Count == 0) return;
+        var own = db.Database.CurrentTransaction is null ? await db.Database.BeginTransactionAsync(ct) : null;
+        await using (own)
+        {
+            if (db.Database.ProviderName?.Contains("Npgsql", StringComparison.Ordinal) == true)
+                await db.Database.ExecuteSqlRawAsync("SELECT pg_advisory_xact_lock(hashtext('bluedrive:permission-projection'))", ct);
+            var wanted = (await HubVisitorsOf(db.Sites.AsNoTracking().Where(s => spaceIds.Contains(s.SpaceId))).ToListAsync(ct)).Select(v => (v.SpaceId, v.PrincipalId)).ToHashSet();
+            foreach (var m in await db.WorkspaceMembers.AsNoTracking().Where(m => spaceIds.Contains(m.WorkspaceId)).Select(m => new { m.WorkspaceId, m.UserId, m.MemberRole }).ToListAsync(ct))
+                if (GroupFor(m.MemberRole) == SpaceGroupKind.Visitors) wanted.Add((m.WorkspaceId, m.UserId));
+            foreach (var m in await db.WorkspaceGroupMembers.AsNoTracking().Where(m => spaceIds.Contains(m.WorkspaceId)).Select(m => new { m.WorkspaceId, m.PrincipalId, m.MemberRole }).ToListAsync(ct))
+                if (GroupFor(m.MemberRole) == SpaceGroupKind.Visitors) wanted.Add((m.WorkspaceId, m.PrincipalId));
+            var spaceOf = spaceIds.Distinct().ToDictionary(id => GroupOf(id, SpaceGroupKind.Visitors));
+            var groupIds = spaceOf.Keys.ToList();
+            var present = await db.SpaceGroupMembers.Where(m => groupIds.Contains(m.SpaceGroupId)).ToListAsync(ct);
+            var gone = present.Where(m => !wanted.Contains((spaceOf[m.SpaceGroupId], m.PrincipalId))).ToList();
+            var have = present.Select(m => (spaceOf[m.SpaceGroupId], m.PrincipalId)).ToHashSet();
+            var added = wanted.Where(w => !have.Contains(w)).Select(w => new SpaceGroupMember { SpaceGroupId = GroupOf(w.SpaceId, SpaceGroupKind.Visitors), PrincipalId = w.PrincipalId }).ToList();
+            var changed = gone.Concat(added).Select(m => m.PrincipalId).Distinct().ToList();
+            if (changed.Count > 0)
+            {
+                db.SpaceGroupMembers.RemoveRange(gone);
+                db.SpaceGroupMembers.AddRange(added);
+                await db.SaveChangesAsync(ct);
+                var people = await db.PrincipalMemberships.AsNoTracking().Where(m => changed.Contains(m.PrincipalId)).Select(m => m.UserId).Distinct().ToListAsync(ct);
+                await ProjectAsync([], people, ct);
+            }
+            if (own is not null) await own.CommitAsync(ct);
+        }
+    }
+
     private sealed record Grant(PrincipalKind Kind, Guid Principal, Guid Level, DateTime? ExpiresAt, Guid? GrantedBy, DateTime GrantedAt, AclSource Source, bool Inherits);
 
     /// <summary>Everything, from scratch.</summary>
@@ -95,6 +140,7 @@ public sealed class PermissionProjection(IAppDbContext db, TimeProvider clock, A
         // User groups and units (with their sub-units) placed in a Space's member groups.
         var groupMembersOfSpaces = full ? await db.WorkspaceGroupMembers.AsNoTracking().ToListAsync(ct)
             : await db.WorkspaceGroupMembers.AsNoTracking().Where(m => wsIds.Contains(m.WorkspaceId)).ToListAsync(ct);
+        var hubVisitors = (await HubVisitorsOf(db.Sites.AsNoTracking().Where(s => full || wsIds.Contains(s.SpaceId))).ToListAsync(ct)).ToLookup(v => v.SpaceId, v => v.PrincipalId);
         var folders = await db.Folders.AsNoTracking().Where(f => !f.IsDeleted && (full || wsIds.Contains(f.WorkspaceId)))
             .Select(f => new { f.Id, f.WorkspaceId, f.ParentId, f.Name, f.Path, f.BreakInheritance }).ToListAsync(ct);
         var files = await db.Files.AsNoTracking().Where(f => !f.IsDeleted && (full || wsIds.Contains(f.WorkspaceId)))
@@ -194,6 +240,8 @@ public sealed class PermissionProjection(IAppDbContext db, TimeProvider clock, A
             if (!personal)
                 foreach (var g in groupMembersOfSpaces.Where(m => m.WorkspaceId == w.Id))
                     spaceGroupMembers.Add(new SpaceGroupMember { SpaceGroupId = GroupOf(w.Id, GroupFor(g.MemberRole)), PrincipalId = g.PrincipalId });
+            foreach (var p in hubVisitors[w.Id])
+                spaceGroupMembers.Add(new SpaceGroupMember { SpaceGroupId = GroupOf(w.Id, SpaceGroupKind.Visitors), PrincipalId = p });
             principals.AddRange(DefaultGroups.Select(g => new Principal
             {
                 Id = GroupOf(w.Id, g.Kind), Kind = PrincipalKind.SpaceGroup, RefId = w.Id, DisplayName = $"{g.Name} — {w.Name}",

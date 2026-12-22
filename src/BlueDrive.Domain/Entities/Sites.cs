@@ -30,6 +30,10 @@ public class Site : TenantEntity
     public bool IsHub { get; set; }
     /// <summary>Hub sites: joining waits for the hub's owners, unless one of them joins the site (SP-047).</summary>
     public bool HubRequiresApproval { get; set; }
+    /// <summary>Hub sites: the hub's visitors (<see cref="HubVisitor"/>) read the hub and the joined sites that accept them (SP-049).</summary>
+    public bool SyncsHubVisitors { get; set; }
+    /// <summary>Joined sites: the owners let the hub's visitors read the site. Asked again after joining another hub.</summary>
+    public bool AcceptsHubVisitors { get; set; }
     public bool IsHomeSite { get; set; }
     public bool IsOrgNewsSite { get; set; }
     public Guid? HomePageId { get; set; }
@@ -153,6 +157,13 @@ public class SiteFollow : TenantEntity
 
 /// <summary>Who may associate sites with a hub (spec 6.7.1, site.hub_permissions); none = anyone who can read the hub.</summary>
 public class HubPermission
+{
+    public Guid HubSiteId { get; set; }
+    public Guid PrincipalId { get; set; }
+}
+
+/// <summary>A visitor of a hub (person, group or unit) who also reads the joined sites that accept it (SP-049).</summary>
+public class HubVisitor
 {
     public Guid HubSiteId { get; set; }
     public Guid PrincipalId { get; set; }

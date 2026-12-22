@@ -142,6 +142,7 @@ danh sách gần đây (và điều hướng toàn cục của tổ chức, nế
 - **Phông chữ của site**: *Cài đặt site › Giao diện › Phông chữ* chọn một bộ phông có sẵn. Nếu quản trị đã thêm thư viện tài sản loại *Phông chữ* thì chọn được phông riêng của tổ chức cho tiêu đề và nội dung. Site gắn vào hub dùng phông của hub.
 - **Hub**: *Cài đặt site › Hub* gắn site vào một hub để dùng chung điều hướng và chủ đề. Nếu hub bật *Gắn vào hub phải được duyệt*, site phải chờ chủ hub duyệt
   (có thể *Huỷ yêu cầu*); chủ hub được báo và bấm *Duyệt* hoặc *Từ chối* kèm lý do cũng ở tab đó.
+  Chủ hub có thể chọn *Khách xem của hub* (tối đa 10 người, nhóm hoặc đơn vị); chủ từng site bật *Cho khách xem của hub xem site này* thì họ xem được site đó.
 - **Tin tức**: *Tin* → *Thêm tin* (trang tin hoặc liên kết). Tin hiện ở khối Tin của site, hub và trang bắt đầu; người có quyền có thể **ghim** tin
   lên đầu đến một ngày. Có thể gửi thư tóm tắt tin.
 - **Danh sách**: *Nội dung site* → *Danh sách mới* (trống, từ mẫu, từ Excel/CSV, sao chép danh sách khác). Thêm cột (chữ, số, tiền, ngày,
