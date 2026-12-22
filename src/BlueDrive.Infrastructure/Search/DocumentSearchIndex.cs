@@ -171,6 +171,7 @@ public sealed class DocumentSearchIndex(AppDbContext db, BlueDrive.Application.A
         var tenant = b.P(db.CurrentTenantId);
         b.Where.Append($"d.tenant_id = {tenant} AND d.tokens @@ to_tsquery('simple', {ts})");
         b.Where.Append(" AND st.deleted_at IS NULL AND st.lock_state <> 'no_access' AND (d.list_id IS NULL OR l.deleted_at IS NULL)");
+        b.Where.Append($" AND (cardinality(st.access_group_ids) = 0 OR st.access_group_ids && {principalsP})"); // restricted access (SP-310)
         // Security trimming (spec 6.8): the item's scope among the viewer's grants, a self-only grant, or ownership — as AccessFilter.Visible.
         b.Where.Append($" AND EXISTS (SELECT 1 FROM securables s WHERE s.tenant_id = {tenant} AND s.id = d.id AND NOT s.is_deleted AND (s.owner_user_id = {user}"
                        + $" OR s.acl_scope_id IN (SELECT g.scope_id FROM scope_grants g WHERE g.tenant_id = {tenant} AND g.principal_id = ANY({principalsP}) AND (g.permissions & {view}) <> 0)"

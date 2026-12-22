@@ -45,6 +45,8 @@ public sealed class WorkspaceAccessMap
         var principals = await db.PrincipalMemberships.Where(m => m.UserId == p.UserId).Select(m => m.PrincipalId).ToListAsync(ct);
         var user = Access.Restrictions.User.From(p.UserId, perms, principals);
         if (!user.CanViewDocs) return null;
+        var state = await Access.SpaceState.LoadAsync(db, workspaceId, ct);
+        if (state.Deleted || state.ShutsOut(principals)) return null;
 
         // Site nodes (pages, lists and their items — maybe millions) are not part of the synced tree.
         var nodes = await db.Securables.AsNoTracking().Where(n => (n.SpaceId ?? n.PersonalDriveId) == workspaceId && !n.IsDeleted

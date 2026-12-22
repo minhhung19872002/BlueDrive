@@ -347,6 +347,15 @@ public static class PublicLinks
             ? await db.Files.AnyAsync(f => f.Id == link.ResourceId && !f.IsDeleted && f.ApprovalStatus == ApprovalStatus.Approved && f.ScanStatus != ScanStatus.Infected, ct)
             : await db.Folders.AnyAsync(f => f.Id == link.ResourceId && !f.IsDeleted, ct);
         if (!alive) throw new AppException("Tư liệu được chia sẻ không còn tồn tại.", 410);
+        // Nobody signed in to check: an "Anyone" link does not lead into a site that is closed or restricted to groups (SP-310).
+        if (!link.RequireLogin)
+        {
+            var space = link.ResourceType == ResourceType.File
+                ? await db.Files.Where(f => f.Id == link.ResourceId).Select(f => f.WorkspaceId).FirstAsync(ct)
+                : await db.Folders.Where(f => f.Id == link.ResourceId).Select(f => f.WorkspaceId).FirstAsync(ct);
+            if (await db.Sites.AnyAsync(s => s.SpaceId == space && (s.LockState == SiteLockState.NoAccess || s.AccessGroupIds.Count > 0), ct))
+                throw new AppException("Site chứa tư liệu này đang giới hạn truy cập.", 403);
+        }
         return link;
     }
 

@@ -63,6 +63,81 @@ public class SiteAdminTests(ApiFactory factory)
     }
 
     [Fact]
+    public async Task Restricted_access_keeps_everyone_outside_the_groups_out_and_restricted_discovery_keeps_the_site_out_of_search()
+    {
+        // SP-310.
+        await SiteTests.EnableSitesAsync(factory);
+        var admin = await factory.AdminClientAsync();
+        var (owner, ownerId, _) = await factory.CreateUserClientAsync("bien_tap");
+        var (member, memberId, _) = await factory.CreateUserClientAsync("bien_tap");
+        var (friend, friendId, _) = await factory.CreateUserClientAsync("bien_tap");
+        var word = $"mat{Guid.NewGuid():N}"[..14];
+        var site = await SiteTests.CreateSiteAsync(owner, $"Dự án {word}");
+        var (siteId, spaceId, alias) = (site.GetProperty("id").GetGuid(), site.GetProperty("spaceId").GetGuid(), site.GetProperty("alias").GetString()!);
+        (await owner.PostAsJsonAsync($"/api/v1/workspaces/{spaceId}/members", new { userIds = new[] { memberId }, role = "editor" })).IsSuccessStatusCode.Should().BeTrue();
+        var file = (await StorageTests.UploadAsync(owner, spaceId, null, $"{word}.txt", System.Text.Encoding.UTF8.GetBytes("x"))).GetProperty("fileId").GetGuid();
+        var levels = (await (await owner.GetAsync("/api/v1/permission-levels")).ReadJsonAsync()).EnumerateArray().ToDictionary(l => l.GetProperty("code").GetString()!, l => l.GetProperty("id").GetGuid());
+        (await owner.PostAsJsonAsync($"/api/v1/items/{file}/permissions", new { targets = new[] { new { kind = "user", id = friendId } }, levelId = levels["viewer"], notify = false }))
+            .IsSuccessStatusCode.Should().BeTrue();
+        var link = await (await owner.PostAsJsonAsync("/api/v1/share-links", new { resourceType = "file", resourceId = file, scope = "anyone", levelId = levels["viewer"], allowDownload = true })).ReadJsonAsync();
+        var token = link.GetProperty("token").GetString()!;
+        var anonymous = factory.CreateClient();
+        async Task<HttpStatusCode> FileAsync(HttpClient c) => (await c.GetAsync($"/api/v1/files/{file}")).StatusCode;
+        async Task<List<string?>> FoundAsync(HttpClient c) => (await (await c.PostAsJsonAsync("/api/v1/search/all", new { q = word })).ReadJsonAsync())
+            .GetProperty("results").EnumerateArray().Select(r => r.GetProperty("kind").GetString()).ToList();
+        async Task<bool> InDriveSearchAsync(HttpClient c) => (await (await c.PostAsJsonAsync("/api/v1/search", new { q = word })).ReadJsonAsync()).GetProperty("items").GetArrayLength() > 0;
+        async Task<bool> ListedAsync(HttpClient c) => (await (await c.GetAsync("/api/v1/sites")).ReadJsonAsync()).EnumerateArray().Any(s => s.GetProperty("id").GetGuid() == siteId);
+        Task<HttpResponseMessage> RestrictAsync(HttpClient c, Guid[] groups, bool discovery = false) =>
+            c.PutAsJsonAsync($"/api/v1/sites/admin/sites/{siteId}/restriction", new { groupIds = groups, restrictDiscovery = discovery });
+
+        foreach (var c in new[] { owner, member, friend }) (await FileAsync(c)).Should().Be(HttpStatusCode.OK);
+        (await anonymous.GetAsync($"/api/v1/public/s/{token}")).StatusCode.Should().Be(HttpStatusCode.OK);
+        (await FoundAsync(member)).Should().Contain(["site", "file"]);
+
+        // Only the owner is in the group: the other member and the person the file is shared with lose everything at once.
+        var group = await factory.CreateGroupAsync($"Nhóm {word}", ownerId);
+        (await RestrictAsync(owner, [group])).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        (await RestrictAsync(admin, [Guid.NewGuid()])).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await RestrictAsync(admin, [group])).StatusCode.Should().Be(HttpStatusCode.NoContent);
+        var row = await RowAsync(admin, alias, "restricted");
+        row.GetProperty("accessGroups")[0].GetProperty("name").GetString().Should().Be($"Nhóm {word}");
+        (await FileAsync(owner)).Should().Be(HttpStatusCode.OK);
+        (await FoundAsync(owner)).Should().Contain(["site", "file"]);
+        foreach (var c in new[] { member, friend })
+        {
+            (await FileAsync(c)).Should().Be(HttpStatusCode.NotFound);
+            (await FoundAsync(c)).Should().BeEmpty();
+            (await InDriveSearchAsync(c)).Should().BeFalse();
+        }
+        (await member.GetAsync($"/api/v1/sites/by-alias/{alias}")).StatusCode.Should().Be(HttpStatusCode.NotFound);
+        (await ListedAsync(member)).Should().BeFalse();
+        (await ListedAsync(owner)).Should().BeTrue();
+        (await (await member.GetAsync("/api/v1/sync/roots")).ReadJsonAsync()).EnumerateArray().Should().NotContain(r => r.GetProperty("rootId").GetString() == $"ws:{spaceId}");
+        (await anonymous.GetAsync($"/api/v1/public/s/{token}")).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        using (var scope = factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            var journal = await db.ChangeJournal.Where(j => j.WorkspaceId == spaceId && j.Op == Domain.Enums.ChangeOp.PermissionChanged).ToListAsync();
+            journal.Should().Contain(j => j.ItemId == spaceId && j.PrincipalId == null, "synced copies of the whole site are checked again");
+            journal.Should().Contain(j => j.ItemId == file && j.PrincipalId == friendId);
+        }
+
+        // Being in the group is not enough by itself, and joining it lets a member back in.
+        await factory.AddToGroupAsync(group, memberId);
+        (await FileAsync(member)).Should().Be(HttpStatusCode.OK);
+        (await FileAsync(friend)).Should().Be(HttpStatusCode.NotFound);
+
+        // Without groups everything is as before; restricted discovery leaves the site out of search until the person visits it.
+        (await RestrictAsync(admin, [], discovery: true)).StatusCode.Should().Be(HttpStatusCode.NoContent);
+        (await FileAsync(friend)).Should().Be(HttpStatusCode.OK);
+        (await FoundAsync(member)).Should().BeEmpty();
+        (await InDriveSearchAsync(member)).Should().BeFalse();
+        (await InDriveSearchAsync(owner)).Should().BeTrue("one's own files are always found");
+        (await member.GetAsync($"/api/v1/sites/by-alias/{alias}")).StatusCode.Should().Be(HttpStatusCode.OK);
+        (await FoundAsync(member)).Should().Contain(["site", "file"]);
+    }
+
+    [Fact]
     public async Task Lifecycle_reports_ownerless_and_inactive_sites_and_access_reviews_reach_the_owners()
     {
         await SiteTests.EnableSitesAsync(factory);

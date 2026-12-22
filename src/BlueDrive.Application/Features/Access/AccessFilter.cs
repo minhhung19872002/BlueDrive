@@ -15,7 +15,8 @@ namespace BlueDrive.Application.Features.Access;
 /// </summary>
 public sealed class AccessFilter(IAppDbContext db, IPermissionService rbac)
 {
-    public sealed record Viewer(Guid UserId, bool CanViewDocs, IReadOnlyList<Guid> Principals);
+    /// <param name="Closed">Spaces of sites nobody, or not this person, may enter (<see cref="SpaceState.ClosedSitesAsync"/>).</param>
+    public sealed record Viewer(Guid UserId, bool CanViewDocs, IReadOnlyList<Guid> Principals, IReadOnlyList<Guid> Closed);
 
     private readonly Dictionary<Guid, Viewer> _viewers = [];
 
@@ -24,7 +25,8 @@ public sealed class AccessFilter(IAppDbContext db, IPermissionService rbac)
         if (_viewers.TryGetValue(userId, out var known)) return known;
         var codes = await rbac.GetPermissionsAsync(userId, ct);
         var principals = await db.PrincipalMemberships.Where(m => m.UserId == userId).Select(m => m.PrincipalId).ToListAsync(ct);
-        return _viewers[userId] = new Viewer(userId, codes.Contains(Perm.DocView) || codes.Contains(Perm.DocAdmin), principals);
+        return _viewers[userId] = new Viewer(userId, codes.Contains(Perm.DocView) || codes.Contains(Perm.DocAdmin), principals,
+            await SpaceState.ClosedSitesAsync(db, principals, ct));
     }
 
     /// <summary>Scopes where one of the user's principals holds any of <paramref name="rights"/>.</summary>
@@ -44,6 +46,7 @@ public sealed class AccessFilter(IAppDbContext db, IPermissionService rbac)
         var scopes = Scopes(v, AccessRight.ViewItems);
         var selfOnly = SelfOnly(v, AccessRight.ViewItems);
         var deleted = db.Workspaces.Where(w => w.Status == SpaceStatus.Deleted).Select(w => w.Id);
+        if (v.Closed.Count > 0) q = q.Where(s => s.SpaceId == null || !v.Closed.Contains(s.SpaceId.Value));
         return q.Where(s => !s.IsDeleted && !deleted.Contains(s.SpaceId ?? s.PersonalDriveId ?? Guid.Empty)
                             && (s.OwnerUserId == v.UserId || scopes.Contains(s.AclScopeId) || selfOnly.Contains(s.Id)));
     }
@@ -57,6 +60,7 @@ public sealed class AccessFilter(IAppDbContext db, IPermissionService rbac)
     /// </summary>
     public async Task<List<Guid>> SpacesSharedWithAsync(Viewer v, IReadOnlyCollection<Guid> spaceIds, CancellationToken ct)
     {
+        if (v.Closed.Count > 0) spaceIds = [.. spaceIds.Except(v.Closed)];
         if (!v.CanViewDocs || spaceIds.Count == 0) return [];
         var granted = await Scopes(v, AccessRight.ViewItems).Distinct().ToListAsync(ct);
         var self = await SelfOnly(v, AccessRight.ViewItems).Distinct().ToListAsync(ct);

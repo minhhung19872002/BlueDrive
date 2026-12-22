@@ -29,6 +29,8 @@ public sealed record SearchCriteria
     public Guid? WorkspaceId { get; init; }
     public Guid? FolderId { get; init; }
     public string? Tag { get; init; }
+    /// <summary>Set by the hub search: sites with restricted discovery (SP-310) are left out of organisation-wide searches only.</summary>
+    [System.Text.Json.Serialization.JsonIgnore] public bool KeepUndiscoverable { get; init; }
     /// <summary>"relevance" (default with keyword), "-createdAt", "createdAt", "name", "-size".</summary>
     public string? Sort { get; init; }
     public int Page { get; init; } = 1;

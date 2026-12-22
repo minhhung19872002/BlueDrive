@@ -135,7 +135,8 @@ public sealed class UnifiedSearchHandlers(IAppDbContext db, ICurrentUser me, Acc
         var docKinds = DocKinds.Where(kinds.Contains).ToList();
         // Organisation scope of the document index: only the sites the viewer can reach (k6: a common word over a million hidden items otherwise
         // reads them all). Files, sites and people keep their own trimming.
-        var docSites = siteIds ?? (docKinds.Count > 0 ? await ReachableSitesAsync(viewer, ct) : null);
+        var hidden = siteIds is null ? (await SiteVisits.UndiscoverableAsync(db, uid, Now, ct)).Select(s => s.SiteId).ToHashSet() : [];
+        var docSites = siteIds ?? (docKinds.Count > 0 ? (await ReachableSitesAsync(viewer, ct)).Where(s => !hidden.Contains(s)).ToList() : null);
         var docFilter = new SearchDocFilter(tokens, docKinds, docSites, q.AuthorId, q.ModifiedFrom, q.ModifiedTo, q.TermIds, q.Sort, 0, take);
         if (docKinds.Count > 0 && viewer.CanViewDocs)
         {
@@ -160,6 +161,7 @@ public sealed class UnifiedSearchHandlers(IAppDbContext db, ICurrentUser me, Acc
             {
                 Q = q.Q, WorkspaceId = spaces is { Count: 1 } ? spaces[0] : null, CreatedBy = q.AuthorId, From = q.ModifiedFrom, To = q.ModifiedTo,
                 MediaTypes = kinds.Contains("file") ? null : [MediaType.Image], Page = 1, PageSize = Math.Min(100, take),
+                KeepUndiscoverable = siteIds is not null,
             };
             var principals = await authz.GetPrincipalsAsync(uid, ct);
             var (hits, n, _) = await files.SearchAsync(criteria, principals, ct);
@@ -184,6 +186,7 @@ public sealed class UnifiedSearchHandlers(IAppDbContext db, ICurrentUser me, Acc
             var found = db.Sites.AsNoTracking().Where(s => s.DeletedAt == null && s.LockState != SiteLockState.NoAccess && roots.Contains(s.SpaceId))
                 .Join(db.Workspaces, s => s.SpaceId, w => w.Id, (s, w) => new { s, w.Name, w.Description });
             if (siteIds is not null) found = found.Where(x => siteIds.Contains(x.s.Id));
+            else if (hidden.Count > 0) found = found.Where(x => !hidden.Contains(x.s.Id));
             foreach (var t in tokens) { var term = t; found = found.Where(x => DbFn.Unaccent(x.Name.ToLower()).Contains(term) || (x.Description != null && DbFn.Unaccent(x.Description.ToLower()).Contains(term)) || x.s.UrlAlias.Contains(term)); }
             var rows = await found.OrderBy(x => x.Name).Take(take).ToListAsync(ct);
             total += rows.Count;
@@ -310,11 +313,14 @@ public sealed class UnifiedSearchHandlers(IAppDbContext db, ICurrentUser me, Acc
         var viewer = await filter.ForAsync(uid, ct);
         var prefix = SearchText.Tokens(q.Q, 5);
         if (prefix.Count == 0) return [];
-        var docs = viewer.CanViewDocs ? await documents.SuggestAsync(uid, viewer.Principals, string.Join(' ', prefix), await ReachableSitesAsync(viewer, ct), ct) : [];
+        var hidden = (await SiteVisits.UndiscoverableAsync(db, uid, Now, ct)).Select(s => s.SiteId).ToList();
+        var docs = viewer.CanViewDocs
+            ? await documents.SuggestAsync(uid, viewer.Principals, string.Join(' ', prefix), (await ReachableSitesAsync(viewer, ct)).Except(hidden).ToList(), ct)
+            : [];
         var result = docs.Select(d => new SearchSuggestion("page", d.Id, d.Title, d.Url)).ToList();
         var roots = filter.Roots(viewer);
         var first = prefix[0];
-        var siteRows = await db.Sites.AsNoTracking().Where(s => s.DeletedAt == null && roots.Contains(s.SpaceId)).Join(db.Workspaces, s => s.SpaceId, w => w.Id, (s, w) => new { s.Id, s.UrlAlias, w.Name })
+        var siteRows = await db.Sites.AsNoTracking().Where(s => s.DeletedAt == null && roots.Contains(s.SpaceId) && !hidden.Contains(s.Id)).Join(db.Workspaces, s => s.SpaceId, w => w.Id, (s, w) => new { s.Id, s.UrlAlias, w.Name })
             .Where(x => DbFn.Unaccent(x.Name.ToLower()).StartsWith(first)).Take(3).ToListAsync(ct);
         result.AddRange(siteRows.Select(s => new SearchSuggestion("site", s.Id, s.Name, $"/sites/{s.UrlAlias}")));
         var people = await db.Users.AsNoTracking().Where(u => u.IsActive && !u.IsGuest && u.SearchText!.Contains(first)).Take(3).Select(u => new { u.Id, u.FullName }).ToListAsync(ct);

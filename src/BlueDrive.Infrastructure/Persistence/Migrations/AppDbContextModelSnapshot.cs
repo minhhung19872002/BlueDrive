@@ -5788,6 +5788,11 @@ namespace BlueDrive.Infrastructure.Persistence.Migrations
                         .HasColumnType("boolean")
                         .HasColumnName("accepts_hub_visitors");
 
+                    b.PrimitiveCollection<List<Guid>>("AccessGroupIds")
+                        .IsRequired()
+                        .HasColumnType("uuid[]")
+                        .HasColumnName("access_group_ids");
+
                     b.Property<Guid?>("AssetsLibraryId")
                         .HasColumnType("uuid")
                         .HasColumnName("assets_library_id");
@@ -5904,6 +5909,10 @@ namespace BlueDrive.Infrastructure.Persistence.Migrations
                         .IsRequired()
                         .HasColumnType("jsonb")
                         .HasColumnName("regional");
+
+                    b.Property<bool>("RestrictDiscovery")
+                        .HasColumnType("boolean")
+                        .HasColumnName("restrict_discovery");
 
                     b.Property<Guid>("SpaceId")
                         .HasColumnType("uuid")

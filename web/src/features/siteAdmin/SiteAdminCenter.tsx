@@ -16,6 +16,7 @@ import {
   removeOrgAssetLibrary,
   setSiteOwners,
   setSiteQuota,
+  setSiteRestriction,
   setSiteSharing,
   startAccessReviews,
   type AdminSiteRow,
@@ -51,6 +52,13 @@ function SiteActions({ row, onClose }: { row: AdminSiteRow; onClose: () => void 
   })
   const saveQuota = useApiMutation(() => setSiteQuota(row.id, quota), { successMessage: t('siteAdmin.saved'), onSuccess: refresh })
   const saveSharing = useApiMutation(() => setSiteSharing(row.id, sharing), { successMessage: t('siteAdmin.saved'), onSuccess: refresh })
+  const [groups, setGroups] = useState<PrincipalValue[]>((row.accessGroups ?? []).map((g) => ({ value: `group:${g.id}`, label: g.name || g.id })))
+  const [undiscoverable, setUndiscoverable] = useState(row.restrictDiscovery)
+  const saveRestriction = useApiMutation(() => setSiteRestriction(row.id, groups.map((g) => splitPrincipal(g.value).id), undiscoverable), {
+    successMessage: t('siteAdmin.saved'),
+    onSuccess: refresh,
+    invalidate: [siteKeys.all],
+  })
   const saveLock = useApiMutation(() => setSiteLock(row.id, lock), { successMessage: t('siteAdmin.saved'), onSuccess: refresh, invalidate: [siteKeys.all] })
   const remove = useApiMutation(() => deleteSite(row.id), { successMessage: t('siteAdmin.deleted'), onSuccess: () => { refresh(); onClose() } })
   const restore = useApiMutation(() => restoreSite(row.id), { successMessage: t('siteAdmin.restored'), onSuccess: () => { refresh(); onClose() } })
@@ -98,6 +106,13 @@ function SiteActions({ row, onClose }: { row: AdminSiteRow; onClose: () => void 
                   <Button loading={saveLock.isPending} onClick={() => saveLock.mutate()}>{t('siteAdmin.save')}</Button>
                 </Space>
               </Form.Item>
+              <Form.Item label={t('siteAdmin.restriction')} extra={t('siteAdmin.restrictionHint')}>
+                <Space orientation="vertical" style={{ width: '100%' }}>
+                  {!row.isHomeSite && <PrincipalSelect multiple types={['group']} value={groups} onChange={setGroups} placeholder={t('siteAdmin.accessGroups')} />}
+                  <Checkbox checked={undiscoverable} onChange={(e) => setUndiscoverable(e.target.checked)}>{t('siteAdmin.restrictDiscovery')}</Checkbox>
+                  <Button disabled={groups.length > 10} loading={saveRestriction.isPending} onClick={() => saveRestriction.mutate()}>{t('siteAdmin.saveRestriction')}</Button>
+                </Space>
+              </Form.Item>
             </Form>
             {!row.isHomeSite && (
               <Popconfirm title={t('siteAdmin.deleteConfirm')} onConfirm={() => remove.mutate()}>
@@ -132,7 +147,7 @@ function ActiveSites() {
       <Space wrap style={{ marginBottom: 12 }}>
         <Input.Search allowClear placeholder={t('siteAdmin.search')} onSearch={(v) => { setQuery(v); setPage(1) }} style={{ width: 280 }} />
         <Select value={status} style={{ width: 200 }} aria-label={t('siteAdmin.state')} onChange={(v) => { setParams({ status: v }); setPage(1) }}
-          options={(['active', 'locked', 'ownerless', 'inactive', 'deleted', 'all'] as AdminSiteStatus[]).map((s) => ({ value: s, label: t(`siteAdmin.statuses.${s}`) }))} />
+          options={(['active', 'locked', 'restricted', 'ownerless', 'inactive', 'deleted', 'all'] as AdminSiteStatus[]).map((s) => ({ value: s, label: t(`siteAdmin.statuses.${s}`) }))} />
         <Select value={sort} style={{ width: 200 }} aria-label={t('siteSearch.sort.label')} onChange={setSort}
           options={(['title', 'storage', 'activity', 'created'] as const).map((s) => ({ value: s, label: t(`siteAdmin.sorts.${s}`) }))} />
         <Button icon={<DownloadOutlined />} onClick={() => void exportAdminSites(filter, 'xlsx')}>{t('siteAdmin.export')}</Button>

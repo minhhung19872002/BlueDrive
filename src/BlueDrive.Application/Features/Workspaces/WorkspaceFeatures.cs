@@ -36,8 +36,9 @@ public static class WorkspaceQueries
         var scopes = db.ScopeGrants.Where(g => principals.Contains(g.PrincipalId) && (g.Permissions & Domain.Permissions.AccessRight.ViewItems) != 0).Select(g => g.ScopeId);
         var roots = db.Securables.Where(s => (s.Kind == SecurableKind.Space || s.Kind == SecurableKind.Drive) && !s.IsDeleted
                                              && (s.OwnerUserId == userId || scopes.Contains(s.AclScopeId))).Select(s => s.Id);
+        var closed = await Access.SpaceState.ClosedSitesAsync(db, principals, ct);
         // A deleted Space (system trash) is nobody's to open.
-        return db.Workspaces.AsNoTracking().Where(w => roots.Contains(w.Id) && w.Status != SpaceStatus.Deleted);
+        return db.Workspaces.AsNoTracking().Where(w => roots.Contains(w.Id) && w.Status != SpaceStatus.Deleted && !closed.Contains(w.Id));
     }
 }
 

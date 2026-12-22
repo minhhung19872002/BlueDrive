@@ -1549,3 +1549,10 @@ Mã ở `src/BlueDrive.Api/BlueAdmin/`, phép thử `BlueAdminContractTests`.
   sách người cố định như thư gửi tay (S-504), không phải "người chưa đọc" như SharePoint, vì BlueSite không lưu ai đã đọc tin nào; mỗi
   người vẫn chỉ nhận tin mình mở được. Lịch đến hạn luôn được dời sang lần sau trước khi gửi, để một lần gửi lỗi không lặp lại mỗi giờ.
   Gửi tay và gửi tự động dùng chung `NewsDigestMail`.
+- **SP-310 giới hạn truy cập và khám phá site (2026-12-22).** `site.sites.access_group_ids` (tối đa 10 nhóm) chặn **trên** quyền đã cấp:
+  không thuộc nhóm nào thì không có quyền gì trong site, kể cả mục được chia sẻ trực tiếp. Luật nằm một chỗ ở `SpaceState` (`ShutsOut` cho
+  bộ tính quyền, bộ tham chiếu, đồng bộ; `ClosedSitesAsync` cho bộ lọc SQL — đọc trước danh sách vài site bị chặn thay vì thêm truy vấn con
+  vào mọi danh sách); chỉ mục tìm kiếm lọc thêm bằng `access_group_ids && principals`. Site khoá "Không truy cập" đi cùng đường này nên tệp
+  của nó cũng rời danh sách và tìm kiếm. Liên kết "Bất kỳ ai" vào site bị giới hạn trả 403 vì không biết người mở là ai. Đổi nhóm ghi nhật ký
+  thay đổi để máy đồng bộ kiểm lại. `restrict_discovery` chỉ ẩn khỏi tìm kiếm toàn tổ chức và site gợi ý, không đổi quyền: người đã vào site
+  trong 30 ngày và chủ tệp vẫn tìm thấy; tìm trong site hay hub không bị ảnh hưởng.

@@ -24,6 +24,9 @@ public sealed class FileSearchService(AppDbContext db, TimeProvider clock, Appli
         q = filter.Files(q, await filter.ForAsync(p.UserId, ct));
 
         if (c.WorkspaceId is { } ws) q = q.Where(f => f.WorkspaceId == ws);
+        else if (c.FolderId is null && !c.KeepUndiscoverable
+                 && (await Application.Features.Sites.SiteVisits.UndiscoverableAsync(db, p.UserId, now, ct)).Select(s => s.SpaceId).ToList() is { Count: > 0 } hidden)
+            q = q.Where(f => !hidden.Contains(f.WorkspaceId) || f.CreatedBy == p.UserId);
         if (c.FolderId is { } fid)
         {
             var path = await db.Folders.Where(x => x.Id == fid).Select(x => x.Path).FirstOrDefaultAsync(ct) ?? "/none/";

@@ -17,9 +17,11 @@ namespace BlueDrive.Application.Features.Sites;
 
 public sealed record AdminSiteRow(Guid Id, string Title, string Alias, SiteType Type, Guid? HubId, string? HubTitle, bool IsHub, bool IsHomeSite, long UsedBytes, long QuotaBytes,
     DateTime LastActivityAt, IReadOnlyList<string> Owners, string? SuggestedOwner, string? LabelName, ExternalSharing ExternalSharing, SiteLockState LockState,
-    DateTime CreatedAt, DateTime? DeletedAt, Guid SpaceId);
+    DateTime CreatedAt, DateTime? DeletedAt, Guid SpaceId, IReadOnlyList<SiteAccessGroup> AccessGroups, bool RestrictDiscovery);
 
-/// <param name="Status">active (default), locked, deleted, ownerless, inactive, all.</param>
+public sealed record SiteAccessGroup(Guid Id, string Name);
+
+/// <param name="Status">active (default), locked, restricted, deleted, ownerless, inactive, all.</param>
 public sealed record AdminSitesQuery(string? Q = null, SiteType? Type = null, Guid? HubId = null, string Status = "active", string Sort = "title", int Page = 1, int PageSize = 50)
     : IRequest<PagedResult<AdminSiteRow>>;
 
@@ -31,6 +33,9 @@ public sealed record SetSiteOwnersCommand(Guid SiteId, Guid PrimaryOwnerId, IRea
 public sealed record RenameSiteCommand(Guid SiteId, string Title) : IRequest<Unit>;
 
 public sealed record SetSiteQuotaCommand(Guid SiteId, double QuotaGb) : IRequest<Unit>;
+
+/// <summary>SP-310: only members of these groups enter the site (empty = whoever has permission); its content may stay out of organisation-wide search.</summary>
+public sealed record SetSiteRestrictionCommand(Guid SiteId, IReadOnlyList<Guid> GroupIds, bool RestrictDiscovery) : IRequest<Unit>;
 
 /// <summary>Null = as the organisation allows; a value can only be as strict or stricter (multi-level sharing policy).</summary>
 public sealed record SetSiteSharingCommand(Guid SiteId, ExternalSharing? External) : IRequest<Unit>;
@@ -63,7 +68,7 @@ public static class SiteOwners
 public sealed class SiteGovernanceHandlers(IAppDbContext db, ICurrentUser me, SiteAccess sites, ISettingsService settings, ITableExporter exporter, IAuditLogger audit,
     IUserNotifier notifier, TimeProvider clock)
     : IRequestHandler<AdminSitesQuery, PagedResult<AdminSiteRow>>, IRequestHandler<ExportAdminSitesQuery, ExportedFile>, IRequestHandler<SetSiteOwnersCommand, Unit>,
-      IRequestHandler<SetSiteQuotaCommand, Unit>, IRequestHandler<RenameSiteCommand, Unit>, IRequestHandler<SetSiteSharingCommand, Unit>, IRequestHandler<GovernanceReportQuery, IReadOnlyList<GovernanceRow>>,
+      IRequestHandler<SetSiteQuotaCommand, Unit>, IRequestHandler<RenameSiteCommand, Unit>, IRequestHandler<SetSiteSharingCommand, Unit>, IRequestHandler<SetSiteRestrictionCommand, Unit>, IRequestHandler<GovernanceReportQuery, IReadOnlyList<GovernanceRow>>,
       IRequestHandler<GetSiteAccessListQuery, SiteAccessListDto>, IRequestHandler<StartAccessReviewsCommand, int>,
       IRequestHandler<ListAccessReviewsQuery, IReadOnlyList<AccessReviewDto>>, IRequestHandler<CompleteAccessReviewCommand, Unit>
 {
@@ -78,6 +83,7 @@ public sealed class SiteGovernanceHandlers(IAppDbContext db, ICurrentUser me, Si
             "deleted" => rows.Where(s => s.DeletedAt != null),
             "all" => rows,
             "locked" => rows.Where(s => s.DeletedAt == null && s.LockState != SiteLockState.None),
+            "restricted" => rows.Where(s => s.DeletedAt == null && (s.AccessGroupIds.Count > 0 || s.RestrictDiscovery)),
             "ownerless" => rows.Where(s => s.DeletedAt == null && !db.WorkspaceMembers.Any(m => m.WorkspaceId == s.SpaceId && SiteOwners.Roles.Contains(m.MemberRole) && m.User!.IsActive)),
             "inactive" => await InactiveAsync(rows.Where(s => s.DeletedAt == null), ct),
             _ => rows.Where(s => s.DeletedAt == null),
@@ -118,6 +124,8 @@ public sealed class SiteGovernanceHandlers(IAppDbContext db, ICurrentUser me, Si
             .ToDictionaryAsync(h => h.Id, h => h.Name, ct);
         var labelIds = page.Where(x => x.s.ClassificationLabelId != null).Select(x => x.s.ClassificationLabelId!.Value).Distinct().ToList();
         var labels = await db.SensitivityLabels.AsNoTracking().Where(l => labelIds.Contains(l.Id)).ToDictionaryAsync(l => l.Id, l => l.Name, ct);
+        var groupIds = page.SelectMany(x => x.s.AccessGroupIds).Distinct().ToList();
+        var groups = await db.UserGroups.AsNoTracking().Where(g => groupIds.Contains(g.Id)).ToDictionaryAsync(g => g.Id, g => g.Name, ct);
         var org = SharingPolicy.Parse(await settings.GetAsync(SettingKeys.ShareExternal, "anyone", ct));
         var result = new List<AdminSiteRow>();
         foreach (var x in page)
@@ -127,7 +135,8 @@ public sealed class SiteGovernanceHandlers(IAppDbContext db, ICurrentUser me, Si
             var sharing = x.w.ExternalSharing is { } own && own < org ? own : org;
             result.Add(new AdminSiteRow(x.s.Id, x.w.Name, x.s.UrlAlias, x.s.Type, x.s.HubId, x.s.HubId is { } h ? hubs.GetValueOrDefault(h) : null, x.s.IsHub, x.s.IsHomeSite,
                 x.w.UsedBytes, x.w.QuotaBytes, x.s.LastActivityAt ?? x.s.CreatedAt, names, suggested,
-                x.s.ClassificationLabelId is { } l ? labels.GetValueOrDefault(l) : null, sharing, x.s.LockState, x.s.CreatedAt, x.s.DeletedAt, x.s.SpaceId));
+                x.s.ClassificationLabelId is { } l ? labels.GetValueOrDefault(l) : null, sharing, x.s.LockState, x.s.CreatedAt, x.s.DeletedAt, x.s.SpaceId,
+                x.s.AccessGroupIds.Select(g => new SiteAccessGroup(g, groups.GetValueOrDefault(g, ""))).ToList(), x.s.RestrictDiscovery));
         }
         return result;
     }
@@ -232,6 +241,38 @@ public sealed class SiteGovernanceHandlers(IAppDbContext db, ICurrentUser me, Si
         await db.SaveChangesAsync(ct);
         await audit.LogAsync(new AuditEntry(AuditAction.ConfigChange, ResourceType.Site, site.Id, space.Name, site.SpaceId, new { externalFrom = before, externalTo = cmd.External }), ct);
         return Unit.Value;
+    }
+
+    public async Task<Unit> Handle(SetSiteRestrictionCommand cmd, CancellationToken ct)
+    {
+        var (site, space) = await AdminSiteAsync(cmd.SiteId, ct);
+        var ids = cmd.GroupIds.Distinct().ToList();
+        if (ids.Count > 10) throw new AppException("Tối đa 10 nhóm.");
+        if (ids.Count > 0 && site.IsHomeSite) throw new AppException("Không giới hạn truy cập được site trang chủ của tổ chức.");
+        // A group deleted since then stays in the list (it lets nobody in); a new one must exist.
+        var added = ids.Except(site.AccessGroupIds).ToList();
+        if (await db.UserGroups.CountAsync(g => added.Contains(g.Id), ct) != added.Count) throw new AppException("Nhóm không tồn tại.");
+        var changed = !ids.ToHashSet().SetEquals(site.AccessGroupIds);
+        site.AccessGroupIds = ids;
+        site.RestrictDiscovery = cmd.RestrictDiscovery;
+        if (changed) await TellSyncClientsAsync(site.SpaceId, ct);
+        await db.SaveChangesAsync(ct);
+        await audit.LogAsync(new AuditEntry(AuditAction.ConfigChange, ResourceType.Site, site.Id, space.Name, site.SpaceId, new { accessGroups = ids, restrictDiscovery = cmd.RestrictDiscovery }), ct);
+        return Unit.Value;
+    }
+
+    /// <summary>Synced copies follow: the whole root is checked again, and what was shared from inside with each person or group.</summary>
+    private async Task TellSyncClientsAsync(Guid spaceId, CancellationToken ct)
+    {
+        var shared = await db.Securables.AsNoTracking()
+            .Where(n => n.SpaceId == spaceId && n.HasUniqueAcl && !n.IsDeleted && (n.Kind == SecurableKind.Folder || n.Kind == SecurableKind.File))
+            .Join(db.AclEntries.Where(e => e.Source == AclSource.Direct), n => n.Id, e => e.ScopeId, (n, e) => new { n.Id, n.Kind, e.PrincipalId }).Distinct().ToListAsync(ct);
+        ChangeJournalEntry Row(Guid id, ChangeItemType type, Guid? principal) => new()
+        {
+            WorkspaceId = spaceId, ItemId = id, ItemType = type, Op = ChangeOp.PermissionChanged, ModifiedAt = Now, OccurredAt = Now, ModifiedBy = me.UserId, PrincipalId = principal,
+        };
+        db.ChangeJournal.Add(Row(spaceId, ChangeItemType.Workspace, null));
+        db.ChangeJournal.AddRange(shared.Select(s => Row(s.Id, s.Kind == SecurableKind.File ? ChangeItemType.File : ChangeItemType.Folder, s.PrincipalId)));
     }
 
     public async Task<IReadOnlyList<GovernanceRow>> Handle(GovernanceReportQuery q, CancellationToken ct)

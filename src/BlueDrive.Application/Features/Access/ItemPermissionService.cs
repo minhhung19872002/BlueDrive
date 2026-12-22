@@ -87,7 +87,7 @@ public sealed class ItemPermissionService(IAppDbContext db, IPermissionService r
                 var (direct, membership, entriesUntil) = await ScopeRightsAsync(user, node.AclScopeId, node.Id == node.AclScopeId, ct);
                 if (entriesUntil < until) until = entriesUntil;
                 var state = await SpaceAsync(node.Root, ct);
-                var rights = state.Apply(Restrictions.Apply(user, node.OwnerUserId == userId, direct, membership, await FileFactsAsync(node.Kind, node.Id, ct), locked: false));
+                var rights = state.Apply(Restrictions.Apply(user, node.OwnerUserId == userId, direct, membership, await FileFactsAsync(node.Kind, node.Id, ct), locked: false), user.Principals);
                 var label = node.Kind is SecurableKind.File or SecurableKind.Folder ? (await labels.ForAsync(node.Id, ct))?.Label : null;
                 result = (Labels.Apply(label, node.Space, membership, rights), state.Locked);
             }
@@ -136,6 +136,7 @@ public sealed class ItemPermissionService(IAppDbContext db, IPermissionService r
                              + "). Quyền được chia sẻ trực tiếp và Tài liệu của tôi không bị giới hạn.");
         var space = await SpaceState.LoadAsync(db, node.SpaceId ?? node.PersonalDriveId, ct);
         if (space.Deleted) restrictions.Add("Không gian đã bị xóa (đang trong thùng rác hệ thống): không ai truy cập được.");
+        else if (space.ShutsOut(user.Principals)) restrictions.Add("Site giới hạn truy cập theo nhóm: chỉ thành viên các nhóm được phép vào được.");
         else if (space.Locked) restrictions.Add("Không gian đang bị khóa hoặc đã lưu trữ: chỉ còn quyền đọc.");
         if (space.NoDownload) restrictions.Add("Không gian tắt tải xuống: chỉ người quản lý Space tải xuống, in, sao chép được.");
         var facts = await FileFactsAsync(node.Kind, node.Id, ct);

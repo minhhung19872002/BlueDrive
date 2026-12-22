@@ -20,6 +20,15 @@ namespace BlueDrive.Application.Features.Sites;
 public static class SiteVisits
 {
     public const string Action = "site_visit";
+
+    /// <summary>Restricted discovery (SP-310): sites left out of this person's organisation-wide search — not visited by them in the last 30 days.</summary>
+    public static async Task<List<(Guid SiteId, Guid SpaceId)>> UndiscoverableAsync(IAppDbContext db, Guid userId, DateTime now, CancellationToken ct)
+    {
+        var since = now.AddDays(-30);
+        return (await db.Sites.AsNoTracking().Where(s => s.RestrictDiscovery && s.DeletedAt == null
+                                                         && !db.RecentItems.Any(r => r.UserId == userId && r.ItemId == s.Id && r.Action == Action && r.AccessedAt > since))
+            .Select(s => new { s.Id, s.SpaceId }).ToListAsync(ct)).Select(s => (s.Id, s.SpaceId)).ToList();
+    }
 }
 
 public sealed record SiteLookupDto(SiteDto? Site, string? RedirectTo);
@@ -200,7 +209,7 @@ public sealed class SiteHandlers(IAppDbContext db, SiteAccess access, AccessFilt
         {
             var mine = db.RecentItems.Where(r => r.UserId == uid && r.Action == SiteVisits.Action).Select(r => r.ItemId);
             var followed = db.SiteFollows.Where(f => f.UserId == uid && f.TargetKind == FollowTargetKind.Site && f.DeletedAt == null).Select(f => f.TargetId);
-            sites = sites.Where(s => !mine.Contains(s.Id) && !followed.Contains(s.Id));
+            sites = sites.Where(s => !mine.Contains(s.Id) && !followed.Contains(s.Id) && !s.RestrictDiscovery);
         }
         else if (q.Kind == "member")
         {

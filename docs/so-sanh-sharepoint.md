@@ -47,10 +47,10 @@ Sổ đối chiếu chưa thử trên SharePoint thật (Z6) — mọi so sánh 
 | 9. Tìm kiếm | 15 | 0 | 0 | 1 | 1 | 17 |
 | 10. Thùng rác và lưu giữ | 8 | 0 | 0 | 0 | 0 | 8 |
 | 11. Điều hướng | 11 | 1 | 0 | 0 | 0 | 12 |
-| 12. Quản trị site (phần người dùng chạm tới của SharePoint admin center) | 19 | 1 | 3 | 3 | 1 | 27 |
+| 12. Quản trị site (phần người dùng chạm tới của SharePoint admin center) | 20 | 1 | 2 | 3 | 1 | 27 |
 | 13. Quy trình duyệt và tự động hoá | 3 | 0 | 0 | 1 | 3 | 7 |
 | 14. Di động và trợ năng | 7 | 1 | 0 | 0 | 1 | 9 |
-| **Tổng** | **275** | **8** | **6** | **10** | **28** | **327** |
+| **Tổng** | **276** | **8** | **5** | **10** | **28** | **327** |
 
 ## 1. Trang bắt đầu SharePoint (start page / home)
 
@@ -420,7 +420,7 @@ Sổ đối chiếu chưa thử trên SharePoint thật (Z6) — mọi so sánh 
 | SP-307 | Migration Manager (file share, Google, Box, Dropbox, Microsoft 365) | Một phần | S-X07: chỉ nguồn Microsoft 365 (`M365MigrationTab`) | [MM] |
 | SP-308 | Microsoft 365 Archive (lưu trữ site lạnh) | Cố ý khác | S-1003: dùng chỉ đọc thay lưu trữ | L/sharepoint/site-lifecycle-management |
 | SP-309 | Custom script trên site | Cố ý khác | Không cho chạy script; Embed iframe sandbox (S-311), khối tuỳ chỉnh cách ly (S-1101) | [S] |
-| SP-310 | Restricted access control / Restricted content discovery (SharePoint Advanced Management) | Chưa | Chưa có giới hạn truy cập site theo nhóm hoặc ẩn site khỏi tìm kiếm toàn tổ chức | L/sharepoint/restricted-access-control † |
+| SP-310 | Restricted access control / Restricted content discovery (SharePoint Advanced Management) | Có | *Trung tâm quản trị site* → mở site → *Giới hạn truy cập*: tối đa 10 nhóm, chỉ thành viên các nhóm đó vào được dù đã được chia sẻ; áp dụng cho trang, danh sách, tệp, tìm kiếm, đồng bộ; liên kết "Bất kỳ ai" ngừng mở. Ô *Không hiện trong tìm kiếm toàn tổ chức* trừ người đã vào site trong 30 ngày. Quản trị viên tổ chức đặt, chưa giao cho chủ site (`SiteAdminTests`, `siteRestriction.layout.ts`) | L/sharepoint/restricted-access-control † |
 | SP-311 | Multi-geo | Ngoài phạm vi | S-X06 | — |
 
 ## 13. Quy trình duyệt và tự động hoá

@@ -3,7 +3,7 @@ import { downloadFile } from './http'
 import type { SiteLockState, SiteType } from './sites'
 
 export type ExternalSharing = 'off' | 'existing_guests' | 'new_and_existing_guests' | 'anyone'
-export type AdminSiteStatus = 'active' | 'locked' | 'deleted' | 'ownerless' | 'inactive' | 'all'
+export type AdminSiteStatus = 'active' | 'locked' | 'restricted' | 'deleted' | 'ownerless' | 'inactive' | 'all'
 
 export interface AdminSiteRow {
   id: string
@@ -25,6 +25,9 @@ export interface AdminSiteRow {
   createdAt: string
   deletedAt?: string | null
   spaceId: string
+  /** SP-310: only members of these groups enter (none = whoever has permission). */
+  accessGroups: { id: string; name: string }[]
+  restrictDiscovery: boolean
 }
 
 export interface AdminSitesFilter {
@@ -115,6 +118,9 @@ export const exportAdminSites = (f: AdminSitesFilter, format: 'xlsx' | 'pdf') =>
 export const setSiteOwners = (siteId: string, primaryOwnerId: string, ownerIds: string[]) => api.put(`/sites/admin/sites/${siteId}/owners`, { primaryOwnerId, ownerIds })
 export const setSiteQuota = (siteId: string, quotaGb: number) => api.put(`/sites/admin/sites/${siteId}/quota`, { quotaGb })
 export const setSiteSharing = (siteId: string, external: ExternalSharing | null) => api.put(`/sites/admin/sites/${siteId}/sharing`, { external })
+/** SP-310: only members of these groups enter; the content may stay out of organisation-wide search. */
+export const setSiteRestriction = (siteId: string, groupIds: string[], restrictDiscovery: boolean) =>
+  api.put(`/sites/admin/sites/${siteId}/restriction`, { groupIds, restrictDiscovery })
 export const governanceReport = (kind: GovernanceKind) => api.get<GovernanceRow[]>(`/sites/admin/reports/${kind}`).then((r) => r.data)
 export const startAccessReviews = (siteIds: string[], dueDays: number) =>
   api.post<{ started: number }>('/sites/admin/access-reviews', { siteIds, dueDays }).then((r) => r.data)

@@ -12,6 +12,8 @@ public sealed record SiteQuotaBody(double QuotaGb);
 
 public sealed record SiteSharingBody(ExternalSharing? External);
 
+public sealed record SiteRestrictionBody(IReadOnlyList<Guid>? GroupIds, bool RestrictDiscovery = false);
+
 public sealed record AccessReviewsBody(IReadOnlyList<Guid> SiteIds, int DueDays = 14);
 
 public sealed record CompleteReviewBody(string? Note);
@@ -51,6 +53,14 @@ public class SiteAdminController : ApiControllerBase
     public async Task<IActionResult> Sharing(Guid siteId, SiteSharingBody body)
     {
         await Mediator.Send(new SetSiteSharingCommand(siteId, body.External));
+        return NoContent();
+    }
+
+    /// <summary>Restricted access and discovery (SP-310).</summary>
+    [HttpPut("sites/{siteId:guid}/restriction")]
+    public async Task<IActionResult> Restriction(Guid siteId, SiteRestrictionBody body)
+    {
+        await Mediator.Send(new SetSiteRestrictionCommand(siteId, body.GroupIds ?? [], body.RestrictDiscovery));
         return NoContent();
     }
 

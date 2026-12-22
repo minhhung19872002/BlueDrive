@@ -373,7 +373,7 @@ public sealed class SyncChangesHandler(IAppDbContext db, ICurrentUser me, SyncAc
             {
                 changes.Add(Bare("access_revoked"));
                 // Nothing of that workspace is shared any more: its folder in "Được chia sẻ với tôi" goes too.
-                if (map is { IsRoot: false, HasAnyAccess: false } && r.PrincipalId is { } p && access.Concerns(p))
+                if (map is null or { IsRoot: false, HasAnyAccess: false } && r.PrincipalId is { } p && access.Concerns(p))
                     changes.Add(new SyncChangeDto(r.Seq, "access_revoked", "folder", SyncIds.SharerFolder(r.WorkspaceId), r.WorkspaceId, null, r.OccurredAt, null));
             }
         }

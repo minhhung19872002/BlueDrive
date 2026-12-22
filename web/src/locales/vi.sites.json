@@ -1581,6 +1581,7 @@
       "active": "Đang hoạt động",
       "locked": "Bị khoá",
       "ownerless": "Không có chủ",
+      "restricted": "Giới hạn truy cập hoặc tìm kiếm",
       "inactive": "Không hoạt động",
       "deleted": "Đã xoá",
       "all": "Tất cả"
@@ -1613,6 +1614,11 @@
       "read_only": "Chỉ đọc",
       "no_access": "Không truy cập"
     },
+    "restriction": "Giới hạn truy cập",
+    "accessGroups": "Mọi người có quyền",
+    "restrictionHint": "Khi đã chọn nhóm, chỉ thành viên các nhóm đó vào được, kể cả khi có người chia sẻ mục hay thêm người khác vào site. Liên kết \"Bất kỳ ai\" vào site ngừng mở được.",
+    "restrictDiscovery": "Không hiện trong tìm kiếm toàn tổ chức (trừ người đã vào site trong 30 ngày qua)",
+    "saveRestriction": "Lưu giới hạn",
     "lock": "Khoá",
     "quota": "Hạn mức dung lượng",
     "used": "Đã dùng: {{used}}",
