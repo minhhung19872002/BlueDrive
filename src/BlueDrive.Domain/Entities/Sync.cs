@@ -34,6 +34,16 @@ public class ChangeJournalEntry
     public Guid? PreviousVersionId { get; set; }
 }
 
+/// <summary>OD-184: a change that looks like the work of ransomware (content no longer of the file's type, a second extension); one row per item, kept a week.</summary>
+public class SuspiciousChange : Entity
+{
+    public Guid WorkspaceId { get; set; }
+    public string ItemKey { get; set; } = "";
+    public string Name { get; set; } = "";
+    public Guid UserId { get; set; }
+    public DateTime OccurredAt { get; set; }
+}
+
 /// <summary>A computer running BlueDrive Desktop (one per installation and account).</summary>
 public class SyncDevice : Entity
 {

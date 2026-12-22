@@ -7092,6 +7092,57 @@ namespace BlueDrive.Infrastructure.Persistence.Migrations
                     b.ToTable("support_tickets", (string)null);
                 });
 
+            modelBuilder.Entity("BlueDrive.Domain.Entities.SuspiciousChange", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("ItemKey")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)")
+                        .HasColumnName("item_key");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(255)
+                        .HasColumnType("character varying(255)")
+                        .HasColumnName("name");
+
+                    b.Property<DateTime>("OccurredAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("occurred_at");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.Property<Guid>("WorkspaceId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("workspace_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_suspicious_changes");
+
+                    b.HasIndex("OccurredAt")
+                        .HasDatabaseName("ix_suspicious_changes_occurred_at");
+
+                    b.HasIndex("WorkspaceId")
+                        .HasDatabaseName("ix_suspicious_changes_workspace_id");
+
+                    b.HasIndex("TenantId", "WorkspaceId", "ItemKey")
+                        .IsUnique()
+                        .HasDatabaseName("ix_suspicious_changes_workspace_id_item_key");
+
+                    b.ToTable("suspicious_changes", (string)null);
+                });
+
             modelBuilder.Entity("BlueDrive.Domain.Entities.SyncDevice", b =>
                 {
                     b.Property<Guid>("Id")
@@ -8438,6 +8489,16 @@ namespace BlueDrive.Infrastructure.Persistence.Migrations
                     b.Navigation("Folder");
 
                     b.Navigation("Workspace");
+                });
+
+            modelBuilder.Entity("BlueDrive.Domain.Entities.SuspiciousChange", b =>
+                {
+                    b.HasOne("BlueDrive.Domain.Entities.Workspace", null)
+                        .WithMany()
+                        .HasForeignKey("WorkspaceId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_suspicious_changes_workspaces_workspace_id");
                 });
 
             modelBuilder.Entity("BlueDrive.Domain.Entities.SyncDevice", b =>

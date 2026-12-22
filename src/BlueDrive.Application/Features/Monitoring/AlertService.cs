@@ -27,6 +27,7 @@ public sealed class AlertService(
         [AlertType.UnusualDownload] = "Tải xuống bất thường",
         [AlertType.BackupFailed] = "Sao lưu thất bại",
         [AlertType.MalwareDetected] = "Phát hiện mã độc",
+        [AlertType.MassEncryption] = "Dấu hiệu mã độc tống tiền",
     };
 
     public async Task<Alert> RaiseAsync(AlertType type, AlertSeverity severity, string message, Guid? userId = null, Guid? workspaceId = null,

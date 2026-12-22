@@ -112,6 +112,7 @@ public partial class AppDbContext : DbContext, IAppDbContext, IDataProtectionKey
     public DbSet<M365Item> M365Items => Set<M365Item>();
     public DbSet<SystemLog> SystemLogs => Set<SystemLog>();
     public DbSet<ChangeJournalEntry> ChangeJournal => Set<ChangeJournalEntry>();
+    public DbSet<SuspiciousChange> SuspiciousChanges => Set<SuspiciousChange>();
     public DbSet<SyncDevice> Devices => Set<SyncDevice>();
     public DbSet<DataProtectionKey> DataProtectionKeys => Set<DataProtectionKey>();
 
@@ -213,6 +214,15 @@ public partial class AppDbContext : DbContext, IAppDbContext, IDataProtectionKey
             e.Property(x => x.Name).HasMaxLength(255);
             e.Property(x => x.PreviousName).HasMaxLength(255);
             e.Property(x => x.ContentHash).HasMaxLength(64);
+        });
+        b.Entity<SuspiciousChange>(e =>
+        {
+            e.ToTable("suspicious_changes");
+            e.HasIndex(x => new { x.WorkspaceId, x.ItemKey }).IsUnique();
+            e.HasIndex(x => x.OccurredAt);
+            e.HasOne<Workspace>().WithMany().HasForeignKey(x => x.WorkspaceId).OnDelete(DeleteBehavior.Cascade);
+            e.Property(x => x.ItemKey).HasMaxLength(300);
+            e.Property(x => x.Name).HasMaxLength(255);
         });
         b.Entity<SyncDevice>(e =>
         {

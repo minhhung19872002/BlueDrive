@@ -1389,6 +1389,8 @@
     "titleMine": "Khôi phục Drive của tôi",
     "titleSpace": "Khôi phục {{name}}",
     "hint": "Đưa mọi thứ về đúng như ở một thời điểm trong 30 ngày qua, ví dụ sau khi nhiều tệp bị xoá, bị ghi đè hoặc bị hỏng. Không mất gì cả: tệp thêm sau đó vào thùng rác, nội dung cũ trở lại thành một phiên bản mới.",
+    "attack": "Dấu hiệu mã độc tống tiền",
+    "attackHint": "Nhiều tệp trở nên không đọc được hoặc có đuôi lạ trong thời gian ngắn, đúng kiểu mã độc tống tiền. Trước hết hãy ngắt mạng và làm sạch các máy tính đang đồng bộ, nếu không tệp sẽ lại bị đổi. Thời điểm bên dưới là ngay trước khi việc đó bắt đầu.",
     "when": "Khôi phục về",
     "yesterday": "Một ngày trước",
     "week": "Một tuần trước",

@@ -34,8 +34,10 @@ export default function RestorePage() {
   const mine = workspaceId === personalId
   const workspaces = useMyWorkspaces()
   const name = workspaces.data?.find((w) => w.id === workspaceId)?.name ?? ''
-  const [preset, setPreset] = useState<Preset | null>(null)
-  const [at, setAt] = useState<Dayjs | null>(null)
+  // ?at= : the moment before a detected attack (OD-184), from its notification.
+  const given = search.get('at') ? dayjs(search.get('at')) : null
+  const [preset, setPreset] = useState<Preset | null>(given?.isValid() ? 'custom' : null)
+  const [at, setAt] = useState<Dayjs | null>(given?.isValid() ? given : null)
   const [run, setRun] = useState<{ active: boolean; done: number; failed: number; names: string[] } | null>(null)
   const key = qk.pointRestore(workspaceId ?? '')
 
@@ -104,6 +106,7 @@ export default function RestorePage() {
     <>
       <PageHeader title={mine ? t('restore.titleMine') : t('restore.titleSpace', { name })} description={t('restore.hint')} />
       <Space orientation="vertical" size={16} style={{ width: '100%' }}>
+        {search.get('reason') === 'ransomware' && !run && <Alert type="error" showIcon title={t('restore.attack')} description={t('restore.attackHint')} />}
         <Card size="small">
           <Space wrap align="center">
             <Typography.Text strong>{t('restore.when')}</Typography.Text>

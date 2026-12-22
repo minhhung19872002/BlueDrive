@@ -32,7 +32,7 @@ public enum AuditAction
     AccessRequested, AccessRequestDecided, OwnershipTransferred, LabelChanged, HoldApplied, HoldRemoved, EmergencyAccess, GuestInvited, GuestLogin
 }
 
-public enum AlertType { BruteForce, QuotaExceeded, QuotaWarning, UnusualDownload, BackupFailed, MalwareDetected, MalwareScanFailed }
+public enum AlertType { BruteForce, QuotaExceeded, QuotaWarning, UnusualDownload, BackupFailed, MalwareDetected, MalwareScanFailed, MassEncryption }
 
 public enum AlertSeverity { Info, Warning, Critical }
 

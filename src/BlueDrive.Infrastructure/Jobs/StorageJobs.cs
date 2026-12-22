@@ -188,6 +188,7 @@ public sealed class StorageRecurringJobs(IRecurringJobManager jobs) : IRecurring
         Each<ListDateRulesJob>("bluesite-list-date-rules", "5 * * * *");
         Each<FolderAlertsJob>("folder-alerts", "*/5 * * * *");
         Each<MassDeleteNoticesJob>("mass-delete-notices", "*/15 * * * *");
+        Each<MassEncryptionJob>("mass-encryption", "*/5 * * * *");
         Each<SharedEditNoticesJob>("shared-edit-notices", "20 * * * *");
         Each<NotificationDigestJob>("notification-digest", "0 7 * * *", Vietnam);
         Each<LibraryRulesJob>("library-rules", "*/5 * * * *");
@@ -307,6 +308,20 @@ public sealed class MassDeleteNoticesJob(Application.Features.Storage.MassDelete
     {
         var n = await runner.RunAsync(clock.GetUtcNow().UtcDateTime, ct);
         if (n > 0) logger.LogInformation("Đã báo {Count} người về việc xoá nhiều tệp", n);
+        return n;
+    }
+}
+
+/// <summary>OD-184: signs of ransomware in a drive or a Space within the last hour.</summary>
+public sealed class MassEncryptionJob(Application.Features.Storage.MassEncryptionRunner runner, TimeProvider clock, ILogger<MassEncryptionJob> logger)
+{
+    [AutomaticRetry(Attempts = 1)]
+    [DisableConcurrentExecution(600)]
+    [Queue(HangfireSetup.QueueMaintenance)]
+    public async Task<int> RunAsync(CancellationToken ct)
+    {
+        var n = await runner.RunAsync(clock.GetUtcNow().UtcDateTime, ct);
+        if (n > 0) logger.LogWarning("Dấu hiệu mã độc tống tiền ở {Count} không gian", n);
         return n;
     }
 }

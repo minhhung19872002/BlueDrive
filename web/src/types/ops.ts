@@ -217,6 +217,7 @@ export type AlertType =
   | 'backup_failed'
   | 'malware_detected'
   | 'malware_scan_failed'
+  | 'mass_encryption'
 export const ALERT_TYPES: AlertType[] = [
   'brute_force',
   'quota_exceeded',
@@ -225,6 +226,7 @@ export const ALERT_TYPES: AlertType[] = [
   'backup_failed',
   'malware_detected',
   'malware_scan_failed',
+  'mass_encryption',
 ]
 
 export type AlertSeverity = 'info' | 'warning' | 'critical'

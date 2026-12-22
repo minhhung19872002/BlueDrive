@@ -23,11 +23,12 @@ public sealed record UploadResult(Guid FileId, Guid VersionId, int VersionNo, st
 public sealed record ValidateUploadCommand(UploadMetadata Meta, long Length) : IRequest<Unit>;
 
 public sealed class ValidateUploadHandler(IAppDbContext db, ICurrentUser me, IResourceAuthorizationService auth, IPermissionService perms,
-    IFileTypeInspector types, ISettingsService settings, QuotaService quota, Libraries.Libraries libraries, Monitoring.IDiskInfo disk) : IRequestHandler<ValidateUploadCommand, Unit>
+    IFileTypeInspector types, ISettingsService settings, QuotaService quota, Libraries.Libraries libraries, Monitoring.IDiskInfo disk, TimeProvider clock) : IRequestHandler<ValidateUploadCommand, Unit>
 {
     public async Task<Unit> Handle(ValidateUploadCommand cmd, CancellationToken ct)
     {
         var uid = me.RequireUserId();
+        await SuspiciousChanges.NewFileAsync(db, auth, types, uid, cmd.Meta, clock.GetUtcNow().UtcDateTime, ct);
         await UploadRules.CheckAsync(db, uid, cmd.Meta, cmd.Length, auth, perms, types, settings, quota, libraries, ct);
         // Received, encrypted and stored: three copies at the peak.
         Monitoring.DiskRoom.Ensure(disk, cmd.Length * 3);
@@ -90,6 +91,7 @@ public sealed class CompleteUploadHandler(
     {
         var uid = me.RequireUserId();
         var length = new FileInfo(cmd.TempFilePath).Length;
+        await SuspiciousChanges.NewFileAsync(db, auth, types, uid, cmd.Meta, clock.GetUtcNow().UtcDateTime, ct);
         await UploadRules.CheckAsync(db, uid, cmd.Meta, length, auth, perms, types, settings, quota, libraries, ct);
         // The received copy is already there: the encrypted one and the stored one are still to come.
         Monitoring.DiskRoom.Ensure(disk, length * 2);
@@ -98,7 +100,10 @@ public sealed class CompleteUploadHandler(
         var header = new byte[64];
         int read;
         await using (var probe = File.OpenRead(cmd.TempFilePath)) read = await probe.ReadAsync(header, ct);
-        if (types.ValidateContent(name, header.AsSpan(0, read)) is { } error) throw new AppException(error, 415) { Code = ErrorCodes.FileTypeBlocked };
+        var refused = types.ValidateContent(name, header.AsSpan(0, read));
+        if (cmd.Meta.TargetFileId is { } changed && (refused is not null || SuspiciousChanges.TextTurnedBinary(name, header.AsSpan(0, read))))
+            await SuspiciousChanges.ContentAsync(db, uid, changed, clock.GetUtcNow().UtcDateTime, ct);
+        if (refused is { } error) throw new AppException(error, 415) { Code = ErrorCodes.FileTypeBlocked };
         var info = types.FromName(name);
         var now = clock.GetUtcNow().UtcDateTime;
 

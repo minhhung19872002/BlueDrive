@@ -71,6 +71,7 @@ export function toDateParam(d: { format: (f: string) => string } | null | undefi
 const ALERT_INCIDENT_CATEGORY: Partial<Record<AlertType, IncidentCategory>> = {
   malware_detected: 'malware',
   malware_scan_failed: 'malware',
+  mass_encryption: 'malware',
   brute_force: 'account_compromise',
   unusual_download: 'data_leak',
 }

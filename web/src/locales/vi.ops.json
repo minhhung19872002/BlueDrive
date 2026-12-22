@@ -160,6 +160,7 @@
       "unusual_download": "Tải xuống bất thường",
       "backup_failed": "Sao lưu thất bại",
       "malware_detected": "Phát hiện mã độc",
+      "mass_encryption": "Dấu hiệu mã độc tống tiền",
       "malware_scan_failed": "Không quét được mã độc"
     },
     "alertSeverity": {

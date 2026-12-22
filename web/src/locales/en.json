@@ -1429,6 +1429,8 @@
     "titleMine": "Restore My files",
     "titleSpace": "Restore {{name}}",
     "hint": "Put everything back as it was at a moment in the last 30 days, for example after many files were deleted, overwritten or damaged. Nothing is lost: files added since go to the trash, and earlier content comes back as a new version.",
+    "attack": "Signs of ransomware",
+    "attackHint": "Many files became unreadable or got an unknown extension in a short time, which is what ransomware does. First disconnect the computers that sync these files and clean them, or the files will be changed again. The time below is just before it began.",
     "when": "Restore to",
     "yesterday": "One day ago",
     "week": "One week ago",

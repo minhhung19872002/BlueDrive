@@ -160,6 +160,7 @@
       "unusual_download": "Unusual download activity",
       "backup_failed": "Backup failed",
       "malware_detected": "Malware detected",
+      "mass_encryption": "Signs of ransomware",
       "malware_scan_failed": "Malware scan failed"
     },
     "alertSeverity": {

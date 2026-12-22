@@ -130,6 +130,7 @@ public interface IAppDbContext
     DbSet<M365Item> M365Items { get; }
     DbSet<SystemLog> SystemLogs { get; }
     DbSet<ChangeJournalEntry> ChangeJournal { get; }
+    DbSet<SuspiciousChange> SuspiciousChanges { get; }
     DbSet<SyncDevice> Devices { get; }
     DatabaseFacade Database { get; }
     Microsoft.EntityFrameworkCore.ChangeTracking.ChangeTracker ChangeTracker { get; }

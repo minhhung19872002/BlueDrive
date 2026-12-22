@@ -34,3 +34,22 @@ test('everything after a chosen change is undone', async ({ page }) => {
   expect(posted[0]).toBe(posted[1])
   expect(new Date(posted[0]).getTime()).toBe(new Date(deletedAt).getTime() - 1)
 })
+
+/** OD-184 — the notification of an attack opens the page at the moment before it. */
+test('a ransomware notice leads to the moment before the attack', async ({ page }) => {
+  page.setDefaultTimeout(15_000)
+  await page.addInitScript(() => localStorage.setItem('bd.language', 'en'))
+  await mockApi(page)
+  const asked: (string | null)[] = []
+  await page.route(/\/point-restore\/preview/, (r) => {
+    asked.push(new URL(r.request().url()).searchParams.get('at'))
+    return r.fulfill({ json: { toTrash: 0, fromTrash: 0, moved: 0, renamed: 0, content: 20, unavailable: 0 } })
+  })
+  const at = new Date(Date.now() - 3_600_000)
+  at.setMilliseconds(0)
+  await page.goto(`/restore?workspace=w1&reason=ransomware&at=${at.toISOString().replace('.000Z', 'Z')}`)
+  await expect(page.getByText('Signs of ransomware')).toBeVisible()
+  await expect(page.getByText('Earlier content')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Restore', exact: true })).toBeEnabled()
+  expect(asked[0]).toBe(at.toISOString())
+})
