@@ -575,6 +575,21 @@ public class LegalHold : Entity
     public DateTime? ReleasedAt { get; set; }
     public Guid? ReleasedBy { get; set; }
     public string? ReleaseReason { get; set; }
+    /// <summary>The eDiscovery case it was placed for (released when the case closes).</summary>
+    public Guid? CaseId { get; set; }
+}
+
+/// <summary>An eDiscovery case: what is looked for in everyone's files, held and exported, by whom and when.</summary>
+public class EdiscoveryCase : Entity
+{
+    public string Name { get; set; } = "";
+    public string Description { get; set; } = "";
+    /// <summary>The conditions of the search (<c>CaseQuery</c>).</summary>
+    public string QueryJson { get; set; } = "{}";
+    public DateTime CreatedAt { get; set; }
+    public Guid? CreatedBy { get; set; }
+    public DateTime? ClosedAt { get; set; }
+    public Guid? ClosedBy { get; set; }
 }
 
 /// <summary>Spec 8.3: what was done when a user left (the handover report).</summary>

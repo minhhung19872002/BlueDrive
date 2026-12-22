@@ -87,6 +87,7 @@ export const adminNav: NavItem[] = [
   { path: '/admin/offboarding', labelKey: 'menu.offboarding', icon: UserOutlined, perm: 'user.admin' },
   { path: '/admin/emergency-access', labelKey: 'menu.emergencyAccess', icon: AlertOutlined, perm: 'emergency.admin' },
   { path: '/admin/retention', labelKey: 'menu.retention', icon: SafetyOutlined, perm: 'retention.view' },
+  { path: '/admin/ediscovery', labelKey: 'menu.ediscovery', icon: FileSearchOutlined, perm: 'ediscovery.admin' },
   { path: '/admin/labels', labelKey: 'menu.labels', icon: TagsOutlined, perm: 'settings.view' },
   { path: '/admin/catalogs', labelKey: 'menu.catalogs', icon: AppstoreOutlined, perm: 'catalog.view' },
   { path: '/admin/workspaces', labelKey: 'menu.adminWorkspaces', icon: ClusterOutlined, perm: 'workspace.admin' },

@@ -63,6 +63,8 @@ public sealed class TrashRetentionJob(ISender mediator, ILogger<TrashRetentionJo
         if (spaces > 0) logger.LogInformation("Đã xóa vĩnh viễn {Count} Space quá 93 ngày trong thùng rác hệ thống", spaces);
         var expired = await mediator.Send(new Application.Features.Retention.ApplyRetentionExpiryCommand(), ct);
         if (expired > 0) logger.LogInformation("Đã xử lý {Count} mục hết thời gian lưu giữ", expired);
+        var packages = await mediator.Send(new Application.Features.Operations.PurgeExportPackagesCommand(), ct);
+        if (packages > 0) logger.LogInformation("Đã xóa {Count} gói dữ liệu xuất quá hạn", packages);
     }
 }
 

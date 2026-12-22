@@ -3,6 +3,7 @@ using BlueDrive.Application.Features.Monitoring;
 using BlueDrive.Domain.Entities;
 using BlueDrive.Domain.Enums;
 using MediatR;
+using Microsoft.EntityFrameworkCore;
 
 namespace BlueDrive.Application.Features.Operations;
 
@@ -11,6 +12,7 @@ public interface IDataExporter
 {
     Task<(string Key, string FileName, long Size)> ExportAsync(ReportJob job, Func<int, Task> progress, CancellationToken ct);
     Stream Open(string key);
+    void Delete(string key);
 }
 
 /// <summary>"Xuất toàn bộ dữ liệu" (service-quality item 4.2) — runs in the Worker; the admin is notified when ready.</summary>
@@ -37,6 +39,28 @@ public static class DataExport
 {
     public const string Type = "data_export";
     public const string KeyPrefix = "export:";
+    /// <summary>Packages hold decrypted files: they do not stay on the server's disk longer than this.</summary>
+    public const int KeepDays = 7;
+}
+
+/// <summary>Daily: deletes the packages (full export, eDiscovery) nobody can need any more; their jobs say "expired".</summary>
+public sealed record PurgeExportPackagesCommand : IRequest<int>;
+
+public sealed class PurgeExportPackagesHandler(IAppDbContext db, IDataExporter exporter, TimeProvider clock) : IRequestHandler<PurgeExportPackagesCommand, int>
+{
+    public async Task<int> Handle(PurgeExportPackagesCommand cmd, CancellationToken ct)
+    {
+        var before = clock.GetUtcNow().UtcDateTime.AddDays(-DataExport.KeepDays);
+        var jobs = await db.ReportJobs.Where(j => j.Status == JobStatus.Succeeded && j.FinishedAt < before && j.ResultKey != null && j.ResultKey.StartsWith(DataExport.KeyPrefix)).ToListAsync(ct);
+        foreach (var job in jobs)
+        {
+            exporter.Delete(job.ResultKey![DataExport.KeyPrefix.Length..]);
+            job.ResultKey = null;
+            job.Status = JobStatus.Expired;
+        }
+        await db.SaveChangesAsync(ct);
+        return jobs.Count;
+    }
 }
 
 public sealed record ServiceCheck(string Name, string Status, string? Detail, double? DurationMs);

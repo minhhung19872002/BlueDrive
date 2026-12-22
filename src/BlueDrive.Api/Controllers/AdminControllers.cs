@@ -536,6 +536,54 @@ public class LegalHoldsController : ApiControllerBase
     public sealed record ReleaseHoldBody(string Reason);
 }
 
+/// <summary>eDiscovery cases (OD-182): search, hold and export everyone's files for an investigation; every use is in the audit log.</summary>
+[Route("api/v1/admin/ediscovery/cases")]
+[HasPermission(Perm.EdiscoveryAdmin)]
+public class EdiscoveryController : ApiControllerBase
+{
+    [HttpGet]
+    public Task<IReadOnlyList<Application.Features.Retention.CaseListItemDto>> List() => Mediator.Send(new Application.Features.Retention.ListCasesQuery());
+
+    [HttpPost]
+    public async Task<IActionResult> Create(Application.Features.Retention.SaveCaseCommand cmd) => Ok(new { id = await Mediator.Send(cmd with { Id = null }) });
+
+    [HttpGet("{id:guid}")]
+    public Task<Application.Features.Retention.CaseDto> Get(Guid id) => Mediator.Send(new Application.Features.Retention.GetCaseQuery(id));
+
+    [HttpPut("{id:guid}")]
+    public async Task<IActionResult> Save(Guid id, Application.Features.Retention.SaveCaseCommand cmd)
+    {
+        await Mediator.Send(cmd with { Id = id });
+        return NoContent();
+    }
+
+    [HttpGet("{id:guid}/results")]
+    public Task<Application.Features.Retention.CaseResultsDto> Results(Guid id, [FromQuery] int page = 1, [FromQuery] int pageSize = 50) =>
+        Mediator.Send(new Application.Features.Retention.SearchCaseQuery(id, page, pageSize));
+
+    [HttpPost("{id:guid}/hold")]
+    public async Task<IActionResult> Hold(Guid id) => Ok(new { placed = await Mediator.Send(new Application.Features.Retention.HoldCaseCommand(id)) });
+
+    [HttpPost("{id:guid}/exports")]
+    public Task<Application.Features.Monitoring.ReportJobDto> Export(Guid id, ExportCaseBody body) => Mediator.Send(new Application.Features.Retention.ExportCaseCommand(id, body.IncludeVersions));
+
+    [HttpPost("{id:guid}/close")]
+    public async Task<IActionResult> Close(Guid id)
+    {
+        await Mediator.Send(new Application.Features.Retention.SetCaseClosedCommand(id, true));
+        return NoContent();
+    }
+
+    [HttpPost("{id:guid}/reopen")]
+    public async Task<IActionResult> Reopen(Guid id)
+    {
+        await Mediator.Send(new Application.Features.Retention.SetCaseClosedCommand(id, false));
+        return NoContent();
+    }
+
+    public sealed record ExportCaseBody(bool IncludeVersions = false);
+}
+
 /// <summary>Người dùng nghỉ việc / chuyển đơn vị (đặc tả 8.3).</summary>
 [Route("api/v1/admin/offboarding")]
 public class OffboardingController : ApiControllerBase

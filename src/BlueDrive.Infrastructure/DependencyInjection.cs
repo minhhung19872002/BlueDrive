@@ -137,6 +137,8 @@ public static class DependencyInjection
         services.AddScoped<Operations.S3Wiper>();
         services.AddScoped<Jobs.IRecurringJobRegistration, Operations.BackupRecurringRegistration>();
         services.AddScoped<Application.Features.Operations.IDataExporter, Operations.DataExporter>();
+        services.AddScoped<Application.Features.Retention.ICaseSearch, Operations.CaseSearch>();
+        services.AddScoped<Application.Features.Retention.ICaseExporter, Operations.CaseExporter>();
         services.AddScoped<Application.Features.Operations.ISystemStatusService, Operations.SystemStatusService>();
 
         services.AddScoped<IDataSeeder, ReferenceDataSeeder>();

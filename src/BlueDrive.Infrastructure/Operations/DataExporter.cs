@@ -29,6 +29,12 @@ public sealed class DataExporter(AppDbContext db, IFileContentService content, I
         return new FileStream(full, FileMode.Open, FileAccess.Read, FileShare.Read, 1 << 16, true);
     }
 
+    public void Delete(string key)
+    {
+        var full = Path.GetFullPath(Path.Combine(Root, key));
+        if (full.StartsWith(Root, StringComparison.Ordinal)) File.Delete(full);
+    }
+
     public async Task<(string Key, string FileName, long Size)> ExportAsync(ReportJob job, Func<int, Task> progress, CancellationToken ct)
     {
         using var opts = JsonDocument.Parse(job.ParametersJson);
@@ -164,9 +170,9 @@ public sealed class DataExporter(AppDbContext db, IFileContentService content, I
         foreach (var r in rows) await writer.WriteLineAsync(string.Join(',', r.Select(CsvCell)));
     }
 
-    private static string CsvCell(string v) => v.IndexOfAny([',', '"', '\n', '\r']) >= 0 ? $"\"{v.Replace("\"", "\"\"")}\"" : v;
+    internal static string CsvCell(string v) => v.IndexOfAny([',', '"', '\n', '\r']) >= 0 ? $"\"{v.Replace("\"", "\"\"")}\"" : v;
 
-    private static string Safe(string name)
+    internal static string Safe(string name)
     {
         var invalid = Path.GetInvalidFileNameChars().Concat(['/', '\\', ':', '*', '?', '"', '<', '>', '|']).ToHashSet();
         var s = new string(name.Select(c => invalid.Contains(c) ? '_' : c).ToArray()).Trim().TrimEnd('.');

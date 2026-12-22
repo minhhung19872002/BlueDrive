@@ -31,9 +31,9 @@ Chỉ ghi `Có` khi thấy bằng chứng trong mã; chỗ chưa xác nhận ghi
 | 9. Tìm kiếm, sắp xếp, lọc, dạng xem | 13 | 1 | 0 | 0 | 0 | 14 |
 | 10. Yêu thích, lối tắt, thư viện dùng chung | 6 | 0 | 0 | 0 | 0 | 6 |
 | 11. Thông báo, email, hoạt động | 10 | 0 | 1 | 0 | 0 | 11 |
-| 12. Liên quan quản trị (người dùng thấy) | 9 | 1 | 0 | 0 | 2 | 12 |
+| 12. Liên quan quản trị (người dùng thấy) | 10 | 0 | 0 | 0 | 2 | 12 |
 | 13. Di động và máy tính | 12 | 1 | 1 | 0 | 0 | 14 |
-| **Tổng** | **180** | **11** | **3** | **2** | **8** | **204** |
+| **Tổng** | **181** | **10** | **3** | **2** | **8** | **204** |
 
 ## 1. Shell / điều hướng
 
@@ -275,7 +275,7 @@ Chỉ ghi `Có` khi thấy bằng chứng trong mã; chỗ chưa xác nhận ghi
 | OD-179 | Hạn mức dung lượng mỗi người | Có | `PUT /api/v1/quotas/personal`, `PUT /workspaces/{id}/quota` | L/sharepoint/set-default-storage-space |
 | OD-180 | Chính sách lưu giữ | Có | `/admin/retention` — `RetentionPage`; `RetentionFeatures` | L/purview/retention |
 | OD-181 | Legal hold | Có | `LegalHolds`, tệp bị giữ không bị xoá hẳn | L/purview/ediscovery |
-| OD-182 | eDiscovery (vụ việc, tìm, xuất) | Một phần | Có giữ pháp lý, nhật ký kiểm toán chuỗi băm, tìm kiếm quản trị; thiếu vụ việc eDiscovery và xuất kết quả | L/purview/ediscovery |
+| OD-182 | eDiscovery (vụ việc, tìm, xuất) | Có | `/admin/ediscovery` (quyền riêng `ediscovery.admin`): vụ việc với điều kiện (từ khoá theo dòng, người, Space, ngày, loại tệp), tìm trong tệp của mọi người kể cả thùng rác và kho lưu giữ, giữ pháp lý theo vụ việc, xuất ZIP kèm danh sách SHA-256 và báo cáo; mọi lần tìm/xuất có nhật ký (`OperationsTests.An_eDiscovery_case_*`, `ediscovery.layout.ts`) | L/purview/ediscovery |
 | OD-183 | Audit log | Có | `/admin/audit-logs` (append-only, hash chain) | L/purview/audit-solutions-overview |
 | OD-184 | Phát hiện & khôi phục ransomware | Có | Worker `mass-encryption` (5 phút): từ 20 tệp (đặt `Notifications:MassEncryptionThreshold`) của một Drive hoặc Space trong một giờ có nội dung không còn đúng định dạng (kể cả khi máy chủ từ chối tải lên) hoặc thêm đuôi lạ → thông báo và email cho chủ (Space: người quản lý), cảnh báo mức nghiêm trọng cho quản trị, liên kết mở `/restore` đúng lúc trước khi bị mã hoá. Phát hiện theo dấu hiệu, không nhận diện tên mã độc (`MassEncryptionTests`, `restore.layout.ts`) | S: Ransomware detection and recovering your files |
 | OD-185 | Thùng rác tầng 2 (quản trị khôi phục) | Có | Tầng 2 cho quản lý Space; `/admin/space-trash` | S: Restore deleted files or folders in OneDrive |

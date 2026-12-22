@@ -99,6 +99,7 @@ public interface IAppDbContext
     DbSet<SensitivityLabel> SensitivityLabels { get; }
     DbSet<RetentionPolicy> RetentionPolicies { get; }
     DbSet<LegalHold> LegalHolds { get; }
+    DbSet<EdiscoveryCase> EdiscoveryCases { get; }
     DbSet<OffboardingRecord> OffboardingRecords { get; }
     DbSet<EmergencyAccess> EmergencyAccesses { get; }
     DbSet<LibraryColumn> LibraryColumns { get; }

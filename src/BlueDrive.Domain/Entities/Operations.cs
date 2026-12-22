@@ -140,6 +140,8 @@ public class ReportJob : Entity
     public string ReportType { get; set; } = "";
     public string Format { get; set; } = "xlsx";
     public string ParametersJson { get; set; } = "{}";
+    /// <summary>What it is about, when it belongs to something: the eDiscovery case of an export.</summary>
+    public Guid? SubjectId { get; set; }
     public JobStatus Status { get; set; }
     public int Progress { get; set; }
     public string? ResultKey { get; set; }

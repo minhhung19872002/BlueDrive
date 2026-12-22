@@ -24,6 +24,7 @@ public static class ReportTypes
         [StorageWorkspaces] = "Báo cáo dung lượng lưu trữ theo nhóm tài nguyên",
         [Alerts] = "Báo cáo cảnh báo bất thường",
         [Operations.DataExport.Type] = "Gói dữ liệu bàn giao",
+        [Retention.CaseExport.Type] = "Gói dữ liệu vụ việc eDiscovery",
     };
 }
 
@@ -41,7 +42,7 @@ public sealed class CreateReportHandler(IAppDbContext db, ICurrentUser me, IRepo
 {
     public async Task<ReportJobDto> Handle(CreateReportCommand cmd, CancellationToken ct)
     {
-        if (!ReportTypes.Titles.ContainsKey(cmd.ReportType) || cmd.ReportType == Operations.DataExport.Type) throw new AppException("Loại báo cáo không hợp lệ.");
+        if (!ReportTypes.Titles.ContainsKey(cmd.ReportType) || cmd.ReportType is Operations.DataExport.Type or Retention.CaseExport.Type) throw new AppException("Loại báo cáo không hợp lệ.");
         var job = new ReportJob
         {
             RequestedBy = me.RequireUserId(), ReportType = cmd.ReportType, Format = ExportFormat.Normalize(cmd.Format),
@@ -61,6 +62,7 @@ public static class ReportMapping
         {
             JobStatus.Queued or JobStatus.Running => "Hệ thống đang xử lý báo cáo, bạn sẽ nhận thông báo khi hoàn tất.",
             JobStatus.Succeeded => "Báo cáo đã sẵn sàng để tải xuống.",
+            JobStatus.Expired => "Gói dữ liệu đã hết hạn tải xuống và đã được xóa. Hãy xuất lại nếu cần.",
             _ => "Tạo báo cáo thất bại. Vui lòng thử lại.",
         });
 }
@@ -91,12 +93,13 @@ public sealed class ListMyReportsHandler(IAppDbContext db, ICurrentUser me) : IR
 
 public sealed record GetReportDownloadUrlQuery(Guid Id) : IRequest<DownloadUrlDto>;
 
-public sealed class GetReportDownloadUrlHandler(IAppDbContext db, ICurrentUser me, IContentTicketService tickets, TimeProvider clock) : IRequestHandler<GetReportDownloadUrlQuery, DownloadUrlDto>
+public sealed class GetReportDownloadUrlHandler(IAppDbContext db, ICurrentUser me, IContentTicketService tickets, IPermissionService perms, TimeProvider clock) : IRequestHandler<GetReportDownloadUrlQuery, DownloadUrlDto>
 {
     public async Task<DownloadUrlDto> Handle(GetReportDownloadUrlQuery q, CancellationToken ct)
     {
         var uid = me.RequireUserId();
         var j = await db.ReportJobs.AsNoTracking().FirstOrDefaultAsync(x => x.Id == q.Id && x.RequestedBy == uid, ct) ?? throw new NotFoundException("Không tìm thấy báo cáo.");
+        if (j.ReportType == Retention.CaseExport.Type && !await perms.HasAsync(uid, Security.Perm.EdiscoveryAdmin, ct)) throw new NotFoundException("Không tìm thấy báo cáo.");
         if (j.Status != JobStatus.Succeeded || j.ResultKey is null) throw new AppException("Báo cáo chưa sẵn sàng.", 409);
         var token = tickets.Issue(new ContentTicket(uid, "report", j.Id, null, false, null, j.ResultFileName), TimeSpan.FromMinutes(30));
         return new DownloadUrlDto($"/api/v1/content/{Uri.EscapeDataString(token)}", clock.GetUtcNow().UtcDateTime.AddMinutes(30), j.ResultFileName ?? "bao-cao", "application/octet-stream", 0);
@@ -107,7 +110,7 @@ public sealed class GetReportDownloadUrlHandler(IAppDbContext db, ICurrentUser m
 public sealed record RunReportJobCommand(Guid Id) : IRequest<Unit>;
 
 public sealed class RunReportJobHandler(IAppDbContext db, ITableExporter exporter, IFileContentService content, IUserNotifier notify, IAuditLogger audit, TimeProvider clock,
-    Operations.IDataExporter dataExporter)
+    Operations.IDataExporter dataExporter, Retention.ICaseExporter caseExporter)
     : IRequestHandler<RunReportJobCommand, Unit>
 {
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { Converters = { new System.Text.Json.Serialization.JsonStringEnumConverter(JsonNamingPolicy.SnakeCaseLower) } };
@@ -122,16 +125,17 @@ public sealed class RunReportJobHandler(IAppDbContext db, ITableExporter exporte
         var requester = await db.Users.AsNoTracking().Where(u => u.Id == job.RequestedBy).Select(u => new { u.FullName, u.Username }).FirstAsync(ct);
         try
         {
-            if (job.ReportType == Operations.DataExport.Type)
+            if (job.ReportType is Operations.DataExport.Type or Retention.CaseExport.Type)
             {
-                var (key, name, size) = await dataExporter.ExportAsync(job, async p => { job.Progress = p; await db.SaveChangesAsync(ct); }, ct);
+                async Task Progress(int p) { job.Progress = p; await db.SaveChangesAsync(ct); }
+                var (key, name, size) = job.ReportType == Retention.CaseExport.Type ? await caseExporter.ExportAsync(job, Progress, ct) : await dataExporter.ExportAsync(job, Progress, ct);
                 job.ResultKey = Operations.DataExport.KeyPrefix + key;
                 job.ResultFileName = name;
                 job.Status = JobStatus.Succeeded;
                 job.Progress = 100;
                 job.FinishedAt = clock.GetUtcNow().UtcDateTime;
                 await db.SaveChangesAsync(ct);
-                await notify.NotifyUserAsync(job.RequestedBy, "report", "Gói dữ liệu bàn giao đã sẵn sàng", $"{name} ({TextUtil.FormatBytes(size)})", $"/reports?id={job.Id}", ct);
+                await notify.NotifyUserAsync(job.RequestedBy, "report", $"{ReportTypes.Titles[job.ReportType]} đã sẵn sàng", $"{name} ({TextUtil.FormatBytes(size)})", $"/reports?id={job.Id}", ct);
                 return Unit.Value;
             }
             var table = await BuildAsync(job, requester.FullName, ct);

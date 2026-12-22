@@ -65,6 +65,7 @@ public partial class AppDbContext : DbContext, IAppDbContext, IDataProtectionKey
     public DbSet<SensitivityLabel> SensitivityLabels => Set<SensitivityLabel>();
     public DbSet<RetentionPolicy> RetentionPolicies => Set<RetentionPolicy>();
     public DbSet<LegalHold> LegalHolds => Set<LegalHold>();
+    public DbSet<EdiscoveryCase> EdiscoveryCases => Set<EdiscoveryCase>();
     public DbSet<OffboardingRecord> OffboardingRecords => Set<OffboardingRecord>();
     public DbSet<EmergencyAccess> EmergencyAccesses => Set<EmergencyAccess>();
     public DbSet<LibraryColumn> LibraryColumns => Set<LibraryColumn>();
@@ -392,6 +393,13 @@ public partial class AppDbContext : DbContext, IAppDbContext, IDataProtectionKey
             e.Property(x => x.Reason).HasMaxLength(1000);
             e.Property(x => x.ReleaseReason).HasMaxLength(1000);
             e.HasIndex(x => x.ReleasedAt);
+            e.HasIndex(x => x.CaseId);
+        });
+        b.Entity<EdiscoveryCase>(e =>
+        {
+            e.Property(x => x.Name).HasMaxLength(200);
+            e.Property(x => x.Description).HasMaxLength(2000);
+            e.Property(x => x.QueryJson).HasColumnType("jsonb");
         });
         b.Entity<OffboardingRecord>(e =>
         {

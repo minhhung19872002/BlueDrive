@@ -125,6 +125,82 @@ public class OperationsTests(ApiFactory factory)
         second.Should().Contain("metadata.json").And.NotContain("audit-logs.csv").And.NotContain(n => n.StartsWith("versions/"));
     }
 
+    /// <summary>
+    /// OD-182 — an eDiscovery case: finds what is in anyone's files (the deleted ones too), holds the person, hands over the files with a
+    /// manifest whose checksums match, and lets the holds go when it closes. Nobody without the function sees any of it.
+    /// </summary>
+    [Fact]
+    public async Task An_eDiscovery_case_finds_holds_and_exports_the_files_of_a_person()
+    {
+        var admin = await factory.AdminClientAsync();
+        var (c, userId, _) = await factory.CreateUserClientAsync("bien_tap");
+        var ws = await StorageTests.PersonalWorkspaceAsync(c);
+        var word = "vuviec" + Guid.NewGuid().ToString("N")[..8];
+        async Task<Guid> UploadAsync(string name, string text, Guid? target = null) =>
+            (await StorageTests.UploadAsync(c, ws, null, name, System.Text.Encoding.UTF8.GetBytes(text), target: target)).GetProperty("fileId").GetGuid();
+        var kept = await UploadAsync($"Hợp đồng {word}.txt", "ban dau");
+        await UploadAsync($"Hợp đồng {word}.txt", "ban sau", kept);
+        var trashed = await UploadAsync($"=Phụ lục {word}.txt", "phu luc");
+        await UploadAsync("khac.txt", "khong lien quan");
+        (await c.PostAsJsonAsync("/api/v1/items/delete", new { items = new[] { new { type = "file", id = trashed } } })).IsSuccessStatusCode.Should().BeTrue();
+
+        (await c.GetAsync("/api/v1/admin/ediscovery/cases")).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        const string cases = "/api/v1/admin/ediscovery/cases";
+        var id = (await (await admin.PostAsJsonAsync(cases, new { name = $"Vụ {word}" })).ReadJsonAsync()).GetProperty("id").GetGuid();
+        (await admin.GetAsync($"{cases}/{id}/results")).StatusCode.Should().Be(HttpStatusCode.BadRequest, "no condition would be everything");
+
+        async Task<List<(string Name, string Location)>> SearchAsync(object query)
+        {
+            (await admin.PutAsJsonAsync($"{cases}/{id}", new { name = $"Vụ {word}", query })).StatusCode.Should().Be(HttpStatusCode.NoContent);
+            return (await (await admin.GetAsync($"{cases}/{id}/results")).ReadJsonAsync()).GetProperty("items").EnumerateArray()
+                .Select(i => (i.GetProperty("name").GetString()!, i.GetProperty("location").GetString()!)).Order().ToList();
+        }
+        (await SearchAsync(new { keywords = $"hop dong {word}" })).Should().Equal(($"Hợp đồng {word}.txt", "live"));
+        (await SearchAsync(new { keywords = $"hop dong {word}\nphụ lục {word[..^2]}*", includeDeleted = false })).Should().Equal(($"Hợp đồng {word}.txt", "live"));
+        (await SearchAsync(new { userIds = new[] { userId }, to = DateTime.UtcNow.AddDays(-3) })).Should().BeEmpty();
+        (await SearchAsync(new { userIds = new[] { userId } })).Should().HaveCount(3);
+        (await SearchAsync(new { keywords = $"hop dong {word}\nphụ lục {word[..^2]}*", userIds = new[] { userId } })).Should().BeEquivalentTo([($"Hợp đồng {word}.txt", "live"), ($"=Phụ lục {word}.txt", "trash")]);
+
+        (await (await admin.PostAsync($"{cases}/{id}/hold", null)).ReadJsonAsync()).GetProperty("placed").GetInt32().Should().Be(1);
+        (await (await admin.PostAsync($"{cases}/{id}/hold", null)).ReadJsonAsync()).GetProperty("placed").GetInt32().Should().Be(0, "already held for this case");
+
+        var job = (await (await admin.PostAsJsonAsync($"{cases}/{id}/exports", new { includeVersions = true })).ReadJsonAsync()).GetProperty("id").GetGuid();
+        using (var scope = factory.Services.CreateScope())
+            await scope.ServiceProvider.GetRequiredService<ISender>().Send(new RunReportJobCommand(job));
+        var url = (await (await admin.GetAsync($"/api/v1/reports/{job}/download-url")).ReadJsonAsync()).GetProperty("url").GetString()!;
+        using (var zip = new ZipArchive(new MemoryStream(await factory.CreateClient().GetByteArrayAsync(url))))
+        {
+            string Read(string name) => new StreamReader(zip.GetEntry(name)!.Open()).ReadToEnd();
+            string Hash(string name) { using var s = zip.GetEntry(name)!.Open(); return Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(s)); }
+            var current = zip.Entries.Single(e => e.FullName.StartsWith("files/") && e.Name == $"Hợp đồng {word}.txt").FullName;
+            Read(current).Should().Be("ban sau");
+            Read($"versions/{kept}/v1-Hợp đồng {word}.txt").Should().Be("ban dau");
+            zip.Entries.Should().HaveCount(5, "two files, one older version, the manifest and the report");
+            var manifest = Read("manifest.csv");
+            manifest.Should().Contain(Hash(current)).And.Contain($",'=Phụ lục {word}.txt,", "a name is not run as a formula");
+            Read("report.txt").Should().Contain("Files matching: 2").And.Contain(Hash("manifest.csv"));
+        }
+
+        var detail = await (await admin.GetAsync($"{cases}/{id}")).ReadJsonAsync();
+        detail.GetProperty("holds").EnumerateArray().Single().GetProperty("releasedAt").ValueKind.Should().Be(JsonValueKind.Null);
+        detail.GetProperty("users").EnumerateArray().Single().GetProperty("id").GetGuid().Should().Be(userId);
+        detail.GetProperty("exports").EnumerateArray().Single().GetProperty("mine").GetBoolean().Should().BeTrue();
+
+        (await admin.PostAsync($"{cases}/{id}/close", null)).StatusCode.Should().Be(HttpStatusCode.NoContent);
+        (await admin.GetAsync($"{cases}/{id}/results")).StatusCode.Should().Be(HttpStatusCode.Conflict);
+        (await (await admin.GetAsync($"{cases}/{id}")).ReadJsonAsync()).GetProperty("holds").EnumerateArray().Single().GetProperty("releasedAt").ValueKind.Should().Be(JsonValueKind.String);
+
+        // A week later the package is gone from the server.
+        using (var scope = factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<BlueDrive.Infrastructure.Persistence.AppDbContext>();
+            await db.ReportJobs.Where(j => j.Id == job).ExecuteUpdateAsync(s => s.SetProperty(j => j.FinishedAt, DateTime.UtcNow.AddDays(-8)));
+            (await scope.ServiceProvider.GetRequiredService<ISender>().Send(new BlueDrive.Application.Features.Operations.PurgeExportPackagesCommand())).Should().BeGreaterThan(0);
+        }
+        (await (await admin.GetAsync($"/api/v1/reports/{job}")).ReadJsonAsync()).GetProperty("status").GetString().Should().Be("expired");
+        (await admin.GetAsync($"/api/v1/reports/{job}/download-url")).StatusCode.Should().Be(HttpStatusCode.Conflict);
+    }
+
     [Fact]
     public async Task Backup_schedule_and_manual_backup_queue()
     {

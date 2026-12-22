@@ -33,6 +33,8 @@ public static class Perm
     public const string AnnouncementView = "announcement.view", AnnouncementEdit = "announcement.edit";
     public const string DataExportAdmin = "dataexport.admin";
     public const string RetentionView = "retention.view", RetentionAdmin = "retention.admin";
+    /// <summary>eDiscovery cases: searches and exports everyone's files, the deleted ones included.</summary>
+    public const string EdiscoveryAdmin = "ediscovery.admin";
     public const string EmergencyAdmin = "emergency.admin", AuditInvestigation = "investigation.admin";
     public const string AccessReportView = "accessreport.view", AccessReportAdmin = "accessreport.admin";
     public const string DocView = "doc.view", DocUpload = "doc.upload", DocEdit = "doc.edit", DocDelete = "doc.delete",
@@ -55,6 +57,7 @@ public static class Perm
         ("admin", "Quản trị hệ thống", "role", "Vai trò & phân quyền", ["view", "upload", "edit", "delete", "admin"]),
         ("admin", "Quản trị hệ thống", "catalog", "Danh mục dùng chung", ["view", "upload", "edit", "delete"]),
         ("admin", "Quản trị hệ thống", "retention", "Lưu giữ & giữ pháp lý", ["view", "admin"]),
+        ("admin", "Quản trị hệ thống", "ediscovery", "Vụ việc eDiscovery (tìm và xuất tệp của mọi người)", ["admin"]),
         ("monitor", "Giám sát hệ thống", "audit", "Nhật ký hoạt động", ["view", "admin"]),
         ("monitor", "Giám sát hệ thống", "stats", "Thống kê dung lượng", ["view"]),
         ("monitor", "Giám sát hệ thống", "alert", "Cảnh báo bất thường", ["view", "edit"]),

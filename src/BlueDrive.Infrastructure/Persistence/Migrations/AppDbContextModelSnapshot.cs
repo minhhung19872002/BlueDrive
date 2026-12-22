@@ -1213,6 +1213,56 @@ namespace BlueDrive.Infrastructure.Persistence.Migrations
                     b.ToTable("custom_web_parts", "site");
                 });
 
+            modelBuilder.Entity("BlueDrive.Domain.Entities.EdiscoveryCase", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTime?>("ClosedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("closed_at");
+
+                    b.Property<Guid?>("ClosedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("closed_by");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<string>("Description")
+                        .IsRequired()
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)")
+                        .HasColumnName("description");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("name");
+
+                    b.Property<string>("QueryJson")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("query_json");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_ediscovery_cases");
+
+                    b.ToTable("ediscovery_cases", (string)null);
+                });
+
             modelBuilder.Entity("BlueDrive.Domain.Entities.EmergencyAccess", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1939,6 +1989,10 @@ namespace BlueDrive.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
+                    b.Property<Guid?>("CaseId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("case_id");
+
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at");
@@ -1988,6 +2042,9 @@ namespace BlueDrive.Infrastructure.Persistence.Migrations
 
                     b.HasKey("Id")
                         .HasName("pk_legal_holds");
+
+                    b.HasIndex("CaseId")
+                        .HasDatabaseName("ix_legal_holds_case_id");
 
                     b.HasIndex("ReleasedAt")
                         .HasDatabaseName("ix_legal_holds_released_at");
@@ -4902,6 +4959,10 @@ namespace BlueDrive.Infrastructure.Persistence.Migrations
                         .HasMaxLength(40)
                         .HasColumnType("character varying(40)")
                         .HasColumnName("status");
+
+                    b.Property<Guid?>("SubjectId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("subject_id");
 
                     b.Property<Guid>("TenantId")
                         .HasColumnType("uuid")

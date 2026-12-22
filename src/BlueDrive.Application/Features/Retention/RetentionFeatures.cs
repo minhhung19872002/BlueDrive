@@ -179,7 +179,11 @@ public sealed record DeleteRetentionPolicyCommand(Guid Id) : IRequest<Unit>;
 public sealed record LegalHoldDto(Guid Id, string Name, string Reason, HoldScope ScopeKind, Guid ScopeId, string ScopeName, DateTime CreatedAt, string? CreatedByName,
     DateTime? ReleasedAt, string? ReleasedByName, string? ReleaseReason);
 
-public sealed record ListLegalHoldsQuery(bool IncludeReleased = false) : IRequest<IReadOnlyList<LegalHoldDto>>;
+public sealed record ListLegalHoldsQuery(bool IncludeReleased = false) : IRequest<IReadOnlyList<LegalHoldDto>>
+{
+    /// <summary>Only those of one eDiscovery case (whose managers may read them).</summary>
+    public Guid? CaseId { get; init; }
+}
 
 public sealed record CreateLegalHoldCommand(string Name, string Reason, HoldScope ScopeKind, Guid ScopeId) : IRequest<Guid>;
 
@@ -312,8 +316,8 @@ public sealed class RetentionHandlers(IAppDbContext db, ICurrentUser me, IPermis
 
     public async Task<IReadOnlyList<LegalHoldDto>> Handle(ListLegalHoldsQuery q, CancellationToken ct)
     {
-        await RequireAsync(Perm.RetentionView, ct);
-        var rows = await db.LegalHolds.AsNoTracking().Where(h => q.IncludeReleased || h.ReleasedAt == null).OrderByDescending(h => h.CreatedAt).ToListAsync(ct);
+        await RequireAsync(q.CaseId is null ? Perm.RetentionView : Perm.EdiscoveryAdmin, ct);
+        var rows = await db.LegalHolds.AsNoTracking().Where(h => (q.IncludeReleased || h.ReleasedAt == null) && (q.CaseId == null || h.CaseId == q.CaseId)).OrderByDescending(h => h.CreatedAt).ToListAsync(ct);
         var names = await NamesAsync(rows.Select(r => r.CreatedBy).Concat(rows.Select(r => r.ReleasedBy)), ct);
         var list = new List<LegalHoldDto>();
         foreach (var h in rows)
