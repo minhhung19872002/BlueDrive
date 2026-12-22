@@ -36,6 +36,8 @@ public partial class AppDbContext
             // Deleted sites keep their address until purged (like SharePoint): no deleted_at filter on purpose.
             e.HasIndex(x => new { x.TenantId, x.UrlAlias }).IsUnique();
             e.HasIndex(x => x.HubId);
+            // The set deleted: the site goes back to its own links.
+            e.HasOne<Catalog>().WithMany().HasForeignKey(x => x.NavigationTermSetId).OnDelete(DeleteBehavior.SetNull);
             e.Property(x => x.UrlAlias).HasMaxLength(100);
             e.Property(x => x.Header).HasColumnType(Json());
             e.Property(x => x.Footer).HasColumnType(Json());

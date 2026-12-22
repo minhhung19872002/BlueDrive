@@ -160,7 +160,14 @@
       "translations": "Translated titles",
       "audiences": "Audiences",
       "audiencesHint": "Only these groups see the link (empty = everyone).",
-      "selectHint": "Select a link to edit it."
+      "selectHint": "Select a link to edit it.",
+      "source": "Navigation links",
+      "sources": {
+        "links": "Edited here",
+        "terms": "From a term set"
+      },
+      "termSet": "Term set",
+      "termSetHint": "The terms are the links, up to 3 levels, in the term set's order. Set each term's link in the term store; the links edited here are kept for switching back."
     },
     "look": {
       "theme": "Theme",
@@ -1364,6 +1371,8 @@
     "reused": "reused",
     "fromSet": "From the set",
     "reusedHint": "A reused term takes its name and labels from its source.",
+    "navigationUrl": "Navigation link",
+    "navigationUrlHint": "Where the term leads when a site takes its navigation from this set: an address, or a path starting with /. Empty: a heading.",
     "searchTerm": "Search terms",
     "deleteConfirm": "Delete this term?",
     "contentTypes": "Content types",

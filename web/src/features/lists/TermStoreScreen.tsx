@@ -19,7 +19,8 @@ function TermEditor({ setId, term, parentId, terms, onClose }: { setId: string; 
   const [parent, setParent] = useState<string | null>(term?.parentId ?? parentId)
   const [order, setOrder] = useState(term?.sortOrder ?? 0)
   const [deprecated, setDeprecated] = useState(term?.isDeprecated ?? false)
-  const save = useApiMutation(() => saveTerm(setId, { parentId: parent, name, labels: { ...(en ? { en } : {}), ...(vi ? { vi } : {}) }, synonyms, sortOrder: order, isDeprecated: deprecated }, term?.id), {
+  const [url, setUrl] = useState(term?.navigationUrl ?? '')
+  const save = useApiMutation(() => saveTerm(setId, { parentId: parent, name, labels: { ...(en ? { en } : {}), ...(vi ? { vi } : {}) }, synonyms, sortOrder: order, isDeprecated: deprecated, navigationUrl: url.trim() || null }, term?.id), {
     successMessage: t('taxonomy.saved'),
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: ['term-sets', setId] })
@@ -39,6 +40,7 @@ function TermEditor({ setId, term, parentId, terms, onClose }: { setId: string; 
         <Form.Item label={t('taxonomy.parent')}>
           <Select allowClear value={parent ?? undefined} onChange={(v) => setParent(v ?? null)} options={terms.filter((x) => x.id !== term?.id).map((x) => ({ value: x.id, label: x.name }))} />
         </Form.Item>
+        <Form.Item label={t('taxonomy.navigationUrl')} extra={t('taxonomy.navigationUrlHint')}><Input value={url} maxLength={2000} onChange={(e) => setUrl(e.target.value)} /></Form.Item>
         <Space>
           <Form.Item label={t('taxonomy.order')}><InputNumber value={order} onChange={(v) => setOrder(v ?? 0)} /></Form.Item>
           <Checkbox checked={deprecated} onChange={(e) => setDeprecated(e.target.checked)}>{t('taxonomy.deprecated')}</Checkbox>

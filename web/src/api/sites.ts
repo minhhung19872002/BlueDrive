@@ -159,6 +159,8 @@ export interface Site {
   following: boolean
   navigation: NavigationNode[]
   footerNavigation: NavigationNode[]
+  /** Managed navigation (SP-284): the links are the terms of this set. */
+  navigationTermSetId?: string | null
   pagesLibraryId: string
   assetsLibraryId?: string | null
   logoUrl?: string | null
@@ -316,6 +318,11 @@ export async function updateSiteRegional(id: string, body: { regional: SiteRegio
 export async function getSiteNavigation(id: string, area: NavigationArea): Promise<NavigationNode[]> {
   const { data } = await api.get<NavigationNode[]>(`/sites/${id}/navigation`, { params: { area } })
   return data
+}
+
+/** SP-284: the site's links from a term set, or (null) those edited in the site. */
+export async function setNavigationSource(id: string, termSetId: string | null): Promise<void> {
+  await api.put(`/sites/${id}/navigation-source`, { termSetId })
 }
 
 export async function saveSiteNavigation(id: string, area: NavigationArea, nodes: NavigationNodeInput[]): Promise<number> {

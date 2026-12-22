@@ -26,7 +26,7 @@ public sealed record TermGroupPersonDto(Guid Id, PrincipalKind Kind, string Name
 public sealed record TermSetSummaryDto(Guid Id, string Name, string? Description, JsonElement? Labels, bool CustomSort, int TermCount);
 
 public sealed record TermDto(Guid Id, Guid SetId, Guid? ParentId, string Name, JsonElement? Labels, IReadOnlyList<string> Synonyms, bool IsDeprecated, Guid? SourceTermId,
-    int SortOrder, bool IsActive);
+    int SortOrder, bool IsActive, string? NavigationUrl = null);
 
 public sealed record TermSetDto(TermSetSummaryDto Set, bool CanManage, IReadOnlyList<TermDto> Terms);
 
@@ -46,7 +46,7 @@ public sealed record SaveTermSetCommand(Guid? Id, Guid GroupId, string Name, str
 public sealed record GetTermSetQuery(Guid Id) : IRequest<TermSetDto>;
 
 public sealed record SaveTermCommand(Guid? Id, Guid SetId, Guid? ParentId, string Name, IReadOnlyDictionary<string, string>? Labels, IReadOnlyList<string>? Synonyms,
-    int SortOrder, bool IsDeprecated) : IRequest<Guid>;
+    int SortOrder, bool IsDeprecated, string? NavigationUrl = null) : IRequest<Guid>;
 
 public sealed record ReuseTermCommand(Guid SourceTermId, Guid TargetSetId, Guid? ParentId) : IRequest<Guid>;
 
@@ -230,7 +230,7 @@ public sealed class TermStoreHandlers(IAppDbContext db, ICurrentUser me, SiteAcc
         return set.Id;
     }
 
-    private static TermDto ToDto(CatalogItem i) => new(i.Id, i.CatalogId, i.ParentId, i.Name, Json(i.Labels), i.Synonyms, i.IsDeprecated, i.SourceTermId, i.SortOrder, i.IsActive);
+    private static TermDto ToDto(CatalogItem i) => new(i.Id, i.CatalogId, i.ParentId, i.Name, Json(i.Labels), i.Synonyms, i.IsDeprecated, i.SourceTermId, i.SortOrder, i.IsActive, i.NavigationUrl);
 
     public async Task<TermSetDto> Handle(GetTermSetQuery q, CancellationToken ct)
     {
@@ -272,6 +272,7 @@ public sealed class TermStoreHandlers(IAppDbContext db, ICurrentUser me, SiteAcc
         term.Synonyms = (cmd.Synonyms ?? []).Select(x => x.Trim()).Where(x => x.Length is > 0 and <= 255).Distinct(StringComparer.OrdinalIgnoreCase).Take(50).ToList();
         term.SortOrder = cmd.SortOrder;
         term.IsDeprecated = cmd.IsDeprecated;
+        term.NavigationUrl = string.IsNullOrWhiteSpace(cmd.NavigationUrl) ? null : SiteNavigation.CheckUrl(cmd.NavigationUrl);
         await db.SaveChangesAsync(ct);
         if (term.SourceTermId is null)
             // Reused copies follow their source's name and labels.

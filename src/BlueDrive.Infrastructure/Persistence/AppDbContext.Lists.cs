@@ -161,6 +161,7 @@ public partial class AppDbContext
         {
             e.Property(x => x.Labels).HasColumnType(Json());
             e.HasIndex(x => x.SourceTermId);
+            e.Property(x => x.NavigationUrl).HasMaxLength(2000);
         });
         b.Entity<ContentType>(e =>
         {

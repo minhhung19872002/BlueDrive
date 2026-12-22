@@ -1,12 +1,13 @@
-import { useMemo, useState } from 'react'
-import { Button, Card, Col, Empty, Form, Input, Row, Select, Space, Switch, Tree, Typography, type TreeProps } from 'antd'
+import { useMemo, useState, type ReactNode } from 'react'
+import { Button, Card, Col, Empty, Form, Input, Row, Segmented, Select, Space, Switch, Tree, Typography, type TreeProps } from 'antd'
 import { AddonInput } from '@/components/WithAddon'
 import { ArrowDownOutlined, ArrowUpOutlined, DeleteOutlined, PlusOutlined } from '@ant-design/icons'
 import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
-import { getSiteContents, getSiteNavigation, saveSiteNavigation, siteKeys, type NavigationArea, type NavigationNode, type NavigationNodeInput, type Site } from '@/api/sites'
+import { getSiteContents, getSiteNavigation, saveSiteNavigation, setNavigationSource, siteKeys, type NavigationArea, type NavigationNode, type NavigationNodeInput, type Site } from '@/api/sites'
 import { listUserGroups } from '@/api/users'
 import { listPages } from '@/api/pages'
+import { termStore } from '@/api/taxonomy'
 import { useApiMutation } from '@/hooks/useApiMutation'
 
 interface EditNode extends NavigationNodeInput {
@@ -65,7 +66,46 @@ function find(nodes: EditNode[], key: string): { list: EditNode[]; index: number
 export default function NavigationEditor({ site, area, load, save }: { site: Site; area: NavigationArea; load?: () => Promise<NavigationNode[]>; save?: (nodes: NavigationNodeInput[]) => Promise<number> }) {
   const loaded = useQuery({ queryKey: siteKeys.navigation(site.id, area), queryFn: load ?? (() => getSiteNavigation(site.id, area)) })
   if (!loaded.data) return null
-  return <Editor key={loaded.dataUpdatedAt} site={site} area={area} initial={loaded.data} saver={save} />
+  const editor = <Editor key={loaded.dataUpdatedAt} site={site} area={area} initial={loaded.data} saver={save} />
+  return area === 'site' ? <NavigationSource site={site}>{editor}</NavigationSource> : editor
+}
+
+/** SP-284: the site's links are edited here, or are the terms of a term set (SharePoint's managed navigation). */
+function NavigationSource({ site, children }: { site: Site; children: ReactNode }) {
+  const { t } = useTranslation()
+  const [terms, setTerms] = useState(!!site.navigationTermSetId)
+  const store = useQuery({ queryKey: ['term-store', site.id], queryFn: () => termStore(site.id), enabled: terms })
+  const source = useApiMutation((id: string | null) => setNavigationSource(site.id, id), { successMessage: t('sites.settings.saved'), invalidate: [siteKeys.all] })
+  return (
+    <>
+      <Form layout="vertical" disabled={!site.rights.design || source.isPending}>
+        <Form.Item label={t('sites.nav.source')}>
+          <Segmented
+            disabled={!site.rights.design || source.isPending}
+            value={terms ? 'terms' : 'links'}
+            options={(['links', 'terms'] as const).map((k) => ({ value: k, label: t(`sites.nav.sources.${k}`) }))}
+            onChange={(v) => {
+              setTerms(v === 'terms')
+              if (v === 'links' && site.navigationTermSetId) source.mutate(null)
+            }}
+          />
+        </Form.Item>
+        {terms && (
+          <Form.Item label={t('sites.nav.termSet')} extra={t('sites.nav.termSetHint')}>
+            <Select
+              aria-label={t('sites.nav.termSet')}
+              showSearch={{ optionFilterProp: 'label' }}
+              loading={store.isLoading}
+              value={site.navigationTermSetId ?? undefined}
+              onChange={(v: string) => source.mutate(v)}
+              options={(store.data ?? []).filter((g) => g.sets.length > 0).map((g) => ({ label: g.name, options: g.sets.map((s) => ({ value: s.id, label: s.name })) }))}
+            />
+          </Form.Item>
+        )}
+      </Form>
+      {!terms && children}
+    </>
+  )
 }
 
 function Editor({ site, area, initial, saver }: { site: Site; area: NavigationArea; initial: NavigationNode[]; saver?: (nodes: NavigationNodeInput[]) => Promise<number> }) {

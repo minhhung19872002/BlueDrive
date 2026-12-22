@@ -23,6 +23,8 @@ public sealed record SetSiteLockBody(SiteLockState State);
 
 public sealed record ApplyTemplateBody(Guid TemplateId);
 
+public sealed record NavigationSourceBody(Guid? TermSetId);
+
 public sealed record SaveNavigationBody(NavigationArea Area, IReadOnlyList<NavigationNodeInput> Nodes);
 
 /// <summary>BlueSite: sites (S-101 … S-116), their look, navigation, templates, themes and creation requests.</summary>
@@ -80,6 +82,14 @@ public class SitesController : ApiControllerBase
 
     [HttpPut("{id:guid}/navigation")]
     public Task<int> SaveNavigation(Guid id, SaveNavigationBody body) => Mediator.Send(new SaveSiteNavigationCommand(id, body.Area, body.Nodes));
+
+    /// <summary>SP-284: điều hướng của site lấy từ một tập thuật ngữ (null = các liên kết sửa trong site).</summary>
+    [HttpPut("{id:guid}/navigation-source")]
+    public async Task<IActionResult> NavigationSource(Guid id, NavigationSourceBody body)
+    {
+        await Mediator.Send(new SetSiteNavigationSourceCommand(id, body.TermSetId));
+        return NoContent();
+    }
 
     [HttpPost("{id:guid}/follow")]
     public async Task<IActionResult> Follow(Guid id)

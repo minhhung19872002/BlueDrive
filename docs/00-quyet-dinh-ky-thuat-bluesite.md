@@ -1567,3 +1567,7 @@ Mã ở `src/BlueDrive.Api/BlueAdmin/`, phép thử `BlueAdminContractTests`.
   (`ON CONFLICT DO NOTHING`). Gom ở hai nơi ghi duy nhất: `ListItemStore.FinishAsync` và `Libraries.SetValueAsync`. Tập dừng ở 30.000 từ (giá trị vẫn
   lưu, chỉ không gợi ý thêm). Tập này không nằm trong `/catalogs/options` vì mọi biểu mẫu tải danh sách đó. Khách không được gợi ý. Dữ liệu
   thẻ đã có từ trước chỉ vào kho khi được nhập lại.
+- **SP-284 điều hướng từ tập thuật ngữ (2026-12-22).** `site.sites.navigation_term_set_id` chọn nguồn; menu dựng từ `catalog_items` mỗi lần đọc site
+  (không chép sang `navigation_nodes`) nên sửa kho thuật ngữ là mọi site đổi ngay. `catalog_items.navigation_url` kiểm bằng cùng `CheckUrl` với liên
+  kết của site. Chỉ nhận tập của tổ chức hoặc của chính site đó; xoá tập thì khoá ngoại đặt lại NULL và site về liên kết riêng. Chỉ áp cho điều
+  hướng của site, không cho chân trang, hub hay điều hướng toàn cục.

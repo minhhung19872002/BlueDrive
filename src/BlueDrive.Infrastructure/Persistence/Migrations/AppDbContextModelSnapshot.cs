@@ -717,6 +717,11 @@ namespace BlueDrive.Infrastructure.Persistence.Migrations
                         .HasColumnType("text")
                         .HasColumnName("name");
 
+                    b.Property<string>("NavigationUrl")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)")
+                        .HasColumnName("navigation_url");
+
                     b.Property<Guid?>("ParentId")
                         .HasColumnType("uuid")
                         .HasColumnName("parent_id");
@@ -6055,6 +6060,10 @@ namespace BlueDrive.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("logo_file_id");
 
+                    b.Property<Guid?>("NavigationTermSetId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("navigation_term_set_id");
+
                     b.Property<DateTime?>("OwnerlessNotifiedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("ownerless_notified_at");
@@ -6133,6 +6142,9 @@ namespace BlueDrive.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("HubId")
                         .HasDatabaseName("ix_sites_hub_id");
+
+                    b.HasIndex("NavigationTermSetId")
+                        .HasDatabaseName("ix_sites_navigation_term_set_id");
 
                     b.HasIndex("SpaceId")
                         .IsUnique()
@@ -8705,6 +8717,12 @@ namespace BlueDrive.Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("BlueDrive.Domain.Entities.Site", b =>
                 {
+                    b.HasOne("BlueDrive.Domain.Entities.Catalog", null)
+                        .WithMany()
+                        .HasForeignKey("NavigationTermSetId")
+                        .OnDelete(DeleteBehavior.SetNull)
+                        .HasConstraintName("fk_sites_catalogs_navigation_term_set_id");
+
                     b.HasOne("BlueDrive.Domain.Entities.Workspace", null)
                         .WithOne()
                         .HasForeignKey("BlueDrive.Domain.Entities.Site", "SpaceId")

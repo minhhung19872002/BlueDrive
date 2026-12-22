@@ -160,7 +160,14 @@
       "translations": "Tên đã dịch",
       "audiences": "Đối tượng mục tiêu",
       "audiencesHint": "Chỉ các nhóm này thấy liên kết (để trống = mọi người).",
-      "selectHint": "Chọn một liên kết để sửa."
+      "selectHint": "Chọn một liên kết để sửa.",
+      "source": "Liên kết điều hướng",
+      "sources": {
+        "links": "Sửa tại đây",
+        "terms": "Từ tập thuật ngữ"
+      },
+      "termSet": "Tập thuật ngữ",
+      "termSetHint": "Các thuật ngữ là liên kết, tối đa 3 cấp, theo thứ tự của tập. Đặt liên kết của từng thuật ngữ ở kho thuật ngữ; các liên kết sửa tại đây vẫn được giữ để chuyển lại."
     },
     "look": {
       "theme": "Chủ đề",
@@ -1364,6 +1371,8 @@
     "reused": "dùng lại",
     "fromSet": "Từ tập",
     "reusedHint": "Thuật ngữ dùng lại lấy tên và nhãn từ thuật ngữ gốc.",
+    "navigationUrl": "Liên kết điều hướng",
+    "navigationUrlHint": "Nơi thuật ngữ mở tới khi một site lấy điều hướng từ tập này: địa chỉ web hoặc đường dẫn bắt đầu bằng /. Để trống: chỉ là tiêu đề.",
     "searchTerm": "Tìm thuật ngữ",
     "deleteConfirm": "Xoá thuật ngữ này?",
     "contentTypes": "Kiểu nội dung",

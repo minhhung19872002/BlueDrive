@@ -13,7 +13,7 @@ public sealed record TermGroupBody(string Name, string? Description, IReadOnlyLi
 
 public sealed record TermSetBody(Guid GroupId, string Name, string? Description, IReadOnlyDictionary<string, string>? Labels, bool CustomSort = false);
 
-public sealed record TermBody(Guid? ParentId, string Name, IReadOnlyDictionary<string, string>? Labels, IReadOnlyList<string>? Synonyms, int SortOrder = 0, bool IsDeprecated = false);
+public sealed record TermBody(Guid? ParentId, string Name, IReadOnlyDictionary<string, string>? Labels, IReadOnlyList<string>? Synonyms, int SortOrder = 0, bool IsDeprecated = false, string? NavigationUrl = null);
 
 public sealed record ReuseBody(Guid SourceTermId, Guid? ParentId);
 
@@ -72,11 +72,11 @@ public class TaxonomyController : ApiControllerBase
 
     [HttpPost("term-sets/{id:guid}/terms")]
     public async Task<IActionResult> AddTerm(Guid id, TermBody b) =>
-        Ok(new { id = await Mediator.Send(new SaveTermCommand(null, id, b.ParentId, b.Name, b.Labels, b.Synonyms, b.SortOrder, b.IsDeprecated)) });
+        Ok(new { id = await Mediator.Send(new SaveTermCommand(null, id, b.ParentId, b.Name, b.Labels, b.Synonyms, b.SortOrder, b.IsDeprecated, b.NavigationUrl)) });
 
     [HttpPut("term-sets/{id:guid}/terms/{termId:guid}")]
     public async Task<IActionResult> UpdateTerm(Guid id, Guid termId, TermBody b) =>
-        Ok(new { id = await Mediator.Send(new SaveTermCommand(termId, id, b.ParentId, b.Name, b.Labels, b.Synonyms, b.SortOrder, b.IsDeprecated)) });
+        Ok(new { id = await Mediator.Send(new SaveTermCommand(termId, id, b.ParentId, b.Name, b.Labels, b.Synonyms, b.SortOrder, b.IsDeprecated, b.NavigationUrl)) });
 
     [HttpPost("term-sets/{id:guid}/reuse")]
     public async Task<IActionResult> Reuse(Guid id, ReuseBody b) => Ok(new { id = await Mediator.Send(new ReuseTermCommand(b.SourceTermId, id, b.ParentId)) });

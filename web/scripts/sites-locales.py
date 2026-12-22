@@ -70,6 +70,10 @@ L = {
       "library": ("Library", "Thư viện"), "newTab": ("Open in a new tab", "Mở ở thẻ mới"), "translations": ("Translated titles", "Tên đã dịch"),
       "audiences": ("Audiences", "Đối tượng mục tiêu"), "audiencesHint": ("Only these groups see the link (empty = everyone).", "Chỉ các nhóm này thấy liên kết (để trống = mọi người)."),
       "selectHint": ("Select a link to edit it.", "Chọn một liên kết để sửa."),
+      "source": ("Navigation links", "Liên kết điều hướng"), "sources": {"links": ("Edited here", "Sửa tại đây"), "terms": ("From a term set", "Từ tập thuật ngữ")},
+      "termSet": ("Term set", "Tập thuật ngữ"),
+      "termSetHint": ("The terms are the links, up to 3 levels, in the term set's order. Set each term's link in the term store; the links edited here are kept for switching back.",
+                      "Các thuật ngữ là liên kết, tối đa 3 cấp, theo thứ tự của tập. Đặt liên kết của từng thuật ngữ ở kho thuật ngữ; các liên kết sửa tại đây vẫn được giữ để chuyển lại."),
     },
     "look": {
       "theme": ("Theme", "Chủ đề"), "header": ("Header", "Đầu trang"), "background": ("Background", "Nền"),

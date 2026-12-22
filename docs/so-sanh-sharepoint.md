@@ -46,11 +46,11 @@ Sổ đối chiếu chưa thử trên SharePoint thật (Z6) — mọi so sánh 
 | 8. Siêu dữ liệu (term store, kiểu nội dung) | 12 | 0 | 0 | 0 | 1 | 13 |
 | 9. Tìm kiếm | 15 | 0 | 0 | 1 | 1 | 17 |
 | 10. Thùng rác và lưu giữ | 8 | 0 | 0 | 0 | 0 | 8 |
-| 11. Điều hướng | 11 | 1 | 0 | 0 | 0 | 12 |
+| 11. Điều hướng | 12 | 0 | 0 | 0 | 0 | 12 |
 | 12. Quản trị site (phần người dùng chạm tới của SharePoint admin center) | 21 | 1 | 1 | 3 | 1 | 27 |
 | 13. Quy trình duyệt và tự động hoá | 3 | 0 | 0 | 1 | 3 | 7 |
 | 14. Di động và trợ năng | 7 | 1 | 0 | 0 | 1 | 9 |
-| **Tổng** | **278** | **7** | **4** | **10** | **28** | **327** |
+| **Tổng** | **279** | **6** | **4** | **10** | **28** | **327** |
 
 ## 1. Trang bắt đầu SharePoint (start page / home)
 
@@ -389,7 +389,7 @@ Sổ đối chiếu chưa thử trên SharePoint thật (Z6) — mọi so sánh 
 | SP-281 | Điều hướng hub | Có | S-701 | [H] |
 | SP-282 | Điều hướng toàn cục (global navigation) | Có | S-702; `GET/PUT global-navigation`, `GlobalNavigation` | L/sharepoint/sharepoint-app-bar † |
 | SP-283 | Điều hướng chân trang | Có | S-104 (`footerNavigation`) | [T] |
-| SP-284 | Managed navigation (menu site lấy từ bộ thuật ngữ) | Một phần | Bộ thuật ngữ chỉ lọc danh sách/thư viện (S-604); menu site không lấy từ thuật ngữ | [TS] |
+| SP-284 | Managed navigation (menu site lấy từ bộ thuật ngữ) | Có | *Sửa điều hướng site* (hoặc *Cài đặt site* › *Điều hướng*) › *Từ tập thuật ngữ*: menu là các thuật ngữ của tập, tối đa 3 cấp, theo thứ tự của tập, có nhãn theo ngôn ngữ; *Liên kết điều hướng* của từng thuật ngữ đặt ở kho thuật ngữ, để trống là tiêu đề; liên kết sửa tay vẫn giữ để chuyển lại. Không có đối tượng mục tiêu và địa chỉ thân thiện theo thuật ngữ. `SiteNavigation.FromTermsAsync`; `PUT /sites/{id}/navigation-source`; `TaxonomyTests.A_site_takes_its_navigation…`, `navigationSource.layout.ts` | [TS] |
 
 ## 12. Quản trị site (phần người dùng chạm tới của SharePoint admin center)
 

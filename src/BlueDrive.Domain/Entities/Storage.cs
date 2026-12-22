@@ -36,6 +36,8 @@ public class CatalogItem : AuditableEntity
     public bool IsDeprecated { get; set; }
     /// <summary>A reused term: shown in this set, its name and labels follow the source term.</summary>
     public Guid? SourceTermId { get; set; }
+    /// <summary>Where the term leads in a site's managed navigation (SP-284); none = a heading.</summary>
+    public string? NavigationUrl { get; set; }
 }
 
 public class Workspace : AuditableEntity

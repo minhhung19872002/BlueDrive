@@ -47,6 +47,9 @@ public sealed record UpdateSiteLookCommand(Guid Id, Guid ThemeId, Guid? LogoFile
 
 public sealed record UpdateSiteRegionalCommand(Guid Id, SiteRegional Regional, SiteLanguages Languages) : IRequest<Unit>;
 
+/// <summary>Where the site's links come from (SP-284): a term set of the organisation or of the site, or null for the links edited in the site.</summary>
+public sealed record SetSiteNavigationSourceCommand(Guid Id, Guid? TermSetId) : IRequest<Unit>;
+
 public sealed record SaveSiteNavigationCommand(Guid Id, NavigationArea Area, IReadOnlyList<NavigationNodeInput> Nodes) : IRequest<int>;
 
 /// <summary>The editor's view: every link with its audiences (only for who designs the site).</summary>
@@ -82,7 +85,7 @@ public sealed class SiteHandlers(IAppDbContext db, SiteAccess access, AccessFilt
     ISettingsService settings)
     : IRequestHandler<GetSiteQuery, SiteDto>, IRequestHandler<GetSiteByAliasQuery, SiteLookupDto>, IRequestHandler<ListMySitesQuery, IReadOnlyList<SiteCardDto>>,
       IRequestHandler<UpdateSiteInfoCommand, Unit>, IRequestHandler<UpdateSiteLookCommand, Unit>, IRequestHandler<UpdateSiteRegionalCommand, Unit>,
-      IRequestHandler<SaveSiteNavigationCommand, int>, IRequestHandler<GetSiteNavigationQuery, IReadOnlyList<NavigationNodeDto>>, IRequestHandler<FollowSiteCommand, Unit>,
+      IRequestHandler<SaveSiteNavigationCommand, int>, IRequestHandler<SetSiteNavigationSourceCommand, Unit>, IRequestHandler<GetSiteNavigationQuery, IReadOnlyList<NavigationNodeDto>>, IRequestHandler<FollowSiteCommand, Unit>,
       IRequestHandler<ApplySiteTemplateCommand, TemplateRunDto>, IRequestHandler<ListTemplateRunsQuery, IReadOnlyList<TemplateRunDto>>,
       IRequestHandler<ChangeSiteAddressCommand, string>, IRequestHandler<SetSiteLockCommand, Unit>, IRequestHandler<DeleteSiteCommand, Unit>,
       IRequestHandler<RestoreSiteCommand, Unit>, IRequestHandler<GetSiteContentsQuery, SiteContentsDto>
@@ -144,11 +147,12 @@ public sealed class SiteHandlers(IAppDbContext db, SiteAccess access, AccessFilt
             JsonSerializer.SerializeToElement(SiteJson.Read<SiteRegional>(site.Regional), SiteJson.Options),
             JsonSerializer.SerializeToElement(SiteJson.Read<SiteLanguages>(site.Languages), SiteJson.Options),
             site.ClassificationLabelId, template, ws.UsedBytes, ws.QuotaBytes, site.CreatedAt, rights, following,
-            await SiteNavigation.ReadAsync(db, site.Id, NavigationArea.Site, viewer.Principals, ct),
+            site.NavigationTermSetId is { } termSet ? await SiteNavigation.FromTermsAsync(db, termSet, ct) : await SiteNavigation.ReadAsync(db, site.Id, NavigationArea.Site, viewer.Principals, ct),
             site.Type == SiteType.Communication ? await SiteNavigation.ReadAsync(db, site.Id, NavigationArea.Footer, viewer.Principals, ct) : [],
             site.PagesLibraryId, site.AssetsLibraryId, await ImageUrlAsync(site.LogoFileId, ct), await ImageUrlAsync(header.Background.ImageFileId, ct),
             await ImageUrlAsync(footer.LogoFileId, ct), hub,
-            new SiteFontsDto(fonts.Package, fonts.HeadingFileId, fonts.BodyFileId, await FontUrlAsync(fonts.HeadingFileId, ct), await FontUrlAsync(fonts.BodyFileId, ct)));
+            new SiteFontsDto(fonts.Package, fonts.HeadingFileId, fonts.BodyFileId, await FontUrlAsync(fonts.HeadingFileId, ct), await FontUrlAsync(fonts.BodyFileId, ct)),
+            site.NavigationTermSetId);
     }
 
     /// <summary>A short-lived address of a site image, for who may open it.</summary>
@@ -358,6 +362,19 @@ public sealed class SiteHandlers(IAppDbContext db, SiteAccess access, AccessFilt
         var count = await SiteNavigation.SaveAsync(db, site, cmd.Area, cmd.Nodes, ct);
         await audit.LogAsync(new AuditEntry(AuditAction.ConfigChange, ResourceType.Site, site.Id, site.UrlAlias, site.SpaceId, new { navigation = cmd.Area, links = count }), ct);
         return count;
+    }
+
+    public async Task<Unit> Handle(SetSiteNavigationSourceCommand cmd, CancellationToken ct)
+    {
+        var (site, _) = await access.LoadAsync(cmd.Id, ct);
+        await access.DemandWriteAsync(site, AccessRight.ManageSiteDesign, "Bạn không có quyền sửa điều hướng của site.", ct);
+        if (cmd.TermSetId is { } setId && !await db.Catalogs.AnyAsync(c => c.Id == setId
+                && db.TermGroups.Any(g => g.Id == c.TermGroupId && g.DeletedAt == null && (g.SiteId == null || g.SiteId == site.Id)), ct))
+            throw new NotFoundException("Không tìm thấy tập thuật ngữ.");
+        site.NavigationTermSetId = cmd.TermSetId;
+        await db.SaveChangesAsync(ct);
+        await audit.LogAsync(new AuditEntry(AuditAction.ConfigChange, ResourceType.Site, site.Id, site.UrlAlias, site.SpaceId, new { navigationTermSet = cmd.TermSetId }), ct);
+        return Unit.Value;
     }
 
     public async Task<Unit> Handle(FollowSiteCommand cmd, CancellationToken ct)

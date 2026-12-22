@@ -43,6 +43,8 @@ public class Site : TenantEntity
     public string Header { get; set; } = "{}";
     /// <summary>jsonb: enabled, layout (simple|extended), displayName, logoFileId (communication sites).</summary>
     public string Footer { get; set; } = "{}";
+    /// <summary>Managed navigation (SP-284): the site's links are the terms of this set instead of <see cref="NavigationNode"/> rows, which stay for switching back.</summary>
+    public Guid? NavigationTermSetId { get; set; }
     /// <summary>jsonb: package (built-in set of fonts), headingFileId, bodyFileId (fonts of the organisation's asset libraries) — SP-025.</summary>
     public string Fonts { get; set; } = "{}";
     /// <summary>jsonb: { "default": "en", "translations": ["vi", …] }.</summary>

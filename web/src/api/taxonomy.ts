@@ -41,6 +41,8 @@ export interface Term {
   sourceTermId?: string | null
   sortOrder: number
   isActive: boolean
+  /** Where the term leads in a site's managed navigation (SP-284). */
+  navigationUrl?: string | null
 }
 
 export interface TermSet {
@@ -110,7 +112,7 @@ export const importTermSet = async (groupId: string, csv: string) =>
 export const getTermSet = async (id: string) => (await api.get<TermSet>(`/term-sets/${id}`)).data
 export const searchTerms = async (setId: string, query: string, language: string) =>
   (await api.get<TermMatch[]>(`/term-sets/${setId}/search`, { params: { query: query || undefined, language } })).data
-export const saveTerm = async (setId: string, body: { parentId?: string | null; name: string; labels?: Record<string, string>; synonyms?: string[]; sortOrder?: number; isDeprecated?: boolean }, id?: string) =>
+export const saveTerm = async (setId: string, body: { parentId?: string | null; name: string; labels?: Record<string, string>; synonyms?: string[]; sortOrder?: number; isDeprecated?: boolean; navigationUrl?: string | null }, id?: string) =>
   id ? (await api.put<{ id: string }>(`/term-sets/${setId}/terms/${id}`, body)).data.id : (await api.post<{ id: string }>(`/term-sets/${setId}/terms`, body)).data.id
 export const reuseTerm = async (setId: string, sourceTermId: string, parentId?: string | null) =>
   (await api.post<{ id: string }>(`/term-sets/${setId}/reuse`, { sourceTermId, parentId })).data.id

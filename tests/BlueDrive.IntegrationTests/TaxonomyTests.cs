@@ -56,6 +56,53 @@ public class TaxonomyTests(ApiFactory factory)
         (await (await other.GetAsync($"/api/v1/term-sets/{set}/search?query=luong")).ReadJsonAsync()).GetArrayLength().Should().Be(0);
     }
 
+    [Fact]
+    public async Task A_site_takes_its_navigation_from_a_term_set()
+    {
+        // SP-284 (SharePoint's managed navigation).
+        await SiteTests.EnableSitesAsync(factory);
+        var admin = await factory.AdminClientAsync();
+        var (owner, ownerId, _) = await factory.CreateUserClientAsync("bien_tap");
+        var (reader, _, _) = await factory.CreateUserClientAsync("bien_tap");
+        var group = await IdAsync(await admin.PostAsJsonAsync("/api/v1/term-groups", new { name = $"Menu {Guid.NewGuid():N}"[..20], managerIds = new[] { ownerId } }));
+        var set = await IdAsync(await owner.PostAsJsonAsync("/api/v1/term-sets", new { groupId = group, name = "Menu", customSort = true }));
+        Task<HttpResponseMessage> Add(object term) => owner.PostAsJsonAsync($"/api/v1/term-sets/{set}/terms", term);
+        (await Add(new { name = "Xấu", navigationUrl = "javascript:alert(1)" })).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        var services = await IdAsync(await Add(new { name = "Dịch vụ", labels = new { en = "Services" }, sortOrder = 2 }));
+        var hr = await IdAsync(await Add(new { name = "Nhân sự", parentId = services, navigationUrl = "/sites/nhan-su" }));
+        var level3 = await IdAsync(await Add(new { name = "Lương", parentId = hr, navigationUrl = "https://example.org/luong" }));
+        await IdAsync(await Add(new { name = "Cấp 4", parentId = level3, navigationUrl = "/x" }));
+        await IdAsync(await Add(new { name = "Trang chủ", sortOrder = 1, navigationUrl = "/" }));
+        await IdAsync(await Add(new { name = "Cũ", sortOrder = 0, navigationUrl = "/cu", isDeprecated = true }));
+
+        var id = (await SiteTests.CreateSiteAsync(owner, "Menu thuật ngữ", privacy: "public")).GetProperty("id").GetGuid();
+        async Task<List<JsonElement>> Menu() => (await (await reader.GetAsync($"/api/v1/sites/{id}")).ReadJsonAsync()).GetProperty("navigation").EnumerateArray().ToList();
+        static string? Title(JsonElement n) => n.GetProperty("title").GetString();
+        (await owner.PutAsJsonAsync($"/api/v1/sites/{id}/navigation", new { area = "site", nodes = new[] { new { title = "Riêng", url = "/", targetKind = "url" } } })).IsSuccessStatusCode.Should().BeTrue();
+        (await reader.PutAsJsonAsync($"/api/v1/sites/{id}/navigation-source", new { termSetId = set })).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        (await owner.PutAsJsonAsync($"/api/v1/sites/{id}/navigation-source", new { termSetId = set })).StatusCode.Should().Be(HttpStatusCode.NoContent);
+
+        var menu = await Menu();
+        menu.Select(Title).Should().Equal("Trang chủ", "Dịch vụ");
+        menu[1].GetProperty("targetKind").GetString().Should().Be("label");
+        menu[1].GetProperty("titleTranslations").GetProperty("en").GetString().Should().Be("Services");
+        var second = menu[1].GetProperty("children").EnumerateArray().Single();
+        second.GetProperty("url").GetString().Should().Be("/sites/nhan-su");
+        second.GetProperty("children").EnumerateArray().Single().GetProperty("children").GetArrayLength().Should().Be(0, "three levels");
+
+        // The term store changes every site that uses the set.
+        await IdAsync(await owner.PutAsJsonAsync($"/api/v1/term-sets/{set}/terms/{services}", new { name = "Dịch vụ nội bộ", sortOrder = 0 }));
+        (await Menu()).Select(Title).Should().Equal("Dịch vụ nội bộ", "Trang chủ");
+
+        // Another site's own term set is not to be had; back to the site's links, which were kept.
+        var otherSite = (await SiteTests.CreateSiteAsync(owner, "Site khác")).GetProperty("id").GetGuid();
+        var otherGroup = await IdAsync(await owner.PostAsync($"/api/v1/sites/{otherSite}/term-group", null));
+        var otherSet = await IdAsync(await owner.PostAsJsonAsync("/api/v1/term-sets", new { groupId = otherGroup, name = "Riêng" }));
+        (await owner.PutAsJsonAsync($"/api/v1/sites/{id}/navigation-source", new { termSetId = otherSet })).StatusCode.Should().Be(HttpStatusCode.NotFound);
+        (await owner.PutAsJsonAsync($"/api/v1/sites/{id}/navigation-source", new { termSetId = (Guid?)null })).StatusCode.Should().Be(HttpStatusCode.NoContent);
+        (await Menu()).Select(Title).Should().Equal("Riêng");
+    }
+
     /// <summary>S-601: a content type's calculated column (formula over the type's columns) reaches its lists and recomputes their items.</summary>
     [Fact]
     public async Task Term_group_contributors_edit_terms_and_managers_choose_contributors()

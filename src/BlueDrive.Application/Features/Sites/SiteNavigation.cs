@@ -37,6 +37,24 @@ public static class SiteNavigation
         return Build(rows, viewerPrincipals);
     }
 
+    /// <summary>
+    /// The site's links from its term set (SP-284, SharePoint's managed navigation): the terms in the set's order, up to three levels; a
+    /// term's address is its link, without one it is a heading. Deprecated terms and what is below them are left out.
+    /// </summary>
+    public static async Task<IReadOnlyList<NavigationNodeDto>> FromTermsAsync(IAppDbContext db, Guid termSetId, CancellationToken ct)
+    {
+        var customSort = await db.Catalogs.Where(c => c.Id == termSetId).Select(c => c.CustomSort).FirstOrDefaultAsync(ct);
+        var terms = await db.CatalogItems.AsNoTracking().Where(i => i.CatalogId == termSetId && i.IsActive && !i.IsDeprecated)
+            .Select(i => new { i.Id, i.ParentId, i.Name, i.Labels, i.NavigationUrl, i.SortOrder }).ToListAsync(ct);
+        var byParent = terms.ToLookup(t => t.ParentId);
+        List<NavigationNodeDto> Level(Guid? parent, int depth) => depth > MaxLevels ? [] : byParent[parent]
+            .OrderBy(t => customSort ? t.SortOrder : 0).ThenBy(t => t.Name, StringComparer.CurrentCultureIgnoreCase).Take(MaxPerLevel)
+            .Select(t => new NavigationNodeDto(t.Id, t.Name, Parse(t.Labels ?? "{}"), t.NavigationUrl,
+                t.NavigationUrl is null ? NavigationTargetKind.Label : NavigationTargetKind.Url, null, false, [], Level(t.Id, depth + 1)))
+            .ToList();
+        return Level(null, 1);
+    }
+
     /// <summary>The tree, without links (and their sub-links) whose audiences the viewer is not in; null principals = editor view (everything).</summary>
     public static IReadOnlyList<NavigationNodeDto> Build(IReadOnlyList<NavigationNode> rows, IReadOnlyCollection<Guid>? viewerPrincipals)
     {
