@@ -111,6 +111,8 @@ Quản lý Space bật *Phê duyệt nội dung* trong cài đặt thư viện (
 - Kết quả tô sáng từ khóa, hiển thị vị trí và đơn vị đăng tải; chỉ gồm tư liệu bạn có quyền xem. **Lưu bộ lọc** để dùng lại.
 
 ## 10. Hỗ trợ (#7 — mục 5.1 chất lượng dịch vụ)
+Nút **?** trên thanh đầu (trên điện thoại: menu tài khoản > **Trợ giúp**) mở các bài hướng dẫn ngắn, bài về màn đang mở đứng đầu.
+
 Menu tài khoản > **Hỗ trợ**: gửi yêu cầu hỗ trợ/sự cố (mức độ *Khẩn cấp* hoặc *Không khẩn cấp*, mô tả, ảnh chụp màn hình), theo dõi trạng thái và kết quả xử lý. Thời hạn xử lý: khẩn cấp 4 giờ, không khẩn cấp 24 giờ.
 
 ![Hỗ trợ](images/ho-tro.png)

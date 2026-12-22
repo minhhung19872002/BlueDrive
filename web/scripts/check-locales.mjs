@@ -27,9 +27,12 @@ const files = (d) => readdirSync(d).flatMap((n) => {
   return statSync(p).isDirectory() ? files(p) : /\.tsx?$/.test(n) ? [p] : []
 })
 const literal = /(?:\bt\(|label:\s*|title:\s*|description:\s*|placeholder:\s*)['"]([a-zA-Z]\w*(?:\.\w+)+)['"]/g
+/** Labels quoted in the help articles: [[a.b]]. */
+const quoted = /\[\[([a-zA-Z]\w*(?:\.\w+)+)\]\]/g
 const missing = new Map()
 for (const file of files(src)) {
-  for (const m of readFileSync(file, 'utf8').matchAll(literal)) {
+  const code = readFileSync(file, 'utf8')
+  for (const m of [...code.matchAll(literal), ...code.matchAll(quoted)]) {
     if (!known.has(m[1])) missing.set(m[1], file.slice(src.length + 1))
   }
 }

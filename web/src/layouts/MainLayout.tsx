@@ -1,4 +1,4 @@
-import { Suspense, useMemo, useState, type ReactNode } from 'react'
+import { lazy, Suspense, useMemo, useState, type ReactNode } from 'react'
 import {
   Avatar,
   Breadcrumb,
@@ -30,6 +30,7 @@ import {
   MenuUnfoldOutlined,
   PlusOutlined,
   PushpinOutlined,
+  QuestionCircleOutlined,
   TeamOutlined,
   TranslationOutlined,
   BgColorsOutlined,
@@ -71,6 +72,9 @@ import {
   routeLabels,
   WORKSPACES_MENU_KEY,
 } from './navigation'
+
+/** Loaded when opened: the articles are of no use to a screen that never asks for them. */
+const HelpPanel = lazy(() => import('@/features/help/HelpPanel'))
 
 const { Header, Sider, Content } = Layout
 
@@ -121,6 +125,7 @@ export default function MainLayout() {
   const [collapsed, setCollapsed] = useState(false)
   const [drawerOpen, setDrawerOpen] = useState(false)
   const [feedbackOpen, setFeedbackOpen] = useState(false)
+  const [helpOpen, setHelpOpen] = useState(false)
 
   const user = useAuthStore((s) => s.user)
   const logout = useLogout()
@@ -255,6 +260,7 @@ export default function MainLayout() {
       { key: '/profile', icon: <UserOutlined />, label: t('header.profile') },
       { key: '/devices', icon: <DesktopOutlined />, label: t('header.myDevices') },
       { key: '/desktop-app', icon: <DownloadOutlined />, label: t('header.desktopApp') },
+      { key: 'help', icon: <QuestionCircleOutlined />, label: t('help.title') },
       { key: '/support', icon: <CustomerServiceOutlined />, label: t('header.support') },
       { key: 'feedback', icon: <MessageOutlined />, label: t('feedback.menu') },
       { key: '/reports', icon: <FileDoneOutlined />, label: t('ops.menu.reports') },
@@ -283,6 +289,7 @@ export default function MainLayout() {
     onClick: ({ key }) => {
       if (key === 'logout') void logout()
       else if (key === 'feedback') setFeedbackOpen(true)
+      else if (key === 'help') setHelpOpen(true)
       else if (key.startsWith('look:')) setAppearance(key.slice(5) as Appearance)
       else if (key.startsWith('lang:')) {
         const lang = key.slice(5) as AppLanguage
@@ -298,6 +305,11 @@ export default function MainLayout() {
     <Layout className="bd-root">
       <IdleLogout />
       <FeedbackModal open={feedbackOpen} onClose={() => setFeedbackOpen(false)} />
+      {helpOpen && (
+        <Suspense fallback={null}>
+          <HelpPanel sites={entitlements.data?.sites === true} onClose={() => setHelpOpen(false)} onFeedback={() => setFeedbackOpen(true)} />
+        </Suspense>
+      )}
       <DriveGlobalHost />
       <Header className="bd-header">
         <Button
@@ -348,6 +360,8 @@ export default function MainLayout() {
           {entitlements.data?.sites && <AppBarButton />}
           <AppLauncher />
           <NotificationBell />
+          {/* On a phone help is in the account menu: the header has no room left. */}
+          {!isMobile && <Button type="text" icon={<QuestionCircleOutlined />} aria-label={t('help.title')} onClick={() => setHelpOpen(true)} />}
           <Dropdown menu={userMenu} trigger={['click']} placement="bottomRight">
             <Button type="text" className="bd-user-button" aria-label={showUserName ? undefined : displayName}>
               <Avatar size="small" style={{ backgroundColor: 'var(--bd-primary)' }} icon={<UserOutlined />} />

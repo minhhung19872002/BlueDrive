@@ -77,6 +77,17 @@
     "emergencyAccess": "Emergency access",
     "accessReports": "Access reports"
   },
+  "help": {
+    "title": "Help",
+    "search": "Search help",
+    "here": "About this screen",
+    "all": "Everything else",
+    "results": "Results",
+    "none": "No article matches. Try other words, or contact support.",
+    "back": "All articles",
+    "takeMe": "Take me there",
+    "contact": "Contact support"
+  },
   "header": {
     "appearance": {
       "title": "Appearance",

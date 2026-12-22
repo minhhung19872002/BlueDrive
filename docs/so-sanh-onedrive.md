@@ -20,7 +20,7 @@ Chỉ ghi `Có` khi thấy bằng chứng trong mã; chỗ chưa xác nhận ghi
 
 | Khu vực | Có | Một phần | Chưa | Cố ý khác | Ngoài phạm vi | Tổng |
 |---|---|---|---|---|---|---|
-| 1. Shell / điều hướng | 21 | 2 | 1 | 0 | 3 | 27 |
+| 1. Shell / điều hướng | 22 | 1 | 1 | 0 | 3 | 27 |
 | 2. Thao tác tệp | 23 | 1 | 0 | 1 | 2 | 27 |
 | 3. Chia sẻ | 25 | 1 | 0 | 1 | 0 | 27 |
 | 4. Quyền và truy cập | 8 | 1 | 0 | 0 | 0 | 9 |
@@ -33,7 +33,7 @@ Chỉ ghi `Có` khi thấy bằng chứng trong mã; chỗ chưa xác nhận ghi
 | 11. Thông báo, email, hoạt động | 10 | 0 | 1 | 0 | 0 | 11 |
 | 12. Liên quan quản trị (người dùng thấy) | 8 | 2 | 0 | 0 | 2 | 12 |
 | 13. Di động và máy tính | 12 | 1 | 1 | 0 | 0 | 14 |
-| **Tổng** | **178** | **12** | **4** | **2** | **8** | **204** |
+| **Tổng** | **179** | **11** | **4** | **2** | **8** | **204** |
 
 ## 1. Shell / điều hướng
 
@@ -57,7 +57,7 @@ Chỉ ghi `Có` khi thấy bằng chứng trong mã; chỗ chưa xác nhận ghi
 | OD-016 | OneDrive settings (trang cài đặt của người dùng) | Có | `/profile` gom: hồ sơ, thông báo/email (OD-171), *Tuỳ chọn* (giao diện sáng/tối, ngôn ngữ) và lối tới Dung lượng, Thùng rác, Thiết bị của tôi, Ứng dụng máy tính; khôi phục cả Drive về thời điểm là dòng OD-098 | S: Change OneDrive settings |
 | OD-017 | Storage meter | Có | Thanh dung lượng ở menu trái (`sider.storageUsed`), `/storage` — `StoragePage`; API `GET /api/v1/storage/usage` | S: How much storage do I have in OneDrive |
 | OD-018 | Notifications (chuông) | Có | `components/NotificationBell.tsx`, thời gian thực qua SignalR (`DbNotificationPublisher`), *Đánh dấu tất cả đã đọc* | S: Find your way around OneDrive for work or school |
-| OD-019 | Help & feedback | Một phần | `/support` (phiếu hỗ trợ, mức khẩn cấp), `FeedbackModal`; thiếu trợ giúp/bài hướng dẫn trong ứng dụng | S: OneDrive help & learning |
+| OD-019 | Help & feedback | Có | Nút *?* trên thanh đầu (điện thoại: menu tài khoản): bài hướng dẫn ngắn, bài về màn đang mở đứng đầu, tìm có dấu hay không dấu, *Mở màn này*, gửi yêu cầu hỗ trợ (`/support`) và góp ý (`FeedbackModal`); tên nút trong bài lấy từ tệp ngôn ngữ (`features/help/`, `help.layout.ts`) | S: OneDrive help & learning |
 | OD-020 | Dark mode (web) | Có | Menu tài khoản › *Giao diện*: Theo hệ thống (mặc định) / Sáng / Tối, nhớ theo trình duyệt (`stores/appearance.ts`); AntD `darkAlgorithm` + biến `--bd-*` cho CSS riêng; phép đo bố cục đo cả hai chế độ | S: Dark mode in OneDrive |
 | OD-021 | Ngôn ngữ giao diện | Một phần | Menu tài khoản → Language (`MainLayout` `rememberLanguage`), API theo `Accept-Language` (`ServerText.en.json`); chỉ 2 ngôn ngữ en/vi (OneDrive ~100) | S: Change the language OneDrive uses |
 | OD-022 | Keyboard shortcuts | Có | `FileExplorer`: Del, F2, Enter, Esc, Ctrl+A, Ctrl+C/X/V, Alt+↑ (lên thư mục cha); `?` mở bảng phím tắt (`ShortcutHelp`) | S: Keyboard shortcuts in OneDrive |

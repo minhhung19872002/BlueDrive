@@ -77,6 +77,17 @@
     "emergencyAccess": "Truy cập khẩn cấp",
     "accessReports": "Báo cáo quyền truy cập"
   },
+  "help": {
+    "title": "Trợ giúp",
+    "search": "Tìm trong trợ giúp",
+    "here": "Về màn đang mở",
+    "all": "Các mục khác",
+    "results": "Kết quả",
+    "none": "Không có bài nào khớp. Hãy thử từ khác hoặc gửi yêu cầu hỗ trợ.",
+    "back": "Mọi bài",
+    "takeMe": "Mở màn này",
+    "contact": "Gửi yêu cầu hỗ trợ"
+  },
   "header": {
     "appearance": {
       "title": "Giao diện",

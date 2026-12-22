@@ -1,0 +1,25 @@
+.bd-help-list {
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.bd-help-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  padding: 10px 8px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.bd-help-item:hover {
+  background: var(--bd-hover);
+}
