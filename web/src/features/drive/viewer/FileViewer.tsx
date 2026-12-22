@@ -1,9 +1,10 @@
-import { useEffect, useState } from 'react'
+import { lazy, Suspense, useEffect, useState } from 'react'
 import Watermark from './Watermark'
 import { App, Button, ConfigProvider, Drawer, Grid, Result, Space, Spin, Tabs, Tooltip, Typography, theme as antdTheme, type TabsProps } from 'antd'
 import {
   CloseOutlined,
   DownloadOutlined,
+  EditOutlined,
   FormOutlined,
   InfoCircleOutlined,
   LeftOutlined,
@@ -28,12 +29,15 @@ import { formatBytes } from '@/utils/format'
 import FileTypeIcon from '../components/FileTypeIcon'
 import type { FileDetail } from '@/types/drive'
 import { useFileDetail, useInlineUrl } from '../hooks'
+import { editedMime } from '../imageEditor/imageEdit'
 import InfoPanel from '../info/InfoPanel'
 import { previewKind } from '../utils'
 import ArchivePreview from './ArchivePreview'
 import MediaPreview from './MediaPreview'
 import { preloadImage, stablePreviewUrl } from './stablePreview'
 import { printContent } from './printContent'
+
+const ImageEditor = lazy(() => import('../imageEditor/ImageEditor'))
 
 export interface FileViewerProps {
   fileId: string
@@ -65,6 +69,7 @@ export default function FileViewer({ fileId, onClose, prevId, nextId, onNavigate
   const [sharing, setSharing] = useState(false)
   const [accessTarget, setAccessTarget] = useState<AccessTarget | null>(null)
   const [original, setOriginal] = useState(false)
+  const [editing, setEditing] = useState(false)
 
   // Opening the viewer records the file in "Gần đây".
   const detail = useFileDetail(fileId, true)
@@ -97,7 +102,7 @@ export default function FileViewer({ fileId, onClose, prevId, nextId, onNavigate
   }, [queryClient, prevId, nextId])
 
   // Left / right arrow keys move between files, like Google Drive (not while typing or seeking media).
-  const busy = sharing || !!accessTarget
+  const busy = sharing || editing || !!accessTarget
   useEffect(() => {
     if (!onNavigate || busy) return
     const onKey = (e: KeyboardEvent) => {
@@ -141,6 +146,10 @@ export default function FileViewer({ fileId, onClose, prevId, nextId, onNavigate
       showApiError(error)
     }
   }
+
+  // OD-136: the picture itself is needed, so only for who may download it bare.
+  const canEditImage =
+    !!f && !!editedMime(f.extension) && f.access.canEdit && f.access.canDownload && !f.access.workspaceLocked && !f.contentBlocked && !f.watermark
 
   const office = !!f && isOfficeFile(f.extension) && !f.contentBlocked
   const officeEditable = office && isOfficeEditable(f.extension) && f.access.canEdit && !f.access.workspaceLocked
@@ -257,6 +266,13 @@ export default function FileViewer({ fileId, onClose, prevId, nextId, onNavigate
               </Button>
             </Tooltip>
           )}
+          {canEditImage && (
+            <Tooltip title={t('imageEditor.edit')}>
+              <Button icon={<EditOutlined />} onClick={() => setEditing(true)} aria-label={t('imageEditor.edit')}>
+                {!isMobile && t('imageEditor.edit')}
+              </Button>
+            </Tooltip>
+          )}
           {canPrint && !isMobile && (
             <Tooltip title={t('viewer.print')}>
               <Button icon={<PrinterOutlined />} onClick={() => void print()} aria-label={t('viewer.print')} />
@@ -323,6 +339,11 @@ export default function FileViewer({ fileId, onClose, prevId, nextId, onNavigate
       )}
       {sharing && f && (
         <ShareDialog target={{ type: 'file', id: f.id, name: f.name, canDownload: f.access.canDownload, canEdit: f.access.canEdit, workspaceId: f.workspaceId }} onClose={() => setSharing(false)} />
+      )}
+      {editing && f && (
+        <Suspense fallback={null}>
+          <ImageEditor file={f} onClose={() => setEditing(false)} />
+        </Suspense>
       )}
       {accessTarget && <AccessDialog target={accessTarget} onClose={() => setAccessTarget(null)} />}
     </div>

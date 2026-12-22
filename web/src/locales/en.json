@@ -735,6 +735,44 @@
     "noPermissionHere": "You don't have permission to upload to this folder.",
     "noPersonalWorkspace": "Your account has no personal storage space to upload to."
   },
+  "imageEditor": {
+    "edit": "Edit image",
+    "title": "Edit {{name}}",
+    "mirror": "Flip",
+    "shape": "Crop",
+    "shapes": {
+      "free": "Free",
+      "square": "Square"
+    },
+    "cropArea": "Crop area: drag, or use the arrow keys",
+    "corner": {
+      "nw": "Top left corner",
+      "ne": "Top right corner",
+      "sw": "Bottom left corner",
+      "se": "Bottom right corner"
+    },
+    "filter": "Filter",
+    "filters": {
+      "none": "None",
+      "vivid": "Vivid",
+      "warm": "Warm",
+      "cool": "Cool",
+      "fade": "Faded",
+      "mono": "Black and white",
+      "sepia": "Sepia"
+    },
+    "brightness": "Brightness",
+    "contrast": "Contrast",
+    "saturation": "Color",
+    "reset": "Undo all",
+    "save": "Save",
+    "saveCopy": "Save as copy",
+    "copySuffix": "edited",
+    "changeNote": "Image edited",
+    "saveFailed": "Couldn't save the edited image.",
+    "discardTitle": "Discard the changes?",
+    "discard": "Discard"
+  },
   "viewer": {
     "modelHint": "Drag to turn, scroll or pinch to zoom",
     "modelFailed": "This 3D model can't be shown. Download it to open it in a 3D app.",

@@ -728,6 +728,44 @@
     "noPermissionHere": "Bạn không có quyền tải lên thư mục này.",
     "noPersonalWorkspace": "Tài khoản chưa có không gian lưu trữ cá nhân để tải lên."
   },
+  "imageEditor": {
+    "edit": "Sửa ảnh",
+    "title": "Sửa {{name}}",
+    "mirror": "Lật",
+    "shape": "Cắt",
+    "shapes": {
+      "free": "Tự do",
+      "square": "Vuông"
+    },
+    "cropArea": "Vùng cắt: kéo, hoặc dùng phím mũi tên",
+    "corner": {
+      "nw": "Góc trên bên trái",
+      "ne": "Góc trên bên phải",
+      "sw": "Góc dưới bên trái",
+      "se": "Góc dưới bên phải"
+    },
+    "filter": "Bộ lọc",
+    "filters": {
+      "none": "Không",
+      "vivid": "Rực rỡ",
+      "warm": "Ấm",
+      "cool": "Lạnh",
+      "fade": "Phai",
+      "mono": "Đen trắng",
+      "sepia": "Nâu cổ"
+    },
+    "brightness": "Độ sáng",
+    "contrast": "Tương phản",
+    "saturation": "Màu",
+    "reset": "Hoàn tác tất cả",
+    "save": "Lưu",
+    "saveCopy": "Lưu bản sao",
+    "copySuffix": "đã sửa",
+    "changeNote": "Sửa ảnh",
+    "saveFailed": "Không lưu được ảnh đã sửa.",
+    "discardTitle": "Bỏ các thay đổi?",
+    "discard": "Bỏ"
+  },
   "viewer": {
     "modelHint": "Kéo để xoay, cuộn hoặc chụm hai ngón để phóng to",
     "modelFailed": "Không hiển thị được mô hình 3D này. Hãy tải xuống để mở bằng ứng dụng 3D.",

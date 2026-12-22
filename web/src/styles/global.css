@@ -936,6 +936,102 @@ body {
   color: #fff;
 }
 
+/* Image editor (OD-136): the picture with its crop frame, the tools beside it (below on phones). */
+.bd-image-edit {
+  display: flex;
+  gap: 16px;
+}
+
+.bd-image-edit-stage {
+  flex: 1;
+  min-width: 0;
+  height: min(68vh, 760px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 12px;
+  background: #202124;
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+.bd-image-edit-picture {
+  position: relative;
+  display: flex;
+  max-width: 100%;
+  max-height: 100%;
+}
+
+.bd-image-edit-picture[hidden] {
+  display: none;
+}
+
+.bd-image-edit-picture canvas {
+  max-width: 100%;
+  max-height: calc(min(68vh, 760px) - 24px);
+}
+
+.bd-image-edit-tools {
+  width: 280px;
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.bd-image-edit-label {
+  margin-bottom: 4px;
+}
+
+.bd-crop-area {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+
+.bd-crop-frame {
+  position: absolute;
+  border: 1px solid #fff;
+  box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.5);
+  cursor: move;
+  touch-action: none;
+}
+
+.bd-crop-corner {
+  position: absolute;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: 2px solid #fff;
+  background: #1677ff;
+  border-radius: 50%;
+  touch-action: none;
+}
+
+.bd-crop-nw { left: -2px; top: -2px; cursor: nwse-resize; }
+.bd-crop-ne { right: -2px; top: -2px; cursor: nesw-resize; }
+.bd-crop-sw { left: -2px; bottom: -2px; cursor: nesw-resize; }
+.bd-crop-se { right: -2px; bottom: -2px; cursor: nwse-resize; }
+
+@media (max-width: 767px) {
+  .bd-image-edit {
+    flex-direction: column;
+  }
+
+  .bd-image-edit-stage {
+    flex: none;
+    height: 45vh;
+  }
+
+  .bd-image-edit-picture canvas {
+    max-height: calc(45vh - 24px);
+  }
+
+  .bd-image-edit-tools {
+    width: 100%;
+  }
+}
+
 .bd-media-video {
   max-width: 100%;
   max-height: 100%;
