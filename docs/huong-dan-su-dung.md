@@ -127,6 +127,8 @@ Các báo cáo xuất Excel/PDF có khối lượng lớn được xử lý nề
 ## 13. BlueSite — site, trang, tin tức, danh sách (khi tổ chức có giấy phép BlueSite)
 
 Menu **Site** mở trang bắt đầu: tin dành cho bạn, site theo dõi, site thường dùng, tệp gần đây, ô tìm kiếm toàn tổ chức.
+Ở màn hình nào cũng có nút hình **la bàn** trên thanh đầu: mở ngăn *Site, tin và tệp của tôi* để đi nhanh tới site hay vào hoặc đang theo dõi, tin mới, tệp và
+danh sách gần đây (và điều hướng toàn cục của tổ chức, nếu đã đặt site trang chủ).
 
 - **Tạo site**: *Tạo site* → chọn **site nhóm** (cùng làm việc: tài liệu, danh sách) hoặc **site truyền thông** (thông tin cho nhiều người đọc), đặt tên,
   địa chỉ, quyền riêng tư, mẫu, **nhãn phân loại** (tệp mới trong site được gắn nhãn này; đổi sau ở *Cài đặt site › Thông tin site*). Tuỳ chính sách, site tạo ngay hoặc gửi yêu cầu chờ quản trị duyệt (*Yêu cầu của tôi*).

@@ -15,4 +15,6 @@ HUBS = {
     "global": ("Global navigation", "Điều hướng toàn cục"), "globalHint": ("Links shown to everyone (or to the audiences you choose) from the app bar.", "Liên kết hiện cho mọi người (hoặc đối tượng bạn chọn) từ thanh ứng dụng."),
     "noHomeSite": ("Set an organisation home site first (site settings › Hub).", "Hãy đặt site trang chủ của tổ chức trước (cài đặt site › Hub)."),
     "filterHub": ("Hub", "Hub"), "filterType": ("Site type", "Loại site"), "newsForMe": ("News from my sites", "Tin từ các site của tôi"), "recentFiles": ("Recent files", "Tệp gần đây"),
+    "appBar": {"title": ("My sites, news and files", "Site, tin và tệp của tôi"), "sites": ("My sites", "Site của tôi"), "news": ("My news", "Tin của tôi"),
+               "files": ("My files", "Tệp của tôi"), "lists": ("My lists", "Danh sách của tôi"), "allSites": ("See all sites", "Xem mọi site")},
 }

@@ -1275,7 +1275,15 @@
     "filterHub": "Hub",
     "filterType": "Site type",
     "newsForMe": "News from my sites",
-    "recentFiles": "Recent files"
+    "recentFiles": "Recent files",
+    "appBar": {
+      "title": "My sites, news and files",
+      "sites": "My sites",
+      "news": "My news",
+      "files": "My files",
+      "lists": "My lists",
+      "allSites": "See all sites"
+    }
   },
   "taxonomy": {
     "title": "Term store",

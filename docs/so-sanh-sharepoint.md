@@ -37,7 +37,7 @@ Sổ đối chiếu chưa thử trên SharePoint thật (Z6) — mọi so sánh 
 | Khu vực | Có | Một phần | Chưa | Cố ý khác | Ngoài phạm vi | Tổng |
 |---|---|---|---|---|---|---|
 | 1. Trang bắt đầu SharePoint (start page / home) | 10 | 0 | 0 | 0 | 2 | 12 |
-| 2. Site | 34 | 5 | 0 | 2 | 2 | 43 |
+| 2. Site | 35 | 4 | 0 | 2 | 2 | 43 |
 | 3. Trang (pages) | 36 | 1 | 1 | 0 | 2 | 40 |
 | 4. Khối nội dung (web parts) | 31 | 1 | 0 | 1 | 10 | 43 |
 | 5. Tin tức (news) | 12 | 0 | 0 | 0 | 2 | 14 |
@@ -50,7 +50,7 @@ Sổ đối chiếu chưa thử trên SharePoint thật (Z6) — mọi so sánh 
 | 12. Quản trị site (phần người dùng chạm tới của SharePoint admin center) | 19 | 1 | 3 | 3 | 1 | 27 |
 | 13. Quy trình duyệt và tự động hoá | 3 | 0 | 0 | 1 | 3 | 7 |
 | 14. Di động và trợ năng | 7 | 1 | 0 | 0 | 1 | 9 |
-| **Tổng** | **269** | **12** | **8** | **10** | **28** | **327** |
+| **Tổng** | **270** | **11** | **8** | **10** | **28** | **327** |
 
 ## 1. Trang bắt đầu SharePoint (start page / home)
 
@@ -86,7 +86,7 @@ Sổ đối chiếu chưa thử trên SharePoint thật (Z6) — mọi so sánh 
 | SP-023 | Change the look › Navigation (ngang/dọc, megamenu/cascading, ẩn) | Có | S-704; `hideNavigation`; `SiteRulesTests.Navigation_*` | [T] |
 | SP-024 | Change the look › Footer (đơn giản/mở rộng, logo chân trang) | Có | S-104 | [T] |
 | SP-025 | Change the look › Phông chữ (font package / brand center) | Một phần | Thư viện tài sản tổ chức có loại "Fonts" (`siteAdmin.assetKinds.fonts`); chưa thấy chọn bộ phông cho site trong "Change the look" | [T] |
-| SP-026 | App bar (thanh trái: My sites, My news, My files, Global navigation) | Một phần | S-702: điều hướng toàn cục hiện ở thanh đầu BlueDrive; chưa có ngăn "My sites / My news" trên thanh | L/sharepoint/sharepoint-app-bar † |
+| SP-026 | App bar (thanh trái: My sites, My news, My files, Global navigation) | Có | Nút trên thanh đầu, ở mọi màn hình của BlueDrive, mở ngăn bên trái có các thẻ *Điều hướng toàn cục* (S-702, khi có site trang chủ), *Site của tôi* (hay vào + đang theo dõi), *Tin của tôi*, *Tệp của tôi*, *Danh sách của tôi* (`AppBarButton`, `appbar.layout.ts`) | L/sharepoint/sharepoint-app-bar † |
 | SP-027 | Site usage (số liệu lượt dùng site) | Có | S-901; route `sites/:alias/analytics`; `AnalyticsTests.Site_and_page_usage…` | [View usage data] |
 | SP-028 | Site contents (thư viện, danh sách, trang, dung lượng) | Có | S-110; route `contents`, `GET sites/{id}/contents` | [C] |
 | SP-029 | Site con (subsites) | Cố ý khác | S-109: cấu trúc phẳng + hub (đặc tả 6.1.9) | [L], [M] |

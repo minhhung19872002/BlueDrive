@@ -44,7 +44,7 @@ import FeedbackModal from '@/components/FeedbackModal'
 import IdleLogout from '@/components/IdleLogout'
 import NotificationBell from '@/components/NotificationBell'
 import AppLauncher from '@/components/AppLauncher'
-import { GlobalNavigationButton } from '@/features/sites/GlobalNavigation'
+import { AppBarButton } from '@/features/sites/GlobalNavigation'
 import AlertsMenuLabel from '@/features/ops/AlertsMenuLabel'
 import AnnouncementBanner from '@/features/ops/AnnouncementBanner'
 import PageLoading from '@/components/PageLoading'
@@ -345,7 +345,7 @@ export default function MainLayout() {
               {!compactActions && t('header.new')}
             </Button>
           </Dropdown>
-          {entitlements.data?.sites && <GlobalNavigationButton />}
+          {entitlements.data?.sites && <AppBarButton />}
           <AppLauncher />
           <NotificationBell />
           <Dropdown menu={userMenu} trigger={['click']} placement="bottomRight">

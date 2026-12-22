@@ -1275,7 +1275,15 @@
     "filterHub": "Hub",
     "filterType": "Loại site",
     "newsForMe": "Tin từ các site của tôi",
-    "recentFiles": "Tệp gần đây"
+    "recentFiles": "Tệp gần đây",
+    "appBar": {
+      "title": "Site, tin và tệp của tôi",
+      "sites": "Site của tôi",
+      "news": "Tin của tôi",
+      "files": "Tệp của tôi",
+      "lists": "Danh sách của tôi",
+      "allSites": "Xem mọi site"
+    }
   },
   "taxonomy": {
     "title": "Kho thuật ngữ",
