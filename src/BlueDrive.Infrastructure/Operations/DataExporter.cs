@@ -36,7 +36,9 @@ public sealed class DataExporter(AppDbContext db, IFileContentService content, I
         var includeAudit = !opts.RootElement.TryGetProperty("includeAuditLogs", out var ia) || ia.GetBoolean();
         Directory.CreateDirectory(Root);
         var fileName = $"bluedrive-du-lieu-ban-giao-{DateTime.UtcNow.AddHours(7):yyyyMMdd-HHmm}.zip";
-        var path = Path.Combine(Root, fileName);
+        // Stored under the job's own name: organisations share the folder, and two packages of the same minute would replace each other.
+        var key = $"{job.Id:N}.zip";
+        var path = Path.Combine(Root, key);
 
         var orgs = await db.Organizations.AsNoTracking().OrderBy(o => o.Path).ToListAsync(ct);
         var users = await db.Users.AsNoTracking().Include(u => u.UserRoles).ThenInclude(r => r.Role).ToListAsync(ct);
@@ -129,7 +131,7 @@ public sealed class DataExporter(AppDbContext db, IFileContentService content, I
             }
             await WriteTextAsync(zip, "README.md", Readme(files.Count, includeVersions, includeAudit), ct);
         }
-        return (fileName, fileName, new FileInfo(path).Length);
+        return (key, fileName, new FileInfo(path).Length);
     }
 
     private async Task CopyAsync(ZipArchive zip, string entryPath, FileVersion v, DateTime modified, CancellationToken ct)

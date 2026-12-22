@@ -91,6 +91,40 @@ public class OperationsTests(ApiFactory factory)
         (await c.PostAsJsonAsync("/api/v1/data-export", new { })).StatusCode.Should().Be(HttpStatusCode.Forbidden);
     }
 
+    /// <summary>
+    /// The two boxes of the export do what they say (they were saved under other names than the exporter read), and two packages made in the
+    /// same minute stay apart (they had one file name: the second replaced the first, whichever organisation asked for it).
+    /// </summary>
+    [Fact]
+    public async Task Each_data_export_follows_its_own_options_and_keeps_its_own_package()
+    {
+        var admin = await factory.AdminClientAsync();
+        var (c, _, _) = await factory.CreateUserClientAsync("bien_tap");
+        var ws = await StorageTests.PersonalWorkspaceAsync(c);
+        var file = (await StorageTests.UploadAsync(c, ws, null, "hai-ban.txt", "ban dau"u8.ToArray())).GetProperty("fileId").GetGuid();
+        await StorageTests.UploadAsync(c, ws, null, "hai-ban.txt", "ban sau"u8.ToArray(), target: file);
+
+        async Task<Guid> ExportAsync(bool versions, bool logs)
+        {
+            var id = (await (await admin.PostAsJsonAsync("/api/v1/data-export", new { includeVersions = versions, includeAuditLogs = logs })).ReadJsonAsync()).GetProperty("id").GetGuid();
+            using var scope = factory.Services.CreateScope();
+            await scope.ServiceProvider.GetRequiredService<ISender>().Send(new RunReportJobCommand(id));
+            return id;
+        }
+        async Task<List<string>> NamesAsync(Guid id)
+        {
+            var url = (await (await admin.GetAsync($"/api/v1/reports/{id}/download-url")).ReadJsonAsync()).GetProperty("url").GetString()!;
+            using var zip = new ZipArchive(new MemoryStream(await factory.CreateClient().GetByteArrayAsync(url)));
+            return zip.Entries.Select(e => e.FullName).ToList();
+        }
+
+        var full = await ExportAsync(versions: true, logs: true);
+        var plain = await ExportAsync(versions: false, logs: false);
+        var (first, second) = (await NamesAsync(full), await NamesAsync(plain));
+        first.Should().Contain([$"versions/{file}/v1-hai-ban.txt", "audit-logs.csv"]);
+        second.Should().Contain("metadata.json").And.NotContain("audit-logs.csv").And.NotContain(n => n.StartsWith("versions/"));
+    }
+
     [Fact]
     public async Task Backup_schedule_and_manual_backup_queue()
     {

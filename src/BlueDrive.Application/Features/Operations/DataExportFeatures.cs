@@ -23,7 +23,7 @@ public sealed class StartDataExportHandler(IAppDbContext db, ICurrentUser me, IR
         var job = new ReportJob
         {
             RequestedBy = me.RequireUserId(), ReportType = DataExport.Type, Format = "zip", Status = JobStatus.Queued, CreatedAt = clock.GetUtcNow().UtcDateTime,
-            ParametersJson = System.Text.Json.JsonSerializer.Serialize(new { cmd.IncludeVersions, cmd.IncludeAuditLogs }),
+            ParametersJson = System.Text.Json.JsonSerializer.Serialize(new { cmd.IncludeVersions, cmd.IncludeAuditLogs }, System.Text.Json.JsonSerializerOptions.Web),
         };
         db.ReportJobs.Add(job);
         await db.SaveChangesAsync(ct);
