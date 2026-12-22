@@ -18,6 +18,7 @@ public partial class AppDbContext : DbContext, IAppDbContext, IDataProtectionKey
     public DbSet<SiteTemplateApplication> SiteTemplateApplications => Set<SiteTemplateApplication>();
     public DbSet<SiteFollow> SiteFollows => Set<SiteFollow>();
     public DbSet<HubPermission> HubPermissions => Set<HubPermission>();
+    public DbSet<HubJoinRequest> HubJoinRequests => Set<HubJoinRequest>();
     public DbSet<SearchBookmark> SearchBookmarks => Set<SearchBookmark>();
     public DbSet<SiteAccessReview> SiteAccessReviews => Set<SiteAccessReview>();
     public DbSet<OrgAssetLibrary> OrgAssetLibraries => Set<OrgAssetLibrary>();

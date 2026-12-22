@@ -37,7 +37,7 @@ Sổ đối chiếu chưa thử trên SharePoint thật (Z6) — mọi so sánh 
 | Khu vực | Có | Một phần | Chưa | Cố ý khác | Ngoài phạm vi | Tổng |
 |---|---|---|---|---|---|---|
 | 1. Trang bắt đầu SharePoint (start page / home) | 10 | 0 | 0 | 0 | 2 | 12 |
-| 2. Site | 35 | 4 | 0 | 2 | 2 | 43 |
+| 2. Site | 36 | 3 | 0 | 2 | 2 | 43 |
 | 3. Trang (pages) | 36 | 1 | 1 | 0 | 2 | 40 |
 | 4. Khối nội dung (web parts) | 31 | 1 | 0 | 1 | 10 | 43 |
 | 5. Tin tức (news) | 12 | 0 | 0 | 0 | 2 | 14 |
@@ -50,7 +50,7 @@ Sổ đối chiếu chưa thử trên SharePoint thật (Z6) — mọi so sánh 
 | 12. Quản trị site (phần người dùng chạm tới của SharePoint admin center) | 19 | 1 | 3 | 3 | 1 | 27 |
 | 13. Quy trình duyệt và tự động hoá | 3 | 0 | 0 | 1 | 3 | 7 |
 | 14. Di động và trợ năng | 7 | 1 | 0 | 0 | 1 | 9 |
-| **Tổng** | **270** | **11** | **8** | **10** | **28** | **327** |
+| **Tổng** | **271** | **10** | **8** | **10** | **28** | **327** |
 
 ## 1. Trang bắt đầu SharePoint (start page / home)
 
@@ -107,7 +107,7 @@ Sổ đối chiếu chưa thử trên SharePoint thật (Z6) — mọi so sánh 
 | SP-044 | Hub — đăng ký site làm hub | Có | S-701; `PUT sites/{id}/hub-registration` | [H] |
 | SP-045 | Hub — gắn / đổi / gỡ site khỏi hub | Có | `PUT sites/{id}/hub`; `HubTests.Sites_join_a_hub…` | [H] |
 | SP-046 | Hub — quyền gắn hub | Có | `GET/PUT hubs/{id}/permissions` | [H] |
-| SP-047 | Hub — duyệt yêu cầu gắn hub (luồng duyệt) | Một phần | Chỉ danh sách người/nhóm được gắn (SP-046); không có luồng gửi yêu cầu → chủ hub duyệt | [H] |
+| SP-047 | Hub — duyệt yêu cầu gắn hub (luồng duyệt) | Có | Cài đặt site › Hub › *Gắn vào hub phải được duyệt*: site xin gắn chờ chủ hub duyệt/từ chối (kèm lý do), hai bên được báo trong ứng dụng, người xin huỷ được; mẫu site `joinHubSite` cũng phải xin; site của chủ hub gắn ngay (`HubTests.Joining_a_hub_waits…`, `hubjoin.layout.ts`) | [H] |
 | SP-048 | Hub — site dùng chủ đề, điều hướng chung của hub | Có | S-701 | [H] |
 | SP-049 | Hub — đồng bộ quyền hub (thêm khách xem của hub vào site) | Một phần | Chưa thấy trong mã/sổ đối chiếu (quyền của hub hiện chỉ là quyền gắn) | [H] |
 | SP-050 | Hub lồng hub (3 cấp) | Có | `HubTests.Hubs_nest…` | [L], [H] |

@@ -48,11 +48,12 @@ Bảng theo dõi: `docs/so-sanh-onedrive.md` và `docs/so-sanh-sharepoint.md`. K
 | SP-053 | Chọn nhãn phân loại khi tạo site | 4c12b86 |
 | OD-061 | Mức quyền "Xem lại": tài liệu Office chỉ đề xuất sửa (theo dõi thay đổi) | aa898bc |
 | SP-181 | Quy tắc thư viện: thêm hành động đặt giá trị cột | e02c8be |
-| SP-026 | Thanh ứng dụng: site, tin, tệp, danh sách của tôi | (commit này) |
+| SP-026 | Thanh ứng dụng: site, tin, tệp, danh sách của tôi | 7ca02e3 |
+| SP-047 | Hub: site xin gắn chờ chủ hub duyệt | (commit này) |
 
 Tổng còn lại sau đợt này:
 - OneDrive: 165 Có, 13 Một phần, 16 Chưa.
-- SharePoint: 270 Có, 11 Một phần, 8 Chưa.
+- SharePoint: 271 Có, 10 Một phần, 8 Chưa.
 
 ## Đang dở
 
@@ -101,5 +102,5 @@ triển khai xanh (gitSha 74f1740 trên bluedrive.bluestar.com.vn). SP-054 (d864
 `SiteTermGroups`; push/triển khai vẫn chờ Hung gõ OK trong cửa sổ Drive). Sau khi máy khởi động lại: SP-170 commit tiếp trên `main`,
 **chưa push** (migration `LibraryDraftVisibility`). 2026-12-21 Hung gõ OK: 6784cac, 7906189, 9d27389 đã push (CI/CD run 50708918020).
 OD-126 phần ZIP (553cd6b) push sau khi Hung gõ OK lần nữa. OD-145 (d200727) push sau khi Hung gõ "ok, lần sau ko cần hỏi tui cứ push bình thường": từ đây phiên Drive tự push khi CI xanh
-(vẫn hỏi trước việc xoá dữ liệu production, tốn tiền, DNS gốc, ghi vào M365 thật, mật khẩu/MFA). OD-199 (4070390) và OD-121 (0ce5859) đã lên, SP-327 (7242dfa) đã lên, SP-053 và OD-061 (aa898bc) đã lên, SP-181 (e02c8be) đã push, SP-026 commit tiếp. Việc kế tiếp là các
-dòng "Một phần" còn lại (SharePoint 11, OneDrive 13), bỏ qua OD-106 và SP-130.
+(vẫn hỏi trước việc xoá dữ liệu production, tốn tiền, DNS gốc, ghi vào M365 thật, mật khẩu/MFA). OD-199 (4070390) và OD-121 (0ce5859) đã lên, SP-327 (7242dfa) đã lên, SP-053 và OD-061 (aa898bc) đã lên, SP-181 (e02c8be) và SP-026 (7ca02e3) đã push, SP-047 commit tiếp. Việc kế tiếp là các
+dòng "Một phần" còn lại (SharePoint 10, OneDrive 13), bỏ qua OD-106 và SP-130.

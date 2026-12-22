@@ -28,6 +28,8 @@ public class Site : TenantEntity
     public SitePrivacy Privacy { get; set; }
     public Guid? HubId { get; set; }
     public bool IsHub { get; set; }
+    /// <summary>Hub sites: joining waits for the hub's owners, unless one of them joins the site (SP-047).</summary>
+    public bool HubRequiresApproval { get; set; }
     public bool IsHomeSite { get; set; }
     public bool IsOrgNewsSite { get; set; }
     public Guid? HomePageId { get; set; }
@@ -152,6 +154,18 @@ public class HubPermission
 {
     public Guid HubSiteId { get; set; }
     public Guid PrincipalId { get; set; }
+}
+
+/// <summary>A site asking to join a hub that wants an approval (SP-047).</summary>
+public class HubJoinRequest : TenantEntity
+{
+    public Guid SiteId { get; set; }
+    public Guid HubSiteId { get; set; }
+    public Guid RequesterId { get; set; }
+    public SiteRequestStatus Status { get; set; }
+    public Guid? DecidedBy { get; set; }
+    public DateTime? DecidedAt { get; set; }
+    public string? DecisionNote { get; set; }
 }
 
 /// <summary>A search bookmark (spec 6.8): shown above the results for its keywords, within its dates and audiences.</summary>

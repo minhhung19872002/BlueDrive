@@ -139,6 +139,8 @@ danh sách gần đây (và điều hướng toàn cục của tổ chức, nế
   thanh công cụ hiện *Đang sửa cùng* với ảnh đại diện từng người, khối người khác đang chọn có viền màu kèm tên, con trỏ của họ hiện trong khối
   văn bản. *Hoàn tác* chỉ lùi thay đổi của chính bạn. *Bỏ thay đổi* bỏ cả thay đổi chưa lưu bản nháp của người cùng sửa (trình soạn của họ tải lại).
 - **Ảnh của tổ chức**: ở ô chọn ảnh của khối, nút **Tài sản của tổ chức** mở ảnh đã được duyệt dùng chung.
+- **Hub**: *Cài đặt site › Hub* gắn site vào một hub để dùng chung điều hướng và chủ đề. Nếu hub bật *Gắn vào hub phải được duyệt*, site phải chờ chủ hub duyệt
+  (có thể *Huỷ yêu cầu*); chủ hub được báo và bấm *Duyệt* hoặc *Từ chối* kèm lý do cũng ở tab đó.
 - **Tin tức**: *Tin* → *Thêm tin* (trang tin hoặc liên kết). Tin hiện ở khối Tin của site, hub và trang bắt đầu; người có quyền có thể **ghim** tin
   lên đầu đến một ngày. Có thể gửi thư tóm tắt tin.
 - **Danh sách**: *Nội dung site* → *Danh sách mới* (trống, từ mẫu, từ Excel/CSV, sao chép danh sách khác). Thêm cột (chữ, số, tiền, ngày,

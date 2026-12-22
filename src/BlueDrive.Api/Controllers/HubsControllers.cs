@@ -9,6 +9,8 @@ public sealed record OnBody(bool On);
 
 public sealed record HubAssociationBody(Guid? HubId);
 
+public sealed record HubJoinDecisionBody(bool Approve, string? Note);
+
 public sealed record PrincipalsBody(IReadOnlyList<Guid> PrincipalIds);
 
 public sealed record GlobalNavigationBody(IReadOnlyList<NavigationNodeInput> Nodes);
@@ -29,9 +31,34 @@ public class HubsController : ApiControllerBase
     }
 
     [HttpPut("sites/{id:guid}/hub")]
-    public async Task<IActionResult> Associate(Guid id, HubAssociationBody body)
+    public async Task<IActionResult> Associate(Guid id, HubAssociationBody body) =>
+        // 202: the hub wants an approval, the site joins once its owners say yes.
+        await Mediator.Send(new AssociateHubCommand(id, body.HubId)) ? Accepted(new { pending = true }) : NoContent();
+
+    [HttpGet("sites/{id:guid}/hub-requests")]
+    public Task<IReadOnlyList<HubJoinRequestDto>> SiteHubRequest(Guid id) => Mediator.Send(new GetSiteHubRequestQuery(id));
+
+    [HttpDelete("sites/{id:guid}/hub-requests")]
+    public async Task<IActionResult> CancelSiteHubRequest(Guid id)
     {
-        await Mediator.Send(new AssociateHubCommand(id, body.HubId));
+        await Mediator.Send(new CancelSiteHubRequestCommand(id));
+        return NoContent();
+    }
+
+    [HttpPut("hubs/{id:guid}/approval")]
+    public async Task<IActionResult> SetApproval(Guid id, OnBody body)
+    {
+        await Mediator.Send(new SetHubApprovalCommand(id, body.On));
+        return NoContent();
+    }
+
+    [HttpGet("hubs/{id:guid}/join-requests")]
+    public Task<IReadOnlyList<HubJoinRequestDto>> JoinRequests(Guid id) => Mediator.Send(new ListHubJoinRequestsQuery(id));
+
+    [HttpPost("hubs/{id:guid}/join-requests/{requestId:guid}/decision")]
+    public async Task<IActionResult> DecideJoin(Guid id, Guid requestId, HubJoinDecisionBody body)
+    {
+        await Mediator.Send(new DecideHubJoinCommand(id, requestId, body.Approve, body.Note));
         return NoContent();
     }
 

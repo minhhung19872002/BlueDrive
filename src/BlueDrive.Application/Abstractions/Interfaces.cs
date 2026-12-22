@@ -17,6 +17,7 @@ public interface IAppDbContext
     DbSet<SiteTemplateApplication> SiteTemplateApplications { get; }
     DbSet<SiteFollow> SiteFollows { get; }
     DbSet<HubPermission> HubPermissions { get; }
+    DbSet<HubJoinRequest> HubJoinRequests { get; }
     DbSet<SearchBookmark> SearchBookmarks { get; }
     DbSet<SiteAccessReview> SiteAccessReviews { get; }
     DbSet<OrgAssetLibrary> OrgAssetLibraries { get; }

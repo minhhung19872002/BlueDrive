@@ -55,6 +55,61 @@ public class HubTests(ApiFactory factory)
         after.GetProperty("site").GetProperty("hubId").ValueKind.Should().Be(JsonValueKind.Null);
     }
 
+    /// <summary>SP-047: a hub that wants an approval — the site joins once a hub owner says yes; asking again, cancelling, declining.</summary>
+    [Fact]
+    public async Task Joining_a_hub_waits_for_its_owners_when_the_hub_wants_an_approval()
+    {
+        await SiteTests.EnableSitesAsync(factory);
+        var admin = await factory.AdminClientAsync();
+        var (hubOwner, _, _) = await factory.CreateUserClientAsync("bien_tap");
+        var (siteOwner, _, _) = await factory.CreateUserClientAsync("bien_tap");
+        var hub = await SiteTests.CreateSiteAsync(hubOwner, "Hub có duyệt", type: "communication", privacy: "public");
+        var hubId = hub.GetProperty("id").GetGuid();
+        (await admin.PutAsJsonAsync($"/api/v1/sites/{hubId}/hub-registration", new { on = true })).StatusCode.Should().Be(HttpStatusCode.NoContent);
+        (await siteOwner.PutAsJsonAsync($"/api/v1/hubs/{hubId}/approval", new { on = true })).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        (await hubOwner.PutAsJsonAsync($"/api/v1/hubs/{hubId}/approval", new { on = true })).StatusCode.Should().Be(HttpStatusCode.NoContent);
+        var site = await SiteTests.CreateSiteAsync(siteOwner, "Phòng xin gắn");
+        var siteId = site.GetProperty("id").GetGuid();
+        async Task<string?> HubOfSiteAsync() => (await (await siteOwner.GetAsync($"/api/v1/sites/{siteId}")).ReadJsonAsync()).GetProperty("hubId") is { ValueKind: JsonValueKind.String } h ? h.GetString() : null;
+        async Task<List<JsonElement>> WaitingAsync() => (await (await hubOwner.GetAsync($"/api/v1/hubs/{hubId}/join-requests")).ReadJsonAsync()).EnumerateArray().ToList();
+        async Task<List<string>> NotesAsync(HttpClient c) => (await (await c.GetAsync("/api/v1/notifications")).ReadJsonAsync()).GetProperty("items").EnumerateArray()
+            .Where(n => n.GetProperty("type").GetString() == "hub_join").Select(n => n.GetProperty("title").GetString()!).ToList();
+
+        // Asked twice: one request, one notice.
+        for (var i = 0; i < 2; i++)
+            (await siteOwner.PutAsJsonAsync($"/api/v1/sites/{siteId}/hub", new { hubId })).StatusCode.Should().Be(HttpStatusCode.Accepted);
+        (await HubOfSiteAsync()).Should().BeNull("the hub's owners have not answered");
+        var request = (await WaitingAsync()).Should().ContainSingle().Subject;
+        request.GetProperty("siteTitle").GetString().Should().Be("Phòng xin gắn");
+        (await NotesAsync(hubOwner)).Should().ContainSingle(n => n.Contains("Phòng xin gắn"));
+        (await siteOwner.GetAsync($"/api/v1/hubs/{hubId}/join-requests")).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        var decision = $"/api/v1/hubs/{hubId}/join-requests/{request.GetProperty("id").GetGuid()}/decision";
+        (await siteOwner.PostAsJsonAsync(decision, new { approve = true })).StatusCode.Should().Be(HttpStatusCode.Forbidden, "nobody approves their own site");
+
+        // Declined: told why, still outside; decided once.
+        (await hubOwner.PostAsJsonAsync(decision, new { approve = false, note = "Chưa đúng khối" })).StatusCode.Should().Be(HttpStatusCode.NoContent);
+        (await hubOwner.PostAsJsonAsync(decision, new { approve = true })).StatusCode.Should().Be(HttpStatusCode.Conflict);
+        (await HubOfSiteAsync()).Should().BeNull();
+        (await NotesAsync(siteOwner)).Should().ContainSingle(n => n.Contains("từ chối"));
+
+        // Cancelled by the site's owner.
+        (await siteOwner.PutAsJsonAsync($"/api/v1/sites/{siteId}/hub", new { hubId })).StatusCode.Should().Be(HttpStatusCode.Accepted);
+        (await (await siteOwner.GetAsync($"/api/v1/sites/{siteId}/hub-requests")).ReadJsonAsync()).EnumerateArray().Should().ContainSingle();
+        (await siteOwner.DeleteAsync($"/api/v1/sites/{siteId}/hub-requests")).StatusCode.Should().Be(HttpStatusCode.NoContent);
+        (await WaitingAsync()).Should().BeEmpty();
+
+        // Approved: joined.
+        (await siteOwner.PutAsJsonAsync($"/api/v1/sites/{siteId}/hub", new { hubId })).StatusCode.Should().Be(HttpStatusCode.Accepted);
+        var last = (await WaitingAsync()).Single().GetProperty("id").GetGuid();
+        (await hubOwner.PostAsJsonAsync($"/api/v1/hubs/{hubId}/join-requests/{last}/decision", new { approve = true })).StatusCode.Should().Be(HttpStatusCode.NoContent);
+        (await HubOfSiteAsync()).Should().Be(hubId.ToString());
+        (await WaitingAsync()).Should().BeEmpty();
+
+        // A hub owner's own site joins at once.
+        var own = await SiteTests.CreateSiteAsync(hubOwner, "Phòng của chủ hub");
+        (await hubOwner.PutAsJsonAsync($"/api/v1/sites/{own.GetProperty("id").GetGuid()}/hub", new { hubId })).StatusCode.Should().Be(HttpStatusCode.NoContent);
+    }
+
     [Fact]
     public async Task The_hub_events_roll_up_the_events_its_reader_may_see_in_every_hub_site()
     {

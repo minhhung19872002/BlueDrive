@@ -51,6 +51,15 @@ public partial class AppDbContext
             e.Property(x => x.Reason).HasMaxLength(2000);
             e.Property(x => x.DecisionNote).HasMaxLength(2000);
         });
+        b.Entity<HubJoinRequest>(e =>
+        {
+            e.ToTable("hub_join_requests", Schema("site"));
+            e.HasIndex(x => new { x.HubSiteId, x.Status });
+            e.HasIndex(x => x.SiteId);
+            e.HasOne<Site>().WithMany().HasForeignKey(x => x.SiteId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne<Site>().WithMany().HasForeignKey(x => x.HubSiteId).OnDelete(DeleteBehavior.Cascade);
+            e.Property(x => x.DecisionNote).HasMaxLength(2000);
+        });
         b.Entity<NavigationNode>(e =>
         {
             e.ToTable("navigation_nodes", Schema("site"));

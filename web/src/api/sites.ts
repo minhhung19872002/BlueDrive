@@ -407,6 +407,19 @@ export interface HubCard {
   parentHubId?: string | null
   siteCount: number
   canAssociate: boolean
+  /** A site joins once a hub owner approves (SP-047). */
+  requiresApproval: boolean
+}
+
+export interface HubJoinRequest {
+  id: string
+  siteId: string
+  siteTitle: string
+  siteAlias: string
+  hubId: string
+  hubTitle: string
+  requesterName: string
+  createdAt: string
 }
 
 export interface GlobalNavigation {
@@ -420,8 +433,18 @@ export const listHubs = async () => (await api.get<HubCard[]>('/hubs')).data
 export const registerHub = async (siteId: string, on: boolean) => {
   await api.put(`/sites/${siteId}/hub-registration`, { on })
 }
-export const associateHub = async (siteId: string, hubId: string | null) => {
-  await api.put(`/sites/${siteId}/hub`, { hubId })
+/** True when the hub wants an approval: the site joins once a hub owner says yes. */
+export const associateHub = async (siteId: string, hubId: string | null) => (await api.put<{ pending: boolean } | ''>(`/sites/${siteId}/hub`, { hubId })).status === 202
+export const siteHubRequests = async (siteId: string) => (await api.get<HubJoinRequest[]>(`/sites/${siteId}/hub-requests`)).data
+export const cancelHubRequest = async (siteId: string) => {
+  await api.delete(`/sites/${siteId}/hub-requests`)
+}
+export const setHubApproval = async (hubId: string, on: boolean) => {
+  await api.put(`/hubs/${hubId}/approval`, { on })
+}
+export const hubJoinRequests = async (hubId: string) => (await api.get<HubJoinRequest[]>(`/hubs/${hubId}/join-requests`)).data
+export const decideHubJoin = async (hubId: string, requestId: string, approve: boolean, note?: string) => {
+  await api.post(`/hubs/${hubId}/join-requests/${requestId}/decision`, { approve, note })
 }
 export const hubPermissions = async (hubId: string) => (await api.get<string[]>(`/hubs/${hubId}/permissions`)).data
 export const setHubPermissions = async (hubId: string, principalIds: string[]) => {

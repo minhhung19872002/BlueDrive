@@ -49,6 +49,7 @@ public static class DependencyInjection
         services.AddScoped<Features.Sites.SiteAccess>();
         services.AddScoped<Features.Sites.SiteProvisioner>();
         services.AddScoped<Features.Sites.SiteTemplateRunner>();
+        services.AddScoped<Features.Sites.HubJoinRequests>();
         services.AddScoped<Features.Pages.IPageStore, Features.Pages.PageStore>();
         services.AddScoped<Features.Pages.PageAccess>();
         services.AddScoped<Features.Pages.PageLiveSessions>();

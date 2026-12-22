@@ -318,6 +318,16 @@ public sealed class SiteTemplateRunner(IAppDbContext db, TimeProvider clock, ISe
                 var alias = Required(a["hubAlias"]?.GetValue<string>(), "hubAlias").ToLowerInvariant();
                 var hub = await db.Sites.FirstOrDefaultAsync(h => h.UrlAlias == alias && h.IsHub && h.DeletedAt == null, ct) ?? throw new AppException($"Không có hub \"{alias}\".");
                 if (site.IsHub || hub.Id == site.Id) return new Entry(verb, alias, "skipped", "is a hub");
+                if (site.HubId == hub.Id) return new Entry(verb, alias, "skipped", "exists");
+                if (hub.HubRequiresApproval)
+                {
+                    // The hub's owners decide (SP-047): the template asks on behalf of who applies it.
+                    var me = (ICurrentUser)services.GetService(typeof(ICurrentUser))!;
+                    var joins = (HubJoinRequests)services.GetService(typeof(HubJoinRequests))!;
+                    if ((me.UserId ?? site.CreatedBy) is not { } requester) return new Entry(verb, alias, "skipped", "needs approval");
+                    await joins.CreateAsync(site, hub, requester, ct);
+                    return new Entry(verb, alias, "done", "waiting for approval");
+                }
                 site.HubId = hub.Id;
                 await db.SaveChangesAsync(ct);
                 return new Entry(verb, alias, "done", null);

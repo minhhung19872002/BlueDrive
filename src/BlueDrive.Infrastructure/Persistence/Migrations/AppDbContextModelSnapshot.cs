@@ -1743,6 +1743,80 @@ namespace BlueDrive.Infrastructure.Persistence.Migrations
                     b.ToTable("group_roles", (string)null);
                 });
 
+            modelBuilder.Entity("BlueDrive.Domain.Entities.HubJoinRequest", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<DateTime?>("DecidedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("decided_at");
+
+                    b.Property<Guid?>("DecidedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("decided_by");
+
+                    b.Property<string>("DecisionNote")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)")
+                        .HasColumnName("decision_note");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("deleted_at");
+
+                    b.Property<Guid>("HubSiteId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("hub_site_id");
+
+                    b.Property<Guid>("RequesterId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("requester_id");
+
+                    b.Property<Guid>("SiteId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("site_id");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("status");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid?>("UpdatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("updated_by");
+
+                    b.HasKey("Id")
+                        .HasName("pk_hub_join_requests");
+
+                    b.HasIndex("SiteId")
+                        .HasDatabaseName("ix_hub_join_requests_site_id");
+
+                    b.HasIndex("HubSiteId", "Status")
+                        .HasDatabaseName("ix_hub_join_requests_hub_site_id_status");
+
+                    b.ToTable("hub_join_requests", "site");
+                });
+
             modelBuilder.Entity("BlueDrive.Domain.Entities.HubPermission", b =>
                 {
                     b.Property<Guid>("HubSiteId")
@@ -5704,6 +5778,10 @@ namespace BlueDrive.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("hub_id");
 
+                    b.Property<bool>("HubRequiresApproval")
+                        .HasColumnType("boolean")
+                        .HasColumnName("hub_requires_approval");
+
                     b.Property<DateTime?>("InactiveNotifiedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("inactive_notified_at");
@@ -8031,6 +8109,23 @@ namespace BlueDrive.Infrastructure.Persistence.Migrations
                     b.Navigation("Group");
 
                     b.Navigation("Role");
+                });
+
+            modelBuilder.Entity("BlueDrive.Domain.Entities.HubJoinRequest", b =>
+                {
+                    b.HasOne("BlueDrive.Domain.Entities.Site", null)
+                        .WithMany()
+                        .HasForeignKey("HubSiteId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_hub_join_requests_sites_hub_site_id");
+
+                    b.HasOne("BlueDrive.Domain.Entities.Site", null)
+                        .WithMany()
+                        .HasForeignKey("SiteId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_hub_join_requests_sites_site_id");
                 });
 
             modelBuilder.Entity("BlueDrive.Domain.Entities.HubPermission", b =>

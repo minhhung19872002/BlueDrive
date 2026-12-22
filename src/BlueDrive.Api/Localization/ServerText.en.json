@@ -260,6 +260,7 @@
  "Email không đúng định dạng.": "The email address isn't valid.",
  "Email đã được sử dụng cho tài khoản khác.": "This email address is already used by another account.",
  "Ghi chú tối đa 4.000 ký tự.": "Notes can be up to 4,000 characters.",
+ "Ghi chú tối đa 2.000 ký tự.": "Notes can be up to 2,000 characters.",
  "Ghép ít nhất một cột của tệp với một cột của danh sách.": "Map at least one column from the file to a list column.",
  "Giá trị \"{0}\" đã có ở mục khác trong cột \"{1}\" (cột không cho trùng).": "The value \"{0}\" already exists in another item in the \"{1}\" column (the column requires unique values).",
  "Giá trị \"{0}\" đã có ở tệp khác trong cột \"{1}\" (cột không cho trùng).": "The value \"{0}\" already exists in another file in the \"{1}\" column (the column requires unique values).",
