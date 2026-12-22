@@ -49,7 +49,10 @@ function parseBody(body: string): ProblemDetails & Partial<UploadResult> {
   }
 }
 
-async function uploadOne(src: UploadSource, workspaceId: string, folderId: string | null, transferId: string, index: number, total: number) {
+/** One file, shown under the given transfer. `extra`: more form fields of POST /files/upload (relativePath, conflict). */
+export async function uploadOne(
+  src: UploadSource, workspaceId: string, folderId: string | null, transferId: string, index: number, total: number, extra: Record<string, string> = {},
+) {
   const name = cleanName(src.name || defaultName(src));
   if (src.size && src.size > MAX_UPLOAD_BYTES) throw new ApiError(t('upload.tooLarge', { name }), 413);
   const { file, temp } = await prepareFile(src, name);
@@ -57,7 +60,7 @@ async function uploadOne(src: UploadSource, workspaceId: string, folderId: strin
   const transfers = useTransfers.getState();
   transfers.update(transferId, { name, progress: 0, label: t('upload.uploading', { current: index + 1, total, name }), cancel: () => controller.abort() });
   try {
-    const parameters: Record<string, string> = { workspaceId };
+    const parameters: Record<string, string> = { workspaceId, ...extra };
     if (folderId) parameters.folderId = folderId;
     const run = async (token: string) => {
       const task = file.createUploadTask(`${serverUrl()}/api/v1/files/upload`, {

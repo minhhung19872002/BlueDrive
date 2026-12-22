@@ -2,7 +2,7 @@
   "expo": {
     "name": "BlueDrive",
     "slug": "bluedrive",
-    "scheme": ["vn.bluestar.bluedrive", "bluedrive"],
+    "scheme": "vn.bluestar.bluedrive",
     "version": "1.0.0",
     "orientation": "default",
     "icon": "./assets/icon.png",
@@ -15,7 +15,7 @@
       "infoPlist": {
         "NSCameraUsageDescription": "BlueDrive cần quyền truy cập máy ảnh để chụp ảnh, quay video và tải lên kho lưu trữ.",
         "NSMicrophoneUsageDescription": "BlueDrive cần quyền truy cập micrô để ghi âm khi quay video tải lên kho lưu trữ.",
-        "NSPhotoLibraryUsageDescription": "BlueDrive cần quyền truy cập thư viện ảnh để chọn ảnh, video tải lên kho lưu trữ.",
+        "NSPhotoLibraryUsageDescription": "BlueDrive cần quyền truy cập thư viện ảnh để chọn ảnh, video tải lên và tự động tải ảnh mới lên BlueDrive khi bạn bật tính năng này.",
         "NSPhotoLibraryAddUsageDescription": "BlueDrive cần quyền lưu ảnh, video đã tải xuống vào thư viện ảnh của bạn.",
         "NSFaceIDUsageDescription": "BlueDrive dùng Face ID để mở khóa ứng dụng nhanh và an toàn.",
         "NSAppTransportSecurity": {
@@ -48,6 +48,7 @@
     "plugins": [
       "expo-router",
       "expo-secure-store",
+      "expo-background-task",
       [
         "expo-sharing",
         {
@@ -96,7 +97,7 @@
       [
         "expo-media-library",
         {
-          "photosPermission": "BlueDrive cần quyền truy cập thư viện ảnh để lưu ảnh, video đã tải xuống.",
+          "photosPermission": "BlueDrive cần quyền truy cập thư viện ảnh để lưu ảnh, video đã tải xuống và tự động tải ảnh mới lên BlueDrive khi bạn bật tính năng này.",
           "savePhotosPermission": "BlueDrive cần quyền lưu ảnh, video đã tải xuống vào thư viện ảnh của bạn.",
           "isAccessMediaLocationEnabled": false
         }
@@ -111,7 +112,8 @@
         "expo-build-properties",
         {
           "android": {
-            "usesCleartextTraffic": true
+            "usesCleartextTraffic": true,
+            "extraProguardRules": "# WorkManager (expo-background-task) makes its Room database by reflection; without this the release app stops at start.\n-keep class * extends androidx.room.RoomDatabase { <init>(); }"
           }
         }
       ],

@@ -2,6 +2,7 @@ import { ApiError, refreshTokens } from '@/api/client';
 import { authApi } from '@/api/endpoints';
 import type { UserProfile } from '@/api/types';
 import type { BlueIdTokens } from '@/features/blueid';
+import { useCameraUpload } from '@/store/cameraUpload';
 import { useOffline } from '@/store/offline';
 import { queryClient } from '@/store/query';
 import { useAuth } from '@/store/auth';
@@ -10,6 +11,7 @@ import { useAuth } from '@/store/auth';
 function signedInAs(me: UserProfile) {
   useAuth.getState().setUser(me);
   useOffline.getState().claim(useAuth.getState().serverUrl, me);
+  useCameraUpload.getState().claim(useAuth.getState().serverUrl, me.id);
 }
 
 /** Restore the session saved in SecureStore: verify it with /auth/me (refreshing tokens if needed). */
@@ -17,6 +19,7 @@ export async function bootstrapSession(): Promise<{ error?: string; offline?: bo
   const auth = useAuth.getState();
   const { hasSession } = await auth.hydrate();
   useOffline.getState().load();
+  useCameraUpload.getState().load();
   if (!hasSession) {
     await useAuth.getState().clearSession();
     return {};
@@ -68,5 +71,6 @@ export async function completeBlueIdSignIn(tokens: BlueIdTokens) {
 export async function signOut() {
   await useAuth.getState().clearSession();
   useOffline.getState().clear();
+  useCameraUpload.getState().clear();
   queryClient.clear();
 }

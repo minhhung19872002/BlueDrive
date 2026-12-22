@@ -34,6 +34,7 @@ export const vi = {
     more: 'Thêm',
   },
   titles: {
+    cameraUpload: 'Tự động tải ảnh',
     shareIn: 'Lưu vào BlueDrive',
     offline: 'Tệp trên thiết bị',
     feedback: 'Góp ý về BlueDrive',
@@ -164,6 +165,18 @@ export const vi = {
     choose: 'Chọn nơi lưu',
     where: 'Lưu vào BlueDrive',
     empty: 'Không có gì để lưu',
+  },
+  cameraUpload: {
+    title: 'Tự động tải ảnh lên',
+    hint: 'Ảnh và video chụp bằng máy vào thư mục "Camera roll" của Drive của tôi, chia theo tháng.',
+    wifiOnly: 'Chỉ dùng Wi-Fi',
+    wifiOnlyHint: 'Tắt thì dùng cả dữ liệu di động.',
+    which: 'Tải lên những ảnh nào?',
+    fromNow: 'Từ bây giờ',
+    everything: 'Cả ảnh đã có',
+    uploaded: 'Đã tải lên {count} mục',
+    noPermission: 'BlueDrive chưa được xem ảnh trên máy. Hãy cấp quyền trong cài đặt của máy.',
+    background: 'Ảnh được tải lên khi mở BlueDrive; ở nền, hệ điều hành quyết định thời điểm. Ảnh xoá trên máy vẫn còn trong BlueDrive. Tệp trên 512 MB không được tải.',
   },
   share: {
     title: 'Tạo liên kết chia sẻ',

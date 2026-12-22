@@ -36,6 +36,7 @@ export const en: typeof vi = {
     more: 'More',
   },
   titles: {
+    cameraUpload: 'Camera upload',
     shareIn: 'Save to BlueDrive',
     offline: 'Offline files',
     feedback: 'BlueDrive feedback',
@@ -166,6 +167,18 @@ export const en: typeof vi = {
     choose: 'Choose where to save',
     where: 'Save to BlueDrive',
     empty: 'Nothing to save',
+  },
+  cameraUpload: {
+    title: 'Upload photos automatically',
+    hint: 'Photos and videos you take go to "Camera roll" in My Drive, in a folder for each month.',
+    wifiOnly: 'Wi-Fi only',
+    wifiOnlyHint: 'Turn this off to use mobile data too.',
+    which: 'Which photos should be uploaded?',
+    fromNow: 'From now on',
+    everything: 'Existing photos too',
+    uploaded: '{count} items uploaded',
+    noPermission: "BlueDrive can't see the photos on this phone. Allow it in the phone's settings.",
+    background: 'Photos are uploaded when you open BlueDrive; in the background, the system decides when. Photos you delete from the phone stay in BlueDrive. Files over 512 MB are not uploaded.',
   },
   share: {
     title: 'Create share link',

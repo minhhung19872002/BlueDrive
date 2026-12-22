@@ -10,6 +10,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { TransferBanner } from '@/components/TransferBanner';
 import { Button, Icon, ToastHost } from '@/components/ui';
 import { bootstrapSession, signOut } from '@/features/bootstrap';
+import { useCameraRounds } from '@/features/cameraUpload';
 import { ItemActionsProvider } from '@/features/ItemActions';
 import { LockScreen, useAutoLock } from '@/features/LockScreen';
 import { hasIncoming } from '@/features/incoming';
@@ -66,6 +67,7 @@ export default function RootLayout() {
 
   const signedIn = status === 'signedIn';
   useOfflineChecks(signedIn);
+  useCameraRounds(signedIn);
   // Started without a connection: straight to what can be opened.
   useEffect(() => {
     if (signedIn && startOffline) router.push('/offline');
@@ -112,6 +114,7 @@ export default function RootLayout() {
                   <Stack.Screen name="recent" options={{ title: t('titles.recent') }} />
                   <Stack.Screen name="search" options={{ title: t('titles.search') }} />
                   <Stack.Screen name="starred" options={{ title: t('titles.starred') }} />
+                  <Stack.Screen name="camera-upload" options={{ title: t('titles.cameraUpload') }} />
                   <Stack.Screen name="settings" options={{ title: t('titles.settings') }} />
                   <Stack.Screen name="feedback" options={{ title: t('titles.feedback') }} />
                 </Stack.Protected>

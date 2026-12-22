@@ -45,6 +45,8 @@ export const driveApi = {
   move: (items: ItemRef[], targetWorkspaceId: string, targetFolderId: string | null) =>
     api<{ moved: number }>('/items/move', { method: 'POST', body: { items, targetWorkspaceId, targetFolderId }, timeoutMs: 120_000 }),
   remove: (items: ItemRef[]) => api<{ deleted: number }>('/items/delete', { method: 'POST', body: { items } }),
+  /** A special folder of the caller's own Drive, made when missing. */
+  specialFolder: (kind: 'camera-roll') => api<{ id: string; name: string; workspaceId: string }>(`/me/special-folders/${kind}`, { method: 'POST' }),
   recent: (take = 50) => api<DriveItem[]>('/recent', { query: { take } }),
   downloadUrl: (id: string, inline: boolean) => api<DownloadUrl>(`/files/${id}/download-url`, { query: { inline } }),
   sharedWithMe: (page: number) => api<Paged<SharedItem>>('/shares/with-me', { query: { page, pageSize: PAGE_SIZE } }),

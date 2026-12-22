@@ -61,8 +61,8 @@ Bảng theo dõi: `docs/so-sanh-onedrive.md` và `docs/so-sanh-sharepoint.md`. K
 | OD-010 | Album ảnh, chia sẻ cả album | 3b8151c |
 | SP-297 | Giới hạn truy cập theo địa chỉ mạng | e8cba43 |
 | OD-198 | Tệp giữ offline trên di động (đã chạy trên máy ảo Android 16; chưa chạy iOS) | 8b160a5 |
-| OD-203 | Nhận tệp chia sẻ từ ứng dụng khác (cũng chưa chạy trên máy Android, iOS) | c910c90 |
-| OD-196 | Tự động tải ảnh chụp lên Camera roll | 6971172 (máy chủ), app ở commit sau |
+| OD-203 | Nhận tệp chia sẻ từ ứng dụng khác (đã chạy trên máy ảo Android 16; chưa chạy iOS) | c910c90, sửa địa chỉ ứng dụng ở commit app của OD-196 |
+| OD-196 | Tự động tải ảnh chụp lên Camera roll (đã chạy trên máy ảo Android 16, cả ở nền; chưa chạy iOS) | 6971172 (máy chủ), app: xem `git log` |
 | OD-136 | Sửa ảnh trong trình xem | 5f9276f |
 | OD-052 | Nhúng tệp vào trang web khác | b090884 |
 | OD-133 | Chú thích, sửa PDF trong trình duyệt | 9a32a64 |
@@ -70,7 +70,7 @@ Bảng theo dõi: `docs/so-sanh-onedrive.md` và `docs/so-sanh-sharepoint.md`. K
 | SP-284 | Điều hướng của site lấy từ tập thuật ngữ | 19103b7 |
 | SP-188 | Đủ bộ mẫu danh sách của Microsoft Lists | 26400d7 |
 | OD-107 | Sao lưu Desktop, Documents, Pictures vào BlueDrive (chưa chạy trên một máy Windows thật) | 6e4b774 |
-| SP-231 | Danh sách cá nhân | (xem `git log`) |
+| SP-231 | Danh sách cá nhân | 729882d |
 
 Tổng còn lại sau đợt này:
 - OneDrive: 178 Có, 12 Một phần, 4 Chưa.
