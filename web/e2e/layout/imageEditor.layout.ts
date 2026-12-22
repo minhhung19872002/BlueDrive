@@ -147,6 +147,14 @@ test('the frame is dragged with the mouse, and leaving asks first', async ({ pag
   await page.getByRole('button', { name: 'Edit image' }).click()
   const dialog = page.getByRole('dialog', { name: 'Edit beach.jpg' })
   const frame = dialog.getByRole('group', { name: /Crop area/ })
+  // The dialog grows while it opens: measured before it stands still, every distance is off.
+  let last = 0
+  await expect.poll(async () => {
+    const width = (await frame.boundingBox())?.width ?? 0
+    const still = width > 0 && width === last
+    last = width
+    return still
+  }, { intervals: [150] }).toBe(true)
   const before = (await frame.boundingBox())!
   const corner = (await dialog.getByRole('button', { name: 'Top left corner' }).boundingBox())!
   await page.mouse.move(corner.x + 8, corner.y + 8)
