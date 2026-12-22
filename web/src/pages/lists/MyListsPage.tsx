@@ -7,6 +7,7 @@ import { useNavigate } from 'react-router-dom'
 import { FAVORITE_LISTS_KEY, listFavoriteLists, listPersonalLists, listRecentLists, PERSONAL_LISTS_KEY, type RecentList } from '@/api/lists'
 import PageHeader from '@/components/PageHeader'
 import CreateListModal from '@/features/lists/CreateListModal'
+import DeletedListsButton from '@/features/lists/DeletedListsButton'
 import ListFavoriteButton from '@/features/lists/ListFavoriteButton'
 import { formatDateTime } from '@/utils/format'
 
@@ -91,9 +92,12 @@ export default function MyListsPage() {
       {creating && <CreateListModal onClose={() => setCreating(false)} />}
       <Typography.Title level={5}>{t('lists.recent.favorites')}</Typography.Title>
       <ListTable rows={favorites.data ?? []} loading={favorites.isLoading} empty={t('lists.recent.favoritesEmpty')} />
-      <Typography.Title level={5} style={{ marginTop: 24 }}>
-        {t('lists.recent.personalTitle')}
-      </Typography.Title>
+      <Flex align="center" justify="space-between" gap={8} wrap style={{ margin: '24px 0 8px' }}>
+        <Typography.Title level={5} style={{ margin: 0 }}>
+          {t('lists.recent.personalTitle')}
+        </Typography.Title>
+        <DeletedListsButton />
+      </Flex>
       <ListTable rows={personal.data ?? []} loading={personal.isLoading} empty={t('lists.recent.personalEmpty')} showSite={false} />
       <Typography.Title level={5} style={{ marginTop: 24 }}>
         {t('lists.recent.recentTitle')}

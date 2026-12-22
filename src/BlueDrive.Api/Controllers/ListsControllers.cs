@@ -103,6 +103,10 @@ public class MyListsController : ApiControllerBase
     [HttpGet("personal")]
     public Task<IReadOnlyList<RecentListDto>> Personal() => Mediator.Send(new ListPersonalListsQuery());
 
+    /// <summary>Danh sách cá nhân đã xoá của người gọi; khôi phục bằng <c>POST /lists/{id}/restore</c>.</summary>
+    [HttpGet("personal/deleted")]
+    public Task<IReadOnlyList<ListSummaryDto>> PersonalDeleted() => Mediator.Send(new ListDeletedPersonalListsQuery());
+
     /// <summary>Nơi chứa danh sách cá nhân của người gọi, tạo ở lần đầu; danh sách mới tạo ở <c>/sites/{id}/lists</c> như mọi site.</summary>
     [HttpPost("personal/site")]
     public Task<PersonalSiteDto> PersonalSite([FromBody] PersonalSiteBody body) => Mediator.Send(new EnsurePersonalSiteCommand(body.Language));

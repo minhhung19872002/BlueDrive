@@ -19,6 +19,9 @@ public sealed record EnsurePersonalSiteCommand(string? Language) : IRequest<Pers
 
 public sealed record ListPersonalListsQuery : IRequest<IReadOnlyList<RecentListDto>>;
 
+/// <summary>The caller's deleted personal lists, to restore them.</summary>
+public sealed record ListDeletedPersonalListsQuery : IRequest<IReadOnlyList<ListSummaryDto>>;
+
 public static class PersonalLists
 {
     public const string NotDeletable = "Không xoá được nơi chứa danh sách cá nhân; hãy xoá từng danh sách.";
@@ -28,8 +31,9 @@ public static class PersonalLists
         db.Sites.Where(s => s.SpaceId == spaceId && s.PersonalOwnerId != null).ExecuteUpdateAsync(u => u.SetProperty(s => s.PersonalOwnerId, (Guid?)null), ct);
 }
 
-public sealed class PersonalListHandlers(IAppDbContext db, ICurrentUser me, SiteProvisioner provisioner, ISettingsService settings, IAuditLogger audit)
-    : IRequestHandler<EnsurePersonalSiteCommand, PersonalSiteDto>, IRequestHandler<ListPersonalListsQuery, IReadOnlyList<RecentListDto>>
+public sealed class PersonalListHandlers(IAppDbContext db, ICurrentUser me, SiteProvisioner provisioner, ISettingsService settings, IAuditLogger audit, ISender mediator)
+    : IRequestHandler<EnsurePersonalSiteCommand, PersonalSiteDto>, IRequestHandler<ListPersonalListsQuery, IReadOnlyList<RecentListDto>>,
+      IRequestHandler<ListDeletedPersonalListsQuery, IReadOnlyList<ListSummaryDto>>
 {
     private Task<PersonalSiteDto?> FindAsync(Guid uid, CancellationToken ct) =>
         db.Sites.AsNoTracking().Where(s => s.PersonalOwnerId == uid && s.DeletedAt == null).Select(s => new PersonalSiteDto(s.Id, s.UrlAlias)).FirstOrDefaultAsync(ct);
@@ -55,6 +59,9 @@ public sealed class PersonalListHandlers(IAppDbContext db, ICurrentUser me, Site
         await audit.LogAsync(new AuditEntry(AuditAction.Create, ResourceType.Site, site.Id, name, site.SpaceId, new { personal = true }), ct);
         return new PersonalSiteDto(site.Id, site.UrlAlias);
     }
+
+    public async Task<IReadOnlyList<ListSummaryDto>> Handle(ListDeletedPersonalListsQuery q, CancellationToken ct) =>
+        await FindAsync(me.RequireUserId(), ct) is { } place ? await mediator.Send(new ListDeletedListsQuery(place.Id), ct) : [];
 
     public async Task<IReadOnlyList<RecentListDto>> Handle(ListPersonalListsQuery q, CancellationToken ct)
     {

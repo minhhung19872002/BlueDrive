@@ -93,7 +93,7 @@ LISTS = {
                  "comments": ("Allow comments", "Cho bình luận"), "approval": ("Require content approval", "Bắt buộc phê duyệt nội dung"),
                  "itemRead": ("People read", "Người dùng đọc"), "itemEdit": ("People edit", "Người dùng sửa"), "allItems": ("All items", "Mọi mục"), "ownItems": ("Only their own items", "Chỉ mục của mình"),
                  "validation": ("Item validation", "Kiểm hợp lệ của mục"), "validationHint": ("A formula on several columns, e.g. =[End]>=[Start]", "Công thức trên nhiều cột, ví dụ =[End]>=[Start]"),
-                 "saved": ("Settings saved", "Đã lưu cài đặt"), "delete": ("Delete list", "Xoá danh sách"), "deleteConfirm": ("Delete this list? It can be restored from the site's deleted lists.", "Xoá danh sách? Có thể khôi phục từ danh sách đã xoá của site."),
+                 "saved": ("Settings saved", "Đã lưu cài đặt"), "delete": ("Delete list", "Xoá danh sách"), "deleteConfirm": ("Delete this list? It can be restored from \"Deleted lists\".", "Xoá danh sách? Có thể khôi phục ở \"Danh sách đã xoá\"."),
                  "deleted": ("List deleted", "Đã xoá danh sách")},
     "recent": {"title": ("My lists", "Danh sách của tôi"), "hint": ("Your own lists, and the ones you opened lately from every site.", "Danh sách của riêng bạn và các danh sách bạn mở gần đây, ở mọi site."),
                "card": ("Recent lists", "Danh sách gần đây"), "all": ("See all", "Xem tất cả"), "empty": ("Lists you open show up here.", "Danh sách bạn mở sẽ hiện ở đây."),
@@ -104,6 +104,7 @@ LISTS = {
                "favoritesEmpty": ("Star a list to keep it here.", "Gắn sao một danh sách để giữ nó ở đây."),
                "favorite": ("Add to favorites", "Thêm vào yêu thích"), "unfavorite": ("Remove from favorites", "Bỏ khỏi yêu thích"),
                "favorited": ("Added to favorites", "Đã thêm vào yêu thích"), "unfavorited": ("Removed from favorites", "Đã bỏ khỏi yêu thích")},
+    "deletedLists": {"title": ("Deleted lists", "Danh sách đã xoá")},
     "recycle": {"empty": ("Nothing deleted.", "Không có mục đã xoá."), "title": ("Title", "Tiêu đề"), "by": ("Deleted by", "Người xoá"), "at": ("Deleted", "Thời gian xoá")},
 }
 

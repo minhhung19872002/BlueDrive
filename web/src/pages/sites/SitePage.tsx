@@ -25,6 +25,7 @@ import ListScreen from '@/features/lists/ListScreen'
 import NewsScreen from '@/features/pages/NewsScreen'
 import ListSettingsScreen from '@/features/lists/ListSettingsScreen'
 import CreateListModal from '@/features/lists/CreateListModal'
+import DeletedListsButton from '@/features/lists/DeletedListsButton'
 import { listKeys, siteLists } from '@/api/lists'
 import ApprovalFlowEditor from '@/features/pages/ApprovalFlowEditor'
 import SitePagesView from '@/features/pages/SitePagesView'
@@ -68,6 +69,7 @@ function SiteContentsView({ site }: { site: Site }) {
         </Typography.Title>
         <Space wrap>
           {site.rights.manageLists && <Button type="primary" icon={<PlusOutlined />} onClick={() => setCreating(true)}>{t('lists.create.title')}</Button>}
+          {site.rights.manageLists && <DeletedListsButton siteId={site.id} />}
           <Link to={`/trash?workspace=${site.spaceId}`}>
             <Button icon={<DeleteOutlined />}>{t('sites.contents.trash')}</Button>
           </Link>

@@ -165,6 +165,7 @@ danh sách gần đây (và điều hướng toàn cục của tổ chức, nế
   Cột kiểu *Thẻ* (danh sách và thư viện) nhận từ bất kỳ; khi gõ, các từ người khác trong tổ chức đã dùng hiện ra để chọn.
 - **Danh sách cá nhân**: *Danh sách của tôi* → *Danh sách mới* tạo danh sách của riêng bạn, không thuộc site nào và không ai khác thấy. Muốn chia sẻ,
   mở danh sách → *Cài đặt* → *Quyền* rồi thêm người; họ chỉ thấy đúng danh sách đó.
+- **Khôi phục danh sách đã xoá**: nút *Danh sách đã xoá* ở *Danh sách của tôi* (danh sách cá nhân) hoặc ở *Nội dung site* (danh sách của site, cần quyền quản lý danh sách) → *Khôi phục*; các mục trong danh sách trở lại nguyên vẹn.
 - **Tìm kiếm**: ô tìm ở đầu mỗi site (mặc định trong site đó; đổi sang hub hoặc toàn tổ chức ở trang kết quả). Kết quả gồm trang, tin, mục danh sách,
   tệp, site, người; lọc theo loại, site, tác giả, ngày sửa; gõ không dấu, gợi ý khi gõ. Ô vàng **Gợi ý** là kết quả quản trị đặt cho từ khoá.
   Bạn chỉ thấy những gì bạn có quyền xem.

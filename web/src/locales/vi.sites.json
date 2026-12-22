@@ -1165,7 +1165,7 @@
       "validationHint": "Công thức trên nhiều cột, ví dụ =[End]>=[Start]",
       "saved": "Đã lưu cài đặt",
       "delete": "Xoá danh sách",
-      "deleteConfirm": "Xoá danh sách? Có thể khôi phục từ danh sách đã xoá của site.",
+      "deleteConfirm": "Xoá danh sách? Có thể khôi phục ở \"Danh sách đã xoá\".",
       "deleted": "Đã xoá danh sách"
     },
     "recent": {
@@ -1187,6 +1187,9 @@
       "unfavorite": "Bỏ khỏi yêu thích",
       "favorited": "Đã thêm vào yêu thích",
       "unfavorited": "Đã bỏ khỏi yêu thích"
+    },
+    "deletedLists": {
+      "title": "Danh sách đã xoá"
     },
     "recycle": {
       "empty": "Không có mục đã xoá.",

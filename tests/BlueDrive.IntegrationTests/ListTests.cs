@@ -150,6 +150,15 @@ public class ListTests(ApiFactory factory)
         // The screen of a shared list asks for its site by address.
         (await friend.GetAsync($"/api/v1/sites/by-alias/{alias}")).StatusCode.Should().Be(HttpStatusCode.OK);
 
+        // Deleted, seen by its owner alone, and restored with its items.
+        (await owner.DeleteAsync($"/api/v1/lists/{listId}")).IsSuccessStatusCode.Should().BeTrue();
+        (await RowsAsync(owner, "/api/v1/lists/personal/deleted")).Should().ContainSingle().Which.GetProperty("id").GetGuid().Should().Be(listId);
+        (await RowsAsync(friend, "/api/v1/lists/personal/deleted")).Should().BeEmpty();
+        (await friend.PostAsync($"/api/v1/lists/{listId}/restore", null)).IsSuccessStatusCode.Should().BeFalse();
+        (await owner.PostAsync($"/api/v1/lists/{listId}/restore", null)).IsSuccessStatusCode.Should().BeTrue();
+        (await RowsAsync(owner, "/api/v1/lists/personal/deleted")).Should().BeEmpty();
+        Titles(await QueryAsync(friend, listId)).Should().Equal("Dế Mèn phiêu lưu ký");
+
         // The person leaves: who takes over finds the lists in an ordinary site.
         var report = await admin.PostAsJsonAsync($"/api/v1/admin/offboarding/{ownerId}", new { recipientId = friendId, revokeLinks = true, deactivate = true });
         report.IsSuccessStatusCode.Should().BeTrue(await report.Content.ReadAsStringAsync());

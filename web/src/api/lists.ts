@@ -302,6 +302,8 @@ export const listKeys = {
 export const listTemplates = async (language: string) => (await api.get<ListTemplateInfo[]>('/list-templates', { params: { language } })).data
 export const siteLists = async (siteId: string) => (await api.get<ListSummary[]>(`/sites/${siteId}/lists`)).data
 export const deletedSiteLists = async (siteId: string) => (await api.get<ListSummary[]>(`/sites/${siteId}/lists/deleted`)).data
+/** The caller's deleted personal lists; `updatedAt` is when each was deleted, as in `deletedSiteLists`. */
+export const deletedPersonalLists = async () => (await api.get<ListSummary[]>('/lists/personal/deleted')).data
 export const createList = async (siteId: string, body: { title: string; description?: string; template: ListTemplate; copyFromListId?: string; showInNavigation?: boolean }) =>
   (await api.post<{ id: string }>(`/sites/${siteId}/lists`, body)).data.id
 

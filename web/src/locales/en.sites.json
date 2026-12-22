@@ -1165,7 +1165,7 @@
       "validationHint": "A formula on several columns, e.g. =[End]>=[Start]",
       "saved": "Settings saved",
       "delete": "Delete list",
-      "deleteConfirm": "Delete this list? It can be restored from the site's deleted lists.",
+      "deleteConfirm": "Delete this list? It can be restored from \"Deleted lists\".",
       "deleted": "List deleted"
     },
     "recent": {
@@ -1187,6 +1187,9 @@
       "unfavorite": "Remove from favorites",
       "favorited": "Added to favorites",
       "unfavorited": "Removed from favorites"
+    },
+    "deletedLists": {
+      "title": "Deleted lists"
     },
     "recycle": {
       "empty": "Nothing deleted.",

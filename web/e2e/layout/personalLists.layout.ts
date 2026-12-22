@@ -28,3 +28,26 @@ test('a personal list is created from My lists and shown without a site', async 
   await expect(page.locator('.bs-header')).toHaveCount(0)
   expect(created).toEqual([{ title: 'Gifts', template: 'custom', showInNavigation: false }])
 })
+
+/** What the delete message promises: a deleted list is found and restored, from "My lists" and from the contents of a site. */
+for (const [where, path, source] of [
+  ['my lists', '/lists', /\/api\/v1\/lists\/personal\/deleted$/],
+  ['a site', '/sites/alpha/contents', /\/api\/v1\/sites\/[^/]+\/lists\/deleted$/],
+] as const)
+  test(`a deleted list is restored from ${where}`, async ({ page }) => {
+    page.setDefaultTimeout(15_000)
+    await page.addInitScript(() => localStorage.setItem('bd.language', 'en'))
+    await mockApi(page)
+    let deleted = [{ id: 'l9', title: 'Old contacts', description: null, template: 'custom', itemCount: 12, updatedAt: '2026-12-20T03:00:00Z', showInNavigation: false }]
+    await page.route(source, (r) => r.fulfill({ json: deleted }))
+    await page.route(/\/api\/v1\/lists\/l9\/restore$/, (r) => {
+      deleted = []
+      return r.fulfill({ status: 204 })
+    })
+    await page.goto(path)
+    await page.getByRole('button', { name: 'Deleted lists' }).click()
+    const dialog = page.getByRole('dialog', { name: 'Deleted lists' })
+    await dialog.getByRole('row', { name: /Old contacts/ }).getByRole('button', { name: 'Restore' }).click()
+    await expect(dialog.getByText('Old contacts')).toHaveCount(0)
+    await expect(page.getByText('Restored', { exact: true })).toBeVisible()
+  })
