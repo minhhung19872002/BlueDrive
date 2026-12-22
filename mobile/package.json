@@ -58,5 +58,10 @@
     "build:ios": "npx eas-cli@latest build -p ios --profile production",
     "lint": "expo lint"
   },
+  "overrides": {
+    "simple-plist": {
+      "plist": "5.1.3"
+    }
+  },
   "private": true
 }
