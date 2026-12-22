@@ -71,9 +71,10 @@ export function FilePreview(props: { file: FileDetail; compact?: boolean; onOpen
 
 function PreviewBody({ file, compact, onOpenFull }: { file: FileDetail; compact?: boolean; onOpenFull?: () => void }) {
   const c = useColors();
-  const kind = previewKind(file);
-  // OD-121: a camera RAW file is shown by the server's preview; the original (tens of MB) would not display anyway.
-  const previewOnly = kind === 'image' && isRawPhoto(file.extension) && !!file.previewUrl;
+  // OD-121, OD-126: camera RAW and design files are shown by the server's preview; the original would not display anyway.
+  const design = file.mediaType === 'design' && !!file.previewUrl;
+  const kind = design ? 'image' : previewKind(file);
+  const previewOnly = design || (kind === 'image' && isRawPhoto(file.extension) && !!file.previewUrl);
   const needsUrl = (kind === 'image' && !previewOnly) || kind === 'video' || kind === 'audio';
   const url = useInlineUrl(file.id, needsUrl && !file.contentBlocked && !(compact && kind === 'image'));
 

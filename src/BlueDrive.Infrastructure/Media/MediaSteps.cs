@@ -127,7 +127,7 @@ public sealed class MalwareScanStep(IMalwareScanPolicy policy, IOptions<ClamAvOp
     }
 }
 
-/// <summary>Metadata + thumbnail (320px) and preview (1600px) generation for images, video, audio, PDF and Office documents.</summary>
+/// <summary>Metadata + thumbnail (320px) and preview (1600px) generation for images, video, audio, PDF, design files and Office documents.</summary>
 public sealed class ThumbnailStep(IFileContentService content, PlainCopy plain, IOfficeEditorProvider office, IContentTicketService tickets, ILogger<ThumbnailStep> logger)
     : IFileProcessingStep
 {
@@ -145,6 +145,7 @@ public sealed class ThumbnailStep(IFileContentService content, PlainCopy plain, 
                 case MediaType.Video: await VideoAsync(file, version, ct); break;
                 case MediaType.Audio: await AudioAsync(file, version, ct); break;
                 case MediaType.Pdf: await PdfAsync(file, version, ct); break;
+                case MediaType.Design: await DesignAsync(file, version, ct); break;
                 case MediaType.Document or MediaType.Spreadsheet or MediaType.Presentation when office.CanView(file.Extension): await OfficeAsync(file, version, ct); break;
             }
         }
@@ -281,15 +282,44 @@ public sealed class ThumbnailStep(IFileContentService content, PlainCopy plain, 
     private async Task PdfAsync(StoredFile file, FileVersion version, CancellationToken ct)
     {
         var tmp = await plain.ExtractAsync(version, "pdf", ct);
+        try
+        {
+            using var bmp = await PdfFirstPageAsync(tmp, ct);
+            if (bmp is not null) await StoreBitmapAsync(file, bmp, true, ct);
+        }
+        finally { File.Delete(tmp); }
+    }
+
+    private static async Task<SKBitmap?> PdfFirstPageAsync(string tmp, CancellationToken ct)
+    {
         var outPrefix = tmp + "-p";
+        var jpg = outPrefix + ".jpg";
         try
         {
             await RunAsync("pdftoppm", ["-f", "1", "-l", "1", "-singlefile", "-jpeg", "-scale-to", PreviewSize.ToString(), tmp, outPrefix], ct);
-            var jpg = outPrefix + ".jpg";
-            if (!File.Exists(jpg)) return;
-            using var bmp = SKBitmap.Decode(jpg);
-            if (bmp is not null) await StoreBitmapAsync(file, bmp, true, ct);
-            File.Delete(jpg);
+            return File.Exists(jpg) ? SKBitmap.Decode(jpg) : null;
+        }
+        finally { if (File.Exists(jpg)) File.Delete(jpg); }
+    }
+
+    /// <summary>OD-126: Photoshop, Illustrator and InDesign files; the preview is always made, it is what the viewer shows.</summary>
+    private async Task DesignAsync(StoredFile file, FileVersion version, CancellationToken ct)
+    {
+        var tmp = await plain.ExtractAsync(version, file.Extension, ct);
+        try
+        {
+            SKBitmap? bmp = null;
+            if (DesignPreview.PsdSize(tmp) is { } size)
+            {
+                (file.Width, file.Height) = size;
+                try { bmp = await FfmpegFrameAsync(tmp, null, ct, DesignPreview.MaxPsdPixels); }
+                catch (IOException ex) { logger.LogInformation(ex, "ffmpeg không đọc được {FileId}, dùng ảnh nhúng trong tệp", file.Id); }
+                // Too large, or colours ffmpeg does not know (Lab, duotone…): the small JPEG Photoshop stores for file managers.
+                bmp ??= RawPhoto.ExtractPreview(tmp, PreviewSize, MaxDecodedPixels);
+            }
+            else bmp = DesignPreview.IsPdf(tmp) ? await PdfFirstPageAsync(tmp, ct) : DesignPreview.XmpThumbnail(tmp);
+            if (bmp is null) return;
+            using (bmp) await StoreBitmapAsync(file, bmp, true, ct);
         }
         finally { File.Delete(tmp); }
     }
@@ -322,11 +352,12 @@ public sealed class ThumbnailStep(IFileContentService content, PlainCopy plain, 
         return false;
     }
 
-    private static async Task<SKBitmap?> FfmpegFrameAsync(string path, double? atSeconds, CancellationToken ct)
+    private static async Task<SKBitmap?> FfmpegFrameAsync(string path, double? atSeconds, CancellationToken ct, long? maxPixels = null)
     {
         var output = path + "-frame.jpg";
         var args = new List<string> { "-y", "-v", "error" };
         if (atSeconds is { } s) args.AddRange(["-ss", s.ToString(CultureInfo.InvariantCulture)]);
+        if (maxPixels is { } max) args.AddRange(["-max_pixels", max.ToString(CultureInfo.InvariantCulture)]);
         args.AddRange(["-i", path, "-frames:v", "1", "-vf", $"scale='min({PreviewSize},iw)':-2", output]);
         try
         {

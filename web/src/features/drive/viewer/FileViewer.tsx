@@ -74,8 +74,8 @@ export default function FileViewer({ fileId, onClose, prevId, nextId, onNavigate
   const isArchive = kind === 'none' && (f?.extension ?? '').toLowerCase().replace(/^\./, '') === 'zip'
   // Images use the server-generated preview JPEG when available; the original is loaded on demand.
   const previewUrl = f ? stablePreviewUrl(f) : null
-  // OD-121: a picture the browser cannot show (camera RAW, HEIC, TIFF) is shown by the preview the server made of it.
-  const previewOnly = kind === 'none' && f?.mediaType === 'image' && !!previewUrl
+  // OD-121, OD-126: a picture the browser cannot show (camera RAW, HEIC, TIFF, Photoshop, Illustrator…) is shown by the preview the server made of it.
+  const previewOnly = kind === 'none' && (f?.mediaType === 'image' || f?.mediaType === 'design') && !!previewUrl
   const usePreviewImage = (kind === 'image' && !!previewUrl && !original) || previewOnly
   const needsInline = !!f && kind !== 'none' && !usePreviewImage && !f.contentBlocked
   const currentVersionId = f?.versions.find((v) => v.isCurrent)?.id
