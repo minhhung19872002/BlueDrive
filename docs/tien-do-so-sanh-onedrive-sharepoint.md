@@ -59,10 +59,11 @@ Bảng theo dõi: `docs/so-sanh-onedrive.md` và `docs/so-sanh-sharepoint.md`. K
 | SP-256 | Hỏi đáp và từ viết tắt trên đầu kết quả tìm | 6dd6234 |
 | SP-310 | Giới hạn truy cập site theo nhóm, ẩn site khỏi tìm kiếm toàn tổ chức | 1278aaf |
 | OD-010 | Album ảnh, chia sẻ cả album | 3b8151c |
-| SP-297 | Giới hạn truy cập theo địa chỉ mạng | (commit này) |
+| SP-297 | Giới hạn truy cập theo địa chỉ mạng | e8cba43 |
+| OD-198 | Tệp giữ offline trên di động (mới kiểm bằng phép thử và đóng gói Metro, chưa chạy trên máy Android) | (commit này) |
 
 Tổng còn lại sau đợt này:
-- OneDrive: 171 Có, 12 Một phần, 11 Chưa.
+- OneDrive: 172 Có, 12 Một phần, 10 Chưa.
 - SharePoint: 277 Có, 8 Một phần, 4 Chưa.
 
 ## Đang dở

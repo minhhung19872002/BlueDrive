@@ -16,12 +16,10 @@ function safeName(name: string): string {
   return cleaned || 'tep-tai-xuong';
 }
 
-/** Downloads a file version into the app cache through the signed content URL (no auth header needed). */
-async function downloadToCache(fileId: string, onName?: (n: string) => void): Promise<{ file: File; mimeType: string; name: string }> {
+/** Downloads the current version into a directory through the signed content URL (no auth header needed). */
+export async function downloadTo(dir: Directory, fileId: string): Promise<{ file: File; mimeType: string; name: string }> {
   const info = await driveApi.downloadUrl(fileId, false);
   const name = safeName(info.fileName);
-  onName?.(name);
-  const dir = new Directory(Paths.cache, 'downloads', newTransferId());
   dir.create({ intermediates: true, idempotent: true });
   const dest = new File(dir, name);
   const transferId = newTransferId();
@@ -53,6 +51,8 @@ async function downloadToCache(fileId: string, onName?: (n: string) => void): Pr
   }
 }
 
+const downloadToCache = (fileId: string) => downloadTo(new Directory(Paths.cache, 'downloads', newTransferId()), fileId);
+
 async function saveToGallery(file: File): Promise<boolean> {
   const perm = await MediaLibrary.requestPermissionsAsync(true, Platform.OS === 'android' ? ['photo', 'video'] : undefined);
   if (!perm.granted) return false;
@@ -75,11 +75,16 @@ async function share(file: File, mimeType: string, name: string) {
 type DownloadItem = { id: string; name: string; mediaType?: MediaType | null; extension?: string | null; mimeType?: string | null; scanStatus?: ScanStatus };
 
 export function downloadFile(item: DownloadItem) {
+  confirmUnscanned(item, () => void saveDownload(item));
+}
+
+/** Asks before a file the scanner could not check is copied to the device. */
+export function confirmUnscanned(item: { scanStatus?: ScanStatus }, go: () => void) {
   // Files the scanner could not check still download, but only after an explicit warning.
-  if (item.scanStatus !== 'too_large' && item.scanStatus !== 'failed') return void saveDownload(item);
+  if (item.scanStatus !== 'too_large' && item.scanStatus !== 'failed') return go();
   Alert.alert(t('scan.unscannedTitle'), t(item.scanStatus === 'too_large' ? 'scan.tooLargeWarning' : 'scan.failedWarning'), [
     { text: t('common.cancel'), style: 'cancel' },
-    { text: t('scan.downloadAnyway'), onPress: () => void saveDownload(item) },
+    { text: t('scan.downloadAnyway'), onPress: go },
   ]);
 }
 

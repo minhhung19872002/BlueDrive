@@ -32,8 +32,8 @@ Chỉ ghi `Có` khi thấy bằng chứng trong mã; chỗ chưa xác nhận ghi
 | 10. Yêu thích, lối tắt, thư viện dùng chung | 6 | 0 | 0 | 0 | 0 | 6 |
 | 11. Thông báo, email, hoạt động | 10 | 0 | 1 | 0 | 0 | 11 |
 | 12. Liên quan quản trị (người dùng thấy) | 8 | 2 | 0 | 0 | 2 | 12 |
-| 13. Di động và máy tính | 9 | 1 | 4 | 0 | 0 | 14 |
-| **Tổng** | **171** | **12** | **11** | **2** | **8** | **204** |
+| 13. Di động và máy tính | 10 | 1 | 3 | 0 | 0 | 14 |
+| **Tổng** | **172** | **12** | **10** | **2** | **8** | **204** |
 
 ## 1. Shell / điều hướng
 
@@ -296,7 +296,7 @@ Chỉ ghi `Có` khi thấy bằng chứng trong mã; chỗ chưa xác nhận ghi
 | OD-195 | Chụp ảnh/quay video rồi tải lên | Có | `upload.camera` (`launchCameraAsync`) | S: Upload files and photos to OneDrive |
 | OD-196 | Camera upload tự động (sao lưu ảnh) | Chưa | Không có tải nền thư viện ảnh | S: Automatically save photos and videos with OneDrive |
 | OD-197 | Scan documents | Chưa | Không có quét tài liệu (cắt góc, PDF) | S: Scan a document, whiteboard, or business card with OneDrive |
-| OD-198 | Tệp offline trên di động | Chưa | Chỉ *Tải xuống* về máy/Thư viện ảnh; không có "Make available offline" | S: Read OneDrive files offline |
+| OD-198 | Tệp offline trên di động | Có | Menu của tệp → *Giữ trên thiết bị*; màn *Tệp trên thiết bị* mở được khi không có mạng (kể cả lúc khởi động app): ảnh, video, âm thanh, văn bản trong app, Office/PDF bằng app của máy. Có phiên bản mới thì tải lại, mất quyền hoặc tệp bị xoá thì bản lưu bị xoá, đăng xuất xoá hết. Từng tệp, chưa giữ cả thư mục (`mobile/tests/offlinePlan.test.mjs`) | S: Read OneDrive files offline |
 | OD-199 | Chia sẻ từ di động | Có | Liên kết chia sẻ (`share.create`) và *Chia sẻ với mọi người* (`ShareAccessSheet`): mời người/nhóm theo tên, khách theo email, chọn quyền, thông báo kèm lời nhắn; danh sách người có quyền, đổi/gỡ (`/items/{id}/permissions`, phép thử `SharingModelTests.The_phone_share_sheet…`) | S: Share OneDrive files and folders |
 | OD-200 | Thao tác tệp trên di động (đổi tên, di chuyển, xoá, yêu thích) | Có | `file/[id].tsx`, cây thư mục `tree/[workspaceId].tsx` | S: Use OneDrive on Android / iOS |
 | OD-201 | Khoá app bằng vân tay/Face ID | Có | `settings.biometric` | S: Use OneDrive on Android / iOS |
@@ -315,7 +315,7 @@ Các dòng `Chưa`/`Một phần` người dùng thường gặp hằng ngày, x
 | 3 | OD-077 | Email thông báo khi được chia sẻ — **xong 15/12** | Gửi email (SmtpEmailSender, hàng đợi Hangfire) cho người nội bộ khi `POST /shares` có tích "Thông báo qua email"; tôn trọng tuỳ chọn thông báo. |
 | 4 | OD-171 | Cài đặt thông báo/email (bật/tắt từng loại, tóm tắt) | Trang `/settings/notifications` + bảng `notification_preferences`; API `GET/PUT /me/notification-preferences`, email tóm tắt hằng ngày ở Worker. |
 | 5 | OD-139 | Hoạt động của tệp trong bảng chi tiết — **xong 15/12** | Tab *Hoạt động* trong `FileDetailsTabs`, API `GET /files/{id}/activity` lọc nhật ký audit theo tệp (đổi tên, di chuyển, chia sẻ, sửa). |
-| 6 | OD-198 | Tệp offline trên di động | Nút *Giữ offline* trong `file/[id].tsx`: lưu vào `FileSystem.documentDirectory`, đồng bộ lại theo `sync/changes`, màn *Offline*. |
+| 6 | OD-198 | Tệp offline trên di động — **xong 22/12** | Nút *Giữ offline* trong `file/[id].tsx`: lưu vào `FileSystem.documentDirectory`, đồng bộ lại theo `sync/changes`, màn *Offline*. |
 | 7 | OD-172 | Thông báo đẩy trên điện thoại | `expo-notifications` + bảng `push_tokens`, `POST /me/push-tokens`; `DbNotificationPublisher` gửi thêm qua Expo Push. |
 | 8 | OD-107 | Known Folder Move (sao lưu Desktop/Documents/Pictures) | Desktop: bước *Sao lưu thư mục máy tính* trong Cài đặt → chuyển thư mục đặc biệt (SHSetKnownFolderPath) vào `Tài liệu của tôi/Desktop…`. |
 | 9 | OD-196 | Camera upload tự động (sao lưu ảnh) | App: bật *Tải ảnh tự động* → `expo-media-library` + `expo-background-task`, tải tus vào thư mục `Pictures/Camera Roll` (`me/special-folders/camera-roll`). |

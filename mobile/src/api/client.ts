@@ -1,7 +1,7 @@
 import Constants from 'expo-constants';
 import { Platform } from 'react-native';
 
-import { claimsFromChallenge, refreshWithBlueId } from '@/features/blueid';
+import { claimsFromChallenge, isRefreshRefused, refreshWithBlueId } from '@/features/blueid';
 import { t, useLanguage } from '@/i18n';
 import { useAuth } from '@/store/auth';
 
@@ -24,6 +24,8 @@ export interface ProblemDetails {
   detail?: string;
   status?: number;
   errors?: Record<string, string[]>;
+  /** The reason, when the server names one (ErrorCodes). */
+  code?: string;
 }
 
 /** Error carrying the Vietnamese ProblemDetails.detail returned by the server. */
@@ -104,6 +106,8 @@ async function doRefresh(): Promise<string> {
     tokens = await refreshWithBlueId(blueId, refreshToken);
   } catch (e) {
     if (e instanceof ApiError) throw e;
+    // Only BlueID's own refusal ends the session: without a connection it must outlive the access token.
+    if (!isRefreshRefused(e)) throw new ApiError(t('common.networkError'), 0);
     await useAuth.getState().clearSession();
     throw new SessionExpiredError(t('common.sessionExpired'), 401);
   }

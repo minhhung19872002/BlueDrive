@@ -1,5 +1,5 @@
 import { QueryClientProvider } from '@tanstack/react-query';
-import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
+import { DarkTheme, DefaultTheme, router, Stack, ThemeProvider } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useCallback, useEffect, useState } from 'react';
@@ -12,6 +12,7 @@ import { Button, Icon, ToastHost } from '@/components/ui';
 import { bootstrapSession, signOut } from '@/features/bootstrap';
 import { ItemActionsProvider } from '@/features/ItemActions';
 import { LockScreen, useAutoLock } from '@/features/LockScreen';
+import { useOfflineChecks } from '@/features/offline';
 import { loadLanguage, t, useLanguage } from '@/i18n';
 import { useAuth } from '@/store/auth';
 import { queryClient } from '@/store/query';
@@ -39,10 +40,13 @@ export default function RootLayout() {
   // Screens read strings through t(); remounting the stack on a language change redraws them all.
   const lang = useLanguage((s) => s.lang);
 
+  const [startOffline, setStartOffline] = useState(false);
+
   const runBoot = useCallback(
     () =>
       loadLanguage().then(bootstrapSession).then((r) => {
         setBootError(r.error ?? null);
+        if (r.offline) setStartOffline(true);
         SplashScreen.hideAsync().catch(() => undefined);
       }),
     [],
@@ -60,6 +64,11 @@ export default function RootLayout() {
   useAutoLock();
 
   const signedIn = status === 'signedIn';
+  useOfflineChecks(signedIn);
+  // Started without a connection: straight to what can be opened.
+  useEffect(() => {
+    if (signedIn && startOffline) router.push('/offline');
+  }, [signedIn, startOffline]);
   const base = c.dark ? DarkTheme : DefaultTheme;
   const theme = {
     ...base,
@@ -92,6 +101,8 @@ export default function RootLayout() {
                   <Stack.Screen name="tree/[workspaceId]" options={{ title: t('titles.tree') }} />
                   <Stack.Screen name="file/[id]" options={{ title: t('titles.fileDetail') }} />
                   <Stack.Screen name="viewer/[id]" options={{ title: t('titles.viewer') }} />
+                  <Stack.Screen name="offline/index" options={{ title: t('titles.offline') }} />
+                  <Stack.Screen name="offline/[id]" options={{ title: '' }} />
                   <Stack.Screen name="recent" options={{ title: t('titles.recent') }} />
                   <Stack.Screen name="search" options={{ title: t('titles.search') }} />
                   <Stack.Screen name="starred" options={{ title: t('titles.starred') }} />

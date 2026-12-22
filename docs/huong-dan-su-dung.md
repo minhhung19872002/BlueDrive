@@ -123,6 +123,8 @@ Các báo cáo xuất Excel/PDF có khối lượng lớn được xử lý nề
 
 - **Ứng dụng BlueDrive** (Android/iOS): nhập địa chỉ máy chủ rồi bấm **Đăng nhập bằng BlueID** (có thể bật mở khóa bằng vân tay/khuôn mặt). Các mục: Trang chủ, Tài liệu của tôi, Được chia sẻ, Gần đây, Nhóm, Tìm kiếm. Với mỗi tệp: mở (ảnh, video, âm thanh, PDF, Office), đổi tên, đánh dấu quan trọng, sao chép/di chuyển (chọn thư mục đích trên cây thư mục), xóa, chia sẻ liên kết, **chia sẻ với mọi người** (gõ tên hoặc email để mời người, nhóm, khách; chọn quyền, kèm lời nhắn; danh sách người có quyền truy cập, chạm một dòng để đổi quyền hoặc gỡ), xem chi tiết, **tải xuống** về máy (ảnh/video lưu vào Thư viện). Tải ảnh/video lên từ thư viện hoặc máy ảnh. Hướng dẫn cài đặt ứng dụng: `mobile/README.md`.
 
+- **Đọc khi không có mạng**: menu của tệp → *Giữ trên thiết bị*; xem lại ở *Thêm → Tệp trên thiết bị*. Có mạng thì bản lưu tự cập nhật; mất quyền với tệp thì bản lưu bị xoá; đăng xuất xoá hết.
+
   | Trang chủ | Tìm kiếm không dấu | Xem PDF/Office | Chia sẻ liên kết |
   |---|---|---|---|
   | ![Trang chủ ứng dụng](images/mobile-trang-chu.png) | ![Tìm kiếm](images/mobile-tim-kiem.png) | ![Xem PDF](images/mobile-xem-pdf.png) | ![Chia sẻ liên kết](images/mobile-chia-se-lien-ket.png) |

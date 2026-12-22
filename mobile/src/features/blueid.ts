@@ -115,6 +115,9 @@ export async function signInWithBlueId(cfg: BlueIdMobileConfig, demand?: string 
   }
 }
 
+/** BlueID answered that the refresh token is no longer good (an OAuth error), unlike a request that never got through. */
+export const isRefreshRefused = (e: unknown) => e instanceof AuthSession.TokenError;
+
 /** One rotation at BlueID's token endpoint. Throws when the refresh token is no longer good (sign in again). */
 export async function refreshWithBlueId(cfg: BlueIdMobileConfig, refreshToken: string): Promise<BlueIdTokens> {
   const doc = await discovery(cfg.issuer);

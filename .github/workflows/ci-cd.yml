@@ -100,6 +100,7 @@ jobs:
       - name: npm audit (High/Critical)
         run: npm audit --audit-level=high
       - run: npx tsc --noEmit
+      - run: npm test
       - run: npx expo lint
 
   desktop-macos:

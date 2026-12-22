@@ -27,6 +27,7 @@
     "android": {
       "package": "vn.bluestar.bluedrive",
       "versionCode": 1,
+      "allowBackup": false,
       "adaptiveIcon": {
         "backgroundColor": "#0b5394",
         "foregroundImage": "./assets/android-icon-foreground.png",

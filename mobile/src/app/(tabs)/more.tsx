@@ -24,6 +24,7 @@ export default function MoreScreen() {
       <ListRow icon="history" title={t('more.recent')} onPress={() => router.push('/recent')} />
       <ListRow icon="magnify" title={t('more.search')} onPress={() => router.push('/search')} />
       <ListRow icon="star-outline" title={t('more.starred')} onPress={() => router.push('/starred')} />
+      <ListRow icon="cloud-download-outline" title={t('more.offline')} onPress={() => router.push('/offline')} />
       <ListRow icon="cog-outline" title={t('more.settings')} onPress={() => router.push('/settings')} />
       <ListRow icon="message-text-outline" title={t('more.feedback')} onPress={() => router.push('/feedback')} />
       <SectionHeader title={t('settings.account')} />

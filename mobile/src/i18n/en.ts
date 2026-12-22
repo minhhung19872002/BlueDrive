@@ -36,6 +36,7 @@ export const en: typeof vi = {
     more: 'More',
   },
   titles: {
+    offline: 'Offline files',
     feedback: 'BlueDrive feedback',
     myFiles: 'My files',
     shared: 'Shared with me',
@@ -146,6 +147,18 @@ export const en: typeof vi = {
     deleted: 'Moved to trash.',
     copyTitle: 'Copy to',
     moveTitle: 'Move to',
+  },
+  offline: {
+    keep: 'Make available offline',
+    remove: 'Remove from device',
+    kept: '"{name}" opens without a connection.',
+    removed: 'The copy on this device was removed.',
+    notAllowed: "This file can't be downloaded, so it can't be kept on the device.",
+    empty: 'No files on this device yet',
+    emptyHint: 'Open the menu of a file and choose "Make available offline" to read it without a connection.',
+    summary: '{count} files, {size}. Pull down to update.',
+    gone: 'The file is no longer on this device.',
+    noApp: 'No app on this device opens this type of file.',
   },
   share: {
     title: 'Create share link',
@@ -330,6 +343,7 @@ export const en: typeof vi = {
     changeServerHint: 'To change servers, sign out and enter the new address on the sign-in screen.',
   },
   more: {
+    offline: 'Offline files',
     recent: 'Recent',
     search: 'Search',
     starred: 'Starred',

@@ -51,6 +51,7 @@ if (-not $SkipMobile) {
     Push-Location mobile
     Step 'mobile npm ci' { npm ci --no-audit --no-fund }
     Step 'mobile typecheck' { npx tsc --noEmit }
+    Step 'mobile tests' { npm test }
     Step 'mobile lint' { npx expo lint }
     Pop-Location
 }

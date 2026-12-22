@@ -34,6 +34,7 @@ export const vi = {
     more: 'Thêm',
   },
   titles: {
+    offline: 'Tệp trên thiết bị',
     feedback: 'Góp ý về BlueDrive',
     myFiles: 'Tài liệu của tôi',
     shared: 'Được chia sẻ với tôi',
@@ -144,6 +145,18 @@ export const vi = {
     deleted: 'Đã chuyển vào thùng rác.',
     copyTitle: 'Sao chép tới',
     moveTitle: 'Di chuyển tới',
+  },
+  offline: {
+    keep: 'Giữ trên thiết bị',
+    remove: 'Bỏ khỏi thiết bị',
+    kept: '"{name}" mở được khi không có mạng.',
+    removed: 'Đã bỏ bản lưu trên thiết bị.',
+    notAllowed: 'Tệp này không cho phép tải xuống nên không giữ trên thiết bị được.',
+    empty: 'Chưa có tệp nào trên thiết bị',
+    emptyHint: 'Mở menu của một tệp và chọn "Giữ trên thiết bị" để xem khi không có mạng.',
+    summary: '{count} tệp, {size}. Kéo xuống để cập nhật.',
+    gone: 'Tệp không còn trên thiết bị.',
+    noApp: 'Thiết bị chưa có ứng dụng mở được loại tệp này.',
   },
   share: {
     title: 'Tạo liên kết chia sẻ',
@@ -328,6 +341,7 @@ export const vi = {
     changeServerHint: 'Để đổi máy chủ, hãy đăng xuất rồi nhập địa chỉ mới ở màn hình đăng nhập.',
   },
   more: {
+    offline: 'Tệp trên thiết bị',
     recent: 'Gần đây',
     search: 'Tìm kiếm',
     starred: 'Quan trọng',

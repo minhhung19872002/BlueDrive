@@ -11,10 +11,12 @@ import { ShareAccessSheet } from '@/components/ShareAccessSheet';
 import { ShareLinkDialog } from '@/components/ShareLinkDialog';
 import { Sheet, SheetItem } from '@/components/Sheet';
 import { t } from '@/i18n';
+import { useOffline } from '@/store/offline';
 import { invalidateData } from '@/store/query';
 import { toast } from '@/store/toast';
 import { openFileDetail, openItem } from '@/utils/navigation';
 import { downloadFile } from './download';
+import { keepOffline, removeOffline } from './offline';
 
 export interface ActionOptions {
   /** Hide "Chi tiết" when already on the detail screen. */
@@ -90,6 +92,7 @@ export function ItemActionsProvider({ children }: { children: ReactNode }) {
 
   const value = useMemo(() => ({ openActions }), [openActions]);
   const it = item;
+  const keptOffline = useOffline((s) => s.files.some((f) => f.id === it?.id));
 
   return (
     <ActionsContext.Provider value={value}>
@@ -103,6 +106,13 @@ export function ItemActionsProvider({ children }: { children: ReactNode }) {
               <SheetItem icon="information-outline" label={t('actions.detail')} onPress={() => run(() => openFileDetail(it.id, it.name))} />
             ) : null}
             {it.type === 'file' ? <SheetItem icon="download-outline" label={t('actions.download')} onPress={() => run(() => downloadFile(it))} /> : null}
+            {it.type === 'file' ? (
+              keptOffline ? (
+                <SheetItem icon="cloud-off-outline" label={t('offline.remove')} onPress={() => run(() => removeOffline(it.id))} />
+              ) : (
+                <SheetItem icon="cloud-download-outline" label={t('offline.keep')} onPress={() => run(() => void keepOffline(it.id))} />
+              )
+            ) : null}
             <SheetItem icon="account-plus-outline" label={t('actions.manageAccess')} onPress={() => run(() => setAccessItem(it))} />
             <SheetItem icon="link-variant" label={t('actions.shareLink')} onPress={() => run(() => setShareItem(it))} />
             <SheetItem
