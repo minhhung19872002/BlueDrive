@@ -94,6 +94,8 @@ public static class SettingKeys
         // Macro-enabled Office files (like SharePoint): kept and scanned; the online editor only shows them, macros never run there.
         "docm", "xlsm", "pptm",
         "epub", "psd", "ai", "indd", "zip", "rar", "7z",
+        // Fonts for sites (SP-025), kept in the organisation's asset libraries.
+        "woff2", "woff", "ttf", "otf",
     ];
 
     /// <summary>

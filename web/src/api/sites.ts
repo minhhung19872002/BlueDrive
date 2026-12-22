@@ -51,6 +51,17 @@ export interface SiteHeader {
   navigation: { orientation: 'horizontal' | 'vertical'; style: 'cascading' | 'mega'; hidden: boolean }
 }
 
+export type SiteFontPackage = 'default' | 'serif_headings' | 'serif' | 'modern' | 'classic' | 'wide' | 'technical'
+
+/** Fonts of a site (SP-025): a built-in package and/or font files of the organisation. */
+export interface SiteFonts {
+  package: SiteFontPackage
+  headingFileId?: string | null
+  bodyFileId?: string | null
+  headingUrl?: string | null
+  bodyUrl?: string | null
+}
+
 export interface SiteFooter {
   enabled: boolean
   layout: 'simple' | 'extended'
@@ -136,6 +147,7 @@ export interface Site {
   theme: SiteTheme
   header: SiteHeader
   footer: SiteFooter
+  fonts?: SiteFonts | null
   regional: SiteRegional
   languages: SiteLanguages
   classificationLabelId?: string | null
@@ -293,7 +305,7 @@ export async function updateSiteInfo(id: string, body: { title: string; descript
   await api.put(`/sites/${id}`, body)
 }
 
-export async function updateSiteLook(id: string, body: { themeId: string; logoFileId?: string | null; header: SiteHeader; footer: SiteFooter }) {
+export async function updateSiteLook(id: string, body: { themeId: string; logoFileId?: string | null; header: SiteHeader; footer: SiteFooter; fonts?: Pick<SiteFonts, 'package' | 'headingFileId' | 'bodyFileId'> }) {
   await api.put(`/sites/${id}/look`, body)
 }
 

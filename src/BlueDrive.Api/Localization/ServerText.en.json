@@ -904,6 +904,8 @@
  "Xoá từ 1 đến 500 mục mỗi lần.": "Delete from 1 to 500 items at a time.",
  "Xung đột dữ liệu": "Conflict",
  "Yêu cầu duyệt không còn chờ.": "The approval request is no longer pending.",
+ "Bộ phông chữ không hợp lệ.": "The font package isn't valid.",
+ "Phông chữ phải là một tệp phông trong thư viện phông của tổ chức.": "The font must be a font file from the organisation's font libraries.",
  "Yêu cầu không còn chờ duyệt.": "The request is no longer pending approval.",
  "Yêu cầu không gắn với tổ chức nào (thiếu tenant).": "The request isn't associated with any organisation (tenant missing).",
  "Yêu cầu không hợp lệ.": "The request is not valid.",

@@ -77,7 +77,7 @@ export default function SiteChrome({ site, children, selected }: Props) {
   const verticalNav = !nav.hidden && nav.orientation === 'vertical' && site.navigation.length > 0
 
   return (
-    <SiteThemeScope palette={site.theme.palette} dark={site.theme.isDark} rtl={rtl}>
+    <SiteThemeScope palette={site.theme.palette} dark={site.theme.isDark} fonts={site.fonts} rtl={rtl}>
       {site.hub && (
         <nav className="bs-hub-bar" aria-label={t('hubs.bar', { hub: site.hub.title })}>
           <Link to={`/sites/${site.hub.alias}`} className="bs-hub-title">{site.hub.title}</Link>

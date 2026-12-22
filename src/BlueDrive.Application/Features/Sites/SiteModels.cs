@@ -95,6 +95,25 @@ public sealed class SiteFooter
     }
 }
 
+/// <summary>Fonts of a site (SP-025): a built-in package, and/or fonts of the organisation's asset libraries for headings and text.</summary>
+public sealed class SiteFonts
+{
+    /// <summary>Known to the web app too (siteFonts.ts), which holds the font families; all are fonts of the devices, with Vietnamese letters.</summary>
+    public static readonly string[] Packages = ["default", "serif_headings", "serif", "modern", "classic", "wide", "technical"];
+    public static readonly string[] Extensions = ["woff2", "woff", "ttf", "otf"];
+    public string Package { get; set; } = "default";
+    public Guid? HeadingFileId { get; set; }
+    public Guid? BodyFileId { get; set; }
+
+    public void Validate()
+    {
+        if (!Packages.Contains(Package)) throw new AppException("Bộ phông chữ không hợp lệ.");
+    }
+}
+
+/// <summary>The fonts a site shows; an address is null when the viewer may not open the font file (the package's font is used).</summary>
+public sealed record SiteFontsDto(string Package, Guid? HeadingFileId, Guid? BodyFileId, string? HeadingUrl, string? BodyUrl);
+
 /// <summary>Regional settings (S-115): time zone, locale (date and number formats), first day of week, work week and hours, 12/24 h.</summary>
 public sealed class SiteRegional
 {
@@ -196,7 +215,7 @@ public sealed record SiteDto(
     bool IsHub, Guid? HubId, bool IsHomeSite, bool IsOrgNewsSite, Guid? HomePageId, Guid? LogoFileId, ThemeDto Theme, JsonElement Header, JsonElement Footer,
     JsonElement Regional, JsonElement Languages, Guid? ClassificationLabelId, string? TemplateCode, long UsedBytes, long QuotaBytes, DateTime CreatedAt,
     SiteRights Rights, bool Following, IReadOnlyList<NavigationNodeDto> Navigation, IReadOnlyList<NavigationNodeDto> FooterNavigation, Guid PagesLibraryId,
-    Guid? AssetsLibraryId, string? LogoUrl = null, string? HeaderImageUrl = null, string? FooterLogoUrl = null, HubInfoDto? Hub = null);
+    Guid? AssetsLibraryId, string? LogoUrl = null, string? HeaderImageUrl = null, string? FooterLogoUrl = null, HubInfoDto? Hub = null, SiteFontsDto? Fonts = null);
 
 public sealed record SiteCardDto(Guid Id, string Alias, string Title, string? Description, SiteType Type, Guid? LogoFileId, JsonElement ThemePalette,
     bool IsHub, Guid? HubId, DateTime CreatedAt, DateTime? LastVisitedAt, bool Following, string? LogoUrl = null);

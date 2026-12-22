@@ -33,6 +33,7 @@ public partial class AppDbContext
             e.Property(x => x.UrlAlias).HasMaxLength(100);
             e.Property(x => x.Header).HasColumnType(Json());
             e.Property(x => x.Footer).HasColumnType(Json());
+            e.Property(x => x.Fonts).HasColumnType(Json()).HasDefaultValue("{}");
             e.Property(x => x.Languages).HasColumnType(Json());
             e.Property(x => x.Regional).HasColumnType(Json());
             e.Property(x => x.PageApprovalFlow).HasColumnType(Json());

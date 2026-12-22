@@ -46,6 +46,7 @@ public sealed class FileTypeInspector : IFileTypeInspector
         ["psd"] = ("image/vnd.adobe.photoshop", MediaType.Design), ["ai"] = ("application/postscript", MediaType.Design),
         ["indd"] = ("application/x-indesign", MediaType.Design),
         ["zip"] = ("application/zip", MediaType.Archive), ["rar"] = ("application/vnd.rar", MediaType.Archive), ["7z"] = ("application/x-7z-compressed", MediaType.Archive),
+        ["woff2"] = ("font/woff2", MediaType.Other), ["woff"] = ("font/woff", MediaType.Other), ["ttf"] = ("font/ttf", MediaType.Other), ["otf"] = ("font/otf", MediaType.Other),
     };
 
     private static readonly byte[] Zip = [0x50, 0x4B];
@@ -67,6 +68,7 @@ public sealed class FileTypeInspector : IFileTypeInspector
         ["mkv"] = [[0x1A, 0x45, 0xDF, 0xA3]], ["webm"] = [[0x1A, 0x45, 0xDF, 0xA3]], ["rtf"] = [[0x7B, 0x5C, 0x72, 0x74]],
         ["mp3"] = [[0x49, 0x44, 0x33], [0xFF, 0xFB], [0xFF, 0xF3], [0xFF, 0xF2], [0xFF, 0xFA]],
         ["aac"] = [[0xFF, 0xF1], [0xFF, 0xF9]],
+        ["woff2"] = ["wOF2"u8.ToArray()], ["woff"] = ["wOFF"u8.ToArray()], ["ttf"] = [[0x00, 0x01, 0x00, 0x00], "true"u8.ToArray()], ["otf"] = ["OTTO"u8.ToArray()],
     };
 
     public FileTypeInfo FromName(string fileName)

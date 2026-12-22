@@ -81,6 +81,8 @@ const banner = samples.find((s) => s.method === 'GET' && s.pattern.test('/api/v1
 if (banner) FIXED.push([/^\/api\/v1\/announcements\/active$/, banner.slice(0, 1)])
 // A site looked up by its address: the site itself, never an earlier address (a sample redirect would leave every site screen empty).
 const lookup = samples.find((s) => s.method === 'GET' && s.pattern.test(`/api/v1/sites/by-alias/${IDS.site}`))?.body as { site?: unknown } | undefined
+/** The site every site screen shows, for tests that change a part of it. */
+export const siteSample = (lookup?.site ?? {}) as Record<string, unknown>
 if (lookup?.site) FIXED.push([/^\/api\/v1\/sites\/by-alias\/[^/]+$/, { site: lookup.site, redirectTo: null }])
 
 /** Paths the screens asked for that no `api.get<T>` in the sources names (worth a look when a screen looks empty). */

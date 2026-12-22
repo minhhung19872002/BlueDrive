@@ -75,6 +75,7 @@ public sealed class OrgAssetHandlers(IAppDbContext db, ICurrentUser me, SiteAcce
         var inLibraries = db.Securables.Where(s => s.LibraryId != null && libraries.Contains(s.LibraryId!.Value) && !s.IsDeleted).Select(s => new { s.Id, s.LibraryId });
         var files = filter.Files(db.Files.AsNoTracking().Where(f => !f.IsDeleted && inLibraries.Select(s => s.Id).Contains(f.Id)), viewer);
         if (q.Kind == OrgAssetKind.Images) files = files.Where(f => f.MediaType == MediaType.Image);
+        if (q.Kind == OrgAssetKind.Fonts) files = files.Where(f => SiteFonts.Extensions.Contains(f.Extension));
         if (!string.IsNullOrWhiteSpace(q.Q))
         {
             var term = TextUtil.Unaccent(q.Q.Trim()).ToLowerInvariant();

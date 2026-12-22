@@ -198,7 +198,24 @@
       "footerSimple": "Simple",
       "footerExtended": "Extended",
       "footerName": "Name shown in the footer",
-      "footerLogo": "Footer logo"
+      "footerLogo": "Footer logo",
+      "fonts": "Fonts",
+      "fontPackage": "Font package",
+      "headingFont": "Heading font of the organisation",
+      "bodyFont": "Text font of the organisation",
+      "fontUnavailable": "A font you can't open",
+      "fontsFromHub": "This site shows the fonts of its hub.",
+      "fontSampleHeading": "Heading sample",
+      "fontSampleText": "This is how the text of the site looks.",
+      "fontPackages": {
+        "default": "Standard",
+        "serif_headings": "Serif headings",
+        "serif": "Serif",
+        "modern": "Modern",
+        "classic": "Classic",
+        "wide": "Wide, easy to read",
+        "technical": "Technical headings"
+      }
     },
     "regional": {
       "locale": "Date and number format",

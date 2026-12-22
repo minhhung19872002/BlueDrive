@@ -6,6 +6,7 @@ import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router-dom'
 import { uploadSmallFile } from '@/api/comments'
 import { listLabels } from '@/api/labels'
+import { orgAssets } from '@/api/siteAdmin'
 import {
   applySiteTemplate,
   changeSiteAddress,
@@ -19,6 +20,8 @@ import {
   updateSiteLook,
   updateSiteRegional,
   type Site,
+  type SiteFontPackage,
+  type SiteFonts,
   type SiteFooter,
   type SiteHeader,
   type SiteLockState,
@@ -26,6 +29,7 @@ import {
   type TemplateRun,
 } from '@/api/sites'
 import { useApiMutation } from '@/hooks/useApiMutation'
+import { FONT_PACKAGES, fontFamilies } from '../siteFonts'
 import { formatDateTime } from '@/utils/format'
 
 const LANGS = ['en', 'vi', 'fr', 'de', 'es', 'it', 'pt', 'ja', 'ko', 'zh', 'th', 'id', 'ms', 'ar', 'he', 'ru']
@@ -75,6 +79,48 @@ function Swatch({ colors }: { colors: string[] }) {
 }
 
 /** "Thay đổi giao diện" (S-102, S-103, S-104): theme, header layout and background, logo, footer. */
+/** SP-025: a built-in font package, or font files of the organisation for the headings and the text. */
+function FontsCard({ fonts, onChange, disabled, fromHub }: { fonts: SiteFonts; onChange: (f: SiteFonts) => void; disabled: boolean; fromHub: boolean }) {
+  const { t } = useTranslation()
+  const files = useQuery({ queryKey: ['org-assets', 'fonts'], queryFn: () => orgAssets('fonts') })
+  const families = fontFamilies(fonts)
+  const pick = (key: 'headingFileId' | 'bodyFileId', label: string) => {
+    const id = fonts[key]
+    const options = (files.data ?? []).map((f) => ({ value: f.id, label: f.name }))
+    if (id && !files.isLoading && !options.some((o) => o.value === id)) options.push({ value: id, label: t('sites.look.fontUnavailable') })
+    return (
+      <Select allowClear disabled={disabled} loading={files.isLoading} style={{ width: 240, maxWidth: '100%' }} value={id ?? undefined} placeholder={label} aria-label={label}
+        options={options} onChange={(v: string | undefined) => onChange({ ...fonts, [key]: v ?? null })} />
+    )
+  }
+  return (
+    <Card size="small" title={t('sites.look.fonts')}>
+      <Space orientation="vertical" style={{ width: '100%' }}>
+        {fromHub && <Alert type="info" showIcon title={t('sites.look.fontsFromHub')} />}
+        <Select<SiteFontPackage>
+          disabled={disabled}
+          style={{ width: 320, maxWidth: '100%' }}
+          value={fonts.package}
+          onChange={(v) => onChange({ ...fonts, package: v })}
+          options={(Object.keys(FONT_PACKAGES) as SiteFontPackage[]).map((p) => ({ value: p, label: t(`sites.look.fontPackages.${p}`) }))}
+          optionRender={(o) => <span style={{ fontFamily: FONT_PACKAGES[o.value as SiteFontPackage].heading }}>{o.label}</span>}
+          aria-label={t('sites.look.fontPackage')}
+        />
+        {((files.data ?? []).length > 0 || fonts.headingFileId || fonts.bodyFileId) && (
+          <Space wrap>
+            {pick('headingFileId', t('sites.look.headingFont'))}
+            {pick('bodyFileId', t('sites.look.bodyFont'))}
+          </Space>
+        )}
+        <div className="bs-font-preview">
+          <div style={{ fontFamily: families.heading, fontSize: 20, fontWeight: 600 }}>{t('sites.look.fontSampleHeading')}</div>
+          <div style={{ fontFamily: families.body }}>{t('sites.look.fontSampleText')}</div>
+        </div>
+      </Space>
+    </Card>
+  )
+}
+
 export function SiteLookTab({ site }: { site: Site }) {
   const { t } = useTranslation()
   const themes = useQuery({ queryKey: siteKeys.themes(false), queryFn: () => listThemes(false) })
@@ -82,7 +128,11 @@ export function SiteLookTab({ site }: { site: Site }) {
   const [header, setHeader] = useState<SiteHeader>(site.header)
   const [footer, setFooter] = useState<SiteFooter>(site.footer)
   const [logoFileId, setLogoFileId] = useState<string | null | undefined>(site.logoFileId)
-  const save = useApiMutation(() => updateSiteLook(site.id, { themeId, logoFileId, header, footer }), {
+  // While joined to a hub the site shows the hub's fonts: they are not the site's own to save.
+  const fromHub = !!site.hub && site.hub.id !== site.id
+  const [fonts, setFonts] = useState<SiteFonts>(site.fonts ?? { package: 'default' })
+  const own = { package: fonts.package, headingFileId: fonts.headingFileId, bodyFileId: fonts.bodyFileId }
+  const save = useApiMutation(() => updateSiteLook(site.id, { themeId, logoFileId, header, footer, fonts: fromHub ? undefined : own }), {
     successMessage: t('sites.settings.saved'),
     invalidate: [siteKeys.all],
   })
@@ -110,6 +160,7 @@ export function SiteLookTab({ site }: { site: Site }) {
           </Row>
         </Radio.Group>
       </Card>
+      <FontsCard fonts={fonts} onChange={setFonts} disabled={disabled || fromHub} fromHub={fromHub} />
       <Card size="small" title={t('sites.look.header')}>
         <Space orientation="vertical" style={{ width: '100%' }}>
           <Radio.Group

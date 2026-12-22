@@ -39,6 +39,8 @@ public class Site : TenantEntity
     public string Header { get; set; } = "{}";
     /// <summary>jsonb: enabled, layout (simple|extended), displayName, logoFileId (communication sites).</summary>
     public string Footer { get; set; } = "{}";
+    /// <summary>jsonb: package (built-in set of fonts), headingFileId, bodyFileId (fonts of the organisation's asset libraries) — SP-025.</summary>
+    public string Fonts { get; set; } = "{}";
     /// <summary>jsonb: { "default": "en", "translations": ["vi", …] }.</summary>
     public string Languages { get; set; } = "{}";
     /// <summary>jsonb: timeZone (IANA), locale, firstDayOfWeek, workDays, workStart, workEnd, time24.</summary>

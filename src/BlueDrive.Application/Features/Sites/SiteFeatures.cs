@@ -34,7 +34,7 @@ public sealed record ListMySitesQuery(string Kind = "all", string? Query = null,
 
 public sealed record UpdateSiteInfoCommand(Guid Id, string Title, string? Description, SitePrivacy Privacy, Guid? ClassificationLabelId) : IRequest<Unit>;
 
-public sealed record UpdateSiteLookCommand(Guid Id, Guid ThemeId, Guid? LogoFileId, SiteHeader Header, SiteFooter Footer) : IRequest<Unit>;
+public sealed record UpdateSiteLookCommand(Guid Id, Guid ThemeId, Guid? LogoFileId, SiteHeader Header, SiteFooter Footer, SiteFonts? Fonts = null) : IRequest<Unit>;
 
 public sealed record UpdateSiteRegionalCommand(Guid Id, SiteRegional Regional, SiteLanguages Languages) : IRequest<Unit>;
 
@@ -120,9 +120,10 @@ public sealed class SiteHandlers(IAppDbContext db, SiteAccess access, AccessFilt
         var rights = await access.SiteRightsAsync(site, ct);
         var viewer = await filter.ForAsync(uid, ct);
         var hub = await HubHandlers.HubOfAsync(db, site, viewer.Principals, ct);
-        // Sites of a hub take the hub's theme (spec 6.7.1, like SharePoint).
-        var hubTheme = hub is not null && hub.Id != site.Id ? await db.Sites.AsNoTracking().Where(s => s.Id == hub.Id).Select(s => s.ThemeId).FirstOrDefaultAsync(ct) : null;
-        var theme = await ThemeAsync(hubTheme ?? site.ThemeId, ct);
+        // Sites of a hub take the hub's theme and fonts (spec 6.7.1, like SharePoint).
+        var hubLook = hub is not null && hub.Id != site.Id ? await db.Sites.AsNoTracking().Where(s => s.Id == hub.Id).Select(s => new { s.ThemeId, s.Fonts }).FirstOrDefaultAsync(ct) : null;
+        var theme = await ThemeAsync(hubLook?.ThemeId ?? site.ThemeId, ct);
+        var fonts = SiteJson.Read<SiteFonts>(hubLook?.Fonts ?? site.Fonts);
         var following = await db.SiteFollows.AnyAsync(f => f.UserId == uid && f.TargetKind == FollowTargetKind.Site && f.TargetId == site.Id && f.DeletedAt == null, ct);
         var header = SiteJson.Read<SiteHeader>(site.Header);
         var footer = SiteJson.Read<SiteFooter>(site.Footer);
@@ -137,12 +138,36 @@ public sealed class SiteHandlers(IAppDbContext db, SiteAccess access, AccessFilt
             await SiteNavigation.ReadAsync(db, site.Id, NavigationArea.Site, viewer.Principals, ct),
             site.Type == SiteType.Communication ? await SiteNavigation.ReadAsync(db, site.Id, NavigationArea.Footer, viewer.Principals, ct) : [],
             site.PagesLibraryId, site.AssetsLibraryId, await ImageUrlAsync(site.LogoFileId, ct), await ImageUrlAsync(header.Background.ImageFileId, ct),
-            await ImageUrlAsync(footer.LogoFileId, ct), hub);
+            await ImageUrlAsync(footer.LogoFileId, ct), hub,
+            new SiteFontsDto(fonts.Package, fonts.HeadingFileId, fonts.BodyFileId, await FontUrlAsync(fonts.HeadingFileId, ct), await FontUrlAsync(fonts.BodyFileId, ct)));
     }
 
     /// <summary>A short-lived address of a site image, for who may open it.</summary>
     private async Task<string?> ImageUrlAsync(Guid? fileId, CancellationToken ct) =>
         fileId is { } id && await engine.HasAsync(access.UserId, id, AccessRight.OpenItems, ct) ? ThumbnailUrls.For(tickets, access.UserId, id, large: true) : null;
+
+    /// <summary>A short-lived address of a font file, for who may open it.</summary>
+    private async Task<string?> FontUrlAsync(Guid? fileId, CancellationToken ct)
+    {
+        if (fileId is not { } id) return null;
+        var rights = await engine.GetEffectiveAsync(access.UserId, id, ct);
+        if (!rights.Has(AccessRight.OpenItems)) return null;
+        var file = await db.Files.AsNoTracking().FirstOrDefaultAsync(f => f.Id == id && !f.IsDeleted && SiteFonts.Extensions.Contains(f.Extension), ct);
+        var version = file is null ? null : Libraries.Libraries.VersionFor(file, rights);
+        return version is { } v
+            ? $"/api/v1/content/{Uri.EscapeDataString(tickets.Issue(new ContentTicket(access.UserId, "file", id, v, true, null, null), TimeSpan.FromHours(6)))}"
+            : null;
+    }
+
+    /// <summary>A font comes from the organisation's font libraries, never from any file.</summary>
+    private async Task EnsureOrgFontAsync(Guid fileId, CancellationToken ct)
+    {
+        var libraries = db.OrgAssetLibraries.Where(a => a.DeletedAt == null && a.Kind == OrgAssetKind.Fonts).Select(a => a.LibraryId);
+        if (!await db.Files.AnyAsync(f => f.Id == fileId && !f.IsDeleted && SiteFonts.Extensions.Contains(f.Extension)
+                && db.Securables.Any(s => s.Id == f.Id && !s.IsDeleted && s.LibraryId != null && libraries.Contains(s.LibraryId.Value)), ct)
+            || !await engine.HasAsync(access.UserId, fileId, AccessRight.OpenItems, ct))
+            throw new AppException("Phông chữ phải là một tệp phông trong thư viện phông của tổ chức.");
+    }
 
     private async Task<ThemeDto> ThemeAsync(Guid? id, CancellationToken ct)
     {
@@ -276,6 +301,15 @@ public sealed class SiteHandlers(IAppDbContext db, SiteAccess access, AccessFilt
             throw new AppException("Chủ đề không tồn tại hoặc đã bị ẩn.");
         foreach (var image in new[] { cmd.LogoFileId, cmd.Header.Background.ImageFileId, cmd.Footer.LogoFileId })
             if (image is { } fid) await EnsureSiteImageAsync(site, fid, ct);
+        if (cmd.Fonts is { } fonts)
+        {
+            fonts.Validate();
+            // A font chosen before stays valid when its library stops being offered.
+            var before = SiteJson.Read<SiteFonts>(site.Fonts);
+            foreach (var font in new[] { fonts.HeadingFileId, fonts.BodyFileId }.Distinct())
+                if (font is { } f && f != before.HeadingFileId && f != before.BodyFileId) await EnsureOrgFontAsync(f, ct);
+            site.Fonts = SiteJson.Write(fonts);
+        }
         site.ThemeId = cmd.ThemeId;
         site.LogoFileId = cmd.LogoFileId;
         site.Header = SiteJson.Write(cmd.Header);

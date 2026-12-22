@@ -198,7 +198,24 @@
       "footerSimple": "Đơn giản",
       "footerExtended": "Mở rộng",
       "footerName": "Tên hiện ở chân trang",
-      "footerLogo": "Logo chân trang"
+      "footerLogo": "Logo chân trang",
+      "fonts": "Phông chữ",
+      "fontPackage": "Bộ phông chữ",
+      "headingFont": "Phông tiêu đề của tổ chức",
+      "bodyFont": "Phông nội dung của tổ chức",
+      "fontUnavailable": "Phông bạn không mở được",
+      "fontsFromHub": "Site này dùng phông chữ của hub.",
+      "fontSampleHeading": "Tiêu đề mẫu",
+      "fontSampleText": "Đây là cách chữ của site hiển thị: ăn quả nhớ kẻ trồng cây.",
+      "fontPackages": {
+        "default": "Tiêu chuẩn",
+        "serif_headings": "Tiêu đề có chân",
+        "serif": "Có chân",
+        "modern": "Hiện đại",
+        "classic": "Cổ điển",
+        "wide": "Rộng, dễ đọc",
+        "technical": "Tiêu đề kiểu kỹ thuật"
+      }
     },
     "regional": {
       "locale": "Định dạng ngày và số",

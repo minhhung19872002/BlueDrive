@@ -147,4 +147,61 @@ public class SiteAdminTests(ApiFactory factory)
         (await admin.DeleteAsync($"/api/v1/sites/admin/asset-libraries/{added}")).StatusCode.Should().Be(HttpStatusCode.NoContent);
         (await (await owner.GetAsync("/api/v1/org-assets?kind=images")).ReadJsonAsync()).EnumerateArray().Should().NotContain(a => a.GetProperty("id").GetGuid() == file);
     }
+
+    /// <summary>SP-025: a site takes a font package or fonts of the organisation; a joined site shows its hub's fonts.</summary>
+    [Fact]
+    public async Task A_site_takes_a_font_package_or_fonts_of_the_organisation()
+    {
+        await SiteTests.EnableSitesAsync(factory);
+        var admin = await factory.AdminClientAsync();
+        var (owner, _, _) = await factory.CreateUserClientAsync("bien_tap");
+        var (reader, _, _) = await factory.CreateUserClientAsync("chi_xem");
+        var brand = await SiteTests.CreateSiteAsync(owner, "Thương hiệu", privacy: "public");
+        var brandId = brand.GetProperty("id").GetGuid();
+        var space = brand.GetProperty("spaceId").GetGuid();
+        byte[] bytes = [.. "wOF2"u8, .. new byte[60]];
+        var font = (await StorageTests.UploadAsync(owner, space, null, "brand.woff2", bytes)).GetProperty("fileId").GetGuid();
+        var picture = (await StorageTests.UploadAsync(owner, space, null, "logo.png", StorageTests.Png)).GetProperty("fileId").GetGuid();
+
+        async Task<HttpResponseMessage> Look(Guid siteId, object? fonts)
+        {
+            var now = await (await owner.GetAsync($"/api/v1/sites/{siteId}")).ReadJsonAsync();
+            return await owner.PutAsJsonAsync($"/api/v1/sites/{siteId}/look",
+                new { themeId = now.GetProperty("theme").GetProperty("id").GetGuid(), header = now.GetProperty("header"), footer = now.GetProperty("footer"), fonts });
+        }
+        async Task<System.Text.Json.JsonElement> Fonts(HttpClient who, Guid siteId) => (await (await who.GetAsync($"/api/v1/sites/{siteId}")).ReadJsonAsync()).GetProperty("fonts");
+
+        (await Fonts(reader, brandId)).GetProperty("package").GetString().Should().Be("default");
+        (await Look(brandId, new { package = "comic" })).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await Look(brandId, new { package = "serif", headingFileId = font })).StatusCode.Should().Be(HttpStatusCode.BadRequest, "the library is not a font library of the organisation yet");
+
+        var library = (await (await owner.GetAsync($"/api/v1/sites/{brandId}/contents")).ReadJsonAsync()).GetProperty("libraries").EnumerateArray()
+            .First(l => l.GetProperty("name").GetString() == "Tài liệu").GetProperty("id").GetGuid();
+        (await admin.PostAsJsonAsync("/api/v1/sites/admin/asset-libraries", new { siteId = brandId, libraryId = library, kind = "fonts", name = "Phông" })).IsSuccessStatusCode.Should().BeTrue();
+        var offered = (await (await owner.GetAsync("/api/v1/org-assets?kind=fonts")).ReadJsonAsync()).EnumerateArray().Select(a => a.GetProperty("id").GetGuid()).ToList();
+        offered.Should().Contain(font).And.NotContain(picture);
+        (await Look(brandId, new { package = "serif", headingFileId = picture })).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await Look(brandId, new { package = "serif", headingFileId = font })).StatusCode.Should().Be(HttpStatusCode.NoContent);
+
+        var shown = await Fonts(reader, brandId);
+        shown.GetProperty("package").GetString().Should().Be("serif");
+        var file = await reader.GetAsync(shown.GetProperty("headingUrl").GetString());
+        file.Content.Headers.ContentType!.MediaType.Should().Be("font/woff2");
+        (await file.Content.ReadAsByteArrayAsync()).Should().Equal(bytes);
+
+        // Saving the look without fonts (older clients) keeps them.
+        (await Look(brandId, null)).StatusCode.Should().Be(HttpStatusCode.NoContent);
+        (await Fonts(reader, brandId)).GetProperty("headingFileId").GetGuid().Should().Be(font);
+
+        // A site that joins the hub shows the hub's fonts.
+        (await admin.PutAsJsonAsync($"/api/v1/sites/{brandId}/hub-registration", new { on = true })).IsSuccessStatusCode.Should().BeTrue();
+        var team = (await SiteTests.CreateSiteAsync(owner, "Nhóm phông", privacy: "public")).GetProperty("id").GetGuid();
+        (await Fonts(owner, team)).GetProperty("package").GetString().Should().Be("default");
+        (await owner.PutAsJsonAsync($"/api/v1/sites/{team}/hub", new { hubId = brandId })).IsSuccessStatusCode.Should().BeTrue();
+        (await Fonts(owner, team)).GetProperty("package").GetString().Should().Be("serif");
+
+        // Who may not open the font file gets the package's font only.
+        (await owner.PostAsync($"/api/v1/items/{font}/inheritance?copy=false", null)).IsSuccessStatusCode.Should().BeTrue();
+        (await Fonts(reader, brandId)).GetProperty("headingUrl").ValueKind.Should().Be(System.Text.Json.JsonValueKind.Null);
+    }
 }

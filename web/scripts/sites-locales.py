@@ -81,6 +81,12 @@ L = {
       "cascading": ("Cascading menu", "Menu xếp tầng"), "mega": ("Mega menu", "Menu lớn"), "menuStyle": ("Menu style", "Kiểu menu"), "hideNavigation": ("Hide navigation", "Ẩn điều hướng"),
       "footer": ("Footer", "Chân trang"), "footerEnabled": ("Show the footer", "Hiện chân trang"), "footerSimple": ("Simple", "Đơn giản"), "footerExtended": ("Extended", "Mở rộng"),
       "footerName": ("Name shown in the footer", "Tên hiện ở chân trang"), "footerLogo": ("Footer logo", "Logo chân trang"),
+      "fonts": ("Fonts", "Phông chữ"), "fontPackage": ("Font package", "Bộ phông chữ"), "headingFont": ("Heading font of the organisation", "Phông tiêu đề của tổ chức"),
+      "bodyFont": ("Text font of the organisation", "Phông nội dung của tổ chức"), "fontUnavailable": ("A font you can't open", "Phông bạn không mở được"),
+      "fontsFromHub": ("This site shows the fonts of its hub.", "Site này dùng phông chữ của hub."),
+      "fontSampleHeading": ("Heading sample", "Tiêu đề mẫu"), "fontSampleText": ("This is how the text of the site looks.", "Đây là cách chữ của site hiển thị: ăn quả nhớ kẻ trồng cây."),
+      "fontPackages": {"default": ("Standard", "Tiêu chuẩn"), "serif_headings": ("Serif headings", "Tiêu đề có chân"), "serif": ("Serif", "Có chân"), "modern": ("Modern", "Hiện đại"),
+        "classic": ("Classic", "Cổ điển"), "wide": ("Wide, easy to read", "Rộng, dễ đọc"), "technical": ("Technical headings", "Tiêu đề kiểu kỹ thuật")},
     },
     "regional": {
       "locale": ("Date and number format", "Định dạng ngày và số"), "firstDay": ("First day of the week", "Ngày đầu tuần"), "time24": ("24-hour clock", "Đồng hồ 24 giờ"),

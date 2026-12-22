@@ -139,6 +139,7 @@ danh sách gần đây (và điều hướng toàn cục của tổ chức, nế
   thanh công cụ hiện *Đang sửa cùng* với ảnh đại diện từng người, khối người khác đang chọn có viền màu kèm tên, con trỏ của họ hiện trong khối
   văn bản. *Hoàn tác* chỉ lùi thay đổi của chính bạn. *Bỏ thay đổi* bỏ cả thay đổi chưa lưu bản nháp của người cùng sửa (trình soạn của họ tải lại).
 - **Ảnh của tổ chức**: ở ô chọn ảnh của khối, nút **Tài sản của tổ chức** mở ảnh đã được duyệt dùng chung.
+- **Phông chữ của site**: *Cài đặt site › Giao diện › Phông chữ* chọn một bộ phông có sẵn. Nếu quản trị đã thêm thư viện tài sản loại *Phông chữ* thì chọn được phông riêng của tổ chức cho tiêu đề và nội dung. Site gắn vào hub dùng phông của hub.
 - **Hub**: *Cài đặt site › Hub* gắn site vào một hub để dùng chung điều hướng và chủ đề. Nếu hub bật *Gắn vào hub phải được duyệt*, site phải chờ chủ hub duyệt
   (có thể *Huỷ yêu cầu*); chủ hub được báo và bấm *Duyệt* hoặc *Từ chối* kèm lý do cũng ở tab đó.
 - **Tin tức**: *Tin* → *Thêm tin* (trang tin hoặc liên kết). Tin hiện ở khối Tin của site, hub và trang bắt đầu; người có quyền có thể **ghim** tin
