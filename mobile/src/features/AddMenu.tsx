@@ -14,13 +14,15 @@ import { t } from '@/i18n';
 import { invalidateData } from '@/store/query';
 import { toast } from '@/store/toast';
 import { useColors } from '@/theme';
+import { discardPages, scanPages, uploadScan } from './scan';
+import { scanName } from './scanPdf';
 import { uploadFiles, type UploadSource } from './upload';
 
 function fromImagePicker(assets: ImagePicker.ImagePickerAsset[]): UploadSource[] {
   return assets.map((a) => ({ uri: a.uri, name: a.fileName, mimeType: a.mimeType ?? (a.type === 'video' ? 'video/mp4' : 'image/jpeg'), size: a.fileSize }));
 }
 
-/** FAB in folder views: Thư viện / Máy ảnh / Tệp / Thư mục mới. */
+/** FAB in folder views: Thư viện / Máy ảnh / Quét tài liệu / Tệp / Thư mục mới. */
 export function AddFab({
   workspaceId, folderId, canUpload, inTabs,
 }: { workspaceId: string; folderId: string | null; canUpload: boolean; inTabs?: boolean }) {
@@ -29,6 +31,7 @@ export function AddFab({
   const qc = useQueryClient();
   const [open, setOpen] = useState(false);
   const [newFolder, setNewFolder] = useState(false);
+  const [scan, setScan] = useState<{ pages: string[]; name: string } | null>(null);
 
   const after = (fn: () => void | Promise<void>) => {
     setOpen(false);
@@ -57,6 +60,11 @@ export function AddFab({
     if (!res.canceled) await uploadFiles(fromImagePicker(res.assets), workspaceId, folderId);
   };
 
+  const scanDocument = async () => {
+    const pages = await scanPages();
+    if (pages.length > 0) setScan({ pages, name: scanName(t('docScan.word'), new Date()) });
+  };
+
   const pickFiles = async () => {
     const res = await DocumentPicker.getDocumentAsync({ multiple: true, copyToCacheDirectory: true, type: '*/*' });
     if (!res.canceled) {
@@ -82,9 +90,23 @@ export function AddFab({
       <Sheet visible={open} onClose={() => setOpen(false)} title={t('upload.title')}>
         <SheetItem icon="image-multiple-outline" label={t('upload.library')} onPress={() => after(pickLibrary)} />
         <SheetItem icon="camera-outline" label={t('upload.camera')} onPress={() => after(pickCamera)} />
+        <SheetItem icon="text-box-search-outline" label={t('docScan.action')} onPress={() => after(scanDocument)} />
         <SheetItem icon="file-upload-outline" label={t('upload.file')} onPress={() => after(pickFiles)} />
         <SheetItem icon="folder-plus-outline" label={t('upload.newFolder')} onPress={() => after(() => setNewFolder(true))} />
       </Sheet>
+      <PromptDialog
+        visible={scan !== null}
+        title={t('docScan.saveTitle', { count: scan?.pages.length ?? 0 })}
+        label={t('docScan.fileName')}
+        initialValue={scan?.name}
+        onClose={() => {
+          if (scan) discardPages(scan.pages);
+          setScan(null);
+        }}
+        onSubmit={async (name) => {
+          if (scan && !(await uploadScan(scan.pages, name, workspaceId, folderId))) throw new Error(t('docScan.notSaved'));
+        }}
+      />
       <PromptDialog
         visible={newFolder}
         title={t('upload.newFolderTitle')}

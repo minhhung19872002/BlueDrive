@@ -133,6 +133,7 @@ Các báo cáo xuất Excel/PDF có khối lượng lớn được xử lý nề
 - **Đọc khi không có mạng**: menu của tệp → *Giữ trên thiết bị*; xem lại ở *Thêm → Tệp trên thiết bị*. Có mạng thì bản lưu tự cập nhật; mất quyền với tệp thì bản lưu bị xoá; đăng xuất xoá hết.
 - **Lưu từ ứng dụng khác**: ở ứng dụng ảnh, Zalo, email… bấm *Chia sẻ* → **BlueDrive** → *Chọn nơi lưu*.
 - **Tự động tải ảnh** (*Thêm → Tự động tải ảnh*): ảnh và video chụp bằng máy tự vào thư mục *Camera roll*, chia theo tháng; mặc định chỉ khi có Wi-Fi. Xoá ảnh trên máy không xoá bản trong BlueDrive.
+- **Quét tài liệu** (nút **+** → *Quét tài liệu*): đưa máy ảnh vào trang giấy, app tự nhận mép và chụp; chỉnh góc, bộ lọc, thêm trang rồi đặt tên. Các trang thành một tệp PDF trong thư mục đang mở. Trên Android, lần đầu cần mạng để tải bộ quét của Google.
 - **Tệp lớn**: tệp từ 32 MB được gửi theo từng phần; mất mạng hoặc đóng app giữa chừng thì trong vòng một ngày chọn lại tệp đó, app gửi tiếp phần còn thiếu.
 
   | Trang chủ | Tìm kiếm không dấu | Xem PDF/Office | Chia sẻ liên kết |

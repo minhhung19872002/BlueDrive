@@ -113,7 +113,7 @@
         {
           "android": {
             "usesCleartextTraffic": true,
-            "extraProguardRules": "# WorkManager (expo-background-task) makes its Room database by reflection; without this the release app stops at start.\n-keep class * extends androidx.room.RoomDatabase { <init>(); }"
+            "extraProguardRules": "# WorkManager (expo-background-task) makes its Room database by reflection; without this the release app stops at start.\n-keep class * extends androidx.room.RoomDatabase { <init>(); }\n# ML Kit (document scanner) makes its registrars by reflection; without this the scanner fails in the release app only.\n-keep class * implements com.google.firebase.components.ComponentRegistrar { <init>(); }"
           }
         }
       ],

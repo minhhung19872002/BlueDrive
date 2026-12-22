@@ -103,6 +103,14 @@ export const en: typeof vi = {
     root: 'Root folder',
     items: '{count} items',
   },
+  docScan: {
+    action: 'Scan a document',
+    saveTitle: 'Save the scan ({count} pages)',
+    fileName: 'File name',
+    word: 'Scan',
+    notSaved: "The scan wasn't uploaded. Try again, or cancel to discard it.",
+    unsupported: "This device can't scan documents. Take a photo instead.",
+  },
   upload: {
     title: 'New',
     library: 'Photos/videos from library',

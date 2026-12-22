@@ -32,8 +32,8 @@ Chỉ ghi `Có` khi thấy bằng chứng trong mã; chỗ chưa xác nhận ghi
 | 10. Yêu thích, lối tắt, thư viện dùng chung | 6 | 0 | 0 | 0 | 0 | 6 |
 | 11. Thông báo, email, hoạt động | 10 | 0 | 1 | 0 | 0 | 11 |
 | 12. Liên quan quản trị (người dùng thấy) | 10 | 0 | 0 | 0 | 2 | 12 |
-| 13. Di động và máy tính | 12 | 1 | 1 | 0 | 0 | 14 |
-| **Tổng** | **183** | **8** | **3** | **2** | **8** | **204** |
+| 13. Di động và máy tính | 13 | 1 | 0 | 0 | 0 | 14 |
+| **Tổng** | **184** | **8** | **2** | **2** | **8** | **204** |
 
 ## 1. Shell / điều hướng
 
@@ -295,7 +295,7 @@ Chỉ ghi `Có` khi thấy bằng chứng trong mã; chỗ chưa xác nhận ghi
 | OD-194 | Tải lên từ di động (tệp, thư viện ảnh) | Có | `AddMenu.tsx` (`expo-document-picker`, `expo-image-picker`), tạo thư mục | S: Upload files and photos to OneDrive |
 | OD-195 | Chụp ảnh/quay video rồi tải lên | Có | `upload.camera` (`launchCameraAsync`) | S: Upload files and photos to OneDrive |
 | OD-196 | Camera upload tự động (sao lưu ảnh) | Có | *Thêm → Tự động tải ảnh*: ảnh và video máy chụp vào `Camera roll/năm/tháng` của Drive của tôi, từ bây giờ hoặc cả ảnh đã có, chỉ Wi-Fi (mặc định) hoặc cả dữ liệu di động; tên có giờ chụp nên cài lại app không tải trùng; chạy khi mở app và ở nền theo lịch của hệ điều hành (`mobile/tests/cameraPlan.test.mjs`, `StorageTests.The_phone_uploads_photos…`) | S: Automatically save photos and videos with OneDrive |
-| OD-197 | Scan documents | Chưa | Không có quét tài liệu (cắt góc, PDF) | S: Scan a document, whiteboard, or business card with OneDrive |
+| OD-197 | Scan documents | Có | App: nút *+* → *Quét tài liệu*: tự nhận mép giấy, cắt góc, bộ lọc, nhiều trang; lưu thành một PDF vào thư mục đang mở (`mobile/src/features/scan.ts`, `scanPdf.ts`); phép thử `mobile/tests/scanPdf.test.mjs`, đã quét 2 trang trên máy ảo Android; chưa thử trên iPhone | S: Scan a document, whiteboard, or business card with OneDrive |
 | OD-198 | Tệp offline trên di động | Có | Menu của tệp → *Giữ trên thiết bị*; màn *Tệp trên thiết bị* mở được khi không có mạng (kể cả lúc khởi động app): ảnh, video, âm thanh, văn bản trong app, Office/PDF bằng app của máy. Có phiên bản mới thì tải lại, mất quyền hoặc tệp bị xoá thì bản lưu bị xoá, đăng xuất xoá hết. Từng tệp, chưa giữ cả thư mục (`mobile/tests/offlinePlan.test.mjs`) | S: Read OneDrive files offline |
 | OD-199 | Chia sẻ từ di động | Có | Liên kết chia sẻ (`share.create`) và *Chia sẻ với mọi người* (`ShareAccessSheet`): mời người/nhóm theo tên, khách theo email, chọn quyền, thông báo kèm lời nhắn; danh sách người có quyền, đổi/gỡ (`/items/{id}/permissions`, phép thử `SharingModelTests.The_phone_share_sheet…`) | S: Share OneDrive files and folders |
 | OD-200 | Thao tác tệp trên di động (đổi tên, di chuyển, xoá, yêu thích) | Có | `file/[id].tsx`, cây thư mục `tree/[workspaceId].tsx` | S: Use OneDrive on Android / iOS |
@@ -326,7 +326,7 @@ Các dòng `Chưa`/`Một phần` người dùng thường gặp hằng ngày, x
 | 14 | OD-098 | Restore your OneDrive (về một thời điểm, 30 ngày) — **xong 22/12** | Trang `/settings/restore`: biểu đồ thay đổi theo ngày từ audit, chọn thời điểm → lệnh nền khôi phục phiên bản/thùng rác/đổi tên của Drive của tôi. |
 | 15 | OD-130 | Open in desktop app | Nút *Mở trong ứng dụng* gọi `ms-word:ofe|u|<WOPI/WebDAV URL>` hoặc mở ONLYOFFICE Desktop/BlueDrive Desktop cho tệp đã đồng bộ. — **xong 23/12** (WebDAV) |
 | 16 | OD-199 | Chia sẻ từ di động — **xong 21/12** | Màn chia sẻ đầy đủ trên app: mời người/nhóm (`POST /shares`), danh sách quyền (`GET /access/file/{id}`), đổi/gỡ. |
-| 17 | OD-197 | Scan documents | App: `react-native-document-scanner-plugin` → ghép ảnh thành PDF và tải lên thư mục hiện tại. |
+| 17 | OD-197 | Scan documents — **xong 23/12** | App: `react-native-document-scanner-plugin` → ghép ảnh thành PDF và tải lên thư mục hiện tại. |
 | 18 | OD-094 | Xoá một phiên bản | Nút *Xoá* trên từng dòng `VersionsPanel`, API `DELETE /files/{id}/versions/{versionId}` (không xoá bản hiện tại/đã xuất bản, kiểm giữ pháp lý). |
 | 19 | OD-007 | People — duyệt tệp theo người cộng tác | Trang `/people`: API `GET /me/people` (người hay chia sẻ/cộng tác) và `GET /me/people/{id}/files` (tệp qua lại hai chiều). |
 | 20 | OD-155 | Compact list — **xong 15/12** | Thêm mật độ *Gọn* cho `ItemListView` (dòng thấp, bỏ ảnh thu nhỏ), nhớ theo người dùng. |

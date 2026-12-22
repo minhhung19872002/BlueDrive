@@ -101,6 +101,14 @@ export const vi = {
     root: 'Thư mục gốc',
     items: '{count} mục',
   },
+  docScan: {
+    action: 'Quét tài liệu',
+    saveTitle: 'Lưu bản quét ({count} trang)',
+    fileName: 'Tên tệp',
+    word: 'Bản quét',
+    notSaved: 'Chưa tải bản quét lên được. Hãy thử lại, hoặc bấm Hủy để bỏ.',
+    unsupported: 'Thiết bị này không quét được tài liệu. Hãy chụp ảnh thay thế.',
+  },
   upload: {
     title: 'Thêm mới',
     library: 'Ảnh/video từ Thư viện',

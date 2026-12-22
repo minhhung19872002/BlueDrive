@@ -79,10 +79,11 @@ Bảng theo dõi: `docs/so-sanh-onedrive.md` và `docs/so-sanh-sharepoint.md`. K
 | OD-130 | Mở và lưu bằng Word, Excel, PowerPoint trên máy | d90be83 |
 | OD-039 | Tệp lớn trên app di động: gửi từng phần, tiếp tục khi đứt mạng | (xem `git log`) |
 | SP-065 | Phần linh hoạt: đặt khối tự do trên lưới 12 cột | (xem `git log`) |
+| OD-197 | Quét tài liệu thành PDF trên app di động | (xem `git log`) |
 
 Tổng còn lại sau đợt này:
-- OneDrive: 178 Có, 12 Một phần, 4 Chưa.
-- SharePoint: 280 Có, 5 Một phần, 4 Chưa.
+- OneDrive: 184 Có, 8 Một phần, 2 Chưa.
+- SharePoint: 283 Có, 5 Một phần, 1 Chưa.
 
 ## Đang dở
 
@@ -94,9 +95,7 @@ Không có. Cây làm việc sạch, không có thay đổi chưa commit.
 2. Bỏ qua SP-130 (nhập dữ liệu thủ công cho biểu đồ) vì đã quyết định không làm (S-317).
 3. Các mục "Chưa" còn lại phần lớn là việc lớn, cần chia nhỏ trước khi làm:
    - Personal Vault.
-   - Tính năng của app di động.
-   - Chú thích PDF.
-   - SP-065, document sets, Flexible section.
+   - Thông báo đẩy của app di động (cần khoá Firebase).
 4. Bỏ qua OD-106 vì thuộc phần Desktop của phiên khác.
 
 ## Hạn chế đã biết
