@@ -62,7 +62,7 @@ export default function DriveItemTable<T>({
       ellipsis: true,
       render: (_, { item }) => (
         <Space size={10} style={{ minWidth: 0 }}>
-          <FileTypeIcon type={item.type} mediaType={item.mediaType} extension={item.extension} size={22} />
+          <FileTypeIcon type={item.type} mediaType={item.mediaType} extension={item.extension} isDocumentSet={item.isDocumentSet} size={22} />
           <Typography.Link
             ellipsis
             style={{ maxWidth: isMobile ? 200 : 420 }}

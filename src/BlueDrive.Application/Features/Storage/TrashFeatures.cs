@@ -176,7 +176,7 @@ public sealed class ListTrashHandler(IAppDbContext db, ICurrentUser me, IResourc
 public sealed record RestoreItemsCommand(IReadOnlyList<ItemRef> Items) : IRequest<int>;
 
 public sealed class RestoreItemsHandler(IAppDbContext db, ICurrentUser me, IResourceAuthorizationService auth, IPermissionService perms, IAuditLogger audit,
-    Access.IItemPermissionService engine)
+    Access.IItemPermissionService engine, Libraries.DocumentSets sets)
     : IRequestHandler<RestoreItemsCommand, int>
 {
     public async Task<int> Handle(RestoreItemsCommand cmd, CancellationToken ct)
@@ -195,6 +195,7 @@ public sealed class RestoreItemsHandler(IAppDbContext db, ICurrentUser me, IReso
                 f.Name = await StorageNames.UniqueFileNameAsync(db, f.WorkspaceId, f.FolderId, f.Name, f.Id, ct);
                 f.IsDeleted = false; f.IsTrashRoot = false; f.DeletedAt = null; f.DeletedBy = null; f.SecondStageAt = null; f.OriginalPath = null;
                 await db.SaveChangesAsync(ct);
+                await sets.ApplyToFileAsync(f.Id, f.FolderId, ct); // the set's values may have changed meanwhile
                 await audit.LogAsync(new AuditEntry(AuditAction.Restore, ResourceType.File, f.Id, f.Name, f.WorkspaceId, new { parentsRemade = remade }), ct);
             }
             else
@@ -218,6 +219,7 @@ public sealed class RestoreItemsHandler(IAppDbContext db, ICurrentUser me, IReso
                     .ExecuteUpdateAsync(s => s.SetProperty(x => x.IsDeleted, false).SetProperty(x => x.DeletedAt, (DateTime?)null).SetProperty(x => x.DeletedBy, (Guid?)null), ct);
                 await db.Files.Where(x => x.Folder != null && x.Folder.Path.StartsWith(folder.Path) && x.IsDeleted && !x.IsTrashRoot && x.DeletedAt == deletedAt)
                     .ExecuteUpdateAsync(s => s.SetProperty(x => x.IsDeleted, false).SetProperty(x => x.DeletedAt, (DateTime?)null).SetProperty(x => x.DeletedBy, (Guid?)null), ct);
+                await sets.ApplyToFolderAsync(folder, ct);
                 await audit.LogAsync(new AuditEntry(AuditAction.Restore, ResourceType.Folder, folder.Id, folder.Name, folder.WorkspaceId, new { parentsRemade = remade }), ct);
             }
             count++;
@@ -423,6 +425,8 @@ public sealed class TrashPurger(IAppDbContext db, IFileContentService content, Q
         await db.FileCatalogItems.Where(x => fileIds.Contains(x.FileId)).ExecuteDeleteAsync(ct);
         await db.FileColumnValues.Where(x => fileIds.Contains(x.FileId)).ExecuteDeleteAsync(ct);
         await db.FolderColumnDefaults.Where(x => folderIds.Contains(x.FolderId)).ExecuteDeleteAsync(ct);
+        await db.DocumentSetValues.Where(x => folderIds.Contains(x.FolderId)).ExecuteDeleteAsync(ct);
+        await db.DocumentSetVersions.Where(x => folderIds.Contains(x.FolderId)).ExecuteDeleteAsync(ct);
         await db.FileVersions.Where(v => fileIds.Contains(v.FileId)).ExecuteDeleteAsync(ct);
         await db.Files.Where(f => fileIds.Contains(f.Id)).ExecuteDeleteAsync(ct);
         // Own ACLs kept with deleted items (to restore them) go with the items.

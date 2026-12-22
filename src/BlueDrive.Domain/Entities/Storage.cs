@@ -134,6 +134,9 @@ public class Folder : AuditableEntity, ISoftDeletable
     public DateTime? PreservedAt { get; set; }
     /// <summary>Incremented on every change recorded in the change journal; the sync ETag.</summary>
     public long Revision { get; set; } = 1;
+    /// <summary>SP-172: a document set — its files share column values (<see cref="DocumentSetValue"/>) and it has versions of its own.</summary>
+    public bool IsDocumentSet { get; set; }
+    public string? SetDescription { get; set; }
 }
 
 public class StoredFile : AuditableEntity, ISoftDeletable
@@ -408,6 +411,29 @@ public class FolderColumnDefault
     public Guid FolderId { get; set; }
     public Guid ColumnId { get; set; }
     public string Value { get; set; } = "null";
+}
+
+/// <summary>SP-172: a column all files of a document set share, with the set's value ("null" = shared but not filled in).</summary>
+public class DocumentSetValue
+{
+    public Guid FolderId { get; set; }
+    public Guid ColumnId { get; set; }
+    public string Value { get; set; } = "null";
+}
+
+/// <summary>SP-172: the set as it was at a moment: which version each file had, and the shared values.</summary>
+public class DocumentSetVersion : Entity
+{
+    public Guid FolderId { get; set; }
+    public int Number { get; set; }
+    public string? Comment { get; set; }
+    public Guid CreatedBy { get; set; }
+    public DateTime CreatedAt { get; set; }
+    public int FileCount { get; set; }
+    /// <summary>jsonb: list of { Id, VersionId, Name, Path }.</summary>
+    public string Files { get; set; } = "[]";
+    /// <summary>jsonb: column id → value.</summary>
+    public string Values { get; set; } = "{}";
 }
 
 /// <summary>A view of a library (spec 1.4): columns, sort, filters, grouping, flat; public (owner null) or personal.</summary>

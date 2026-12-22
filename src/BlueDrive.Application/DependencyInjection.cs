@@ -41,6 +41,7 @@ public static class DependencyInjection
         services.AddScoped<Features.Libraries.LibraryRuleRunner>();
         services.AddScoped<Features.Storage.MoveItemsHandler>();
         services.AddScoped<Features.Libraries.Libraries>();
+        services.AddScoped<Features.Libraries.DocumentSets>();
         services.AddScoped<Features.Access.Labels>();
         services.AddScoped<Features.Access.AutoLabeler>();
         services.AddScoped<Abstractions.IProductEntitlements, Features.Sites.SettingsProductEntitlements>();

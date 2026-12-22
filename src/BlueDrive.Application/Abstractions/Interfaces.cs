@@ -105,6 +105,8 @@ public interface IAppDbContext
     DbSet<LibraryColumn> LibraryColumns { get; }
     DbSet<FileColumnValue> FileColumnValues { get; }
     DbSet<FolderColumnDefault> FolderColumnDefaults { get; }
+    DbSet<DocumentSetValue> DocumentSetValues { get; }
+    DbSet<DocumentSetVersion> DocumentSetVersions { get; }
     DbSet<LibraryView> LibraryViews { get; }
     DbSet<LibraryTemplate> LibraryTemplates { get; }
     DbSet<OwnershipTransfer> OwnershipTransfers { get; }

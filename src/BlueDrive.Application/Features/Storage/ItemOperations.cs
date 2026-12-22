@@ -184,7 +184,7 @@ public sealed class UpdateFileMetadataHandler(IAppDbContext db, ICurrentUser me,
 public sealed record MoveItemsCommand(IReadOnlyList<ItemRef> Items, Guid TargetWorkspaceId, Guid? TargetFolderId) : IRequest<int>;
 
 public sealed class MoveItemsHandler(IAppDbContext db, ICurrentUser me, IResourceAuthorizationService auth, QuotaService quota, IPermissionService perms, IAuditLogger audit,
-    Access.AclEditor acl, Access.IItemPermissionService engine)
+    Access.AclEditor acl, Access.IItemPermissionService engine, Libraries.DocumentSets sets)
     : IRequestHandler<MoveItemsCommand, int>
 {
     public Task<int> Handle(MoveItemsCommand cmd, CancellationToken ct) => MoveAsync(me.RequireUserId(), cmd, trusted: false, ct);
@@ -226,6 +226,7 @@ public sealed class MoveItemsHandler(IAppDbContext db, ICurrentUser me, IResourc
                     await quota.AddUsageAsync(cmd.TargetWorkspaceId, bytes, ct);
                 }
                 await acl.RebaseAfterMoveAsync(f.Id, newParent, uid, ct);
+                await sets.ApplyToFileAsync(f.Id, f.FolderId, ct);
                 await audit.LogAsync(new AuditEntry(AuditAction.Move, ResourceType.File, f.Id, f.Name, cmd.TargetWorkspaceId,
                     new { fromWorkspace = fromWs, fromFolder, toWorkspace = cmd.TargetWorkspaceId, toFolder = cmd.TargetFolderId }), ct);
             }
@@ -242,6 +243,7 @@ public sealed class MoveItemsHandler(IAppDbContext db, ICurrentUser me, IResourc
                 if (targetPath is not null && targetPath != target!.Path) target = await db.Folders.AsNoTracking().FirstAsync(f => f.Id == target.Id, ct);
                 if (targetPath is not null && targetPath.StartsWith(folder.Path)) throw new AppException($"Không thể di chuyển thư mục \"{folder.Name}\" vào chính nó hoặc thư mục con của nó.");
                 if (folder.WorkspaceId == cmd.TargetWorkspaceId && folder.ParentId == cmd.TargetFolderId) continue;
+                await sets.EnsureNoSetInSetAsync(folder, cmd.TargetFolderId, ct);
                 if (!trusted) await MoveRules.EnsureMayLeaveAsync(db, engine, perms, uid, folder.WorkspaceId, cmd.TargetWorkspaceId, ct);
                 var fromWs = folder.WorkspaceId;
                 var subtreeFolderIds = await db.Folders.Where(x => x.Path.StartsWith(folder.Path)).Select(x => x.Id).ToListAsync(ct);
@@ -262,6 +264,7 @@ public sealed class MoveItemsHandler(IAppDbContext db, ICurrentUser me, IResourc
                     await quota.AddUsageAsync(cmd.TargetWorkspaceId, bytes, ct);
                 }
                 await acl.RebaseAfterMoveAsync(folder.Id, newParent, uid, ct);
+                await sets.ApplyToFolderAsync(folder, ct);
                 await audit.LogAsync(new AuditEntry(AuditAction.Move, ResourceType.Folder, folder.Id, folder.Name, cmd.TargetWorkspaceId,
                     new { fromWorkspace = fromWs, toWorkspace = cmd.TargetWorkspaceId, toFolder = cmd.TargetFolderId }), ct);
                 if (tx is not null) await tx.CommitAsync(ct);
@@ -338,7 +341,7 @@ public sealed class MovePreviewHandler(IAppDbContext db, ICurrentUser me, Access
 
 public sealed record CopyItemsCommand(IReadOnlyList<ItemRef> Items, Guid TargetWorkspaceId, Guid? TargetFolderId) : IRequest<int>;
 
-public sealed class CopyItemsHandler(IAppDbContext db, ICurrentUser me, IResourceAuthorizationService auth, QuotaService quota, IAuditLogger audit, TimeProvider clock)
+public sealed class CopyItemsHandler(IAppDbContext db, ICurrentUser me, IResourceAuthorizationService auth, QuotaService quota, IAuditLogger audit, TimeProvider clock, Libraries.DocumentSets sets)
     : IRequestHandler<CopyItemsCommand, int>
 {
     public async Task<int> Handle(CopyItemsCommand cmd, CancellationToken ct)
@@ -363,6 +366,7 @@ public sealed class CopyItemsHandler(IAppDbContext db, ICurrentUser me, IResourc
                 await auth.EnsureAsync(uid, ResourceType.Folder, item.Id, AccessLevel.Download, ct);
                 var path = await db.Folders.Where(f => f.Id == item.Id).Select(f => f.Path).FirstAsync(ct);
                 if (target is not null && target.Path.StartsWith(path)) throw new AppException("Không thể sao chép thư mục vào chính nó hoặc thư mục con của nó.");
+                await sets.EnsureNoSetInSetAsync(await db.Folders.AsNoTracking().FirstAsync(f => f.Id == item.Id, ct), cmd.TargetFolderId, ct);
                 totalBytes += await db.Files.Where(f => !f.IsDeleted && f.Folder != null && f.Folder.Path.StartsWith(path)).SumAsync(f => f.SizeBytes, ct);
             }
         }
@@ -375,12 +379,14 @@ public sealed class CopyItemsHandler(IAppDbContext db, ICurrentUser me, IResourc
             {
                 var src = await db.Files.AsNoTracking().Include(f => f.CatalogItems).FirstAsync(f => f.Id == item.Id, ct);
                 var copy = await CopyFileAsync(src, cmd.TargetWorkspaceId, cmd.TargetFolderId, uid, ct);
+                await sets.ApplyToFileAsync(copy.Id, copy.FolderId, ct);
                 await audit.LogAsync(new AuditEntry(AuditAction.Copy, ResourceType.File, copy.Id, copy.Name, cmd.TargetWorkspaceId, new { sourceId = src.Id }), ct);
             }
             else
             {
                 var src = await db.Folders.AsNoTracking().FirstAsync(f => f.Id == item.Id, ct);
                 var newRoot = await CopyFolderAsync(src, cmd.TargetWorkspaceId, target, uid, ct);
+                await sets.ApplyToCopyAsync(newRoot, ct);
                 await audit.LogAsync(new AuditEntry(AuditAction.Copy, ResourceType.Folder, newRoot.Id, newRoot.Name, cmd.TargetWorkspaceId, new { sourceId = src.Id }), ct);
             }
             copied++;
@@ -447,6 +453,7 @@ public sealed class CopyItemsHandler(IAppDbContext db, ICurrentUser me, IResourc
                 copyOf[child.Id] = folder;
                 queue.Enqueue(child.Id);
             }
+        await sets.CopyAsync([src, .. below], copyOf, ct);
         var sourceIds = copyOf.Keys.ToList();
         var files = await db.Files.AsNoTracking().Include(x => x.CatalogItems).Where(x => x.FolderId != null && sourceIds.Contains(x.FolderId.Value) && !x.IsDeleted).ToListAsync(ct);
         var currentIds = files.Select(f => f.CurrentVersionId).ToList();

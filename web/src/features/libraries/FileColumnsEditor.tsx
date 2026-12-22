@@ -15,7 +15,7 @@ export default function FileColumnsEditor({ fileId, canEdit }: { fileId: string;
   const [editing, setEditing] = useState(false)
   const [values, setValues] = useState<Record<string, ColumnValue>>({})
   const startEditing = () => {
-    setValues(Object.fromEntries((columns.data ?? []).map((c) => [c.column.key, c.value])))
+    setValues(Object.fromEntries((columns.data ?? []).filter((c) => !c.shared).map((c) => [c.column.key, c.value])))
     setEditing(true)
   }
   const save = useApiMutation(() => setFileColumns([fileId], values), {
@@ -31,7 +31,7 @@ export default function FileColumnsEditor({ fileId, canEdit }: { fileId: string;
       </Divider>
       {editing ? (
         <Form layout="vertical" size="small" onFinish={() => save.mutate(undefined)}>
-          {columns.data.map(({ column }) => (
+          {columns.data.filter((c) => !c.shared).map(({ column }) => (
             <Form.Item key={column.key} label={column.name} required={column.required}>
               <ColumnValueInput column={column} value={values[column.key] ?? null} onChange={(v) => setValues((s) => ({ ...s, [column.key]: v }))} />
             </Form.Item>
@@ -55,7 +55,8 @@ export default function FileColumnsEditor({ fileId, canEdit }: { fileId: string;
               <Typography.Text>{columnText(column, value, t('common.yes'), t('common.no')) || '—'}</Typography.Text>
             </div>
           ))}
-          {canEdit && (
+          {columns.data.some((c) => c.shared) && <Typography.Paragraph type="secondary">{t('documentSet.sharedOnFile')}</Typography.Paragraph>}
+          {canEdit && columns.data.some((c) => !c.shared) && (
             <Button size="small" type="link" style={{ padding: 0 }} onClick={startEditing}>
               {t('library.editColumns')}
             </Button>

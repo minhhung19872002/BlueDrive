@@ -1920,3 +1920,31 @@ body {
     outline: none !important;
   }
 }
+
+/* SP-172: the top of a document set's folder. */
+.bd-document-set {
+  padding: 12px 16px;
+  margin-bottom: 12px;
+  border: 1px solid var(--bd-border);
+  border-radius: 8px;
+}
+.bd-document-set-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: space-between;
+  align-items: center;
+}
+.bd-document-set-values {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 24px;
+  margin: 8px 0 0;
+}
+.bd-document-set-values dt {
+  color: var(--bd-text-2);
+}
+.bd-document-set-values dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}

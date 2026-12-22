@@ -108,6 +108,39 @@ public class LibrariesController : ApiControllerBase
     [HttpPut("files/columns")]
     public async Task<IActionResult> SetFileColumns(Application.Features.Libraries.SetFileColumnsCommand cmd) => Ok(new { updated = await Mediator.Send(cmd) });
 
+    // ---- document sets (SP-172)
+    [HttpPost("workspaces/{id:guid}/document-sets")]
+    public Task<Application.Features.Storage.DriveItemDto> CreateDocumentSet(Guid id, Application.Features.Libraries.CreateDocumentSetCommand cmd) => Mediator.Send(cmd with { WorkspaceId = id });
+
+    [HttpGet("folders/{id:guid}/document-set")]
+    public Task<Application.Features.Libraries.DocumentSetDto> DocumentSet(Guid id) => Mediator.Send(new Application.Features.Libraries.GetDocumentSetQuery(id));
+
+    [HttpPut("folders/{id:guid}/document-set")]
+    public async Task<IActionResult> SaveDocumentSet(Guid id, Application.Features.Libraries.SaveDocumentSetCommand cmd)
+    {
+        await Mediator.Send(cmd with { FolderId = id });
+        return NoContent();
+    }
+
+    [HttpDelete("folders/{id:guid}/document-set")]
+    public async Task<IActionResult> RemoveDocumentSet(Guid id)
+    {
+        await Mediator.Send(new Application.Features.Libraries.RemoveDocumentSetCommand(id));
+        return NoContent();
+    }
+
+    [HttpPost("folders/{id:guid}/document-set/versions")]
+    public async Task<IActionResult> CaptureDocumentSet(Guid id, Application.Features.Libraries.CaptureDocumentSetCommand cmd) =>
+        Ok(new { number = await Mediator.Send(cmd with { FolderId = id }) });
+
+    [HttpGet("folders/{id:guid}/document-set/versions/{versionId:guid}")]
+    public Task<IReadOnlyList<Application.Features.Libraries.DocumentSetFileDto>> DocumentSetVersion(Guid id, Guid versionId) =>
+        Mediator.Send(new Application.Features.Libraries.GetDocumentSetVersionQuery(id, versionId));
+
+    [HttpPost("folders/{id:guid}/document-set/versions/{versionId:guid}/restore")]
+    public Task<Application.Features.Libraries.DocumentSetRestoreDto> RestoreDocumentSet(Guid id, Guid versionId) =>
+        Mediator.Send(new Application.Features.Libraries.RestoreDocumentSetCommand(id, versionId));
+
     [HttpGet("folders/{id:guid}/column-defaults")]
     public Task<IReadOnlyDictionary<string, System.Text.Json.JsonElement?>> FolderDefaults(Guid id) => Mediator.Send(new Application.Features.Libraries.GetFolderDefaultsQuery(id));
 

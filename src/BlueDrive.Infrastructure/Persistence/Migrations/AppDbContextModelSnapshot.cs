@@ -1213,6 +1213,87 @@ namespace BlueDrive.Infrastructure.Persistence.Migrations
                     b.ToTable("custom_web_parts", "site");
                 });
 
+            modelBuilder.Entity("BlueDrive.Domain.Entities.DocumentSetValue", b =>
+                {
+                    b.Property<Guid>("FolderId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("folder_id");
+
+                    b.Property<Guid>("ColumnId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("column_id");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<string>("Value")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("value");
+
+                    b.HasKey("FolderId", "ColumnId")
+                        .HasName("pk_document_set_values");
+
+                    b.ToTable("document_set_values", (string)null);
+                });
+
+            modelBuilder.Entity("BlueDrive.Domain.Entities.DocumentSetVersion", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Comment")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("comment");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<int>("FileCount")
+                        .HasColumnType("integer")
+                        .HasColumnName("file_count");
+
+                    b.Property<string>("Files")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("files");
+
+                    b.Property<Guid>("FolderId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("folder_id");
+
+                    b.Property<int>("Number")
+                        .HasColumnType("integer")
+                        .HasColumnName("number");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<string>("Values")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("values");
+
+                    b.HasKey("Id")
+                        .HasName("pk_document_set_versions");
+
+                    b.HasIndex("TenantId", "FolderId", "Number")
+                        .IsUnique()
+                        .HasDatabaseName("ix_document_set_versions_folder_id_number");
+
+                    b.ToTable("document_set_versions", (string)null);
+                });
+
             modelBuilder.Entity("BlueDrive.Domain.Entities.EdiscoveryCase", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1616,6 +1697,10 @@ namespace BlueDrive.Infrastructure.Persistence.Migrations
                         .HasColumnType("boolean")
                         .HasColumnName("is_deleted");
 
+                    b.Property<bool>("IsDocumentSet")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_document_set");
+
                     b.Property<bool>("IsLibrary")
                         .HasColumnType("boolean")
                         .HasColumnName("is_library");
@@ -1670,6 +1755,11 @@ namespace BlueDrive.Infrastructure.Persistence.Migrations
                     b.Property<DateTime?>("SecondStageAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("second_stage_at");
+
+                    b.Property<string>("SetDescription")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)")
+                        .HasColumnName("set_description");
 
                     b.Property<Guid>("TenantId")
                         .HasColumnType("uuid")

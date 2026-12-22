@@ -23,6 +23,7 @@ import type { DriveItem, ItemRef, MediaType } from '@/types/drive'
 import { getMessage } from '@/utils/antdStatic'
 import { useDriveActions, type ItemFlags } from '../actions/useDriveActions'
 import { useFolderInfo } from '../hooks'
+import DocumentSetPanel, { CreateDocumentSetModal } from '@/features/libraries/DocumentSetPanel'
 import InfoPanel, { type InfoSubject } from '../info/InfoPanel'
 import MetadataEditor from '../info/MetadataEditor'
 import { collectDroppedFiles, isOsFileDrag } from '../upload/filePicker'
@@ -155,6 +156,15 @@ function ExplorerInner({ workspaceId, folderId, onFolderChange, header, extraNew
   const selectedItems = useMemo(() => items.filter((i) => selected.has(itemKey(i))), [items, selected])
   const selectedFiles = useMemo(() => selectedItems.filter((i) => i.type === 'file'), [selectedItems])
   const fileIds = useMemo(() => items.filter((i) => i.type === 'file').map((i) => i.id), [items])
+
+  // SP-172: document sets are made in Spaces, where libraries have columns to share.
+  const [newSet, setNewSet] = useState(false)
+  const newMenuItems: NewMenuExtension[] = [
+    ...(extraNewMenuItems ?? []),
+    ...(folderInfo.data && folderInfo.data.workspaceType !== 'personal' && !folderInfo.data.isDocumentSet
+      ? [{ key: 'document-set', icon: <SnippetsOutlined />, label: t('documentSet.title'), onClick: () => setNewSet(true) }]
+      : []),
+  ]
 
   const here: NamedTarget | null = folderInfo.data ? { workspaceId, folderId, name: folderInfo.data.name } : null
 
@@ -578,7 +588,7 @@ function ExplorerInner({ workspaceId, folderId, onFolderChange, header, extraNew
         onNewFolder={() => here && createFolder(here)}
         onUploadFiles={() => here && void pickAndUpload(false, here)}
         onUploadFolder={() => here && void pickAndUpload(true, here)}
-        extraNewMenuItems={extraNewMenuItems}
+        extraNewMenuItems={newMenuItems}
         onExtra={(ext) => ext.onClick({ workspaceId, folderId })}
         onDownload={() => void actions.download(selectedItems)}
         onShare={selectedItems.length === 1 && canShare ? () => actions.share(selectedItems[0]) : undefined}
@@ -601,6 +611,8 @@ function ExplorerInner({ workspaceId, folderId, onFolderChange, header, extraNew
 
       <div className="bd-explorer-body">
         <div className={osDragging ? 'bd-explorer-main bd-explorer-dropping' : 'bd-explorer-main'} onContextMenu={onBackgroundContextMenu}>
+          {folderId && folderInfo.data?.isDocumentSet && <DocumentSetPanel key={folderId} folderId={folderId} />}
+          {newSet && <CreateDocumentSetModal workspaceId={workspaceId} folderId={folderId} onClose={() => setNewSet(false)} onCreated={onFolderChange} />}
           {browsing && page === 1 && (
             <PinnedStrip items={pinned.data ?? []} onOpen={actions.open} menu={viewProps.rowMenu} />
           )}

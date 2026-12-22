@@ -71,6 +71,8 @@ public partial class AppDbContext : DbContext, IAppDbContext, IDataProtectionKey
     public DbSet<LibraryColumn> LibraryColumns => Set<LibraryColumn>();
     public DbSet<FileColumnValue> FileColumnValues => Set<FileColumnValue>();
     public DbSet<FolderColumnDefault> FolderColumnDefaults => Set<FolderColumnDefault>();
+    public DbSet<DocumentSetValue> DocumentSetValues => Set<DocumentSetValue>();
+    public DbSet<DocumentSetVersion> DocumentSetVersions => Set<DocumentSetVersion>();
     public DbSet<LibraryView> LibraryViews => Set<LibraryView>();
     public DbSet<LibraryTemplate> LibraryTemplates => Set<LibraryTemplate>();
     public DbSet<OwnershipTransfer> OwnershipTransfers => Set<OwnershipTransfer>();
@@ -431,6 +433,15 @@ public partial class AppDbContext : DbContext, IAppDbContext, IDataProtectionKey
             e.HasKey(x => new { x.FolderId, x.ColumnId });
             e.Property(x => x.Value).HasColumnType("jsonb");
         });
+        b.Entity<DocumentSetValue>(e => { e.HasKey(x => new { x.FolderId, x.ColumnId }); e.Property(x => x.Value).HasColumnType("jsonb"); });
+        b.Entity<DocumentSetVersion>(e =>
+        {
+            e.HasIndex(x => new { x.FolderId, x.Number }).IsUnique();
+            e.Property(x => x.Comment).HasMaxLength(500);
+            e.Property(x => x.Files).HasColumnType("jsonb");
+            e.Property(x => x.Values).HasColumnType("jsonb");
+        });
+        b.Entity<Folder>().Property(x => x.SetDescription).HasMaxLength(2000);
         b.Entity<LibraryView>(e =>
         {
             e.HasIndex(x => new { x.LibraryId, x.OwnerUserId });

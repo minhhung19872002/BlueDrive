@@ -88,7 +88,7 @@ export default function ItemListView(props: ItemListViewProps) {
         const offered = new Set((menu.items ?? []).map((m) => (m && 'key' in m ? String(m.key) : '')))
         return (
           <div className="bd-name-cell">
-            <FileTypeIcon type={item.type} mediaType={item.mediaType} extension={item.extension} size={compact ? 16 : 24} />
+            <FileTypeIcon type={item.type} mediaType={item.mediaType} extension={item.extension} isDocumentSet={item.isDocumentSet} size={compact ? 16 : 24} />
             <Typography.Text ellipsis className="bd-item-name" title={item.name}>
               {item.name}
             </Typography.Text>

@@ -1581,3 +1581,8 @@ Mã ở `src/BlueDrive.Api/BlueAdmin/`, phép thử `BlueAdminContractTests`.
   `PersonalOwnerId == null` (kể cả cho quản trị); mở theo id hoặc địa chỉ vẫn được nếu có quyền trên một danh sách trong đó. Không xoá được cả
   site; đổi chủ (bàn giao khi nghỉ việc) thì `PersonalLists.ReleaseAsync` biến nó thành site thường. Ứng dụng có quyền đọc mọi site không đọc
   danh sách cá nhân. Không cần quyền tạo site, chỉ cần giấy phép BlueSite.
+- **SP-172 bộ tài liệu (2026-12-23).** Bộ tài liệu là một thư mục có cờ `folders.is_document_set`, không phải kiểu nội dung: quyền, đồng bộ, chia sẻ
+  và thùng rác dùng lại nguyên. Cột dùng chung nằm ở `document_set_values` và được chép xuống `file_column_values` của từng tệp (dạng xem, lọc, tìm
+  kiếm không phải biết về bộ); mọi đường đưa tệp vào (tải lên, chuyển, chép, khôi phục) gọi `DocumentSets.Apply…`, và `Libraries.SetValueAsync` chặn
+  sửa riêng. Cột "không trùng" không dùng chung được. Phiên bản của bộ chỉ ghi id phiên bản từng tệp, không giữ chúng lại: phiên bản đã bị dọn theo
+  giới hạn của thư viện thì khôi phục báo bỏ qua. Bộ lồng bộ bị chặn vì tệp sẽ có hai nguồn giá trị.

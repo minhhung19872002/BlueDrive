@@ -1935,6 +1935,40 @@
     "held": "Holds placed: {{count}}",
     "released": "Released {{at}}"
   },
+  "documentSet": {
+    "title": "Document set",
+    "new": "New document set",
+    "name": "Name",
+    "hint": "A folder for one piece of work: its files share information, and you can save and restore versions of the whole set.",
+    "description": "Description",
+    "edit": "Edit set",
+    "saved": "Document set saved",
+    "shared": "Shared columns",
+    "sharedHint": "All files in the set get the value, now and when they are added. It can't be changed on a single file.",
+    "noColumns": "This library has no columns to share. Add columns in the library settings.",
+    "sharedOnFile": "Some values come from the document set and are changed there.",
+    "remove": "Turn into a folder",
+    "removeConfirm": "Turn this set into an ordinary folder? Its files stay; the versions of the set are deleted.",
+    "versions": "Set versions",
+    "versionsHint": "A version remembers which version each file had and the shared values.",
+    "comment": "Comment (optional)",
+    "capture": "Save version",
+    "captured": "Version {{number}} saved",
+    "noVersions": "No versions yet",
+    "version": "Version",
+    "captureInfo": "Saved",
+    "files": "{{count}} files",
+    "file": "File",
+    "state": {
+      "same": "Unchanged",
+      "changed": "Changed since",
+      "gone": "No longer here"
+    },
+    "restore": "Restore",
+    "restoreConfirm": "Put the files and shared values back to version {{number}}? Newer versions stay in each file's history.",
+    "restored": "Restored {{count}} files.",
+    "skipped": "{{count}} not restored: {{names}}"
+  },
   "retention": {
     "description": "Retention policies keep items for a set period; a legal hold blocks permanent deletion (even by administrators) until it is released.",
     "tabs": {

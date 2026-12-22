@@ -17,7 +17,7 @@ namespace BlueDrive.Application.Features.Libraries;
 /// and minor (0.1, 0.2 → "Xuất bản" 1.0): a minor version is a draft that only people allowed to see drafts get; limits of versions kept.
 /// </summary>
 public sealed class Libraries(IAppDbContext db, IFileContentService content, QuotaService quota, TimeProvider clock, Retention.RetentionService retention,
-    Lists.Keywords keywords)
+    Lists.Keywords keywords, DocumentSets sets)
 {
     /// <summary>The library of a place: the top folder when it is a library of its own, otherwise the Space's default library.</summary>
     public Task<LibrarySettings> ForAsync(Guid workspaceId, Guid? folderId, CancellationToken ct) => ForAsync(db, workspaceId, folderId, ct);
@@ -189,6 +189,7 @@ public sealed class Libraries(IAppDbContext db, IFileContentService content, Quo
             db.FileColumnValues.Add(new FileColumnValue { FileId = file.Id, ColumnId = c.Id, Value = value, TextValue = text, NumberValue = number, DateValue = date });
         }
         await db.SaveChangesAsync(ct);
+        await sets.ApplyToFileAsync(file.Id, file.FolderId, ct);
     }
 
     /// <summary>Checks a value and puts it in the file's column (not saved yet); false when the file has that value already.</summary>
@@ -203,16 +204,25 @@ public sealed class Libraries(IAppDbContext db, IFileContentService content, Quo
         if (json == "null")
         {
             if (row is null) return false;
+            await EnsureOwnValueAsync(file, column, ct);
             db.FileColumnValues.Remove(row);
             return true;
         }
         if (row is not null && row.TextValue == text) return false;
+        await EnsureOwnValueAsync(file, column, ct);
         if (row is null) db.FileColumnValues.Add(row = new FileColumnValue { FileId = file.Id, ColumnId = column.Id });
         row.Value = json;
         row.TextValue = text;
         row.NumberValue = number;
         row.DateValue = date;
         return true;
+    }
+
+    /// <summary>SP-172: a column shared by a document set is filled in on the set, not on one of its files.</summary>
+    private async Task EnsureOwnValueAsync(StoredFile file, LibraryColumn column, CancellationToken ct)
+    {
+        if ((await sets.SharedColumnsAsync(file.FolderId, ct)).Contains(column.Id))
+            throw new AppException($"Cột \"{column.Name}\" dùng chung cho cả bộ tài liệu; hãy sửa ở bộ tài liệu.");
     }
 
     /// <summary>Content of a file may change only when checked out by the person changing it, if the library requires it (spec 1.4).</summary>

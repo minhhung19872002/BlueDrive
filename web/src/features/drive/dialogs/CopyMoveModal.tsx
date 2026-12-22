@@ -150,7 +150,7 @@ export default function CopyMoveModal({ request, onClose }: { request: CopyMoveR
         title={blocked ? t('drive.picker.cannotIntoItself') : undefined}
       >
         <span className="bd-picker-cell-name">
-          <FileTypeIcon type={item.type} mediaType={item.mediaType} extension={item.extension} size={28} />
+          <FileTypeIcon type={item.type} mediaType={item.mediaType} extension={item.extension} isDocumentSet={item.isDocumentSet} size={28} />
           <span className="bd-picker-name-text">
             <span className="bd-picker-name">{item.name}</span>
             {!isFolder && <span className="bd-picker-meta">{formatBytes(item.sizeBytes)}</span>}

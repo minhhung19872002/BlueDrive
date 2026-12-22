@@ -95,8 +95,8 @@ export async function deleteColumn(workspaceId: string, libraryId: string, id: s
   await api.delete(`/workspaces/${workspaceId}/libraries/${libraryId}/columns/${id}`)
 }
 
-export async function getFileColumns(fileId: string): Promise<{ column: LibraryColumn; value: ColumnValue }[]> {
-  const { data } = await api.get<{ column: LibraryColumn; value: ColumnValue }[]>(`/files/${fileId}/columns`)
+export async function getFileColumns(fileId: string): Promise<{ column: LibraryColumn; value: ColumnValue; shared?: boolean }[]> {
+  const { data } = await api.get<{ column: LibraryColumn; value: ColumnValue; shared?: boolean }[]>(`/files/${fileId}/columns`)
   return data
 }
 

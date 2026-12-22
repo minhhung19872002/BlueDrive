@@ -12,7 +12,7 @@ public sealed record DriveItemDto(
     Guid Id, string Type, string Name, Guid WorkspaceId, Guid? ParentId, long SizeBytes, MediaType? MediaType, string? Extension, string? MimeType,
     DateTime CreatedAt, DateTime? UpdatedAt, Guid? CreatedBy, string? CreatedByName, bool IsStarred, bool HasThumbnail, ApprovalStatus? ApprovalStatus,
     int? VersionNo, string? Title, IReadOnlyList<string>? Tags, string? WorkspaceName = null, string? ThumbnailUrl = null,
-    Guid? ShortcutId = null, string? ShortcutState = null, Guid? CheckedOutBy = null, bool IsPinned = false);
+    Guid? ShortcutId = null, string? ShortcutState = null, Guid? CheckedOutBy = null, bool IsPinned = false, bool IsDocumentSet = false);
 
 /// <summary>Adds short-lived signed thumbnail URLs (usable in &lt;img src&gt;) to listing items.</summary>
 public static class ThumbnailUrls
@@ -35,7 +35,7 @@ public sealed record AccessFlags(bool CanView, bool CanDownload, bool CanEdit, b
 }
 
 public sealed record FolderInfoDto(Guid? Id, string Name, Guid WorkspaceId, string WorkspaceName, WorkspaceType WorkspaceType, Guid? ParentId,
-    bool RequiresApproval, bool BreakInheritance, IReadOnlyList<BreadcrumbItem> Breadcrumb, AccessFlags Access);
+    bool RequiresApproval, bool BreakInheritance, IReadOnlyList<BreadcrumbItem> Breadcrumb, AccessFlags Access, bool IsDocumentSet = false);
 
 public static class DriveProjection
 {
@@ -50,7 +50,7 @@ public static class DriveProjection
         f.Id, "folder", f.Name, f.WorkspaceId, f.ParentId, 0, null, null, null, f.CreatedAt, f.UpdatedAt, f.CreatedBy,
         db.Users.Where(u => u.Id == f.CreatedBy).Select(u => u.FullName).FirstOrDefault(),
         db.UserFavorites.Any(s => s.UserId == userId && s.ItemType == FavoriteItemType.Folder && s.ItemId == f.Id),
-        false, null, null, null, null, f.Workspace!.Name, null, null, null, null, f.PinnedAt != null));
+        false, null, null, null, null, f.Workspace!.Name, null, null, null, null, f.PinnedAt != null, f.IsDocumentSet));
 
     /// <summary>Hides not-yet-approved files from users who can neither edit nor approve (except their own uploads).</summary>
     public static IQueryable<StoredFile> VisibleApproval(IQueryable<StoredFile> q, ResourceAccess access, Guid userId)
@@ -160,7 +160,7 @@ public sealed class GetFolderInfoHandler(IAppDbContext db, ICurrentUser me, IRes
         var access = await auth.GetAccessAsync(uid, ResourceType.Folder, fid, ct);
         if (access.Level < AccessLevel.View) throw new NotFoundException("Không tìm thấy thư mục.");
         var crumbs = await FileLocation.BuildAsync(db, ws, folder, uid, ct, auth);
-        return new FolderInfoDto(folder.Id, folder.Name, ws.Id, wsName, ws.Type, folder.ParentId, folder.RequiresApproval, folder.BreakInheritance, crumbs, AccessFlags.From(access));
+        return new FolderInfoDto(folder.Id, folder.Name, ws.Id, wsName, ws.Type, folder.ParentId, folder.RequiresApproval, folder.BreakInheritance, crumbs, AccessFlags.From(access), folder.IsDocumentSet);
     }
 }
 

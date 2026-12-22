@@ -143,6 +143,85 @@ public class LibraryTests(ApiFactory factory)
         (await (await owner.GetAsync("/api/v1/catalogs/options")).Content.ReadAsStringAsync()).Should().NotContain(run);
     }
 
+    /// <summary>SP-172: files of a document set share column values however they get there, and the set has versions that can be restored.</summary>
+    [Fact]
+    public async Task A_document_set_shares_values_and_restores_its_versions()
+    {
+        var (owner, _, _) = await factory.CreateUserClientAsync("bien_tap");
+        var (viewer, viewerId, _) = await factory.CreateUserClientAsync("bien_tap");
+        var ws = (await (await owner.PostAsJsonAsync("/api/v1/workspaces", new { name = "Space hồ sơ", type = "group" })).ReadJsonAsync()).GetProperty("id").GetGuid();
+        await (await owner.PostAsJsonAsync($"/api/v1/workspaces/{ws}/members", new { userIds = new[] { viewerId }, role = "viewer" })).ReadJsonAsync();
+        var lib = (await (await owner.GetAsync($"/api/v1/workspaces/{ws}/libraries")).ReadJsonAsync()).EnumerateArray().Single().GetProperty("id").GetGuid();
+        var cols = $"/api/v1/workspaces/{ws}/libraries/{lib}/columns";
+        await (await owner.PostAsJsonAsync(cols, new { name = "Khách hàng", type = "text", required = true })).ReadJsonAsync();
+        await (await owner.PostAsJsonAsync(cols, new { name = "Giá trị", type = "number" })).ReadJsonAsync();
+        await (await owner.PostAsJsonAsync(cols, new { name = "Mã", type = "text", unique = true })).ReadJsonAsync();
+        async Task<JsonElement> Column(Guid file, string key) => (await (await owner.GetAsync($"/api/v1/files/{file}/columns")).ReadJsonAsync()).EnumerateArray().Single(c => c.GetProperty("column").GetProperty("key").GetString() == key);
+        async Task<string?> Customer(Guid file) => (await Column(file, "khach_hang")).GetProperty("value").GetString();
+        async Task<Guid> Up(Guid? folder, string name, byte n) => (await StorageTests.UploadAsync(owner, ws, folder, name, Png(n))).GetProperty("fileId").GetGuid();
+        async Task Transfer(string how, string type, Guid id, Guid? target) =>
+            (await owner.PostAsJsonAsync($"/api/v1/items/{how}", new { items = new[] { new { type, id } }, targetWorkspaceId = ws, targetFolderId = target })).IsSuccessStatusCode.Should().BeTrue();
+
+        (await viewer.PostAsJsonAsync($"/api/v1/workspaces/{ws}/document-sets", new { name = "Không được" })).IsSuccessStatusCode.Should().BeFalse();
+        var created = await (await owner.PostAsJsonAsync($"/api/v1/workspaces/{ws}/document-sets", new { name = "Hợp đồng 12", description = "Hồ sơ hợp đồng" })).ReadJsonAsync();
+        created.GetProperty("isDocumentSet").GetBoolean().Should().BeTrue();
+        var set = created.GetProperty("id").GetGuid();
+        var api = $"/api/v1/folders/{set}/document-set";
+        (await owner.PostAsJsonAsync($"/api/v1/workspaces/{ws}/document-sets", new { parentId = set, name = "Bộ con" })).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        var a = await Up(set, "a.png", 1);
+
+        // Saved values go to the files there; a column without duplicates can't be shared; a reader may not change the set.
+        (await owner.PutAsJsonAsync(api, new { shared = new { ma = "X" } })).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await viewer.PutAsJsonAsync(api, new { shared = new { khach_hang = "X" } })).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        (await owner.PutAsJsonAsync(api, new { description = "Hồ sơ hợp đồng", shared = new { khach_hang = "Công ty A" } })).StatusCode.Should().Be(HttpStatusCode.NoContent);
+        (await Customer(a)).Should().Be("Công ty A");
+        (await Column(a, "khach_hang")).GetProperty("shared").GetBoolean().Should().BeTrue();
+
+        // Uploaded, moved in (alone and inside a folder) and copied files get them; one file can't have another value, other columns are its own.
+        var b = await Up(set, "b.png", 2);
+        var outside = await Up(null, "c.png", 3);
+        var sub = (await (await owner.PostAsJsonAsync("/api/v1/folders", new { workspaceId = ws, name = "Phụ lục" })).ReadJsonAsync()).GetProperty("id").GetGuid();
+        var inner = await Up(sub, "d.png", 4);
+        (await owner.PutAsJsonAsync("/api/v1/files/columns", new { fileIds = new[] { outside }, values = new { khach_hang = "Công ty B" } })).StatusCode.Should().Be(HttpStatusCode.OK);
+        await Transfer("move", "file", outside, set);
+        await Transfer("move", "folder", sub, set);
+        foreach (var f in new[] { b, outside, inner }) (await Customer(f)).Should().Be("Công ty A");
+        (await owner.PutAsJsonAsync("/api/v1/files/columns", new { fileIds = new[] { a }, values = new { khach_hang = "Khác" } })).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await owner.PutAsJsonAsync("/api/v1/files/columns", new { fileIds = new[] { a }, values = new { gia_tri = 5 } })).StatusCode.Should().Be(HttpStatusCode.OK);
+
+        // A version of the set: what changed since is shown and put back; what was deleted is told, not brought back.
+        (await viewer.PostAsJsonAsync($"{api}/versions", new { })).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        (await (await owner.PostAsJsonAsync($"{api}/versions", new { comment = "Trước khi ký" })).ReadJsonAsync()).GetProperty("number").GetInt32().Should().Be(1);
+        var before = (await VersionsAsync(owner, a)).Count;
+        (await RawUploadAsync(owner, ws, set, "a.png", Png(9), a)).IsSuccessStatusCode.Should().BeTrue();
+        (await owner.PutAsJsonAsync(api, new { shared = new { khach_hang = "Công ty C" } })).StatusCode.Should().Be(HttpStatusCode.NoContent);
+        (await owner.PostAsJsonAsync("/api/v1/items/delete", new { items = new[] { new { type = "file", id = b } } })).IsSuccessStatusCode.Should().BeTrue();
+        var detail = await (await owner.GetAsync(api)).ReadJsonAsync();
+        var version = detail.GetProperty("versions").EnumerateArray().Single();
+        version.GetProperty("fileCount").GetInt32().Should().Be(4);
+        async Task<Dictionary<Guid, (string? State, string? Path)>> States(HttpClient c) => (await (await c.GetAsync($"{api}/versions/{version.GetProperty("id").GetGuid()}")).ReadJsonAsync()).EnumerateArray()
+            .ToDictionary(f => f.GetProperty("fileId").GetGuid(), f => (f.GetProperty("state").GetString(), f.GetProperty("path").GetString()));
+        (await States(owner)).Should().BeEquivalentTo(new Dictionary<Guid, (string?, string?)> { [a] = ("changed", ""), [b] = ("gone", ""), [outside] = ("same", ""), [inner] = ("same", "Phụ lục") });
+        (await States(viewer)).Keys.Should().BeEquivalentTo([a, outside, inner]);
+        var restored = await (await owner.PostAsJsonAsync($"{api}/versions/{version.GetProperty("id").GetGuid()}/restore", new { })).ReadJsonAsync();
+        restored.GetProperty("restored").GetInt32().Should().Be(1);
+        restored.GetProperty("skipped").EnumerateArray().Select(x => x.GetString()).Should().Equal("b.png");
+        (await VersionsAsync(owner, a)).Count.Should().Be(before + 2, "the history stays: one version uploaded, one restored");
+        (await States(owner))[a].State.Should().Be("same");
+        (await Customer(a)).Should().Be("Công ty A");
+
+        // A copy is a set of its own with the same values; no set goes into a set; back to a folder, the files keep their values.
+        await Transfer("copy", "folder", set, null);
+        var top = (await (await owner.GetAsync($"/api/v1/workspaces/{ws}/items")).ReadJsonAsync()).GetProperty("items").EnumerateArray().Where(i => i.GetProperty("isDocumentSet").GetBoolean()).Select(i => i.GetProperty("id").GetGuid()).ToList();
+        var copy = top.Single(id => id != set);
+        var copied = (await (await owner.GetAsync($"/api/v1/workspaces/{ws}/items?folderId={copy}")).ReadJsonAsync()).GetProperty("items").EnumerateArray().First(i => i.GetProperty("type").GetString() == "file").GetProperty("id").GetGuid();
+        (await Customer(copied)).Should().Be("Công ty A");
+        (await owner.PostAsJsonAsync("/api/v1/items/move", new { items = new[] { new { type = "folder", id = copy } }, targetWorkspaceId = ws, targetFolderId = set })).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await owner.DeleteAsync(api)).StatusCode.Should().Be(HttpStatusCode.NoContent);
+        (await Column(a, "khach_hang")).GetProperty("shared").GetBoolean().Should().BeFalse();
+        (await Customer(a)).Should().Be("Công ty A");
+    }
+
     [Fact]
     public async Task Columns_views_quick_edit_and_templates()
     {

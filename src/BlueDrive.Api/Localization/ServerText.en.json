@@ -1120,5 +1120,14 @@
  "Bạn không có quyền xoá cột site này.": "You don't have permission to delete this site column.",
  "Cột site không dùng được ở đây.": "This site column cannot be used here.",
  "Cột site này đã có ở đây.": "This site column is already here.",
- "Ở đây đã có một cột cùng mã.": "A column with the same code is already here."
+ "Ở đây đã có một cột cùng mã.": "A column with the same code is already here.",
+ "Ghi chú tối đa 500 ký tự.": "The comment can have up to 500 characters.",
+ "Không đặt được bộ tài liệu bên trong một bộ tài liệu khác.": "A document set can't be inside another document set.",
+ "Bạn không có quyền sửa bộ tài liệu này.": "You don't have permission to edit this document set.",
+ "Thư mục này không phải bộ tài liệu.": "This folder isn't a document set.",
+ "Thư viện không thể là bộ tài liệu.": "A library can't be a document set.",
+ "Cột \"{0}\" không cho trùng giá trị nên không dùng chung cho cả bộ được.": "The column \"{0}\" requires unique values, so it can't be shared by the whole set.",
+ "Bộ tài liệu có hơn {0} tệp, không ghi phiên bản cả bộ được.": "The document set has more than {0} files, so a version of the whole set can't be saved.",
+ "Bộ tài liệu đã có {0} phiên bản.": "The document set already has {0} versions.",
+ "Cột \"{0}\" dùng chung cho cả bộ tài liệu; hãy sửa ở bộ tài liệu.": "The column \"{0}\" is shared by the whole document set; change it on the document set."
 }

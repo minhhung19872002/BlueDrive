@@ -41,7 +41,7 @@ Sổ đối chiếu chưa thử trên SharePoint thật (Z6) — mọi so sánh 
 | 3. Trang (pages) | 36 | 1 | 1 | 0 | 2 | 40 |
 | 4. Khối nội dung (web parts) | 31 | 1 | 0 | 1 | 10 | 43 |
 | 5. Tin tức (news) | 12 | 0 | 0 | 0 | 2 | 14 |
-| 6. Thư viện tài liệu | 32 | 0 | 1 | 0 | 1 | 34 |
+| 6. Thư viện tài liệu | 33 | 0 | 0 | 0 | 1 | 34 |
 | 7. Danh sách (lists) | 44 | 0 | 0 | 2 | 2 | 48 |
 | 8. Siêu dữ liệu (term store, kiểu nội dung) | 12 | 0 | 0 | 0 | 1 | 13 |
 | 9. Tìm kiếm | 15 | 0 | 0 | 1 | 1 | 17 |
@@ -50,7 +50,7 @@ Sổ đối chiếu chưa thử trên SharePoint thật (Z6) — mọi so sánh 
 | 12. Quản trị site (phần người dùng chạm tới của SharePoint admin center) | 21 | 1 | 1 | 3 | 1 | 27 |
 | 13. Quy trình duyệt và tự động hoá | 3 | 0 | 0 | 1 | 3 | 7 |
 | 14. Di động và trợ năng | 7 | 1 | 0 | 0 | 1 | 9 |
-| **Tổng** | **281** | **5** | **3** | **10** | **28** | **327** |
+| **Tổng** | **282** | **5** | **2** | **10** | **28** | **327** |
 
 ## 1. Trang bắt đầu SharePoint (start page / home)
 
@@ -252,7 +252,7 @@ Sổ đối chiếu chưa thử trên SharePoint thật (Z6) — mọi so sánh 
 | SP-169 | Lịch sử phiên bản tệp, khôi phục | Có | `features/versions`; `Versions_saved_at_the_same_moment_each_get_a_number` | [LVer] |
 | SP-170 | Ai thấy bản nháp (draft item security) | Có | Cài đặt thư viện › *Ai thấy bản nháp*: mọi người đọc được / chỉ người sửa được (mặc định) / chỉ người duyệt và người tạo (cần bật phê duyệt nội dung); áp cho bản nháp và tệp chờ duyệt ở bộ máy quyền, danh sách, phiên bản, tải xuống, đồng bộ (`DraftVisibility`); `LibraryTests.Draft_item_security_shows_drafts_to_readers_editors_or_only_approvers` | [LVer] |
 | SP-171 | Phê duyệt nội dung thư viện | Có | `ContentApproval` (`contentApprovalHint`); trang `/approvals` | [LA] |
-| SP-172 | Document sets (bộ tài liệu) | Chưa | Không có trong mã | S: "Introduction to Document Sets" † |
+| SP-172 | Document sets (bộ tài liệu) | Có | *Mới* › *Bộ tài liệu* trong Space và site: thư mục có mô tả, cột dùng chung đẩy xuống mọi tệp (tải lên, chuyển, chép vào), phiên bản cả bộ và khôi phục (`DocumentSetFeatures.cs`, `LibraryTests.A_document_set_*`, `documentSet.layout.ts`); chưa có tệp mặc định tạo sẵn và trang chào tự thiết kế | S: "Introduction to Document Sets" † |
 | SP-173 | Mẫu tài liệu theo kiểu nội dung, nhiều kiểu nội dung/thư viện | Có | S-601; `TaxonomyTests.Content_types_inherit…` | S-601 (ledger) |
 | SP-174 | Cài đặt thư viện (tên, phiên bản, loại tệp cho phép, cỡ tối đa) | Có | `LibrarySettingsCard`; `AllowedExtensions`, `MaxFileSizeMb` (hơn SharePoint) | S: "What is a document library?" † |
 | SP-175 | Đồng bộ thư viện về máy (OneDrive sync, Files On-Demand) | Có | BlueDrive Desktop (Cloud Files), `/desktop-app`; E2E `desktop-app.spec.ts` | S: "Sync SharePoint and Teams files with your computer" † |
@@ -470,7 +470,7 @@ Các dòng `Chưa` / `Một phần` mà người dùng hằng ngày gặp, xếp
 | 13 | SP-110 | Khối List properties | Khối mới nhận sự kiện "chọn mục" từ khối `list` cùng trang (kênh trong `webparts/context.ts`), hiện các cột đã chọn |
 | 14 | SP-230 | Trang "Danh sách của tôi" | Route `/lists` gom danh sách gần đây/yêu thích giữa các site (bảng `recent_items` có sẵn), cắt quyền — **xong 15/12** |
 | 15 | SP-184 | Files that need attention | Truy vấn tệp thiếu cột bắt buộc của kiểu nội dung, đếm ở đầu thư viện, lọc nhanh để điền — **xong 15/12** |
-| 16 | SP-172 | Document sets | Thư mục có kiểu nội dung "bộ tài liệu": cột chung đẩy xuống tệp, trang chào, phiên bản cả bộ — công sức lớn, làm khi có khách cần |
+| 16 | SP-172 | Document sets | Thư mục có kiểu nội dung "bộ tài liệu": cột chung đẩy xuống tệp, trang chào, phiên bản cả bộ — **xong 23/12** |
 | 17 | SP-065 | Flexible section | Kiểu phần `flex` lưới 12 cột × hàng, khối có toạ độ (x, y, w, h), kiểm chồng lấn ở `PageContent`, Yjs giữ toạ độ như thuộc tính khối |
 | 18 | SP-026 | App bar | Thanh trái của BlueDrive thêm ngăn "Site của tôi / Tin của tôi / Tệp" dùng API sẵn có |
 | 19 | SP-280 | Sửa điều hướng tại chỗ | Nút "Sửa" trên `SiteNavMenu` mở `NavigationEditor` dạng ngăn kéo ngay trên site |

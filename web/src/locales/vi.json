@@ -1896,6 +1896,40 @@
     "held": "Đã đặt {{count}} giữ pháp lý",
     "released": "Đã gỡ {{at}}"
   },
+  "documentSet": {
+    "title": "Bộ tài liệu",
+    "new": "Bộ tài liệu mới",
+    "name": "Tên",
+    "hint": "Một thư mục cho một việc: các tệp dùng chung thông tin, và bạn lưu, khôi phục được phiên bản của cả bộ.",
+    "description": "Mô tả",
+    "edit": "Sửa bộ tài liệu",
+    "saved": "Đã lưu bộ tài liệu",
+    "shared": "Cột dùng chung",
+    "sharedHint": "Mọi tệp trong bộ nhận giá trị này, kể cả tệp thêm sau. Không sửa riêng ở một tệp được.",
+    "noColumns": "Thư viện này chưa có cột để dùng chung. Thêm cột trong cài đặt thư viện.",
+    "sharedOnFile": "Một số giá trị lấy từ bộ tài liệu và được sửa ở đó.",
+    "remove": "Chuyển thành thư mục",
+    "removeConfirm": "Chuyển bộ này thành thư mục thường? Các tệp giữ nguyên; các phiên bản của bộ bị xóa.",
+    "versions": "Phiên bản của bộ",
+    "versionsHint": "Mỗi phiên bản ghi lại từng tệp đang ở phiên bản nào và các giá trị dùng chung.",
+    "comment": "Ghi chú (không bắt buộc)",
+    "capture": "Lưu phiên bản",
+    "captured": "Đã lưu phiên bản {{number}}",
+    "noVersions": "Chưa có phiên bản",
+    "version": "Phiên bản",
+    "captureInfo": "Đã lưu",
+    "files": "{{count}} tệp",
+    "file": "Tệp",
+    "state": {
+      "same": "Không đổi",
+      "changed": "Đã sửa sau đó",
+      "gone": "Không còn ở đây"
+    },
+    "restore": "Khôi phục",
+    "restoreConfirm": "Đưa các tệp và giá trị dùng chung về phiên bản {{number}}? Các phiên bản mới hơn vẫn còn trong lịch sử của từng tệp.",
+    "restored": "Đã khôi phục {{count}} tệp.",
+    "skipped": "{{count}} tệp không khôi phục được: {{names}}"
+  },
   "retention": {
     "description": "Chính sách lưu giữ giữ tư liệu trong một thời gian; giữ pháp lý khóa xóa vĩnh viễn (kể cả quản trị) cho đến khi gỡ.",
     "tabs": {

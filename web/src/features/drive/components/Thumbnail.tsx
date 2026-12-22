@@ -13,7 +13,7 @@ export default function Thumbnail({ item, iconSize = 48 }: { item: DriveItem; ic
       {src && !failed ? (
         <img src={src} alt="" loading="lazy" decoding="async" draggable={false} onError={() => setFailedSrc(src)} />
       ) : (
-        <FileTypeIcon type={item.type} mediaType={item.mediaType} extension={item.extension} size={iconSize} />
+        <FileTypeIcon type={item.type} mediaType={item.mediaType} extension={item.extension} isDocumentSet={item.isDocumentSet} size={iconSize} />
       )}
     </div>
   )

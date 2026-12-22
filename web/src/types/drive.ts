@@ -71,6 +71,8 @@ export interface DriveItem {
   thumbnailUrl?: string | null
   /** Pinned to the top of its folder (SP-177). */
   isPinned?: boolean
+  /** A folder that is a document set (SP-172). */
+  isDocumentSet?: boolean
 }
 
 export interface BreadcrumbItem {
@@ -105,6 +107,7 @@ export interface FolderInfo {
   breakInheritance: boolean
   breadcrumb: BreadcrumbItem[]
   access: AccessFlags
+  isDocumentSet?: boolean
 }
 
 export interface FolderTreeNode {

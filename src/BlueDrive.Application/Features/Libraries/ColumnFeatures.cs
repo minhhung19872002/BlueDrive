@@ -19,7 +19,8 @@ namespace BlueDrive.Application.Features.Libraries;
 public sealed record LibraryColumnDto(Guid Id, Guid LibraryId, string Name, string Key, ColumnType Type, bool Required, bool Unique, JsonElement? DefaultValue,
     string? Validation, string? ValidationMessage, IReadOnlyList<string> Choices, Guid? CatalogId, int SortOrder);
 
-public sealed record FileColumnDto(LibraryColumnDto Column, JsonElement? Value);
+/// <param name="Shared">The value is the document set's (SP-172): it is changed there.</param>
+public sealed record FileColumnDto(LibraryColumnDto Column, JsonElement? Value, bool Shared = false);
 
 public static class ColumnValues
 {
@@ -181,7 +182,7 @@ public sealed record SetFolderDefaultsCommand(Guid FolderId, IReadOnlyDictionary
 
 public sealed record GetFolderDefaultsQuery(Guid FolderId) : IRequest<IReadOnlyDictionary<string, JsonElement?>>;
 
-public sealed class ColumnHandlers(IAppDbContext db, ICurrentUser me, IItemPermissionService engine, Libraries libraries, IAuditLogger audit)
+public sealed class ColumnHandlers(IAppDbContext db, ICurrentUser me, IItemPermissionService engine, Libraries libraries, DocumentSets sets, IAuditLogger audit)
     : IRequestHandler<ListColumnsQuery, IReadOnlyList<LibraryColumnDto>>, IRequestHandler<SaveColumnCommand, Guid>, IRequestHandler<DeleteColumnCommand, Unit>,
       IRequestHandler<GetFileColumnsQuery, IReadOnlyList<FileColumnDto>>, IRequestHandler<SetFileColumnsCommand, int>,
       IRequestHandler<SetFolderDefaultsCommand, Unit>, IRequestHandler<GetFolderDefaultsQuery, IReadOnlyDictionary<string, JsonElement?>>
@@ -247,6 +248,7 @@ public sealed class ColumnHandlers(IAppDbContext db, ICurrentUser me, IItemPermi
         var column = await db.LibraryColumns.FirstOrDefaultAsync(c => c.Id == cmd.Id && c.LibraryId == cmd.LibraryId, ct) ?? throw new NotFoundException("Không tìm thấy cột.");
         await db.FileColumnValues.Where(v => v.ColumnId == column.Id).ExecuteDeleteAsync(ct);
         await db.FolderColumnDefaults.Where(v => v.ColumnId == column.Id).ExecuteDeleteAsync(ct);
+        await db.DocumentSetValues.Where(v => v.ColumnId == column.Id).ExecuteDeleteAsync(ct);
         db.LibraryColumns.Remove(column);
         await db.SaveChangesAsync(ct);
         await audit.LogAsync(new AuditEntry(AuditAction.ConfigChange, ResourceType.Folder, cmd.LibraryId, column.Name, cmd.WorkspaceId, new { deletedColumn = column.Key }), ct);
@@ -261,7 +263,8 @@ public sealed class ColumnHandlers(IAppDbContext db, ICurrentUser me, IItemPermi
         var columns = await db.LibraryColumns.AsNoTracking().Where(c => c.LibraryId == library.Id).OrderBy(c => c.SortOrder).ThenBy(c => c.Name).ToListAsync(ct);
         var ids = columns.Select(c => c.Id).ToList();
         var values = await db.FileColumnValues.AsNoTracking().Where(v => v.FileId == file.Id && ids.Contains(v.ColumnId)).ToDictionaryAsync(v => v.ColumnId, v => v.Value, ct);
-        return columns.Select(c => new FileColumnDto(ColumnValues.ToDto(c), ColumnValues.Parse(values.GetValueOrDefault(c.Id)))).ToList();
+        var shared = await sets.SharedColumnsAsync(file.FolderId, ct);
+        return columns.Select(c => new FileColumnDto(ColumnValues.ToDto(c), ColumnValues.Parse(values.GetValueOrDefault(c.Id)), shared.Contains(c.Id))).ToList();
     }
 
     public async Task<int> Handle(SetFileColumnsCommand cmd, CancellationToken ct)

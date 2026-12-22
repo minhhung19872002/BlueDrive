@@ -6,6 +6,8 @@ interface FileTypeIconProps {
   type: ItemType
   mediaType?: MediaType | null
   extension?: string | null
+  /** A folder that is a document set (SP-172). */
+  isDocumentSet?: boolean
   size?: number
   style?: CSSProperties
 }
@@ -70,14 +72,15 @@ function badgeFor(mediaType: MediaType, ext: string): Badge {
  * File type icon: a sheet with a folded corner and a colored badge (W / X / P / PDF or a pictogram),
  * or a flat folder. Original SVG artwork (no third-party icon set), scales with `size`.
  */
-export default function FileTypeIcon({ type, mediaType, extension, size = 20, style }: FileTypeIconProps) {
+export default function FileTypeIcon({ type, mediaType, extension, isDocumentSet, size = 20, style }: FileTypeIconProps) {
   const { t } = useTranslation()
   const box: CSSProperties = { width: size, height: size, flex: 'none', display: 'inline-block', verticalAlign: 'middle', ...style }
   if (type === 'folder')
     return (
-      <svg viewBox="0 0 24 24" style={box} role="img" aria-label={t('common.folder')}>
+      <svg viewBox="0 0 24 24" style={box} role="img" aria-label={t(isDocumentSet ? 'documentSet.title' : 'common.folder')}>
         <path d="M2 5.5A1.5 1.5 0 0 1 3.5 4h5.3l2 2.2h9.7A1.5 1.5 0 0 1 22 7.7v10.8a1.5 1.5 0 0 1-1.5 1.5h-17A1.5 1.5 0 0 1 2 18.5Z" fill="#e8a317" />
         <path d="M2 8.6A1.5 1.5 0 0 1 3.5 7.1h17A1.5 1.5 0 0 1 22 8.6v9.9a1.5 1.5 0 0 1-1.5 1.5h-17A1.5 1.5 0 0 1 2 18.5Z" fill="#ffc83d" />
+        {isDocumentSet && <path d="M8 10h8v7.5H8ZM9.5 12h5M9.5 13.8h5M9.5 15.6h3" fill="#fff" stroke="#8a5a00" strokeWidth="0.9" />}
       </svg>
     )
   const ext = (extension ?? '').toLowerCase().replace(/^\./, '')
