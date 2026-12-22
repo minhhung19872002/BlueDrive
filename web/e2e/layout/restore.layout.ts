@@ -49,7 +49,7 @@ test('a ransomware notice leads to the moment before the attack', async ({ page 
   at.setMilliseconds(0)
   await page.goto(`/restore?workspace=w1&reason=ransomware&at=${at.toISOString().replace('.000Z', 'Z')}`)
   await expect(page.getByText('Signs of ransomware')).toBeVisible()
-  await expect(page.getByText('Earlier content')).toBeVisible()
+  await expect(page.getByText('Earlier content', { exact: true })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Restore', exact: true })).toBeEnabled()
   expect(asked[0]).toBe(at.toISOString())
 })
