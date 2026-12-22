@@ -67,4 +67,51 @@ public class LibraryRuleTests(ApiFactory factory)
         await RunAsync();
         (await NotesAsync(member)).Should().HaveCount(before);
     }
+
+    [Fact]
+    public async Task Rules_set_a_column_and_never_chase_each_other()
+    {
+        var (owner, ownerId, _) = await factory.CreateUserClientAsync("bien_tap");
+        var ws = (await (await owner.PostAsJsonAsync("/api/v1/workspaces", new { name = "Space đặt giá trị", type = "group" })).ReadJsonAsync()).GetProperty("id").GetGuid();
+        var lib = (await (await owner.GetAsync($"/api/v1/workspaces/{ws}/libraries")).ReadJsonAsync()).EnumerateArray().Single().GetProperty("id").GetGuid();
+        var rules = $"/api/v1/workspaces/{ws}/libraries/{lib}/rules";
+        async Task ColumnAsync(object body) => (await owner.PostAsJsonAsync($"/api/v1/workspaces/{ws}/libraries/{lib}/columns", body)).EnsureSuccessStatusCode();
+        await ColumnAsync(new { name = "Trạng thái", type = "choice", choices = new[] { "Nháp", "Đã duyệt" } });
+        await ColumnAsync(new { name = "Giai đoạn", type = "choice", choices = new[] { "Mới", "Xong" } });
+        await ColumnAsync(new { name = "Số hiệu", type = "text", unique = true });
+        async Task<string?> ValueAsync(Guid file, string key) =>
+            (await (await owner.GetAsync($"/api/v1/files/{file}/columns")).ReadJsonAsync()).EnumerateArray()
+            .Single(c => c.GetProperty("column").GetProperty("key").GetString() == key).GetProperty("value") is { ValueKind: System.Text.Json.JsonValueKind.String } v ? v.GetString() : null;
+
+        // Nothing to do, a value the column doesn't take, a unique column, the watched column itself, a deleted file: refused.
+        foreach (var bad in new object[]
+                 {
+                     new { name = "x", trigger = "file_added" },
+                     new { name = "x", trigger = "file_added", setColumnKey = "trang_thai", setValue = "Lạ" },
+                     new { name = "x", trigger = "file_added", setColumnKey = "so_hieu", setValue = "1" },
+                     new { name = "x", trigger = "column_changed", columnKey = "trang_thai", setColumnKey = "trang_thai", setValue = "Nháp" },
+                     new { name = "x", trigger = "file_deleted", setColumnKey = "trang_thai", setValue = "Nháp" },
+                 })
+            (await owner.PostAsJsonAsync(rules, bad)).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+
+        var made = await (await owner.PostAsJsonAsync(rules, new { name = "Tệp mới là nháp", trigger = "file_added", setColumnKey = "trang_thai", setValue = "Nháp" })).ReadJsonAsync();
+        made.GetProperty("setColumnKey").GetString().Should().Be("trang_thai");
+        made.GetProperty("setValue").GetString().Should().Be("Nháp");
+        made.GetProperty("people").GetArrayLength().Should().Be(0);
+        (await owner.PostAsJsonAsync(rules, new { name = "Duyệt là xong", trigger = "column_changed", columnKey = "trang_thai", equalsText = "Đã duyệt", setColumnKey = "giai_doan", setValue = "Xong" })).EnsureSuccessStatusCode();
+        // The other way round: with the rule above these two would change the file for ever.
+        (await owner.PostAsJsonAsync(rules, new { name = "Xong về nháp", trigger = "column_changed", columnKey = "giai_doan", equalsText = "Xong", userIds = new[] { ownerId }, setColumnKey = "trang_thai", setValue = "Nháp" })).EnsureSuccessStatusCode();
+
+        var file = (await StorageTests.UploadAsync(owner, ws, null, "moi.txt", Encoding.UTF8.GetBytes("x"))).GetProperty("fileId").GetGuid();
+        await RunAsync();
+        (await ValueAsync(file, "trang_thai")).Should().Be("Nháp");
+        (await ValueAsync(file, "giai_doan")).Should().BeNull();
+
+        (await owner.PutAsJsonAsync("/api/v1/files/columns", new { fileIds = new[] { file }, values = new { trang_thai = "Đã duyệt" } })).EnsureSuccessStatusCode();
+        await RunAsync();
+        await RunAsync();
+        (await ValueAsync(file, "giai_doan")).Should().Be("Xong");
+        (await ValueAsync(file, "trang_thai")).Should().Be("Đã duyệt", "a value set by a rule does not make another rule set values");
+        (await NotesAsync(owner)).Should().ContainSingle(n => n.StartsWith("Xong về nháp"), "but it is still told to people");
+    }
 }

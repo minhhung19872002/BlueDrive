@@ -207,6 +207,8 @@ export interface LibraryRule {
   people: { id: string; name: string }[]
   email: boolean
   enabled: boolean
+  setColumnKey: string | null
+  setValue: ColumnValue
 }
 
 export interface LibraryRuleInput {
@@ -217,6 +219,8 @@ export interface LibraryRuleInput {
   userIds: string[]
   email: boolean
   enabled: boolean
+  setColumnKey: string | null
+  setValue: ColumnValue
 }
 
 export async function listLibraryRules(workspaceId: string, libraryId: string): Promise<LibraryRule[]> {

@@ -784,7 +784,7 @@
     "rules": {
       "button": "Quy tắc",
       "title": "Quy tắc của thư viện",
-      "hint": "Khi tệp trong thư viện có thay đổi, những người bạn chọn được báo trong ứng dụng và (nếu muốn) qua email. Mỗi người chỉ được báo về tệp mình xem được.",
+      "hint": "Khi tệp trong thư viện có thay đổi, BlueDrive có thể đặt giá trị một cột và báo cho những người bạn chọn, trong ứng dụng và qua email. Mỗi người chỉ được báo về tệp mình xem được.",
       "empty": "Chưa có quy tắc.",
       "add": "Quy tắc mới",
       "name": "Tên quy tắc",
@@ -806,7 +806,13 @@
       "disabled": "Đã tắt quy tắc",
       "on": "Bật quy tắc",
       "deleteConfirm": "Xoá quy tắc này?",
-      "describe": "{{when}} → báo cho {{people}}",
+      "setColumn": "Đặt cột",
+      "setNothing": "Không đặt giá trị",
+      "setTo": "Thành giá trị",
+      "setEmptyHint": "Để trống để xoá giá trị của cột.",
+      "describeSet": "đặt \"{{column}}\" thành \"{{value}}\"",
+      "describeSetOnly": "đặt \"{{column}}\"",
+      "describeNotify": "báo cho {{people}}",
       "describeColumn": "\"{{column}}\" thay đổi",
       "describeColumnValue": "\"{{column}}\" đổi thành \"{{value}}\""
     },

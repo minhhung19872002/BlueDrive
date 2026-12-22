@@ -190,6 +190,28 @@ public sealed class Libraries(IAppDbContext db, IFileContentService content, Quo
         await db.SaveChangesAsync(ct);
     }
 
+    /// <summary>Checks a value and puts it in the file's column (not saved yet); false when the file has that value already.</summary>
+    public async Task<bool> SetValueAsync(StoredFile file, LibraryColumn column, System.Text.Json.JsonElement raw, CancellationToken ct)
+    {
+        var (json, text, number, date) = ColumnValues.Normalize(column, raw);
+        if (column.Unique && text is not null && await db.FileColumnValues.AnyAsync(v => v.ColumnId == column.Id && v.FileId != file.Id && v.TextValue == text, ct))
+            throw new ConflictException($"Giá trị \"{text}\" đã có ở tệp khác trong cột \"{column.Name}\" (cột không cho trùng).");
+        var row = await db.FileColumnValues.FirstOrDefaultAsync(v => v.FileId == file.Id && v.ColumnId == column.Id, ct);
+        if (json == "null")
+        {
+            if (row is null) return false;
+            db.FileColumnValues.Remove(row);
+            return true;
+        }
+        if (row is not null && row.TextValue == text) return false;
+        if (row is null) db.FileColumnValues.Add(row = new FileColumnValue { FileId = file.Id, ColumnId = column.Id });
+        row.Value = json;
+        row.TextValue = text;
+        row.NumberValue = number;
+        row.DateValue = date;
+        return true;
+    }
+
     /// <summary>Content of a file may change only when checked out by the person changing it, if the library requires it (spec 1.4).</summary>
     public async Task EnsureMayChangeContentAsync(StoredFile file, Guid uid, CancellationToken ct)
     {

@@ -316,7 +316,7 @@ public partial class AppDbContext : DbContext, IAppDbContext, IDataProtectionKey
             e.HasIndex(x => new { x.ResourceType, x.ResourceId });
         });
         b.Entity<ShareLink>(e => { e.HasIndex(x => x.TokenHash).IsUnique(); e.Property(x => x.TokenHash).HasMaxLength(64); e.HasIndex(x => new { x.ResourceType, x.ResourceId }); });
-        b.Entity<LibraryRule>(e => { e.HasIndex(x => x.LibraryId); e.Property(x => x.Name).HasMaxLength(200); e.Property(x => x.ColumnKey).HasMaxLength(100); e.Property(x => x.EqualsText).HasMaxLength(500); });
+        b.Entity<LibraryRule>(e => { e.HasIndex(x => x.LibraryId); e.Property(x => x.Name).HasMaxLength(200); e.Property(x => x.ColumnKey).HasMaxLength(100); e.Property(x => x.EqualsText).HasMaxLength(500); e.Property(x => x.SetColumnKey).HasMaxLength(100); e.Property(x => x.SetValue).HasColumnType("jsonb"); });
         b.Entity<SearchQueryLog>(e => { e.Property(x => x.Query).HasMaxLength(200); e.Property(x => x.Scope).HasMaxLength(16); e.HasIndex(x => x.At); });
         b.Entity<QuickAccessPin>(e => { e.HasIndex(x => new { x.UserId, x.WorkspaceId }).IsUnique(); e.HasIndex(x => x.WorkspaceId); });
         b.Entity<FolderAlert>(e => { e.HasIndex(x => new { x.UserId, x.WorkspaceId, x.FolderId }).IsUnique().AreNullsDistinct(false); e.HasIndex(x => x.WorkspaceId); });

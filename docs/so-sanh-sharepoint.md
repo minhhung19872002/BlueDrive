@@ -41,7 +41,7 @@ Sổ đối chiếu chưa thử trên SharePoint thật (Z6) — mọi so sánh 
 | 3. Trang (pages) | 36 | 1 | 1 | 0 | 2 | 40 |
 | 4. Khối nội dung (web parts) | 31 | 1 | 0 | 1 | 10 | 43 |
 | 5. Tin tức (news) | 12 | 0 | 0 | 0 | 2 | 14 |
-| 6. Thư viện tài liệu | 31 | 1 | 1 | 0 | 1 | 34 |
+| 6. Thư viện tài liệu | 32 | 0 | 1 | 0 | 1 | 34 |
 | 7. Danh sách (lists) | 42 | 1 | 1 | 2 | 2 | 48 |
 | 8. Siêu dữ liệu (term store, kiểu nội dung) | 11 | 1 | 0 | 0 | 1 | 13 |
 | 9. Tìm kiếm | 14 | 0 | 1 | 1 | 1 | 17 |
@@ -50,7 +50,7 @@ Sổ đối chiếu chưa thử trên SharePoint thật (Z6) — mọi so sánh 
 | 12. Quản trị site (phần người dùng chạm tới của SharePoint admin center) | 19 | 1 | 3 | 3 | 1 | 27 |
 | 13. Quy trình duyệt và tự động hoá | 3 | 0 | 0 | 1 | 3 | 7 |
 | 14. Di động và trợ năng | 7 | 1 | 0 | 0 | 1 | 9 |
-| **Tổng** | **268** | **13** | **8** | **10** | **28** | **327** |
+| **Tổng** | **269** | **12** | **8** | **10** | **28** | **327** |
 
 ## 1. Trang bắt đầu SharePoint (start page / home)
 
@@ -261,7 +261,7 @@ Sổ đối chiếu chưa thử trên SharePoint thật (Z6) — mọi so sánh 
 | SP-178 | Liên kết chia sẻ (Anyone / Org / người cụ thể, hết hạn, chặn tải) | Có | Sổ quản trị §3; `Link_cannot_be_switched_to_download_without_download_right`, `SharingModelTests` | [SH] |
 | SP-179 | Manage access (quyền của tệp/thư mục) | Có | Hộp thoại quyền BlueDrive (S-111) | [SH] |
 | SP-180 | Bình luận trên tệp | Có | `features/comments` | — |
-| SP-181 | Quy tắc thư viện (Rules: khi tệp đổi thì báo/đặt giá trị) | Một phần | Thư viện › *Quy tắc* (người quản lý thư viện): khi có tệp mới / tệp được sửa / tệp bị xoá / một cột đổi (thành giá trị chọn) → báo người được chọn trong ứng dụng + email; Worker `library-rules` đọc nhật ký kiểm toán, mỗi người chỉ được báo tệp mình xem được (`LibraryRuleTests`). Chưa có hành động "đặt giá trị cột" (giá trị mặc định theo thư mục thay phần lớn) | [LR] |
+| SP-181 | Quy tắc thư viện (Rules: khi tệp đổi thì báo/đặt giá trị) | Có | Thư viện › *Quy tắc* (người quản lý thư viện): khi có tệp mới / tệp được sửa / tệp bị xoá / một cột đổi (thành giá trị chọn) → báo người được chọn trong ứng dụng + email và/hoặc **đặt giá trị một cột** (theo quyền của người lưu quy tắc sau cùng; giá trị do quy tắc đặt không kích quy tắc khác đặt tiếp); Worker `library-rules` đọc nhật ký kiểm toán, mỗi người chỉ được báo tệp mình xem được (`LibraryRuleTests`, `rules.layout.ts`). Chạy 5 phút một lần, không tức thời | [LR] |
 | SP-182 | "Notify me" / thông báo khi tệp trong thư viện đổi | Có | Nút chuông *Báo cho tôi* trên thanh công cụ của thư mục/thư viện: Tắt / Ngay khi có thay đổi / Tóm tắt hằng ngày; Worker đọc nhật ký kiểm toán mỗi 5 phút, chỉ báo thay đổi của người khác trên tệp người nhận còn xem được, trong ứng dụng + email (`FolderAlertTests`) | [LAl] |
 | SP-183 | File request (thu tệp từ người khác, chỉ tải lên) | Có | Như OD-051: lệnh *Yêu cầu tệp* trên thư mục của thư viện, trang `/r/{token}` không lộ nội dung thư mục (`FileRequestTests`) | S: "Create a file request" † |
 | SP-184 | Files that need attention (thiếu cột bắt buộc) | Có | Thư viện (tab dạng xem): nút *Tệp cần chú ý: N* khi có tệp thiếu giá trị cột bắt buộc (mọi thư mục, theo quyền xem); bấm để lọc và bật sửa nhanh (`?attention=true`, `needAttention` — `LibraryTests.Files_that_need_attention…`) | S: "What is a document library?" † |

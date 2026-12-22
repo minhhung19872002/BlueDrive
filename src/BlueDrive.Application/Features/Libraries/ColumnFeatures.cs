@@ -278,20 +278,7 @@ public sealed class ColumnHandlers(IAppDbContext db, ICurrentUser me, IItemPermi
             foreach (var (key, raw) in cmd.Values)
             {
                 if (!columns.TryGetValue(key, out var column)) throw new AppException($"Thư viện \"{library.Name}\" không có cột \"{key}\".");
-                var (json, text, number, date) = ColumnValues.Normalize(column, raw);
-                if (column.Unique && text is not null && await db.FileColumnValues.AnyAsync(v => v.ColumnId == column.Id && v.FileId != file.Id && v.TextValue == text, ct))
-                    throw new ConflictException($"Giá trị \"{text}\" đã có ở tệp khác trong cột \"{column.Name}\" (cột không cho trùng).");
-                var row = await db.FileColumnValues.FirstOrDefaultAsync(v => v.FileId == file.Id && v.ColumnId == column.Id, ct);
-                if (json == "null")
-                {
-                    if (row is not null) db.FileColumnValues.Remove(row);
-                    continue;
-                }
-                if (row is null) db.FileColumnValues.Add(row = new FileColumnValue { FileId = file.Id, ColumnId = column.Id });
-                row.Value = json;
-                row.TextValue = text;
-                row.NumberValue = number;
-                row.DateValue = date;
+                await libraries.SetValueAsync(file, column, raw, ct);
             }
             file.Revision++;
             await db.SaveChangesAsync(ct);

@@ -10,21 +10,23 @@ using BlueDrive.Domain.Permissions;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Logging;
 
 namespace BlueDrive.Application.Features.Libraries;
 
 // SharePoint's library rules (SP-181, "Automate → Rules"): when a file is added, changed or deleted, or a column takes a value, notify the
-// people chosen — in the app and, if asked, by email. Who manages the library's settings makes them; the Worker runs them from the audit log.
+// people chosen — in the app and, if asked, by email — and/or set a column of the file to a value. Who manages the library's settings makes
+// them; the Worker runs them from the audit log.
 
 public sealed record RulePersonDto(Guid Id, string Name);
 
 public sealed record LibraryRuleDto(Guid Id, string Name, LibraryRuleTrigger Trigger, string? ColumnKey, string? EqualsText, IReadOnlyList<RulePersonDto> People,
-    bool Email, bool Enabled);
+    bool Email, bool Enabled, string? SetColumnKey, JsonElement? SetValue);
 
 public sealed record ListLibraryRulesQuery(Guid WorkspaceId, Guid LibraryId) : IRequest<IReadOnlyList<LibraryRuleDto>>;
 
 public sealed record SaveLibraryRuleCommand(Guid WorkspaceId, Guid LibraryId, Guid? Id, string Name, LibraryRuleTrigger Trigger, string? ColumnKey, string? EqualsText,
-    IReadOnlyList<Guid> UserIds, bool Email, bool Enabled = true) : IRequest<LibraryRuleDto>;
+    IReadOnlyList<Guid>? UserIds, bool Email, bool Enabled = true, string? SetColumnKey = null, JsonElement? SetValue = null) : IRequest<LibraryRuleDto>;
 
 public sealed record DeleteLibraryRuleCommand(Guid WorkspaceId, Guid LibraryId, Guid Id) : IRequest<Unit>;
 
@@ -48,7 +50,8 @@ public sealed class LibraryRuleHandlers(IAppDbContext db, ICurrentUser me, IItem
         var ids = rules.SelectMany(r => r.UserIds).Distinct().ToList();
         var names = await db.Users.AsNoTracking().Where(u => ids.Contains(u.Id)).ToDictionaryAsync(u => u.Id, u => u.FullName, ct);
         return rules.Select(r => new LibraryRuleDto(r.Id, r.Name, r.Trigger, r.ColumnKey, r.EqualsText,
-            r.UserIds.Where(names.ContainsKey).Select(u => new RulePersonDto(u, names[u])).ToList(), r.Email, r.Enabled)).ToList();
+            r.UserIds.Where(names.ContainsKey).Select(u => new RulePersonDto(u, names[u])).ToList(), r.Email, r.Enabled,
+            r.SetColumnKey, ColumnValues.Parse(r.SetValue))).ToList();
     }
 
     public async Task<IReadOnlyList<LibraryRuleDto>> Handle(ListLibraryRulesQuery q, CancellationToken ct)
@@ -64,7 +67,8 @@ public sealed class LibraryRuleHandlers(IAppDbContext db, ICurrentUser me, IItem
         var name = cmd.Name?.Trim() ?? "";
         if (name.Length is 0 or > 200) throw new AppException("Tên quy tắc phải có từ 1 đến 200 ký tự.");
         var people = cmd.UserIds?.Distinct().ToList() ?? [];
-        if (people.Count is 0 or > 50) throw new AppException("Quy tắc phải báo cho từ 1 đến 50 người.");
+        var setKey = string.IsNullOrWhiteSpace(cmd.SetColumnKey) ? null : cmd.SetColumnKey.Trim();
+        if (people.Count > 50 || (people.Count == 0 && setKey is null)) throw new AppException("Quy tắc phải báo cho từ 1 đến 50 người hoặc đặt giá trị một cột.");
         if (await db.Users.CountAsync(u => people.Contains(u.Id), ct) != people.Count) throw new AppException("Có người nhận không tồn tại.");
         string? column = null, equals = null;
         if (cmd.Trigger == LibraryRuleTrigger.ColumnChanged)
@@ -75,6 +79,17 @@ public sealed class LibraryRuleHandlers(IAppDbContext db, ICurrentUser me, IItem
             equals = string.IsNullOrWhiteSpace(cmd.EqualsText) ? null : cmd.EqualsText.Trim();
             if (equals is { Length: > 500 }) throw new AppException("Giá trị so sánh tối đa 500 ký tự.");
         }
+        string? setValue = null;
+        if (setKey is not null)
+        {
+            if (cmd.Trigger == LibraryRuleTrigger.FileDeleted) throw new AppException("Quy tắc khi tệp bị xoá chỉ báo tin, không đặt giá trị cột.");
+            if (setKey == column) throw new AppException("Hãy đặt giá trị cho cột khác với cột đang theo dõi.");
+            var target = await db.LibraryColumns.AsNoTracking().FirstOrDefaultAsync(c => c.LibraryId == cmd.LibraryId && c.Key == setKey, ct)
+                         ?? throw new AppException("Hãy chọn một cột của thư viện.");
+            if (target.Unique) throw new AppException("Cột không cho trùng không đặt cùng một giá trị cho nhiều tệp được.");
+            var json = ColumnValues.Normalize(target, cmd.SetValue ?? default).Json;
+            setValue = json == "null" ? null : json;
+        }
         var rule = cmd.Id is { } id
             ? await db.LibraryRules.FirstOrDefaultAsync(r => r.Id == id && r.LibraryId == cmd.LibraryId && r.WorkspaceId == cmd.WorkspaceId, ct)
               ?? throw new NotFoundException("Không tìm thấy quy tắc.")
@@ -84,17 +99,21 @@ public sealed class LibraryRuleHandlers(IAppDbContext db, ICurrentUser me, IItem
             // A new rule acts on what happens from now on.
             rule = new LibraryRule
             {
-                WorkspaceId = cmd.WorkspaceId, LibraryId = cmd.LibraryId, CreatedBy = uid, CreatedAt = clock.GetUtcNow().UtcDateTime,
+                WorkspaceId = cmd.WorkspaceId, LibraryId = cmd.LibraryId, CreatedAt = clock.GetUtcNow().UtcDateTime,
                 LastAuditId = await db.AuditLogs.MaxAsync(a => (long?)a.Id, ct) ?? 0,
             };
             db.LibraryRules.Add(rule);
         }
+        // Values are set with the rights of who saved the rule last, never with those of someone whose rule was changed by another.
+        rule.CreatedBy = uid;
         rule.Name = name;
         rule.Trigger = cmd.Trigger;
         rule.ColumnKey = column;
         rule.EqualsText = equals;
         rule.UserIds = people;
         rule.Email = cmd.Email;
+        rule.SetColumnKey = setKey;
+        rule.SetValue = setValue;
         rule.Enabled = cmd.Enabled;
         await db.SaveChangesAsync(ct);
         return (await DtosAsync([rule], ct))[0];
@@ -109,9 +128,10 @@ public sealed class LibraryRuleHandlers(IAppDbContext db, ICurrentUser me, IItem
 }
 
 /// <summary>Run by the Worker every few minutes: each rule reads the audit log of its Space after the last entry it saw.</summary>
-public sealed class LibraryRuleRunner(IAppDbContext db, Libraries libraries, IResourceAuthorizationService auth, IUserNotifier notify, IUserEmailQueue email,
-    IConfiguration config)
+public sealed class LibraryRuleRunner(IAppDbContext db, Libraries libraries, IResourceAuthorizationService auth, IItemPermissionService engine, IAuditLogger audit,
+    IUserNotifier notify, IUserEmailQueue email, IConfiguration config, ILogger<LibraryRuleRunner> logger)
 {
+    private const int Batch = 500;
     private const int Listed = 10;
 
     private static AuditAction[] ActionsOf(LibraryRuleTrigger t) => t switch
@@ -135,10 +155,11 @@ public sealed class LibraryRuleRunner(IAppDbContext db, Libraries libraries, IRe
             var entries = await db.AuditLogs.AsNoTracking()
                 .Where(a => a.Id > rule.LastAuditId && a.Id <= top && a.WorkspaceId == rule.WorkspaceId && a.ResourceType == ResourceType.File && a.ResourceId != null
                     && actions.Contains(a.Action))
-                .OrderBy(a => a.Id).Take(500)
-                .Select(a => new { FileId = a.ResourceId!.Value, a.ResourceName, a.UserId, a.Detail })
+                .OrderBy(a => a.Id).Take(Batch)
+                .Select(a => new { a.Id, FileId = a.ResourceId!.Value, a.ResourceName, a.UserId, a.Detail })
                 .ToListAsync(ct);
-            rule.LastAuditId = top;
+            // A full batch: the rest is read by the next run.
+            rule.LastAuditId = entries.Count == Batch ? entries[^1].Id : top;
             if (entries.Count == 0) continue;
 
             if (rule.Trigger == LibraryRuleTrigger.ColumnChanged) entries = entries.Where(e => Changed(e.Detail, rule.ColumnKey!)).ToList();
@@ -164,6 +185,13 @@ public sealed class LibraryRuleRunner(IAppDbContext db, Libraries libraries, IRe
                 matched.Add((f.Id, e.ResourceName ?? f.Name, f.IsDeleted, e.UserId));
             }
             if (matched.Count == 0) continue;
+            if (rule.SetColumnKey is not null)
+            {
+                // Values set by a rule don't make another rule set values: two rules could otherwise change a file back and forth for ever.
+                var byPeople = entries.Where(e => !ByRule(e.Detail)).Select(e => e.FileId).ToHashSet();
+                await SetAsync(rule, matched.Select(m => m.FileId).Where(byPeople.Contains).ToList(), ct);
+            }
+            if (rule.UserIds.Count == 0) continue;
             sent += await SendAsync(rule, column?.Name, matched, ct);
         }
         await db.SaveChangesAsync(ct);
@@ -183,6 +211,55 @@ public sealed class LibraryRuleRunner(IAppDbContext db, Libraries libraries, IRe
         catch (JsonException)
         {
             return false;
+        }
+    }
+
+    private static bool ByRule(string? detail)
+    {
+        if (string.IsNullOrEmpty(detail)) return false;
+        try
+        {
+            using var doc = JsonDocument.Parse(detail);
+            return doc.RootElement.ValueKind == JsonValueKind.Object && doc.RootElement.TryGetProperty("libraryRule", out _);
+        }
+        catch (JsonException)
+        {
+            return false;
+        }
+    }
+
+    /// <summary>
+    /// Sets the rule's column on files that its last editor may still edit. A value the column no longer takes (a choice removed, another type)
+    /// is skipped and logged; the other files and rules go on.
+    /// </summary>
+    private async Task SetAsync(LibraryRule rule, List<Guid> fileIds, CancellationToken ct)
+    {
+        var column = await db.LibraryColumns.AsNoTracking().FirstOrDefaultAsync(c => c.LibraryId == rule.LibraryId && c.Key == rule.SetColumnKey, ct);
+        var editor = await db.Users.AsNoTracking().Where(u => u.Id == rule.CreatedBy && u.IsActive).Select(u => new { u.Id, u.Username }).FirstOrDefaultAsync(ct);
+        if (column is null || editor is null)
+        {
+            logger.LogWarning("Quy tắc thư viện {Rule} không đặt được giá trị: cột hoặc người lưu quy tắc không còn", rule.Id);
+            return;
+        }
+        var value = ColumnValues.Parse(rule.SetValue) ?? default;
+        foreach (var id in fileIds)
+        {
+            if (!await engine.HasAsync(editor.Id, id, AccessRight.EditItems, ct)) continue;
+            var file = await db.Files.FirstOrDefaultAsync(f => f.Id == id && !f.IsDeleted, ct);
+            if (file is null) continue;
+            try
+            {
+                if (!await libraries.SetValueAsync(file, column, value, ct)) continue;
+            }
+            catch (AppException ex)
+            {
+                logger.LogWarning("Quy tắc thư viện {Rule} không đặt được giá trị cho tệp {File}: {Reason}", rule.Id, id, ex.Message);
+                continue;
+            }
+            file.Revision++;
+            await db.SaveChangesAsync(ct);
+            await audit.LogAsync(new AuditEntry(AuditAction.Edit, ResourceType.File, file.Id, file.Name, file.WorkspaceId,
+                new { columns = new[] { column.Key }, libraryRule = rule.Id, ruleName = rule.Name }, editor.Id, editor.Username), ct);
         }
     }
 

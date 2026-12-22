@@ -636,7 +636,12 @@ public class LibraryRule : Entity
     public string? EqualsText { get; set; }
     public List<Guid> UserIds { get; set; } = [];
     public bool Email { get; set; }
+    /// <summary>The column to set on the file (null = the rule only notifies).</summary>
+    public string? SetColumnKey { get; set; }
+    /// <summary>The value to set, as JSON (null = clear the column).</summary>
+    public string? SetValue { get; set; }
     public bool Enabled { get; set; } = true;
+    /// <summary>Who saved the rule last: values are set with this person's rights.</summary>
     public Guid CreatedBy { get; set; }
     public DateTime CreatedAt { get; set; }
     public long LastAuditId { get; set; }

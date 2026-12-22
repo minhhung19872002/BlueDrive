@@ -7,6 +7,7 @@ import {
   deleteLibraryRule,
   listLibraryRules,
   saveLibraryRule,
+  type ColumnValue,
   type LibraryColumn,
   type LibraryRule,
   type LibraryRuleInput,
@@ -14,6 +15,8 @@ import {
 } from '@/api/libraries'
 import { useApiMutation } from '@/hooks/useApiMutation'
 import PrincipalSelect from '@/features/sharing/PrincipalSelect'
+import { ColumnValueInput } from './ColumnValueInput'
+import { columnText } from './columnText'
 import { splitPrincipal, type PrincipalValue } from '@/features/sharing/levels'
 
 const TRIGGERS: LibraryRuleTrigger[] = ['file_added', 'file_changed', 'file_deleted', 'column_changed']
@@ -39,8 +42,17 @@ function RuleEditor({ rule, columns, onSave, onCancel, saving }: {
   const [equalsText, setEqualsText] = useState(rule?.equalsText ?? '')
   const [people, setPeople] = useState<PrincipalValue[]>(rule?.people.map((p) => ({ value: `user:${p.id}`, label: p.name })) ?? [])
   const [email, setEmail] = useState(rule?.email ?? true)
+  const [setKey, setSetKey] = useState<string | null>(rule?.setColumnKey ?? null)
+  const [setValue, setSetValue] = useState<ColumnValue>(rule?.setValue ?? null)
   const column = columns.find((c) => c.key === columnKey)
-  const valid = name.trim() && people.length > 0 && (trigger !== 'column_changed' || !!columnKey)
+  const canSet = trigger !== 'file_deleted'
+  const watched = trigger === 'column_changed' ? columnKey : null
+  const targets = columns.filter((c) => !c.unique && c.key !== watched)
+  const target = canSet ? targets.find((c) => c.key === setKey) : undefined
+  // A Yes/No switch that was never touched means "No".
+  const targetValue = target?.type === 'boolean' ? setValue === true : setValue
+  const valid = name.trim() && (people.length > 0 || !!target) && (trigger !== 'column_changed' || !!columnKey)
+    && !(target?.required && (targetValue === null || targetValue === ''))
 
   return (
     <Form layout="vertical" className="bd-library-rule-editor">
@@ -65,10 +77,32 @@ function RuleEditor({ rule, columns, onSave, onCancel, saving }: {
           </Form.Item>
         </Flex>
       )}
-      <Form.Item label={t('library.rules.notify')} required>
+      {canSet && targets.length > 0 && (
+        <Flex gap={8} wrap>
+          <Form.Item label={t('library.rules.setColumn')} style={{ flex: '1 1 180px' }}>
+            <Select
+              allowClear
+              value={target?.key}
+              placeholder={t('library.rules.setNothing')}
+              onChange={(v) => {
+                setSetKey(v ?? null)
+                setSetValue(null)
+              }}
+              options={targets.map((c) => ({ value: c.key, label: c.name }))}
+              aria-label={t('library.rules.setColumn')}
+            />
+          </Form.Item>
+          {target && (
+            <Form.Item label={t('library.rules.setTo')} required={target.required} extra={target.required || target.type === 'boolean' ? undefined : t('library.rules.setEmptyHint')} style={{ flex: '1 1 180px' }}>
+              <ColumnValueInput column={target} value={targetValue} onChange={setSetValue} />
+            </Form.Item>
+          )}
+        </Flex>
+      )}
+      <Form.Item label={t('library.rules.notify')} required={!target}>
         <PrincipalSelect multiple types={['user']} value={people} onChange={setPeople} />
       </Form.Item>
-      <Checkbox checked={email} onChange={(e) => setEmail(e.target.checked)}>
+      <Checkbox checked={email} disabled={people.length === 0} onChange={(e) => setEmail(e.target.checked)}>
         {t('library.rules.email')}
       </Checkbox>
       <Flex justify="end" gap={8} style={{ marginTop: 16 }}>
@@ -86,6 +120,8 @@ function RuleEditor({ rule, columns, onSave, onCancel, saving }: {
               userIds: people.map((p) => splitPrincipal(p.value).id),
               email,
               enabled: rule?.enabled ?? true,
+              setColumnKey: target?.key ?? null,
+              setValue: target ? targetValue : null,
             })
           }
         >
@@ -118,7 +154,8 @@ export default function LibraryRulesModal({ workspaceId, libraryId, columns, onC
       saveLibraryRule(
         workspaceId,
         libraryId,
-        { name: r.name, trigger: r.trigger, columnKey: r.columnKey, equalsText: r.equalsText, userIds: r.people.map((p) => p.id), email: r.email, enabled: !r.enabled },
+        { name: r.name, trigger: r.trigger, columnKey: r.columnKey, equalsText: r.equalsText, userIds: r.people.map((p) => p.id), email: r.email, enabled: !r.enabled,
+          setColumnKey: r.setColumnKey, setValue: r.setValue },
         r.id,
       ),
     { onSuccess: (r) => { refresh(); void message.success(r.enabled ? t('library.rules.enabled') : t('library.rules.disabled')) } },
@@ -128,7 +165,16 @@ export default function LibraryRulesModal({ workspaceId, libraryId, columns, onC
     const when = r.trigger === 'column_changed'
       ? r.equalsText ? t('library.rules.describeColumnValue', { column: col, value: r.equalsText }) : t('library.rules.describeColumn', { column: col })
       : t(`library.rules.trigger.${r.trigger}`)
-    return t('library.rules.describe', { when, people: r.people.map((p) => p.name).join(', ') })
+    const target = columns.find((c) => c.key === r.setColumnKey)
+    const actions = [
+      // People and catalogue entries are stored by id: name the column only.
+      r.setColumnKey && t(target && ['person', 'catalog'].includes(target.type) && r.setValue !== null ? 'library.rules.describeSetOnly' : 'library.rules.describeSet', {
+        column: target?.name ?? r.setColumnKey,
+        value: r.setValue === null ? t('library.noValue') : target ? columnText(target, r.setValue, t('common.yes'), t('common.no')) : String(r.setValue),
+      }),
+      r.people.length > 0 && t('library.rules.describeNotify', { people: r.people.map((p) => p.name).join(', ') }),
+    ].filter(Boolean)
+    return `${when} → ${actions.join('; ')}`
   }
 
   return (
@@ -153,7 +199,7 @@ export default function LibraryRulesModal({ workspaceId, libraryId, columns, onC
                   <ThunderboltOutlined style={{ flex: 'none' }} />
                   <Flex vertical style={{ flex: 1, minWidth: 0 }}>
                     <Typography.Text strong ellipsis>
-                      {r.name} {r.email && <Tag>{t('library.rules.emailTag')}</Tag>}
+                      {r.name} {r.email && r.people.length > 0 && <Tag>{t('library.rules.emailTag')}</Tag>}
                     </Typography.Text>
                     <Typography.Text type="secondary" ellipsis={{ tooltip: true }} style={{ fontSize: 12 }}>
                       {describe(r)}

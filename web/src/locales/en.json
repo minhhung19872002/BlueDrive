@@ -796,7 +796,7 @@
     "rules": {
       "button": "Rules",
       "title": "Rules of this library",
-      "hint": "When something happens to the files of this library, the people you choose are notified in the app and, if you like, by email. Each person only hears about files they can see.",
+      "hint": "When something happens to the files of this library, BlueDrive can set a column's value and notify the people you choose, in the app and by email. Each person only hears about files they can see.",
       "empty": "No rules yet.",
       "add": "New rule",
       "name": "Rule name",
@@ -818,7 +818,13 @@
       "disabled": "Rule turned off",
       "on": "Rule on",
       "deleteConfirm": "Delete this rule?",
-      "describe": "{{when}} → notify {{people}}",
+      "setColumn": "Set column",
+      "setNothing": "Don't set anything",
+      "setTo": "To value",
+      "setEmptyHint": "Leave empty to clear the column.",
+      "describeSet": "set \"{{column}}\" to \"{{value}}\"",
+      "describeSetOnly": "set \"{{column}}\"",
+      "describeNotify": "notify {{people}}",
       "describeColumn": "\"{{column}}\" changes",
       "describeColumnValue": "\"{{column}}\" changes to \"{{value}}\""
     },
