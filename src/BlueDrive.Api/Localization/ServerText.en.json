@@ -908,6 +908,8 @@
  "Khách xem của hub là người dùng, nhóm hoặc đơn vị trong tổ chức.": "Hub visitors are people, groups or units of the organisation.",
  "Hub của site chưa bật đồng bộ khách xem.": "The site's hub doesn't share its visitors.",
  "Tháng không hợp lệ.": "The month isn't valid.",
+ "Chỉ Quản lý Space khôi phục được cả thư viện về thời điểm trước.": "Only a Space manager can restore the whole library to an earlier time.",
+ "Chỉ khôi phục được về một thời điểm trong 30 ngày qua.": "You can only restore to a time within the last 30 days.",
  "Bộ phông chữ không hợp lệ.": "The font package isn't valid.",
  "Phông chữ phải là một tệp phông trong thư viện phông của tổ chức.": "The font must be a font file from the organisation's font libraries.",
  "Yêu cầu không còn chờ duyệt.": "The request is no longer pending approval.",

@@ -211,6 +211,7 @@ public partial class AppDbContext : DbContext, IAppDbContext, IDataProtectionKey
             e.HasIndex(x => x.ItemId);
             e.HasIndex(x => x.OccurredAt);
             e.Property(x => x.Name).HasMaxLength(255);
+            e.Property(x => x.PreviousName).HasMaxLength(255);
             e.Property(x => x.ContentHash).HasMaxLength(64);
         });
         b.Entity<SyncDevice>(e =>

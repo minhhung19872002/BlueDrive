@@ -704,6 +704,10 @@ body {
   background: var(--bd-surface);
 }
 
+.bd-restore-undone > td {
+  background: var(--bd-selected) !important;
+}
+
 /* ---------- Viewer ---------- */
 .bd-viewer {
   display: flex;

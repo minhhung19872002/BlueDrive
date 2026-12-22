@@ -45,12 +45,12 @@ Sổ đối chiếu chưa thử trên SharePoint thật (Z6) — mọi so sánh 
 | 7. Danh sách (lists) | 42 | 1 | 1 | 2 | 2 | 48 |
 | 8. Siêu dữ liệu (term store, kiểu nội dung) | 11 | 1 | 0 | 0 | 1 | 13 |
 | 9. Tìm kiếm | 14 | 0 | 1 | 1 | 1 | 17 |
-| 10. Thùng rác và lưu giữ | 7 | 0 | 1 | 0 | 0 | 8 |
+| 10. Thùng rác và lưu giữ | 8 | 0 | 0 | 0 | 0 | 8 |
 | 11. Điều hướng | 11 | 1 | 0 | 0 | 0 | 12 |
 | 12. Quản trị site (phần người dùng chạm tới của SharePoint admin center) | 19 | 1 | 3 | 3 | 1 | 27 |
 | 13. Quy trình duyệt và tự động hoá | 3 | 0 | 0 | 1 | 3 | 7 |
 | 14. Di động và trợ năng | 7 | 1 | 0 | 0 | 1 | 9 |
-| **Tổng** | **273** | **8** | **8** | **10** | **28** | **327** |
+| **Tổng** | **274** | **8** | **7** | **10** | **28** | **327** |
 
 ## 1. Trang bắt đầu SharePoint (start page / home)
 
@@ -371,7 +371,7 @@ Sổ đối chiếu chưa thử trên SharePoint thật (Z6) — mọi so sánh 
 | SP-268 | Giữ tổng 93 ngày rồi tự xoá | Có | Z5; `Retention_job_purges_expired_trash_files_and_folders` | [R] |
 | SP-269 | Xoá vĩnh viễn / làm trống thùng rác | Có | `Trash_restore_purge_and_quota_release` | S: "Manage the Recycle Bin…" † |
 | SP-270 | Thùng rác cho trang và mục danh sách | Có | `pages/{id}/restore`; `lists/{id}/items/restore` | S: "Restore items in the Recycle Bin…" † |
-| SP-271 | Khôi phục cả thư viện về thời điểm trước (Restore this library) | Chưa | Chưa thấy khôi phục theo thời điểm cho thư viện | S: "Restore a SharePoint document library" † |
+| SP-271 | Khôi phục cả thư viện về thời điểm trước (Restore this library) | Có | Thùng rác của Space → *Khôi phục về thời điểm trước* (`/restore?workspace=`), chỉ người quản lý Space; cùng cơ chế với OD-098 (`PointInTimeRestoreTests`) | S: "Restore a SharePoint document library" † |
 | SP-272 | Lưu giữ / giữ pháp lý (Preservation Hold library) | Có | `/admin/retention` ("Retention & legal hold"), chuỗi `preserved` | L/purview/retention † |
 
 ## 11. Điều hướng
@@ -475,5 +475,5 @@ Các dòng `Chưa` / `Một phần` mà người dùng hằng ngày gặp, xếp
 | 18 | SP-026 | App bar | Thanh trái của BlueDrive thêm ngăn "Site của tôi / Tin của tôi / Tệp" dùng API sẵn có |
 | 19 | SP-280 | Sửa điều hướng tại chỗ | Nút "Sửa" trên `SiteNavMenu` mở `NavigationEditor` dạng ngăn kéo ngay trên site |
 | 20 | SP-040 / SP-038 | Cài đặt chia sẻ site, Check Permissions cho chủ site | Tab Quyền của site: "chỉ chủ site được chia sẻ" (thu hẹp `SharingPolicy`) và ô "kiểm quyền của một người" gọi bộ máy quyền hiện có |
-| 21 | SP-271 | Khôi phục thư viện về thời điểm trước | Dùng nhật ký kiểm toán + phiên bản: liệt kê thay đổi sau mốc, khôi phục hàng loạt (xoá → khôi phục thùng rác, sửa → khôi phục phiên bản) |
+| 21 | SP-271 | Khôi phục thư viện về thời điểm trước — **xong 22/12** | Dùng nhật ký kiểm toán + phiên bản: liệt kê thay đổi sau mốc, khôi phục hàng loạt (xoá → khôi phục thùng rác, sửa → khôi phục phiên bản) |
 | 22 | SP-262 / SP-263 | Tìm trong nội dung tệp; báo cáo tìm kiếm | Xác nhận trích chữ PDF/Office vào `search_vector` (bổ sung bộ trích nếu thiếu); ghi truy vấn ẩn danh và báo cáo "phổ biến / không kết quả" |

@@ -1384,6 +1384,58 @@
     "approvalOn": "Đã bật phê duyệt khi tải lên.",
     "approvalOff": "Đã tắt phê duyệt khi tải lên."
   },
+  "restore": {
+    "open": "Khôi phục về thời điểm trước",
+    "titleMine": "Khôi phục Drive của tôi",
+    "titleSpace": "Khôi phục {{name}}",
+    "hint": "Đưa mọi thứ về đúng như ở một thời điểm trong 30 ngày qua, ví dụ sau khi nhiều tệp bị xoá, bị ghi đè hoặc bị hỏng. Không mất gì cả: tệp thêm sau đó vào thùng rác, nội dung cũ trở lại thành một phiên bản mới.",
+    "when": "Khôi phục về",
+    "yesterday": "Một ngày trước",
+    "week": "Một tuần trước",
+    "twoWeeks": "Hai tuần trước",
+    "threeWeeks": "Ba tuần trước",
+    "custom": "Chọn ngày giờ",
+    "chart": "Số thay đổi mỗi ngày",
+    "changes": "Thay đổi",
+    "noChanges": "Không có thay đổi nào trong 30 ngày qua.",
+    "list": "Các thay đổi, mới nhất trước",
+    "listHint": "Những thay đổi được tô sẽ bị hoàn tác. Chọn một thay đổi để hoàn tác nó và mọi thay đổi sau nó.",
+    "undoFrom": "Hoàn tác từ đây",
+    "undone": "Sẽ hoàn tác",
+    "more": "Xem thêm",
+    "op": {
+      "create": "Thêm mới",
+      "update_content": "Sửa nội dung",
+      "rename": "Đổi tên",
+      "move": "Di chuyển",
+      "delete": "Xoá",
+      "restore": "Khôi phục từ thùng rác"
+    },
+    "was": "trước là \"{{name}}\"",
+    "col": {
+      "change": "Thay đổi",
+      "item": "Mục",
+      "by": "Người làm",
+      "time": "Lúc"
+    },
+    "preview": "Lần khôi phục này sẽ làm gì",
+    "nothing": "Từ lúc đó đến giờ không có gì thay đổi.",
+    "p": {
+      "toTrash": "Vào thùng rác",
+      "fromTrash": "Lấy lại từ thùng rác",
+      "moved": "Chuyển về chỗ cũ",
+      "renamed": "Đổi lại tên cũ",
+      "content": "Lấy lại nội dung cũ"
+    },
+    "unavailable": "{{count}} mục không lấy lại được vì đã bị xoá vĩnh viễn.",
+    "run": "Khôi phục",
+    "confirmTitle": "Khôi phục về {{time}}?",
+    "confirm": "Mọi thay đổi sau thời điểm này sẽ bị hoàn tác, kể cả của người khác. Giữ trang này mở tới khi xong; nếu bị ngắt giữa chừng, chạy lại đúng lần khôi phục này để làm tiếp.",
+    "running": "Đang khôi phục… đã hoàn tác {{count}} thay đổi. Hãy giữ trang này mở.",
+    "done": "Đã khôi phục. Hoàn tác {{count}} thay đổi.",
+    "failed": "{{count}} mục được giữ nguyên vì đang check-out, bị một quy tắc chặn hoặc bạn không có quyền với mục đó.",
+    "notAllowed": "Chỉ chủ của Drive hoặc quản lý của nhóm mới khôi phục được."
+  },
   "trash": {
     "hint": "Tư liệu đã xóa theo từng không gian: ai xóa, khi nào, vị trí gốc. Mục xóa khỏi thùng rác chuyển xuống thùng rác tầng 2 (Quản lý Space và quản trị khôi phục được); tự xóa vĩnh viễn khi hết hạn (mặc định 93 ngày từ lúc xóa). Dung lượng chỉ được trả lại khi xóa vĩnh viễn.",
     "noPermission": "Vai trò của bạn không có quyền xem thùng rác.",

@@ -27,6 +27,11 @@ public class ChangeJournalEntry
     public DateTime OccurredAt { get; set; }
     /// <summary>Permission changes: who was granted / lost access (user, group, organisation or role), so that only they are told.</summary>
     public Guid? PrincipalId { get; set; }
+    /// <summary>The item BEFORE the change (restore to a point in time); no name = a new item, or a row older than these columns.</summary>
+    public Guid? PreviousWorkspaceId { get; set; }
+    public string? PreviousName { get; set; }
+    public Guid? PreviousParentId { get; set; }
+    public Guid? PreviousVersionId { get; set; }
 }
 
 /// <summary>A computer running BlueDrive Desktop (one per installation and account).</summary>

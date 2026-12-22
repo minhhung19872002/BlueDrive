@@ -64,6 +64,11 @@ public sealed class ChangeJournalInterceptor(ICurrentUser currentUser, TimeProvi
                 var r = Row(f.WorkspaceId, f.Id, ChangeItemType.File, op);
                 r.ParentId = f.FolderId; r.Name = f.Name; r.VersionId = f.CurrentVersionId; r.Revision = f.Revision;
                 r.SizeBytes = f.SizeBytes; r.ContentHash = f.ChecksumSha256;
+                if (e.State == EntityState.Modified)
+                {
+                    r.PreviousWorkspaceId = e.Property(x => x.WorkspaceId).OriginalValue; r.PreviousName = e.Property(x => x.Name).OriginalValue;
+                    r.PreviousParentId = e.Property(x => x.FolderId).OriginalValue; r.PreviousVersionId = e.Property(x => x.CurrentVersionId).OriginalValue;
+                }
                 rows.Add(r);
             }
         }
@@ -92,6 +97,11 @@ public sealed class ChangeJournalInterceptor(ICurrentUser currentUser, TimeProvi
             {
                 var r = Row(f.WorkspaceId, f.Id, ChangeItemType.Folder, op);
                 r.ParentId = f.ParentId; r.Name = f.Name; r.Path = f.Path; r.Revision = f.Revision;
+                if (e.State == EntityState.Modified)
+                {
+                    r.PreviousWorkspaceId = e.Property(x => x.WorkspaceId).OriginalValue; r.PreviousName = e.Property(x => x.Name).OriginalValue;
+                    r.PreviousParentId = e.Property(x => x.ParentId).OriginalValue;
+                }
                 rows.Add(r);
             }
         }

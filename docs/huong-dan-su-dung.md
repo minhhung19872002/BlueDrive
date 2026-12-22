@@ -60,6 +60,8 @@ BlueDrive là hệ thống lưu trữ, tìm kiếm, khai thác và chia sẻ s�
 - **Quan trọng**: tài liệu/thư mục đã đánh dấu sao.
 - **Thùng rác**: chọn không gian (cá nhân hoặc nhóm), xem người xóa, thời điểm, vị trí gốc, ngày tự xóa. **Khôi phục** về vị trí cũ, giữ nguyên quyền chia sẻ riêng của mục (nếu thư mục cũ không còn, các thư mục cha được tạo lại cùng tên), **Xóa vĩnh viễn**, **Dọn sạch thùng rác**. Thùng rác có **2 tầng**: mục bạn xóa khỏi thùng rác chuyển xuống *Tầng 2 (quản trị)* — chỉ Quản lý Space (với Drive của tôi: chính bạn) và quản trị thấy, khôi phục hoặc xóa hẳn được. Dung lượng chỉ được trả lại khi xóa hẳn; mọi mục tự xóa vĩnh viễn sau 93 ngày kể từ lúc xóa (trừ mục đang lưu giữ / giữ pháp lý).
 
+- **Khôi phục về thời điểm trước** (nút ở màn Thùng rác): khi nhiều tệp bị xoá, ghi đè hoặc hỏng, chọn một thời điểm trong 30 ngày qua hoặc bấm *Hoàn tác từ đây* ở một thay đổi, xem trước rồi bấm *Khôi phục*. Tệp thêm sau thời điểm đó vào thùng rác. Drive cá nhân do chủ khôi phục, thư viện của nhóm do người quản lý nhóm.
+
 ![Thùng rác](images/thung-rac.png)
 
 ## 7. Nhóm — tư liệu dùng chung (#28–38, #57–58)

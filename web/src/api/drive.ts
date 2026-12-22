@@ -217,6 +217,65 @@ export async function restoreItems(items: ItemRef[]): Promise<{ restored: number
   return data
 }
 
+/** OD-098, SP-271: a drive or a Space's library as it was at an earlier moment. */
+export interface RestoreDay {
+  /** yyyy-MM-dd, the viewer's own day. */
+  day: string
+  changes: number
+}
+
+export interface RestoreChange {
+  seq: number
+  op: 'create' | 'update_content' | 'rename' | 'move' | 'delete' | 'restore'
+  itemType: 'file' | 'folder'
+  name: string | null
+  previousName: string | null
+  by: string | null
+  occurredAt: string
+}
+
+export interface RestoreChanges {
+  items: RestoreChange[]
+  nextBefore: number | null
+}
+
+export interface RestorePreview {
+  toTrash: number
+  fromTrash: number
+  moved: number
+  renamed: number
+  content: number
+  unavailable: number
+}
+
+export interface RestoreRun {
+  done: number
+  /** Call again with the same moment for the rest. */
+  more: boolean
+  failed: number
+  failedNames: string[]
+}
+
+export async function restoreDays(workspaceId: string): Promise<RestoreDay[]> {
+  const { data } = await api.get<RestoreDay[]>(`/workspaces/${workspaceId}/point-restore/days`, { params: { offsetMinutes: -new Date().getTimezoneOffset() } })
+  return data
+}
+
+export async function restoreChanges(workspaceId: string, before: number | null): Promise<RestoreChanges> {
+  const { data } = await api.get<RestoreChanges>(`/workspaces/${workspaceId}/point-restore/changes`, { params: cleanParams({ before }) })
+  return data
+}
+
+export async function restorePreview(workspaceId: string, at: string): Promise<RestorePreview> {
+  const { data } = await api.get<RestorePreview>(`/workspaces/${workspaceId}/point-restore/preview`, { params: { at } })
+  return data
+}
+
+export async function restoreToPoint(workspaceId: string, at: string): Promise<RestoreRun> {
+  const { data } = await api.post<RestoreRun>(`/workspaces/${workspaceId}/point-restore`, { at })
+  return data
+}
+
 export async function purgeItems(items: ItemRef[]): Promise<{ purged: number }> {
   const { data } = await api.post<{ purged: number }>('/trash/purge', items)
   return data

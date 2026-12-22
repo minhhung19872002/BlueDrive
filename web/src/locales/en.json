@@ -1424,6 +1424,58 @@
     "approvalOn": "Upload approval turned on.",
     "approvalOff": "Upload approval turned off."
   },
+  "restore": {
+    "open": "Restore to an earlier time",
+    "titleMine": "Restore My files",
+    "titleSpace": "Restore {{name}}",
+    "hint": "Put everything back as it was at a moment in the last 30 days, for example after many files were deleted, overwritten or damaged. Nothing is lost: files added since go to the trash, and earlier content comes back as a new version.",
+    "when": "Restore to",
+    "yesterday": "One day ago",
+    "week": "One week ago",
+    "twoWeeks": "Two weeks ago",
+    "threeWeeks": "Three weeks ago",
+    "custom": "Custom date and time",
+    "chart": "Changes per day",
+    "changes": "Changes",
+    "noChanges": "No changes in the last 30 days.",
+    "list": "Changes, newest first",
+    "listHint": "The highlighted changes will be undone. Choose a change to undo it and everything after it.",
+    "undoFrom": "Undo from here",
+    "undone": "Will be undone",
+    "more": "Show more",
+    "op": {
+      "create": "Added",
+      "update_content": "Content changed",
+      "rename": "Renamed",
+      "move": "Moved",
+      "delete": "Deleted",
+      "restore": "Restored from trash"
+    },
+    "was": "was \"{{name}}\"",
+    "col": {
+      "change": "Change",
+      "item": "Item",
+      "by": "By",
+      "time": "Time"
+    },
+    "preview": "What the restore will do",
+    "nothing": "Nothing has changed since then.",
+    "p": {
+      "toTrash": "To the trash",
+      "fromTrash": "Back from the trash",
+      "moved": "Moved back",
+      "renamed": "Renamed back",
+      "content": "Earlier content"
+    },
+    "unavailable": "{{count}} items can't come back: they were permanently deleted.",
+    "run": "Restore",
+    "confirmTitle": "Restore to {{time}}?",
+    "confirm": "All changes after this time are undone, including those made by other people. Keep this page open until it finishes; if it is interrupted, run the same restore again to continue.",
+    "running": "Restoring… {{count}} changes undone so far. Keep this page open.",
+    "done": "Restored. {{count}} changes undone.",
+    "failed": "{{count}} items were left as they are, because they are checked out, in use by a rule, or you don't have access to them.",
+    "notAllowed": "Only the owner of a drive, or a manager of the group, can restore it."
+  },
   "trash": {
     "hint": "Deleted items by workspace: who deleted them, when, and where they were. Items deleted from the trash move to the second-stage trash (Space managers and administrators can restore them); they are permanently deleted when they expire (by default 93 days after deletion). Storage is only freed when items are permanently deleted.",
     "noPermission": "Your role doesn't allow viewing the trash.",

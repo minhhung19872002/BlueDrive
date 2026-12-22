@@ -53,11 +53,12 @@ Bảng theo dõi: `docs/so-sanh-onedrive.md` và `docs/so-sanh-sharepoint.md`. K
 | SP-025 | Phông chữ của site: bộ có sẵn hoặc phông của tổ chức | e9d9001 |
 | SP-049 | Khách xem của hub xem được các site đồng ý | 22cd8fb |
 | OD-126 | Xem trước PSD, AI, INDD | 6081c85 |
-| OD-009, OD-011 | Màn Ảnh theo dòng thời gian, Ngày này năm xưa | (commit này) |
+| OD-009, OD-011 | Màn Ảnh theo dòng thời gian, Ngày này năm xưa | 9b60cf2 |
+| OD-098, SP-271 | Khôi phục Drive hoặc thư viện về một thời điểm trong 30 ngày | (commit này) |
 
 Tổng còn lại sau đợt này:
-- OneDrive: 168 Có, 12 Một phần, 14 Chưa.
-- SharePoint: 273 Có, 8 Một phần, 8 Chưa.
+- OneDrive: 169 Có, 12 Một phần, 13 Chưa.
+- SharePoint: 274 Có, 8 Một phần, 7 Chưa.
 
 ## Đang dở
 
@@ -68,12 +69,11 @@ Không có. Cây làm việc sạch, không có thay đổi chưa commit.
 1. Rà các dòng "Một phần" dùng hằng ngày còn lại trong hai bảng.
 2. Bỏ qua SP-130 (nhập dữ liệu thủ công cho biểu đồ) vì đã quyết định không làm (S-317).
 3. Các mục "Chưa" còn lại phần lớn là việc lớn, cần chia nhỏ trước khi làm:
-   - Photos (dòng thời gian, album).
+   - Photos: album (OD-010).
    - Personal Vault.
    - Tính năng của app di động.
    - Chú thích PDF.
    - SP-231, SP-065, document sets, Flexible section.
-   - SP-271: khôi phục thư viện hoặc Drive về một thời điểm.
 4. Bỏ qua OD-106 vì thuộc phần Desktop của phiên khác.
 
 ## Hạn chế đã biết
@@ -106,5 +106,5 @@ triển khai xanh (gitSha 74f1740 trên bluedrive.bluestar.com.vn). SP-054 (d864
 `SiteTermGroups`; push/triển khai vẫn chờ Hung gõ OK trong cửa sổ Drive). Sau khi máy khởi động lại: SP-170 commit tiếp trên `main`,
 **chưa push** (migration `LibraryDraftVisibility`). 2026-12-21 Hung gõ OK: 6784cac, 7906189, 9d27389 đã push (CI/CD run 50708918020).
 OD-126 phần ZIP (553cd6b) push sau khi Hung gõ OK lần nữa. OD-145 (d200727) push sau khi Hung gõ "ok, lần sau ko cần hỏi tui cứ push bình thường": từ đây phiên Drive tự push khi CI xanh
-(vẫn hỏi trước việc xoá dữ liệu production, tốn tiền, DNS gốc, ghi vào M365 thật, mật khẩu/MFA). OD-199 (4070390) và OD-121 (0ce5859) đã lên, SP-327 (7242dfa) đã lên, SP-053 và OD-061 (aa898bc) đã lên, SP-181 (e02c8be) và SP-026 (7ca02e3) đã push, SP-047 (aa00dde) đã lên, SP-025 (e9d9001) đã lên, SP-049 (22cd8fb) đã lên, OD-126 (6081c85) đã push, OD-009 và OD-011 commit tiếp. Việc kế tiếp là các
+(vẫn hỏi trước việc xoá dữ liệu production, tốn tiền, DNS gốc, ghi vào M365 thật, mật khẩu/MFA). OD-199 (4070390) và OD-121 (0ce5859) đã lên, SP-327 (7242dfa) đã lên, SP-053 và OD-061 (aa898bc) đã lên, SP-181 (e02c8be) và SP-026 (7ca02e3) đã push, SP-047 (aa00dde) đã lên, SP-025 (e9d9001) đã lên, SP-049 (22cd8fb) đã lên, OD-126 (6081c85) đã lên, OD-009 và OD-011 (9b60cf2) đã push, OD-098 và SP-271 commit tiếp. Việc kế tiếp là các
 dòng "Một phần" còn lại (SharePoint 10, OneDrive 13), bỏ qua OD-106 và SP-130.

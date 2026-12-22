@@ -1,9 +1,9 @@
 import { useMemo, useState } from 'react'
 import { App, Button, Card, Empty, Input, Result, Segmented, Select, Space, Table, Tag, Tooltip, Typography } from 'antd'
-import { ClearOutlined, DeleteOutlined, UndoOutlined } from '@ant-design/icons'
+import { ClearOutlined, DeleteOutlined, HistoryOutlined, UndoOutlined } from '@ant-design/icons'
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
-import { useSearchParams } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import { emptyTrash, listMyTrash, listTrash, purgeItems, restoreItems } from '@/api/drive'
 import { qk } from '@/api/queryKeys'
 import PageHeader from '@/components/PageHeader'
@@ -32,6 +32,7 @@ export default function TrashPage() {
   const workspaces = useMyWorkspaces()
   // ?workspace=<id> opens a Space's trash directly (BlueSite "Nội dung site" → Thùng rác).
   const [search] = useSearchParams()
+  const navigate = useNavigate()
   const [view, setView] = useState<string>(search.get('workspace') ?? MINE)
   const mine = view === MINE
   const workspaceId = mine ? null : view
@@ -110,12 +111,18 @@ export default function TrashPage() {
         title={t('menu.trash')}
         description={mine ? t('trash.mineHint') : t('trash.hint')}
         extra={
-          !mine &&
-          may('trash.delete') && (
-            <Button danger icon={<ClearOutlined />} onClick={confirmEmpty} disabled={!workspaceId || total === 0} loading={empty.isPending}>
-              {t('trash.empty')}
-            </Button>
-          )
+          <Space wrap>
+            {(mine ? !!personalId : workspaceId === personalId || (!!current?.myRole && SECOND_STAGE_ROLES.includes(current.myRole))) && (
+              <Button icon={<HistoryOutlined />} onClick={() => navigate(mine ? '/restore' : `/restore?workspace=${workspaceId}`)}>
+                {t('restore.open')}
+              </Button>
+            )}
+            {!mine && may('trash.delete') && (
+              <Button danger icon={<ClearOutlined />} onClick={confirmEmpty} disabled={!workspaceId || total === 0} loading={empty.isPending}>
+                {t('trash.empty')}
+              </Button>
+            )}
+          </Space>
         }
       />
       <Card styles={{ body: { padding: 0 } }}>

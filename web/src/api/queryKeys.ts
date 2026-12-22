@@ -33,6 +33,7 @@ export const qk = {
   recent: ['drive', 'recent'] as const,
   photos: ['drive', 'photos'] as const,
   favorites: ['drive', 'favorites'] as const,
+  pointRestore: (workspaceId: string) => ['drive', 'point-restore', workspaceId] as const,
   trash: (workspaceId: string) => ['drive', 'trash', workspaceId] as const,
   sharedWithMe: ['drive', 'shared-with-me'] as const,
   sharers: ['drive', 'sharers'] as const,

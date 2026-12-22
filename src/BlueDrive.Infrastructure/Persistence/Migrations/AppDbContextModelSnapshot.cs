@@ -821,6 +821,23 @@ namespace BlueDrive.Infrastructure.Persistence.Migrations
                         .HasColumnType("text")
                         .HasColumnName("path");
 
+                    b.Property<string>("PreviousName")
+                        .HasMaxLength(255)
+                        .HasColumnType("character varying(255)")
+                        .HasColumnName("previous_name");
+
+                    b.Property<Guid?>("PreviousParentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("previous_parent_id");
+
+                    b.Property<Guid?>("PreviousVersionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("previous_version_id");
+
+                    b.Property<Guid?>("PreviousWorkspaceId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("previous_workspace_id");
+
                     b.Property<Guid?>("PrincipalId")
                         .HasColumnType("uuid")
                         .HasColumnName("principal_id");

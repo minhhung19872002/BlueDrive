@@ -37,6 +37,7 @@ const layoutRoutes: AppRoute[] = [
   { path: 'recent', Component: lazy(() => import('@/pages/drive/RecentPage')) },
   { path: 'photos', Component: lazy(() => import('@/pages/drive/PhotosPage')) },
   { path: 'starred', Component: lazy(() => import('@/pages/drive/StarredPage')) },
+  { path: 'restore', Component: lazy(() => import('@/pages/drive/RestorePage')) },
   { path: 'trash', Component: lazy(() => import('@/pages/drive/TrashPage')) },
   { path: 'workspaces', Component: lazy(() => import('@/pages/workspaces/WorkspacesPage')) },
   { path: 'workspaces/:id', Component: lazy(() => import('@/pages/workspaces/WorkspaceDetailPage')) },

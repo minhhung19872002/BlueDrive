@@ -317,6 +317,22 @@ public class WorkspacesController : ApiControllerBase
     [HttpGet("{id:guid}/items")]
     public Task<PagedResult<DriveItemDto>> Items(Guid id, [FromQuery] ListItemsQuery query) => Mediator.Send(query with { WorkspaceId = id });
 
+    /// <summary>Khôi phục về một thời điểm (OD-098, SP-271): số thay đổi mỗi ngày trong 30 ngày qua.</summary>
+    [HttpGet("{id:guid}/point-restore/days")]
+    public Task<IReadOnlyList<RestoreDayDto>> RestoreDays(Guid id, [FromQuery] int offsetMinutes = 0) => Mediator.Send(new RestoreDaysQuery(id, offsetMinutes));
+
+    [HttpGet("{id:guid}/point-restore/changes")]
+    public Task<RestoreChangesDto> RestoreChanges(Guid id, [FromQuery] long? before) => Mediator.Send(new RestoreChangesQuery(id, before));
+
+    [HttpGet("{id:guid}/point-restore/preview")]
+    public Task<RestorePreviewDto> RestorePreview(Guid id, [FromQuery] DateTimeOffset at) => Mediator.Send(new RestorePreviewQuery(id, at.UtcDateTime));
+
+    /// <summary>Mỗi lượt làm trong vài giây; <c>more</c> = gọi lại với cùng thời điểm để làm tiếp.</summary>
+    [HttpPost("{id:guid}/point-restore")]
+    public Task<RestoreRunDto> RestoreToPoint(Guid id, [FromBody] RestorePointBody body) => Mediator.Send(new RestoreToPointCommand(id, body.At.UtcDateTime));
+
+    public sealed record RestorePointBody(DateTimeOffset At);
+
     /// <summary>"Báo cho tôi" của thư mục/thư viện (SP-182): trạng thái của người đang đăng nhập.</summary>
     [HttpGet("{id:guid}/alert")]
     public Task<FolderAlertDto> Alert(Guid id, [FromQuery] Guid? folderId) => Mediator.Send(new GetFolderAlertQuery(id, folderId));
