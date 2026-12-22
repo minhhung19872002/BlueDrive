@@ -245,6 +245,23 @@ public class WopiLock : Entity
     public DateTime ExpiresAt { get; set; }
 }
 
+/// <summary>
+/// OD-130: the private address a desktop program (Word, Excel, PowerPoint) opens a file by. It stands for one person and one file; their
+/// rights are checked at every request.
+/// </summary>
+public class DesktopLink : Entity
+{
+    public Guid UserId { get; set; }
+    public Guid FileId { get; set; }
+    public string TokenHash { get; set; } = "";
+    /// <summary>The file's name in the address, as it was when the link was made.</summary>
+    public string Name { get; set; } = "";
+    /// <summary>The version the program last read or saved: it may only save over that one.</summary>
+    public Guid? VersionId { get; set; }
+    public DateTime CreatedAt { get; set; }
+    public DateTime ExpiresAt { get; set; }
+}
+
 public class RecentItem : Entity
 {
     public Guid UserId { get; set; }

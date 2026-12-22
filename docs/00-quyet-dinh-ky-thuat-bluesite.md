@@ -1586,3 +1586,10 @@ Mã ở `src/BlueDrive.Api/BlueAdmin/`, phép thử `BlueAdminContractTests`.
   kiếm không phải biết về bộ); mọi đường đưa tệp vào (tải lên, chuyển, chép, khôi phục) gọi `DocumentSets.Apply…`, và `Libraries.SetValueAsync` chặn
   sửa riêng. Cột "không trùng" không dùng chung được. Phiên bản của bộ chỉ ghi id phiên bản từng tệp, không giữ chúng lại: phiên bản đã bị dọn theo
   giới hạn của thư viện thì khôi phục báo bỏ qua. Bộ lồng bộ bị chặn vì tệp sẽ có hai nguồn giá trị.
+- **OD-130 mở bằng Office trên máy (2026-12-23).** Office mở tệp theo địa chỉ và lưu lại bằng WebDAV, không gửi phiên đăng nhập, nên địa chỉ tự mang
+  bí mật: `desktop_links` (băm token, một người, một tệp; 12 giờ không dùng thì hết hạn, tối đa 3 ngày) và quyền được kiểm lại ở mỗi lần gọi. Token
+  hỏng trả 404, không trả 401 (Office sẽ hỏi mật khẩu). Địa chỉ ngắn (token trong CSDL, tên tệp cắt bớt) vì Office từ chối địa chỉ dài quá khoảng 255
+  ký tự. Khoá dùng chung bảng `wopi_locks` với BlueOffice (giá trị `dav:{khoá}:{người}`), trình soạn web mở chỉ xem khi có khoá, và Office không lấy
+  được khoá khi có người đang soạn trên web. Lưu chỉ được ghi đè đúng phiên bản Office đã đọc (412 nếu khác). GET **phải** trả 304 theo
+  `If-None-Match`: nếu trả lại cả tệp, "Enable Editing" ở Protected View lặp vô hạn (thấy khi thử với Word thật; WebDAV mẫu trả 304). Nhãn có dấu
+  chìm và quyền *Chỉ xem* không mở được bằng Office vì tệp phải xuống máy.

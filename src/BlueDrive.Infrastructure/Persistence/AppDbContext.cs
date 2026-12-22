@@ -52,6 +52,7 @@ public partial class AppDbContext : DbContext, IAppDbContext, IDataProtectionKey
     public DbSet<UserFavorite> UserFavorites => Set<UserFavorite>();
     public DbSet<RecentItem> RecentItems => Set<RecentItem>();
     public DbSet<WopiLock> WopiLocks => Set<WopiLock>();
+    public DbSet<DesktopLink> DesktopLinks => Set<DesktopLink>();
     public DbSet<ResourcePermission> ResourcePermissions => Set<ResourcePermission>();
     public DbSet<Share> Shares => Set<Share>();
     public DbSet<ShareLink> ShareLinks => Set<ShareLink>();
@@ -352,6 +353,16 @@ public partial class AppDbContext : DbContext, IAppDbContext, IDataProtectionKey
 
         b.Entity<UserFavorite>().HasIndex(x => new { x.UserId, x.ItemType, x.ItemId }).IsUnique();
         b.Entity<WopiLock>(e => { e.HasIndex(x => x.FileId).IsUnique(); e.Property(x => x.Lock).HasMaxLength(1024); });
+        b.Entity<DesktopLink>(e =>
+        {
+            e.HasIndex(x => x.TokenHash).IsUnique();
+            e.HasIndex(x => x.UserId);
+            e.HasIndex(x => x.FileId);
+            e.Property(x => x.TokenHash).HasMaxLength(64);
+            e.Property(x => x.Name).HasMaxLength(255);
+            e.HasOne<User>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne<StoredFile>().WithMany().HasForeignKey(x => x.FileId).OnDelete(DeleteBehavior.Cascade);
+        });
         b.Entity<RecentItem>(e => { e.HasIndex(x => new { x.UserId, x.ItemId }).IsUnique(); e.HasIndex(x => new { x.UserId, x.AccessedAt }); e.HasIndex(x => new { x.ItemId, x.AccessedAt }); });
 
         b.Entity<ResourcePermission>(e =>

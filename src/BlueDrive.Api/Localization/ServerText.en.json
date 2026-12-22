@@ -6,6 +6,8 @@
  ")} tham số.": ")} arguments.",
  ")} đang sửa trang này.": ")} is editing this page.",
  ")}\" ở nguồn — bỏ qua.": ")}\" at the source — skipped.",
+ "Không có ứng dụng Office nào trên máy mở được tệp .{0}.": "No Office desktop app opens .{0} files.",
+ "Bạn chỉ được xem tệp này trong trình duyệt.": "You can only view this file in the browser.",
  "Application (client) ID phải là một GUID.": "The Application (client) ID must be a GUID.",
  "Bạn không có quyền quản lý vụ việc eDiscovery.": "You don't have permission to manage eDiscovery cases.",
  "Không tìm thấy vụ việc.": "Case not found.",

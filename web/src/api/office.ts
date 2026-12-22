@@ -34,6 +34,15 @@ export interface BlueOfficeLaunch {
   accessTokenTtl: number
 }
 
+/** OD-130: the address Word, Excel or PowerPoint on the computer opens the file by, and saves it back to. */
+export interface DesktopLink {
+  uri: string
+  canEdit: boolean
+  expiresAt: string
+}
+
+export const createDesktopLink = (fileId: string) => api.post<DesktopLink>(`/files/${fileId}/desktop-link`).then((r) => r.data)
+
 /** Extensions BlueOffice opens, and those it creates (editnew); both empty when BlueOffice is off. */
 export interface BlueOfficeExtensions {
   open: string[]

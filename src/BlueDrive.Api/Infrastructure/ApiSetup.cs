@@ -159,6 +159,7 @@ public static class ApiSetup
         app.UseHubQueryToken();
         app.UseAuthentication();
         app.UseBlueIdGate();
+        BlueDrive.Api.WebDav.DesktopLinkAuthentication.UseDesktopLinks(app);
         // Requests without a person run in the tenant of the object they name (step B8c-2).
         app.UseAnonymousTenantResolution();
         app.UseAuthorization();

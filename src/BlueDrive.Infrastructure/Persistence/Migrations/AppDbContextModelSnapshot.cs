@@ -1213,6 +1213,65 @@ namespace BlueDrive.Infrastructure.Persistence.Migrations
                     b.ToTable("custom_web_parts", "site");
                 });
 
+            modelBuilder.Entity("BlueDrive.Domain.Entities.DesktopLink", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<DateTime>("ExpiresAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("expires_at");
+
+                    b.Property<Guid>("FileId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("file_id");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(255)
+                        .HasColumnType("character varying(255)")
+                        .HasColumnName("name");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<string>("TokenHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("token_hash");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.Property<Guid?>("VersionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("version_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_desktop_links");
+
+                    b.HasIndex("FileId")
+                        .HasDatabaseName("ix_desktop_links_file_id");
+
+                    b.HasIndex("TokenHash")
+                        .IsUnique()
+                        .HasDatabaseName("ix_desktop_links_token_hash");
+
+                    b.HasIndex("UserId")
+                        .HasDatabaseName("ix_desktop_links_user_id");
+
+                    b.ToTable("desktop_links", (string)null);
+                });
+
             modelBuilder.Entity("BlueDrive.Domain.Entities.DocumentSetValue", b =>
                 {
                     b.Property<Guid>("FolderId")
@@ -8512,6 +8571,23 @@ namespace BlueDrive.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_content_type_links_content_types_content_type_id");
+                });
+
+            modelBuilder.Entity("BlueDrive.Domain.Entities.DesktopLink", b =>
+                {
+                    b.HasOne("BlueDrive.Domain.Entities.StoredFile", null)
+                        .WithMany()
+                        .HasForeignKey("FileId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_desktop_links_files_file_id");
+
+                    b.HasOne("BlueDrive.Domain.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_desktop_links_users_user_id");
                 });
 
             modelBuilder.Entity("BlueDrive.Domain.Entities.EventRegistration", b =>

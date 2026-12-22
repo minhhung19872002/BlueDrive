@@ -46,11 +46,14 @@ public sealed class GetOfficeConfigHandler(IAppDbContext db, ICurrentUser me, IR
         var mayChange = true;
         try { await libraries.EnsureMayChangeContentAsync(f, uid, ct); }
         catch (AppException) { mayChange = false; }
+        // OD-130: open in Word, Excel or PowerPoint on somebody's computer — read-only here until they close it.
+        var holder = await DesktopLocks.HolderAsync(db, f.Id, clock.GetUtcNow().UtcDateTime, ct);
+        if (holder is not null) mayChange = false;
         var full = await quota.IsFullAsync(f.WorkspaceId, ct); // spec 8.2: no new versions when full
         var canEdit = !q.ForceView && access.CanEdit && office.CanEdit(f.Extension) && mayChange && versionId == f.CurrentVersionId && !full;
         // Comments are saved into the document (a new version), so they change it: who was given "Bình luận" (or more) on the document
         // itself, or whose role may change documents. Only being a member of the group (capped by a "Chỉ xem" role) views.
-        var canComment = !q.ForceView && !canEdit && rights.Has(Domain.Permissions.AccessRight.Comment) && versionId == f.CurrentVersionId && !full
+        var canComment = !q.ForceView && !canEdit && rights.Has(Domain.Permissions.AccessRight.Comment) && versionId == f.CurrentVersionId && !full && holder is null
                          && (await perms.HasAsync(uid, Perm.DocEdit, ct)
                              || (await engine.ExplainAsync(uid, f.Id, ct)).Sources.Any(s => s.Origin != Domain.Enums.AclSource.SpaceDefault
                                                                                           && s.Rights.Has(Domain.Permissions.AccessRight.Comment)));
@@ -64,7 +67,11 @@ public sealed class GetOfficeConfigHandler(IAppDbContext db, ICurrentUser me, IR
         var config = office.BuildConfig(new OfficeEditorRequest(f.Id, versionId, f.Name, f.Extension,
             $"{office.CallbackBaseUrl}/api/v1/content/{Uri.EscapeDataString(docTicket)}", $"{office.CallbackBaseUrl}/api/office/callback/{f.Id}",
             canEdit, access.CanDownload && !watermark, uid, name, false, q.Mobile, null, canComment,
-            rights.Has(Domain.Permissions.AccessRight.Print) && !watermark, rights.Has(Domain.Permissions.AccessRight.CopyContent) && !watermark, canReview)) with { Watermark = watermark };
+            rights.Has(Domain.Permissions.AccessRight.Print) && !watermark, rights.Has(Domain.Permissions.AccessRight.CopyContent) && !watermark, canReview)) with
+        {
+            Watermark = watermark,
+            LockedBy = holder is { } h ? await db.Users.Where(u => u.Id == h).Select(u => u.FullName).FirstOrDefaultAsync(ct) : null,
+        };
         await RecentTracker.TouchAsync(db, uid, f.Id, canEdit ? "edit" : "view", clock.GetUtcNow().UtcDateTime, ct);
         await audit.LogAsync(new AuditEntry(AuditAction.View, ResourceType.File, f.Id, f.Name, f.WorkspaceId, new { office = config.Mode }), ct);
         return config;
@@ -93,7 +100,7 @@ public sealed class GetPublicOfficeConfigHandler(IAppDbContext db, IPublicLinkTi
         var download = await PublicLinks.CanDownloadAsync(auth, link, t.UserId, ResourceType.File, f.Id, ct);
         // Restricted link: the visitor's own rights (they are signed in and may see the item). "Anyone with the link" as editor: the
         // link creator's right to edit, unless the administrator turned link editing off.
-        var edit = office.CanEdit(f.Extension) && (link.RequireLogin
+        var edit = office.CanEdit(f.Extension) && await DesktopLocks.HolderAsync(db, f.Id, clock.GetUtcNow().UtcDateTime, ct) is null && (link.RequireLogin
             ? me.UserId is { } visitor && (await auth.GetAccessAsync(visitor, ResourceType.File, f.Id, ct)).CanEdit
             : link.AllowEdit && link.CreatedBy is { } owner && await settings.GetAsync(SettingKeys.ShareLinkAllowEdit, true, ct)
               && (await auth.GetAccessAsync(owner, ResourceType.File, f.Id, ct)).CanEdit);

@@ -1,4 +1,5 @@
 import { ooOpenDocument } from '@/features/office/ooDesktop'
+import { openInDesktopApp } from '@/features/office/openInDesktop'
 import { useCallback, useState, type ReactNode } from 'react'
 import { App, Button, Drawer, type MenuProps } from 'antd'
 import {
@@ -13,6 +14,7 @@ import {
   LinkOutlined,
   RollbackOutlined,
   DeleteOutlined,
+  DesktopOutlined,
   DownloadOutlined,
   EditOutlined,
   EyeOutlined,
@@ -32,7 +34,7 @@ import { createShortcut, deleteItems, deleteShortcut, getDownloadUrl, getZipUrl,
 import { showApiError } from '@/api/errors'
 import { addTemplate } from '@/api/libraries'
 import { qk } from '@/api/queryKeys'
-import { editorUrl, isOfficeEditable, isOfficeFile, needsOfficeViewer } from '@/features/office/officeFiles'
+import { desktopAppOf, editorUrl, isOfficeEditable, isOfficeFile, needsOfficeViewer } from '@/features/office/officeFiles'
 import AccessDialog, { type AccessTarget } from '@/features/sharing/AccessDialog'
 import FileRequestModal from '@/features/sharing/FileRequestModal'
 import ShareDialog, { type ShareTarget } from '@/features/sharing/ShareDialog'
@@ -84,6 +86,7 @@ export type ItemAction =
   | 'open'
   | 'openEditor'
   | 'openEditorView'
+  | 'openDesktop'
   | 'download'
   | 'share'
   | 'copyLink'
@@ -345,6 +348,9 @@ export function useDriveActions(options: DriveActionsOptions = {}) {
           label: editable ? t('collab.office.openInEditor') : t('collab.office.openInViewer'),
         })
       }
+      const desktopApp = single?.type === 'file' ? desktopAppOf(single.extension) : null
+      if (desktopApp && canDownload && shown('openDesktop'))
+        list.push({ key: 'openDesktop', icon: <DesktopOutlined />, label: t('desktopOffice.open', { app: desktopApp }) })
       if (canDownload && shown('download')) list.push({ key: 'download', icon: <DownloadOutlined />, label: t('actions.download') })
       // One "Chia sẻ" for files and folders: who has access, general access (incl. "Bất kỳ ai có liên kết") and the link, in one dialog.
       if (single && (canShare || canManage) && (shown('share') || shown('access')))
@@ -416,6 +422,8 @@ export function useDriveActions(options: DriveActionsOptions = {}) {
         case 'openEditor':
         case 'openEditorView':
           return navigate(editorUrl(single.id, action === 'openEditorView'))
+        case 'openDesktop':
+          return void openInDesktopApp(single.id, desktopAppOf(single.extension) ?? 'Office')
         case 'download':
           return void download(items)
         case 'share':

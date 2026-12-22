@@ -17,7 +17,7 @@ public class WopiTests(ApiFactory factory)
     private FakeBlueOffice Office => factory.Office;
 
     /// <summary>A small Word document (a zip with its content types).</summary>
-    private static byte[] Docx(string text)
+    internal static byte[] Docx(string text)
     {
         using var ms = new MemoryStream();
         using (var zip = new ZipArchive(ms, ZipArchiveMode.Create, leaveOpen: true))

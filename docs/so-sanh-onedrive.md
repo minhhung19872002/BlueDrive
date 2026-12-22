@@ -26,14 +26,14 @@ Chỉ ghi `Có` khi thấy bằng chứng trong mã; chỗ chưa xác nhận ghi
 | 4. Quyền và truy cập | 8 | 1 | 0 | 0 | 0 | 9 |
 | 5. Phiên bản và khôi phục | 8 | 0 | 0 | 0 | 0 | 8 |
 | 6. Đồng bộ (Desktop) | 17 | 2 | 0 | 0 | 0 | 19 |
-| 7. Xem và soạn thảo | 17 | 1 | 0 | 0 | 1 | 19 |
+| 7. Xem và soạn thảo | 18 | 0 | 0 | 0 | 1 | 19 |
 | 8. Bảng chi tiết, hoạt động, thuộc tính, nhãn | 10 | 1 | 0 | 0 | 0 | 11 |
 | 9. Tìm kiếm, sắp xếp, lọc, dạng xem | 13 | 1 | 0 | 0 | 0 | 14 |
 | 10. Yêu thích, lối tắt, thư viện dùng chung | 6 | 0 | 0 | 0 | 0 | 6 |
 | 11. Thông báo, email, hoạt động | 10 | 0 | 1 | 0 | 0 | 11 |
 | 12. Liên quan quản trị (người dùng thấy) | 10 | 0 | 0 | 0 | 2 | 12 |
 | 13. Di động và máy tính | 12 | 1 | 1 | 0 | 0 | 14 |
-| **Tổng** | **181** | **10** | **3** | **2** | **8** | **204** |
+| **Tổng** | **182** | **9** | **3** | **2** | **8** | **204** |
 
 ## 1. Shell / điều hướng
 
@@ -198,7 +198,7 @@ Chỉ ghi `Có` khi thấy bằng chứng trong mã; chỗ chưa xác nhận ghi
 | OD-127 | Tệp trước/sau trong trình xem | Có | `viewer.prev/next` | S: Find your way around OneDrive for work or school |
 | OD-128 | Soạn thảo trong trình duyệt | Có | `/files/:id/edit` — `OfficeEditorPage` (ONLYOFFICE), `/files/:id/office` (BlueOffice) | S: Edit documents in OneDrive |
 | OD-129 | Real-time co-authoring | Có | ONLYOFFICE cùng soạn; callback `POST /api/office/callback/{fileId}`; `CollaborationTests` | S: Collaborate on Word documents with real-time co-authoring |
-| OD-130 | Open in desktop app | Một phần | Mở bằng ONLYOFFICE Desktop Editors (`/oo-desktop`, E2E `oo-desktop.spec.ts`); không mở Word/Excel desktop qua `ms-word:` URI | S: Open a file in the desktop app |
+| OD-130 | Open in desktop app | Có | *Mở bằng Word/Excel/PowerPoint trên máy* (menu tệp, trình xem, trình soạn ở chế độ xem): `ms-word:ofe\|u\|…/dav/{mã}/{tên}` tới máy chủ WebDAV nhỏ (`WebDavController`, `DesktopLinkTests`; đã thử với Office thật), lưu thành phiên bản, khoá tệp khi đang sửa; ONLYOFFICE Desktop Editors (`/oo-desktop`) | S: Open a file in the desktop app |
 | OD-131 | Comments trên tệp | Có | Tab *Thảo luận* (`DiscussionPanel`); API `GET/POST /files/{fileId}/comments`, `PUT/DELETE /comments/{id}`, đính kèm tệp | S: Add comments to files in OneDrive |
 | OD-132 | @mentions | Có | `collab.discussion.placeholder` (gõ @), người được nhắc nhận thông báo | S: Use @mentions in comments |
 | OD-133 | Chú thích / sửa PDF (annotate) | Có | Trình xem → *Mở bằng trình soạn thảo*: trình PDF của ONLYOFFICE — tô sáng, gạch chân, vẽ tay, con dấu, ghi chú, điền biểu mẫu, sửa chữ, xoay / thêm / xoá trang; lưu thành phiên bản mới, vẫn là PDF. Mức *Bình luận*, *Xem lại* chỉ đánh dấu và điền biểu mẫu (`AdvancedAdminTests.Pdf_opens_to_edit…`; đã sửa và lưu thử với Document Server 9.2) | S: Edit and annotate PDFs in OneDrive |
@@ -324,7 +324,7 @@ Các dòng `Chưa`/`Một phần` người dùng thường gặp hằng ngày, x
 | 12 | OD-051 | File request (thu tệp từ người khác vào thư mục) — **xong 15/12** | Loại liên kết *Chỉ tải lên* trên thư mục (`POST /share-links` `kind=request`), trang ẩn danh `/r/:token` nhập tên + kéo thả, tệp vào thư mục, báo chủ. |
 | 13 | OD-020 | Dark mode (web) — **xong 15/12** | Công tắc giao diện ở menu tài khoản; `ConfigProvider` `theme.darkAlgorithm` + biến CSS, nhớ lựa chọn, theo hệ thống mặc định. |
 | 14 | OD-098 | Restore your OneDrive (về một thời điểm, 30 ngày) — **xong 22/12** | Trang `/settings/restore`: biểu đồ thay đổi theo ngày từ audit, chọn thời điểm → lệnh nền khôi phục phiên bản/thùng rác/đổi tên của Drive của tôi. |
-| 15 | OD-130 | Open in desktop app | Nút *Mở trong ứng dụng* gọi `ms-word:ofe|u|<WOPI/WebDAV URL>` hoặc mở ONLYOFFICE Desktop/BlueDrive Desktop cho tệp đã đồng bộ. |
+| 15 | OD-130 | Open in desktop app | Nút *Mở trong ứng dụng* gọi `ms-word:ofe|u|<WOPI/WebDAV URL>` hoặc mở ONLYOFFICE Desktop/BlueDrive Desktop cho tệp đã đồng bộ. — **xong 23/12** (WebDAV) |
 | 16 | OD-199 | Chia sẻ từ di động — **xong 21/12** | Màn chia sẻ đầy đủ trên app: mời người/nhóm (`POST /shares`), danh sách quyền (`GET /access/file/{id}`), đổi/gỡ. |
 | 17 | OD-197 | Scan documents | App: `react-native-document-scanner-plugin` → ghép ảnh thành PDF và tải lên thư mục hiện tại. |
 | 18 | OD-094 | Xoá một phiên bản | Nút *Xoá* trên từng dòng `VersionsPanel`, API `DELETE /files/{id}/versions/{versionId}` (không xoá bản hiện tại/đã xuất bản, kiểm giữ pháp lý). |

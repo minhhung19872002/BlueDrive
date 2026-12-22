@@ -1767,6 +1767,12 @@
     "emptyFolder": "This folder is empty.",
     "noPreviewNoDownload": "This format can't be previewed yet and the link doesn't allow downloading."
   },
+  "desktopOffice": {
+    "open": "Open in {{app}} (desktop)",
+    "opening": "Opening in {{app}}. If nothing happens, check that {{app}} is installed on this computer. What you save goes back to BlueDrive.",
+    "openingReadOnly": "Opening in {{app}}, read-only. If nothing happens, check that {{app}} is installed on this computer.",
+    "lockedBy": "{{name}} has this file open in a desktop app"
+  },
   "desktopApp": {
     "title": "Download the desktop app",
     "hint": "BlueDrive Desktop syncs your BlueDrive content to your Windows computer, as a folder in File Explorer.",

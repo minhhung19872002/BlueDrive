@@ -75,7 +75,8 @@ Bảng theo dõi: `docs/so-sanh-onedrive.md` và `docs/so-sanh-sharepoint.md`. K
 | OD-152 (một phần) | Tìm theo chữ trong ảnh và PDF quét | 994c67a |
 | OD-187 | Tự gắn nhãn theo nội dung (DLP); nhãn cắt liên kết và khách đã có | 05dc2cd |
 | OD-182 | Vụ việc eDiscovery: tìm, giữ, xuất | 50f0a96 |
-| SP-172 | Bộ tài liệu: cột dùng chung, phiên bản cả bộ | (xem `git log`) |
+| SP-172 | Bộ tài liệu: cột dùng chung, phiên bản cả bộ | dff7cf3 |
+| OD-130 | Mở và lưu bằng Word, Excel, PowerPoint trên máy | (xem `git log`) |
 
 Tổng còn lại sau đợt này:
 - OneDrive: 178 Có, 12 Một phần, 4 Chưa.

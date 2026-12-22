@@ -11,7 +11,7 @@ public static partial class LogRedaction
 {
     public const string Mask = "***";
 
-    [GeneratedRegex(@"^(/s|/forms|/api/v1/public/s|/api/v1/content|/api/v1/list-forms|/api/v1/office/public-config)/[^/]+",
+    [GeneratedRegex(@"^(/s|/dav|/forms|/api/v1/public/s|/api/v1/content|/api/v1/list-forms|/api/v1/office/public-config)/[^/]+",
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex SecretSegment();
 

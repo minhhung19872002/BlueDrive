@@ -3,6 +3,7 @@ import Watermark from './Watermark'
 import { App, Button, ConfigProvider, Drawer, Grid, Result, Space, Spin, Tabs, Tooltip, Typography, theme as antdTheme, type TabsProps } from 'antd'
 import {
   CloseOutlined,
+  DesktopOutlined,
   DownloadOutlined,
   EditOutlined,
   FormOutlined,
@@ -21,7 +22,8 @@ import { getDownloadUrl, getFile, setFavorite, startDownload } from '@/api/drive
 import { getErrorMessage, showApiError } from '@/api/errors'
 import { listBlueOfficeExtensions } from '@/api/office'
 import { qk } from '@/api/queryKeys'
-import { editorUrl, isOfficeEditable, isOfficeFile } from '@/features/office/officeFiles'
+import { desktopAppOf, editorUrl, isOfficeEditable, isOfficeFile } from '@/features/office/officeFiles'
+import { openInDesktopApp } from '@/features/office/openInDesktop'
 import AccessDialog, { type AccessTarget } from '@/features/sharing/AccessDialog'
 import ShareDialog from '@/features/sharing/ShareDialog'
 import { useApiMutation } from '@/hooks/useApiMutation'
@@ -151,6 +153,7 @@ export default function FileViewer({ fileId, onClose, prevId, nextId, onNavigate
   const canEditImage =
     !!f && !!editedMime(f.extension) && f.access.canEdit && f.access.canDownload && !f.access.workspaceLocked && !f.contentBlocked && !f.watermark
 
+  const desktopApp = desktopAppOf(f?.extension)
   const office = !!f && isOfficeFile(f.extension) && !f.contentBlocked
   const officeEditable = office && isOfficeEditable(f.extension) && f.access.canEdit && !f.access.workspaceLocked
   const openEditor = () => f && navigate(editorUrl(f.id, !officeEditable))
@@ -250,6 +253,11 @@ export default function FileViewer({ fileId, onClose, prevId, nextId, onNavigate
               <Button type="primary" icon={<FormOutlined />} onClick={openEditor}>
                 {!isMobile && officeLabel}
               </Button>
+            </Tooltip>
+          )}
+          {desktopApp && f.access.canDownload && !f.watermark && !f.contentBlocked && !isMobile && (
+            <Tooltip title={t('desktopOffice.open', { app: desktopApp })}>
+              <Button icon={<DesktopOutlined />} aria-label={t('desktopOffice.open', { app: desktopApp })} onClick={() => void openInDesktopApp(f.id, desktopApp)} />
             </Tooltip>
           )}
           {blueOffice && (

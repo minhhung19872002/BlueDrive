@@ -1,5 +1,5 @@
 import { Button, Result, Spin, Tag, Tooltip, Typography } from 'antd'
-import { CloseOutlined, EditOutlined, EyeOutlined } from '@ant-design/icons'
+import { CloseOutlined, DesktopOutlined, EditOutlined, EyeOutlined } from '@ant-design/icons'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
@@ -11,7 +11,8 @@ import FileTypeIcon from '@/features/drive/components/FileTypeIcon'
 import { useFileDetail } from '@/features/drive/hooks'
 import OfficeEditor from '@/features/office/OfficeEditor'
 import { folderUrl } from '@/features/drive/utils'
-import { isOfficeEditable } from '@/features/office/officeFiles'
+import { desktopAppOf, isOfficeEditable } from '@/features/office/officeFiles'
+import { openInDesktopApp } from '@/features/office/openInDesktop'
 import { useAuthStore } from '@/stores/auth'
 import '@/styles/collab.css'
 
@@ -49,6 +50,7 @@ export default function OfficeEditorPage() {
   }
 
   const f = detail.data
+  const desktopApp = desktopAppOf(f?.extension)
   const editing = config.data?.mode === 'edit'
   // OD-061: "Xem lại" opens to suggest changes only (tracked).
   const reviewing = config.data?.mode === 'review'
@@ -85,6 +87,17 @@ export default function OfficeEditorPage() {
           <Button size="small" type="primary" icon={<EditOutlined />} onClick={() => navigate(`/files/${id}/edit`, { replace: true })}>
             {t('collab.office.switchToEdit')}
           </Button>
+        )}
+        {config.data?.lockedBy && (
+          <Typography.Text type="secondary" ellipsis title={t('desktopOffice.lockedBy', { name: config.data.lockedBy })}>
+            {t('desktopOffice.lockedBy', { name: config.data.lockedBy })}
+          </Typography.Text>
+        )}
+        {/* Not while editing here: the editor saves a moment after it closes, over what the program has just opened. */}
+        {desktopApp && config.data && !editing && !reviewing && f?.access.canDownload && !f.watermark && (
+          <Tooltip title={t('desktopOffice.open', { app: desktopApp })}>
+            <Button size="small" icon={<DesktopOutlined />} aria-label={t('desktopOffice.open', { app: desktopApp })} onClick={() => void openInDesktopApp(id, desktopApp)} />
+          </Tooltip>
         )}
         <Tooltip title={t('common.close')}>
           <Button type="text" icon={<CloseOutlined />} onClick={close} aria-label={t('common.close')} />

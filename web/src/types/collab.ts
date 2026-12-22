@@ -14,6 +14,8 @@ export interface OfficeEditorConfig {
   mode: string
   /** Spec 11.9: lay the viewer's name, account and time over the editor. */
   watermark?: boolean
+  /** OD-130: who has the file open in Word, Excel or PowerPoint on a computer; it opens read-only here meanwhile. */
+  lockedBy?: string | null
 }
 
 export interface CreateDocumentRequest {

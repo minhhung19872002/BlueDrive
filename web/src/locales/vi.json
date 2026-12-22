@@ -1728,6 +1728,12 @@
     "emptyFolder": "Thư mục trống.",
     "noPreviewNoDownload": "Định dạng này chưa hỗ trợ xem trực tiếp và liên kết không cho phép tải xuống."
   },
+  "desktopOffice": {
+    "open": "Mở bằng {{app}} trên máy",
+    "opening": "Đang mở bằng {{app}}. Nếu không thấy gì, hãy kiểm tra {{app}} đã được cài trên máy này. Những gì bạn lưu sẽ về thẳng BlueDrive.",
+    "openingReadOnly": "Đang mở bằng {{app}} ở chế độ chỉ đọc. Nếu không thấy gì, hãy kiểm tra {{app}} đã được cài trên máy này.",
+    "lockedBy": "{{name}} đang mở tệp này bằng ứng dụng trên máy"
+  },
   "desktopApp": {
     "title": "Tải ứng dụng máy tính",
     "hint": "BlueDrive Desktop đồng bộ tư liệu BlueDrive xuống máy tính Windows, như một thư mục trong Explorer.",

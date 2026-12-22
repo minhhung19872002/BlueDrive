@@ -86,6 +86,7 @@ public interface IAppDbContext
     DbSet<UserFavorite> UserFavorites { get; }
     DbSet<RecentItem> RecentItems { get; }
     DbSet<WopiLock> WopiLocks { get; }
+    DbSet<DesktopLink> DesktopLinks { get; }
     DbSet<ResourcePermission> ResourcePermissions { get; }
     DbSet<Share> Shares { get; }
     DbSet<ShareLink> ShareLinks { get; }

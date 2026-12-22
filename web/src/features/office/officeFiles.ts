@@ -14,6 +14,21 @@ export const isOfficeFile = (ext: string | null | undefined): boolean => EDITABL
 /** Office documents that the built-in previewer cannot render (PDF / text keep the native preview on public pages). */
 export const needsOfficeViewer = (ext: string | null | undefined): boolean => isOfficeFile(ext) && !['pdf', 'txt', 'csv'].includes(norm(ext))
 
+const DESKTOP_APPS: Record<string, string> = {
+  doc: 'Word', docx: 'Word', docm: 'Word', dotx: 'Word', rtf: 'Word', odt: 'Word',
+  xls: 'Excel', xlsx: 'Excel', xlsm: 'Excel', xlsb: 'Excel', xltx: 'Excel', ods: 'Excel', csv: 'Excel',
+  ppt: 'PowerPoint', pptx: 'PowerPoint', pptm: 'PowerPoint', ppsx: 'PowerPoint', potx: 'PowerPoint', odp: 'PowerPoint',
+}
+
+/**
+ * The Office program on a computer that opens the file from its address (must match OfficeApps on the server); null for other files
+ * and on phones and tablets, where the program cannot be handed an address.
+ */
+export function desktopAppOf(ext: string | null | undefined): string | null {
+  if (/Android|iPhone|iPad|Linux|CrOS/i.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1)) return null
+  return DESKTOP_APPS[norm(ext)] ?? null
+}
+
 /**
  * Editor route of a file. Editable formats open in edit mode (the server still downgrades to view
  * without rights); `forceView` adds ?view=true.
