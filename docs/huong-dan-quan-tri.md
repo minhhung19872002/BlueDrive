@@ -74,6 +74,11 @@ vài giây). Bảng điều khiển quản trị của BlueDrive hiện số **n
 - Dung lượng chỉ được trả lại khi tệp bị **xóa vĩnh viễn** (cả hai tầng thùng rác tính vào dung lượng của Drive/Space). Thùng rác 2 tầng tự xóa vĩnh viễn sau 93 ngày kể từ lúc xóa (cấu hình được; Space có thể đặt riêng), trừ mục đang lưu giữ hoặc giữ pháp lý. Quản trị (quyền *Quản trị nhóm tài nguyên*) xem và khôi phục được thùng rác tầng 2 của mọi Space.
 
 ## 8. Cấu hình hệ thống
+**Giới hạn theo mạng** (nhóm *Đăng nhập & phiên*, `access.allowed_networks`): liệt kê địa chỉ IP công cộng hoặc dải CIDR của tổ chức; người ở ngoài không mở được
+gì, kể cả liên kết công khai; ứng dụng desktop tạm dừng và tự chạy tiếp khi về đúng mạng. Danh sách phải có địa chỉ bạn đang dùng. Lỡ tự khoá (đổi đường truyền):
+đặt `NETWORK_LOCATION_DISABLED=true` trong `deploy/.env`, `docker compose up -d`, sửa danh sách rồi đặt lại `false`. Địa chỉ người dùng chỉ đúng khi
+`TRUSTED_PROXIES` khai đủ proxy phía trước. Đăng nhập ở BlueID không bị giới hạn này.
+
 Định dạng tệp cho phép mặc định gồm cả tệp Office có macro (`.docm`, `.xlsm`, `.pptm`, giống SharePoint): chúng được lưu và đồng bộ, trên web chỉ xem (macro không chạy); nên bật quét mã độc ClamAV (`CLAMAV_ENABLED=true` trong `deploy/.env`). Tệp thực thi / kịch bản luôn bị chặn. Chính sách mật khẩu, ngưỡng khóa tài khoản, thời gian tự đăng xuất, dung lượng mặc định, ngưỡng cảnh báo dung lượng, thời gian giữ thùng rác, kích thước tải lên tối đa, định dạng cho phép, ngưỡng tải xuống bất thường, tên đơn vị/phần mềm/logo, dòng cơ quan chủ quản và Quốc hiệu trên bản in. Mọi thay đổi được ghi *Nhật ký thay đổi hệ thống* và nhật ký *Đổi cấu hình*.
 
 ### 8a. Giới hạn của các thành phần nguồn mở đi kèm

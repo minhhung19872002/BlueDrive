@@ -162,6 +162,7 @@ public static class ApiSetup
         // Requests without a person run in the tenant of the object they name (step B8c-2).
         app.UseAnonymousTenantResolution();
         app.UseAuthorization();
+        app.UseNetworkLocation();
         app.UseRateLimiter();
         app.MapControllers();
         app.MapBlueIdBff();

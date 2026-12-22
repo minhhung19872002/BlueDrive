@@ -1556,3 +1556,8 @@ Mã ở `src/BlueDrive.Api/BlueAdmin/`, phép thử `BlueAdminContractTests`.
   của nó cũng rời danh sách và tìm kiếm. Liên kết "Bất kỳ ai" vào site bị giới hạn trả 403 vì không biết người mở là ai. Đổi nhóm ghi nhật ký
   thay đổi để máy đồng bộ kiểm lại. `restrict_discovery` chỉ ẩn khỏi tìm kiếm toàn tổ chức và site gợi ý, không đổi quyền: người đã vào site
   trong 30 ngày và chủ tệp vẫn tìm thấy; tìm trong site hay hub không bị ảnh hưởng.
+- **SP-297 vị trí mạng (2026-12-22).** Kiểm ở một middleware sau `UseAuthorization` (`NetworkLocation`), lúc đã biết tổ chức của người, của thẻ
+  hay của liên kết công khai; cấu hình đọc từ bộ đệm cấu hình nên không thêm truy vấn. Bỏ qua: đăng nhập/đăng xuất, hợp đồng BlueAdmin, và lời gọi
+  của máy chủ cạnh API (ONLYOFFICE, WOPI, vé nội dung đã ký, sống ngắn và chỉ phát cho người trong mạng). Kết nối realtime đang mở không bị cắt,
+  nhưng kết nối lại thì bị từ chối. Desktop nhận 503 thay 403 vì 403 bị hiểu là máy chủ từ chối từng tệp. Lối thoát cho người vận hành:
+  `NetworkLocation:Disabled`.

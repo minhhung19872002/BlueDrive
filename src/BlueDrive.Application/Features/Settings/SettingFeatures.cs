@@ -1,6 +1,8 @@
+using System.Net;
 using System.Text.Json;
 using BlueDrive.Application.Abstractions;
 using BlueDrive.Application.Common;
+using BlueDrive.Application.Security;
 using BlueDrive.Application.Settings;
 using BlueDrive.Domain.Entities;
 using BlueDrive.Domain.Enums;
@@ -68,6 +70,13 @@ public sealed class UpdateSettingsHandler(IAppDbContext db, ISettingsService set
             if (SettingKeys.PlatformOnly.Contains(key) && !platform.IsCurrent(tenant)) { errors[key] = ["Cấu hình của nền tảng: chỉ người vận hành nền tảng sửa được."]; continue; }
             var error = Validate(def, value);
             if (error is not null) { errors[key] = [error]; continue; }
+            // Whoever sets the networks must be in one of them, or saving would shut them out at once.
+            if (key == SettingKeys.AccessAllowedNetworks && value.GetArrayLength() > 0
+                && !NetworkRanges.Contains(value.EnumerateArray().Select(r => r.GetString()!), IPAddress.TryParse(me.Ip, out var own) ? own : null))
+            {
+                errors[key] = [$"Danh sách phải gồm địa chỉ bạn đang dùng ({me.Ip}), nếu không bạn sẽ tự khoá mình."];
+                continue;
+            }
             var json = value.GetRawText();
             var old = current.GetValueOrDefault(key) ?? JsonSerializer.Serialize(def.Default);
             if (old == json) continue;
@@ -97,6 +106,9 @@ public sealed class UpdateSettingsHandler(IAppDbContext db, ISettingsService set
         "number" when v.ValueKind != JsonValueKind.Number || v.GetDouble() < 0 => "Giá trị phải là số không âm.",
         "boolean" when v.ValueKind is not (JsonValueKind.True or JsonValueKind.False) => "Giá trị phải là Có/Không.",
         "tags" when v.ValueKind != JsonValueKind.Array => "Giá trị phải là danh sách.",
+        "networks" when v.ValueKind != JsonValueKind.Array || v.GetArrayLength() > 200
+            || v.EnumerateArray().Any(r => r.ValueKind != JsonValueKind.String || !NetworkRanges.TryParse(r.GetString(), out _, out _))
+            => "Mỗi mục phải là địa chỉ IP hoặc dải CIDR, ví dụ 203.0.113.0/24 (tối đa 200 mục).",
         "cron" when v.ValueKind != JsonValueKind.String || !CronUtil.IsValid(v.GetString()) => "Biểu thức lịch (cron) không hợp lệ, ví dụ: 0 2 * * * (2 giờ sáng hằng ngày).",
         "text" when v.ValueKind != JsonValueKind.String => "Giá trị phải là chuỗi.",
         "https_url" when v.ValueKind != JsonValueKind.String || !IsHttpsOrEmpty(v.GetString()!) => "Giá trị phải là địa chỉ https (hoặc để trống).",

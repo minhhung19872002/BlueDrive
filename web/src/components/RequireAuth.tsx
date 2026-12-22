@@ -1,9 +1,11 @@
 import { useEffect, type ReactNode } from 'react'
 import { Button, Result, Spin } from 'antd'
 import { useQuery } from '@tanstack/react-query'
+import { isAxiosError } from 'axios'
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router-dom'
 import { getMe } from '@/api/auth'
+import { getErrorMessage } from '@/api/errors'
 import { useAuthStore } from '@/stores/auth'
 
 interface RequireAuthProps {
@@ -29,6 +31,25 @@ function Forbidden() {
   )
 }
 
+function OutsideNetwork({ error, onRetry }: { error: unknown; onRetry: () => void }) {
+  const { t } = useTranslation()
+  return (
+    <Result
+      status="403"
+      title={t('auth.networkTitle')}
+      subTitle={getErrorMessage(error)}
+      extra={[
+        <Button type="primary" key="retry" onClick={onRetry}>
+          {t('auth.networkRetry')}
+        </Button>,
+        <Button key="out" href="/api/v1/auth/signout">
+          {t('header.logout')}
+        </Button>,
+      ]}
+    />
+  )
+}
+
 /** The session is the server's cookie (BlueID through the BFF); the person is loaded from /auth/me (a 401 sends the browser to BlueID). */
 function BffSession({ children }: { children: ReactNode }) {
   const setUser = useAuthStore((s) => s.setUser)
@@ -36,6 +57,9 @@ function BffSession({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (me.data) setUser(me.data)
   }, [me.data, setUser])
+  // Outside the networks the organisation allows (SP-297): say so instead of waiting for a person who will not come.
+  if (isAxiosError(me.error) && (me.error.response?.data as { code?: string } | undefined)?.code === 'network_location')
+    return <OutsideNetwork error={me.error} onRetry={() => void me.refetch()} />
   if (!me.data) return <Spin fullscreen />
   return <>{children}</>
 }

@@ -27,6 +27,8 @@ public static class ErrorCodes
     public const string InsufficientScope = "insufficient_scope";
     /// <summary>A site locked "no access" (S-113); <c>redirectUrl</c> when the organisation sends such visits elsewhere.</summary>
     public const string SiteLocked = "site_locked";
+    /// <summary>SP-297: the request comes from outside the networks the organisation allows.</summary>
+    public const string NetworkLocation = "network_location";
 }
 
 public sealed class NotFoundException(string message = "Không tìm thấy dữ liệu yêu cầu.") : AppException(message, 404);

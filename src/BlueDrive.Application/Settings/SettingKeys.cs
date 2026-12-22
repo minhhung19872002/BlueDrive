@@ -4,6 +4,8 @@ namespace BlueDrive.Application.Settings;
 public static class SettingKeys
 {
     public const string SessionIdleMinutes = "session.idle_timeout_minutes";
+    /// <summary>SP-297: addresses and CIDR ranges the organisation is reached from; empty = anywhere.</summary>
+    public const string AccessAllowedNetworks = "access.allowed_networks";
     public const string QuotaPersonalDefaultGb = "quota.personal_default_gb";
     public const string QuotaGroupDefaultGb = "quota.group_default_gb";
     public const string QuotaWarningPercent = "quota.warning_percent";
@@ -112,6 +114,7 @@ public static class SettingKeys
     public static readonly IReadOnlyList<Definition> All =
     [
         new(SessionIdleMinutes, 30, "Đăng nhập & phiên", "Tự đăng xuất khi không hoạt động (phút)", "number"),
+        new(AccessAllowedNetworks, Array.Empty<string>(), "Đăng nhập & phiên", "Chỉ cho phép truy cập từ các mạng (địa chỉ IP hoặc dải CIDR, ví dụ 203.0.113.0/24; áp cho cả liên kết công khai và ứng dụng; để trống = mọi nơi)", "networks"),
         new(QuotaPersonalDefaultGb, 10, "Dung lượng", "Dung lượng mặc định cá nhân (GB)", "number"),
         new(QuotaGroupDefaultGb, 50, "Dung lượng", "Dung lượng mặc định nhóm (GB)", "number"),
         new(QuotaWarningPercent, 80, "Dung lượng", "Ngưỡng cảnh báo dung lượng đầu tiên (%) — cảnh báo tiếp ở 90% và 100%", "number"),

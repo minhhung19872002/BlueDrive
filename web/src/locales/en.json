@@ -115,6 +115,8 @@
   "auth": {
     "login": "Sign in",
     "forbiddenTitle": "Access denied",
+    "networkTitle": "You can't open this from here",
+    "networkRetry": "Try again",
     "forbiddenDescription": "You don't have access to this feature. Contact your administrator if you need access."
   },
   "errors": {

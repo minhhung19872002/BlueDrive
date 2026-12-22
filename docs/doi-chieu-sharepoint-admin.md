@@ -64,7 +64,7 @@ Ký hiệu cột BlueSite/BlueDrive: **Có** / **Thiếu** / **Khác có chủ �
 | Thiết bị không được quản lý: chặn / chỉ web giới hạn | — (cần Conditional Access của Entra) | Thiếu; phụ thuộc BlueID (thiết bị được quản lý là thông tin của nhà cung cấp danh tính) | Yêu cầu BlueID trước |
 | Chặn ứng dụng không dùng xác thực hiện đại | Mọi máy khách đi qua BlueID (OIDC) | Khác có chủ ý | — |
 | Hết phiên khi không hoạt động (trang thật — kiểm lại) | `session.idle_timeout_minutes` | Có | BlueDrive |
-| Vị trí mạng (giới hạn IP) (trang thật — kiểm lại) | — | Thiếu | Đề xuất BlueDrive / BlueID |
+| Vị trí mạng (giới hạn IP) (trang thật — kiểm lại) | `access.allowed_networks` | Có (22/12/2026) | BlueDrive |
 
 ## 5. Content services [TS]
 
@@ -86,7 +86,7 @@ Trả 404 (chờ trang thật): trang Settings tổng, giới hạn dung lượn
 | Settings › Site creation: múi giờ mặc định, hạn mức mặc định của site mới [SC] | `bluesite.default_time_zone`, `bluesite.default_quota_gb` | Có | BlueSite; hạn mức cả ở BlueAdmin mục 9 (`siteDefaultQuotaBytes`) |
 | Settings › Site creation: site nhóm ở `/sites` hay `/teams` [SC] | Đường dẫn site cố định `/sites/<alias>` | Khác có chủ ý | — |
 | Trang thiết đặt cổ điển: bật/tắt site con [SC] | Không có site con (site phẳng + hub) | Khác có chủ ý | — |
-| Access control › Network location: chỉ cho phép dải IP [NL] | — | Thiếu | Đề xuất BlueDrive (kiểm ở API, áp cho cả trang quản trị) hoặc yêu cầu BlueID |
+| Access control › Network location: chỉ cho phép dải IP [NL] | `access.allowed_networks` (kiểm ở API sau khi biết tổ chức; áp cho cả liên kết công khai) | Có (22/12/2026) | BlueDrive |
 | Migration (Migration Manager): nguồn file share, Google Workspace, Box, Dropbox, Egnyte; agent, quét trước, loại tệp, báo cáo theo việc; tệp ≤ 250 GB [MM] | Thẻ "Chuyển dữ liệu từ Microsoft 365" (S-X07): kết nối, quét, chạy thử, chạy/chạy bù, báo cáo xlsx | Có một phần (nguồn chỉ Microsoft 365; chưa có file share/Google/Box/Dropbox) | BlueSite; nguồn mới theo yêu cầu thị trường |
 | Reports › Data access governance: quyền site toàn tổ chức, quyền theo người/nhóm, nhãn trên tệp; liên kết chia sẻ, "Everyone except external users" (28 ngày) [DAG] | Báo cáo quản trị dữ liệu + rà soát quyền (S-1006) | Có | BlueSite |
 | Reports › usage | Lượt dùng (S-901) | Có (kiểm lại trên trang thật) | BlueSite |

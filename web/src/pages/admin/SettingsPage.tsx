@@ -42,6 +42,7 @@ function SettingInput({ setting, disabled, id, value, checked, onChange }: Setti
     case 'boolean':
       return <Switch id={id} checked={checked} onChange={onChange} checkedChildren={t('common.yes')} unCheckedChildren={t('common.no')} disabled={disabled} />
     case 'tags':
+    case 'networks':
       return (
         <Select
           id={id}
@@ -50,7 +51,7 @@ function SettingInput({ setting, disabled, id, value, checked, onChange }: Setti
           mode="tags"
           tokenSeparators={[',', ' ', ';']}
           disabled={disabled}
-          placeholder={t('settings.tagsPlaceholder')}
+          placeholder={setting.type === 'networks' ? '203.0.113.0/24' : t('settings.tagsPlaceholder')}
           style={{ width: '100%' }}
         />
       )

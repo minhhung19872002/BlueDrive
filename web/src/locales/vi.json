@@ -115,6 +115,8 @@
   "auth": {
     "login": "Đăng nhập",
     "forbiddenTitle": "Không có quyền truy cập",
+    "networkTitle": "Không mở được từ mạng này",
+    "networkRetry": "Thử lại",
     "forbiddenDescription": "Bạn không có quyền truy cập chức năng này. Vui lòng liên hệ quản trị viên nếu cần cấp quyền."
   },
   "errors": {
