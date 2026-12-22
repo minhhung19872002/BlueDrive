@@ -14,7 +14,7 @@ import { useCameraUpload } from '@/store/cameraUpload';
 import { invalidateData } from '@/store/query';
 import { newTransferId, useTransfers } from '@/store/transfers';
 import { cameraPath, pendingAssets, reachesStart, uploadOutcome, type CameraAsset } from './cameraPlan';
-import { isUploading, MAX_UPLOAD_BYTES, uploadOne } from './upload';
+import { isUploading, uploadOne } from './upload';
 
 const TASK = 'bluedrive-camera-upload';
 const PAGE = 200;
@@ -80,10 +80,6 @@ async function round(background: boolean) {
       const path = cameraPath(asset);
       const file = new File(uri);
       const size = file.size;
-      if (size > MAX_UPLOAD_BYTES) {
-        settle(asset.id, 0);
-        continue;
-      }
       try {
         const source = { uri, name: path.split('/').pop()!, mimeType: file.type || null, size };
         await uploadOne(source, folder.workspaceId, folder.id, transferId, i, pending.length, { relativePath: path, conflict: 'fail' });

@@ -6,8 +6,7 @@ import { t } from '@/i18n';
 import { invalidateData } from '@/store/query';
 import { toast } from '@/store/toast';
 import { newTransferId, useTransfers } from '@/store/transfers';
-
-export const MAX_UPLOAD_BYTES = 512 * 1024 * 1024;
+import { RESUMABLE_FROM, uploadResumable } from './resumable';
 
 export interface UploadSource {
   uri: string;
@@ -54,12 +53,17 @@ export async function uploadOne(
   src: UploadSource, workspaceId: string, folderId: string | null, transferId: string, index: number, total: number, extra: Record<string, string> = {},
 ) {
   const name = cleanName(src.name || defaultName(src));
-  if (src.size && src.size > MAX_UPLOAD_BYTES) throw new ApiError(t('upload.tooLarge', { name }), 413);
-  const { file, temp } = await prepareFile(src, name);
+  // Sent in pieces under the name given: no copy of a large file is needed first.
+  const large = src.uri.startsWith('file:') && new File(src.uri).size >= RESUMABLE_FROM;
+  const { file, temp } = large ? { file: new File(src.uri) } : await prepareFile(src, name);
   const controller = new AbortController();
   const transfers = useTransfers.getState();
   transfers.update(transferId, { name, progress: 0, label: t('upload.uploading', { current: index + 1, total, name }), cancel: () => controller.abort() });
   try {
+    if (file.size >= RESUMABLE_FROM) {
+      const onProgress = (progress: number) => useTransfers.getState().update(transferId, { progress });
+      return { name, result: await uploadResumable(file, name, { workspaceId, folderId }, extra, controller.signal, onProgress) };
+    }
     const parameters: Record<string, string> = { workspaceId, ...extra };
     if (folderId) parameters.folderId = folderId;
     const run = async (token: string) => {
@@ -103,7 +107,7 @@ export async function uploadOne(
 
 let busy = false;
 
-/** Uploads files sequentially to POST /api/v1/files/upload (multipart, up to 512 MB), with progress + cancel. Returns those not uploaded. */
+/** Uploads files one after the other (small ones to POST /api/v1/files/upload, large ones in pieces), with progress + cancel. Returns those not uploaded. */
 export async function uploadFiles(sources: UploadSource[], workspaceId: string, folderId: string | null): Promise<UploadSource[]> {
   if (sources.length === 0) return [];
   const failed: UploadSource[] = [];

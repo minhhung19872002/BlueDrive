@@ -117,7 +117,6 @@ export const vi = {
     pendingApproval: 'Tệp "{name}" đang chờ phê duyệt.',
     permissionCamera: 'Bạn chưa cấp quyền sử dụng máy ảnh cho BlueDrive.',
     permissionLibrary: 'Bạn chưa cấp quyền truy cập thư viện ảnh cho BlueDrive.',
-    tooLarge: 'Tệp "{name}" vượt quá 512 MB. Vui lòng dùng ứng dụng web để tải tệp lớn.',
     cancel: 'Hủy tải lên',
     cancelled: 'Đã hủy tải lên.',
     noPermission: 'Bạn không có quyền tải lên thư mục này.',
@@ -176,7 +175,7 @@ export const vi = {
     everything: 'Cả ảnh đã có',
     uploaded: 'Đã tải lên {count} mục',
     noPermission: 'BlueDrive chưa được xem ảnh trên máy. Hãy cấp quyền trong cài đặt của máy.',
-    background: 'Ảnh được tải lên khi mở BlueDrive; ở nền, hệ điều hành quyết định thời điểm. Ảnh xoá trên máy vẫn còn trong BlueDrive. Tệp trên 512 MB không được tải.',
+    background: 'Ảnh được tải lên khi mở BlueDrive; ở nền, hệ điều hành quyết định thời điểm. Ảnh xoá trên máy vẫn còn trong BlueDrive.',
   },
   share: {
     title: 'Tạo liên kết chia sẻ',

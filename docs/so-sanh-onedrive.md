@@ -21,7 +21,7 @@ Chỉ ghi `Có` khi thấy bằng chứng trong mã; chỗ chưa xác nhận ghi
 | Khu vực | Có | Một phần | Chưa | Cố ý khác | Ngoài phạm vi | Tổng |
 |---|---|---|---|---|---|---|
 | 1. Shell / điều hướng | 22 | 1 | 1 | 0 | 3 | 27 |
-| 2. Thao tác tệp | 23 | 1 | 0 | 1 | 2 | 27 |
+| 2. Thao tác tệp | 24 | 0 | 0 | 1 | 2 | 27 |
 | 3. Chia sẻ | 25 | 1 | 0 | 1 | 0 | 27 |
 | 4. Quyền và truy cập | 8 | 1 | 0 | 0 | 0 | 9 |
 | 5. Phiên bản và khôi phục | 8 | 0 | 0 | 0 | 0 | 8 |
@@ -33,7 +33,7 @@ Chỉ ghi `Có` khi thấy bằng chứng trong mã; chỗ chưa xác nhận ghi
 | 11. Thông báo, email, hoạt động | 10 | 0 | 1 | 0 | 0 | 11 |
 | 12. Liên quan quản trị (người dùng thấy) | 10 | 0 | 0 | 0 | 2 | 12 |
 | 13. Di động và máy tính | 12 | 1 | 1 | 0 | 0 | 14 |
-| **Tổng** | **182** | **9** | **3** | **2** | **8** | **204** |
+| **Tổng** | **183** | **8** | **3** | **2** | **8** | **204** |
 
 ## 1. Shell / điều hướng
 
@@ -82,7 +82,7 @@ Chỉ ghi `Có` khi thấy bằng chứng trong mã; chỗ chưa xác nhận ghi
 | OD-036 | Drag and drop upload | Có | Kéo thả từ máy vào cửa sổ (`useUploadLauncher`) | S: Upload files and photos to OneDrive |
 | OD-037 | Tiến độ tải lên, tạm dừng/tiếp tục, hủy, thử lại | Có | `UploadQueuePanel` (`upload.pause/resume/retry/cancelAll`) | S: Upload files and photos to OneDrive |
 | OD-038 | Trùng tên khi tải lên (Replace / Keep both) | Có | Trước khi tải, web hỏi `POST /workspaces/{id}/upload-conflicts`; hộp thoại *Thay thế* (thành phiên bản mới của tệp đó, cần quyền sửa tệp) / *Giữ cả hai* (máy chủ đặt "Tên (1).ext") / *Bỏ qua*; phép thử `UploadConflictTests`, E2E bước tải lại cùng tên trong `flows.spec.ts` | S: Upload files and photos to OneDrive |
-| OD-039 | Tệp lớn (tới 250 GB) | Một phần | Web: tus tiếp tục được (tệp vài GB), giới hạn do quản trị đặt; app di động giới hạn 512 MB (`upload.tooLarge`) | L/sharepoint/sharepoint-online-limits |
+| OD-039 | Tệp lớn (tới 250 GB) | Có | Web, desktop và app di động gửi tệp lớn theo từng phần (tus), đứt mạng thì gửi tiếp từ chỗ dừng; app di động dùng cách này từ 32 MB và nhớ bản gửi dở sau khi đóng app (`mobile/tests/tusPlan.test.mjs`). Trần kỹ thuật 250 GB; giới hạn của tổ chức do quản trị đặt (`upload.max_size_mb`, mặc định 5 GB). Chưa thử với tệp hàng trăm GB | L/sharepoint/sharepoint-online-limits |
 | OD-040 | Loại tệp bị chặn | Cố ý khác | BlueDrive chặn tệp chương trình (.exe/.bat/.ps1) và tệp giả đuôi, định dạng cho phép do quản trị đặt (an toàn thông tin — `docs/attt-742.md`); OneDrive nhận mọi loại | S: Invalid file names and file types in OneDrive |
 | OD-041 | Download one file | Có | API `GET /files/{id}/content`, `GET /files/{id}/download-url`; nút tải khi rê chuột | S: Download files and folders from OneDrive |
 | OD-042 | Download nhiều mục thành ZIP | Có | API `POST /api/v1/downloads/zip` (`useDriveActions`) | S: Download files and folders from OneDrive |
@@ -294,7 +294,7 @@ Chỉ ghi `Có` khi thấy bằng chứng trong mã; chỗ chưa xác nhận ghi
 | OD-193 | Sửa Office trên di động | Một phần | Chỉ xem Office; không có trình soạn trong app | S: Use OneDrive on Android / iOS |
 | OD-194 | Tải lên từ di động (tệp, thư viện ảnh) | Có | `AddMenu.tsx` (`expo-document-picker`, `expo-image-picker`), tạo thư mục | S: Upload files and photos to OneDrive |
 | OD-195 | Chụp ảnh/quay video rồi tải lên | Có | `upload.camera` (`launchCameraAsync`) | S: Upload files and photos to OneDrive |
-| OD-196 | Camera upload tự động (sao lưu ảnh) | Có | *Thêm → Tự động tải ảnh*: ảnh và video máy chụp vào `Camera roll/năm/tháng` của Drive của tôi, từ bây giờ hoặc cả ảnh đã có, chỉ Wi-Fi (mặc định) hoặc cả dữ liệu di động; tên có giờ chụp nên cài lại app không tải trùng; chạy khi mở app và ở nền theo lịch của hệ điều hành (`mobile/tests/cameraPlan.test.mjs`, `StorageTests.The_phone_uploads_photos…`). Tệp trên 512 MB không tải | S: Automatically save photos and videos with OneDrive |
+| OD-196 | Camera upload tự động (sao lưu ảnh) | Có | *Thêm → Tự động tải ảnh*: ảnh và video máy chụp vào `Camera roll/năm/tháng` của Drive của tôi, từ bây giờ hoặc cả ảnh đã có, chỉ Wi-Fi (mặc định) hoặc cả dữ liệu di động; tên có giờ chụp nên cài lại app không tải trùng; chạy khi mở app và ở nền theo lịch của hệ điều hành (`mobile/tests/cameraPlan.test.mjs`, `StorageTests.The_phone_uploads_photos…`) | S: Automatically save photos and videos with OneDrive |
 | OD-197 | Scan documents | Chưa | Không có quét tài liệu (cắt góc, PDF) | S: Scan a document, whiteboard, or business card with OneDrive |
 | OD-198 | Tệp offline trên di động | Có | Menu của tệp → *Giữ trên thiết bị*; màn *Tệp trên thiết bị* mở được khi không có mạng (kể cả lúc khởi động app): ảnh, video, âm thanh, văn bản trong app, Office/PDF bằng app của máy. Có phiên bản mới thì tải lại, mất quyền hoặc tệp bị xoá thì bản lưu bị xoá, đăng xuất xoá hết. Từng tệp, chưa giữ cả thư mục (`mobile/tests/offlinePlan.test.mjs`) | S: Read OneDrive files offline |
 | OD-199 | Chia sẻ từ di động | Có | Liên kết chia sẻ (`share.create`) và *Chia sẻ với mọi người* (`ShareAccessSheet`): mời người/nhóm theo tên, khách theo email, chọn quyền, thông báo kèm lời nhắn; danh sách người có quyền, đổi/gỡ (`/items/{id}/permissions`, phép thử `SharingModelTests.The_phone_share_sheet…`) | S: Share OneDrive files and folders |

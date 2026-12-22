@@ -42,7 +42,8 @@ public static class TusSetup
             return Task.FromResult(new DefaultTusConfiguration
             {
                 Store = new TusDiskStore(dir),
-                MaxAllowedUploadSizeInBytesLong = 50L * 1024 * 1024 * 1024,
+                // The ceiling of OneDrive; the organisation's own limit (upload.max_size_mb) is checked when an upload is created.
+                MaxAllowedUploadSizeInBytesLong = 250L * 1024 * 1024 * 1024,
                 Expiration = new SlidingExpiration(TimeSpan.FromHours(24)),
                 Events = new Events
                 {

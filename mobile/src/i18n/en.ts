@@ -119,7 +119,6 @@ export const en: typeof vi = {
     pendingApproval: '"{name}" is awaiting approval.',
     permissionCamera: "You haven't allowed BlueDrive to use the camera.",
     permissionLibrary: "You haven't allowed BlueDrive to access your photo library.",
-    tooLarge: '"{name}" is larger than 512 MB. Please use the web app to upload large files.',
     cancel: 'Cancel upload',
     cancelled: 'Upload canceled.',
     noPermission: "You don't have permission to upload to this folder.",
@@ -178,7 +177,7 @@ export const en: typeof vi = {
     everything: 'Existing photos too',
     uploaded: '{count} items uploaded',
     noPermission: "BlueDrive can't see the photos on this phone. Allow it in the phone's settings.",
-    background: 'Photos are uploaded when you open BlueDrive; in the background, the system decides when. Photos you delete from the phone stay in BlueDrive. Files over 512 MB are not uploaded.',
+    background: 'Photos are uploaded when you open BlueDrive; in the background, the system decides when. Photos you delete from the phone stay in BlueDrive.',
   },
   share: {
     title: 'Create share link',
