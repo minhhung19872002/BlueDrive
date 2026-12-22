@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react'
 import { Alert, Avatar, Button, Drawer, Space, Tooltip, Typography } from 'antd'
-import { EditOutlined, SettingOutlined, StarFilled, StarOutlined, BarChartOutlined } from '@ant-design/icons'
+import { ArrowLeftOutlined, EditOutlined, SettingOutlined, StarFilled, StarOutlined, BarChartOutlined } from '@ant-design/icons'
 import { useTranslation } from 'react-i18next'
 import SiteSearchBox from '@/features/search/SiteSearchBox'
 import { Link } from 'react-router-dom'
@@ -75,6 +75,21 @@ export default function SiteChrome({ site, children, selected }: Props) {
   const rtl = RTL.includes(site.languages.default)
   const horizontalNav = !nav.hidden && nav.orientation === 'horizontal'
   const verticalNav = !nav.hidden && nav.orientation === 'vertical' && site.navigation.length > 0
+
+  // Personal lists (SP-231): no site to show around them, only the way back.
+  if (site.isPersonal)
+    return (
+      <SiteThemeScope palette={site.theme.palette} dark={site.theme.isDark} rtl={rtl}>
+        <div className="bs-body">
+          <div className="bs-main">
+            <Link to="/lists">
+              <ArrowLeftOutlined aria-hidden /> {t('lists.recent.title')}
+            </Link>
+            {children}
+          </div>
+        </div>
+      </SiteThemeScope>
+    )
 
   return (
     <SiteThemeScope palette={site.theme.palette} dark={site.theme.isDark} fonts={site.fonts} rtl={rtl}>

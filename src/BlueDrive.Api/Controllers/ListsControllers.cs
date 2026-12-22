@@ -99,6 +99,16 @@ public class MyListsController : ApiControllerBase
     [HttpGet("favorites")]
     public Task<IReadOnlyList<RecentListDto>> Favorites([FromQuery] int take = 100) => Mediator.Send(new ListRecentListsQuery(take, true));
 
+    /// <summary>Danh sách cá nhân của người gọi (SP-231).</summary>
+    [HttpGet("personal")]
+    public Task<IReadOnlyList<RecentListDto>> Personal() => Mediator.Send(new ListPersonalListsQuery());
+
+    /// <summary>Nơi chứa danh sách cá nhân của người gọi, tạo ở lần đầu; danh sách mới tạo ở <c>/sites/{id}/lists</c> như mọi site.</summary>
+    [HttpPost("personal/site")]
+    public Task<PersonalSiteDto> PersonalSite([FromBody] PersonalSiteBody body) => Mediator.Send(new EnsurePersonalSiteCommand(body.Language));
+
+    public sealed record PersonalSiteBody(string? Language = null);
+
     /// <summary>Đánh dấu / bỏ đánh dấu yêu thích một danh sách.</summary>
     [HttpPut("{id:guid}/favorite")]
     public async Task<IActionResult> Favorite(Guid id, [FromBody] FavoriteBody body)

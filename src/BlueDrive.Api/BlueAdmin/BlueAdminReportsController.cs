@@ -105,7 +105,7 @@ public sealed partial class BlueAdminReportsController(IAppDbContext db, BlueAdm
                     .ToList();
                 break;
             default: // storagePerSite
-                var sites = db.Sites.AsNoTracking().Where(s => s.DeletedAt == null)
+                var sites = db.Sites.AsNoTracking().Where(s => s.DeletedAt == null && s.PersonalOwnerId == null)
                     .Join(db.Workspaces.AsNoTracking(), s => s.SpaceId, w => w.Id, (s, w) => new { s.Id, s.UrlAlias, s.LastActivityAt, w.Name, w.UsedBytes, w.QuotaBytes });
                 total = await sites.CountAsync(ct);
                 rows = (await sites.OrderByDescending(s => s.UsedBytes).ThenBy(s => s.Id).Skip(skip).Take(take).ToListAsync(ct))

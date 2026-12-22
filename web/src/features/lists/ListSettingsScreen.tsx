@@ -351,7 +351,7 @@ export default function ListSettingsScreen({ site, listId }: { site: Site; listI
   const { t } = useTranslation()
   const navigate = useNavigate()
   const list = useQuery({ queryKey: listKeys.list(listId), queryFn: () => getList(listId) })
-  const remove = useApiMutation(() => deleteList(listId), { successMessage: t('lists.settings.deleted'), onSuccess: () => navigate(`/sites/${site.alias}/contents`) })
+  const remove = useApiMutation(() => deleteList(listId), { successMessage: t('lists.settings.deleted'), onSuccess: () => navigate(site.isPersonal ? '/lists' : `/sites/${site.alias}/contents`) })
   if (!list.data) return <Spin />
   const l = list.data
   return (

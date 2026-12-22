@@ -121,6 +121,7 @@ public sealed class OffboardingHandlers(IAppDbContext db, ICurrentUser me, IPerm
             if (ws.OwnerId == user.Id)
             {
                 ws.OwnerId = recipient.Id;
+                await Lists.PersonalLists.ReleaseAsync(db, ws.Id, ct);
                 if (!await db.WorkspaceMembers.AnyAsync(m => m.WorkspaceId == ws.Id && m.UserId == recipient.Id, ct))
                     db.WorkspaceMembers.Add(new WorkspaceMember { WorkspaceId = ws.Id, UserId = recipient.Id, MemberRole = WorkspaceMemberRole.Owner, AddedAt = now });
                 else await db.WorkspaceMembers.Where(m => m.WorkspaceId == ws.Id && m.UserId == recipient.Id)

@@ -1170,7 +1170,7 @@
     },
     "recent": {
       "title": "My lists",
-      "hint": "Lists you opened lately, from every site.",
+      "hint": "Your own lists, and the ones you opened lately from every site.",
       "card": "Recent lists",
       "all": "See all",
       "empty": "Lists you open show up here.",
@@ -1180,6 +1180,8 @@
       "name": "Name",
       "favorites": "Favorites",
       "recentTitle": "Recent",
+      "personalTitle": "Personal lists",
+      "personalEmpty": "Lists you create here are yours alone until you share them.",
       "favoritesEmpty": "Star a list to keep it here.",
       "favorite": "Add to favorites",
       "unfavorite": "Remove from favorites",

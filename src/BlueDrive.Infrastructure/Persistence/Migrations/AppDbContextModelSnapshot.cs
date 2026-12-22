@@ -6077,6 +6077,10 @@ namespace BlueDrive.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("pages_library_id");
 
+                    b.Property<Guid?>("PersonalOwnerId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("personal_owner_id");
+
                     b.PrimitiveCollection<List<string>>("PreviousAliases")
                         .IsRequired()
                         .HasColumnType("text[]")
@@ -6157,6 +6161,11 @@ namespace BlueDrive.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("TenantId", "IsOrgNewsSite")
                         .HasDatabaseName("ix_sites_news_site");
+
+                    b.HasIndex("TenantId", "PersonalOwnerId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_sites_personal_owner")
+                        .HasFilter("personal_owner_id IS NOT NULL");
 
                     b.HasIndex("TenantId", "UrlAlias")
                         .IsUnique()

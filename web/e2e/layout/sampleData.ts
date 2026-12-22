@@ -50,7 +50,7 @@ function numberFor(name: string): number {
   return 128
 }
 
-const FALSE_FLAGS = /^(is|has)?(guest|disabled|deleted|locked|readonly|archived|revoked|hidden|expired|blocked|suspended|inherited|empty|error|failed|loading)/i
+const FALSE_FLAGS = /^(is|has)?(guest|disabled|deleted|locked|readonly|archived|revoked|hidden|expired|blocked|suspended|inherited|empty|error|failed|loading|personal)/i
 
 function sample(checker: ts.TypeChecker, type: ts.Type, name: string, depth: number, at: ts.Node): unknown {
   // Deep (recursive) types end in empty lists, not nulls the screens would trip on.

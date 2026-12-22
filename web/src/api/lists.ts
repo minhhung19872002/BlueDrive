@@ -431,6 +431,21 @@ export interface RecentList {
   siteAlias: string
   visitedAt: string | null
   isFavorite: boolean
+  /** A personal list (SP-231): `siteTitle` is the name of the person it belongs to. */
+  isPersonal: boolean
+}
+
+export const PERSONAL_LISTS_KEY = ['lists', 'personal'] as const
+
+export async function listPersonalLists(): Promise<RecentList[]> {
+  const { data } = await api.get<RecentList[]>('/lists/personal')
+  return data
+}
+
+/** Where the caller's personal lists live, made on the first call. */
+export async function ensurePersonalSite(language: string): Promise<{ id: string; alias: string }> {
+  const { data } = await api.post<{ id: string; alias: string }>('/lists/personal/site', { language })
+  return data
 }
 
 export async function listRecentLists(take = 30): Promise<RecentList[]> {

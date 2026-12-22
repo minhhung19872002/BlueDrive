@@ -70,6 +70,11 @@ public class Site : TenantEntity
     /// <summary>Lifecycle policies (spec 7.2): when the owners were told the site is inactive / the administrators that it has no owner.</summary>
     public DateTime? InactiveNotifiedAt { get; set; }
     public DateTime? OwnerlessNotifiedAt { get; set; }
+    /// <summary>
+    /// SP-231: the hidden site holding this person's own lists ("My lists"), at most one per person. It is left out of every listing of sites and
+    /// Spaces, for administrators too; null for ordinary sites.
+    /// </summary>
+    public Guid? PersonalOwnerId { get; set; }
 }
 
 /// <summary>Request to create a site when the tenant's policy wants an approval (spec 6.1.2, 7.2).</summary>

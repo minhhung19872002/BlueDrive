@@ -5,7 +5,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router-dom'
 import {
-  createList, createListFromFile, listKeys, listTemplates, previewImport, siteLists,
+  createList, createListFromFile, ensurePersonalSite, listKeys, listPersonalLists, listTemplates, PERSONAL_LISTS_KEY, previewImport, siteLists,
   type ColumnType, type ImportGuess, type ListTemplate,
 } from '@/api/lists'
 import type { Site } from '@/api/sites'
@@ -16,15 +16,16 @@ type Source = 'blank' | 'template' | 'file' | 'list'
 
 const FILE_TYPES: ColumnType[] = ['text', 'multiline_text', 'number', 'currency', 'date_time', 'boolean', 'choice', 'link']
 
-/** "Danh sách mới" (spec 6.4.1): blank, a template, an Excel/CSV file (types guessed, previewed, chosen), or the structure of another list. */
-export default function CreateListModal({ site, onClose }: { site: Site; onClose: () => void }) {
+/** "Danh sách mới" (spec 6.4.1): blank, a template, an Excel/CSV file (types guessed, previewed, chosen), or the structure of another list. Without a site: a personal list (SP-231). */
+export default function CreateListModal({ site, onClose }: { site?: Site; onClose: () => void }) {
   const { t, i18n } = useTranslation()
   const qc = useQueryClient()
   const navigate = useNavigate()
   const [source, setSource] = useState<Source>('blank')
   const [title, setTitle] = useState('')
   const [description, setDescription] = useState('')
-  const [nav, setNav] = useState(true)
+  const [nav, setNav] = useState(!!site)
+  const place = async () => site ?? (await ensurePersonalSite(i18n.language))
   const [template, setTemplate] = useState<ListTemplate>('issues')
   const [copyFrom, setCopyFrom] = useState<string>()
   const [file, setFile] = useState<File | null>(null)
@@ -32,20 +33,26 @@ export default function CreateListModal({ site, onClose }: { site: Site; onClose
   const [titleHeader, setTitleHeader] = useState<string>()
   const [rowCount, setRowCount] = useState(0)
   const templates = useQuery({ queryKey: ['list-templates', i18n.language], queryFn: () => listTemplates(i18n.language), enabled: source === 'template' })
-  const lists = useQuery({ queryKey: listKeys.site(site.id), queryFn: () => siteLists(site.id), enabled: source === 'list' })
-  const done = (id: string) => {
+  const lists = useQuery<{ id: string; title: string }[]>({
+    queryKey: site ? listKeys.site(site.id) : PERSONAL_LISTS_KEY,
+    queryFn: () => (site ? siteLists(site.id) : listPersonalLists()),
+    enabled: source === 'list',
+  })
+  const done = ({ alias, id }: { alias: string; id: string }) => {
     void qc.invalidateQueries({ queryKey: ['lists'] })
     void qc.invalidateQueries({ queryKey: ['sites'] })
     onClose()
-    navigate(`/sites/${site.alias}/lists/${id}`)
+    navigate(`/sites/${alias}/lists/${id}`)
   }
   const create = useApiMutation(async () => {
+    const target = await place()
     if (source === 'file') {
-      const r = await createListFromFile(site.id, file!, title.trim(), guess.filter((g) => g.include).map((g) => ({ header: g.header, name: g.name, type: g.type, isTitle: g.header === titleHeader })))
+      const r = await createListFromFile(target.id, file!, title.trim(), guess.filter((g) => g.include).map((g) => ({ header: g.header, name: g.name, type: g.type, isTitle: g.header === titleHeader })))
       if (r.errors.length > 0) Modal.warning({ title: t('lists.import.done', { count: r.imported }), content: <ul>{r.errors.slice(0, 20).map((e) => <li key={e.row}>{t('lists.import.row', { row: e.row })}: {e.message}</li>)}</ul> })
-      return r.listId
+      return { alias: target.alias, id: r.listId }
     }
-    return createList(site.id, { title: title.trim(), description: description || undefined, template: source === 'template' ? template : 'custom', copyFromListId: source === 'list' ? copyFrom : undefined, showInNavigation: nav })
+    const id = await createList(target.id, { title: title.trim(), description: description || undefined, template: source === 'template' ? template : 'custom', copyFromListId: source === 'list' ? copyFrom : undefined, showInNavigation: nav })
+    return { alias: target.alias, id }
   }, { successMessage: t('lists.create.created'), onSuccess: done })
   const ready = title.trim().length > 0 && (source !== 'file' || (file && guess.some((g) => g.include))) && (source !== 'list' || !!copyFrom)
   return (
@@ -70,7 +77,7 @@ export default function CreateListModal({ site, onClose }: { site: Site; onClose
           <Space orientation="vertical" style={{ width: '100%' }}>
             <Upload accept=".xlsx,.csv" maxCount={1} beforeUpload={async (f) => {
               setFile(f)
-              const p = await previewImport(f, undefined, site.id)
+              const p = await previewImport(f, undefined, (await place()).id)
               setGuess(p.columns.map((c) => ({ ...c, include: true, name: c.header })))
               setTitleHeader(p.columns.find((c) => c.type === 'text')?.header ?? p.columns[0]?.header)
               setRowCount(p.rowCount)
@@ -111,7 +118,7 @@ export default function CreateListModal({ site, onClose }: { site: Site; onClose
         <Form layout="vertical">
           <Form.Item label={t('lists.settings.name')} required><Input value={title} maxLength={255} onChange={(e) => setTitle(e.target.value)} /></Form.Item>
           {source !== 'file' && <Form.Item label={t('lists.settings.description')}><Input.TextArea rows={2} maxLength={2000} value={description} onChange={(e) => setDescription(e.target.value)} /></Form.Item>}
-          {source !== 'file' && <Checkbox checked={nav} onChange={(e) => setNav(e.target.checked)}>{t('lists.settings.navigation')}</Checkbox>}
+          {site && source !== 'file' && <Checkbox checked={nav} onChange={(e) => setNav(e.target.checked)}>{t('lists.settings.navigation')}</Checkbox>}
         </Form>
       </Space>
     </Modal>

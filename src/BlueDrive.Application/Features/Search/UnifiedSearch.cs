@@ -183,7 +183,7 @@ public sealed class UnifiedSearchHandlers(IAppDbContext db, ICurrentUser me, Acc
         if (kinds.Contains("site"))
         {
             var roots = filter.Roots(viewer);
-            var found = db.Sites.AsNoTracking().Where(s => s.DeletedAt == null && s.LockState != SiteLockState.NoAccess && roots.Contains(s.SpaceId))
+            var found = db.Sites.AsNoTracking().Where(s => s.DeletedAt == null && s.PersonalOwnerId == null && s.LockState != SiteLockState.NoAccess && roots.Contains(s.SpaceId))
                 .Join(db.Workspaces, s => s.SpaceId, w => w.Id, (s, w) => new { s, w.Name, w.Description });
             if (siteIds is not null) found = found.Where(x => siteIds.Contains(x.s.Id));
             else if (hidden.Count > 0) found = found.Where(x => !hidden.Contains(x.s.Id));
@@ -320,7 +320,7 @@ public sealed class UnifiedSearchHandlers(IAppDbContext db, ICurrentUser me, Acc
         var result = docs.Select(d => new SearchSuggestion("page", d.Id, d.Title, d.Url)).ToList();
         var roots = filter.Roots(viewer);
         var first = prefix[0];
-        var siteRows = await db.Sites.AsNoTracking().Where(s => s.DeletedAt == null && roots.Contains(s.SpaceId) && !hidden.Contains(s.Id)).Join(db.Workspaces, s => s.SpaceId, w => w.Id, (s, w) => new { s.Id, s.UrlAlias, w.Name })
+        var siteRows = await db.Sites.AsNoTracking().Where(s => s.DeletedAt == null && s.PersonalOwnerId == null && roots.Contains(s.SpaceId) && !hidden.Contains(s.Id)).Join(db.Workspaces, s => s.SpaceId, w => w.Id, (s, w) => new { s.Id, s.UrlAlias, w.Name })
             .Where(x => DbFn.Unaccent(x.Name.ToLower()).StartsWith(first)).Take(3).ToListAsync(ct);
         result.AddRange(siteRows.Select(s => new SearchSuggestion("site", s.Id, s.Name, $"/sites/{s.UrlAlias}")));
         var people = await db.Users.AsNoTracking().Where(u => u.IsActive && !u.IsGuest && u.SearchText!.Contains(first)).Take(3).Select(u => new { u.Id, u.FullName }).ToListAsync(ct);

@@ -1575,3 +1575,9 @@ Mã ở `src/BlueDrive.Api/BlueAdmin/`, phép thử `BlueAdminContractTests`.
   thiết kế vì trang đó không nêu. Cột "tệp đính kèm" không tạo riêng: mọi mục đã có đính kèm. Cột tra cứu trong mẫu trỏ về chính danh sách
   (*Vấn đề liên quan*). Mẫu tạo sẵn quy tắc báo người trong cột Người; danh sách đã có không đổi. Từ đây quy tắc báo "người trong cột" không báo
   cho chính người vừa sửa, trừ khi họ được chọn đích danh làm người nhận.
+- **SP-231 danh sách cá nhân (2026-12-22).** SharePoint để danh sách cá nhân trong OneDrive; ở đây chúng nằm trong một site ẩn của mỗi người
+  (`site.sites.personal_owner_id`, chỉ mục duy nhất theo người), tạo khi lập danh sách đầu tiên, nên quyền, chia sẻ, quy tắc, biểu mẫu và tìm kiếm
+  dùng lại nguyên. Không gắn thẳng vào Drive của tôi vì danh sách, cột và quyền đều dựa vào site. Mọi câu liệt kê site/Space phải lọc
+  `PersonalOwnerId == null` (kể cả cho quản trị); mở theo id hoặc địa chỉ vẫn được nếu có quyền trên một danh sách trong đó. Không xoá được cả
+  site; đổi chủ (bàn giao khi nghỉ việc) thì `PersonalLists.ReleaseAsync` biến nó thành site thường. Ứng dụng có quyền đọc mọi site không đọc
+  danh sách cá nhân. Không cần quyền tạo site, chỉ cần giấy phép BlueSite.

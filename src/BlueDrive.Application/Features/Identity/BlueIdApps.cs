@@ -85,7 +85,7 @@ public sealed class BlueIdApps(IAppDbContext db, IPermissionService perms, AclEd
         if (roles.TryGetValue(Perm.Roles.AppReader, out var reader)) wanted.Add((reader, SystemLevels.Viewer));
         if (roles.TryGetValue(Perm.Roles.AppWriter, out var writer)) wanted.Add((writer, SystemLevels.Editor));
         var roleIds = wanted.Select(w => w.Role).ToList();
-        var roots = await db.Sites.AsNoTracking().Select(s => s.SpaceId).Distinct().ToListAsync(ct);
+        var roots = await db.Sites.AsNoTracking().Where(s => s.PersonalOwnerId == null).Select(s => s.SpaceId).Distinct().ToListAsync(ct);
         var have = (await db.AclEntries.AsNoTracking()
                 .Where(e => roots.Contains(e.ScopeId) && e.PrincipalKind == PrincipalKind.Role && roleIds.Contains(e.PrincipalId))
                 .Select(e => new { e.ScopeId, e.PrincipalId }).ToListAsync(ct))

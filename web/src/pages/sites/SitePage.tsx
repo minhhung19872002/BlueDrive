@@ -248,6 +248,16 @@ export default function SitePage() {
   }
   const site = lookup.data?.site
   if (!site) return null
+  if (site.isPersonal)
+    return (
+      <SiteChrome site={site}>
+        <Routes>
+          <Route path="lists/:listId" element={<ListRoute site={site} />} />
+          <Route path="lists/:listId/settings" element={<ListRoute site={site} settings />} />
+          <Route path="*" element={<Navigate to="/lists" replace />} />
+        </Routes>
+      </SiteChrome>
+    )
   return (
     <SiteChrome site={site}>
       <Routes>

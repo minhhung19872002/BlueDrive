@@ -1170,7 +1170,7 @@
     },
     "recent": {
       "title": "Danh sách của tôi",
-      "hint": "Các danh sách bạn mở gần đây, ở mọi site.",
+      "hint": "Danh sách của riêng bạn và các danh sách bạn mở gần đây, ở mọi site.",
       "card": "Danh sách gần đây",
       "all": "Xem tất cả",
       "empty": "Danh sách bạn mở sẽ hiện ở đây.",
@@ -1180,6 +1180,8 @@
       "name": "Tên",
       "favorites": "Yêu thích",
       "recentTitle": "Gần đây",
+      "personalTitle": "Danh sách cá nhân",
+      "personalEmpty": "Danh sách bạn tạo ở đây chỉ mình bạn thấy, cho tới khi bạn chia sẻ.",
       "favoritesEmpty": "Gắn sao một danh sách để giữ nó ở đây.",
       "favorite": "Thêm vào yêu thích",
       "unfavorite": "Bỏ khỏi yêu thích",

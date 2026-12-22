@@ -42,7 +42,7 @@ Sổ đối chiếu chưa thử trên SharePoint thật (Z6) — mọi so sánh 
 | 4. Khối nội dung (web parts) | 31 | 1 | 0 | 1 | 10 | 43 |
 | 5. Tin tức (news) | 12 | 0 | 0 | 0 | 2 | 14 |
 | 6. Thư viện tài liệu | 32 | 0 | 1 | 0 | 1 | 34 |
-| 7. Danh sách (lists) | 43 | 0 | 1 | 2 | 2 | 48 |
+| 7. Danh sách (lists) | 44 | 0 | 0 | 2 | 2 | 48 |
 | 8. Siêu dữ liệu (term store, kiểu nội dung) | 12 | 0 | 0 | 0 | 1 | 13 |
 | 9. Tìm kiếm | 15 | 0 | 0 | 1 | 1 | 17 |
 | 10. Thùng rác và lưu giữ | 8 | 0 | 0 | 0 | 0 | 8 |
@@ -50,7 +50,7 @@ Sổ đối chiếu chưa thử trên SharePoint thật (Z6) — mọi so sánh 
 | 12. Quản trị site (phần người dùng chạm tới của SharePoint admin center) | 21 | 1 | 1 | 3 | 1 | 27 |
 | 13. Quy trình duyệt và tự động hoá | 3 | 0 | 0 | 1 | 3 | 7 |
 | 14. Di động và trợ năng | 7 | 1 | 0 | 0 | 1 | 9 |
-| **Tổng** | **280** | **5** | **4** | **10** | **28** | **327** |
+| **Tổng** | **281** | **5** | **3** | **10** | **28** | **327** |
 
 ## 1. Trang bắt đầu SharePoint (start page / home)
 
@@ -316,7 +316,7 @@ Sổ đối chiếu chưa thử trên SharePoint thật (Z6) — mọi so sánh 
 | SP-228 | Ngưỡng xem danh sách 5.000 mục | Cố ý khác | S-409: không có ngưỡng (chỉ mục + keyset), 1 triệu mục p95 < 400 ms | [L] |
 | SP-229 | Thùng rác danh sách / mục | Có | `GET lists/{id}/items/deleted`, `items/restore`; `GET sites/{id}/lists/deleted`, `lists/{id}/restore` | [RB] |
 | SP-230 | Trang chủ Microsoft Lists ("My lists", danh sách gần đây/yêu thích giữa các site) | Có | Trang `/lists` *Danh sách của tôi*: *Yêu thích* (ngôi sao ở đầu màn danh sách và trên trang này) và *Gần đây* (danh sách đã mở ở mọi site), bỏ danh sách đã xoá / mất quyền; thẻ *Danh sách gần đây* ở trang Site (`/lists/recent`, `/lists/favorites`, `PUT /lists/{id}/favorite`, `ListTests.Recent_lists…`) | [LC] |
-| SP-231 | Danh sách cá nhân (My lists, lưu trong OneDrive) | Chưa | Danh sách luôn thuộc một site | [LC] |
+| SP-231 | Danh sách cá nhân (My lists, lưu trong OneDrive) | Có | Trang `/lists` › *Danh sách mới* (trống, theo mẫu, từ Excel/CSV, từ danh sách có sẵn) và mục *Danh sách cá nhân*. Mỗi người có một site ẩn riêng tạo cùng danh sách đầu tiên, không hiện ở danh sách site, Space hay trung tâm quản trị; chia sẻ từng danh sách ở *Cài đặt › Quyền*; người nghỉ việc được bàn giao thì thành site thường của người nhận (`ListTests.Personal_lists…`, `personalLists.layout.ts`) | [LC] |
 | SP-232 | Webhook / REST API cho danh sách | Có | S-1102, S-1103; `ExtensibilityTests.Webhooks…` | L/sharepoint/dev/apis/webhooks/overview-sharepoint-webhooks |
 | SP-233 | Tuỳ biến biểu mẫu bằng Power Apps, luồng Power Automate từ danh sách | Ngoài phạm vi | S-X01 | [LFm] |
 | SP-234 | Ứng dụng Microsoft Lists di động, Lists trong Teams, Copilot trong Lists | Ngoài phạm vi | S-X05, S-X08, S-X09 | [LC] |

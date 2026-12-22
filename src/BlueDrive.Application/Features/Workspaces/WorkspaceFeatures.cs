@@ -37,8 +37,9 @@ public static class WorkspaceQueries
         var roots = db.Securables.Where(s => (s.Kind == SecurableKind.Space || s.Kind == SecurableKind.Drive) && !s.IsDeleted
                                              && (s.OwnerUserId == userId || scopes.Contains(s.AclScopeId))).Select(s => s.Id);
         var closed = await Access.SpaceState.ClosedSitesAsync(db, principals, ct);
-        // A deleted Space (system trash) is nobody's to open.
-        return db.Workspaces.AsNoTracking().Where(w => roots.Contains(w.Id) && w.Status != SpaceStatus.Deleted && !closed.Contains(w.Id));
+        // A deleted Space (system trash) is nobody's to open; the site of someone's personal lists (SP-231) is reached through its lists only.
+        return db.Workspaces.AsNoTracking().Where(w => roots.Contains(w.Id) && w.Status != SpaceStatus.Deleted && !closed.Contains(w.Id)
+                                                       && !db.Sites.Any(s => s.SpaceId == w.Id && s.PersonalOwnerId != null));
     }
 }
 
@@ -110,7 +111,8 @@ public sealed class ListAllWorkspacesHandler(IAppDbContext db, ICurrentUser me) 
 {
     public Task<PagedResult<WorkspaceDto>> Handle(ListAllWorkspacesQuery q, CancellationToken ct)
     {
-        var query = db.Workspaces.AsNoTracking().Where(w => (q.Type.HasValue ? w.Type == q.Type : w.Type != WorkspaceType.Personal) && w.Status != SpaceStatus.Deleted);
+        var query = db.Workspaces.AsNoTracking().Where(w => (q.Type.HasValue ? w.Type == q.Type : w.Type != WorkspaceType.Personal) && w.Status != SpaceStatus.Deleted
+            && !db.Sites.Any(s => s.SpaceId == w.Id && s.PersonalOwnerId != null));
         if (q.OrganizationId.HasValue) query = query.Where(w => w.OrganizationId == q.OrganizationId);
         if (q.IsLocked.HasValue) query = query.Where(w => w.IsLocked == q.IsLocked);
         if (!string.IsNullOrWhiteSpace(q.Q))
@@ -213,6 +215,7 @@ public sealed class DeleteWorkspaceHandler(IAppDbContext db, ICurrentUser me, IP
         var uid = me.RequireUserId();
         var ws = await db.Workspaces.FirstOrDefaultAsync(w => w.Id == cmd.Id, ct) ?? throw new NotFoundException("Không tìm thấy nhóm tài nguyên.");
         if (ws.Type == WorkspaceType.Personal) throw new AppException("Không thể xóa không gian cá nhân.");
+        if (await db.Sites.AnyAsync(s => s.SpaceId == ws.Id && s.PersonalOwnerId != null, ct)) throw new AppException(Lists.PersonalLists.NotDeletable);
         if (ws.OwnerId != uid && !await perms.HasAsync(uid, Perm.WorkspaceDelete, ct)) throw new ForbiddenException("Chỉ trưởng nhóm hoặc quản trị viên được xóa nhóm tài nguyên.");
         if (ws.Status == SpaceStatus.Deleted) throw new NotFoundException("Không tìm thấy nhóm tài nguyên.");
         // Spec 6: a Space under a retention policy or a legal hold cannot be deleted.
@@ -340,6 +343,7 @@ public sealed class TransferWorkspaceOwnerHandler(IAppDbContext db, ICurrentUser
         if (target is null) ws.Members.Add(new WorkspaceMember { WorkspaceId = ws.Id, UserId = cmd.NewOwnerId, MemberRole = WorkspaceMemberRole.Owner, AddedAt = clock.GetUtcNow().UtcDateTime });
         else target.MemberRole = WorkspaceMemberRole.Owner;
         ws.OwnerId = cmd.NewOwnerId;
+        await Lists.PersonalLists.ReleaseAsync(db, ws.Id, ct);
         await db.SaveChangesAsync(ct);
         await audit.LogAsync(new AuditEntry(AuditAction.PermissionChange, ResourceType.Workspace, ws.Id, ws.Name, ws.Id, new { action = "transfer_owner", to = cmd.NewOwnerId }), ct);
         return Unit.Value;

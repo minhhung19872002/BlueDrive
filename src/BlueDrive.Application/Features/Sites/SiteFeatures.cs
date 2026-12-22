@@ -121,9 +121,18 @@ public sealed class SiteHandlers(IAppDbContext db, SiteAccess access, AccessFilt
                 Code = ErrorCodes.SiteLocked, Extensions = string.IsNullOrEmpty(to) ? null : new Dictionary<string, object?> { ["redirectUrl"] = to },
             };
         }
-        await access.DemandReadAsync(s, ct);
+        if (s.PersonalOwnerId is null || s.PersonalOwnerId == access.UserId) await access.DemandReadAsync(s, ct);
+        else await DemandSharedListAsync(s, ct);
         await RecentTracker.TouchAsync(db, access.UserId, s.Id, SiteVisits.Action, clock.GetUtcNow().UtcDateTime, ct);
         return new SiteLookupDto(await DtoAsync(s, ws, ct), null);
+    }
+
+    /// <summary>Someone else's personal lists (SP-231): the frame of the screen opens for who may read one of the lists, the place itself is never shared.</summary>
+    private async Task DemandSharedListAsync(Site site, CancellationToken ct)
+    {
+        foreach (var list in await db.Lists.AsNoTracking().Where(l => l.SiteId == site.Id && l.DeletedAt == null).Select(l => l.Id).ToListAsync(ct))
+            if (await engine.HasAsync(access.UserId, list, AccessRight.ViewItems, ct)) return;
+        throw new NotFoundException("Không tìm thấy site.");
     }
 
     private async Task<SiteDto> DtoAsync(Site site, Workspace ws, CancellationToken ct)
@@ -152,7 +161,7 @@ public sealed class SiteHandlers(IAppDbContext db, SiteAccess access, AccessFilt
             site.PagesLibraryId, site.AssetsLibraryId, await ImageUrlAsync(site.LogoFileId, ct), await ImageUrlAsync(header.Background.ImageFileId, ct),
             await ImageUrlAsync(footer.LogoFileId, ct), hub,
             new SiteFontsDto(fonts.Package, fonts.HeadingFileId, fonts.BodyFileId, await FontUrlAsync(fonts.HeadingFileId, ct), await FontUrlAsync(fonts.BodyFileId, ct)),
-            site.NavigationTermSetId);
+            site.NavigationTermSetId, site.PersonalOwnerId is not null);
     }
 
     /// <summary>A short-lived address of a site image, for who may open it.</summary>
@@ -198,7 +207,7 @@ public sealed class SiteHandlers(IAppDbContext db, SiteAccess access, AccessFilt
         var uid = access.UserId;
         var viewer = await filter.ForAsync(uid, ct);
         var roots = filter.Roots(viewer);
-        var sites = db.Sites.AsNoTracking().Where(s => s.DeletedAt == null && s.LockState != SiteLockState.NoAccess && roots.Contains(s.SpaceId));
+        var sites = db.Sites.AsNoTracking().Where(s => s.DeletedAt == null && s.PersonalOwnerId == null && s.LockState != SiteLockState.NoAccess && roots.Contains(s.SpaceId));
         if (q.Kind == "followed")
         {
             var followed = db.SiteFollows.Where(f => f.UserId == uid && f.TargetKind == FollowTargetKind.Site && f.DeletedAt == null).Select(f => f.TargetId);
@@ -466,6 +475,7 @@ public sealed class SiteHandlers(IAppDbContext db, SiteAccess access, AccessFilt
         var (site, ws) = await access.LoadAsync(cmd.Id, ct);
         var admin = await access.IsSiteAdminAsync(ct);
         if (!admin) await access.DemandWriteAsync(site, AccessRight.ManageSpace, "Chỉ chủ sở hữu site xoá được site.", ct);
+        if (site.PersonalOwnerId is not null) throw new AppException(Lists.PersonalLists.NotDeletable);
         if (site.IsHomeSite) throw new AppException("Không xoá được site trang chủ của tổ chức.");
         if (site.IsHub) throw new AppException("Hãy huỷ đăng ký hub trước khi xoá site hub.");
         if (await retention.WorkspaceBlockAsync(ws.Id, ct) is { } block) throw new ConflictException($"Không xoá được site: đang có {block}.");

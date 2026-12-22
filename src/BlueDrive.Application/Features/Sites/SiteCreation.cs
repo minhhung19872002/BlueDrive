@@ -60,7 +60,8 @@ public sealed record CancelSiteRequestCommand(Guid Id) : IRequest<Unit>;
 public sealed class SiteProvisioner(IAppDbContext db, ISettingsService settings, AclEditor acl, SiteTemplateRunner runner, Pages.IPageStore pages, TimeProvider clock)
 {
     public sealed record Input(SiteType Type, string Title, string Alias, string? Description, SitePrivacy Privacy, string? TemplateCode, string Language,
-        string TimeZone, Guid? ClassificationLabelId, Guid OwnerId, IReadOnlyList<Guid> OwnerIds, IReadOnlyList<Guid> MemberIds, Guid? RequestId);
+        string TimeZone, Guid? ClassificationLabelId, Guid OwnerId, IReadOnlyList<Guid> OwnerIds, IReadOnlyList<Guid> MemberIds, Guid? RequestId,
+        bool Personal = false);
 
     public static Guid PagesLibraryOf(Guid spaceId) => StableGuid.From(spaceId, "site-pages");
 
@@ -118,6 +119,7 @@ public sealed class SiteProvisioner(IAppDbContext db, ISettingsService settings,
                 Footer = SiteJson.Write(new SiteFooter { Enabled = input.Type == SiteType.Communication }),
                 Languages = SiteJson.Write(languages), Regional = SiteJson.Write(regional), ClassificationLabelId = input.ClassificationLabelId,
                 CreatedFromRequestId = input.RequestId, PagesLibraryId = PagesLibraryOf(ws.Id), CreatedBy = input.OwnerId,
+                PersonalOwnerId = input.Personal ? input.OwnerId : null,
             };
             db.Workspaces.Add(ws);
             db.Sites.Add(site);
@@ -141,13 +143,16 @@ public sealed class SiteProvisioner(IAppDbContext db, ISettingsService settings,
             site.AssetsLibraryId = assets.Id;
             await db.SaveChangesAsync(ct);
             if (input.Privacy == SitePrivacy.Public) await SitePrivacyRules.ApplyAsync(db, acl, site, input.OwnerId, ct);
-            // The home page (layout Home), published at once and set as the site's home.
-            var home = await pages.CreateAsync(site, input.Language == "vi" ? "Trang chủ" : "Home", PageLayout.Home,
-                SiteHomeContent.For(site, input.Title, input.Description, input.Language), input.Language, false, ct);
-            home.CreatedBy = input.OwnerId;
-            await pages.PublishNowAsync(home, input.OwnerId, null, ct);
-            site.HomePageId = home.Id;
-            await db.SaveChangesAsync(ct);
+            if (!input.Personal)
+            {
+                // The home page (layout Home), published at once and set as the site's home.
+                var home = await pages.CreateAsync(site, input.Language == "vi" ? "Trang chủ" : "Home", PageLayout.Home,
+                    SiteHomeContent.For(site, input.Title, input.Description, input.Language), input.Language, false, ct);
+                home.CreatedBy = input.OwnerId;
+                await pages.PublishNowAsync(home, input.OwnerId, null, ct);
+                site.HomePageId = home.Id;
+                await db.SaveChangesAsync(ct);
+            }
             if (template is not null) await runner.ApplyAsync(site, template, ct);
             if (own is not null) await own.CommitAsync(ct);
             return site;

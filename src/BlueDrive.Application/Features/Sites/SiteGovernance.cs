@@ -77,7 +77,7 @@ public sealed class SiteGovernanceHandlers(IAppDbContext db, ICurrentUser me, Si
     private async Task<IQueryable<Site>> FilterAsync(AdminSitesQuery q, CancellationToken ct)
     {
         await sites.DemandAdminAsync(ct);
-        var rows = db.Sites.AsNoTracking();
+        var rows = db.Sites.AsNoTracking().Where(s => s.PersonalOwnerId == null);
         rows = q.Status switch
         {
             "deleted" => rows.Where(s => s.DeletedAt != null),
@@ -201,6 +201,7 @@ public sealed class SiteGovernanceHandlers(IAppDbContext db, ICurrentUser me, Si
             else m.MemberRole = role;
         }
         space.OwnerId = cmd.PrimaryOwnerId;
+        site.PersonalOwnerId = null; // handed over: an ordinary site from now on
         site.OwnerlessNotifiedAt = null;
         await db.SaveChangesAsync(ct);
         await audit.LogAsync(new AuditEntry(AuditAction.PermissionChange, ResourceType.Site, site.Id, space.Name, site.SpaceId, new { action = "set_owners", primary = cmd.PrimaryOwnerId, owners = valid }), ct);
@@ -280,7 +281,7 @@ public sealed class SiteGovernanceHandlers(IAppDbContext db, ICurrentUser me, Si
         await sites.DemandAdminAsync(ct);
         var take = Math.Clamp(q.Take, 1, 1000);
         var now = Now;
-        var live = db.Sites.AsNoTracking().Where(s => s.DeletedAt == null).Join(db.Workspaces, s => s.SpaceId, w => w.Id, (s, w) => new { s.Id, Title = w.Name, s.UrlAlias, s.SpaceId });
+        var live = db.Sites.AsNoTracking().Where(s => s.DeletedAt == null && s.PersonalOwnerId == null).Join(db.Workspaces, s => s.SpaceId, w => w.Id, (s, w) => new { s.Id, Title = w.Name, s.UrlAlias, s.SpaceId });
         var activeLinks = db.ShareLinks.AsNoTracking().Where(l => !l.IsRevoked && (l.ExpiresAt == null || l.ExpiresAt > now));
         switch (q.Kind)
         {
@@ -454,7 +455,7 @@ public sealed class SiteLifecycle(IAppDbContext db, ISettingsService settings, I
     {
         var now = clock.GetUtcNow().UtcDateTime;
         var renotify = now.AddDays(-30);
-        var ownerless = await db.Sites.Where(s => s.DeletedAt == null && (s.OwnerlessNotifiedAt == null || s.OwnerlessNotifiedAt < renotify)
+        var ownerless = await db.Sites.Where(s => s.DeletedAt == null && s.PersonalOwnerId == null && (s.OwnerlessNotifiedAt == null || s.OwnerlessNotifiedAt < renotify)
                 && !db.WorkspaceMembers.Any(m => m.WorkspaceId == s.SpaceId && SiteOwners.Roles.Contains(m.MemberRole) && m.User!.IsActive))
             .Take(500).ToListAsync(ct);
         var names = await SpaceNames.OfAsync(db, ownerless.Select(s => s.SpaceId), ct);
@@ -470,7 +471,7 @@ public sealed class SiteLifecycle(IAppDbContext db, ISettingsService settings, I
         if (months > 0)
         {
             var before = now.AddMonths(-months);
-            var inactive = await db.Sites.Where(s => s.DeletedAt == null && !s.IsHomeSite && s.LockState == SiteLockState.None && (s.LastActivityAt ?? s.CreatedAt) < before)
+            var inactive = await db.Sites.Where(s => s.DeletedAt == null && s.PersonalOwnerId == null && !s.IsHomeSite && s.LockState == SiteLockState.None && (s.LastActivityAt ?? s.CreatedAt) < before)
                 .Take(500).ToListAsync(ct);
             var inactiveNames = await SpaceNames.OfAsync(db, inactive.Select(s => s.SpaceId), ct);
             foreach (var s in inactive)

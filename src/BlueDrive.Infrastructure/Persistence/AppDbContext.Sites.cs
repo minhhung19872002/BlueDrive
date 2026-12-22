@@ -49,6 +49,9 @@ public partial class AppDbContext
             e.HasIndex(x => x.TenantId).IsUnique().HasFilter(npgsql ? "is_home_site AND deleted_at IS NULL" : "IsHomeSite = 1 AND DeletedAt IS NULL")
                 .HasDatabaseName("ix_sites_one_home_site");
             e.HasIndex(x => new { x.TenantId, x.IsOrgNewsSite }).HasDatabaseName("ix_sites_news_site");
+            // One site of personal lists per person (SP-231).
+            e.HasIndex(x => new { x.TenantId, x.PersonalOwnerId }).IsUnique().HasFilter(npgsql ? "personal_owner_id IS NOT NULL" : "PersonalOwnerId IS NOT NULL")
+                .HasDatabaseName("ix_sites_personal_owner");
         });
         b.Entity<SiteRequest>(e =>
         {

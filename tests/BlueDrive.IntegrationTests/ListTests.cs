@@ -100,6 +100,64 @@ public class ListTests(ApiFactory factory)
     }
 
     [Fact]
+    public async Task Personal_lists_live_outside_every_site_and_are_seen_only_by_who_they_are_shared_with()
+    {
+        var (owner, ownerId, _) = await factory.CreateUserClientAsync("bien_tap");
+        var (friend, friendId, _) = await factory.CreateUserClientAsync("bien_tap");
+        async Task<List<JsonElement>> RowsAsync(HttpClient c, string url)
+        {
+            var body = await (await c.GetAsync(url)).ReadJsonAsync();
+            return (body.ValueKind == JsonValueKind.Array ? body : body.GetProperty("items")).EnumerateArray().ToList();
+        }
+        async Task<Guid> PlaceAsync(HttpClient c) =>
+            (await (await c.PostAsJsonAsync("/api/v1/lists/personal/site", new { language = "vi" })).ReadJsonAsync()).GetProperty("id").GetGuid();
+
+        (await RowsAsync(owner, "/api/v1/lists/personal")).Should().BeEmpty();
+        // Two tabs asking at the same time end up in the same place.
+        var places = await Task.WhenAll(PlaceAsync(owner), PlaceAsync(owner));
+        var place = places[0];
+        places[1].Should().Be(place);
+        (await PlaceAsync(owner)).Should().Be(place);
+        var listId = await CreateListAsync(owner, place, "Sách muốn đọc");
+        await AddItemAsync(owner, listId, new { title = "Dế Mèn phiêu lưu ký" });
+        var mine = await RowsAsync(owner, "/api/v1/lists/personal");
+        mine.Should().ContainSingle().Which.GetProperty("id").GetGuid().Should().Be(listId);
+        mine[0].GetProperty("isPersonal").GetBoolean().Should().BeTrue();
+        var alias = mine[0].GetProperty("siteAlias").GetString();
+
+        // No listing of sites or Spaces shows the place, not even to administrators; it cannot be deleted under the lists.
+        using var admin = await factory.AdminClientAsync();
+        (await RowsAsync(owner, "/api/v1/sites")).Should().NotContain(s => s.GetProperty("id").GetGuid() == place);
+        (await RowsAsync(admin, $"/api/v1/sites/admin/sites?query={alias}")).Should().BeEmpty();
+        var site = await (await owner.GetAsync($"/api/v1/sites/{place}")).ReadJsonAsync();
+        site.GetProperty("isPersonal").GetBoolean().Should().BeTrue();
+        var space = site.GetProperty("spaceId").GetGuid();
+        (await RowsAsync(owner, "/api/v1/workspaces")).Should().NotContain(w => w.GetProperty("id").GetGuid() == space);
+        (await owner.DeleteAsync($"/api/v1/sites/{place}")).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await owner.DeleteAsync($"/api/v1/workspaces/{space}")).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+
+        // Nobody else, then the person it is shared with: that list only.
+        (await friend.GetAsync($"/api/v1/lists/{listId}")).StatusCode.Should().Be(HttpStatusCode.NotFound);
+        (await admin.GetAsync($"/api/v1/lists/{listId}")).StatusCode.Should().Be(HttpStatusCode.NotFound);
+        var hidden = await CreateListAsync(owner, place, "Riêng tôi");
+        var share = await owner.PostAsJsonAsync($"/api/v1/items/{listId}/permissions", new { targets = new[] { new { kind = "user", id = friendId } }, levelId = ReaderLevel, notify = false });
+        share.IsSuccessStatusCode.Should().BeTrue(await share.Content.ReadAsStringAsync());
+        Titles(await QueryAsync(friend, listId)).Should().Equal("Dế Mèn phiêu lưu ký");
+        (await friend.GetAsync($"/api/v1/lists/{hidden}")).StatusCode.Should().Be(HttpStatusCode.NotFound);
+        (await friend.PostAsync($"/api/v1/lists/{listId}/visit", null)).StatusCode.Should().Be(HttpStatusCode.NoContent);
+        (await RowsAsync(friend, "/api/v1/lists/recent")).Should().ContainSingle().Which.GetProperty("isPersonal").GetBoolean().Should().BeTrue();
+        (await RowsAsync(friend, "/api/v1/lists/personal")).Should().BeEmpty("it belongs to someone else");
+        // The screen of a shared list asks for its site by address.
+        (await friend.GetAsync($"/api/v1/sites/by-alias/{alias}")).StatusCode.Should().Be(HttpStatusCode.OK);
+
+        // The person leaves: who takes over finds the lists in an ordinary site.
+        var report = await admin.PostAsJsonAsync($"/api/v1/admin/offboarding/{ownerId}", new { recipientId = friendId, revokeLinks = true, deactivate = true });
+        report.IsSuccessStatusCode.Should().BeTrue(await report.Content.ReadAsStringAsync());
+        (await RowsAsync(friend, "/api/v1/sites")).Should().Contain(s => s.GetProperty("id").GetGuid() == place);
+        (await friend.GetAsync($"/api/v1/lists/{hidden}")).StatusCode.Should().Be(HttpStatusCode.OK);
+    }
+
+    [Fact]
     public async Task A_list_from_a_template_has_its_columns_views_and_indexes_and_items_follow_the_column_rules()
     {
         var c = await SiteAsync();

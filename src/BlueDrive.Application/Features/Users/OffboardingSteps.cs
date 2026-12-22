@@ -74,7 +74,11 @@ public sealed class OffboardingSteps(IAppDbContext db, ISettingsService settings
         foreach (var id in owned)
         {
             var ws = await db.Workspaces.FirstAsync(w => w.Id == id, ct);
-            if (ws.OwnerId == user.Id) ws.OwnerId = recipient.Id;
+            if (ws.OwnerId == user.Id)
+            {
+                ws.OwnerId = recipient.Id;
+                await Lists.PersonalLists.ReleaseAsync(db, ws.Id, ct);
+            }
             var member = await db.WorkspaceMembers.FirstOrDefaultAsync(m => m.WorkspaceId == id && m.UserId == recipient.Id, ct);
             if (member is null) db.WorkspaceMembers.Add(new WorkspaceMember { WorkspaceId = id, UserId = recipient.Id, MemberRole = WorkspaceMemberRole.Owner, AddedAt = now });
             else member.MemberRole = WorkspaceMemberRole.Owner;

@@ -96,7 +96,7 @@ public sealed class BlueAdminUsersController(IAppDbContext db, IAuditLogger audi
             .Select(w => new { w.UsedBytes, w.QuotaBytes }).FirstOrDefaultAsync(ct);
         var files = await db.Files.CountAsync(f => f.CreatedBy == user.Id && !f.IsDeleted, ct);
         var sites = await db.Sites.AsNoTracking()
-            .Where(s => s.DeletedAt == null && db.WorkspaceMembers.Any(m => m.WorkspaceId == s.SpaceId && m.UserId == user.Id && SiteOwners.Roles.Contains(m.MemberRole)))
+            .Where(s => s.DeletedAt == null && s.PersonalOwnerId == null && db.WorkspaceMembers.Any(m => m.WorkspaceId == s.SpaceId && m.UserId == user.Id && SiteOwners.Roles.Contains(m.MemberRole)))
             .Select(s => new { s.Id, s.UrlAlias, Title = db.Workspaces.Where(w => w.Id == s.SpaceId).Select(w => w.Name).FirstOrDefault() })
             .OrderBy(s => s.Title).Take(200).ToListAsync(ct);
 

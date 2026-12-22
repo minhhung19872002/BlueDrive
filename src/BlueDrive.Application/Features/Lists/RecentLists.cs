@@ -10,7 +10,7 @@ namespace BlueDrive.Application.Features.Lists;
 // The Lists home of SharePoint (SP-230, "My lists"): the lists a person opened lately and the ones they marked as favourites, from every site.
 
 public sealed record RecentListDto(Guid Id, string Title, string? Description, ListTemplate Template, int ItemCount, DateTime? UpdatedAt, Guid SiteId, string SiteTitle,
-    string SiteAlias, DateTime? VisitedAt, bool IsFavorite);
+    string SiteAlias, DateTime? VisitedAt, bool IsFavorite, bool IsPersonal);
 
 /// <summary>The list screen was opened (not every read of a list counts: web parts and settings read it too).</summary>
 public sealed record VisitListCommand(Guid Id) : IRequest<Unit>;
@@ -95,7 +95,7 @@ public sealed class RecentListHandlers(IAppDbContext db, ListAccess access, Time
                           join s in db.Sites.AsNoTracking() on l.SiteId equals s.Id
                           join w in db.Workspaces.AsNoTracking() on s.SpaceId equals w.Id
                           where l.DeletedAt == null && s.DeletedAt == null && s.LockState != SiteLockState.NoAccess
-                          select new { List = l, Title = w.Name, s.UrlAlias, v.VisitedAt, v.FavoritedAt })
+                          select new { List = l, Title = w.Name, s.UrlAlias, Personal = s.PersonalOwnerId != null, v.VisitedAt, v.FavoritedAt })
             .Take(Kept + 100).ToListAsync(ct);
         var result = new List<RecentListDto>();
         foreach (var r in rows)
@@ -104,7 +104,7 @@ public sealed class RecentListHandlers(IAppDbContext db, ListAccess access, Time
             (AccessRight rights, bool _) = await access.RightsOrNoneAsync(r.List, ct);
             if (!rights.Has(AccessRight.ViewItems)) continue;
             result.Add(new RecentListDto(r.List.Id, r.List.Title, r.List.Description, r.List.Template, r.List.ItemCount, r.List.UpdatedAt ?? r.List.CreatedAt,
-                r.List.SiteId, r.Title, r.UrlAlias, r.VisitedAt, r.FavoritedAt != null));
+                r.List.SiteId, r.Title, r.UrlAlias, r.VisitedAt, r.FavoritedAt != null, r.Personal));
             if (result.Count == take) break;
         }
         return result;

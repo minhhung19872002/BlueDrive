@@ -161,6 +161,8 @@ export interface Site {
   footerNavigation: NavigationNode[]
   /** Managed navigation (SP-284): the links are the terms of this set. */
   navigationTermSetId?: string | null
+  /** The hidden site of someone's personal lists (SP-231): only its lists are shown. */
+  isPersonal: boolean
   pagesLibraryId: string
   assetsLibraryId?: string | null
   logoUrl?: string | null

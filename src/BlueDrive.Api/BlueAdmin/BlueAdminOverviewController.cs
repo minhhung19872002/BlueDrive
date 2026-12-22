@@ -99,8 +99,8 @@ public sealed class BlueAdminOverviewController(IAppDbContext db, ISettingsServi
         long? limit = tenantGb > 0 ? (long)(tenantGb * WorkspaceGb) : null;
         var people = await db.Users.CountAsync(u => u.IsActive && !u.IsGuest && u.BlueIdDeletedAt == null
             && (u.Licenses.Contains(Application.Features.Identity.BlueIdIdentity.DriveLicense) || u.Licenses.Contains(Application.Features.Identity.BlueIdIdentity.SiteLicense)), ct);
-        var sites = await db.Sites.CountAsync(s => s.DeletedAt == null, ct);
-        var ownerless = await db.Sites.CountAsync(s => s.DeletedAt == null
+        var sites = await db.Sites.CountAsync(s => s.DeletedAt == null && s.PersonalOwnerId == null, ct);
+        var ownerless = await db.Sites.CountAsync(s => s.DeletedAt == null && s.PersonalOwnerId == null
             && !db.WorkspaceMembers.Any(m => m.WorkspaceId == s.SpaceId && SiteOwners.Roles.Contains(m.MemberRole) && m.User!.IsActive), ct);
         var anyone = await db.ShareLinks.CountAsync(l => l.Scope == ShareLinkScope.Anyone && !l.IsRevoked && (l.ExpiresAt == null || l.ExpiresAt > now), ct);
         return (used, limit, people, sites, ownerless, anyone);
