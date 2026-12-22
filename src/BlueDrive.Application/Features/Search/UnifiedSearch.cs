@@ -43,7 +43,7 @@ public sealed record SearchResultDto(string Kind, Guid Id, string Title, string?
     DateTime? ModifiedAt, string? Extension);
 
 public sealed record SearchBookmarkDto(Guid Id, string Title, string Url, string? Description, IReadOnlyList<string> Keywords, IReadOnlyList<Guid> Audiences, DateTime? ValidFrom,
-    DateTime? ValidTo);
+    DateTime? ValidTo, SearchAnswerKind Kind, string? StandsFor);
 
 public sealed record SearchVerticalDto(Guid? Id, string Key, string Name, IReadOnlyList<string> Kinds, string? QueryTemplate, bool BuiltIn);
 
@@ -62,8 +62,8 @@ public sealed record SuggestQuery(string Q) : IRequest<IReadOnlyList<SearchSugge
 
 public sealed record ListBookmarksQuery : IRequest<IReadOnlyList<SearchBookmarkDto>>;
 
-public sealed record SaveBookmarkCommand(Guid? Id, string Title, string Url, string? Description, IReadOnlyList<string> Keywords, IReadOnlyList<Guid>? Audiences, DateTime? ValidFrom,
-    DateTime? ValidTo) : IRequest<Guid>;
+public sealed record SaveBookmarkCommand(Guid? Id, string Title, string? Url, string? Description, IReadOnlyList<string>? Keywords, IReadOnlyList<Guid>? Audiences, DateTime? ValidFrom,
+    DateTime? ValidTo, SearchAnswerKind Kind = SearchAnswerKind.Bookmark, string? StandsFor = null) : IRequest<Guid>;
 
 public sealed record DeleteBookmarkCommand(Guid Id) : IRequest<Unit>;
 
@@ -279,12 +279,30 @@ public sealed class UnifiedSearchHandlers(IAppDbContext db, ICurrentUser me, Acc
         var now = Now;
         var query = TextUtil.Unaccent(q).ToLowerInvariant().Trim();
         var rows = await db.SearchBookmarks.AsNoTracking().Where(b => b.DeletedAt == null && (b.ValidFrom == null || b.ValidFrom <= now) && (b.ValidTo == null || b.ValidTo > now)).ToListAsync(ct);
-        return rows.Where(b => b.Keywords.Any(k => { var key = TextUtil.Unaccent(k).ToLowerInvariant(); return query == key || query.Contains(key); })
-                               && (b.Audiences.Count == 0 || b.Audiences.Any(principals.Contains)))
-            .Take(3).Select(ToDto).ToList();
+        var asked = AskedAcronym(query);
+        bool Matches(SearchBookmark b)
+        {
+            if (b.Keywords.Any(k => { var key = TextUtil.Unaccent(k).ToLowerInvariant(); return b.Kind == SearchAnswerKind.Acronym ? asked == key : query == key || query.Contains(key); })) return true;
+            // An acronym is a word of its own ("IT" is not in "submit"); a question also answers to itself.
+            var title = TextUtil.Unaccent(b.Title).ToLowerInvariant().Trim();
+            return b.Kind switch { SearchAnswerKind.Acronym => asked == title, SearchAnswerKind.Qna => query.TrimEnd('?', ' ') == title.TrimEnd('?', ' '), _ => false };
+        }
+        return rows.Where(b => Matches(b) && (b.Audiences.Count == 0 || b.Audiences.Any(principals.Contains)))
+            .OrderByDescending(b => b.Kind).ThenBy(b => b.Title).Take(5).Select(ToDto).ToList();
     }
 
-    private static SearchBookmarkDto ToDto(SearchBookmark b) => new(b.Id, b.Title, b.Url, b.Description, b.Keywords, b.Audiences, b.ValidFrom, b.ValidTo);
+    /// <summary>"What does SLA stand for?", "SLA là gì" → "sla"; anything else is taken as it is.</summary>
+    internal static string AskedAcronym(string query)
+    {
+        var q = query.Trim().TrimEnd('?', '.', ' ');
+        foreach (var lead in (string[])["what is the meaning of ", "what is ", "what's ", "what does ", "meaning of ", "define "])
+            if (q.StartsWith(lead, StringComparison.Ordinal)) { q = q[lead.Length..]; break; }
+        foreach (var tail in (string[])[" stand for", " mean", " meaning", " viet tat cua tu gi", " viet tat la gi", " la viet tat cua gi", " nghia la gi", " co nghia la gi", " la gi"])
+            if (q.EndsWith(tail, StringComparison.Ordinal)) { q = q[..^tail.Length]; break; }
+        return q.Trim();
+    }
+
+    private static SearchBookmarkDto ToDto(SearchBookmark b) => new(b.Id, b.Title, b.Url, b.Description, b.Keywords, b.Audiences, b.ValidFrom, b.ValidTo, b.Kind, b.StandsFor);
 
     public async Task<IReadOnlyList<SearchSuggestion>> Handle(SuggestQuery q, CancellationToken ct)
     {
@@ -314,14 +332,22 @@ public sealed class UnifiedSearchHandlers(IAppDbContext db, ICurrentUser me, Acc
     {
         await sites.DemandAdminAsync(ct);
         if (string.IsNullOrWhiteSpace(cmd.Title) || cmd.Title.Length > 255) throw new AppException("Tiêu đề từ 1 đến 255 ký tự.");
-        if (!Uri.TryCreate(cmd.Url, UriKind.Absolute, out var u) || u.Scheme is not ("http" or "https")) throw new AppException("Địa chỉ phải là http(s).");
-        var keywords = cmd.Keywords.Select(k => k.Trim()).Where(k => k.Length is > 0 and <= 100).Distinct(StringComparer.OrdinalIgnoreCase).Take(50).ToList();
-        if (keywords.Count == 0) throw new AppException("Nhập ít nhất một từ khoá.");
+        // Only a bookmark is nothing without its address.
+        Uri? u = null;
+        if ((cmd.Kind == SearchAnswerKind.Bookmark || !string.IsNullOrWhiteSpace(cmd.Url)) && (!Uri.TryCreate(cmd.Url, UriKind.Absolute, out u) || u.Scheme is not ("http" or "https")))
+            throw new AppException("Địa chỉ phải là http(s).");
+        if (cmd.Kind == SearchAnswerKind.Qna && string.IsNullOrWhiteSpace(cmd.Description)) throw new AppException("Nhập câu trả lời.");
+        if (cmd.Kind == SearchAnswerKind.Acronym && string.IsNullOrWhiteSpace(cmd.StandsFor)) throw new AppException("Nhập nghĩa đầy đủ của từ viết tắt.");
+        if (cmd.Description?.Length > 4000 || cmd.StandsFor?.Length > 255) throw new AppException("Nội dung quá dài.");
+        var keywords = (cmd.Keywords ?? []).Select(k => k.Trim()).Where(k => k.Length is > 0 and <= 100).Distinct(StringComparer.OrdinalIgnoreCase).Take(50).ToList();
+        if (keywords.Count == 0 && cmd.Kind == SearchAnswerKind.Bookmark) throw new AppException("Nhập ít nhất một từ khoá.");
         if (cmd.ValidFrom is { } f && cmd.ValidTo is { } t && t <= f) throw new AppException("Ngày hết hạn phải sau ngày bắt đầu.");
         var b = cmd.Id is { } id ? await db.SearchBookmarks.FirstOrDefaultAsync(x => x.Id == id && x.DeletedAt == null, ct) ?? throw new NotFoundException("Không tìm thấy đánh dấu.") : null;
         if (b is null) db.SearchBookmarks.Add(b = new SearchBookmark());
         b.Title = cmd.Title.Trim();
-        b.Url = u.ToString();
+        b.Kind = cmd.Kind;
+        b.StandsFor = cmd.Kind == SearchAnswerKind.Acronym ? cmd.StandsFor!.Trim() : null;
+        b.Url = u?.ToString() ?? "";
         b.Description = string.IsNullOrWhiteSpace(cmd.Description) ? null : cmd.Description.Trim();
         b.Keywords = keywords;
         b.Audiences = (cmd.Audiences ?? []).Distinct().Take(50).ToList();

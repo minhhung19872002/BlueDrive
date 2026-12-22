@@ -4,6 +4,7 @@ SEARCH = {
     "placeholderSite": ("Search this site", "Tìm trong site này"), "empty": ("Type what you are looking for.", "Nhập nội dung cần tìm."),
     "noResults": ("Nothing found.", "Không tìm thấy kết quả."), "failed": ("The search could not be run.", "Không tìm được, vui lòng thử lại."),
     "count": ("{{count}} results", "{{count}} kết quả"), "countMore": ("More than 1,000 results", "Hơn 1.000 kết quả"), "bookmark": ("Bookmark", "Gợi ý"),
+    "answer": {"qna": ("Answer", "Trả lời"), "acronym": ("Acronym", "Viết tắt")}, "learnMore": ("Learn more", "Xem thêm"),
     "modifiedFrom": ("Modified from", "Sửa từ ngày"), "modifiedTo": ("to", "đến ngày"),
     "scopes": {"site": ("This site", "Site này"), "hub": ("This hub", "Hub này"), "all": ("Organisation", "Toàn tổ chức")},
     "sort": {"label": ("Sort", "Sắp xếp"), "relevance": ("Most relevant", "Phù hợp nhất"), "modified": ("Most recent", "Mới nhất")},
@@ -14,8 +15,13 @@ SEARCH = {
     "refiners": {"kind": ("Type", "Loại"), "site": ("Site", "Site"), "author": ("Author", "Tác giả")},
     "admin": {
         "title": ("Search settings", "Cấu hình tìm kiếm"), "open": ("Search settings", "Cấu hình tìm kiếm"),
-        "bookmarks": ("Bookmarks", "Gợi ý theo từ khoá"), "addBookmark": ("Add a bookmark", "Thêm gợi ý"), "editBookmark": ("Edit bookmark", "Sửa gợi ý"),
-        "bookmarkTitle": ("Title", "Tiêu đề"), "url": ("Address", "Địa chỉ"), "description": ("Description", "Mô tả"),
+        "answersTitle": ("Answers above the results", "Câu trả lời trên đầu kết quả"),
+        "answers": {
+            "bookmark": {"tab": ("Bookmarks", "Gợi ý theo từ khoá"), "add": ("Add a bookmark", "Thêm gợi ý"), "edit": ("Edit bookmark", "Sửa gợi ý"), "title": ("Title", "Tiêu đề")},
+            "qna": {"tab": ("Q&A", "Hỏi đáp"), "add": ("Add a question", "Thêm câu hỏi"), "edit": ("Edit question", "Sửa câu hỏi"), "title": ("Question", "Câu hỏi")},
+            "acronym": {"tab": ("Acronyms", "Từ viết tắt"), "add": ("Add an acronym", "Thêm từ viết tắt"), "edit": ("Edit acronym", "Sửa từ viết tắt"), "title": ("Acronym", "Từ viết tắt")},
+        },
+        "standsFor": ("Stands for", "Nghĩa đầy đủ"), "answer": ("Answer", "Câu trả lời"), "url": ("Address", "Địa chỉ"), "description": ("Description", "Mô tả"),
         "keywords": ("Keywords", "Từ khoá"), "keywordsHint": ("Shown above the results when the search contains one of them (accents ignored).",
                                                          "Hiện trên đầu kết quả khi câu tìm chứa một từ khoá (không phân biệt dấu)."),
         "validity": ("Shown between", "Hiển thị trong khoảng"), "audiences": ("Audiences", "Đối tượng"),

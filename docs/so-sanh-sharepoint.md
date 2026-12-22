@@ -44,13 +44,13 @@ Sổ đối chiếu chưa thử trên SharePoint thật (Z6) — mọi so sánh 
 | 6. Thư viện tài liệu | 32 | 0 | 1 | 0 | 1 | 34 |
 | 7. Danh sách (lists) | 42 | 1 | 1 | 2 | 2 | 48 |
 | 8. Siêu dữ liệu (term store, kiểu nội dung) | 11 | 1 | 0 | 0 | 1 | 13 |
-| 9. Tìm kiếm | 14 | 0 | 1 | 1 | 1 | 17 |
+| 9. Tìm kiếm | 15 | 0 | 0 | 1 | 1 | 17 |
 | 10. Thùng rác và lưu giữ | 8 | 0 | 0 | 0 | 0 | 8 |
 | 11. Điều hướng | 11 | 1 | 0 | 0 | 0 | 12 |
 | 12. Quản trị site (phần người dùng chạm tới của SharePoint admin center) | 19 | 1 | 3 | 3 | 1 | 27 |
 | 13. Quy trình duyệt và tự động hoá | 3 | 0 | 0 | 1 | 3 | 7 |
 | 14. Di động và trợ năng | 7 | 1 | 0 | 0 | 1 | 9 |
-| **Tổng** | **274** | **8** | **7** | **10** | **28** | **327** |
+| **Tổng** | **275** | **8** | **6** | **10** | **28** | **327** |
 
 ## 1. Trang bắt đầu SharePoint (start page / home)
 
@@ -351,7 +351,7 @@ Sổ đối chiếu chưa thử trên SharePoint thật (Z6) — mọi so sánh 
 | SP-253 | Gợi ý khi gõ | Có | S-802 (tiền tố) | [manage-verticals] |
 | SP-254 | Đoạn trích tô sáng | Có | S-802 (`<mark>`) | [manage-verticals] |
 | SP-255 | Bookmarks (kết quả ưu tiên theo từ khoá) | Có | S-803; `UnifiedSearchTests.People_sites_and_bookmarks_with_audiences`; `/sites/admin/search` | [manage-bookmarks] |
-| SP-256 | Q&A và Acronyms (câu trả lời của Microsoft Search) | Chưa | Chỉ có bookmark | L/microsoftsearch/manage-qas † |
+| SP-256 | Q&A và Acronyms (câu trả lời của Microsoft Search) | Có | *Cấu hình tìm kiếm* → *Câu trả lời trên đầu kết quả*: thẻ *Hỏi đáp* và *Từ viết tắt* cạnh gợi ý; tìm "SLA", "SLA là gì" hay "what does SLA stand for" đều ra nghĩa; theo đối tượng và thời hạn như gợi ý. Do quản trị nhập, không tự gom từ viết tắt trong tài liệu (`UnifiedSearchTests`, `answers.layout.ts`) | L/microsoftsearch/manage-qas † |
 | SP-257 | Query rules / result types / search schema (managed properties) | Cố ý khác | S-802: dọc tuỳ chỉnh + bookmark thay KQL; kết quả dựng sẵn theo loại | L/sharepoint/manage-query-rules † |
 | SP-258 | Cắt quyền kết quả | Có | S-804; `UnifiedSearchTests.Pages_news_and_items_are_found_trimmed…` | [search-in-sharepoint] |
 | SP-259 | Tìm không dấu, ngôn ngữ CJK/Thái | Có | S-805; `SearchTokensTests` | [search-in-sharepoint] |

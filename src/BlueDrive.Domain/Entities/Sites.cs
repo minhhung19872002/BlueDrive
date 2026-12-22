@@ -181,9 +181,15 @@ public class HubJoinRequest : TenantEntity
     public string? DecisionNote { get; set; }
 }
 
-/// <summary>A search bookmark (spec 6.8): shown above the results for its keywords, within its dates and audiences.</summary>
+/// <summary>
+/// An answer shown above the search results (spec 6.8) for its keywords, within its dates and audiences: a bookmark, a question and answer
+/// (SP-256: <see cref="Title"/> asks, <see cref="Description"/> answers, the address is optional) or an acronym (<see cref="Title"/>).
+/// </summary>
 public class SearchBookmark : TenantEntity
 {
+    public Enums.SearchAnswerKind Kind { get; set; }
+    /// <summary>What an acronym stands for.</summary>
+    public string? StandsFor { get; set; }
     public string Title { get; set; } = "";
     public string Url { get; set; } = "";
     public string? Description { get; set; }

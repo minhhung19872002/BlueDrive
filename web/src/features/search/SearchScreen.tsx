@@ -134,14 +134,23 @@ export default function SearchScreen() {
                 <>
                   {(data?.bookmarks ?? []).map((b) => (
                     <Card key={b.id} size="small" className="bs-search-bookmark">
-                      <Tag color="gold">{t('siteSearch.bookmark')}</Tag>
-                      <a href={b.url} target="_blank" rel="noopener noreferrer">
-                        <strong>{b.title}</strong>
-                      </a>
+                      <Tag color="gold">{t(b.kind === 'bookmark' ? 'siteSearch.bookmark' : `siteSearch.answer.${b.kind}`)}</Tag>
+                      {b.kind === 'bookmark' ? (
+                        <a href={b.url} target="_blank" rel="noopener noreferrer">
+                          <strong>{b.title}</strong>
+                        </a>
+                      ) : (
+                        <strong>{b.kind === 'acronym' ? `${b.title}: ${b.standsFor}` : b.title}</strong>
+                      )}
                       {b.description && (
-                        <div>
-                          <Typography.Text type="secondary">{b.description}</Typography.Text>
+                        <div style={{ whiteSpace: 'pre-line' }}>
+                          <Typography.Text type={b.kind === 'qna' ? undefined : 'secondary'}>{b.description}</Typography.Text>
                         </div>
+                      )}
+                      {b.kind !== 'bookmark' && b.url && (
+                        <a href={b.url} target="_blank" rel="noopener noreferrer">
+                          {t('siteSearch.learnMore')}
+                        </a>
                       )}
                     </Card>
                   ))}

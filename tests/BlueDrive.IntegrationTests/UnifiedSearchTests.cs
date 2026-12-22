@@ -105,6 +105,20 @@ public class UnifiedSearchTests(ApiFactory factory)
         var found = await SearchAsync(user, new { q = keyword });
         found.GetProperty("bookmarks").EnumerateArray().Select(b => b.GetProperty("title").GetString()).Should().Equal("Quy định nghỉ phép");
 
+        // SP-256: questions and acronyms answer above the results too.
+        var word = $"Q{Guid.NewGuid():N}"[..8].ToUpperInvariant();
+        (await admin.PostAsJsonAsync("/api/v1/search/bookmarks", new { kind = "acronym", title = word })).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await admin.PostAsJsonAsync("/api/v1/search/bookmarks", new { kind = "acronym", title = word, standsFor = "Quy trình chất lượng", description = "Áp dụng toàn công ty" })).IsSuccessStatusCode.Should().BeTrue();
+        (await admin.PostAsJsonAsync("/api/v1/search/bookmarks", new { kind = "qna", title = $"Đổi mật khẩu {word} ở đâu?" })).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await admin.PostAsJsonAsync("/api/v1/search/bookmarks", new { kind = "qna", title = $"Đổi mật khẩu {word} ở đâu?", description = "Vào trang tài khoản.", keywords = new[] { $"mật khẩu {word}" } }))
+            .IsSuccessStatusCode.Should().BeTrue();
+        async Task<List<string?>> AnswersAsync(string q) => (await SearchAsync(user, new { q })).GetProperty("bookmarks").EnumerateArray().Select(b => b.GetProperty("kind").GetString()).ToList();
+        foreach (var q in new[] { word.ToLowerInvariant(), $"{word} là gì?", $"What does {word} stand for?" }) (await AnswersAsync(q)).Should().Equal("acronym");
+        (await AnswersAsync($"x{word}")).Should().BeEmpty("an acronym is a word of its own");
+        (await AnswersAsync($"doi mat khau {word} o dau")).Should().Equal("qna");
+        (await AnswersAsync($"quên mật khẩu {word}")).Should().Equal("qna");
+        (await SearchAsync(user, new { q = word })).GetProperty("bookmarks")[0].GetProperty("standsFor").GetString().Should().Be("Quy trình chất lượng");
+
         var vertical = (await (await admin.PostAsJsonAsync("/api/v1/search/verticals", new { name = "Chỉ tin", kinds = new[] { "news" } })).ReadJsonAsync()).GetProperty("id").GetGuid();
         var verticals = await (await user.GetAsync("/api/v1/search/verticals")).ReadJsonAsync();
         verticals.EnumerateArray().Should().Contain(v => v.GetProperty("key").GetString() == vertical.ToString());

@@ -55,11 +55,12 @@ Bảng theo dõi: `docs/so-sanh-onedrive.md` và `docs/so-sanh-sharepoint.md`. K
 | OD-126 | Xem trước PSD, AI, INDD | 6081c85 |
 | OD-009, OD-011 | Màn Ảnh theo dòng thời gian, Ngày này năm xưa | 9b60cf2 |
 | OD-098, SP-271 | Khôi phục Drive hoặc thư viện về một thời điểm trong 30 ngày | 5ef42f9 |
-| OD-184 | Phát hiện mã độc tống tiền, dẫn tới khôi phục | (commit này) |
+| OD-184 | Phát hiện mã độc tống tiền, dẫn tới khôi phục | ce91cbc |
+| SP-256 | Hỏi đáp và từ viết tắt trên đầu kết quả tìm | (commit này) |
 
 Tổng còn lại sau đợt này:
 - OneDrive: 170 Có, 12 Một phần, 12 Chưa.
-- SharePoint: 274 Có, 8 Một phần, 7 Chưa.
+- SharePoint: 275 Có, 8 Một phần, 6 Chưa.
 
 ## Đang dở
 
@@ -107,5 +108,5 @@ triển khai xanh (gitSha 74f1740 trên bluedrive.bluestar.com.vn). SP-054 (d864
 `SiteTermGroups`; push/triển khai vẫn chờ Hung gõ OK trong cửa sổ Drive). Sau khi máy khởi động lại: SP-170 commit tiếp trên `main`,
 **chưa push** (migration `LibraryDraftVisibility`). 2026-12-21 Hung gõ OK: 6784cac, 7906189, 9d27389 đã push (CI/CD run 50708918020).
 OD-126 phần ZIP (553cd6b) push sau khi Hung gõ OK lần nữa. OD-145 (d200727) push sau khi Hung gõ "ok, lần sau ko cần hỏi tui cứ push bình thường": từ đây phiên Drive tự push khi CI xanh
-(vẫn hỏi trước việc xoá dữ liệu production, tốn tiền, DNS gốc, ghi vào M365 thật, mật khẩu/MFA). OD-199 (4070390) và OD-121 (0ce5859) đã lên, SP-327 (7242dfa) đã lên, SP-053 và OD-061 (aa898bc) đã lên, SP-181 (e02c8be) và SP-026 (7ca02e3) đã push, SP-047 (aa00dde) đã lên, SP-025 (e9d9001) đã lên, SP-049 (22cd8fb) đã lên, OD-126 (6081c85) đã lên, OD-009 và OD-011 (9b60cf2) đã lên, OD-098 và SP-271 (5ef42f9) đã push, OD-184 commit tiếp. Việc kế tiếp là các
+(vẫn hỏi trước việc xoá dữ liệu production, tốn tiền, DNS gốc, ghi vào M365 thật, mật khẩu/MFA). OD-199 (4070390) và OD-121 (0ce5859) đã lên, SP-327 (7242dfa) đã lên, SP-053 và OD-061 (aa898bc) đã lên, SP-181 (e02c8be) và SP-026 (7ca02e3) đã push, SP-047 (aa00dde) đã lên, SP-025 (e9d9001) đã lên, SP-049 (22cd8fb) đã lên, OD-126 (6081c85) đã lên, OD-009 và OD-011 (9b60cf2) đã lên, OD-098 và SP-271 (5ef42f9) đã lên, OD-184 (ce91cbc) đã push, SP-256 commit tiếp. Việc kế tiếp là các
 dòng "Một phần" còn lại (SharePoint 10, OneDrive 13), bỏ qua OD-106 và SP-130.

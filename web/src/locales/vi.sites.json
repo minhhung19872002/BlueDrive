@@ -1431,6 +1431,11 @@
     "count": "{{count}} kết quả",
     "countMore": "Hơn 1.000 kết quả",
     "bookmark": "Gợi ý",
+    "answer": {
+      "qna": "Trả lời",
+      "acronym": "Viết tắt"
+    },
+    "learnMore": "Xem thêm",
     "modifiedFrom": "Sửa từ ngày",
     "modifiedTo": "đến ngày",
     "scopes": {
@@ -1468,10 +1473,29 @@
     "admin": {
       "title": "Cấu hình tìm kiếm",
       "open": "Cấu hình tìm kiếm",
-      "bookmarks": "Gợi ý theo từ khoá",
-      "addBookmark": "Thêm gợi ý",
-      "editBookmark": "Sửa gợi ý",
-      "bookmarkTitle": "Tiêu đề",
+      "answersTitle": "Câu trả lời trên đầu kết quả",
+      "answers": {
+        "bookmark": {
+          "tab": "Gợi ý theo từ khoá",
+          "add": "Thêm gợi ý",
+          "edit": "Sửa gợi ý",
+          "title": "Tiêu đề"
+        },
+        "qna": {
+          "tab": "Hỏi đáp",
+          "add": "Thêm câu hỏi",
+          "edit": "Sửa câu hỏi",
+          "title": "Câu hỏi"
+        },
+        "acronym": {
+          "tab": "Từ viết tắt",
+          "add": "Thêm từ viết tắt",
+          "edit": "Sửa từ viết tắt",
+          "title": "Từ viết tắt"
+        }
+      },
+      "standsFor": "Nghĩa đầy đủ",
+      "answer": "Câu trả lời",
       "url": "Địa chỉ",
       "description": "Mô tả",
       "keywords": "Từ khoá",

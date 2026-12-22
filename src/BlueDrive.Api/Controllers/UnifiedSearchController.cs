@@ -5,7 +5,8 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace BlueDrive.Api.Controllers;
 
-public sealed record BookmarkBody(string Title, string Url, string? Description, IReadOnlyList<string> Keywords, IReadOnlyList<Guid>? Audiences, DateTime? ValidFrom, DateTime? ValidTo);
+public sealed record BookmarkBody(string Title, string? Url, string? Description, IReadOnlyList<string>? Keywords, IReadOnlyList<Guid>? Audiences, DateTime? ValidFrom, DateTime? ValidTo,
+    BlueDrive.Domain.Enums.SearchAnswerKind Kind = BlueDrive.Domain.Enums.SearchAnswerKind.Bookmark, string? StandsFor = null);
 
 public sealed record VerticalBody(Guid? SiteId, string Name, IReadOnlyList<string> Kinds, string? QueryTemplate, int SortOrder = 0);
 
@@ -41,11 +42,11 @@ public class UnifiedSearchController : ApiControllerBase
 
     [HttpPost("bookmarks")]
     public async Task<IActionResult> AddBookmark(BookmarkBody b) =>
-        Ok(new { id = await Mediator.Send(new SaveBookmarkCommand(null, b.Title, b.Url, b.Description, b.Keywords, b.Audiences, b.ValidFrom, b.ValidTo)) });
+        Ok(new { id = await Mediator.Send(new SaveBookmarkCommand(null, b.Title, b.Url, b.Description, b.Keywords, b.Audiences, b.ValidFrom, b.ValidTo, b.Kind, b.StandsFor)) });
 
     [HttpPut("bookmarks/{id:guid}")]
     public async Task<IActionResult> UpdateBookmark(Guid id, BookmarkBody b) =>
-        Ok(new { id = await Mediator.Send(new SaveBookmarkCommand(id, b.Title, b.Url, b.Description, b.Keywords, b.Audiences, b.ValidFrom, b.ValidTo)) });
+        Ok(new { id = await Mediator.Send(new SaveBookmarkCommand(id, b.Title, b.Url, b.Description, b.Keywords, b.Audiences, b.ValidFrom, b.ValidTo, b.Kind, b.StandsFor)) });
 
     [HttpDelete("bookmarks/{id:guid}")]
     public async Task<IActionResult> DeleteBookmark(Guid id)

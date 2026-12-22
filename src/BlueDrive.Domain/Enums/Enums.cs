@@ -52,6 +52,9 @@ public enum ChangeOp { Create, UpdateContent, UpdateMeta, Rename, Move, Delete, 
 /// <summary>Item kind in the change journal: a workspace entry means "access to the whole root changed".</summary>
 public enum ChangeItemType { File, Folder, Workspace }
 
+/// <summary>An answer above the search results: a link, a question with its answer, or what an acronym stands for.</summary>
+public enum SearchAnswerKind { Bookmark, Qna, Acronym }
+
 public enum DeviceStatus { Active, Revoked, WipePending, Wiped }
 
 /// <summary>Information-security incident category (HSMT 3.4, TT 20/2017/TT-BTTTT).</summary>

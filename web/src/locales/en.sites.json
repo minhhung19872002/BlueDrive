@@ -1431,6 +1431,11 @@
     "count": "{{count}} results",
     "countMore": "More than 1,000 results",
     "bookmark": "Bookmark",
+    "answer": {
+      "qna": "Answer",
+      "acronym": "Acronym"
+    },
+    "learnMore": "Learn more",
     "modifiedFrom": "Modified from",
     "modifiedTo": "to",
     "scopes": {
@@ -1468,10 +1473,29 @@
     "admin": {
       "title": "Search settings",
       "open": "Search settings",
-      "bookmarks": "Bookmarks",
-      "addBookmark": "Add a bookmark",
-      "editBookmark": "Edit bookmark",
-      "bookmarkTitle": "Title",
+      "answersTitle": "Answers above the results",
+      "answers": {
+        "bookmark": {
+          "tab": "Bookmarks",
+          "add": "Add a bookmark",
+          "edit": "Edit bookmark",
+          "title": "Title"
+        },
+        "qna": {
+          "tab": "Q&A",
+          "add": "Add a question",
+          "edit": "Edit question",
+          "title": "Question"
+        },
+        "acronym": {
+          "tab": "Acronyms",
+          "add": "Add an acronym",
+          "edit": "Edit acronym",
+          "title": "Acronym"
+        }
+      },
+      "standsFor": "Stands for",
+      "answer": "Answer",
       "url": "Address",
       "description": "Description",
       "keywords": "Keywords",

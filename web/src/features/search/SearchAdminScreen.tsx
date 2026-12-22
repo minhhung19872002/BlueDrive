@@ -12,6 +12,7 @@ import {
   saveVertical,
   searchBookmarks,
   searchVerticals,
+  type SearchAnswerKind,
   type SearchBookmark,
   type SearchKind,
 } from '@/api/unifiedSearch'
@@ -20,13 +21,15 @@ import PrincipalSelect from '@/features/sharing/PrincipalSelect'
 import { splitPrincipal, type PrincipalValue } from '@/features/sharing/levels'
 import { useApiMutation } from '@/hooks/useApiMutation'
 
+const ANSWERS: SearchAnswerKind[] = ['bookmark', 'qna', 'acronym']
 const KINDS: SearchKind[] = ['page', 'news', 'list_item', 'file', 'image', 'site', 'person']
 
-function BookmarkEditor({ bookmark, onClose }: { bookmark: SearchBookmark | null; onClose: () => void }) {
+function AnswerEditor({ bookmark, kind, onClose }: { bookmark: SearchBookmark | null; kind: SearchAnswerKind; onClose: () => void }) {
   const { t } = useTranslation()
   const qc = useQueryClient()
   const [title, setTitle] = useState(bookmark?.title ?? '')
-  const [url, setUrl] = useState(bookmark?.url ?? 'https://')
+  const [url, setUrl] = useState(bookmark?.url ?? (kind === 'bookmark' ? 'https://' : ''))
+  const [standsFor, setStandsFor] = useState(bookmark?.standsFor ?? '')
   const [description, setDescription] = useState(bookmark?.description ?? '')
   const [keywords, setKeywords] = useState<string[]>(bookmark?.keywords ?? [])
   // Existing audiences are kept by id; the picker adds groups.
@@ -39,6 +42,8 @@ function BookmarkEditor({ bookmark, onClose }: { bookmark: SearchBookmark | null
     () =>
       saveBookmark({
         id: bookmark?.id,
+        kind,
+        standsFor: kind === 'acronym' ? standsFor : null,
         title,
         url,
         description,
@@ -58,22 +63,27 @@ function BookmarkEditor({ bookmark, onClose }: { bookmark: SearchBookmark | null
   return (
     <Modal
       open
-      title={bookmark ? t('siteSearch.admin.editBookmark') : t('siteSearch.admin.addBookmark')}
+      title={t(`siteSearch.admin.answers.${kind}.${bookmark ? 'edit' : 'add'}`)}
       onCancel={onClose}
       onOk={() => save.mutate()}
-      okButtonProps={{ loading: save.isPending, disabled: !title.trim() || keywords.length === 0 }}
+      okButtonProps={{ loading: save.isPending, disabled: !title.trim() || (kind === 'bookmark' ? keywords.length === 0 : kind === 'qna' ? !description.trim() : !standsFor.trim()) }}
     >
       <Form layout="vertical">
-        <Form.Item label={t('siteSearch.admin.bookmarkTitle')} required>
-          <Input value={title} onChange={(e) => setTitle(e.target.value)} maxLength={255} />
+        <Form.Item label={t(`siteSearch.admin.answers.${kind}.title`)} htmlFor="answer-title" required>
+          <Input id="answer-title" value={title} onChange={(e) => setTitle(e.target.value)} maxLength={255} />
         </Form.Item>
-        <Form.Item label={t('siteSearch.admin.url')} required>
-          <Input value={url} onChange={(e) => setUrl(e.target.value)} maxLength={2000} />
+        {kind === 'acronym' && (
+          <Form.Item label={t('siteSearch.admin.standsFor')} htmlFor="answer-stands-for" required>
+            <Input id="answer-stands-for" value={standsFor} onChange={(e) => setStandsFor(e.target.value)} maxLength={255} />
+          </Form.Item>
+        )}
+        <Form.Item label={t(kind === 'qna' ? 'siteSearch.admin.answer' : 'siteSearch.admin.description')} htmlFor="answer-text" required={kind === 'qna'}>
+          <Input.TextArea id="answer-text" value={description} onChange={(e) => setDescription(e.target.value)} maxLength={4000} rows={kind === 'qna' ? 4 : 2} />
         </Form.Item>
-        <Form.Item label={t('siteSearch.admin.description')}>
-          <Input.TextArea value={description} onChange={(e) => setDescription(e.target.value)} maxLength={1000} rows={2} />
+        <Form.Item label={t('siteSearch.admin.url')} htmlFor="answer-url" required={kind === 'bookmark'}>
+          <Input id="answer-url" value={url} onChange={(e) => setUrl(e.target.value)} maxLength={2000} />
         </Form.Item>
-        <Form.Item label={t('siteSearch.admin.keywords')} required extra={t('siteSearch.admin.keywordsHint')}>
+        <Form.Item label={t('siteSearch.admin.keywords')} required={kind === 'bookmark'} extra={t('siteSearch.admin.keywordsHint')}>
           <Select mode="tags" value={keywords} onChange={setKeywords} open={false} tokenSeparators={[',', ';']} />
         </Form.Item>
         <Form.Item label={t('siteSearch.admin.validity')}>
@@ -123,6 +133,7 @@ export default function SearchAdminScreen() {
   const qc = useQueryClient()
   const bookmarks = useQuery({ queryKey: ['search-bookmarks'], queryFn: searchBookmarks })
   const verticals = useQuery({ queryKey: ['search-verticals'], queryFn: () => searchVerticals() })
+  const [kind, setKind] = useState<SearchAnswerKind>('bookmark')
   const [editing, setEditing] = useState<SearchBookmark | null | undefined>(undefined)
   const [addingVertical, setAddingVertical] = useState(false)
   const remove = useApiMutation((id: string) => deleteBookmark(id), {
@@ -147,21 +158,25 @@ export default function SearchAdminScreen() {
       />
       <Space orientation="vertical" style={{ width: '100%' }} size="large">
         <Card
-          title={t('siteSearch.admin.bookmarks')}
+          title={t('siteSearch.admin.answersTitle')}
           extra={
             <Button icon={<PlusOutlined />} onClick={() => setEditing(null)}>
-              {t('siteSearch.admin.addBookmark')}
+              {t(`siteSearch.admin.answers.${kind}.add`)}
             </Button>
           }
+          tabList={ANSWERS.map((k) => ({ key: k, tab: t(`siteSearch.admin.answers.${k}.tab`) }))}
+          activeTabKey={kind}
+          onTabChange={(k) => setKind(k as SearchAnswerKind)}
         >
           <Table
             rowKey="id"
             loading={bookmarks.isLoading}
-            dataSource={bookmarks.data ?? []}
+            dataSource={(bookmarks.data ?? []).filter((b) => b.kind === kind)}
             pagination={false}
             scroll={{ x: 'max-content' }}
             columns={[
-              { title: t('siteSearch.admin.bookmarkTitle'), dataIndex: 'title', render: (v: string, b) => <Button type="link" style={{ padding: 0 }} onClick={() => setEditing(b)}>{v}</Button> },
+              { title: t(`siteSearch.admin.answers.${kind}.title`), dataIndex: 'title', render: (v: string, b) => <Button type="link" style={{ padding: 0 }} onClick={() => setEditing(b)}>{v}</Button> },
+              ...(kind === 'acronym' ? [{ title: t('siteSearch.admin.standsFor'), dataIndex: 'standsFor' }] : []),
               { title: t('siteSearch.admin.keywords'), dataIndex: 'keywords', render: (k: string[]) => k.map((x) => <Tag key={x}>{x}</Tag>) },
               {
                 title: t('siteSearch.admin.status'),
@@ -219,7 +234,7 @@ export default function SearchAdminScreen() {
           />
         </Card>
       </Space>
-      {editing !== undefined && <BookmarkEditor bookmark={editing} onClose={() => setEditing(undefined)} />}
+      {editing !== undefined && <AnswerEditor kind={kind} bookmark={editing} onClose={() => setEditing(undefined)} />}
       {addingVertical && <VerticalEditor onClose={() => setAddingVertical(false)} />}
     </>
   )

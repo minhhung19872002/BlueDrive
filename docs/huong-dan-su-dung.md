@@ -155,6 +155,7 @@ danh sách gần đây (và điều hướng toàn cục của tổ chức, nế
 - **Tìm kiếm**: ô tìm ở đầu mỗi site (mặc định trong site đó; đổi sang hub hoặc toàn tổ chức ở trang kết quả). Kết quả gồm trang, tin, mục danh sách,
   tệp, site, người; lọc theo loại, site, tác giả, ngày sửa; gõ không dấu, gợi ý khi gõ. Ô vàng **Gợi ý** là kết quả quản trị đặt cho từ khoá.
   Bạn chỉ thấy những gì bạn có quyền xem.
+- **Câu trả lời trên đầu kết quả**: quản trị đặt ở *Cấu hình tìm kiếm* gợi ý theo từ khoá, câu hỏi kèm câu trả lời và từ viết tắt. Ví dụ tìm "SLA là gì" sẽ thấy nghĩa đầy đủ của SLA.
 - **Phân tích** (chủ site, người có quyền xem phân tích): biểu tượng biểu đồ ở đầu site → lượt xem, người xem, thời gian đọc, thiết bị,
   lưu lượng theo ngày giờ, trang/tin/tệp xem nhiều (7/30/90 ngày). Trên một trang: *… → Phân tích trang*.
 - **Rà soát quyền** (chủ site): khi quản trị gửi đợt rà soát, bạn nhận thông báo; *Cài đặt site → Rà soát quyền* liệt kê ai có quyền, khách,

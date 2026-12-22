@@ -131,9 +131,11 @@ public partial class AppDbContext
         b.Entity<SearchBookmark>(e =>
         {
             e.ToTable("bookmarks", Schema("search"));
+            e.Property(x => x.Kind).HasMaxLength(20);
             e.Property(x => x.Title).HasMaxLength(255);
+            e.Property(x => x.StandsFor).HasMaxLength(255);
             e.Property(x => x.Url).HasMaxLength(2000);
-            e.Property(x => x.Description).HasMaxLength(1000);
+            e.Property(x => x.Description).HasMaxLength(4000);
         });
         b.Entity<SearchVertical>(e =>
         {

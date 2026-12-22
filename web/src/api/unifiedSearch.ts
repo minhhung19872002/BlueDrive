@@ -16,11 +16,16 @@ export interface SearchResult {
   extension?: string | null
 }
 
+export type SearchAnswerKind = 'bookmark' | 'qna' | 'acronym'
+
 export interface SearchBookmark {
   id: string
   title: string
   url: string
   description?: string | null
+  /** SP-256: a question with its answer (title, description) or an acronym (title, standsFor). */
+  kind: SearchAnswerKind
+  standsFor?: string | null
   keywords: string[]
   audiences: string[]
   validFrom?: string | null
