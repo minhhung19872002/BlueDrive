@@ -355,9 +355,23 @@ public static class PublicLinks
                 : await db.Folders.Where(f => f.Id == link.ResourceId).Select(f => f.WorkspaceId).FirstAsync(ct);
             if (await db.Sites.AnyAsync(s => s.SpaceId == space && (s.LockState == SiteLockState.NoAccess || s.AccessGroupIds.Count > 0), ct))
                 throw new AppException("Site chứa tư liệu này đang giới hạn truy cập.", 403);
+            // A label put on after the link was made (by a person or by the content of the file).
+            if (!fileRequest) await EnsureOpenToAnyoneAsync(db, link.ResourceId, ct);
         }
         return link;
     }
+
+    private static bool KeepsAnyoneOut(SensitivityLabel l) => l.BlockExternal || l.BlockAnyoneLinks;
+
+    private static async Task EnsureOpenToAnyoneAsync(IAppDbContext db, Guid itemId, CancellationToken ct)
+    {
+        if (await new Access.Labels(db).ForAsync(itemId, ct) is { } l && KeepsAnyoneOut(l.Label))
+            throw new AppException("Nhãn phân loại của tư liệu này không cho mở bằng liên kết công khai.", 403);
+    }
+
+    /// <summary>What an "Anyone" link to a folder does not show: files and folders below it with such a label of their own.</summary>
+    public static async Task<List<Guid>> ClosedLabelsAsync(IAppDbContext db, ShareLink link, CancellationToken ct) =>
+        link.RequireLogin ? [] : [.. (await db.SensitivityLabels.AsNoTracking().Where(l => l.IsActive).ToListAsync(ct)).Where(KeepsAnyoneOut).Select(l => l.Id)];
 
     /// <summary>
     /// Resolves a file inside the shared scope (the file itself or any file under the shared folder) whose content may be served:
@@ -378,6 +392,7 @@ public static class PublicLinks
                        .FirstOrDefaultAsync(f => f.Id == fileId && !f.IsDeleted && f.ApprovalStatus == ApprovalStatus.Approved && f.Folder != null && f.Folder.Path.StartsWith(root.Path), ct)
                    ?? throw new NotFoundException("Không tìm thấy tệp trong liên kết chia sẻ.");
         }
+        if (!link.RequireLogin && link.ResourceType != ResourceType.File) await EnsureOpenToAnyoneAsync(db, file.Id, ct);
         await ScanGate.EnsureAsync(db, file, null, null, ct);
         return file;
     }
@@ -445,12 +460,15 @@ public sealed class ListPublicShareItemsHandler(IAppDbContext db, IPublicLinkTic
         var current = q.FolderId is { } fid
             ? await db.Folders.AsNoTracking().FirstOrDefaultAsync(f => f.Id == fid && !f.IsDeleted && f.Path.StartsWith(root.Path), ct) ?? throw new NotFoundException("Không tìm thấy thư mục.")
             : root;
+        var closed = await PublicLinks.ClosedLabelsAsync(db, link, ct);
+        if (current.Id != root.Id && closed.Count > 0 && await new Access.Labels(db).ForAsync(current.Id, ct) is { } label && closed.Contains(label.Label.Id))
+            throw new NotFoundException("Không tìm thấy thư mục.");
         var ids = LegacyResourceAuthorizationService.PathIds(current.Path).TakeWhile(id => id != root.Id).Append(root.Id).Reverse().ToList();
         var names = await db.Folders.AsNoTracking().Where(f => ids.Contains(f.Id)).ToDictionaryAsync(f => f.Id, f => f.Name, ct);
         var crumbs = ids.Select(id => new BreadcrumbItem(id, names[id])).ToList();
         var anon = Guid.Empty;
-        var items = await DriveProjection.Folders(db, db.Folders.AsNoTracking().Where(f => f.ParentId == current.Id && !f.IsDeleted).OrderBy(f => f.Name), anon).ToListAsync(ct);
-        items.AddRange(await DriveProjection.Files(db, db.Files.AsNoTracking().Where(f => f.FolderId == current.Id && !f.IsDeleted && f.ApprovalStatus == ApprovalStatus.Approved).OrderBy(f => f.Name), anon).ToListAsync(ct));
+        var items = await DriveProjection.Folders(db, db.Folders.AsNoTracking().Where(f => f.ParentId == current.Id && !f.IsDeleted && (f.LabelId == null || !closed.Contains(f.LabelId.Value))).OrderBy(f => f.Name), anon).ToListAsync(ct);
+        items.AddRange(await DriveProjection.Files(db, db.Files.AsNoTracking().Where(f => f.FolderId == current.Id && !f.IsDeleted && f.ApprovalStatus == ApprovalStatus.Approved && (f.LabelId == null || !closed.Contains(f.LabelId.Value))).OrderBy(f => f.Name), anon).ToListAsync(ct));
         // Do not leak internal identities on the public page.
         return new PublicFolderListing(current.Name, crumbs, items.Select(i => i with { CreatedBy = null, CreatedByName = null, WorkspaceName = null }).ToList());
     }

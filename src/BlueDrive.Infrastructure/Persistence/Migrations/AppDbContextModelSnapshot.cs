@@ -1369,6 +1369,10 @@ namespace BlueDrive.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("file_id");
 
+                    b.Property<Guid?>("AutoLabelId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("auto_label_id");
+
                     b.Property<NpgsqlTsVector>("ContentVector")
                         .ValueGeneratedOnAddOrUpdate()
                         .HasColumnType("tsvector")
@@ -5656,6 +5660,20 @@ namespace BlueDrive.Infrastructure.Persistence.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid")
                         .HasColumnName("id");
+
+                    b.PrimitiveCollection<string[]>("AutoDetectors")
+                        .IsRequired()
+                        .HasColumnType("text[]")
+                        .HasColumnName("auto_detectors");
+
+                    b.PrimitiveCollection<string[]>("AutoKeywords")
+                        .IsRequired()
+                        .HasColumnType("text[]")
+                        .HasColumnName("auto_keywords");
+
+                    b.Property<int>("AutoMinCount")
+                        .HasColumnType("integer")
+                        .HasColumnName("auto_min_count");
 
                     b.Property<bool>("BlockAnyoneLinks")
                         .HasColumnType("boolean")

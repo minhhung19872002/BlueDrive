@@ -3,6 +3,8 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using BlueDrive.IntegrationTests.Infrastructure;
 using FluentAssertions;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace BlueDrive.IntegrationTests;
 
@@ -98,6 +100,122 @@ public class AdvancedAdminTests(ApiFactory factory)
         (await member.PutAsJsonAsync($"/api/v1/items/{file}/label", new { labelId = labels["Nội bộ"] })).StatusCode.Should().Be(HttpStatusCode.NoContent);
         var audit = await (await admin.PostAsJsonAsync("/api/v1/audit-logs/search?pageSize=50", new { actions = new[] { "label_changed" }, workspaceId = ws })).ReadJsonAsync();
         audit.GetProperty("items").EnumerateArray().Should().Contain(a => a.GetProperty("resourceId").GetGuid() == folder);
+    }
+
+    /// <summary>OD-187: the content of a file puts a label on it; only upwards, and not again after a person took it off.</summary>
+    [Fact]
+    public async Task A_label_is_put_on_by_the_content_of_a_file_and_blocks_sharing()
+    {
+        var admin = await factory.AdminClientAsync();
+        var (owner, _, _) = await factory.CreateUserClientAsync("bien_tap");
+        var ws = await StorageTests.PersonalWorkspaceAsync(owner);
+        var word = "duan" + Random.Shared.Next(100000, 999999);
+        async Task<Guid> UploadAsync(string name, string text)
+        {
+            var up = await StorageTests.UploadAsync(owner, ws, null, name, System.Text.Encoding.UTF8.GetBytes(text));
+            var (id, version) = (up.GetProperty("fileId").GetGuid(), up.GetProperty("versionId").GetGuid());
+            using var scope = factory.Services.CreateScope();
+            await scope.ServiceProvider.GetRequiredService<BlueDrive.Infrastructure.Media.IFileProcessor>().ProcessAsync(id, version, CancellationToken.None);
+            return id;
+        }
+        async Task<JsonElement> LabelAsync(Guid file) => await (await owner.GetAsync($"/api/v1/items/{file}/label")).ReadJsonAsync();
+        async Task RescanAsync()
+        {
+            using var scope = factory.Services.CreateScope();
+            await scope.ServiceProvider.GetRequiredService<BlueDrive.Infrastructure.Jobs.AutoLabelRescanJob>().RunAsync(CancellationToken.None);
+        }
+
+        var before = await UploadAsync("truoc.txt", $"Hồ sơ {word} có từ trước khi đặt luật");
+        var viewer = (await (await owner.GetAsync("/api/v1/permission-levels")).ReadJsonAsync()).EnumerateArray().Single(l => l.GetProperty("code").GetString() == "viewer").GetProperty("id").GetGuid();
+        // A link for anyone made before the rule: it must stop when the file gets the label.
+        var link = await (await owner.PostAsJsonAsync("/api/v1/share-links", new { resourceType = "file", resourceId = before, scope = "anyone", levelId = viewer, allowDownload = true, expiresAt = DateTime.UtcNow.AddDays(5) })).ReadJsonAsync();
+        using var visitor = factory.CreateClient();
+        async Task<HttpStatusCode> OpenLinkAsync() => (await visitor.GetAsync($"/api/v1/public/s/{link.GetProperty("url").GetString()!.Split('/')[^1]}")).StatusCode;
+        (await OpenLinkAsync()).Should().Be(HttpStatusCode.OK);
+        var name = $"Tự gắn {word}";
+        object Rule(string[] keywords, int priority = 500) => new { name, color = "#cf1322", priority, blockExternal = true, isActive = true, autoKeywords = keywords, autoDetectors = new[] { "credit_card" }, autoMinCount = 3 };
+        (await admin.PostAsJsonAsync("/api/v1/admin/labels", new { name, color = "#cf1322", priority = 1, autoDetectors = new[] { "horoscope" } })).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        var label = (await (await admin.PostAsJsonAsync("/api/v1/admin/labels", Rule([word]))).ReadJsonAsync()).GetProperty("id").GetGuid();
+
+        // The rule is told to administrators only.
+        JsonElement Mine(JsonElement all) => all.EnumerateArray().Single(l => l.GetProperty("id").GetGuid() == label);
+        Mine(await (await admin.GetAsync("/api/v1/labels")).ReadJsonAsync()).GetProperty("autoKeywords")[0].GetString().Should().Be(word);
+        Mine(await (await owner.GetAsync("/api/v1/labels")).ReadJsonAsync()).GetProperty("autoKeywords").ValueKind.Should().Be(JsonValueKind.Null);
+
+        // A new file on upload, one stored earlier by the scan of everything; a file without the content stays free.
+        var file = await UploadAsync("moi.txt", $"Nội dung {word.ToUpperInvariant()}");
+        var plain = await UploadAsync("thuong.txt", "Thẻ 4111 1111 1111 1111, một số thẻ chưa đủ ba");
+        (await LabelAsync(file)).GetProperty("label").GetProperty("id").GetGuid().Should().Be(label);
+        (await LabelAsync(file)).GetProperty("automatic").GetBoolean().Should().BeTrue();
+        (await LabelAsync(plain)).GetProperty("own").ValueKind.Should().Be(JsonValueKind.Null);
+        (await LabelAsync(before)).GetProperty("own").ValueKind.Should().Be(JsonValueKind.Null);
+        await RescanAsync();
+        (await LabelAsync(before)).GetProperty("own").GetProperty("id").GetGuid().Should().Be(label);
+        (await OpenLinkAsync()).Should().NotBe(HttpStatusCode.OK);
+        (await LabelAsync(plain)).GetProperty("own").ValueKind.Should().Be(JsonValueKind.Null);
+
+        // It blocks what the label blocks, and the log says it was automatic and why, without the words found.
+        (await owner.PostAsJsonAsync("/api/v1/share-links", new { resourceType = "file", resourceId = file, scope = "anyone", levelId = viewer, allowDownload = true })).IsSuccessStatusCode.Should().BeFalse();
+        var log = await (await admin.PostAsJsonAsync("/api/v1/audit-logs/search?pageSize=50", new { actions = new[] { "label_changed" }, workspaceId = ws })).ReadJsonAsync();
+        log.GetProperty("items").EnumerateArray().Single(a => a.GetProperty("resourceId").GetGuid() == file).GetRawText().Should().Contain("automatic").And.NotContain(word.ToUpperInvariant());
+
+        // Taken off by a person, with a reason: neither another scan nor another rule of the same label puts it back.
+        (await owner.PutAsJsonAsync($"/api/v1/items/{file}/label", new { labelId = (Guid?)null, reason = "Nhầm" })).StatusCode.Should().Be(HttpStatusCode.NoContent);
+        await RescanAsync();
+        (await LabelAsync(file)).GetProperty("own").ValueKind.Should().Be(JsonValueKind.Null);
+
+        (await admin.PutAsJsonAsync($"/api/v1/admin/labels/{label}", Rule([]))).StatusCode.Should().Be(HttpStatusCode.NoContent);
+    }
+
+    /// <summary>A label that blocks people outside the organisation also ends what they already had: a guest's access, an "Anyone" link to a folder above.</summary>
+    [Fact]
+    public async Task A_label_that_blocks_outsiders_ends_the_access_they_already_had()
+    {
+        var admin = await factory.AdminClientAsync();
+        var (owner, _, _) = await factory.CreateUserClientAsync("bien_tap");
+        var person = FakeBlueId.Person.Member() with { Guest = true };
+        var guestId = person.Sub;
+        using var guest = factory.BearerClient(person);
+        (await guest.GetAsync("/api/v1/auth/me")).StatusCode.Should().Be(HttpStatusCode.OK);
+        var (colleague, colleagueId, _) = await factory.CreateUserClientAsync("bien_tap");
+        var label = (await (await admin.PostAsJsonAsync("/api/v1/admin/labels", new { name = $"Nội bộ {Guid.NewGuid():N}"[..20], color = "#cf1322", priority = 300, blockExternal = true })).ReadJsonAsync()).GetProperty("id").GetGuid();
+        var levels = (await (await owner.GetAsync("/api/v1/permission-levels")).ReadJsonAsync()).EnumerateArray().ToDictionary(l => l.GetProperty("code").GetString()!, l => l.GetProperty("id").GetGuid());
+        var ws = await StorageTests.PersonalWorkspaceAsync(owner);
+        var folder = (await (await owner.PostAsJsonAsync("/api/v1/folders", new { workspaceId = ws, name = "Chung" })).ReadJsonAsync()).GetProperty("id").GetGuid();
+        var inner = (await (await owner.PostAsJsonAsync("/api/v1/folders", new { workspaceId = ws, name = "Con", parentId = folder })).ReadJsonAsync()).GetProperty("id").GetGuid();
+        var open = (await StorageTests.UploadAsync(owner, ws, folder, "mo.png", StorageTests.Png)).GetProperty("fileId").GetGuid();
+        var closed = (await StorageTests.UploadAsync(owner, ws, folder, "dong.png", StorageTests.Png)).GetProperty("fileId").GetGuid();
+        var deep = (await StorageTests.UploadAsync(owner, ws, inner, "sau.png", StorageTests.Png)).GetProperty("fileId").GetGuid();
+        foreach (var (kind, id) in new[] { ("guest", guestId), ("user", colleagueId) })
+            await (await owner.PostAsJsonAsync($"/api/v1/items/{folder}/permissions", new { targets = new[] { new { kind, id } }, levelId = levels["viewer"], notify = false })).ReadJsonAsync();
+        var link = await (await owner.PostAsJsonAsync("/api/v1/share-links", new { resourceType = "folder", resourceId = folder, scope = "anyone", levelId = levels["viewer"], allowDownload = true, expiresAt = DateTime.UtcNow.AddDays(5) })).ReadJsonAsync();
+        var token = link.GetProperty("url").GetString()!.Split('/')[^1];
+        using var visitor = factory.CreateClient();
+        var access = Uri.EscapeDataString((await (await visitor.PostAsJsonAsync($"/api/v1/public/s/{token}/open", new { })).ReadJsonAsync()).GetProperty("accessToken").GetString()!);
+        async Task<List<string>> NamesAsync(string url, HttpClient c) =>
+            (await (await c.GetAsync(url)).ReadJsonAsync()).GetProperty("items").EnumerateArray().Select(i => i.GetProperty("name").GetString()!).Order().ToList();
+        async Task<List<string>> SearchAsync(HttpClient c) =>
+            (await (await c.PostAsJsonAsync("/api/v1/search", new { folderId = folder })).ReadJsonAsync()).GetProperty("items").EnumerateArray().Select(i => i.GetProperty("item").GetProperty("name").GetString()!).Order().ToList();
+        async Task<HttpStatusCode> ContentAsync(Guid file) => (await visitor.GetAsync($"/api/v1/public/s/{token}/content?access={access}&fileId={file}")).StatusCode;
+
+        (await SearchAsync(guest)).Should().Equal("dong.png", "mo.png", "sau.png");
+        (await ContentAsync(closed)).Should().Be(HttpStatusCode.OK);
+
+        (await owner.PutAsJsonAsync($"/api/v1/items/{closed}/label", new { labelId = label })).StatusCode.Should().Be(HttpStatusCode.NoContent);
+        (await owner.PutAsJsonAsync($"/api/v1/items/{inner}/label", new { labelId = label })).StatusCode.Should().Be(HttpStatusCode.NoContent);
+
+        (await guest.GetAsync($"/api/v1/files/{closed}")).StatusCode.Should().Be(HttpStatusCode.NotFound);
+        (await guest.GetAsync($"/api/v1/files/{deep}")).StatusCode.Should().Be(HttpStatusCode.NotFound);
+        (await guest.GetAsync($"/api/v1/files/{open}")).StatusCode.Should().Be(HttpStatusCode.OK);
+        (await SearchAsync(guest)).Should().Equal(["mo.png"], "neither the names nor the text of the others are found");
+        (await SearchAsync(colleague)).Should().Equal("dong.png", "mo.png", "sau.png");
+        (await colleague.GetAsync($"/api/v1/files/{closed}")).StatusCode.Should().Be(HttpStatusCode.OK);
+
+        (await NamesAsync($"/api/v1/public/s/{token}/items?access={access}", visitor)).Should().Equal("mo.png");
+        (await visitor.GetAsync($"/api/v1/public/s/{token}/items?access={access}&folderId={inner}")).StatusCode.Should().Be(HttpStatusCode.NotFound);
+        (await ContentAsync(closed)).Should().Be(HttpStatusCode.Forbidden);
+        (await ContentAsync(deep)).Should().Be(HttpStatusCode.Forbidden);
+        (await ContentAsync(open)).Should().Be(HttpStatusCode.OK);
     }
 
     [Fact]

@@ -1834,6 +1834,28 @@
     }
   },
   "labels": {
+    "auto": {
+      "tag": "Applied automatically",
+      "title": "Apply automatically",
+      "hint": "Files whose text holds this content get the label by themselves, documents, pictures and scans alike. A file never gets a less sensitive label this way, and a label someone took off is not put back.",
+      "detectors": "Kinds of content",
+      "minCount": "At least this many different values",
+      "minCountHint": "For example 10 to leave alone a letter with one phone number.",
+      "keywords": "Or any of these words and phrases",
+      "keywordsHint": "Type a phrase and press Enter. Accents and capitals do not matter.",
+      "byContent": "Applied automatically because of the content of the file.",
+      "kind": {
+        "vn_citizen_id": "Citizen ID number (Vietnam)",
+        "vn_tax_code": "Tax code (Vietnam)",
+        "vn_social_insurance": "Social insurance number (Vietnam)",
+        "passport": "Passport number",
+        "credit_card": "Payment card number",
+        "iban": "Bank account number (IBAN)",
+        "us_ssn": "Social Security number (US)",
+        "phone": "Phone number (Vietnam)",
+        "email": "Email address"
+      }
+    },
     "keeps_one": "kept {{count}} year",
     "keeps_other": "kept {{count}} years",
     "label": "Label",

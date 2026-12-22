@@ -227,6 +227,35 @@ public sealed class AdminOperationRunner(ISender mediator)
     public Task RunAsync(Guid id, CancellationToken ct) => mediator.Send(new Application.Features.Users.RunAdminOperationCommand(id), ct);
 }
 
+public sealed class HangfireAutoLabelQueue(IBackgroundJobClient client) : Application.Features.Access.IAutoLabelQueue
+{
+    public void EnqueueRescan() => client.Create<AutoLabelRescanJob>(j => j.RunAsync(CancellationToken.None), new Hangfire.States.EnqueuedState(HangfireSetup.QueueMaintenance));
+}
+
+/// <summary>OD-187: the content rules of a label changed: every document already read is compared with them.</summary>
+public sealed class AutoLabelRescanJob(IAppDbContext db, Application.Features.Access.AutoLabeler labeler, ILogger<AutoLabelRescanJob> logger)
+{
+    private const int BatchSize = 50;
+
+    [AutomaticRetry(Attempts = 3)]
+    [Queue(HangfireSetup.QueueMaintenance)]
+    public async Task<int> RunAsync(CancellationToken ct)
+    {
+        int labelled = 0;
+        for (var last = Guid.Empty; ;)
+        {
+            var batch = await db.FileTexts.AsNoTracking().Where(t => t.FileId > last && t.Text != "").OrderBy(t => t.FileId).Take(BatchSize)
+                .Select(t => new { t.FileId, t.Text }).ToListAsync(ct);
+            foreach (var t in batch)
+                if (await labeler.ApplyAsync(t.FileId, t.Text, ct)) labelled++;
+            if (batch.Count < BatchSize) break;
+            last = batch[^1].FileId;
+        }
+        logger.LogInformation("Đã tự gắn nhãn {Count} tệp theo nội dung", labelled);
+        return labelled;
+    }
+}
+
 public sealed class HangfireM365Queue(IBackgroundJobClient client) : Application.Features.M365.IM365Queue
 {
     public void EnqueueScan(Guid migrationId)

@@ -10,7 +10,7 @@ namespace BlueDrive.Infrastructure.Media;
 /// Search inside documents: after the malware scan, the text of the version (<see cref="DocumentText"/>) is stored in file_texts,
 /// whose accent-insensitive tsvector the search matches besides the name, title, description and tags.
 /// </summary>
-public sealed class TextIndexStep(IAppDbContext db, PlainCopy plain, TimeProvider clock, ILogger<TextIndexStep> logger) : IFileProcessingStep
+public sealed class TextIndexStep(IAppDbContext db, PlainCopy plain, Application.Features.Access.AutoLabeler labeler, TimeProvider clock, ILogger<TextIndexStep> logger) : IFileProcessingStep
 {
     /// <summary>Larger files are not read for their text (a 1 GB PDF is a scan of images, not something to type a word from).</summary>
     public const long MaxBytes = 200L * 1024 * 1024;
@@ -52,5 +52,6 @@ public sealed class TextIndexStep(IAppDbContext db, PlainCopy plain, TimeProvide
                        && (Ocr.IsPicture(file.Extension) || (string.Equals(file.Extension, "pdf", StringComparison.OrdinalIgnoreCase) && row.Text.Length < Ocr.ScannedPdfChars));
         row.ExtractedAt = clock.GetUtcNow().UtcDateTime;
         await db.SaveChangesAsync(ct);
+        await labeler.ApplyAsync(file.Id, row.Text, ct);
     }
 }

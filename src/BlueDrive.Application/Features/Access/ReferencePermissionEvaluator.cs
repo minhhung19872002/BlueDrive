@@ -16,10 +16,10 @@ public sealed class ReferencePermissionEvaluator(IAppDbContext db, IPermissionSe
 {
     /// <summary>What is evaluated about the user (loaded once when many items are checked for the same user).</summary>
     /// <param name="NoResharing">See <see cref="Restrictions.User.NoResharing"/> (the caller decides it from the user and the setting).</param>
-    public sealed record UserContext(Guid UserId, IReadOnlySet<string> Codes, IReadOnlyList<Guid> Principals, bool NoResharing = false);
+    public sealed record UserContext(Guid UserId, IReadOnlySet<string> Codes, IReadOnlyList<Guid> Principals, bool NoResharing = false, bool Guest = false);
 
     public async Task<UserContext> LoadUserAsync(Guid userId, CancellationToken ct) => new(userId, await rbac.GetPermissionsAsync(userId, ct),
-        await db.PrincipalMemberships.Where(m => m.UserId == userId).Select(m => m.PrincipalId).ToListAsync(ct));
+        await db.PrincipalMemberships.Where(m => m.UserId == userId).Select(m => m.PrincipalId).ToListAsync(ct), Guest: await db.Users.AnyAsync(u => u.Id == userId && u.IsGuest, ct));
 
     public async Task<AccessRight> EvaluateAsync(Guid userId, Guid securableId, CancellationToken ct) =>
         await EvaluateAsync(await LoadUserAsync(userId, ct), securableId, ct);
@@ -61,7 +61,7 @@ public sealed class ReferencePermissionEvaluator(IAppDbContext db, IPermissionSe
         var state = await SpaceState.LoadAsync(db, node.SpaceId ?? node.PersonalDriveId, ct);
         var rights = state.Apply(Restrictions.Apply(who, node.OwnerUserId == user.UserId, direct, membership, file, state.Locked), user.Principals);
         var label = node.Kind is SecurableKind.File or SecurableKind.Folder ? (await new Labels(db).ForAsync(node.Id, ct))?.Label : null;
-        return Labels.Apply(label, node.SpaceId is not null, membership, rights);
+        return Labels.Apply(label, node.SpaceId is not null, membership, rights, user.Guest && node.OwnerUserId != user.UserId);
     }
 
     /// <summary>The current model's scale (None → Manage), for comparing the two models.</summary>

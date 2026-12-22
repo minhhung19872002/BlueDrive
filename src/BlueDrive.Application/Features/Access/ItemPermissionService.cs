@@ -89,7 +89,7 @@ public sealed class ItemPermissionService(IAppDbContext db, IPermissionService r
                 var state = await SpaceAsync(node.Root, ct);
                 var rights = state.Apply(Restrictions.Apply(user, node.OwnerUserId == userId, direct, membership, await FileFactsAsync(node.Kind, node.Id, ct), locked: false), user.Principals);
                 var label = node.Kind is SecurableKind.File or SecurableKind.Folder ? (await labels.ForAsync(node.Id, ct))?.Label : null;
-                result = (Labels.Apply(label, node.Space, membership, rights), state.Locked);
+                result = (Labels.Apply(label, node.Space, membership, rights, user.Guest && node.OwnerUserId != userId), state.Locked);
             }
         }
         _request[(userId, itemId)] = result;
@@ -181,7 +181,7 @@ public sealed class ItemPermissionService(IAppDbContext db, IPermissionService r
             return (ids, await db.Users.AnyAsync(u => u.Id == userId && u.IsGuest, ct));
         });
         var noResharing = guest && settings is not null && !await settings.GetAsync(Application.Settings.SettingKeys.GuestCanShare, true, ct);
-        return Restrictions.User.From(userId, codes, principals ?? [], noResharing);
+        return Restrictions.User.From(userId, codes, principals ?? [], noResharing, guest);
     }
 
     /// <summary>OR of the live entries on a scope, apart: direct grants, and Space membership (the part capped by the role).</summary>
@@ -241,7 +241,7 @@ public static class Restrictions
 {
     /// <param name="RoleCap">What Space membership may give this account, from its system role's functions.</param>
     /// <param name="NoResharing">A guest while the organisation turned off <c>guest.can_share</c>: no sharing on items they did not create.</param>
-    public sealed record User(Guid UserId, bool CanViewDocs, AccessRight RoleCap, IReadOnlyList<Guid> Principals, bool NoResharing = false)
+    public sealed record User(Guid UserId, bool CanViewDocs, AccessRight RoleCap, IReadOnlyList<Guid> Principals, bool NoResharing = false, bool Guest = false)
     {
         /// <summary>Every right that gives other people access: sharing, links, managing permissions.</summary>
         public const AccessRight Sharing = AccessRight.ShareInternal | AccessRight.ShareExternal | AccessRight.CreateLinks | AccessRight.ManagePermissions;
@@ -251,9 +251,9 @@ public static class Restrictions
 
         public bool CanEditDocs => RoleCap.Has(AccessRight.EditItems);
 
-        public static User From(Guid userId, IReadOnlySet<string> codes, IReadOnlyList<Guid> principals, bool noResharing = false)
+        public static User From(Guid userId, IReadOnlySet<string> codes, IReadOnlyList<Guid> principals, bool noResharing = false, bool guest = false)
         {
-            if (codes.Contains(Perm.DocAdmin)) return new User(userId, true, AccessRights.All, principals, noResharing);
+            if (codes.Contains(Perm.DocAdmin)) return new User(userId, true, AccessRights.All, principals, noResharing, guest);
             var cap = Always;
             if (codes.Contains(Perm.DocUpload)) cap |= AccessRight.AddItems | AccessRight.CreateFolders;
             if (codes.Contains(Perm.DocEdit))
@@ -264,7 +264,7 @@ public static class Restrictions
             if (codes.Contains(Perm.DocDelete)) cap |= AccessRight.DeleteItems;
             if (codes.Contains(Perm.DocShare)) cap |= AccessRight.ShareInternal | AccessRight.ShareExternal | AccessRight.CreateLinks | AccessRight.ManagePermissions;
             if (codes.Contains(Perm.DocApprove)) cap |= AccessRight.ApproveItems | AccessRight.ApprovePages;
-            return new User(userId, codes.Contains(Perm.DocView), cap, principals, noResharing);
+            return new User(userId, codes.Contains(Perm.DocView), cap, principals, noResharing, guest);
         }
     }
 

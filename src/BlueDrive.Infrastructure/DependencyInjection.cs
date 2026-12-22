@@ -115,6 +115,8 @@ public static class DependencyInjection
         services.Configure<Media.OcrOptions>(config.GetSection(Media.OcrOptions.Section));
         services.AddSingleton<Media.Ocr>();
         services.AddScoped<Jobs.OcrJob>();
+        services.AddScoped<Application.Features.Access.IAutoLabelQueue, Jobs.HangfireAutoLabelQueue>();
+        services.AddScoped<Jobs.AutoLabelRescanJob>();
         services.AddScoped<Jobs.PermissionProjectionJob>();
         services.AddScoped<Jobs.AclExpiryJob>();
 

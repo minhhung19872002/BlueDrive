@@ -1,5 +1,18 @@
 import { api } from "./client";
 
+/** The kinds of sensitive content the server recognises (ContentDetectors). */
+export const CONTENT_DETECTORS = [
+  "vn_citizen_id",
+  "vn_tax_code",
+  "vn_social_insurance",
+  "passport",
+  "credit_card",
+  "iban",
+  "us_ssn",
+  "phone",
+  "email",
+] as const;
+
 /** Spec 7.1: sensitivity labels (not for information classified as state secret). */
 export interface Label {
   id: string;
@@ -13,6 +26,10 @@ export interface Label {
   watermark: boolean;
   blockSync: boolean;
   isActive: boolean;
+  /** OD-187: kinds of content, or phrases, that put this label on a file by themselves. */
+  autoDetectors: string[];
+  autoKeywords: string[];
+  autoMinCount: number;
   /** OD-145: years a retention policy keeps what carries this label. */
   retentionYears?: number | null;
 }
@@ -22,6 +39,8 @@ export interface ItemLabelInfo {
   source: string | null;
   own: Label | null;
   canChange: boolean;
+  /** Put on by the content of the file, not by a person. */
+  automatic: boolean;
 }
 
 export async function listLabels(): Promise<Label[]> {

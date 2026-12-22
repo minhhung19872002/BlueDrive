@@ -1795,6 +1795,28 @@
     }
   },
   "labels": {
+    "auto": {
+      "tag": "Tự gắn",
+      "title": "Tự gắn nhãn",
+      "hint": "Tệp có chữ chứa nội dung này tự nhận nhãn, kể cả ảnh và bản quét. Cách này không bao giờ hạ nhãn của tệp, và nhãn đã có người gỡ thì không gắn lại.",
+      "detectors": "Loại nội dung",
+      "minCount": "Có ít nhất số giá trị khác nhau",
+      "minCountHint": "Ví dụ 10 để bỏ qua một lá thư chỉ có một số điện thoại.",
+      "keywords": "Hoặc có một trong các từ, cụm từ",
+      "keywordsHint": "Gõ cụm từ rồi nhấn Enter. Không phân biệt dấu và chữ hoa.",
+      "byContent": "Tự gắn theo nội dung của tệp.",
+      "kind": {
+        "vn_citizen_id": "Số căn cước / CMND",
+        "vn_tax_code": "Mã số thuế",
+        "vn_social_insurance": "Số bảo hiểm xã hội",
+        "passport": "Số hộ chiếu",
+        "credit_card": "Số thẻ thanh toán",
+        "iban": "Số tài khoản ngân hàng quốc tế (IBAN)",
+        "us_ssn": "Số an sinh xã hội Mỹ (SSN)",
+        "phone": "Số điện thoại Việt Nam",
+        "email": "Địa chỉ email"
+      }
+    },
     "keeps_one": "lưu giữ {{count}} năm",
     "keeps_other": "lưu giữ {{count}} năm",
     "label": "Nhãn",

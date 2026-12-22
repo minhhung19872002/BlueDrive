@@ -31,9 +31,9 @@ Chỉ ghi `Có` khi thấy bằng chứng trong mã; chỗ chưa xác nhận ghi
 | 9. Tìm kiếm, sắp xếp, lọc, dạng xem | 13 | 1 | 0 | 0 | 0 | 14 |
 | 10. Yêu thích, lối tắt, thư viện dùng chung | 6 | 0 | 0 | 0 | 0 | 6 |
 | 11. Thông báo, email, hoạt động | 10 | 0 | 1 | 0 | 0 | 11 |
-| 12. Liên quan quản trị (người dùng thấy) | 8 | 2 | 0 | 0 | 2 | 12 |
+| 12. Liên quan quản trị (người dùng thấy) | 9 | 1 | 0 | 0 | 2 | 12 |
 | 13. Di động và máy tính | 12 | 1 | 1 | 0 | 0 | 14 |
-| **Tổng** | **179** | **12** | **3** | **2** | **8** | **204** |
+| **Tổng** | **180** | **11** | **3** | **2** | **8** | **204** |
 
 ## 1. Shell / điều hướng
 
@@ -280,7 +280,7 @@ Chỉ ghi `Có` khi thấy bằng chứng trong mã; chỗ chưa xác nhận ghi
 | OD-184 | Phát hiện & khôi phục ransomware | Có | Worker `mass-encryption` (5 phút): từ 20 tệp (đặt `Notifications:MassEncryptionThreshold`) của một Drive hoặc Space trong một giờ có nội dung không còn đúng định dạng (kể cả khi máy chủ từ chối tải lên) hoặc thêm đuôi lạ → thông báo và email cho chủ (Space: người quản lý), cảnh báo mức nghiêm trọng cho quản trị, liên kết mở `/restore` đúng lúc trước khi bị mã hoá. Phát hiện theo dấu hiệu, không nhận diện tên mã độc (`MassEncryptionTests`, `restore.layout.ts`) | S: Ransomware detection and recovering your files |
 | OD-185 | Thùng rác tầng 2 (quản trị khôi phục) | Có | Tầng 2 cho quản lý Space; `/admin/space-trash` | S: Restore deleted files or folders in OneDrive |
 | OD-186 | Giữ OneDrive của người đã xoá tài khoản | Có | `/admin/offboarding` | L/sharepoint/retention-and-deletion |
-| OD-187 | DLP (quét nội dung nhạy cảm) | Một phần | Nhãn chặn chia sẻ/tải/đồng bộ; không quét nội dung để tự áp chính sách | L/purview/dlp-learn-about-dlp |
+| OD-187 | DLP (quét nội dung nhạy cảm) | Có | Nhãn tự gắn theo nội dung (`/admin/labels`: căn cước, mã số thuế, BHXH, hộ chiếu, thẻ thanh toán, IBAN, SSN, điện thoại, email, từ khoá; cả ảnh và PDF quét), chỉ nâng không hạ; nhãn chặn chia sẻ ngoài cắt luôn liên kết và khách đã có (`ContentDetectors`, `AutoLabeler`; `ContentDetectorTests`, `AdvancedAdminTests.A_label_*`) | L/purview/dlp-learn-about-dlp |
 | OD-188 | Microsoft 365 Backup | Ngoài phạm vi | Sản phẩm riêng của Microsoft; BlueDrive có sao lưu hệ thống `/admin/backups` (`BackupRestoreTests`) | L/microsoft-365/backup/backup-overview |
 | OD-189 | Information barriers / Multi-Geo | Ngoài phạm vi | Tính năng Purview/Multi-Geo | L/purview/information-barriers-sharepoint |
 | OD-190 | Chuyển dữ liệu từ OneDrive/SharePoint | Có | `M365MigrationController`, `docs/chuyen-tu-microsoft365.md`; `M365MigrationTests` | L/sharepointmigration/introducing-the-sharepoint-migration-tool |

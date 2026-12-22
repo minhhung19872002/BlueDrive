@@ -8,14 +8,21 @@ import {
   Input,
   InputNumber,
   Modal,
+  Select,
   Space,
   Table,
   Tag,
+  Typography,
 } from "antd";
 import { EditOutlined, PlusOutlined } from "@ant-design/icons";
 import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
-import { listLabels, saveLabel, type Label } from "@/api/labels";
+import {
+  CONTENT_DETECTORS,
+  listLabels,
+  saveLabel,
+  type Label,
+} from "@/api/labels";
 import PageHeader from "@/components/PageHeader";
 import { useApiMutation } from "@/hooks/useApiMutation";
 import { useCan } from "@/hooks/usePermissions";
@@ -60,6 +67,9 @@ export default function LabelsPage() {
             watermark: false,
             blockSync: false,
             isActive: true,
+            autoDetectors: [],
+            autoKeywords: [],
+            autoMinCount: 1,
           }
         : l,
     );
@@ -109,6 +119,9 @@ export default function LabelsPage() {
                 {RULES.filter((r) => l[r]).map((r) => (
                   <Tag key={r}>{t(`labels.rule.${r}`)}</Tag>
                 ))}
+                {l.autoDetectors.length + l.autoKeywords.length > 0 && (
+                  <Tag color="processing">{t("labels.auto.tag")}</Tag>
+                )}
               </Space>
             ),
           },
@@ -189,6 +202,37 @@ export default function LabelsPage() {
                 <Checkbox>{t(`labels.rule.${r}`)}</Checkbox>
               </Form.Item>
             ))}
+            <Typography.Title level={5} style={{ marginTop: 16 }}>
+              {t("labels.auto.title")}
+            </Typography.Title>
+            <Typography.Paragraph type="secondary">
+              {t("labels.auto.hint")}
+            </Typography.Paragraph>
+            <Form.Item name="autoDetectors" label={t("labels.auto.detectors")}>
+              <Select
+                mode="multiple"
+                allowClear
+                showSearch={{ optionFilterProp: "label" }}
+                options={CONTENT_DETECTORS.map((d) => ({
+                  value: d,
+                  label: t(`labels.auto.kind.${d}`),
+                }))}
+              />
+            </Form.Item>
+            <Form.Item
+              name="autoMinCount"
+              label={t("labels.auto.minCount")}
+              extra={t("labels.auto.minCountHint")}
+            >
+              <InputNumber min={1} max={1000} precision={0} />
+            </Form.Item>
+            <Form.Item
+              name="autoKeywords"
+              label={t("labels.auto.keywords")}
+              extra={t("labels.auto.keywordsHint")}
+            >
+              <Select mode="tags" tokenSeparators={[",", ";"]} open={false} />
+            </Form.Item>
             <Form.Item name="isActive" valuePropName="checked">
               <Checkbox>{t("labels.active")}</Checkbox>
             </Form.Item>

@@ -284,6 +284,8 @@ public class FileText
     public string Text { get; set; } = "";
     /// <summary>A picture or a scanned PDF whose words have not been recognised yet (OcrJob).</summary>
     public bool NeedsOcr { get; set; }
+    /// <summary>The label the content put on the file; no longer on the file = a person took it off, and it is not put back.</summary>
+    public Guid? AutoLabelId { get; set; }
     public DateTime ExtractedAt { get; set; }
 }
 
@@ -470,6 +472,11 @@ public class SensitivityLabel : Entity
     public bool Watermark { get; set; }
     public bool BlockSync { get; set; }
     public bool IsActive { get; set; } = true;
+    /// <summary>Kinds of content (ContentDetectors) that put this label on a file by themselves; so does any of the phrases.</summary>
+    public string[] AutoDetectors { get; set; } = [];
+    public string[] AutoKeywords { get; set; } = [];
+    /// <summary>Different values of one kind a file must hold.</summary>
+    public int AutoMinCount { get; set; } = 1;
 }
 
 /// <summary>Spec 1.1: an offer to make someone else the owner of an item of one's Drive của tôi; it takes effect when they accept.</summary>

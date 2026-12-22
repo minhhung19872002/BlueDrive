@@ -43,7 +43,7 @@ export default function ItemLabel({ itemId }: { itemId: string }) {
         )}
         {current && info.data.source && (
           <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-            ({info.data.source})
+            ({info.data.automatic ? t("labels.auto.tag") : info.data.source})
           </Typography.Text>
         )}
         {info.data.canChange && (

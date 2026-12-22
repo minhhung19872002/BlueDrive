@@ -43,7 +43,7 @@ public sealed class WorkspaceAccessMap
         var ws = await db.Workspaces.AsNoTracking().Where(w => w.Id == workspaceId).Select(w => new { w.Id, w.OwnerId, w.IsLocked, w.Type, w.Name, w.DefaultLabelId }).FirstOrDefaultAsync(ct);
         if (ws is null) return null;
         var principals = await db.PrincipalMemberships.Where(m => m.UserId == p.UserId).Select(m => m.PrincipalId).ToListAsync(ct);
-        var user = Access.Restrictions.User.From(p.UserId, perms, principals);
+        var user = Access.Restrictions.User.From(p.UserId, perms, principals, guest: await db.Users.AnyAsync(u => u.Id == p.UserId && u.IsGuest, ct));
         if (!user.CanViewDocs) return null;
         var state = await Access.SpaceState.LoadAsync(db, workspaceId, ct);
         if (state.Deleted || state.ShutsOut(principals)) return null;
@@ -124,7 +124,8 @@ public sealed class WorkspaceAccessMap
     {
         var (direct, membership) = _scopes.GetValueOrDefault(scope);
         if (node == scope && _selfOnly.TryGetValue(scope, out var own)) { direct |= own.Direct; membership |= own.Membership; }
-        return Access.Labels.Apply(_labels.GetValueOrDefault(node), _inSpace, membership, Access.Restrictions.Apply(_user, owner, direct, membership, file, locked: false));
+        return Access.Labels.Apply(_labels.GetValueOrDefault(node), _inSpace, membership, Access.Restrictions.Apply(_user, owner, direct, membership, file, locked: false),
+            _user.Guest && !owner);
     }
 
     public AccessLevel FolderLevel(Guid folderId) => _folders.TryGetValue(folderId, out var f) ? f.Level : AccessLevel.None;

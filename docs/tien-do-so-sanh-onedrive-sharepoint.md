@@ -72,7 +72,8 @@ Bảng theo dõi: `docs/so-sanh-onedrive.md` và `docs/so-sanh-sharepoint.md`. K
 | OD-107 | Sao lưu Desktop, Documents, Pictures vào BlueDrive (chưa chạy trên một máy Windows thật) | 6e4b774 |
 | SP-231 | Danh sách cá nhân | 729882d |
 | OD-019 | Trợ giúp ngay trong ứng dụng | 4b70ac4 |
-| OD-152 (một phần) | Tìm theo chữ trong ảnh và PDF quét | (xem `git log`) |
+| OD-152 (một phần) | Tìm theo chữ trong ảnh và PDF quét | 994c67a |
+| OD-187 | Tự gắn nhãn theo nội dung (DLP); nhãn cắt liên kết và khách đã có | (xem `git log`) |
 
 Tổng còn lại sau đợt này:
 - OneDrive: 178 Có, 12 Một phần, 4 Chưa.
