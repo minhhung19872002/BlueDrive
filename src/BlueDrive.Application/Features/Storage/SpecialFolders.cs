@@ -18,11 +18,14 @@ public sealed record SpecialFolderDto(Guid Id, string Name, Guid WorkspaceId, st
 public static class SpecialFolders
 {
     public const string EmailAttachments = "email-attachments";
+    /// <summary>Photos the phone uploads by itself (OD-196).</summary>
+    public const string CameraRoll = "camera-roll";
 
     /// <summary>The kinds and the name of their folder (English: the product's base language; the name is the person's to change).</summary>
     public static readonly IReadOnlyDictionary<string, string> Names = new Dictionary<string, string>
     {
         [EmailAttachments] = "Email attachments",
+        [CameraRoll] = "Camera roll",
     };
 }
 
