@@ -457,6 +457,7 @@ public partial class AppDbContext : DbContext, IAppDbContext, IDataProtectionKey
         {
             e.HasKey(x => x.FileId);
             e.HasOne<StoredFile>().WithOne().HasForeignKey<FileText>(x => x.FileId).OnDelete(DeleteBehavior.Cascade);
+            e.HasIndex(x => x.ExtractedAt).HasFilter(Database.IsNpgsql() ? "needs_ocr" : "NeedsOcr");
             if (Database.IsNpgsql())
             {
                 // Accent-insensitive like files.search_vector; weight D: a match in the name or title ranks first.

@@ -73,7 +73,7 @@ public sealed class TrashRetentionJob(ISender mediator, ILogger<TrashRetentionJo
 public sealed class TextIndexBackfillJob(IAppDbContext db, Media.TextIndexStep step, ILogger<TextIndexBackfillJob> logger)
 {
     public const int BatchSize = 200;
-    private static readonly string[] Extensions = [.. Media.DocumentText.Extensions];
+    private static readonly string[] Extensions = [.. Media.DocumentText.Extensions, .. Media.Ocr.PictureExtensions];
 
     [AutomaticRetry(Attempts = 0)]
     [DisableConcurrentExecution(600)]
@@ -181,6 +181,7 @@ public sealed class StorageRecurringJobs(IRecurringJobManager jobs) : IRecurring
         Each<SearchLogRetentionJob>("search-log-retention", "50 1 * * *", Vietnam);
         Each<NewsDigestJob>("news-digests", "5 * * * *");
         Each<TextIndexBackfillJob>("text-index-backfill", "*/10 * * * *");
+        Each<OcrJob>("text-ocr", "*/5 * * * *");
         Each<PermissionProjectionJob>("permission-projection", "30 2 * * *", Vietnam); // safety net: the model follows every change (AccessModelInterceptor)
         Each<AclExpiryJob>("acl-expiry", "*/5 * * * *");
         Each<PublishScheduledPagesJob>("bluesite-scheduled-pages", "* * * * *");

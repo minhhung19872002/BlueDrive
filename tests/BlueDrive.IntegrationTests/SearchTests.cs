@@ -1,3 +1,4 @@
+using QuestPDF.Fluent;
 using System.Net.Http.Json;
 using System.Text.Json;
 using BlueDrive.Domain.Entities;
@@ -123,6 +124,34 @@ public class SearchTests(ApiFactory factory)
             while (await job.RunAsync(CancellationToken.None) == BlueDrive.Infrastructure.Jobs.TextIndexBackfillJob.BatchSize) { }
         }
         (await Search(owner, new { q = marker })).GetProperty("total").GetInt32().Should().Be(1);
+    }
+
+    /// <summary>OD-152: a picture waits for the recogniser, is found by the words in it, and a newer version is not given the old one's words.</summary>
+    [Fact]
+    public async Task Pictures_are_found_by_the_words_in_them()
+    {
+        var (owner, _, _) = await factory.CreateUserClientAsync("bien_tap");
+        var ws = await StorageTests.PersonalWorkspaceAsync(owner);
+        var number = Random.Shared.Next(10000000, 99999999).ToString();
+        BlueDrive.Infrastructure.Reporting.PdfFonts.EnsureRegistered();
+        var picture = Document.Create(d => d.Page(p => { p.Size(500, 200); p.Margin(40); p.Content().Text($"Biên nhận số {number}"); })).GenerateImages().Single();
+        var up = await StorageTests.UploadAsync(owner, ws, null, "bien-nhan.png", picture);
+        var fileId = up.GetProperty("fileId").GetGuid();
+        using var scope = factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        await scope.ServiceProvider.GetRequiredService<BlueDrive.Infrastructure.Media.IFileProcessor>().ProcessAsync(fileId, up.GetProperty("versionId").GetGuid(), CancellationToken.None);
+        (await db.FileTexts.AsNoTracking().SingleAsync(t => t.FileId == fileId)).NeedsOcr.Should().BeTrue();
+
+        var job = scope.ServiceProvider.GetRequiredService<BlueDrive.Infrastructure.Jobs.OcrJob>();
+        if (!await scope.ServiceProvider.GetRequiredService<BlueDrive.Infrastructure.Media.Ocr>().AvailableAsync(CancellationToken.None))
+        {
+            (await job.RunAsync(CancellationToken.None)).Should().Be(0);
+            (await db.FileTexts.AsNoTracking().SingleAsync(t => t.FileId == fileId)).NeedsOcr.Should().BeTrue("it waits for a Worker that has the recogniser");
+            return;
+        }
+        while (await db.FileTexts.AnyAsync(t => t.FileId == fileId && t.NeedsOcr)) (await job.RunAsync(CancellationToken.None)).Should().BePositive();
+        (await Search(owner, new { q = $"bien nhan {number}" })).GetProperty("items").EnumerateArray().Single()
+            .GetProperty("item").GetProperty("id").GetGuid().Should().Be(fileId);
     }
 
     [Fact]

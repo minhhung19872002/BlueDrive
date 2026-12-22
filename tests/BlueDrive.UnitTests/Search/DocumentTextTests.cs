@@ -2,6 +2,8 @@ using System.IO.Compression;
 using System.Text;
 using BlueDrive.Infrastructure.Media;
 using FluentAssertions;
+using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Options;
 using QuestPDF.Fluent;
 
 namespace BlueDrive.UnitTests.Search;
@@ -128,9 +130,50 @@ public class DocumentTextTests : IDisposable
         text.Should().Be("Báo cáo dân số tỉnh Quảng Trị năm 2026");
     }
 
-    private static bool PdftotextInstalled() =>
+    [Fact]
+    public async Task Text_in_pictures_and_scanned_documents_is_recognised()
+    {
+        const string sentence = "Kế hoạch triển khai công tác dân số năm 2026";
+        var ocr = new Ocr(Options.Create(new OcrOptions()), NullLogger<Ocr>.Instance);
+        // Tesseract is in the worker image and on the CI runner.
+        if (!Installed("tesseract")) { (await ocr.AvailableAsync(default)).Should().BeFalse(); return; }
+        BlueDrive.Infrastructure.Reporting.PdfFonts.EnsureRegistered();
+        var picture = Document.Create(d => d.Page(page => { page.Size(500, 200); page.Margin(40); page.Content().Text(sentence); }))
+            .GenerateImages(new QuestPDF.Infrastructure.ImageGenerationSettings { RasterDpi = 144 }).Single();
+        var png = Path.Combine(_dir, "anh.png");
+        await File.WriteAllBytesAsync(png, picture);
+        (await ocr.ReadAsync(png, "PNG", default)).Should().Be(sentence);
+
+        // A scan: two pages that are only pictures, the second one upside down (some lines are needed to tell which way is up).
+        string[] lines = ["Căn cứ quyết định của Bộ trưởng Bộ Y tế", "Giao các đơn vị phối hợp thực hiện", "Báo cáo kết quả trước ngày 30 tháng 11", "Kinh phí lấy từ nguồn ngân sách nhà nước"];
+        var turned = Document.Create(d => d.Page(page => { page.Size(500, 300); page.Margin(40); page.Content().Column(col => { foreach (var l in lines) col.Item().Text(l); }); }))
+            .GenerateImages(new QuestPDF.Infrastructure.ImageGenerationSettings { RasterDpi = 144 }).Single();
+        var pdf = Path.Combine(_dir, "quet.pdf");
+        Document.Create(d =>
+        {
+            d.Page(page => page.Content().Image(picture));
+            d.Page(page => page.Content().RotateRight().RotateRight().Image(turned));
+        }).GeneratePdf(pdf);
+        (await DocumentText.ExtractAsync(pdf, "pdf", default))!.Length.Should().BeLessThan(Ocr.ScannedPdfChars);
+        (await ocr.ReadAsync(pdf, "pdf", default)).Should().Be($"{sentence} {string.Join(' ', lines)}");
+
+        await File.WriteAllTextAsync(png, "not a picture");
+        (await ocr.ReadAsync(png, "png", default)).Should().BeEmpty();
+    }
+
+    [Fact]
+    public void Words_the_recogniser_is_not_sure_about_are_dropped()
+    {
+        static string Row(int level, double confidence, string text) => $"{level}\t1\t1\t1\t1\t1\t0\t0\t9\t9\t{confidence.ToString(System.Globalization.CultureInfo.InvariantCulture)}\t{text}";
+        Ocr.Words(string.Join('\n', "level\tpage_num", Row(4, -1, ""), Row(5, 96.2, "Hóa"), Row(5, 93, "-"), Row(5, 41.7, "Qs"), Row(5, 60, "đơn")))
+            .Should().Be("Hóa đơn");
+    }
+
+    private static bool PdftotextInstalled() => Installed("pdftotext");
+
+    private static bool Installed(string tool) =>
         (Environment.GetEnvironmentVariable("PATH") ?? "").Split(Path.PathSeparator)
-            .Any(d => File.Exists(Path.Combine(d, "pdftotext")) || File.Exists(Path.Combine(d, "pdftotext.exe")));
+            .Any(d => File.Exists(Path.Combine(d, tool)) || File.Exists(Path.Combine(d, tool + ".exe")));
 
     [Fact]
     public async Task Output_is_capped_however_large_the_document()

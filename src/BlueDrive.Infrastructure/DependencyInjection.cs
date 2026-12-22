@@ -112,6 +112,9 @@ public static class DependencyInjection
         services.AddScoped<Media.TextIndexStep>();
         services.AddScoped<Media.IFileProcessingStep>(sp => sp.GetRequiredService<Media.TextIndexStep>());
         services.AddScoped<Jobs.TextIndexBackfillJob>();
+        services.Configure<Media.OcrOptions>(config.GetSection(Media.OcrOptions.Section));
+        services.AddSingleton<Media.Ocr>();
+        services.AddScoped<Jobs.OcrJob>();
         services.AddScoped<Jobs.PermissionProjectionJob>();
         services.AddScoped<Jobs.AclExpiryJob>();
 

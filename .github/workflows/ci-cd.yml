@@ -37,9 +37,9 @@ jobs:
       - uses: actions/setup-dotnet@v6
         with:
           dotnet-version: 10.0.x
-      # pdftotext (poppler-utils, as in the worker image): the tests of reading text inside PDF documents use it.
-      - name: Install poppler-utils
-        run: sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends poppler-utils
+      # As in the worker image: the tests of reading text inside PDF documents (pdftotext) and pictures (tesseract) use them.
+      - name: Install poppler-utils and tesseract
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends poppler-utils tesseract-ocr tesseract-ocr-vie
       - name: Build + unit + integration tests
         shell: pwsh
         # BlueID.AspNetCore comes from GitHub Packages (nuget.config reads GITHUB_PACKAGES_TOKEN; BlueID docs/11 section 6).

@@ -71,7 +71,8 @@ Bảng theo dõi: `docs/so-sanh-onedrive.md` và `docs/so-sanh-sharepoint.md`. K
 | SP-188 | Đủ bộ mẫu danh sách của Microsoft Lists | 26400d7 |
 | OD-107 | Sao lưu Desktop, Documents, Pictures vào BlueDrive (chưa chạy trên một máy Windows thật) | 6e4b774 |
 | SP-231 | Danh sách cá nhân | 729882d |
-| OD-019 | Trợ giúp ngay trong ứng dụng | (xem `git log`) |
+| OD-019 | Trợ giúp ngay trong ứng dụng | 4b70ac4 |
+| OD-152 (một phần) | Tìm theo chữ trong ảnh và PDF quét | (xem `git log`) |
 
 Tổng còn lại sau đợt này:
 - OneDrive: 178 Có, 12 Một phần, 4 Chưa.

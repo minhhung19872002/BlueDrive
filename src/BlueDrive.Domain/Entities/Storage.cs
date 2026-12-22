@@ -282,6 +282,8 @@ public class FileText
     public Guid FileId { get; set; }
     public Guid VersionId { get; set; }
     public string Text { get; set; } = "";
+    /// <summary>A picture or a scanned PDF whose words have not been recognised yet (OcrJob).</summary>
+    public bool NeedsOcr { get; set; }
     public DateTime ExtractedAt { get; set; }
 }
 

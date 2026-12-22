@@ -1379,6 +1379,10 @@ namespace BlueDrive.Infrastructure.Persistence.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("extracted_at");
 
+                    b.Property<bool>("NeedsOcr")
+                        .HasColumnType("boolean")
+                        .HasColumnName("needs_ocr");
+
                     b.Property<Guid>("TenantId")
                         .HasColumnType("uuid")
                         .HasColumnName("tenant_id");
@@ -1399,6 +1403,10 @@ namespace BlueDrive.Infrastructure.Persistence.Migrations
                         .HasDatabaseName("ix_file_texts_content_vector");
 
                     NpgsqlIndexBuilderExtensions.HasMethod(b.HasIndex("ContentVector"), "GIN");
+
+                    b.HasIndex("ExtractedAt")
+                        .HasDatabaseName("ix_file_texts_extracted_at")
+                        .HasFilter("needs_ocr");
 
                     b.ToTable("file_texts", (string)null);
                 });

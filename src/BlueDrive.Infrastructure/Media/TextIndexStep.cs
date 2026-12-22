@@ -47,6 +47,9 @@ public sealed class TextIndexStep(IAppDbContext db, PlainCopy plain, TimeProvide
         if (row is null) db.FileTexts.Add(row = new FileText { FileId = file.Id });
         row.VersionId = version.Id;
         row.Text = text ?? "";
+        // Pictures and PDFs without text of their own are read later, by OcrJob.
+        row.NeedsOcr = version.SizeBytes <= MaxBytes && file.ScanStatus != ScanStatus.Infected
+                       && (Ocr.IsPicture(file.Extension) || (string.Equals(file.Extension, "pdf", StringComparison.OrdinalIgnoreCase) && row.Text.Length < Ocr.ScannedPdfChars));
         row.ExtractedAt = clock.GetUtcNow().UtcDateTime;
         await db.SaveChangesAsync(ct);
     }

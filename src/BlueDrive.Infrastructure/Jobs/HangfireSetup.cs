@@ -7,7 +7,7 @@ namespace BlueDrive.Infrastructure.Jobs;
 
 public static class HangfireSetup
 {
-    public const string QueueDefault = "default", QueueScan = "scan", QueueMedia = "media", QueueReports = "reports", QueueMaintenance = "maintenance", QueueMigration = "migration";
+    public const string QueueDefault = "default", QueueScan = "scan", QueueMedia = "media", QueueReports = "reports", QueueMaintenance = "maintenance", QueueMigration = "migration", QueueOcr = "ocr";
 
     /// <summary>Registers Hangfire with PostgreSQL storage. API enqueues only; the Worker runs the server.</summary>
     public static IServiceCollection AddBlueDriveHangfire(this IServiceCollection services, IConfiguration config, bool runServer)
@@ -49,6 +49,13 @@ public static class HangfireSetup
                 o.ServerName = $"scan-{Environment.MachineName}";
                 o.Queues = [QueueScan];
                 o.WorkerCount = config.GetValue("Worker:ScanConcurrency", 2);
+            });
+            // One picture at a time, away from the queues people wait for.
+            services.AddHangfireServer(o =>
+            {
+                o.ServerName = $"ocr-{Environment.MachineName}";
+                o.Queues = [QueueOcr];
+                o.WorkerCount = 1;
             });
         }
         return services;

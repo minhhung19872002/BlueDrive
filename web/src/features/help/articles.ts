@@ -212,7 +212,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
       lines: [
         'Type in the box at the top. Accents do not matter, and the text inside documents is searched too.',
         '[[menu.search]] narrows by type, person, date, size, tag or group, and saves a set of filters for next time.',
-        'Text inside pictures and scanned PDFs is not searched.',
+        'Text in pictures and scanned PDFs is searched too, some minutes after the upload.',
       ],
     },
     vi: {
@@ -220,7 +220,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
       lines: [
         'Gõ vào ô ở đầu trang. Có dấu hay không dấu đều được, và nội dung bên trong tài liệu cũng được tìm.',
         '[[menu.search]] lọc theo loại, người, ngày, dung lượng, thẻ hoặc nhóm, và lưu bộ lọc để dùng lại.',
-        'Chữ trong ảnh và PDF quét không tìm được.',
+        'Chữ trong ảnh và PDF quét cũng tìm được, sau khi tải lên ít phút.',
       ],
     },
   },

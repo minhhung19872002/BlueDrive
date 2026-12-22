@@ -28,12 +28,12 @@ Chỉ ghi `Có` khi thấy bằng chứng trong mã; chỗ chưa xác nhận ghi
 | 6. Đồng bộ (Desktop) | 17 | 2 | 0 | 0 | 0 | 19 |
 | 7. Xem và soạn thảo | 17 | 1 | 0 | 0 | 1 | 19 |
 | 8. Bảng chi tiết, hoạt động, thuộc tính, nhãn | 10 | 1 | 0 | 0 | 0 | 11 |
-| 9. Tìm kiếm, sắp xếp, lọc, dạng xem | 13 | 0 | 1 | 0 | 0 | 14 |
+| 9. Tìm kiếm, sắp xếp, lọc, dạng xem | 13 | 1 | 0 | 0 | 0 | 14 |
 | 10. Yêu thích, lối tắt, thư viện dùng chung | 6 | 0 | 0 | 0 | 0 | 6 |
 | 11. Thông báo, email, hoạt động | 10 | 0 | 1 | 0 | 0 | 11 |
 | 12. Liên quan quản trị (người dùng thấy) | 8 | 2 | 0 | 0 | 2 | 12 |
 | 13. Di động và máy tính | 12 | 1 | 1 | 0 | 0 | 14 |
-| **Tổng** | **179** | **11** | **4** | **2** | **8** | **204** |
+| **Tổng** | **179** | **12** | **3** | **2** | **8** | **204** |
 
 ## 1. Shell / điều hướng
 
@@ -230,7 +230,7 @@ Chỉ ghi `Có` khi thấy bằng chứng trong mã; chỗ chưa xác nhận ghi
 | OD-149 | Tìm theo nội dung tài liệu | Có | Toàn văn Word/Excel/PowerPoint/ODF/PDF có lớp chữ, đoạn trích tô sáng, không dấu (`f_unaccent`) | S: Search for files in OneDrive |
 | OD-150 | Bộ lọc tìm kiếm (loại, người, ngày) | Có | Loại, định dạng, danh mục, đơn vị, người đăng, thời gian, dung lượng, thẻ, phạm vi | S: Search for files in OneDrive |
 | OD-151 | Tìm trong thư mục hiện tại | Có | `drive.searchInFolder` | S: Search for files in OneDrive |
-| OD-152 | Tìm ảnh theo nội dung/OCR | Chưa | Ảnh và PDF quét không có lớp chữ chưa tìm được theo nội dung | S: Search for files in OneDrive |
+| OD-152 | Tìm ảnh theo nội dung/OCR | Một phần | Chữ trong ảnh và PDF quét (50 trang đầu) tìm được, tiếng Việt và tiếng Anh: Tesseract trong Worker, hàng đợi riêng (`Ocr`, `OcrJob`, `file_texts.needs_ocr`; `DocumentTextTests`, `SearchTests`); chưa tìm được theo vật thể trong ảnh ("bãi biển", "con mèo") | S: Search for files in OneDrive |
 | OD-153 | Sắp xếp (tên, ngày sửa, kích thước) | Có | `ExplorerToolbar` (`drive.sort.*`) | S: Find your way around OneDrive for work or school |
 | OD-154 | List view | Có | `drive.viewList` — `ItemListView` | S: Find your way around OneDrive for work or school |
 | OD-155 | Compact list | Có | Dạng xem thứ ba *Danh sách gọn* trên thanh công cụ của thư mục (dòng thấp, biểu tượng nhỏ), nhớ theo trình duyệt cùng lựa chọn danh sách/lưới | S: Find your way around OneDrive for work or school |
