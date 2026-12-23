@@ -60,6 +60,12 @@ public static class DependencyInjection
         services.AddSingleton<IExcelReader, ExcelReader>();
         services.AddSingleton<IContentSanitizer, Content.ContentSanitizer>();
         services.AddSingleton<Application.Features.Pages.ILinkPreviewService, Content.LinkPreviewService>();
+        services.AddScoped<Application.Features.Pages.IWebImageSource, Content.WikimediaImages>();
+        services.AddHttpClient(Content.WikimediaImages.ClientName, c =>
+        {
+            c.Timeout = TimeSpan.FromSeconds(20);
+            c.DefaultRequestHeaders.UserAgent.ParseAdd("BlueSite-ImageSearch/1.0");
+        }).ConfigurePrimaryHttpMessageHandler(Content.WebhookTransport.GuardedHandler);
         services.AddScoped<Search.DocumentSearchIndex>();
         services.AddScoped<Application.Features.Analytics.ISiteAnalyticsStore, Analytics.SiteAnalyticsStore>();
         services.AddScoped<Application.Features.Analytics.AnalyticsRecompute>();

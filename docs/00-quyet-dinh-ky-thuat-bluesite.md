@@ -1627,3 +1627,7 @@ Mã ở `src/BlueDrive.Api/BlueAdmin/`, phép thử `BlueAdminContractTests`.
   connection → `comm-leadership`; Learning central → `comm-learning`; New employee onboarding → `comm-onboarding`; Brand central → `comm-brand`; Showcase →
   `comm-showcase`; Volunteer center → `comm-volunteer`; Blank → `blank-*`. Riêng của BlueSite: `team-department`, `comm-internal`. Kèm hai lỗi có sẵn được sửa: khối
   Người kiểu "mô tả" (mặc định) không lưu được vì giới hạn 10 ký tự; ô lớn của khối Hero nhỏ như các ô khác khi các ô là liên kết.
+- **SP-092 ô chọn ảnh (2026-12-23).** Ảnh có sẵn do BlueDrive tự vẽ (`web/scripts/stock-images.py` → `web/public/stock`), không ai giữ bản quyền. Tìm trên web dùng
+  Wikimedia Commons vì không cần khoá; Openverse cho người gọi ẩn danh 10 lượt tìm mỗi ngày (đo 2026-12-23) nên không dùng được. Chỉ nhận ảnh phạm vi công cộng / CC0 không
+  có hạn chế khác, nên trang không phải ghi nguồn; giấy phép được kiểm lại lúc lấy ảnh. Trình duyệt không gọi ra ngoài (CSP `img-src 'self'`): ảnh nhỏ đi qua máy chủ, chỉ từ hai
+  máy chủ ảnh của Wikimedia, không theo chuyển hướng. Mặc định tắt vì từ khoá rời tổ chức. Wikimedia hay trả "too busy" → thử lại tối đa hai lần. Ảnh chọn đi qua đường tải tệp thường.

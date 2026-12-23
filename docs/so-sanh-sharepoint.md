@@ -38,7 +38,7 @@ Sổ đối chiếu chưa thử trên SharePoint thật (Z6) — mọi so sánh 
 |---|---|---|---|---|---|---|
 | 1. Trang bắt đầu SharePoint (start page / home) | 10 | 0 | 0 | 0 | 2 | 12 |
 | 2. Site | 39 | 0 | 0 | 2 | 2 | 43 |
-| 3. Trang (pages) | 37 | 1 | 0 | 0 | 2 | 40 |
+| 3. Trang (pages) | 38 | 0 | 0 | 0 | 2 | 40 |
 | 4. Khối nội dung (web parts) | 31 | 1 | 0 | 1 | 10 | 43 |
 | 5. Tin tức (news) | 12 | 0 | 0 | 0 | 2 | 14 |
 | 6. Thư viện tài liệu | 33 | 0 | 0 | 0 | 1 | 34 |
@@ -50,7 +50,7 @@ Sổ đối chiếu chưa thử trên SharePoint thật (Z6) — mọi so sánh 
 | 12. Quản trị site (phần người dùng chạm tới của SharePoint admin center) | 21 | 1 | 1 | 3 | 1 | 27 |
 | 13. Quy trình duyệt và tự động hoá | 3 | 0 | 0 | 1 | 3 | 7 |
 | 14. Di động và trợ năng | 7 | 1 | 0 | 0 | 1 | 9 |
-| **Tổng** | **284** | **4** | **1** | **10** | **28** | **327** |
+| **Tổng** | **285** | **3** | **1** | **10** | **28** | **327** |
 
 ## 1. Trang bắt đầu SharePoint (start page / home)
 
@@ -157,7 +157,7 @@ Sổ đối chiếu chưa thử trên SharePoint thật (Z6) — mọi so sánh 
 | SP-089 | Xoá trang + khôi phục | Có | `DELETE pages/{id}`, `POST pages/{id}/restore` | [P] |
 | SP-090 | Thư viện Site Pages (danh sách trang) | Có | route `sites/:alias/pages` (`SitePagesView`) | [P] |
 | SP-091 | Sửa ảnh trong trang (cắt, tỷ lệ, điểm lấy nét) | Có | Ô ảnh: `aspect` (Crop), điểm lấy nét (S-103) | [W] |
-| SP-092 | Ô chọn ảnh: ảnh kho (stock), tìm web, tài sản tổ chức, tải lên | Một phần | Có tải lên và "Tài sản của tổ chức" (S-1004); không có ảnh kho / tìm ảnh web | [W] |
+| SP-092 | Ô chọn ảnh: ảnh kho (stock), tìm web, tài sản tổ chức, tải lên | Có | Nút *Chọn ảnh* (`ImagePicker.tsx`) ở mọi ô ảnh của khối và ảnh nền đầu site: *Ảnh có sẵn* (24 ảnh nền của BlueDrive), *Tìm trên web* (Wikimedia Commons, chỉ ảnh phạm vi công cộng; quản trị bật ở *Cấu hình hệ thống*, mặc định tắt), *Tài sản của tổ chức* (S-1004); cùng nút tải lên. Kho ảnh nhỏ hơn SharePoint nhiều (`WebImageTests`, `imagePicker.layout.ts`) | [W] |
 | SP-093 | Kiểm tra trợ năng trước khi xuất bản | Có | `features/pages/accessibility.ts` (thiếu alt, tương phản ảnh tiêu đề/phần) | S: "Make your SharePoint site accessible" † |
 | SP-094 | Copilot soạn/viết lại trang, tạo trang bằng AI | Ngoài phạm vi | S-X05 | L/sharepoint/copilot-in-sharepoint † |
 | SP-095 | Topic page (Viva Topics) | Ngoài phạm vi | S-X05 | — |

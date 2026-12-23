@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 import { mockApi } from './mockApi'
+import { pick } from './pick'
 
 /** OD-136 — turn, crop and colour a picture in the viewer; saved as a new version or as a copy. */
 const FILE = '11111111-1111-1111-1111-111111111111'
@@ -129,8 +130,7 @@ test('a filter saved as a copy leaves the picture alone', async ({ page }) => {
   await page.getByRole('button', { name: 'Edit image' }).click()
   const dialog = page.getByRole('dialog', { name: 'Edit beach.jpg' })
   await dialog.getByText('Square').click()
-  await dialog.getByRole('combobox', { name: 'Filter' }).click()
-  await page.locator('.ant-select-item-option', { hasText: 'Black and white' }).click()
+  await pick(dialog.getByRole('combobox', { name: 'Filter' }), 'Black and white')
   await dialog.getByRole('button', { name: 'Save as copy' }).click()
 
   await expect.poll(() => sent.at(-1)?.body.length ?? 0).toBeGreaterThan(200)

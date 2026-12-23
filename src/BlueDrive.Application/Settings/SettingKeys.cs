@@ -73,6 +73,8 @@ public static class SettingKeys
     public const string SitesDefaultTimeZone = "bluesite.default_time_zone";
     /// <summary>Hosts the Embed web part may frame (https only; sub-domains included).</summary>
     public const string SitesEmbedHosts = "bluesite.embed_hosts";
+    /// <summary>SP-092: the image picker may search the web (the words typed go to Wikimedia Commons), so an administrator turns it on.</summary>
+    public const string SitesWebImages = "bluesite.web_images";
     /// <summary>S-113: where people opening a site locked "no access" are sent (an https address; empty = the site's 403 page).</summary>
     public const string SitesNoAccessRedirectUrl = "bluesite.no_access_redirect_url";
     /// <summary>Comments on pages and news, for the whole organisation (each page can still turn them off).</summary>
@@ -164,6 +166,7 @@ public static class SettingKeys
         new(SitesDefaultTimeZone, "Asia/Ho_Chi_Minh", "BlueSite", "Múi giờ mặc định của site mới (tên IANA)", "text"),
         new(SitesEmbedHosts, new[] { "youtube.com", "youtube-nocookie.com", "player.vimeo.com", "www.google.com", "docs.google.com", "forms.office.com", "app.powerbi.com", "www.openstreetmap.org" },
             "BlueSite", "Miền được nhúng vào trang (khối Nhúng, chỉ https, gồm miền con)", "tags"),
+        new(SitesWebImages, false, "BlueSite", "Tìm ảnh trên web trong ô chọn ảnh (Wikimedia Commons, chỉ ảnh thuộc phạm vi công cộng; từ khoá tìm được gửi ra ngoài)", "boolean"),
         new(SitesNoAccessRedirectUrl, "", "BlueSite", "Địa chỉ chuyển người mở site bị khoá \"Không truy cập\" tới (https; để trống = trang báo khoá)", "https_url"),
         new(SitesPageComments, true, "BlueSite", "Cho phép bình luận trên trang và tin tức", "boolean"),
         new(SitesTrackViewers, true, "BlueSite", "Phân tích trang ghi tên người xem (tắt = chỉ đếm lượt xem)", "boolean"),

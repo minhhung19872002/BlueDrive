@@ -93,6 +93,22 @@ L = {
       "termSetHint": ("The terms are the links, up to 3 levels, in the term set's order. Set each term's link in the term store; the links edited here are kept for switching back.",
                       "Các thuật ngữ là liên kết, tối đa 3 cấp, theo thứ tự của tập. Đặt liên kết của từng thuật ngữ ở kho thuật ngữ; các liên kết sửa tại đây vẫn được giữ để chuyển lại."),
     },
+    "picker": {
+      "choose": ("Choose an image", "Chọn ảnh"), "title": ("Choose an image", "Chọn ảnh"), "stock": ("Stock images", "Ảnh có sẵn"), "web": ("Web search", "Tìm trên web"),
+      "copying": ("Copying the image to the site…", "Đang chép ảnh vào site…"), "webSearch": ("Search for images on the web", "Tìm ảnh trên web"), "more": ("More", "Xem thêm"),
+      "nothing": ("No image found.", "Không tìm thấy ảnh nào."),
+      "webHint": ("Images from Wikimedia Commons that are in the public domain. English words find the most. You are responsible for how you use an image, for example when it shows people.",
+                  "Ảnh thuộc phạm vi công cộng từ Wikimedia Commons. Từ khoá tiếng Anh cho nhiều kết quả nhất. Bạn tự chịu trách nhiệm về cách dùng ảnh, ví dụ ảnh có người."),
+      "stockNames": {
+        "mountains-morning": ("Mountains in the morning", "Núi buổi sáng"), "mountains-sunset": ("Mountains at sunset", "Núi lúc hoàng hôn"), "hills-green": ("Green hills", "Đồi xanh"),
+        "dunes": ("Dunes", "Đồi cát"), "night-peaks": ("Peaks at night", "Đỉnh núi ban đêm"), "city-day": ("City by day", "Thành phố ban ngày"), "city-night": ("City by night", "Thành phố ban đêm"),
+        "leaves": ("Leaves", "Lá cây"), "waves-blue": ("Blue waves", "Sóng xanh dương"), "waves-teal": ("Teal waves", "Sóng xanh ngọc"), "waves-violet": ("Violet waves", "Sóng tím"),
+        "confetti": ("Confetti", "Hoa giấy"), "mesh-dawn": ("Dawn colours", "Màu bình minh"), "mesh-ocean": ("Ocean colours", "Màu đại dương"), "mesh-berry": ("Berry colours", "Màu quả mọng"),
+        "mesh-mint": ("Mint colours", "Màu bạc hà"), "triangles-blue": ("Blue triangles", "Tam giác xanh"), "triangles-warm": ("Warm triangles", "Tam giác màu ấm"),
+        "contours-green": ("Green contour lines", "Đường đồng mức xanh"), "contours-paper": ("Contour lines on paper", "Đường đồng mức trên giấy"),
+        "dots-slate": ("Dots on slate", "Chấm trên nền đá phiến"), "dots-light": ("Dots on white", "Chấm trên nền trắng"),
+        "network-blue": ("Network on blue", "Mạng lưới nền xanh"), "network-light": ("Network on white", "Mạng lưới nền trắng")},
+    },
     "look": {
       "theme": ("Theme", "Chủ đề"), "header": ("Header", "Đầu trang"), "background": ("Background", "Nền"),
       "layouts": {"minimal": ("Minimal", "Tối giản"), "compact": ("Compact", "Gọn"), "standard": ("Standard", "Chuẩn"), "extended": ("Extended", "Mở rộng")},

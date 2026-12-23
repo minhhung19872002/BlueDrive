@@ -84,11 +84,12 @@ Bảng theo dõi: `docs/so-sanh-onedrive.md` và `docs/so-sanh-sharepoint.md`. K
 | OD-013 | Kho cá nhân trong app di động | 91cc87d |
 | OD-067 | Chia sẻ cho email ngoài tổ chức, mở bằng mã gửi qua email | d825734 |
 | SP-307 (một phần) | Chép ổ mạng / máy chủ tệp lên BlueDrive bằng dòng lệnh, giữ ngày sửa | ea650ca |
-| SP-017 | Mẫu site đủ các mục đích như SharePoint: trang chủ, trang con, danh sách dựng sẵn | (xem `git log`) |
+| SP-017 | Mẫu site đủ các mục đích như SharePoint: trang chủ, trang con, danh sách dựng sẵn | 466016e |
+| SP-092 | Ô chọn ảnh: ảnh có sẵn, tìm ảnh trên web, tài sản của tổ chức | (xem `git log`) |
 
 Tổng còn lại sau đợt này:
 - OneDrive: 185 Có, 8 Một phần, 1 Chưa.
-- SharePoint: 284 Có, 4 Một phần, 1 Chưa.
+- SharePoint: 285 Có, 3 Một phần, 1 Chưa.
 
 ## Đang dở
 

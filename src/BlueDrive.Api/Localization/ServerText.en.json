@@ -1214,5 +1214,10 @@
  "Phân tích trang ghi tên người xem (tắt = chỉ đếm lượt xem)": "Page analytics record who viewed (off = counts only)",
  "Số tháng không hoạt động trước khi báo chủ site (0 = tắt)": "Months of inactivity before site owners are told (0 = off)",
  "Site không hoạt động: notify (chỉ báo chủ) hoặc read_only (sau 30 ngày không phản hồi thì chuyển chỉ đọc)": "Inactive sites: notify (tell the owners) or read_only (read-only after 30 days without an answer)",
- "Chu kỳ hỏi thay đổi khi không có kết nối thời gian thực (giây)": "How often to check for changes without a real-time connection (seconds)"
+ "Chu kỳ hỏi thay đổi khi không có kết nối thời gian thực (giây)": "How often to check for changes without a real-time connection (seconds)",
+ "Tìm ảnh trên web trong ô chọn ảnh (Wikimedia Commons, chỉ ảnh thuộc phạm vi công cộng; từ khoá tìm được gửi ra ngoài)": "Web search in the image picker (Wikimedia Commons, public domain pictures only; the search words are sent outside)",
+ "Từ khoá tìm ảnh dài từ 1 đến 100 ký tự.": "Search words must be 1 to 100 characters long.",
+ "Nguồn ảnh trên web đang không trả lời. Hãy thử lại sau ít phút.": "The web image source isn't answering. Try again in a few minutes.",
+ "Quản trị viên chưa bật tìm ảnh trên web.": "Your administrator hasn't turned on web image search.",
+ "Phần của trang mẫu thiếu \"columns\".": "A section of the template page has no \"columns\"."
 }

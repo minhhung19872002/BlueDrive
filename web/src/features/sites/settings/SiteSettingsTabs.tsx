@@ -29,6 +29,7 @@ import {
   type TemplateRun,
 } from '@/api/sites'
 import { useApiMutation } from '@/hooks/useApiMutation'
+import { ImagePickerButton } from '../ImagePicker'
 import { FONT_PACKAGES, fontFamilies } from '../siteFonts'
 import { formatDateTime } from '@/utils/format'
 
@@ -191,6 +192,7 @@ export function SiteLookTab({ site }: { site: Site }) {
                     {header.background.imageFileId ? t('sites.look.changeImage') : t('sites.look.uploadImage')}
                   </Button>
                 </Upload>
+                <ImagePickerButton site={site} disabled={disabled} onPick={(id) => setHeader({ ...header, background: { ...header.background, imageFileId: id } })} />
                 <span>{t('sites.look.overlay')}</span>
                 <InputNumber min={0} max={100} value={header.background.overlay} onChange={(v) => setHeader({ ...header, background: { ...header.background, overlay: v ?? 0 } })} />
                 <span>{t('sites.look.focal')}</span>

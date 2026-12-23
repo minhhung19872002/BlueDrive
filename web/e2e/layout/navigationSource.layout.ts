@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test'
 import { mockApi } from './mockApi'
+import { pick } from './pick'
 
 const store = [{ id: 'g', name: 'Corporate', description: null, managerIds: [], contributorIds: [], people: [], canManage: false, canEditGroup: false, canEditManagers: false, siteId: null, sets: [{ id: 'set1', name: 'Main menu', description: null, labels: null, customSort: true, termCount: 3 }] }]
 
@@ -24,7 +25,6 @@ test('the site navigation is taken from a term set', async ({ page }) => {
   await expect.poll(() => sent).toEqual([{ termSetId: null }])
   await panel.getByText('From a term set', { exact: true }).click()
   await expect(panel.getByRole('button', { name: 'Add link' })).toBeHidden()
-  await panel.getByRole('combobox', { name: 'Term set' }).click()
-  await page.locator('.ant-select-item-option', { hasText: 'Main menu' }).click()
+  await pick(panel.getByRole('combobox', { name: 'Term set' }), 'Main menu')
   await expect.poll(() => sent).toEqual([{ termSetId: null }, { termSetId: 'set1' }])
 })

@@ -1,9 +1,9 @@
-import { Button, Card, DatePicker, Empty, Form, Input, InputNumber, Modal, Select, Space, Switch, Typography, Upload } from 'antd'
+import { Button, Card, DatePicker, Form, Input, InputNumber, Select, Space, Switch, Typography, Upload } from 'antd'
 import { DeleteOutlined, PlusOutlined, UploadOutlined } from '@ant-design/icons'
 import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { uploadSmallFile } from '@/api/comments'
-import { orgAssets } from '@/api/siteAdmin'
+import { ImagePickerButton } from '@/features/sites/ImagePicker'
 import { getSiteContents, siteKeys } from '@/api/sites'
 import { listUserGroups } from '@/api/users'
 import { listColumns, listKeys, listViews, siteLists } from '@/api/lists'
@@ -25,7 +25,7 @@ function ImageField({ value, onChange, label }: { value?: string; onChange: (v: 
   return (
     <Space orientation="vertical" style={{ width: '100%' }}>
       {url && <img src={url} alt="" style={{ maxWidth: '100%', maxHeight: 120, objectFit: 'cover', borderRadius: 4 }} />}
-      <Space>
+      <Space wrap>
         <Upload
           accept="image/*"
           showUploadList={false}
@@ -39,7 +39,7 @@ function ImageField({ value, onChange, label }: { value?: string; onChange: (v: 
             {value ? t('sites.look.changeImage') : t('sites.look.uploadImage')}
           </Button>
         </Upload>
-        <OrgAssetsButton onPick={onChange} />
+        <ImagePickerButton site={site} onPick={onChange} />
         {value && (
           <Button type="link" onClick={() => onChange(undefined)}>
             {t('common.delete')}
@@ -47,39 +47,6 @@ function ImageField({ value, onChange, label }: { value?: string; onChange: (v: 
         )}
       </Space>
     </Space>
-  )
-}
-
-/** Approved images of the organisation asset libraries (spec 7.3), trimmed to what the author may read. */
-function OrgAssetsButton({ onPick }: { onPick: (fileId: string) => void }) {
-  const { t } = useTranslation()
-  const [open, setOpen] = useState(false)
-  const [query, setQuery] = useState('')
-  const assets = useQuery({ queryKey: ['org-assets', 'images', query], queryFn: () => orgAssets('images', query || undefined), enabled: open })
-  return (
-    <>
-      <Button onClick={() => setOpen(true)}>{t('siteAdmin.tabs.assets')}</Button>
-      <Modal open={open} title={t('siteAdmin.tabs.assets')} footer={null} onCancel={() => setOpen(false)} width={720}>
-        <Input.Search allowClear placeholder={t('siteAdmin.assetName')} onSearch={setQuery} style={{ marginBottom: 12 }} />
-        {assets.data && assets.data.length === 0 && <Empty description={t('pages.pane.noOrgAssets')} />}
-        <div className="bs-asset-grid">
-          {(assets.data ?? []).map((a) => (
-            <button
-              type="button"
-              key={a.id}
-              className="bs-asset"
-              onClick={() => {
-                onPick(a.id)
-                setOpen(false)
-              }}
-            >
-              {a.thumbnailUrl ? <img src={a.thumbnailUrl} alt="" /> : <span className="bs-asset-noimg" />}
-              <span className="bs-asset-name">{a.name}</span>
-            </button>
-          ))}
-        </div>
-      </Modal>
-    </>
   )
 }
 

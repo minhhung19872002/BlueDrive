@@ -164,6 +164,8 @@ gì, kể cả liên kết công khai; ứng dụng desktop tạm dừng và t�
 - **Chính sách** (Cấu hình hệ thống): bật BlueSite, nhóm có giấy phép, ai được tạo site (`everyone` / `approval` / `admins`), mẫu, dung lượng
   và múi giờ mặc định, miền được nhúng, bình luận trang, ghi tên người xem (tắt = chỉ đếm lượt xem), số tháng không hoạt động
   (`bluesite.inactive_months`, 0 = tắt) và cách xử lý (`notify` hoặc `read_only` sau 30 ngày không phản hồi). Chia sẻ ngoài của tổ chức ở nhóm **Chia sẻ**.
+- **Tìm ảnh trên web** (Cấu hình hệ thống, mặc định tắt): bật thì người soạn trang tìm được ảnh phạm vi công cộng của Wikimedia Commons. Từ khoá họ gõ được máy chủ gửi tới
+  Wikimedia (không kèm tên người dùng hay tổ chức); máy chủ cần ra được `commons.wikimedia.org`, `thumb.wikimedia.org` và `upload.wikimedia.org`.
 - **Site đang hoạt động**: lọc (đang hoạt động, bị khoá, không có chủ, không hoạt động, đã xoá), tìm không dấu, sắp xếp theo dung lượng/hoạt động,
   **Xuất** Excel. Bấm tên site: đổi chủ sở hữu (chủ cũ thành người sửa), hạn mức, chia sẻ ngoài (chỉ chặt hơn mức tổ chức), khoá chỉ đọc / không
   truy cập, xoá / khôi phục (93 ngày) hoặc **Xoá vĩnh viễn** site đã xoá (không khôi phục được, địa chỉ được giải phóng), mở **nhật ký kiểm toán** của site. Site không có chủ hiện người được gợi ý thay.
