@@ -72,6 +72,18 @@ test('a flexible section works with the keyboard and with the fields of the pane
   await page.keyboard.press('Alt+ArrowDown')
   await page.keyboard.press('Alt+Shift+ArrowLeft')
   await expect.poll(editor.places, { timeout: 15_000 }).toEqual({ alpha: '0,1 5x6', beta: '6,0 6x6' })
+  // Two keys before the screen has followed the first: neither is lost.
+  await page.locator('[data-wp-id="alpha"]').evaluate((el) => {
+    const press = (key: string, shiftKey: boolean) => el.dispatchEvent(new KeyboardEvent('keydown', { key, altKey: true, shiftKey, bubbles: true, cancelable: true }))
+    press('ArrowUp', false)
+    press('ArrowRight', true)
+    press('ArrowDown', false)
+    press('ArrowLeft', true)
+    press('ArrowLeft', true)
+  })
+  await expect.poll(editor.places, { timeout: 15_000 }).toEqual({ alpha: '0,1 4x6', beta: '6,0 6x6' })
+  await page.locator('[data-wp-id="alpha"]').press('Alt+Shift+ArrowRight')
+  await expect.poll(editor.places, { timeout: 15_000 }).toEqual({ alpha: '0,1 5x6', beta: '6,0 6x6' })
   const pane = page.locator('.bs-pane')
   await pane.getByLabel('Column (1–12)').fill('7')
   await pane.getByLabel('Column (1–12)').press('Tab')

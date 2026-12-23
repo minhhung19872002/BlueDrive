@@ -71,6 +71,13 @@ function locate(content: PageContent, id: string) {
   return null
 }
 
+/** Where a web part stands in its flexible section; null in other layouts. */
+function placeOf(content: PageContent, id: string): GridBox | null {
+  const at = locate(content, id)
+  const section = at && content.sections[at.s]!
+  return section?.layout === 'flexible' ? arrange(section.columns[0]!.webParts).find((p) => p.wp.id === id)!.grid : null
+}
+
 function Toolbox({ onPick, fullWidth, label, onClose }: { onPick: (type: string) => void; fullWidth: boolean; label: string; onClose: () => void }) {
   const { t } = useTranslation()
   const [q, setQ] = useState('')
@@ -389,21 +396,19 @@ export default function PageEditor({ site, page, onExit }: { site: Site; page: P
     if (!dir) return
     e.preventDefault()
     if (selection.kind === 'webPart' && !e.shiftKey) moveWebPart(selection.id, dir)
-    if (selection.kind === 'webPart' && e.shiftKey && selectedPlace)
-      placeSelected({ w: selectedPlace.w + (dir === 'left' ? -1 : dir === 'right' ? 1 : 0), h: selectedPlace.h + (dir === 'up' ? -1 : dir === 'down' ? 1 : 0) })
+    if (selection.kind === 'webPart' && e.shiftKey)
+      placeSelected((g) => ({ w: g.w + (dir === 'left' ? -1 : dir === 'right' ? 1 : 0), h: g.h + (dir === 'up' ? -1 : dir === 'down' ? 1 : 0) }))
     if (selection.kind === 'section' && (dir === 'up' || dir === 'down')) moveSection(sections.findIndex((s) => s.id === selection.id), dir === 'up' ? -1 : 1)
   }
 
   const selectedWp = selection?.kind === 'webPart' ? (() => { const at = locate(content, selection.id); return at ? content.sections[at.s]!.columns[at.c]!.webParts[at.i]! : null })() : null
   // Its place, when it stands in a flexible section.
-  const selectedPlace = (() => {
-    const at = selectedWp && locate(content, selectedWp.id)
-    const section = at ? sections[at.s]! : null
-    return section?.layout === 'flexible' ? arrange(section.columns[0]!.webParts).find((p) => p.wp.id === selectedWp!.id)!.grid : null
-  })()
-  const placeSelected = (patch: Partial<GridBox>) => {
-    if (!doc || !selectedWp || !selectedPlace) return
-    const next = { ...selectedPlace, ...patch }
+  const selectedPlace = selectedWp && placeOf(content, selectedWp.id)
+  // From the document itself: the screen follows a frame later, and a second key pressed before that would undo the first.
+  const placeSelected = (change: Partial<GridBox> | ((now: GridBox) => Partial<GridBox>)) => {
+    const now = doc && selectedWp && placeOf(live.toContent(doc), selectedWp.id)
+    if (!now) return
+    const next = { ...now, ...(typeof change === 'function' ? change(now) : change) }
     live.placeWebPart(doc, selectedWp.id, fit({ ...next, w: Math.min(next.w, GRID_COLUMNS - next.x) }))
   }
   const selectedSection = selection?.kind === 'section' ? sections.find((s) => s.id === selection.id) : undefined
