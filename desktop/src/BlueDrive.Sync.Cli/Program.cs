@@ -41,6 +41,8 @@ int Help()
                                                                         Chép một thư mục (ổ mạng, máy chủ tệp) lên BlueDrive, giữ
                                                                         ngày sửa. Chạy lại thì làm tiếp phần còn thiếu.
                                                                         --scan: chỉ kiểm tra, không chép
+                                                                        --permissions: giữ quyền NTFS theo tệp ghép tài khoản
+                                                                        (--scan tạo tệp này để bạn điền)
           bluedrive-sync logout <địa chỉ máy chủ>                       Gỡ tài khoản (tệp trên máy được giữ nguyên)
 
         Ví dụ:
