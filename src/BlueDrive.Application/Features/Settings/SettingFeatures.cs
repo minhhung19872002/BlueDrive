@@ -77,6 +77,12 @@ public sealed class UpdateSettingsHandler(IAppDbContext db, ISettingsService set
                 errors[key] = [$"Danh sách phải gồm địa chỉ bạn đang dùng ({me.Ip}), nếu không bạn sẽ tự khoá mình."];
                 continue;
             }
+            if (key == SettingKeys.AccessUnmanagedDevices && Access.DevicePolicy.Refusal(me, Access.DevicePolicy.Parse(value.GetString())) is { } refusal
+                && current.GetValueOrDefault(key) != value.GetRawText())
+            {
+                errors[key] = [refusal];
+                continue;
+            }
             var json = value.GetRawText();
             var old = current.GetValueOrDefault(key) ?? JsonSerializer.Serialize(def.Default);
             if (old == json) continue;
@@ -118,6 +124,8 @@ public sealed class UpdateSettingsHandler(IAppDbContext db, ISettingsService set
             => "Kiểu liên kết mặc định phải là existing, organization hoặc anyone.",
         "link_level" when v.ValueKind != JsonValueKind.String || v.GetString() is not ("view" or "edit")
             => "Quyền mặc định của liên kết phải là view hoặc edit.",
+        "unmanaged_devices" when v.ValueKind != JsonValueKind.String || v.GetString() is not ("full" or "web_only" or "blocked")
+            => "Mức truy cập phải là full, web_only hoặc blocked.",
         "site_creation" when v.ValueKind != JsonValueKind.String || v.GetString() is not ("everyone" or "approval" or "admins")
             => "Chính sách tạo site phải là everyone, approval hoặc admins.",
         _ => null,

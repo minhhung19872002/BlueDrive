@@ -23,7 +23,7 @@ Chỉ ghi `Có` khi thấy bằng chứng trong mã; chỗ chưa xác nhận ghi
 | 1. Shell / điều hướng | 23 | 1 | 0 | 0 | 3 | 27 |
 | 2. Thao tác tệp | 24 | 0 | 0 | 1 | 2 | 27 |
 | 3. Chia sẻ | 26 | 0 | 0 | 1 | 0 | 27 |
-| 4. Quyền và truy cập | 8 | 1 | 0 | 0 | 0 | 9 |
+| 4. Quyền và truy cập | 9 | 0 | 0 | 0 | 0 | 9 |
 | 5. Phiên bản và khôi phục | 8 | 0 | 0 | 0 | 0 | 8 |
 | 6. Đồng bộ (Desktop) | 17 | 2 | 0 | 0 | 0 | 19 |
 | 7. Xem và soạn thảo | 18 | 0 | 0 | 0 | 1 | 19 |
@@ -33,7 +33,7 @@ Chỉ ghi `Có` khi thấy bằng chứng trong mã; chỗ chưa xác nhận ghi
 | 11. Thông báo, email, hoạt động | 10 | 1 | 0 | 0 | 0 | 11 |
 | 12. Liên quan quản trị (người dùng thấy) | 10 | 0 | 0 | 0 | 2 | 12 |
 | 13. Di động và máy tính | 13 | 1 | 0 | 0 | 0 | 14 |
-| **Tổng** | **188** | **6** | **0** | **2** | **8** | **204** |
+| **Tổng** | **189** | **5** | **0** | **2** | **8** | **204** |
 
 ## 1. Shell / điều hướng
 
@@ -139,7 +139,7 @@ Chỉ ghi `Có` khi thấy bằng chứng trong mã; chỗ chưa xác nhận ghi
 | OD-083 | Kế thừa quyền và ngắt kế thừa | Có | *Ngừng kế thừa* (giữ bản sao / bắt đầu trống), *Khôi phục kế thừa* | S: Customize permissions for a SharePoint list or library |
 | OD-084 | Trang quyền nâng cao (mục có quyền riêng) | Có | Tab *Quyền của Space*; API `GET /workspaces/{id}/unique-scopes` | S: Customize permissions for a SharePoint list or library |
 | OD-085 | Báo cáo chia sẻ / truy cập | Có | `/admin/access-reports` — `AccessReportsPage` | L/sharepoint/sharing-reports |
-| OD-086 | Hạn chế theo thiết bị không quản lý (Conditional Access) | Một phần | Thiết bị đồng bộ phải ghi danh, thu hồi/xoá từ xa (`/devices`, `POST /devices/{id}/wipe`); web không có chính sách theo trạng thái thiết bị | L/sharepoint/control-access-from-unmanaged-devices |
+| OD-086 | Hạn chế theo thiết bị không quản lý (Conditional Access) | Có | Quản trị › Cấu hình `access.unmanaged_devices`: đầy đủ / chỉ web (không tải, in, sao chép; ứng dụng desktop và di động dừng) / chặn; theo claim `managed_device` của BlueID (`DevicePolicy`, `UnmanagedDevices`; phép thử `UnmanagedDeviceTests`, `unmanagedDevice.layout.ts`); chưa thử với chứng chỉ thiết bị thật | L/sharepoint/control-access-from-unmanaged-devices |
 | OD-087 | Chặn đồng bộ theo nhãn / không gian chỉ xem trực tuyến | Có | Nhãn *Hạn chế* chặn đồng bộ; Space bật/tắt đồng bộ máy tính | L/sharepoint/block-download-from-sites |
 | OD-088 | Truy cập OneDrive của người nghỉ việc | Có | `/admin/offboarding` — `OffboardingPage` | L/sharepoint/retention-and-deletion |
 | OD-089 | Chuyển quyền sở hữu tệp | Có | `/ownership`; API `/api/v1/ownership-transfers` (accept/decline/cancel) | L/sharepoint/retention-and-deletion |

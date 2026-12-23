@@ -61,7 +61,7 @@ Ký hiệu cột BlueSite/BlueDrive: **Có** / **Thiếu** / **Khác có chủ �
 
 | SharePoint | BlueDrive | Trạng thái | Đặt ở đâu |
 |---|---|---|---|
-| Thiết bị không được quản lý: chặn / chỉ web giới hạn | — (cần Conditional Access của Entra) | Thiếu; phụ thuộc BlueID (thiết bị được quản lý là thông tin của nhà cung cấp danh tính) | Yêu cầu BlueID trước |
+| Thiết bị không được quản lý: chặn / chỉ web giới hạn | `access.unmanaged_devices` và mức riêng của từng site (claim `managed_device` của BlueID) | Có (23/12/2026) | BlueDrive |
 | Chặn ứng dụng không dùng xác thực hiện đại | Mọi máy khách đi qua BlueID (OIDC) | Khác có chủ ý | — |
 | Hết phiên khi không hoạt động (trang thật — kiểm lại) | `session.idle_timeout_minutes` | Có | BlueDrive |
 | Vị trí mạng (giới hạn IP) (trang thật — kiểm lại) | `access.allowed_networks` | Có (22/12/2026) | BlueDrive |

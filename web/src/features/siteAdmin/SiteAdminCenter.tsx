@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Alert, Button, Checkbox, Drawer, Form, Input, Modal, Popconfirm, Select, Space, Table, Tabs, Tag, Typography } from 'antd'
+import { Alert, Button, Checkbox, Drawer, Flex, Form, Input, Modal, Popconfirm, Select, Space, Table, Tabs, Tag, Typography } from 'antd'
 import { AddonInputNumber } from '@/components/WithAddon'
 import { DownloadOutlined } from '@ant-design/icons'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
@@ -16,6 +16,7 @@ import {
   removeOrgAssetLibrary,
   setSiteOwners,
   setSiteQuota,
+  setSiteDevices,
   setSiteRestriction,
   setSiteSharing,
   startAccessReviews,
@@ -24,6 +25,7 @@ import {
   type ExternalSharing,
   type GovernanceKind,
   type OrgAssetKind,
+  type UnmanagedDeviceAccess,
 } from '@/api/siteAdmin'
 import { deleteSite, getSiteContents, listSites, purgeSite, restoreSite, setSiteLock, siteKeys, type SiteLockState } from '@/api/sites'
 import PageHeader from '@/components/PageHeader'
@@ -59,6 +61,8 @@ function SiteActions({ row, onClose }: { row: AdminSiteRow; onClose: () => void 
     onSuccess: refresh,
     invalidate: [siteKeys.all],
   })
+  const [devices, setDevices] = useState<UnmanagedDeviceAccess>(row.unmanagedDevices ?? 'full')
+  const saveDevices = useApiMutation(() => setSiteDevices(row.id, devices), { successMessage: t('siteAdmin.saved'), onSuccess: refresh })
   const saveLock = useApiMutation(() => setSiteLock(row.id, lock), { successMessage: t('siteAdmin.saved'), onSuccess: refresh, invalidate: [siteKeys.all] })
   const remove = useApiMutation(() => deleteSite(row.id), { successMessage: t('siteAdmin.deleted'), onSuccess: () => { refresh(); onClose() } })
   const restore = useApiMutation(() => restoreSite(row.id), { successMessage: t('siteAdmin.restored'), onSuccess: () => { refresh(); onClose() } })
@@ -98,6 +102,13 @@ function SiteActions({ row, onClose }: { row: AdminSiteRow; onClose: () => void 
                   <Select value={sharing} onChange={setSharing} style={{ width: 260 }} options={SHARING.map((s) => ({ value: s, label: t(`siteAdmin.sharingLevels.${s}`) }))} />
                   <Button loading={saveSharing.isPending} onClick={() => saveSharing.mutate()}>{t('siteAdmin.save')}</Button>
                 </Space>
+              </Form.Item>
+              <Form.Item label={t('siteAdmin.devices')} extra={t('siteAdmin.devicesHint')} htmlFor="site-devices">
+                <Flex gap={8}>
+                  <Select id="site-devices" value={devices} onChange={setDevices} style={{ flex: 1, minWidth: 0 }}
+                    options={(['full', 'web_only', 'blocked'] as UnmanagedDeviceAccess[]).map((d) => ({ value: d, label: t(`settings.unmanagedDevices.${d}`) }))} />
+                  <Button loading={saveDevices.isPending} onClick={() => saveDevices.mutate()}>{t('siteAdmin.save')}</Button>
+                </Flex>
               </Form.Item>
               <Form.Item label={t('siteAdmin.lock')}>
                 <Space>

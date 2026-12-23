@@ -205,7 +205,7 @@ export interface CatalogImportResult {
 }
 
 // ---------- Settings ----------
-export type SettingType = 'number' | 'boolean' | 'text' | 'tags' | 'cron' | 'external' | 'site_creation' | 'link_scope' | 'link_level' | 'networks'
+export type SettingType = 'number' | 'boolean' | 'text' | 'tags' | 'cron' | 'external' | 'site_creation' | 'link_scope' | 'link_level' | 'networks' | 'unmanaged_devices'
 export type SettingValue = number | boolean | string | string[]
 
 export interface SettingDto {

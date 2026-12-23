@@ -12,10 +12,11 @@ using Microsoft.Extensions.Configuration;
 
 namespace BlueDrive.Application.Features.Auth;
 
+/// <param name="WebOnlyDevice">OD-086: this device is not the organisation's, which allows only the web there, without downloading.</param>
 public sealed record UserProfileDto(
     Guid Id, string Username, string FullName, string? Email, string? Phone, Guid? OrganizationId, string? OrganizationName,
     string? Position, Guid? AvatarFileId, IReadOnlyList<string> Roles, IReadOnlyList<string> Permissions,
-    long QuotaBytes, long UsedBytes, DateTime? LastLoginAt, Guid? PersonalWorkspaceId, bool IsGuest = false);
+    long QuotaBytes, long UsedBytes, DateTime? LastLoginAt, Guid? PersonalWorkspaceId, bool IsGuest = false, bool WebOnlyDevice = false);
 
 public static class AuthHelpers
 {
@@ -34,9 +35,10 @@ public static class AuthHelpers
 // ---------- Me ----------
 public sealed record GetMeQuery : IRequest<UserProfileDto>;
 
-public sealed class GetMeHandler(IAppDbContext db, ICurrentUser user, IPermissionService perms, ISensitiveDataProtector pii) : IRequestHandler<GetMeQuery, UserProfileDto>
+public sealed class GetMeHandler(IAppDbContext db, ICurrentUser user, IPermissionService perms, ISensitiveDataProtector pii, Access.DevicePolicy devices) : IRequestHandler<GetMeQuery, UserProfileDto>
 {
-    public Task<UserProfileDto> Handle(GetMeQuery q, CancellationToken ct) => AuthHelpers.BuildProfileAsync(db, perms, pii, user.RequireUserId(), ct);
+    public async Task<UserProfileDto> Handle(GetMeQuery q, CancellationToken ct) => await AuthHelpers.BuildProfileAsync(db, perms, pii, user.RequireUserId(), ct)
+        with { WebOnlyDevice = await devices.OrganizationAsync(ct) == UnmanagedDeviceAccess.WebOnly };
 }
 
 // ---------- Forgot / reset password ----------

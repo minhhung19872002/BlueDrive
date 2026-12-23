@@ -18,7 +18,8 @@ namespace BlueDrive.Application.Features.Sites;
 
 public sealed record AdminSiteRow(Guid Id, string Title, string Alias, SiteType Type, Guid? HubId, string? HubTitle, bool IsHub, bool IsHomeSite, long UsedBytes, long QuotaBytes,
     DateTime LastActivityAt, IReadOnlyList<string> Owners, string? SuggestedOwner, [property: Localized] string? LabelName, ExternalSharing ExternalSharing, SiteLockState LockState,
-    DateTime CreatedAt, DateTime? DeletedAt, Guid SpaceId, IReadOnlyList<SiteAccessGroup> AccessGroups, bool RestrictDiscovery);
+    DateTime CreatedAt, DateTime? DeletedAt, Guid SpaceId, IReadOnlyList<SiteAccessGroup> AccessGroups, bool RestrictDiscovery,
+    UnmanagedDeviceAccess UnmanagedDevices);
 
 public sealed record SiteAccessGroup(Guid Id, string Name);
 
@@ -37,6 +38,9 @@ public sealed record SetSiteQuotaCommand(Guid SiteId, double QuotaGb) : IRequest
 
 /// <summary>SP-310: only members of these groups enter the site (empty = whoever has permission); its content may stay out of organisation-wide search.</summary>
 public sealed record SetSiteRestrictionCommand(Guid SiteId, IReadOnlyList<Guid> GroupIds, bool RestrictDiscovery) : IRequest<Unit>;
+
+/// <summary>SP-296: what devices that are not the organisation's may do in this site; the organisation's own rule stays the least.</summary>
+public sealed record SetSiteDevicesCommand(Guid SiteId, UnmanagedDeviceAccess Access) : IRequest<Unit>;
 
 /// <summary>Null = as the organisation allows; a value can only be as strict or stricter (multi-level sharing policy).</summary>
 public sealed record SetSiteSharingCommand(Guid SiteId, ExternalSharing? External) : IRequest<Unit>;
@@ -69,7 +73,7 @@ public static class SiteOwners
 public sealed class SiteGovernanceHandlers(IAppDbContext db, ICurrentUser me, SiteAccess sites, ISettingsService settings, ITableExporter exporter, IAuditLogger audit,
     IUserNotifier notifier, TimeProvider clock)
     : IRequestHandler<AdminSitesQuery, PagedResult<AdminSiteRow>>, IRequestHandler<ExportAdminSitesQuery, ExportedFile>, IRequestHandler<SetSiteOwnersCommand, Unit>,
-      IRequestHandler<SetSiteQuotaCommand, Unit>, IRequestHandler<RenameSiteCommand, Unit>, IRequestHandler<SetSiteSharingCommand, Unit>, IRequestHandler<SetSiteRestrictionCommand, Unit>, IRequestHandler<GovernanceReportQuery, IReadOnlyList<GovernanceRow>>,
+      IRequestHandler<SetSiteQuotaCommand, Unit>, IRequestHandler<RenameSiteCommand, Unit>, IRequestHandler<SetSiteSharingCommand, Unit>, IRequestHandler<SetSiteRestrictionCommand, Unit>, IRequestHandler<SetSiteDevicesCommand, Unit>, IRequestHandler<GovernanceReportQuery, IReadOnlyList<GovernanceRow>>,
       IRequestHandler<GetSiteAccessListQuery, SiteAccessListDto>, IRequestHandler<StartAccessReviewsCommand, int>,
       IRequestHandler<ListAccessReviewsQuery, IReadOnlyList<AccessReviewDto>>, IRequestHandler<CompleteAccessReviewCommand, Unit>
 {
@@ -137,7 +141,7 @@ public sealed class SiteGovernanceHandlers(IAppDbContext db, ICurrentUser me, Si
             result.Add(new AdminSiteRow(x.s.Id, x.w.Name, x.s.UrlAlias, x.s.Type, x.s.HubId, x.s.HubId is { } h ? hubs.GetValueOrDefault(h) : null, x.s.IsHub, x.s.IsHomeSite,
                 x.w.UsedBytes, x.w.QuotaBytes, x.s.LastActivityAt ?? x.s.CreatedAt, names, suggested,
                 x.s.ClassificationLabelId is { } l ? labels.GetValueOrDefault(l) : null, sharing, x.s.LockState, x.s.CreatedAt, x.s.DeletedAt, x.s.SpaceId,
-                x.s.AccessGroupIds.Select(g => new SiteAccessGroup(g, groups.GetValueOrDefault(g, ""))).ToList(), x.s.RestrictDiscovery));
+                x.s.AccessGroupIds.Select(g => new SiteAccessGroup(g, groups.GetValueOrDefault(g, ""))).ToList(), x.s.RestrictDiscovery, x.s.UnmanagedDevices));
         }
         return result;
     }
@@ -260,6 +264,18 @@ public sealed class SiteGovernanceHandlers(IAppDbContext db, ICurrentUser me, Si
         if (changed) await TellSyncClientsAsync(site.SpaceId, ct);
         await db.SaveChangesAsync(ct);
         await audit.LogAsync(new AuditEntry(AuditAction.ConfigChange, ResourceType.Site, site.Id, space.Name, site.SpaceId, new { accessGroups = ids, restrictDiscovery = cmd.RestrictDiscovery }), ct);
+        return Unit.Value;
+    }
+
+    public async Task<Unit> Handle(SetSiteDevicesCommand cmd, CancellationToken ct)
+    {
+        var (site, space) = await AdminSiteAsync(cmd.SiteId, ct);
+        if (site.UnmanagedDevices == cmd.Access) return Unit.Value;
+        if (cmd.Access > site.UnmanagedDevices && DevicePolicy.Refusal(me, cmd.Access) is { } refusal) throw new AppException(refusal);
+        var before = site.UnmanagedDevices;
+        site.UnmanagedDevices = cmd.Access;
+        await db.SaveChangesAsync(ct);
+        await audit.LogAsync(new AuditEntry(AuditAction.ConfigChange, ResourceType.Site, site.Id, space.Name, site.SpaceId, new { unmanagedDevicesFrom = before, unmanagedDevicesTo = cmd.Access }), ct);
         return Unit.Value;
     }
 

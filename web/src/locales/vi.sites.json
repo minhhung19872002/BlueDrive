@@ -1750,6 +1750,8 @@
       "read_only": "Chỉ đọc",
       "no_access": "Không truy cập"
     },
+    "devices": "Thiết bị không phải của tổ chức",
+    "devicesHint": "Cần bật kiểm tra thiết bị ở BlueID. Quy tắc của tổ chức vẫn áp dụng khi chặt hơn.",
     "restriction": "Giới hạn truy cập",
     "accessGroups": "Mọi người có quyền",
     "restrictionHint": "Khi đã chọn nhóm, chỉ thành viên các nhóm đó vào được, kể cả khi có người chia sẻ mục hay thêm người khác vào site. Liên kết \"Bất kỳ ai\" vào site ngừng mở được.",

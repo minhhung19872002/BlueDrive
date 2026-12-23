@@ -96,6 +96,7 @@ public sealed class FakeBlueId
         if (scope is not null) claims["scp"] = scope;
         if (adminRoles is not null) claims["bid_admin_roles"] = adminRoles;
         if (act is not null) claims["act"] = act;
+        if (p.ManagedDevice is { } managed) claims["managed_device"] = managed;
         return Sign("at+jwt", claims);
 
         Dictionary<string, object> Claims() => new()
@@ -168,7 +169,7 @@ public sealed class FakeBlueId
     }
 
     /// <summary>A person of a tenant: a fresh <c>sub</c> each time (BlueID codes are opaque, compared whole).</summary>
-    public sealed record Person(Guid Sub, string Tenant, string Name, string Upn, string[] Licenses, string[] Roles, bool Guest = false)
+    public sealed record Person(Guid Sub, string Tenant, string Name, string Upn, string[] Licenses, string[] Roles, bool Guest = false, bool? ManagedDevice = null)
     {
         public string Sid { get; } = Guid.NewGuid().ToString("N");
 
@@ -216,6 +217,7 @@ public sealed class FakeBlueId
             ["name"] = p.Name, ["preferred_username"] = p.Upn, ["email"] = p.Upn, ["email_verified"] = true, ["iat"] = Epoch(now), ["exp"] = Epoch(now.AddMinutes(15)),
             ["auth_time"] = Epoch(now), ["amr"] = pending.Acr == TwoStep ? new[] { "pwd", "otp", "mfa" } : new[] { "pwd" }, ["acr"] = pending.Acr, ["ver"] = "1.0",
         };
+        if (p.ManagedDevice is { } managed) idClaims["managed_device"] = managed;
         if (pending.Nonce is { } nonce) idClaims["nonce"] = nonce;
         return JsonSerializer.Serialize(new
         {

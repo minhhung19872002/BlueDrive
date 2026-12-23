@@ -28,7 +28,11 @@ export interface AdminSiteRow {
   /** SP-310: only members of these groups enter (none = whoever has permission). */
   accessGroups: { id: string; name: string }[]
   restrictDiscovery: boolean
+  /** SP-296: devices that are not the organisation's. */
+  unmanagedDevices: UnmanagedDeviceAccess
 }
+
+export type UnmanagedDeviceAccess = 'full' | 'web_only' | 'blocked'
 
 export interface AdminSitesFilter {
   query?: string
@@ -119,6 +123,8 @@ export const setSiteOwners = (siteId: string, primaryOwnerId: string, ownerIds: 
 export const setSiteQuota = (siteId: string, quotaGb: number) => api.put(`/sites/admin/sites/${siteId}/quota`, { quotaGb })
 export const setSiteSharing = (siteId: string, external: ExternalSharing | null) => api.put(`/sites/admin/sites/${siteId}/sharing`, { external })
 /** SP-310: only members of these groups enter; the content may stay out of organisation-wide search. */
+export const setSiteDevices = (siteId: string, access: UnmanagedDeviceAccess) => api.put(`/sites/admin/sites/${siteId}/unmanaged-devices`, { access })
+
 export const setSiteRestriction = (siteId: string, groupIds: string[], restrictDiscovery: boolean) =>
   api.put(`/sites/admin/sites/${siteId}/restriction`, { groupIds, restrictDiscovery })
 export const governanceReport = (kind: GovernanceKind) => api.get<GovernanceRow[]>(`/sites/admin/reports/${kind}`).then((r) => r.data)

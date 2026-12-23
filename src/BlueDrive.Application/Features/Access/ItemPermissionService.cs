@@ -35,9 +35,10 @@ public interface IItemPermissionService
 }
 
 /// <param name="vault">Whether the person's vault is open in this request; none = always closed.</param>
+/// <param name="devices">What the device of this request takes away; none = nothing.</param>
 /// <param name="settings">Organisation settings read by a decision (<see cref="Application.Settings.SettingKeys.GuestCanShare"/>); none = their defaults.</param>
 public sealed class ItemPermissionService(IAppDbContext db, IPermissionService rbac, IMemoryCache cache, TimeProvider clock, Labels labels,
-    ISettingsService? settings = null, IVaultGate? vault = null) : IItemPermissionService
+    ISettingsService? settings = null, IVaultGate? vault = null, DevicePolicy? devices = null) : IItemPermissionService
 {
     private static readonly TimeSpan CacheFor = TimeSpan.FromMinutes(5);
     /// <summary>
@@ -52,6 +53,8 @@ public sealed class ItemPermissionService(IAppDbContext db, IPermissionService r
     private static readonly TimeSpan DecisionFor = TimeSpan.FromSeconds(10);
     private readonly Dictionary<(Guid, Guid), (AccessRight, bool)> _request = [];
     private readonly Dictionary<Guid, SpaceState> _spaces = [];
+    /// <summary>In this request something the person has rights on was closed because of the device.</summary>
+    private bool _blocked;
 
     /// <summary>The Space's state, once per request.</summary>
     private async Task<SpaceState> SpaceAsync(Guid? root, CancellationToken ct)
@@ -75,12 +78,13 @@ public sealed class ItemPermissionService(IAppDbContext db, IPermissionService r
         var now = clock.GetUtcNow().UtcDateTime;
         var decisionKey = ("perm-decision", userId, itemId);
         var decisions = db.Database.IsRelational();
-        if (decisions && cache.TryGetValue(decisionKey, out (long Generation, (AccessRight, bool) Result, DateTime Until) d) && d.Generation == generation && now < d.Until)
-            return _request[(userId, itemId)] = d.Result;
+        if (decisions && cache.TryGetValue(decisionKey, out (long Generation, (AccessRight, bool, UnmanagedDeviceAccess) Result, DateTime Until) d) && d.Generation == generation && now < d.Until)
+            return _request[(userId, itemId)] = await OnThisDeviceAsync(userId, d.Result, ct);
         var until = now + DecisionFor;
         var node = await db.Securables.AsNoTracking().Where(s => s.Id == itemId && !s.IsDeleted)
             .Select(s => new { s.Id, s.Kind, s.AclScopeId, s.OwnerUserId, Root = s.SpaceId ?? s.PersonalDriveId, Space = s.SpaceId != null }).FirstOrDefaultAsync(ct);
         var result = (AccessRight.None, false);
+        var site = UnmanagedDeviceAccess.Full;
         if (node is not null && await StillThereAsync(node.Kind, node.Id, ct))
         {
             var user = await UserAsync(userId, ct);
@@ -89,6 +93,7 @@ public sealed class ItemPermissionService(IAppDbContext db, IPermissionService r
                 var (direct, membership, entriesUntil) = await ScopeRightsAsync(user, node.AclScopeId, node.Id == node.AclScopeId, ct);
                 if (entriesUntil < until) until = entriesUntil;
                 var state = await SpaceAsync(node.Root, ct);
+                site = state.Devices;
                 var rights = state.Apply(Restrictions.Apply(user, node.OwnerUserId == userId, direct, membership, await FileFactsAsync(node.Kind, node.Id, ct), locked: false), user.Principals);
                 var label = node.Kind is SecurableKind.File or SecurableKind.Folder ? (await labels.ForAsync(node.Id, ct))?.Label : null;
                 result = (Labels.Apply(label, node.Space, membership, rights, user.Guest && node.OwnerUserId != userId), state.Locked);
@@ -101,9 +106,18 @@ public sealed class ItemPermissionService(IAppDbContext db, IPermissionService r
                 }
             }
         }
-        _request[(userId, itemId)] = result;
-        if (decisions) cache.Set(decisionKey, (generation, result, until), new MemoryCacheEntryOptions { AbsoluteExpirationRelativeToNow = DecisionFor });
-        return result;
+        var decision = (result.Item1, result.Item2, site);
+        if (decisions) cache.Set(decisionKey, (generation, decision, until), new MemoryCacheEntryOptions { AbsoluteExpirationRelativeToNow = DecisionFor });
+        return _request[(userId, itemId)] = await OnThisDeviceAsync(userId, decision, ct);
+    }
+
+    /// <summary>The kept decision is the person's; the device (OD-086, SP-296) is this request's, so it comes last and is never kept.</summary>
+    private async Task<(AccessRight, bool)> OnThisDeviceAsync(Guid userId, (AccessRight Rights, bool Locked, UnmanagedDeviceAccess Site) d, CancellationToken ct)
+    {
+        if (devices is null || d.Rights == AccessRight.None) return (d.Rights, d.Locked);
+        var access = await devices.ForAsync(userId, d.Site, ct);
+        if (access == UnmanagedDeviceAccess.Blocked) _blocked = true;
+        return (DevicePolicy.Apply(access, d.Rights), d.Locked);
     }
 
     public async Task<bool> HasAsync(Guid userId, Guid itemId, AccessRight wanted, CancellationToken ct = default) =>
@@ -112,6 +126,9 @@ public sealed class ItemPermissionService(IAppDbContext db, IPermissionService r
     public async Task<AccessRight> DemandAsync(Guid userId, Guid itemId, AccessRight wanted, CancellationToken ct = default)
     {
         var rights = await GetEffectiveAsync(userId, itemId, ct);
+        // Said openly: they do have rights here, on another device.
+        if (rights == AccessRight.None && _blocked)
+            throw new AppException("Site này chỉ mở được trên thiết bị của tổ chức. Nếu đây là thiết bị của tổ chức, hãy đăng xuất rồi đăng nhập lại.", 403) { Code = ErrorCodes.UnmanagedDevice };
         if (!rights.Has(AccessRight.ViewItems)) throw new NotFoundException("Không tìm thấy tư liệu hoặc bạn không có quyền truy cập.");
         if (!rights.Has(wanted)) throw new ForbiddenException("Bạn không có quyền thực hiện thao tác này trên tư liệu.");
         return rights;
@@ -149,6 +166,9 @@ public sealed class ItemPermissionService(IAppDbContext db, IPermissionService r
         else if (space.Locked) restrictions.Add("Không gian đang bị khóa hoặc đã lưu trữ: chỉ còn quyền đọc.");
         if (space.Vault) restrictions.Add("Kho cá nhân: chỉ chủ sở hữu mở được, sau khi đăng nhập lại bằng hai bước; không chia sẻ được.");
         if (space.NoDownload) restrictions.Add("Không gian tắt tải xuống: chỉ người quản lý Space tải xuống, in, sao chép được.");
+        if (devices is not null && await devices.ForAsync(userId, space.Devices, ct) is var device && device != UnmanagedDeviceAccess.Full)
+            restrictions.Add(device == UnmanagedDeviceAccess.Blocked ? "Thiết bị đang dùng không phải của tổ chức: không truy cập được."
+                : "Thiết bị đang dùng không phải của tổ chức: chỉ xem và sửa trên web, không tải xuống, in, sao chép.");
         var facts = await FileFactsAsync(node.Kind, node.Id, ct);
         if (node.Kind == SecurableKind.Page && facts is { Published: false }) restrictions.Add("Trang chưa xuất bản: chỉ người tạo, người sửa và người duyệt thấy.");
         else if (facts is { Approved: false }) restrictions.Add("Tệp chưa được duyệt: chỉ người tải lên, người sửa và người duyệt thấy.");

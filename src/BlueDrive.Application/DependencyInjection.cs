@@ -27,6 +27,7 @@ public static class DependencyInjection
         services.AddScoped<Features.Access.IItemPermissionService, Features.Access.ItemPermissionService>();
         services.AddScoped<Features.Access.AclEditor>();
         services.AddScoped<Features.Access.IVaultGate, Features.Access.VaultGate>();
+        services.AddScoped<Features.Access.DevicePolicy>();
         services.AddScoped<Features.Access.AccessFilter>();
         services.AddScoped<Features.Access.LegacyAclSync>();
         services.AddScoped<Features.Sharing.LinkModel>();

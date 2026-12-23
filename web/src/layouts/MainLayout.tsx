@@ -1,5 +1,6 @@
 import { lazy, Suspense, useMemo, useState, type ReactNode } from 'react'
 import {
+  Alert,
   Avatar,
   Breadcrumb,
   Button,
@@ -417,6 +418,7 @@ export default function MainLayout() {
           <Breadcrumb className="bd-breadcrumb no-print" items={breadcrumbItems} />
           <Content className="bd-content">
             <AnnouncementBanner />
+            {user?.webOnlyDevice && <Alert className="no-print" type="warning" showIcon banner title={t('auth.webOnlyDevice')} style={{ marginBottom: 12 }} />}
             <Suspense fallback={<PageLoading />}>
               <Outlet />
             </Suspense>

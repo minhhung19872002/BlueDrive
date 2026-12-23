@@ -49,6 +49,7 @@ x-dotnet-env: &dotnet-env
   OnlyOffice__JwtSecret: ${ONLYOFFICE_JWT_SECRET:?Thiếu ONLYOFFICE_JWT_SECRET trong .env}
   ReverseProxy__TrustedProxies: ${TRUSTED_PROXIES:-}
   NetworkLocation__Disabled: ${NETWORK_LOCATION_DISABLED:-false}
+  UnmanagedDevices__Disabled: ${UNMANAGED_DEVICES_DISABLED:-false}
   Ocr__Enabled: ${OCR_ENABLED:-true}
   PictureLabels__Enabled: ${PICTURE_LABELS_ENABLED:-true}
   ClamAv__Enabled: ${CLAMAV_ENABLED:-false}

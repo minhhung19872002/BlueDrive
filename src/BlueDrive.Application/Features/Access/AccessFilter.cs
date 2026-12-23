@@ -13,7 +13,7 @@ namespace BlueDrive.Application.Features.Access;
 /// rights of the user's principals on the item's scope, the role's "doc.view", and files not approved yet visible only to their uploader
 /// and to people who may edit, approve or see drafts there.
 /// </summary>
-public sealed class AccessFilter(IAppDbContext db, IPermissionService rbac, IVaultGate vault)
+public sealed class AccessFilter(IAppDbContext db, IPermissionService rbac, IVaultGate vault, ICurrentUser me)
 {
     /// <param name="ClosedVault">Their own Personal Vault while it is closed in this session (OD-013).</param>
     /// <param name="Closed">Spaces of sites nobody, or not this person, may enter (<see cref="SpaceState.ClosedSitesAsync"/>).</param>
@@ -31,7 +31,7 @@ public sealed class AccessFilter(IAppDbContext db, IPermissionService rbac, IVau
         var codes = await rbac.GetPermissionsAsync(userId, ct);
         var principals = await db.PrincipalMemberships.Where(m => m.UserId == userId).Select(m => m.PrincipalId).ToListAsync(ct);
         return _viewers[userId] = new Viewer(userId, codes.Contains(Perm.DocView) || codes.Contains(Perm.DocAdmin), principals,
-            await SpaceState.ClosedSitesAsync(db, principals, ct), await OutsideAsync(userId, ct), await vault.ClosedAsync(userId, ct));
+            await SpaceState.ClosedSitesAsync(db, principals, ct, me.OnUnmanagedDevice && me.UserId == userId), await OutsideAsync(userId, ct), await vault.ClosedAsync(userId, ct));
     }
 
     private async Task<OutsideLabels?> OutsideAsync(Guid userId, CancellationToken ct)

@@ -47,10 +47,10 @@ Sổ đối chiếu chưa thử trên SharePoint thật (Z6) — mọi so sánh 
 | 9. Tìm kiếm | 15 | 0 | 0 | 1 | 1 | 17 |
 | 10. Thùng rác và lưu giữ | 8 | 0 | 0 | 0 | 0 | 8 |
 | 11. Điều hướng | 12 | 0 | 0 | 0 | 0 | 12 |
-| 12. Quản trị site (phần người dùng chạm tới của SharePoint admin center) | 21 | 1 | 1 | 3 | 1 | 27 |
+| 12. Quản trị site (phần người dùng chạm tới của SharePoint admin center) | 22 | 1 | 0 | 3 | 1 | 27 |
 | 13. Quy trình duyệt và tự động hoá | 3 | 0 | 0 | 1 | 3 | 7 |
 | 14. Di động và trợ năng | 7 | 1 | 0 | 0 | 1 | 9 |
-| **Tổng** | **285** | **3** | **1** | **10** | **28** | **327** |
+| **Tổng** | **286** | **3** | **0** | **10** | **28** | **327** |
 
 ## 1. Trang bắt đầu SharePoint (start page / home)
 
@@ -406,7 +406,7 @@ Sổ đối chiếu chưa thử trên SharePoint thật (Z6) — mọi so sánh 
 | SP-293 | Mức chia sẻ ngoài tổ chức (Anyone / guests / only org) | Có | `share.external`; sổ quản trị §3 | [SH] |
 | SP-294 | Giới hạn theo tên miền, chỉ nhóm chỉ định được chia sẻ ra ngoài | Có | `guest.allowed_domains`, `share.external_groups`; `SharingModelTests.Only_members_of_the_listed_groups…` | [SH] |
 | SP-295 | Kiểu liên kết mặc định, hạn liên kết "Anyone", quyền khách tự hết hạn | Có | `share.default_link_scope`, `share.anyone_link_max_days`, `guest.access_expire_days` | [SH] |
-| SP-296 | Thiết bị không được quản lý (chặn / web giới hạn) | Chưa | Sổ quản trị §4: phụ thuộc BlueID | [AC] |
+| SP-296 | Thiết bị không được quản lý (chặn / web giới hạn) | Có | Quản trị site › từng site: *Thiết bị không phải của tổ chức* (`PUT /sites/admin/sites/{id}/unmanaged-devices`), chặt hơn hoặc bằng mức của tổ chức (OD-086); phép thử `UnmanagedDeviceTests`; chưa thử với chứng chỉ thiết bị thật | [AC] |
 | SP-297 | Giới hạn theo vị trí mạng (IP) | Có | *Cấu hình hệ thống* → *Chỉ cho phép truy cập từ các mạng* (địa chỉ/dải CIDR IPv4, IPv6, tối đa 200): ngoài dải thì web, ứng dụng, thẻ API và liên kết công khai đều bị từ chối, desktop tự chờ rồi chạy tiếp; không lưu được danh sách thiếu địa chỉ của chính mình (`NetworkLocationTests`, `NetworkRangesTests`, `networkLocation.layout.ts`) | [NL] |
 | SP-298 | Hết phiên khi không hoạt động | Có | `session.idle_timeout_minutes` | [AC] |
 | SP-299 | Đăng ký hub (quản trị) | Có | S-701 | [H] |

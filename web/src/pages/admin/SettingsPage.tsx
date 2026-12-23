@@ -70,6 +70,17 @@ function SettingInput({ setting, disabled, id, value, checked, onChange }: Setti
           options={['everyone', 'approval', 'admins'].map((l) => ({ value: l, label: t(`settings.siteCreation.${l}`) }))}
         />
       )
+    case 'unmanaged_devices':
+      return (
+        <Select
+          id={id}
+          value={value as string | undefined}
+          onChange={onChange}
+          disabled={disabled}
+          style={{ maxWidth: 480 }}
+          options={['full', 'web_only', 'blocked'].map((l) => ({ value: l, label: t(`settings.unmanagedDevices.${l}`) }))}
+        />
+      )
     case 'link_scope':
     case 'link_level':
       return (

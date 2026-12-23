@@ -516,6 +516,8 @@
   "Có": "Yes",
   "Không": "No",
   "Thư viện": "Library",
-  "Mẫu tài liệu của kiểu nội dung nằm ở Space khác: thêm mẫu vào thư viện này để dùng ở menu Mới.": "The content type's document template is in another Space: add the template to this library to use it in the New menu."
+  "Mẫu tài liệu của kiểu nội dung nằm ở Space khác: thêm mẫu vào thư viện này để dùng ở menu Mới.": "The content type's document template is in another Space: add the template to this library to use it in the New menu.",
+  "Thiết bị đang dùng không phải của tổ chức: không truy cập được.": "The device in use isn't the organization's: no access.",
+  "Thiết bị đang dùng không phải của tổ chức: chỉ xem và sửa trên web, không tải xuống, in, sao chép.": "The device in use isn't the organization's: view and edit on the web only, no downloading, printing or copying."
  }
 }

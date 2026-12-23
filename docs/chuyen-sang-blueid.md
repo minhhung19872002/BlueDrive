@@ -302,6 +302,7 @@ cho gói; có tài liệu thì đối chiếu lại B2 và các phép thử `Blu
   chưa có thông tin này. Xin BlueID: (1) cách tổ chức đánh dấu thiết bị được quản lý và cách trình duyệt chứng minh nó chạy trên thiết bị đó; (2) một claim trong
   thẻ, có cả ở phiên web, cho biết thiết bị được quản lý hay không, và "không biết" khác với "không"; (3) điều gì xảy ra khi trạng thái đổi giữa phiên (sự kiện
   hay chờ làm mới thẻ). Chưa có trả lời thì BlueDrive không tự đoán theo tên trình duyệt hay cookie.
+  **Đã có ở hợp đồng 1.56** (2026-12-23, `docs/05` mục 8.7): claim `managed_device`; BlueDrive dùng ở `DevicePolicy` (vắng = không phải của tổ chức).
 **R10–R13 đã được BlueID trả lời (hợp đồng 1.20, 2026-11-30)**: `docs/11` mục 7 "Tham chiếu gói `BlueID.AspNetCore`" (đảm bảo có phép thử,
 điều không được dựa vào, nhiều máy chủ, mẫu bộ lưu PostgreSQL/Valkey) và chú thích XML trong gói 1.20.0. B2 đã đối chiếu lại: `tenant.deleted`
 do gói ghi thu hồi (R11) nên handler thôi tự ghi; thẻ ứng dụng dùng `BlueIdTokenClient` + `BlueIdDefaults.HttpClient` đã công bố (R12) thay

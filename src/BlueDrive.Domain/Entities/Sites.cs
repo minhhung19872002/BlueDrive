@@ -57,6 +57,8 @@ public class Site : TenantEntity
     public List<Guid> AccessGroupIds { get; set; } = [];
     /// <summary>Restricted discovery (SP-310): the site's content stays out of organisation-wide search, except for people who visited it lately.</summary>
     public bool RestrictDiscovery { get; set; }
+    /// <summary>SP-296: devices that are not the organisation's in this site; the stricter of this and the organisation's setting counts.</summary>
+    public UnmanagedDeviceAccess UnmanagedDevices { get; set; }
     public Guid? ClassificationLabelId { get; set; }
     public Guid? CreatedFromRequestId { get; set; }
     /// <summary>Node (<c>securables</c>, kind Library) of the "Trang của site" library; its settings row is in <c>library_settings</c>.</summary>

@@ -22,6 +22,8 @@ SITE_ADMIN = {
                       "new_and_existing_guests": ("New and existing guests", "Khách mới và khách đã có"), "anyone": ("Anyone", "Bất kỳ ai")},
     "sharingHint": ("A site can only be as strict as the organisation or stricter.", "Site chỉ được đặt bằng hoặc chặt hơn mức của tổ chức."),
     "locks": {"none": ("Not locked", "Không khoá"), "read_only": ("Read only", "Chỉ đọc"), "no_access": ("No access", "Không truy cập")},
+    "devices": ("Devices not managed by the organization", "Thiết bị không phải của tổ chức"),
+    "devicesHint": ("Needs the device check of BlueID. The organization's own rule still applies when it is stricter.", "Cần bật kiểm tra thiết bị ở BlueID. Quy tắc của tổ chức vẫn áp dụng khi chặt hơn."),
     "restriction": ("Restricted access", "Giới hạn truy cập"), "accessGroups": ("Everyone with permission", "Mọi người có quyền"),
     "restrictionHint": ("With groups chosen, only their members get in, even if someone shared an item or added others to the site. \"Anyone\" links into the site stop opening.",
                         "Khi đã chọn nhóm, chỉ thành viên các nhóm đó vào được, kể cả khi có người chia sẻ mục hay thêm người khác vào site. Liên kết \"Bất kỳ ai\" vào site ngừng mở được."),

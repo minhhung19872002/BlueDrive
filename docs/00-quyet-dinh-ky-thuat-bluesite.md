@@ -1658,3 +1658,8 @@ Mã ở `src/BlueDrive.Api/BlueAdmin/`, phép thử `BlueAdminContractTests`.
   dữ liệu cũ cũng đọc được. Chỉ gắn lên chữ do hệ thống sinh; điều người dùng đặt tên hoặc gõ giữ nguyên. Báo cáo chạy nền không có yêu cầu nào đi kèm, nên ngôn ngữ được lưu cùng công việc
   (`report_jobs.language`); công việc tạo trước đó ra tiếng Anh. Quốc hiệu và tiêu ngữ chỉ in trên bản tiếng Việt. Thư mục của mẫu Space được tạo theo ngôn ngữ của người tạo và không đổi về sau.
   Drive của người khác hiện bằng tên người đó trong bản tiếng Anh. BlueDrive Desktop chỉ có tiếng Việt nên luôn gửi `Accept-Language: vi`.
+- **OD-086 / SP-296 thiết bị không phải của tổ chức (2026-12-23).** Giới hạn phụ thuộc phiên, không phụ thuộc người, nên áp sau mọi quyết định quyền đã đệm và không bao giờ được đệm (`DevicePolicy`).
+  Chỉ áp cho chính người gửi yêu cầu; việc nền, liên kết và thẻ ứng dụng không có thiết bị. Mức chặt hơn giữa tổ chức và site thắng, kể cả với người quản lý site. Phiên web giữ claim từ lúc đăng
+  nhập (cookie 14 ngày, trượt), nên claim quá 7 ngày kể từ `iat` coi như không có. Ứng dụng desktop nhận 503 như giới hạn mạng: nó chờ và giữ tệp, vì 403 bị hiểu là từ chối từng tệp. Không cho đặt
+  khi phiên của quản trị viên không có claim (BlueID chưa kiểm: mọi thiết bị sẽ thành thiết bị lạ), và không cho đặt "chặn" từ thiết bị lạ. Site bị chặn trả lời 403 kèm lý do thay vì 404, chỉ cho
+  người vốn có quyền ở đó.

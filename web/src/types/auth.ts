@@ -17,6 +17,8 @@ export interface AuthUser {
   personalWorkspaceId: string | null
   /** Guest from outside: sees only what is shared with them. */
   isGuest?: boolean
+  /** OD-086: not a device of the organisation, which allows only the web there, without downloading. */
+  webOnlyDevice?: boolean
 }
 
 export interface UpdateProfileRequest {

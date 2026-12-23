@@ -11,6 +11,12 @@ public enum SitePrivacy { Public, Private }
 /// <summary>Administrator lock (spec 6.1.6): read only for everyone, or nobody may open the site.</summary>
 public enum SiteLockState { None, ReadOnly, NoAccess }
 
+/// <summary>
+/// What a browser or app on a device that is not the organisation's may do (OD-086, SP-296), from the least to the most strict: everything;
+/// the web without downloading, printing or copying, and no apps; nothing.
+/// </summary>
+public enum UnmanagedDeviceAccess { Full, WebOnly, Blocked }
+
 public enum SiteRequestStatus { Pending, Approved, Rejected, Cancelled }
 
 /// <summary>Site access review (spec 7.5): sent to the owners, confirmed by one of them, or expired at its due date.</summary>

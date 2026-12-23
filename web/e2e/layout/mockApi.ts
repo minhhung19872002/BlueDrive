@@ -38,7 +38,7 @@ export const IDS = {
   site: 'intranet',
 }
 
-const me = {
+export const me = {
   id: IDS.user,
   username: 'phuongthao.nguyen',
   fullName: PERSON,

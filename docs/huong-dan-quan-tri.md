@@ -115,6 +115,13 @@ gì, kể cả liên kết công khai; ứng dụng desktop tạm dừng và t�
 đặt `NETWORK_LOCATION_DISABLED=true` trong `deploy/.env`, `docker compose up -d`, sửa danh sách rồi đặt lại `false`. Địa chỉ người dùng chỉ đúng khi
 `TRUSTED_PROXIES` khai đủ proxy phía trước. Đăng nhập ở BlueID không bị giới hạn này.
 
+**Thiết bị không phải của tổ chức** (nhóm *Đăng nhập & phiên*, `access.unmanaged_devices`): *Truy cập đầy đủ*; *Chỉ trên web* (xem và sửa trong trình duyệt, không tải
+xuống, in hay sao chép; ứng dụng desktop tạm dừng, ứng dụng di động không vào được); *Chặn*. Từng site đặt chặt hơn được ở *Quản trị site → chọn site*. Ở mức của site,
+ứng dụng desktop vẫn giữ các tệp đã có trên máy nhưng không tải thêm.
+Trước hết phải bật kiểm tra thiết bị ở BlueID (chứng chỉ do CA của tổ chức cấp cho máy); chưa bật thì không đặt được, và mức *Chặn* chỉ đặt được khi bạn đang dùng thiết
+bị của tổ chức. Thiết bị không rõ được coi như không phải của tổ chức. Kết quả kiểm có hạn 7 ngày: quá hạn, người dùng bấm *Kiểm tra lại thiết bị này* hoặc đăng nhập
+lại. Liên kết cho bất kỳ ai không bị giới hạn. Lỡ tự khoá: `UNMANAGED_DEVICES_DISABLED=true` trong `deploy/.env`, `docker compose up -d`, sửa cấu hình rồi đặt lại `false`.
+
 Định dạng tệp cho phép mặc định gồm cả tệp Office có macro (`.docm`, `.xlsm`, `.pptm`, giống SharePoint): chúng được lưu và đồng bộ, trên web chỉ xem (macro không chạy); nên bật quét mã độc ClamAV (`CLAMAV_ENABLED=true` trong `deploy/.env`). Tệp thực thi / kịch bản luôn bị chặn. Chính sách mật khẩu, ngưỡng khóa tài khoản, thời gian tự đăng xuất, dung lượng mặc định, ngưỡng cảnh báo dung lượng, thời gian giữ thùng rác, kích thước tải lên tối đa, định dạng cho phép, ngưỡng tải xuống bất thường, tên đơn vị/phần mềm/logo, dòng cơ quan chủ quản và Quốc hiệu trên bản in. Mọi thay đổi được ghi *Nhật ký thay đổi hệ thống* và nhật ký *Đổi cấu hình*.
 
 ### 8a. Giới hạn của các thành phần nguồn mở đi kèm

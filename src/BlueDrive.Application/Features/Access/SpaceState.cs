@@ -11,8 +11,10 @@ namespace BlueDrive.Application.Features.Access;
 /// no activity, except for who manages the Space.
 /// </summary>
 /// <param name="Vault">Someone's Personal Vault (OD-013): closed to everybody but its owner in a session that opened it (<see cref="IVaultGate"/>).</param>
+/// <param name="Devices">The site's rule for devices that are not the organisation's (SP-296): applied per request by <see cref="DevicePolicy"/>.</param>
 /// <param name="AccessGroupIds">A site with restricted access (SP-310): who is in none of these groups has no right at all. Empty = not restricted.</param>
-public sealed record SpaceState(bool Locked, bool Deleted, bool NoDownload, bool ActivityManagersOnly, IReadOnlyList<Guid> AccessGroupIds, bool Vault = false)
+public sealed record SpaceState(bool Locked, bool Deleted, bool NoDownload, bool ActivityManagersOnly, IReadOnlyList<Guid> AccessGroupIds, bool Vault = false,
+    UnmanagedDeviceAccess Devices = UnmanagedDeviceAccess.Full)
 {
     public static readonly SpaceState None = new(false, false, false, false, []);
 
@@ -28,20 +30,25 @@ public sealed record SpaceState(bool Locked, bool Deleted, bool NoDownload, bool
                    .Select(w => new
                    {
                        w.IsLocked, w.Status, w.AllowDownload, w.ActivityForMembers, w.Type,
-                       Site = db.Sites.Where(s => s.SpaceId == w.Id).Select(s => new { s.LockState, s.AccessGroupIds }).FirstOrDefault(),
+                       Site = db.Sites.Where(s => s.SpaceId == w.Id).Select(s => new { s.LockState, s.AccessGroupIds, s.UnmanagedDevices }).FirstOrDefault(),
                    })
                    .FirstOrDefaultAsync(ct) is { } x
             ? new SpaceState(x.IsLocked || x.Status == SpaceStatus.Archived || x.Site?.LockState == SiteLockState.ReadOnly,
-                x.Status == SpaceStatus.Deleted || x.Site?.LockState == SiteLockState.NoAccess, !x.AllowDownload, !x.ActivityForMembers, x.Site?.AccessGroupIds ?? [], x.Type == WorkspaceType.Vault)
+                x.Status == SpaceStatus.Deleted || x.Site?.LockState == SiteLockState.NoAccess, !x.AllowDownload, !x.ActivityForMembers, x.Site?.AccessGroupIds ?? [], x.Type == WorkspaceType.Vault, x.Site?.UnmanagedDevices ?? UnmanagedDeviceAccess.Full)
             : None;
     }
 
-    /// <summary>The same two site rules (no access, restricted access) for filters in SQL: the Spaces closed to these principals (few, read first).</summary>
-    public static async Task<List<Guid>> ClosedSitesAsync(IAppDbContext db, IReadOnlyCollection<Guid> principals, CancellationToken ct)
+    /// <summary>
+    /// The same site rules (no access, restricted access, closed to foreign devices when <paramref name="unmanagedDevice"/>) for filters in SQL:
+    /// the Spaces closed to these principals (few, read first).
+    /// </summary>
+    public static async Task<List<Guid>> ClosedSitesAsync(IAppDbContext db, IReadOnlyCollection<Guid> principals, CancellationToken ct, bool unmanagedDevice = false)
     {
-        var sites = await db.Sites.AsNoTracking().Where(s => s.LockState == SiteLockState.NoAccess || s.AccessGroupIds.Count > 0)
-            .Select(s => new { s.SpaceId, s.LockState, s.AccessGroupIds }).ToListAsync(ct);
-        return sites.Where(s => s.LockState == SiteLockState.NoAccess || !s.AccessGroupIds.Any(principals.Contains)).Select(s => s.SpaceId).ToList();
+        var sites = await db.Sites.AsNoTracking().Where(s => s.LockState == SiteLockState.NoAccess || s.AccessGroupIds.Count > 0
+                                                             || (unmanagedDevice && s.UnmanagedDevices == UnmanagedDeviceAccess.Blocked))
+            .Select(s => new { s.SpaceId, s.LockState, s.AccessGroupIds, s.UnmanagedDevices }).ToListAsync(ct);
+        return sites.Where(s => s.LockState == SiteLockState.NoAccess || (s.AccessGroupIds.Count > 0 && !s.AccessGroupIds.Any(principals.Contains))
+                               || (unmanagedDevice && s.UnmanagedDevices == UnmanagedDeviceAccess.Blocked)).Select(s => s.SpaceId).ToList();
     }
 
     /// <summary>Restricted access keeps this person out.</summary>

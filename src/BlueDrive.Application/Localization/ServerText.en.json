@@ -1,4 +1,11 @@
 {
+ "Thiết bị không phải của tổ chức (cần bật kiểm tra thiết bị ở BlueID; từng site đặt chặt hơn được)": "Devices that aren't your organization's (needs the device check of BlueID; each site can be stricter)",
+ "Tổ chức chỉ cho phép truy cập từ thiết bị của tổ chức. Nếu đây là thiết bị của tổ chức, hãy đăng xuất rồi đăng nhập lại.": "Your organization only allows access from its own devices. If this is one of them, sign out and sign in again.",
+ "Trên thiết bị không phải của tổ chức, chỉ dùng được BlueDrive trong trình duyệt. Nếu đây là thiết bị của tổ chức, hãy đăng xuất rồi đăng nhập lại.": "On a device that isn't your organization's, BlueDrive works only in the browser. If this is one of its devices, sign out and sign in again.",
+ "Site này chỉ mở được trên thiết bị của tổ chức. Nếu đây là thiết bị của tổ chức, hãy đăng xuất rồi đăng nhập lại.": "This site opens only on your organization's devices. If this is one of them, sign out and sign in again.",
+ "BlueID chưa kiểm tra thiết bị của tổ chức. Hãy bật kiểm tra thiết bị ở BlueID, đăng nhập lại rồi thử lại.": "BlueID doesn't check your organization's devices yet. Turn on the device check in BlueID, sign in again, and try again.",
+ "Bạn đang dùng thiết bị không phải của tổ chức: đặt mức chặn từ đây sẽ tự khoá mình.": "You're on a device that isn't your organization's: blocking from here would lock you out.",
+ "Mức truy cập phải là full, web_only hoặc blocked.": "The access must be full, web_only or blocked.",
  "giữ pháp lý \"{0}\"": "the legal hold \"{0}\"",
  "giữ pháp lý trên thư mục trong Space": "a legal hold on a folder of the Space",
  "chính sách lưu giữ \"{0}\"": "the retention policy \"{0}\"",

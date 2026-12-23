@@ -166,6 +166,7 @@ public static class ApiSetup
         app.UseAnonymousTenantResolution();
         app.UseAuthorization();
         app.UseNetworkLocation();
+        app.UseUnmanagedDevices();
         app.UseRateLimiter();
         app.MapControllers();
         app.MapBlueIdBff();

@@ -1750,6 +1750,8 @@
       "read_only": "Read only",
       "no_access": "No access"
     },
+    "devices": "Devices not managed by the organization",
+    "devicesHint": "Needs the device check of BlueID. The organization's own rule still applies when it is stricter.",
     "restriction": "Restricted access",
     "accessGroups": "Everyone with permission",
     "restrictionHint": "With groups chosen, only their members get in, even if someone shared an item or added others to the site. \"Anyone\" links into the site stop opening.",

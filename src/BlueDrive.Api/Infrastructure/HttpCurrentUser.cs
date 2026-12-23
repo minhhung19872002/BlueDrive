@@ -4,7 +4,7 @@ using BlueDrive.Application.Common;
 
 namespace BlueDrive.Api.Infrastructure;
 
-public sealed class HttpCurrentUser(IHttpContextAccessor accessor) : ICurrentUser, IActingUser
+public sealed class HttpCurrentUser(IHttpContextAccessor accessor, IConfiguration config, TimeProvider clock) : ICurrentUser, IActingUser
 {
     private ClaimsPrincipal? Principal => accessor.HttpContext?.User;
     private Guid? _actingFor;
@@ -19,6 +19,15 @@ public sealed class HttpCurrentUser(IHttpContextAccessor accessor) : ICurrentUse
     public SignInInfo? SignIn => !_actingFor.HasValue && Principal?.FindFirst("act") is null && Principal?.FindFirstValue("sid") is { Length: > 0 } sid
                                  && long.TryParse(Principal.FindFirstValue("auth_time"), out var at)
         ? new SignInInfo(sid, Principal.FindFirstValue("acr"), DateTimeOffset.FromUnixTimeSeconds(at).UtcDateTime) : null;
+    /// <summary>
+    /// The web keeps the claims of its sign-in for as long as its cookie lives, and BlueID vouches for a device for 7 days (contract 8.7):
+    /// an older answer is no answer.
+    /// </summary>
+    public bool? ManagedDevice => bool.TryParse(Principal?.FindFirstValue("managed_device"), out var managed)
+                                  && long.TryParse(Principal!.FindFirstValue("iat"), out var iat)
+                                  && clock.GetUtcNow() - DateTimeOffset.FromUnixTimeSeconds(iat) < TimeSpan.FromDays(7) ? managed : null;
+    public bool OnUnmanagedDevice => !_actingFor.HasValue && UserId.HasValue && Principal?.FindFirstValue("idtyp") != "app" && ManagedDevice != true
+                                     && !config.GetValue(UnmanagedDevices.DisabledKey, false);
     public string? Ip => accessor.HttpContext?.Connection.RemoteIpAddress?.ToString();
     public string? UserAgent => accessor.HttpContext?.Request.Headers.UserAgent.ToString();
     public bool IsAuthenticated => _actingFor.HasValue || (Principal?.Identity?.IsAuthenticated == true && UserId.HasValue);

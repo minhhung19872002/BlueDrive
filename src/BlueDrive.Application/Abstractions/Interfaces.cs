@@ -174,6 +174,10 @@ public interface ICurrentUser
     string? ActingClient => null;
     /// <summary>The person's own sign-in at BlueID; null for jobs, links, app tokens and products acting for them.</summary>
     SignInInfo? SignIn => null;
+    /// <summary>BlueID's claim <c>managed_device</c>: whether the sign-in came from a device of the organisation; null = not known.</summary>
+    bool? ManagedDevice => null;
+    /// <summary>The person is here on a device not known to be the organisation's (OD-086): "not known" counts as "no". False for jobs, links and app tokens.</summary>
+    bool OnUnmanagedDevice => false;
     string? Ip { get; }
     string? UserAgent { get; }
     bool IsAuthenticated { get; }

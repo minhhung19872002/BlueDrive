@@ -29,6 +29,8 @@ public static class ErrorCodes
     public const string SiteLocked = "site_locked";
     /// <summary>SP-297: the request comes from outside the networks the organisation allows.</summary>
     public const string NetworkLocation = "network_location";
+    /// <summary>OD-086, SP-296: the organisation or the site keeps out devices that are not the organisation's.</summary>
+    public const string UnmanagedDevice = "unmanaged_device";
     /// <summary>OD-013: the Personal Vault opens only after signing in again with two steps.</summary>
     public const string VaultSignIn = "vault_sign_in";
 }

@@ -128,6 +128,9 @@
   "auth": {
     "login": "Đăng nhập",
     "forbiddenTitle": "Không có quyền truy cập",
+    "deviceTitle": "Hãy dùng thiết bị của tổ chức",
+    "deviceRetry": "Kiểm tra lại thiết bị này",
+    "webOnlyDevice": "Thiết bị này không do tổ chức quản lý. Bạn xem và sửa được trong trình duyệt, nhưng không tải xuống, in hay đồng bộ được.",
     "networkTitle": "Không mở được từ mạng này",
     "networkRetry": "Thử lại",
     "forbiddenDescription": "Bạn không có quyền truy cập chức năng này. Vui lòng liên hệ quản trị viên nếu cần cấp quyền."
@@ -461,6 +464,11 @@
     "cronRequired": "Vui lòng nhập lịch (cron).",
     "numberRequired": "Vui lòng nhập giá trị số.",
     "tagsPlaceholder": "Nhập giá trị rồi nhấn Enter",
+    "unmanagedDevices": {
+      "full": "Truy cập đầy đủ",
+      "web_only": "Chỉ trên web, không tải xuống, in hay sao chép",
+      "blocked": "Chặn"
+    },
     "siteCreation": {
       "everyone": "Mọi người tự tạo site",
       "approval": "Gửi yêu cầu, quản trị viên duyệt",
