@@ -1597,3 +1597,10 @@ Mã ở `src/BlueDrive.Api/BlueAdmin/`, phép thử `BlueAdminContractTests`.
   được xếp lại chứ không bị từ chối: hai người cùng kéo có thể để lại hai khối đè nhau, và từ chối thì trang không tự lưu được nữa. Luật xếp viết hai
   lần (`FlexibleSection.Arrange` và `flexGrid.ts`), phải sửa cùng nhau. Chiều cao là tối thiểu (`grid-auto-rows: minmax(24px, auto)`) nên nội dung dài
   đẩy phần dưới xuống thay vì bị cắt. Máy chủ lưu khối theo thứ tự đọc để tìm kiếm, đọc to và màn hẹp không phải biết về lưới.
+- **OD-013 Kho cá nhân (2026-12-23).** Kho là một workspace thứ hai của người dùng (`type = vault`), không phải thư mục có cờ: chuyển vào là đổi
+  workspace nên mọi bộ lọc quyền sẵn có loại nó ra ở một chỗ (`AccessFilter`, `ItemPermissionService`, `ReferencePermissionEvaluator`). Kho mở theo
+  **phiên** BlueID (`vault_sessions`: `sid`, giờ hết hạn), không theo người: phiên khác, app, máy đồng bộ và sản phẩm dùng thẻ trao đổi vẫn thấy như
+  không có. BlueDrive tự kiểm `acr` (mfa/phr) và `auth_time` không quá 5 phút, vì yêu cầu `acr_values` ở lúc đăng nhập không phải bằng chứng; một lần
+  đăng nhập chỉ mở được một lần, nên khoá xong phải đăng nhập lại. Quyết định quyền trong kho không đệm (đệm sống lâu hơn lúc khoá). Web hỏi máy chủ
+  khi hết giờ chứ không tự khoá theo đồng hồ máy khách. Địa chỉ ký sẵn (tải, ảnh nhỏ, tệp cho máy chủ soạn thảo) mang `sid` của phiên đã xin nó, nên
+  khoá kho là chúng tắt theo. Đang soạn mà kho khoá thì vẫn lưu được (ONLYOFFICE gọi lại bằng chữ ký riêng).

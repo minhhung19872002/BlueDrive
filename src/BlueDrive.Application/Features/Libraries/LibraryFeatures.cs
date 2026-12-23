@@ -296,7 +296,7 @@ public sealed class LibraryHandlers(IAppDbContext db, ICurrentUser me, IItemPerm
     public async Task<Guid> Handle(CreateLibraryCommand cmd, CancellationToken ct)
     {
         var uid = me.RequireUserId();
-        var ws = await db.Workspaces.AsNoTracking().FirstOrDefaultAsync(w => w.Id == cmd.WorkspaceId && w.Type != WorkspaceType.Personal, ct)
+        var ws = await db.Workspaces.AsNoTracking().FirstOrDefaultAsync(w => w.Id == cmd.WorkspaceId && w.Type != WorkspaceType.Personal && w.Type != WorkspaceType.Vault, ct)
                  ?? throw new NotFoundException("Thư viện riêng chỉ tạo được trong Space.");
         if (!(await engine.GetEffectiveAsync(uid, ws.Id, ct)).Has(AccessRight.ManageSpace)) throw new ForbiddenException("Chỉ Quản lý Space tạo được thư viện.");
         var name = cmd.Name.Trim();

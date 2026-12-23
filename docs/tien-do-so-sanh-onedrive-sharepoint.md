@@ -77,12 +77,13 @@ Bảng theo dõi: `docs/so-sanh-onedrive.md` và `docs/so-sanh-sharepoint.md`. K
 | OD-182 | Vụ việc eDiscovery: tìm, giữ, xuất | 50f0a96 |
 | SP-172 | Bộ tài liệu: cột dùng chung, phiên bản cả bộ | dff7cf3 |
 | OD-130 | Mở và lưu bằng Word, Excel, PowerPoint trên máy | d90be83 |
-| OD-039 | Tệp lớn trên app di động: gửi từng phần, tiếp tục khi đứt mạng | (xem `git log`) |
-| SP-065 | Phần linh hoạt: đặt khối tự do trên lưới 12 cột | (xem `git log`) |
-| OD-197 | Quét tài liệu thành PDF trên app di động | (xem `git log`) |
+| OD-039 | Tệp lớn trên app di động: gửi từng phần, tiếp tục khi đứt mạng | 5b0a6dc |
+| SP-065 | Phần linh hoạt: đặt khối tự do trên lưới 12 cột | 966bdc2 |
+| OD-197 | Quét tài liệu thành PDF trên app di động | 1ec55be |
+| OD-013 | Kho cá nhân trên web: mở bằng đăng nhập hai bước, tự khoá | (xem `git log`) |
 
 Tổng còn lại sau đợt này:
-- OneDrive: 184 Có, 8 Một phần, 2 Chưa.
+- OneDrive: 184 Có, 9 Một phần, 1 Chưa.
 - SharePoint: 283 Có, 5 Một phần, 1 Chưa.
 
 ## Đang dở

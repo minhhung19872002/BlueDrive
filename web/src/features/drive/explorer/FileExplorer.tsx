@@ -21,7 +21,7 @@ import { usePersistentState } from '@/hooks/usePersistentState'
 import { useDriveUi } from '@/stores/driveUi'
 import type { DriveItem, ItemRef, MediaType } from '@/types/drive'
 import { getMessage } from '@/utils/antdStatic'
-import { useDriveActions, type ItemFlags } from '../actions/useDriveActions'
+import { useDriveActions, type ItemAction, type ItemFlags } from '../actions/useDriveActions'
 import { useFolderInfo } from '../hooks'
 import DocumentSetPanel, { CreateDocumentSetModal } from '@/features/libraries/DocumentSetPanel'
 import InfoPanel, { type InfoSubject } from '../info/InfoPanel'
@@ -119,6 +119,8 @@ function ExplorerInner({ workspaceId, folderId, onFolderChange, header, extraNew
 
   const folderInfo = useFolderInfo(workspaceId, folderId)
   const access = folderInfo.data?.access
+  const isVault = folderInfo.data?.workspaceType === 'vault'
+  const isPrivate = isVault || folderInfo.data?.workspaceType === 'personal'
   const locked = access?.workspaceLocked ?? false
   // The folder's own rights decide (like Google Drive): in "Tài liệu của tôi" everything; elsewhere what the person was given,
   // the system role capping only what Space membership gives (the server works it out).
@@ -161,7 +163,7 @@ function ExplorerInner({ workspaceId, folderId, onFolderChange, header, extraNew
   const [newSet, setNewSet] = useState(false)
   const newMenuItems: NewMenuExtension[] = [
     ...(extraNewMenuItems ?? []),
-    ...(folderInfo.data && folderInfo.data.workspaceType !== 'personal' && !folderInfo.data.isDocumentSet
+    ...(folderInfo.data && !isPrivate && !folderInfo.data.isDocumentSet
       ? [{ key: 'document-set', icon: <SnippetsOutlined />, label: t('documentSet.title'), onClick: () => setNewSet(true) }]
       : []),
   ]
@@ -186,6 +188,7 @@ function ExplorerInner({ workspaceId, folderId, onFolderChange, header, extraNew
     onOpenFolder: (item) => onFolderChange(item.id),
     // "Thông tin" opens the details drawer over the listing (like "Phiên bản"), the list keeps its width.
     siblingFileIds: fileIds,
+    hide: isVault ? NOT_IN_VAULT : undefined,
   })
 
   const transfer = useApiMutation(
@@ -474,7 +477,7 @@ function ExplorerInner({ workspaceId, folderId, onFolderChange, header, extraNew
       : folderInfo.data
         ? { kind: 'current', folder: folderInfo.data }
         : null
-  const infoPanel = <InfoPanel subject={infoSubject} onManageAccess={actions.openAccess} />
+  const infoPanel = <InfoPanel subject={infoSubject} onManageAccess={isVault ? undefined : actions.openAccess} />
 
   const viewProps: ItemViewProps = {
     items,
@@ -502,7 +505,9 @@ function ExplorerInner({ workspaceId, folderId, onFolderChange, header, extraNew
   const workspaceName = folderInfo.data
     ? folderInfo.data.workspaceType === 'personal'
       ? t('menu.myDrive')
-      : folderInfo.data.workspaceName
+      : isVault
+        ? t('vault.title')
+        : folderInfo.data.workspaceName
     : ''
   // Inside a folder the search covers that folder and its sub-folders; at the top, the whole workspace.
   const inFolder = !!folderId && !!folderInfo.data
@@ -518,7 +523,7 @@ function ExplorerInner({ workspaceId, folderId, onFolderChange, header, extraNew
       {header}
       <ShortcutHelp open={shortcutsOpen} onClose={() => setShortcutsOpen(false)} />
       <ExplorerBreadcrumb
-        crumbs={folderInfo.data?.breadcrumb}
+        crumbs={isVault ? folderInfo.data?.breadcrumb.map((c) => (c.id ? c : { ...c, name: workspaceName })) : folderInfo.data?.breadcrumb}
         onNavigate={onFolderChange}
         onDropOn={(target, e) => {
           e.preventDefault()
@@ -550,8 +555,8 @@ function ExplorerInner({ workspaceId, folderId, onFolderChange, header, extraNew
         folderTools={
           folderInfo.isSuccess ? (
             <>
-              {folderInfo.data.workspaceType !== 'personal' && <QuickAccessButton workspaceId={workspaceId} />}
-              <FolderAlertButton workspaceId={workspaceId} folderId={folderId} />
+              {!isPrivate && <QuickAccessButton workspaceId={workspaceId} />}
+              {!isVault && <FolderAlertButton workspaceId={workspaceId} folderId={folderId} />}
             </>
           ) : undefined
         }
@@ -701,6 +706,9 @@ export default function FileExplorer(props: FileExplorerProps) {
 }
 
 export type { NewMenuExtension } from './types'
+
+/** OD-013: nothing in the Personal Vault is shared, linked to from elsewhere or opened outside the browser. */
+const NOT_IN_VAULT: ItemAction[] = ['openDesktop', 'share', 'access', 'copyLink', 'requestFiles', 'addShortcut']
 
 /** Commands already on the selection bar; its "..." keeps only the others (open, rename, info, versions, access...). */
 const ON_BAR = new Set(['download', 'delete', 'star', 'unstar', 'copyTo', 'moveTo', 'share', 'copyLink'])

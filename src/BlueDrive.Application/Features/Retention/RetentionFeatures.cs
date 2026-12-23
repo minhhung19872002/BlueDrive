@@ -65,7 +65,7 @@ public sealed class RetentionService(IAppDbContext db, TimeProvider clock)
             {
                 HoldScope.Workspace => h.ScopeId == f.WorkspaceId,
                 HoldScope.Folder => chain.Contains(h.ScopeId),
-                HoldScope.User => f.CreatedBy == h.ScopeId || (ws.Type == WorkspaceType.Personal && ws.OwnerId == h.ScopeId),
+                HoldScope.User => f.CreatedBy == h.ScopeId || (ws.Type.IsPrivate() && ws.OwnerId == h.ScopeId),
                 _ => false,
             });
             var top = chain.FirstOrDefault();

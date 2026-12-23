@@ -58,10 +58,10 @@ public sealed class OffboardingHandlers(IAppDbContext db, ICurrentUser me, IPerm
 
     private async Task<List<OffboardingSpaceDto>> SpacesAsync(Guid userId, CancellationToken ct)
     {
-        var owned = await db.Workspaces.AsNoTracking().Where(w => w.OwnerId == userId && w.Type != WorkspaceType.Personal && w.Status != SpaceStatus.Deleted)
+        var owned = await db.Workspaces.AsNoTracking().Where(w => w.OwnerId == userId && w.Type != WorkspaceType.Personal && w.Type != WorkspaceType.Vault && w.Status != SpaceStatus.Deleted)
             .Select(w => new { w.Id, w.Name }).ToListAsync(ct);
         var memberOf = await db.WorkspaceMembers.AsNoTracking()
-            .Where(m => m.UserId == userId && m.Workspace!.Type != WorkspaceType.Personal && m.Workspace.Status != SpaceStatus.Deleted)
+            .Where(m => m.UserId == userId && m.Workspace!.Type != WorkspaceType.Personal && m.Workspace.Type != WorkspaceType.Vault && m.Workspace.Status != SpaceStatus.Deleted)
             .Select(m => new { m.WorkspaceId, m.Workspace!.Name, m.MemberRole }).ToListAsync(ct);
         var otherOwners = (await db.WorkspaceMembers.AsNoTracking()
                 .Where(m => m.UserId != userId && m.MemberRole == WorkspaceMemberRole.Owner && owned.Select(o => o.Id).Contains(m.WorkspaceId))
@@ -132,8 +132,8 @@ public sealed class OffboardingHandlers(IAppDbContext db, ICurrentUser me, IPerm
         await db.SaveChangesAsync(ct);
         var groups = await db.UserGroupMembers.Where(m => m.UserId == user.Id).Select(m => m.Group!.Name).ToListAsync(ct);
         await db.UserGroupMembers.Where(m => m.UserId == user.Id).ExecuteDeleteAsync(ct);
-        var memberSpaces = await db.WorkspaceMembers.Where(m => m.UserId == user.Id && m.Workspace!.Type != WorkspaceType.Personal).Select(m => m.WorkspaceId).ToListAsync(ct);
-        await db.WorkspaceMembers.Where(m => m.UserId == user.Id && m.Workspace!.Type != WorkspaceType.Personal).ExecuteDeleteAsync(ct);
+        var memberSpaces = await db.WorkspaceMembers.Where(m => m.UserId == user.Id && m.Workspace!.Type != WorkspaceType.Personal && m.Workspace.Type != WorkspaceType.Vault).Select(m => m.WorkspaceId).ToListAsync(ct);
+        await db.WorkspaceMembers.Where(m => m.UserId == user.Id && m.Workspace!.Type != WorkspaceType.Personal && m.Workspace.Type != WorkspaceType.Vault).ExecuteDeleteAsync(ct);
         lines.Add(new("Nhóm người dùng", groups.Count == 0 ? "Không thuộc nhóm nào." : $"Gỡ khỏi {groups.Count} nhóm: {string.Join(", ", groups)}."));
         lines.Add(new("Space", spaces.Count == 0 ? "Không là thành viên Space nào." : $"Gỡ khỏi {spaces.Count} Space: {string.Join(", ", spaces.Select(s => s.Name))}."));
 

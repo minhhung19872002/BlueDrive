@@ -15,6 +15,10 @@ public sealed class HttpCurrentUser(IHttpContextAccessor accessor) : ICurrentUse
     public string? Username => Principal?.FindFirstValue("preferred_username") ?? Principal?.Identity?.Name;
     public Guid? DeviceId => Guid.TryParse(Principal?.FindFirstValue("did"), out var id) ? id : null;
     public string? ActingClient => BlueIdSetup.ActingClient(Principal);
+    // Not for a token acting for the person: another product, or a support session of the platform operator.
+    public SignInInfo? SignIn => !_actingFor.HasValue && Principal?.FindFirst("act") is null && Principal?.FindFirstValue("sid") is { Length: > 0 } sid
+                                 && long.TryParse(Principal.FindFirstValue("auth_time"), out var at)
+        ? new SignInInfo(sid, Principal.FindFirstValue("acr"), DateTimeOffset.FromUnixTimeSeconds(at).UtcDateTime) : null;
     public string? Ip => accessor.HttpContext?.Connection.RemoteIpAddress?.ToString();
     public string? UserAgent => accessor.HttpContext?.Request.Headers.UserAgent.ToString();
     public bool IsAuthenticated => _actingFor.HasValue || (Principal?.Identity?.IsAuthenticated == true && UserId.HasValue);

@@ -327,7 +327,7 @@ public sealed class ThumbnailStep(IFileContentService content, PlainCopy plain, 
     private async Task OfficeAsync(StoredFile file, FileVersion version, CancellationToken ct)
     {
         if (file.CreatedBy is not { } owner) return;
-        var ticket = tickets.Issue(new ContentTicket(owner, "file", file.Id, version.Id, true, null, null), TimeSpan.FromMinutes(30));
+        var ticket = tickets.Issue(new ContentTicket(owner, "file", file.Id, version.Id, true, null, null, FromVault: true), TimeSpan.FromMinutes(30));
         var png = await office.RenderThumbnailAsync($"{office.CallbackBaseUrl}/api/v1/content/{Uri.EscapeDataString(ticket)}", file.Extension, $"thumb-{version.Id:N}", ct);
         if (png is null) return;
         using var bmp = SKBitmap.Decode(png);

@@ -1,4 +1,5 @@
 import { useEffect } from 'react'
+import VaultWatch from '@/features/drive/vault/VaultWatch'
 import { isInDesktopEditors, ooLogin } from '@/features/office/ooDesktop'
 import { useMe } from '@/hooks/useMe'
 import { useAuthStore } from '@/stores/auth'
@@ -14,5 +15,10 @@ export default function AppShell() {
   useEffect(() => {
     if (user && isInDesktopEditors()) ooLogin(user)
   }, [user])
-  return <MainLayout />
+  return (
+    <>
+      <VaultWatch />
+      <MainLayout />
+    </>
+  )
 }

@@ -2,6 +2,8 @@
 export const qk = {
   me: ['me'] as const,
   branding: ['branding'] as const,
+  /** Personal Vault (not under "drive": locking it resets every drive query). */
+  vault: ['vault'] as const,
   myDevices: ['devices', 'mine'] as const,
   devices: (params: object) => ['devices', 'all', params] as const,
   organizations: ['organizations'] as const,

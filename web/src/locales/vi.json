@@ -1067,6 +1067,27 @@
     "noneWithMe": "Người này chưa chia sẻ gì với bạn.",
     "noneByMe": "Bạn chưa chia sẻ gì với người này."
   },
+  "vault": {
+    "title": "Kho cá nhân",
+    "stateOpen": "Đang mở",
+    "stateLocked": "Đang khoá",
+    "stateNew": "Thiết lập để bảo vệ thêm",
+    "locked": "Đã khoá Kho cá nhân.",
+    "lock": "Khoá",
+    "unlock": "Mở khoá",
+    "setUp": "Thiết lập",
+    "isLocked": "Kho cá nhân đang khoá",
+    "locksAt": "Tự khoá lúc {{time}} nếu bạn không dùng",
+    "intro": "Chỗ trong Tài liệu của tôi dành cho giấy tờ quan trọng nhất, như hộ chiếu, hồ sơ thuế, hợp đồng.",
+    "unlockHint": "Đăng nhập lại bằng hai bước để xem tệp của bạn.",
+    "pointTwoSteps": "Chỉ mở sau khi bạn đăng nhập lại bằng hai bước.",
+    "pointLocks": "Tự khoá sau 20 phút không hoạt động.",
+    "pointPrivate": "Không chia sẻ được gì trong kho; khi khoá, tệp không hiện trong tìm kiếm hay mục gần đây.",
+    "pointBrowser": "Chỉ dùng trong trình duyệt: không đồng bộ xuống máy tính hay điện thoại.",
+    "notConfirmed": "Bạn chưa đăng nhập bằng hai bước. Hãy thử lại và xác nhận bước thứ hai.",
+    "noDrive": "Tài khoản này không có Tài liệu của tôi nên không có Kho cá nhân.",
+    "unlockFirst": "Hãy mở khoá Kho cá nhân trước"
+  },
   "myTemplates": {
     "create": "Tạo",
     "menu": "Từ mẫu",

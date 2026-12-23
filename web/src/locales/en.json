@@ -1095,6 +1095,27 @@
     "noneWithMe": "This person hasn't shared anything with you.",
     "noneByMe": "You haven't shared anything with this person."
   },
+  "vault": {
+    "title": "Personal Vault",
+    "stateOpen": "Unlocked",
+    "stateLocked": "Locked",
+    "stateNew": "Set up extra protection",
+    "locked": "Your Personal Vault is locked.",
+    "lock": "Lock",
+    "unlock": "Unlock",
+    "setUp": "Set up",
+    "isLocked": "Your Personal Vault is locked",
+    "locksAt": "Locks at {{time}} if you don't use it",
+    "intro": "A place in My files for what matters most, such as your passport, tax papers or contracts.",
+    "unlockHint": "Sign in again with two-step verification to see your files.",
+    "pointTwoSteps": "Opens only after you sign in again with two-step verification.",
+    "pointLocks": "Locks by itself after 20 minutes without activity.",
+    "pointPrivate": "Nothing in it can be shared, and it doesn't show up in search or recent files while it's locked.",
+    "pointBrowser": "Only available in the browser: it isn't synced to your computer or phone.",
+    "notConfirmed": "You weren't signed in with two-step verification. Try again and confirm the second step.",
+    "noDrive": "This account has no My files, so it can't have a Personal Vault.",
+    "unlockFirst": "Unlock your Personal Vault first"
+  },
   "myTemplates": {
     "create": "Create",
     "menu": "From a template",

@@ -40,6 +40,21 @@ public sealed class OffboardingSteps(IAppDbContext db, ISettingsService settings
         db.Folders.Add(folder);
         await db.SaveChangesAsync(ct);
         if (top.Count > 0) await mover.MoveAsync(adminId, new MoveItemsCommand(top, target.Id, folder.Id), trusted: true, ct);
+        // The organisation keeps what was in the person's vault too (OD-013): next to the rest, in a folder of its own.
+        if (await db.Workspaces.AsNoTracking().Where(w => w.OwnerId == user.Id && w.Type == WorkspaceType.Vault).Select(w => (Guid?)w.Id).FirstOrDefaultAsync(ct) is { } vault)
+        {
+            var kept = (await db.Folders.Where(f => f.WorkspaceId == vault && f.ParentId == null && !f.IsDeleted).Select(f => f.Id).ToListAsync(ct)).Select(id => new ItemRef("folder", id))
+                .Concat((await db.Files.Where(f => f.WorkspaceId == vault && f.FolderId == null && !f.IsDeleted).Select(f => f.Id).ToListAsync(ct)).Select(id => new ItemRef("file", id))).ToList();
+            if (kept.Count > 0)
+            {
+                files += await db.Files.CountAsync(f => f.WorkspaceId == vault && !f.IsDeleted, ct);
+                var inside = new Folder { WorkspaceId = target.Id, ParentId = folder.Id, Name = await StorageNames.UniqueFolderNameAsync(db, target.Id, folder.Id, VaultHandlers.Name, null, ct) };
+                inside.Path = StorageNames.FolderPath(folder, inside.Id);
+                db.Folders.Add(inside);
+                await db.SaveChangesAsync(ct);
+                await mover.MoveAsync(adminId, new MoveItemsCommand(kept, target.Id, inside.Id), trusted: true, ct);
+            }
+        }
         return new DriveMove(source.Id, target.Id, files, folder.Name);
     }
 
@@ -90,7 +105,7 @@ public sealed class OffboardingSteps(IAppDbContext db, ISettingsService settings
     /// <summary>Sites and Spaces (not personal drives, not deleted) the person owns.</summary>
     public async Task<List<Guid>> OwnedSpacesAsync(Guid userId, CancellationToken ct) =>
         await db.Workspaces.AsNoTracking()
-            .Where(w => w.Type != WorkspaceType.Personal && w.Status != SpaceStatus.Deleted
+            .Where(w => w.Type != WorkspaceType.Personal && w.Type != WorkspaceType.Vault && w.Status != SpaceStatus.Deleted
                 && (w.OwnerId == userId || db.WorkspaceMembers.Any(m => m.WorkspaceId == w.Id && m.UserId == userId && SiteOwners.Roles.Contains(m.MemberRole))))
             .Select(w => w.Id).ToListAsync(ct);
 

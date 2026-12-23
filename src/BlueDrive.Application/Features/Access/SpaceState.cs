@@ -10,8 +10,9 @@ namespace BlueDrive.Application.Features.Access;
 /// locked or archived = read only; deleted (in the system trash) = nothing; downloads off = no download / print / copy, and the Activity tab off =
 /// no activity, except for who manages the Space.
 /// </summary>
+/// <param name="Vault">Someone's Personal Vault (OD-013): closed to everybody but its owner in a session that opened it (<see cref="IVaultGate"/>).</param>
 /// <param name="AccessGroupIds">A site with restricted access (SP-310): who is in none of these groups has no right at all. Empty = not restricted.</param>
-public sealed record SpaceState(bool Locked, bool Deleted, bool NoDownload, bool ActivityManagersOnly, IReadOnlyList<Guid> AccessGroupIds)
+public sealed record SpaceState(bool Locked, bool Deleted, bool NoDownload, bool ActivityManagersOnly, IReadOnlyList<Guid> AccessGroupIds, bool Vault = false)
 {
     public static readonly SpaceState None = new(false, false, false, false, []);
 
@@ -26,12 +27,12 @@ public sealed record SpaceState(bool Locked, bool Deleted, bool NoDownload, bool
         return await db.Workspaces.AsNoTracking().Where(w => w.Id == id)
                    .Select(w => new
                    {
-                       w.IsLocked, w.Status, w.AllowDownload, w.ActivityForMembers,
+                       w.IsLocked, w.Status, w.AllowDownload, w.ActivityForMembers, w.Type,
                        Site = db.Sites.Where(s => s.SpaceId == w.Id).Select(s => new { s.LockState, s.AccessGroupIds }).FirstOrDefault(),
                    })
                    .FirstOrDefaultAsync(ct) is { } x
             ? new SpaceState(x.IsLocked || x.Status == SpaceStatus.Archived || x.Site?.LockState == SiteLockState.ReadOnly,
-                x.Status == SpaceStatus.Deleted || x.Site?.LockState == SiteLockState.NoAccess, !x.AllowDownload, !x.ActivityForMembers, x.Site?.AccessGroupIds ?? [])
+                x.Status == SpaceStatus.Deleted || x.Site?.LockState == SiteLockState.NoAccess, !x.AllowDownload, !x.ActivityForMembers, x.Site?.AccessGroupIds ?? [], x.Type == WorkspaceType.Vault)
             : None;
     }
 

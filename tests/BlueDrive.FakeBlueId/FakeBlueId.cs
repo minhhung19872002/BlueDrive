@@ -76,13 +76,18 @@ public sealed class FakeBlueId
         lock (_gate) return _otherDirectories.TryGetValue(tenant, out var d) ? d : _otherDirectories[tenant] = new FakeBlueIdDirectory();
     }
 
+    /// <summary>Values of <c>acr</c> (contract 5.3.1): one step, two steps.</summary>
+    public const string OneStep = "urn:blueid:acr:1fa";
+    public const string TwoStep = "urn:blueid:acr:mfa";
+
     public string ClientKeyPem() => ClientKey.ExportPkcs8PrivateKeyPem();
 
     /// <summary>An access token for BlueDrive as BlueID would issue it after sign-in (contract 5.3).</summary>
     /// <paramref name="scope"/>: the granted scopes (<c>scp</c>), e.g. <c>drive.admin</c> for the token BlueAdmin gets (contract 1.23 section 3.5);
     /// <paramref name="adminRoles"/>: <c>bid_admin_roles</c> (1.22); <paramref name="act"/>: the <c>act</c> claim of a support session (5.3).
     public string AccessToken(Person p, DateTime? issuedAt = null, string? audience = null, string? tenant = null, string? sid = null,
-        string? scope = null, string[]? adminRoles = null, object? act = null)
+        string? scope = null, string[]? adminRoles = null, object? act = null,
+        string acr = OneStep, DateTime? authTime = null)
     {
         // Each tenant's directory lists everyone given a token in it (a full round would otherwise disable the people of other tests).
         DirectoryOf(tenant ?? p.Tenant).EnsureUser(p);
@@ -98,7 +103,8 @@ public sealed class FakeBlueId
             ["iss"] = Issuer, ["aud"] = audience ?? Resource, ["sub"] = p.Sub.ToString(), ["tid"] = tenant ?? p.Tenant, ["acct"] = p.Guest ? "guest" : "member",
             ["idtyp"] = "user", ["sid"] = sid ?? p.Sid, ["jti"] = Guid.NewGuid().ToString("N"), ["client_id"] = ClientId, ["scp"] = "drive.read drive.write",
             ["roles"] = p.Roles, ["lic"] = p.Licenses, ["name"] = p.Name, ["preferred_username"] = p.Upn, ["email"] = p.Upn, ["ver"] = "1.0",
-            ["iat"] = Epoch(now), ["nbf"] = Epoch(now), ["exp"] = Epoch(now.AddMinutes(15)), ["auth_time"] = Epoch(now),
+            ["iat"] = Epoch(now), ["nbf"] = Epoch(now), ["exp"] = Epoch(now.AddMinutes(15)), ["auth_time"] = Epoch(authTime ?? now),
+            ["acr"] = acr,
         };
     }
 
@@ -182,7 +188,8 @@ public sealed class FakeBlueId
             throw new InvalidOperationException("Authorization request without code + PKCE S256 (contract 4).");
         if (q["resource"] != Resource) throw new InvalidOperationException("Authorization request without resource (contract 3.2).");
         var code = Guid.NewGuid().ToString("N");
-        lock (_gate) _codes[code] = new PendingCode(who, q["code_challenge"]!, q["nonce"], q["redirect_uri"]!);
+        lock (_gate) _codes[code] = new PendingCode(who, q["code_challenge"]!, q["nonce"], q["redirect_uri"]!,
+            q["acr_values"] == TwoStep ? TwoStep : OneStep, q["max_age"] == "0" ? Guid.NewGuid().ToString("N") : who.Sid);
         return code;
     }
 
@@ -205,14 +212,14 @@ public sealed class FakeBlueId
         var p = pending.Who;
         var idClaims = new Dictionary<string, object>
         {
-            ["iss"] = Issuer, ["aud"] = ClientId, ["sub"] = p.Sub.ToString(), ["tid"] = p.Tenant, ["acct"] = p.Guest ? "guest" : "member", ["sid"] = p.Sid,
+            ["iss"] = Issuer, ["aud"] = ClientId, ["sub"] = p.Sub.ToString(), ["tid"] = p.Tenant, ["acct"] = p.Guest ? "guest" : "member", ["sid"] = pending.Sid,
             ["name"] = p.Name, ["preferred_username"] = p.Upn, ["email"] = p.Upn, ["email_verified"] = true, ["iat"] = Epoch(now), ["exp"] = Epoch(now.AddMinutes(15)),
-            ["auth_time"] = Epoch(now), ["amr"] = new[] { "pwd" }, ["acr"] = "urn:blueid:acr:1fa", ["ver"] = "1.0",
+            ["auth_time"] = Epoch(now), ["amr"] = pending.Acr == TwoStep ? new[] { "pwd", "otp", "mfa" } : new[] { "pwd" }, ["acr"] = pending.Acr, ["ver"] = "1.0",
         };
         if (pending.Nonce is { } nonce) idClaims["nonce"] = nonce;
         return JsonSerializer.Serialize(new
         {
-            access_token = AccessToken(p, now), token_type = "Bearer", expires_in = 900, refresh_token = Guid.NewGuid().ToString("N"),
+            access_token = AccessToken(p, now, sid: pending.Sid, acr: pending.Acr), token_type = "Bearer", expires_in = 900, refresh_token = Guid.NewGuid().ToString("N"),
             id_token = Sign("JWT", idClaims), scope = "openid profile email offline_access drive.read drive.write",
         });
     }
@@ -331,7 +338,7 @@ public sealed class FakeBlueId
 
     private static long Epoch(DateTime t) => new DateTimeOffset(DateTime.SpecifyKind(t, DateTimeKind.Utc)).ToUnixTimeSeconds();
 
-    private sealed record PendingCode(Person Who, string Challenge, string? Nonce, string RedirectUri);
+    private sealed record PendingCode(Person Who, string Challenge, string? Nonce, string RedirectUri, string Acr, string Sid);
 
     private sealed class BadRequest(string error) : Exception(error);
 

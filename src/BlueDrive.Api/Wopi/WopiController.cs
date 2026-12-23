@@ -100,8 +100,8 @@ public sealed class WopiLaunchController(WopiOptions options, WopiKeys keys, Wop
 /// </summary>
 [Route("api/v1/wopi/files/{id:guid}"), AllowAnonymous]
 public sealed class WopiFilesController(WopiOptions options, WopiTokens tokens, WopiDiscovery discovery, IAppDbContext db, IItemPermissionService engine,
-    IFileContentService content, ISender mediator, Microsoft.Extensions.Options.IOptions<BlueDrive.Infrastructure.Storage.StorageOptions> storage, TimeProvider clock)
-    : ControllerBase
+    IFileContentService content, ISender mediator, Microsoft.Extensions.Options.IOptions<BlueDrive.Infrastructure.Storage.StorageOptions> storage, TimeProvider clock,
+    IVaultGate vault) : ControllerBase
 {
     private const string LockHeader = "X-WOPI-Lock";
 
@@ -240,6 +240,7 @@ public sealed class WopiFilesController(WopiOptions options, WopiTokens tokens, 
             [new Claim("sub", uid.ToString()), new Claim("tid", who.FindFirst("tid")?.Value ?? ""), new Claim("preferred_username", who.FindFirst("name")?.Value ?? "")],
             "wopi", "preferred_username", null));
         if (!await db.Users.AnyAsync(u => u.Id == uid && u.IsActive, ct)) return (NotFound(), null);
+        vault.OpenForRequest(uid); // the token was given for this file while they could open it, and must be able to save it
         var (rights, locked) = await engine.GetWithLockAsync(uid, id, ct);
         if (!rights.Has(AccessRight.ViewItems)) return (NotFound(), null);
         var file = await db.Files.AsNoTracking().FirstOrDefaultAsync(f => f.Id == id && !f.IsDeleted, ct);

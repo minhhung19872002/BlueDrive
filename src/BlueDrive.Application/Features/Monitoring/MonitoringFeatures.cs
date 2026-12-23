@@ -140,7 +140,7 @@ public static class StorageStats
             {
                 var orgs = await db.Organizations.AsNoTracking().Where(o => orgPath == null || o.Path.StartsWith(orgPath)).Select(o => new { o.Id, o.Code, o.Name, o.Path }).ToListAsync(ct);
                 var users = await db.Users.AsNoTracking().Where(u => u.OrganizationId != null).Select(u => new { u.OrganizationId, u.UsedBytes, u.QuotaBytes }).ToListAsync(ct);
-                var groupWs = await db.Workspaces.AsNoTracking().Where(w => w.Type != WorkspaceType.Personal && w.OrganizationId != null).Select(w => new { w.OrganizationId, w.UsedBytes, w.QuotaBytes }).ToListAsync(ct);
+                var groupWs = await db.Workspaces.AsNoTracking().Where(w => w.Type != WorkspaceType.Personal && w.Type != WorkspaceType.Vault && w.OrganizationId != null).Select(w => new { w.OrganizationId, w.UsedBytes, w.QuotaBytes }).ToListAsync(ct);
                 var files = await db.Files.AsNoTracking().Where(f => !f.IsDeleted && f.UploaderOrganizationId != null).GroupBy(f => f.UploaderOrganizationId).Select(g => new { g.Key, Count = g.Count() }).ToListAsync(ct);
                 // A unit's usage includes its sub-units (tree roll-up).
                 return orgs.Where(o => term.Length == 0 || TextUtil.Unaccent(o.Name).Contains(term) || o.Code.ToLowerInvariant().Contains(term)).Select(o =>
@@ -154,7 +154,7 @@ public static class StorageStats
             }
             case "workspace":
             {
-                var q = db.Workspaces.AsNoTracking().Where(w => w.Type != WorkspaceType.Personal);
+                var q = db.Workspaces.AsNoTracking().Where(w => w.Type != WorkspaceType.Personal && w.Type != WorkspaceType.Vault);
                 if (orgPath is not null) q = q.Where(w => w.Organization != null && w.Organization.Path.StartsWith(orgPath));
                 var rows = await q.Select(w => new { w.Id, w.Name, Owner = w.Owner!.FullName, w.UsedBytes, w.QuotaBytes, Files = db.Files.Count(f => f.WorkspaceId == w.Id && !f.IsDeleted) }).ToListAsync(ct);
                 return rows.Where(r => term.Length == 0 || TextUtil.Unaccent(r.Name).Contains(term)).Select(r => new UsageRow(r.Id, r.Name, null, $"Trưởng nhóm: {r.Owner}", r.UsedBytes, r.QuotaBytes, r.Files)).ToList();
@@ -181,7 +181,7 @@ public sealed class StorageTotalsHandler(IAppDbContext db, IDiskInfo disk) : IRe
 {
     public async Task<StorageTotals> Handle(StorageTotalsQuery q, CancellationToken ct)
     {
-        var ws = await db.Workspaces.AsNoTracking().GroupBy(w => w.Type == WorkspaceType.Personal)
+        var ws = await db.Workspaces.AsNoTracking().Where(w => w.Type != WorkspaceType.Vault).GroupBy(w => w.Type == WorkspaceType.Personal)
             .Select(g => new { Personal = g.Key, Used = g.Sum(w => w.UsedBytes), Quota = g.Sum(w => w.QuotaBytes), Count = g.Count() }).ToListAsync(ct);
         var personal = ws.FirstOrDefault(x => x.Personal);
         var group = ws.FirstOrDefault(x => !x.Personal);

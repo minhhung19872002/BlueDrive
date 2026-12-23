@@ -153,7 +153,9 @@ export default function FileViewer({ fileId, onClose, prevId, nextId, onNavigate
   const canEditImage =
     !!f && !!editedMime(f.extension) && f.access.canEdit && f.access.canDownload && !f.access.workspaceLocked && !f.contentBlocked && !f.watermark
 
-  const desktopApp = desktopAppOf(f?.extension)
+  // OD-013: files of the Personal Vault are not shared and stay in the browser.
+  const inVault = f?.workspaceType === 'vault'
+  const desktopApp = inVault ? null : desktopAppOf(f?.extension)
   const office = !!f && isOfficeFile(f.extension) && !f.contentBlocked
   const officeEditable = office && isOfficeEditable(f.extension) && f.access.canEdit && !f.access.workspaceLocked
   const openEditor = () => f && navigate(editorUrl(f.id, !officeEditable))
@@ -170,7 +172,7 @@ export default function FileViewer({ fileId, onClose, prevId, nextId, onNavigate
         {
           key: 'info',
           label: t('viewer.tabInfo'),
-          children: <InfoPanel subject={{ kind: 'file', id: fileId }} onManageAccess={(target) => (target.type === 'file' ? setSharing(true) : setAccessTarget(target))} />,
+          children: <InfoPanel subject={{ kind: 'file', id: fileId }} onManageAccess={inVault ? undefined : (target) => (target.type === 'file' ? setSharing(true) : setAccessTarget(target))} />,
         },
         ...(extraTabs ?? []),
       ]}
@@ -286,7 +288,7 @@ export default function FileViewer({ fileId, onClose, prevId, nextId, onNavigate
               <Button icon={<PrinterOutlined />} onClick={() => void print()} aria-label={t('viewer.print')} />
             </Tooltip>
           )}
-          {f && (
+          {f && !inVault && (
             <Tooltip title={t('actions.share')}>
               <Button icon={<ShareAltOutlined />} onClick={() => setSharing(true)}>
                 {!isMobile && t('actions.share')}

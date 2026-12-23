@@ -1131,5 +1131,13 @@
  "Cột \"{0}\" không cho trùng giá trị nên không dùng chung cho cả bộ được.": "The column \"{0}\" requires unique values, so it can't be shared by the whole set.",
  "Bộ tài liệu có hơn {0} tệp, không ghi phiên bản cả bộ được.": "The document set has more than {0} files, so a version of the whole set can't be saved.",
  "Bộ tài liệu đã có {0} phiên bản.": "The document set already has {0} versions.",
- "Cột \"{0}\" dùng chung cho cả bộ tài liệu; hãy sửa ở bộ tài liệu.": "The column \"{0}\" is shared by the whole document set; change it on the document set."
+ "Cột \"{0}\" dùng chung cho cả bộ tài liệu; hãy sửa ở bộ tài liệu.": "The column \"{0}\" is shared by the whole document set; change it on the document set.",
+ "Kho cá nhân": "Personal Vault",
+ "Hãy đăng nhập lại bằng hai bước để mở Kho cá nhân.": "Sign in again with two-step verification to open your Personal Vault.",
+ "Tài khoản này không có Tài liệu của tôi nên không có Kho cá nhân.": "This account has no My files, so it can't have a Personal Vault.",
+ "\"{0}\" đang được chia sẻ. Hãy ngừng chia sẻ trước khi đưa vào Kho cá nhân.": "\"{0}\" is shared. Stop sharing it before you move it to your Personal Vault.",
+ "Kho cá nhân chỉ chủ sở hữu mở được. Để điều tra, dùng vụ việc eDiscovery.": "Only its owner can open a Personal Vault. To investigate, use an eDiscovery case.",
+ "Hãy chuyển tư liệu ra khỏi Kho cá nhân trước.": "Move the item out of your Personal Vault first.",
+ "Tệp trong Kho cá nhân chỉ mở được trong trình duyệt.": "Files in your Personal Vault can only be opened in the browser.",
+ "Kho cá nhân: chỉ chủ sở hữu mở được, sau khi đăng nhập lại bằng hai bước; không chia sẻ được.": "Personal Vault: only its owner can open it, after signing in again with two-step verification; nothing in it can be shared."
 }

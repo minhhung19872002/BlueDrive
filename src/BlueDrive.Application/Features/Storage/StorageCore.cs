@@ -13,6 +13,7 @@ public sealed class QuotaService(IAppDbContext db, ISettingsService settings, IA
 {
     public async Task EnsureAvailableAsync(Guid workspaceId, long additionalBytes, CancellationToken ct)
     {
+        workspaceId = await BilledToAsync(workspaceId, ct);
         var ws = await db.Workspaces.AsNoTracking().Where(w => w.Id == workspaceId).Select(w => new { w.QuotaBytes, w.UsedBytes, w.Name, w.Type }).FirstOrDefaultAsync(ct)
                  ?? throw new NotFoundException("Không tìm thấy nhóm tài nguyên.");
         if (ws.QuotaBytes > 0 && ws.UsedBytes + additionalBytes > ws.QuotaBytes)
@@ -31,6 +32,12 @@ public sealed class QuotaService(IAppDbContext db, ISettingsService settings, IA
                 throw new AppException($"Hệ thống đã dùng hết dung lượng chung ({TextUtil.FormatBytes(used)}/{TextUtil.FormatBytes(tenant)}). Vui lòng liên hệ quản trị viên.", 413) { Code = ErrorCodes.QuotaExceeded };
         }
     }
+
+    /// <summary>A Personal Vault has no quota of its own: its files count on the person's drive.</summary>
+    public async Task<Guid> BilledToAsync(Guid workspaceId, CancellationToken ct) =>
+        await db.Workspaces.AsNoTracking().Where(v => v.Id == workspaceId && v.Type == WorkspaceType.Vault)
+            .Select(v => db.Workspaces.Where(w => w.OwnerId == v.OwnerId && w.Type == WorkspaceType.Personal).Select(w => (Guid?)w.Id).FirstOrDefault())
+            .FirstOrDefaultAsync(ct) ?? workspaceId;
 
     private async Task<long> TenantQuotaBytesAsync(CancellationToken ct) => (long)(await settings.GetAsync(SettingKeys.QuotaTenantGb, 0.0, ct) * 1024L * 1024 * 1024);
 
@@ -63,6 +70,7 @@ public sealed class QuotaService(IAppDbContext db, ISettingsService settings, IA
     public async Task ReserveAsync(Guid workspaceId, long bytes, CancellationToken ct)
     {
         if (bytes <= 0) return;
+        workspaceId = await BilledToAsync(workspaceId, ct);
         var taken = await db.Workspaces.Where(w => w.Id == workspaceId && (w.QuotaBytes <= 0 || w.UsedBytes + bytes <= w.QuotaBytes))
             .ExecuteUpdateAsync(s => s.SetProperty(w => w.UsedBytes, w => w.UsedBytes + bytes), ct);
         if (taken == 0)
@@ -78,6 +86,7 @@ public sealed class QuotaService(IAppDbContext db, ISettingsService settings, IA
     public async Task AddUsageAsync(Guid workspaceId, long delta, CancellationToken ct)
     {
         if (delta == 0) return;
+        workspaceId = await BilledToAsync(workspaceId, ct);
         await db.Workspaces.Where(w => w.Id == workspaceId)
             .ExecuteUpdateAsync(s => s.SetProperty(w => w.UsedBytes, w => w.UsedBytes + delta < 0 ? 0 : w.UsedBytes + delta), ct);
         await AfterChangeAsync(workspaceId, delta, ct);

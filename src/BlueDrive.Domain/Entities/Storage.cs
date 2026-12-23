@@ -262,6 +262,17 @@ public class DesktopLink : Entity
     public DateTime ExpiresAt { get; set; }
 }
 
+/// <summary>OD-013: a sign-in session in which the person opened their vault.</summary>
+public class VaultSession : Entity
+{
+    public Guid UserId { get; set; }
+    /// <summary>The BlueID session (claim <c>sid</c>).</summary>
+    public string SessionId { get; set; } = "";
+    /// <summary>The sign-in it was opened with (claim <c>auth_time</c>): used once.</summary>
+    public DateTime SignedInAt { get; set; }
+    public DateTime ExpiresAt { get; set; }
+}
+
 public class RecentItem : Entity
 {
     public Guid UserId { get; set; }

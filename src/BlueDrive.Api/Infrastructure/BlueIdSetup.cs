@@ -153,10 +153,18 @@ public static class BlueIdSetup
                 o.TokenValidationParameters.NameClaimType = "name";
                 // A user-level revocation applies to sign-ins at or before the event (contract 7.5): keep iat.
                 o.ClaimActions.Remove("iat");
+                // How the person signed in (contract 5.3.1): the Personal Vault asks for two steps.
+                o.ClaimActions.Remove("acr");
                 o.Events.OnRedirectToIdentityProvider = ctx =>
                 {
                     ctx.ProtocolMessage.SetParameter("resource", settings.Resource);
                     ctx.ProtocolMessage.SetParameter("claims", ClaimsRequest(ctx.Properties.Items.TryGetValue("claims", out var c) ? c : null));
+                    if (ctx.Properties.Items.ContainsKey(TwoSteps))
+                    {
+                        // Sign in again now, with two steps (contract 4.2, 5.3.1): a new session at BlueID.
+                        ctx.ProtocolMessage.SetParameter("acr_values", "urn:blueid:acr:mfa");
+                        ctx.ProtocolMessage.SetParameter("max_age", "0");
+                    }
                     return Task.CompletedTask;
                 };
                 o.Events.OnPushAuthorization = async ctx =>
@@ -207,6 +215,12 @@ public static class BlueIdSetup
                 o.Events.OnRemoteFailure = ctx =>
                 {
                     ctx.HandleResponse();
+                    // The person gave up signing in again: they are still signed in, back to where they came from.
+                    if (ctx.Properties is { RedirectUri: { Length: > 0 } back } again && again.Items.ContainsKey(TwoSteps))
+                    {
+                        ctx.Response.Redirect(back.Split('?')[0]);
+                        return Task.CompletedTask;
+                    }
                     ctx.Response.Redirect("/login?error=" + Uri.EscapeDataString(ctx.Failure?.Message ?? "signin_failed"));
                     return Task.CompletedTask;
                 };
@@ -379,9 +393,10 @@ public static class BlueIdSetup
     /// <summary>The BFF entry points of the web: sign in (optionally with the claims an API asked for, contract 7.6) and sign out.</summary>
     public static void MapBlueIdBff(this IEndpointRouteBuilder app)
     {
-        app.MapGet("/api/v1/auth/signin", (string? returnUrl, string? claims) =>
+        app.MapGet("/api/v1/auth/signin", (string? returnUrl, string? claims, bool? twoSteps) =>
         {
             var props = new AuthenticationProperties { RedirectUri = LocalUrl(returnUrl) };
+            if (twoSteps == true) props.Items[TwoSteps] = "1";
             if (claims is { Length: > 0 and < 2048 }) props.Items["claims"] = claims;
             return Results.Challenge(props, [OidcScheme]);
         }).AllowAnonymous();
@@ -462,6 +477,9 @@ public static class BlueIdSetup
     }
 
     /// <summary>{"access_token":{"xms_cc":{"values":["cp1"]}, "nbf": …}}: always cp1 (contract 7.6); nbf only from a well-formed demand.</summary>
+    /// <summary>Property of a sign-in asked for again with two steps.</summary>
+    private const string TwoSteps = "two_steps";
+
     private static string ClaimsRequest(string? demandBase64Url)
     {
         var accessToken = new Dictionary<string, object> { ["xms_cc"] = new { values = new[] { "cp1" } } };

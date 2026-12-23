@@ -33,9 +33,10 @@ public interface IItemPermissionService
     Task<(AccessRight Rights, bool Locked)> GetWithLockAsync(Guid userId, Guid itemId, CancellationToken ct = default);
 }
 
+/// <param name="vault">Whether the person's vault is open in this request; none = always closed.</param>
 /// <param name="settings">Organisation settings read by a decision (<see cref="Application.Settings.SettingKeys.GuestCanShare"/>); none = their defaults.</param>
 public sealed class ItemPermissionService(IAppDbContext db, IPermissionService rbac, IMemoryCache cache, TimeProvider clock, Labels labels,
-    ISettingsService? settings = null) : IItemPermissionService
+    ISettingsService? settings = null, IVaultGate? vault = null) : IItemPermissionService
 {
     private static readonly TimeSpan CacheFor = TimeSpan.FromMinutes(5);
     /// <summary>
@@ -90,6 +91,13 @@ public sealed class ItemPermissionService(IAppDbContext db, IPermissionService r
                 var rights = state.Apply(Restrictions.Apply(user, node.OwnerUserId == userId, direct, membership, await FileFactsAsync(node.Kind, node.Id, ct), locked: false), user.Principals);
                 var label = node.Kind is SecurableKind.File or SecurableKind.Folder ? (await labels.ForAsync(node.Id, ct))?.Label : null;
                 result = (Labels.Apply(label, node.Space, membership, rights, user.Guest && node.OwnerUserId != userId), state.Locked);
+                if (state.Vault)
+                {
+                    // The answer depends on the session, not only on the person: never kept past this request. Nothing is shared from inside.
+                    decisions = false;
+                    var open = node.OwnerUserId == userId && vault is not null && await vault.IsOpenAsync(userId, ct);
+                    result = open ? (result.Item1 & ~Restrictions.User.Sharing, result.Item2) : (AccessRight.None, false);
+                }
             }
         }
         _request[(userId, itemId)] = result;
@@ -138,6 +146,7 @@ public sealed class ItemPermissionService(IAppDbContext db, IPermissionService r
         if (space.Deleted) restrictions.Add("Không gian đã bị xóa (đang trong thùng rác hệ thống): không ai truy cập được.");
         else if (space.ShutsOut(user.Principals)) restrictions.Add("Site giới hạn truy cập theo nhóm: chỉ thành viên các nhóm được phép vào được.");
         else if (space.Locked) restrictions.Add("Không gian đang bị khóa hoặc đã lưu trữ: chỉ còn quyền đọc.");
+        if (space.Vault) restrictions.Add("Kho cá nhân: chỉ chủ sở hữu mở được, sau khi đăng nhập lại bằng hai bước; không chia sẻ được.");
         if (space.NoDownload) restrictions.Add("Không gian tắt tải xuống: chỉ người quản lý Space tải xuống, in, sao chép được.");
         var facts = await FileFactsAsync(node.Kind, node.Id, ct);
         if (node.Kind == SecurableKind.Page && facts is { Published: false }) restrictions.Add("Trang chưa xuất bản: chỉ người tạo, người sửa và người duyệt thấy.");

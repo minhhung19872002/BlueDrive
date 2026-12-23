@@ -1,6 +1,6 @@
 import { useMemo, useState, type ReactNode } from 'react'
 import { Alert, Breadcrumb, Button, Empty, Grid, Input, Modal, Select, Spin, Typography } from 'antd'
-import { ApartmentOutlined, FolderAddOutlined, FolderOutlined, HomeOutlined, RightOutlined, SearchOutlined, TeamOutlined } from '@ant-design/icons'
+import { ApartmentOutlined, FolderAddOutlined, FolderOutlined, HomeOutlined, RightOutlined, SafetyCertificateOutlined, SearchOutlined, TeamOutlined } from '@ant-design/icons'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { copyItems, createFolder, getFolderInfo, listItems, moveItems } from '@/api/drive'
@@ -12,6 +12,7 @@ import { normalizeText } from '@/utils/tree'
 import FileTypeIcon from '../components/FileTypeIcon'
 import { useClearClipboardIfContains } from '../useClipboard'
 import { useMyWorkspaces } from '../hooks'
+import { useVault } from '../vault/useVault'
 import NameModal from './NameModal'
 import type { DriveItem, ItemRef, Workspace } from '@/types/drive'
 
@@ -34,6 +35,7 @@ export default function CopyMoveModal({ request, onClose }: { request: CopyMoveR
   const narrow = !screens.md
   const queryClient = useQueryClient()
   const workspaces = useMyWorkspaces()
+  const vault = useVault().data
   const clearClipboard = useClearClipboardIfContains()
   const [where, setWhere] = useState<{ workspaceId: string; folderId: string | null }>({
     workspaceId: request.workspaceId,
@@ -66,6 +68,8 @@ export default function CopyMoveModal({ request, onClose }: { request: CopyMoveR
 
   const ws = workspaces.data?.find((w) => w.id === where.workspaceId)
   const wsName = (w: Workspace | undefined) => (!w ? '' : w.type === 'personal' ? t('menu.myDrive') : w.name)
+  const inVault = !!vault?.workspaceId && where.workspaceId === vault.workspaceId
+  const placeName = inVault ? t('vault.title') : wsName(ws)
   const canWriteHere = (info.data?.access.canUpload ?? false) && !ws?.isLocked
   const samePlace = isMove && where.workspaceId === request.workspaceId && where.folderId === (request.folderId ?? null)
 
@@ -120,13 +124,28 @@ export default function CopyMoveModal({ request, onClose }: { request: CopyMoveR
       onChange={(v: string) => go(v, null)}
       showSearch
       optionFilterProp="label"
-      options={(workspaces.data ?? []).map((w) => ({ value: w.id, label: wsName(w), disabled: w.isLocked }))}
+      options={[
+        ...(vault?.workspaceId ? [{ value: vault.workspaceId, label: t('vault.title'), disabled: !vault.open }] : []),
+        ...(workspaces.data ?? []).map((w) => ({ value: w.id, label: wsName(w), disabled: w.isLocked })),
+      ]}
     />
   ) : (
     <nav className="bd-picker-side" aria-label={t('drive.picker.places')}>
       <div className="bd-picker-title">{title}</div>
       <div className="bd-picker-subtitle">{t('drive.picker.count', { count: request.items.length })}</div>
       {places.personal.map((w) => place(w, <FolderOutlined />))}
+      {vault?.workspaceId && (
+        <button
+          type="button"
+          className={inVault ? 'bd-picker-place bd-picker-place-active' : 'bd-picker-place'}
+          disabled={!vault.open}
+          title={vault.open ? t('vault.title') : t('vault.unlockFirst')}
+          onClick={() => go(vault.workspaceId!, null)}
+        >
+          <SafetyCertificateOutlined />
+          <span className="bd-picker-place-name">{t('vault.title')}</span>
+        </button>
+      )}
       {places.groups.length > 0 && <div className="bd-picker-section">{t('drive.picker.groups')}</div>}
       {places.groups.map((w) => place(w, <TeamOutlined />))}
       {places.units.length > 0 && <div className="bd-picker-section">{t('drive.picker.units')}</div>}
@@ -193,7 +212,7 @@ export default function CopyMoveModal({ request, onClose }: { request: CopyMoveR
                 {
                   title: (
                     <a onClick={() => go(where.workspaceId, null)}>
-                      <HomeOutlined /> {wsName(ws) || info.data?.workspaceName}
+                      <HomeOutlined /> {placeName || info.data?.workspaceName}
                     </a>
                   ),
                 },
@@ -242,7 +261,7 @@ export default function CopyMoveModal({ request, onClose }: { request: CopyMoveR
       </div>
       {naming && (
         <NameModal
-          title={t('drive.newFolderIn', { name: info.data?.id ? info.data.name : wsName(ws) })}
+          title={t('drive.newFolderIn', { name: info.data?.id ? info.data.name : placeName })}
           label={t('drive.folderName')}
           onSubmit={async (name) => {
             const f = await createFolder(where.workspaceId, where.folderId, name)

@@ -103,7 +103,7 @@ public sealed class GetGroupDashboardHandler(IAppDbContext db, ICurrentUser me, 
         return (await cache.GetOrCreateAsync($"dash:group:{uid}", async e =>
         {
             e.AbsoluteExpirationRelativeToNow = TimeSpan.FromMinutes(1);
-            var groups = await db.Workspaces.AsNoTracking().Where(w => w.Type != WorkspaceType.Personal && (w.OwnerId == uid || w.Members.Any(m => m.UserId == uid)))
+            var groups = await db.Workspaces.AsNoTracking().Where(w => w.Type != WorkspaceType.Personal && w.Type != WorkspaceType.Vault && (w.OwnerId == uid || w.Members.Any(m => m.UserId == uid)))
                 .OrderByDescending(w => w.UsedBytes)
                 .Select(w => new GroupLinkDto(w.Id, w.Name, w.Members.Where(m => m.UserId == uid).Select(m => (WorkspaceMemberRole?)m.MemberRole).FirstOrDefault(),
                     w.OwnerId == uid, w.UsedBytes, w.QuotaBytes, w.IsLocked))

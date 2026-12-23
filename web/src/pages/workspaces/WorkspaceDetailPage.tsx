@@ -3,12 +3,13 @@ import { App, Button, Space, Tabs, Tag, Typography } from 'antd'
 import { BarChartOutlined, EditOutlined, FolderOutlined, HistoryOutlined, HomeOutlined, LockOutlined, SafetyOutlined, ShareAltOutlined, TableOutlined, TeamOutlined, UnlockOutlined } from '@ant-design/icons'
 import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
-import { useParams, useSearchParams } from 'react-router-dom'
+import { Navigate, useParams, useSearchParams } from 'react-router-dom'
 import { qk } from '@/api/queryKeys'
 import { getWorkspace, setWorkspaceLock } from '@/api/workspaces'
 import PageHeader from '@/components/PageHeader'
 import FileExplorer from '@/features/drive/explorer/FileExplorer'
 import { useFolderSearchParam } from '@/features/drive/useFolderSearchParam'
+import { useVault } from '@/features/drive/vault/useVault'
 import { useOfficeNewExtensions } from '@/features/office/useOfficeNewMenu'
 import WorkspaceActivityTab from '@/features/workspaces/WorkspaceActivityTab'
 import LibraryViewTab from '@/features/libraries/LibraryViewTab'
@@ -24,8 +25,17 @@ import { useApiMutation } from '@/hooks/useApiMutation'
 import { useCan } from '@/hooks/usePermissions'
 import { useAuthStore } from '@/stores/auth'
 
-/** Group / organization workspace (#28–38): header with members & lock, then the shared FileExplorer. */
+/** A link made from a workspace id may name the Personal Vault (OD-013), which has a page of its own. */
 export default function WorkspaceDetailPage() {
+  const { id } = useParams<{ id: string }>()
+  const [folderId] = useFolderSearchParam()
+  const vault = useVault()
+  if (id && vault.data?.workspaceId === id) return <Navigate to={folderId ? `/vault?folder=${folderId}` : '/vault'} replace />
+  return <WorkspaceDetail />
+}
+
+/** Group / organization workspace (#28–38): header with members & lock, then the shared FileExplorer. */
+function WorkspaceDetail() {
   const { id = '' } = useParams<{ id: string }>()
   const { t } = useTranslation()
   const { modal } = App.useApp()

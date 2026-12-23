@@ -11,7 +11,10 @@ using Microsoft.EntityFrameworkCore;
 namespace BlueDrive.Application.Features.Storage;
 
 /// <summary>Short-lived signed payload behind /api/v1/content/{token} (works for &lt;video src&gt;, downloads, ONLYOFFICE).</summary>
-public sealed record ContentTicket(Guid UserId, string Kind, Guid? FileId, Guid? VersionId, bool Inline, IReadOnlyList<ItemRef>? Items, string? ZipName);
+/// <param name="FromVault">Made by the Worker for a picture of the document: reads it whether or not the person's vault is open (OD-013).</param>
+/// <param name="SessionId">The sign-in it was given to (set by <see cref="ContentTicketService"/>): files of the vault are read with it only while that session has the vault open.</param>
+public sealed record ContentTicket(Guid UserId, string Kind, Guid? FileId, Guid? VersionId, bool Inline, IReadOnlyList<ItemRef>? Items, string? ZipName, bool FromVault = false,
+    string? SessionId = null);
 
 public interface IContentTicketService
 {
@@ -19,12 +22,12 @@ public interface IContentTicketService
     ContentTicket? Read(string token);
 }
 
-public sealed class ContentTicketService(IDataProtectionProvider provider) : IContentTicketService
+public sealed class ContentTicketService(IDataProtectionProvider provider, ICurrentUser me) : IContentTicketService
 {
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
     private readonly ITimeLimitedDataProtector _protector = provider.CreateProtector("BlueDrive.ContentTicket.v1").ToTimeLimitedDataProtector();
 
-    public string Issue(ContentTicket ticket, TimeSpan lifetime) => _protector.Protect(JsonSerializer.Serialize(ticket, Json), lifetime);
+    public string Issue(ContentTicket ticket, TimeSpan lifetime) => _protector.Protect(JsonSerializer.Serialize(ticket with { SessionId = me.SignIn?.SessionId }, Json), lifetime);
 
     public ContentTicket? Read(string token)
     {

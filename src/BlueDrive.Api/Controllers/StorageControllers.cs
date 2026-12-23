@@ -18,6 +18,25 @@ using tusdotnet.Stores;
 
 namespace BlueDrive.Api.Controllers;
 
+/// <summary>Kho cá nhân (OD-013): mở sau khi đăng nhập lại bằng hai bước, tự khoá khi không dùng.</summary>
+[Route("api/v1/vault")]
+public class VaultController : ApiControllerBase
+{
+    [HttpGet]
+    public Task<VaultDto> Get() => Mediator.Send(new GetVaultQuery());
+
+    /// <summary>Mở kho trong phiên này (lần đầu thì tạo). 403 <c>vault_sign_in</c>: cần đăng nhập lại bằng hai bước trước.</summary>
+    [HttpPost("open")]
+    public Task<VaultDto> Open() => Mediator.Send(new OpenVaultCommand());
+
+    /// <summary>Người dùng vẫn đang làm việc: tính lại thời gian tự khoá.</summary>
+    [HttpPost("extend")]
+    public Task<VaultDto> Extend() => Mediator.Send(new ExtendVaultCommand());
+
+    [HttpPost("lock")]
+    public Task<VaultDto> Lock([FromQuery] bool here = false) => Mediator.Send(new LockVaultCommand(here));
+}
+
 public sealed record PhotoAlbumBody(string Name, IReadOnlyList<Guid>? FileIds);
 
 public sealed record PhotoAlbumUpdateBody(string? Name, Guid? CoverFileId);
@@ -670,7 +689,8 @@ public class UploadsController : ApiControllerBase
 /// <summary>Truyền nội dung tệp theo URL ký (hỗ trợ Range để tua video), hoặc zip nhiều mục.</summary>
 [Route("api/v1/content")]
 [AllowAnonymous]
-public class ContentController(IContentTicketService tickets, IFileContentService content, IResourceAuthorizationService auth, IAppDbContext db) : ApiControllerBase
+public class ContentController(IContentTicketService tickets, IFileContentService content, IResourceAuthorizationService auth, IAppDbContext db,
+    Application.Features.Access.IVaultGate vault) : ApiControllerBase
 {
     [HttpGet("{token}")]
     public async Task Get(string token)
@@ -682,6 +702,8 @@ public class ContentController(IContentTicketService tickets, IFileContentServic
             await Response.WriteAsJsonAsync(ProblemFactory.Create(410, "Liên kết đã hết hạn hoặc không hợp lệ. Vui lòng mở lại tài liệu."));
             return;
         }
+        if (ticket.FromVault) vault.OpenForRequest(ticket.UserId);
+        else if (ticket.SessionId is { } session) vault.ReadAs(ticket.UserId, session);
         if (ticket.Kind == "zip")
         {
             await StreamZipAsync(ticket);
@@ -747,7 +769,7 @@ public class ContentController(IContentTicketService tickets, IFileContentServic
             return;
         }
         var version = await db.FileVersions.AsNoTracking().FirstAsync(v => v.Id == ticket.VersionId);
-        await ContentStreaming.WriteFileAsync(HttpContext, content, version, file.Name, file.MimeType, ticket.Inline);
+        await ContentStreaming.WriteFileAsync(HttpContext, content, version, file.Name, file.MimeType, ticket.Inline, keep: !vault.Used);
     }
 
     /// <summary>Comment attachments are visible to everyone who can view the commented file.</summary>
@@ -775,7 +797,7 @@ public class ContentController(IContentTicketService tickets, IFileContentServic
         }
         var (key, encrypted, wrapped) = BlueDrive.Infrastructure.Media.DerivedKeys.Parse(composed);
         var stream = await content.OpenReadAsync(key, encrypted, wrapped, HttpContext.RequestAborted);
-        Response.Headers.CacheControl = "private, max-age=21600";
+        Response.Headers.CacheControl = vault.Used ? "no-store" : "private, max-age=21600";
         await Results.File(stream, "image/jpeg").ExecuteAsync(HttpContext);
     }
 
@@ -810,11 +832,11 @@ public static class ContentStreaming
     }
 
     /// <summary>Range-enabled streaming of a (possibly encrypted) version without loading it into memory.</summary>
-    public static async Task WriteFileAsync(HttpContext ctx, IFileContentService content, Domain.Entities.FileVersion version, string fileName, string mime, bool inline)
+    public static async Task WriteFileAsync(HttpContext ctx, IFileContentService content, Domain.Entities.FileVersion version, string fileName, string mime, bool inline, bool keep = true)
     {
         var stream = await content.OpenReadAsync(version, ctx.RequestAborted);
         ctx.Response.Headers.ContentDisposition = Disposition(inline ? "inline" : "attachment", fileName);
-        ctx.Response.Headers.CacheControl = "private, max-age=3600";
+        ctx.Response.Headers.CacheControl = keep ? "private, max-age=3600" : "no-store";
         ctx.Response.Headers["X-Content-Type-Options"] = "nosniff";
         // Never let user content run scripts in our origin (SVG/HTML).
         if (ActiveTypes.Contains(mime)) ctx.Response.Headers.ContentSecurityPolicy = "sandbox; default-src 'none'; img-src 'self' data:; style-src 'unsafe-inline'";

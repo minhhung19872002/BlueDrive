@@ -63,7 +63,7 @@ public sealed record DesktopLinkDto(string Uri, bool CanEdit, DateTime ExpiresAt
 
 [Route("api/v1/files/{id:guid}/desktop-link")]
 public sealed class DesktopLinksController(WopiOptions options, IAppDbContext db, IItemPermissionService engine, IAuditLogger audit, ICurrentUser me, TimeProvider clock,
-    Libraries libraries, Labels labels) : ApiControllerBase
+    Libraries libraries, Labels labels, IVaultGate vault) : ApiControllerBase
 {
     /// <summary>
     /// A private address of the file for a desktop program: it works for this person and this file only, with the rights they have at each
@@ -74,6 +74,7 @@ public sealed class DesktopLinksController(WopiOptions options, IAppDbContext db
     {
         var uid = me.RequireUserId();
         var rights = await engine.DemandAsync(uid, id, AccessRight.ViewItems, ct);
+        if (vault.Used) throw new AppException("Tệp trong Kho cá nhân chỉ mở được trong trình duyệt.");
         var file = await db.Files.AsNoTracking().FirstOrDefaultAsync(f => f.Id == id && !f.IsDeleted, ct) ?? throw new NotFoundException("Không tìm thấy tệp.");
         if (OfficeApps.SchemeOf(file.Extension) is not { } scheme) throw new AppException($"Không có ứng dụng Office nào trên máy mở được tệp .{file.Extension}.");
         if (!rights.Has(AccessRight.Download) || (await labels.ForAsync(id, ct))?.Label.Watermark == true)

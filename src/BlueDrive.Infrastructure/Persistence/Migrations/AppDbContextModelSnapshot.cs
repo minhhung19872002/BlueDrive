@@ -8286,6 +8286,48 @@ namespace BlueDrive.Infrastructure.Persistence.Migrations
                     b.ToTable("user_roles", (string)null);
                 });
 
+            modelBuilder.Entity("BlueDrive.Domain.Entities.VaultSession", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTime>("ExpiresAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("expires_at");
+
+                    b.Property<string>("SessionId")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("session_id");
+
+                    b.Property<DateTime>("SignedInAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("signed_in_at");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_vault_sessions");
+
+                    b.HasIndex("UserId")
+                        .HasDatabaseName("ix_vault_sessions_user_id");
+
+                    b.HasIndex("TenantId", "UserId", "SessionId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_vault_sessions_user_id_session_id");
+
+                    b.ToTable("vault_sessions", (string)null);
+                });
+
             modelBuilder.Entity("BlueDrive.Domain.Entities.WopiLock", b =>
                 {
                     b.Property<Guid>("Id")
@@ -8452,6 +8494,11 @@ namespace BlueDrive.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("OwnerId", "Type")
                         .HasDatabaseName("ix_workspaces_owner_id_type");
+
+                    b.HasIndex(new[] { "TenantId", "OwnerId" }, "ux_workspaces_vault")
+                        .IsUnique()
+                        .HasDatabaseName("ix_workspaces_owner_id")
+                        .HasFilter("type = 'vault'");
 
                     b.ToTable("workspaces", (string)null);
                 });
@@ -9116,6 +9163,16 @@ namespace BlueDrive.Infrastructure.Persistence.Migrations
                     b.Navigation("Role");
 
                     b.Navigation("User");
+                });
+
+            modelBuilder.Entity("BlueDrive.Domain.Entities.VaultSession", b =>
+                {
+                    b.HasOne("BlueDrive.Domain.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_vault_sessions_users_user_id");
                 });
 
             modelBuilder.Entity("BlueDrive.Domain.Entities.Workspace", b =>

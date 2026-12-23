@@ -87,6 +87,7 @@ public interface IAppDbContext
     DbSet<RecentItem> RecentItems { get; }
     DbSet<WopiLock> WopiLocks { get; }
     DbSet<DesktopLink> DesktopLinks { get; }
+    DbSet<VaultSession> VaultSessions { get; }
     DbSet<ResourcePermission> ResourcePermissions { get; }
     DbSet<Share> Shares { get; }
     DbSet<ShareLink> ShareLinks { get; }
@@ -152,6 +153,11 @@ public interface IAppDbContext
 }
 
 /// <summary>The authenticated caller of the current request (or a system principal in jobs).</summary>
+/// <param name="SessionId">Claim <c>sid</c>.</param>
+/// <param name="Assurance">Claim <c>acr</c>: how strongly the person proved who they are.</param>
+/// <param name="At">Claim <c>auth_time</c>, UTC.</param>
+public sealed record SignInInfo(string SessionId, string? Assurance, DateTime At);
+
 public interface ICurrentUser
 {
     Guid? UserId { get; }
@@ -160,6 +166,8 @@ public interface ICurrentUser
     Guid? DeviceId => null;
     /// <summary>The product acting for the person (BlueID Token Exchange, claim <c>act.client_id</c>), e.g. <c>bluemail</c>; null otherwise.</summary>
     string? ActingClient => null;
+    /// <summary>The person's own sign-in at BlueID; null for jobs, links, app tokens and products acting for them.</summary>
+    SignInInfo? SignIn => null;
     string? Ip { get; }
     string? UserAgent { get; }
     bool IsAuthenticated { get; }

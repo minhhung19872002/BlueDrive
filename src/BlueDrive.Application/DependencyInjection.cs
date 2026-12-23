@@ -26,6 +26,7 @@ public static class DependencyInjection
         services.AddScoped<Features.Access.ReferencePermissionEvaluator>();
         services.AddScoped<Features.Access.IItemPermissionService, Features.Access.ItemPermissionService>();
         services.AddScoped<Features.Access.AclEditor>();
+        services.AddScoped<Features.Access.IVaultGate, Features.Access.VaultGate>();
         services.AddScoped<Features.Access.AccessFilter>();
         services.AddScoped<Features.Access.LegacyAclSync>();
         services.AddScoped<Features.Sharing.LinkModel>();
@@ -73,7 +74,7 @@ public static class DependencyInjection
         services.AddScoped<Features.Retention.RetentionService>();
         services.AddScoped<Features.Sync.SyncPolicyService>();
         services.AddScoped<Features.Sync.SyncAccessContext>();
-        services.AddSingleton<Features.Storage.IContentTicketService, Features.Storage.ContentTicketService>();
+        services.AddScoped<Features.Storage.IContentTicketService, Features.Storage.ContentTicketService>();
         services.AddSingleton<Features.Sharing.IPublicLinkTickets, Features.Sharing.PublicLinkTickets>();
         ValidatorOptions.Global.LanguageManager.Culture = new System.Globalization.CultureInfo("vi");
         return services;

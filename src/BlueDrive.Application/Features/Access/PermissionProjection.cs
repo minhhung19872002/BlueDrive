@@ -219,9 +219,9 @@ public sealed class PermissionProjection(IAppDbContext db, TimeProvider clock, A
         var filesByWs = files.ToLookup(f => f.WorkspaceId);
         foreach (var w in workspaces)
         {
-            var personal = w.Type == WorkspaceType.Personal;
-            if (personal) drives.Add(new PersonalDrive { Id = w.Id, UserId = w.OwnerId, QuotaBytes = w.QuotaBytes, UsedBytes = w.UsedBytes });
-            else spaces.Add(new Space
+            var personal = w.Type.IsPrivate();
+            if (w.Type == WorkspaceType.Personal) drives.Add(new PersonalDrive { Id = w.Id, UserId = w.OwnerId, QuotaBytes = w.QuotaBytes, UsedBytes = w.UsedBytes });
+            else if (!personal) spaces.Add(new Space
             {
                 Id = w.Id, TenantId = StableGuid.Tenant, Name = w.Name, Description = w.Description, OrgUnitId = w.OrganizationId,
                 Status = SpaceStatus.Active, QuotaBytes = w.QuotaBytes, UsedBytes = w.UsedBytes,

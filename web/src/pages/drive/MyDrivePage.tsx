@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import PageHeader from '@/components/PageHeader'
 import FileExplorer from '@/features/drive/explorer/FileExplorer'
 import { useFolderSearchParam } from '@/features/drive/useFolderSearchParam'
+import VaultTile from '@/features/drive/vault/VaultTile'
 import { useMyTemplatesNew } from '@/features/drive/templates/useMyTemplatesNew'
 import { useOfficeNewExtensions } from '@/features/office/useOfficeNewMenu'
 import { useAuthStore } from '@/stores/auth'
@@ -21,7 +22,12 @@ export default function MyDrivePage() {
         workspaceId={workspaceId}
         folderId={folderId}
         onFolderChange={setFolderId}
-        header={<PageHeader title={t('menu.myDrive')} />}
+        header={
+          <>
+            <PageHeader title={t('menu.myDrive')} />
+            {!folderId && <VaultTile />}
+          </>
+        }
         extraNewMenuItems={[...officeItems, templates.extension]}
       />
       {templates.dialog}

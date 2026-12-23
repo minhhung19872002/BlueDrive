@@ -20,7 +20,7 @@ Chỉ ghi `Có` khi thấy bằng chứng trong mã; chỗ chưa xác nhận ghi
 
 | Khu vực | Có | Một phần | Chưa | Cố ý khác | Ngoài phạm vi | Tổng |
 |---|---|---|---|---|---|---|
-| 1. Shell / điều hướng | 22 | 1 | 1 | 0 | 3 | 27 |
+| 1. Shell / điều hướng | 22 | 2 | 0 | 0 | 3 | 27 |
 | 2. Thao tác tệp | 24 | 0 | 0 | 1 | 2 | 27 |
 | 3. Chia sẻ | 25 | 1 | 0 | 1 | 0 | 27 |
 | 4. Quyền và truy cập | 8 | 1 | 0 | 0 | 0 | 9 |
@@ -33,7 +33,7 @@ Chỉ ghi `Có` khi thấy bằng chứng trong mã; chỗ chưa xác nhận ghi
 | 11. Thông báo, email, hoạt động | 10 | 0 | 1 | 0 | 0 | 11 |
 | 12. Liên quan quản trị (người dùng thấy) | 10 | 0 | 0 | 0 | 2 | 12 |
 | 13. Di động và máy tính | 13 | 1 | 0 | 0 | 0 | 14 |
-| **Tổng** | **184** | **8** | **2** | **2** | **8** | **204** |
+| **Tổng** | **184** | **9** | **1** | **2** | **8** | **204** |
 
 ## 1. Shell / điều hướng
 
@@ -51,7 +51,7 @@ Chỉ ghi `Có` khi thấy bằng chứng trong mã; chỗ chưa xác nhận ghi
 | OD-010 | Photos — Albums | Có | *Ảnh* → *Album*: gom ảnh/video của Drive của tôi (tối đa 1000, tệp không chuyển chỗ), đổi tên, ảnh bìa, chia sẻ cho tối đa 20 người; người được chia sẻ xem và tải được cả ảnh thêm sau, bỏ ảnh hoặc bỏ người thì quyền thu hồi (quyền có từ trước giữ nguyên). Chia sẻ theo người, chưa có liên kết cho cả album (`PhotoTests`, `albums.layout.ts`) | S: Create and share an album in OneDrive |
 | OD-011 | Photos — On this day / Memories (OneDrive cá nhân) | Có | Đầu màn *Ảnh*: *Ngày này năm xưa*, ảnh có ngày chụp trùng ngày/tháng hôm nay của các năm trước; không ghép video kỷ niệm (`PhotoTests`) | S: OneDrive memories / On this day |
 | OD-012 | Recycle bin | Có | `/trash` — `TrashPage`: 2 tầng, 93 ngày, khôi phục về vị trí cũ (tạo lại thư mục cha); API `GET /trash/mine`, `POST /trash/restore`, `POST /trash/purge` | S: Restore deleted files or folders in OneDrive |
-| OD-013 | Personal Vault (vùng khoá bằng xác thực bước 2, tự khoá) | Chưa | Không có vùng riêng tự khoá; gần nhất là nhãn *Hạn chế* (`/admin/labels`) + MFA của BlueID | S: Protect your OneDrive files in Personal Vault |
+| OD-013 | Personal Vault (vùng khoá bằng xác thực bước 2, tự khoá) | Một phần | *Tài liệu của tôi → Kho cá nhân* (`/vault`): mở sau khi đăng nhập lại bằng hai bước ở BlueID, tự khoá sau 20 phút không dùng, không chia sẻ được, khi khoá không hiện ở tìm kiếm / gần đây / thùng rác. Chỉ có trên web: app di động và máy tính không hiện kho | S: Protect your OneDrive files in Personal Vault |
 | OD-014 | Shared libraries / Quick access trong menu trái | Có | `/workspaces` (Nhóm = Space) + `/workspaces/:id`; BlueSite `/sites` khi có giấy phép | S: Quick access in OneDrive |
 | OD-015 | App launcher (waffle) | Có | `components/AppLauncher.tsx` trong `MainLayout` (ô ứng dụng Blue, `launcher.read`) | S: Find your way around OneDrive for work or school |
 | OD-016 | OneDrive settings (trang cài đặt của người dùng) | Có | `/profile` gom: hồ sơ, thông báo/email (OD-171), *Tuỳ chọn* (giao diện sáng/tối, ngôn ngữ) và lối tới Dung lượng, Thùng rác, Thiết bị của tôi, Ứng dụng máy tính; khôi phục cả Drive về thời điểm là dòng OD-098 | S: Change OneDrive settings |

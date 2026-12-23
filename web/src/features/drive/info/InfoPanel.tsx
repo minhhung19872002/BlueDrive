@@ -207,11 +207,11 @@ function FileInfo({ id, onManageAccess }: { id: string; onManageAccess?: InfoPan
       >
         <VersionsPanel fileId={f.id} />
       </Drawer>
-      <AccessSummary
+      {f.workspaceType !== 'vault' && <AccessSummary
         type="file"
         id={f.id}
         onManage={onManageAccess ? () => onManageAccess({ type: 'file', id: f.id, name: f.name, workspaceId: f.workspaceId }) : undefined}
-      />
+      />}
       {f.access.canEdit && <FileViewersSection fileId={f.id} />}
     </>
   )

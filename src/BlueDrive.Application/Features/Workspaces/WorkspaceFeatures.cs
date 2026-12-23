@@ -37,8 +37,9 @@ public static class WorkspaceQueries
         var roots = db.Securables.Where(s => (s.Kind == SecurableKind.Space || s.Kind == SecurableKind.Drive) && !s.IsDeleted
                                              && (s.OwnerUserId == userId || scopes.Contains(s.AclScopeId))).Select(s => s.Id);
         var closed = await Access.SpaceState.ClosedSitesAsync(db, principals, ct);
+        // A Personal Vault has its own door (VaultHandlers) and is in no list of places.
         // A deleted Space (system trash) is nobody's to open; the site of someone's personal lists (SP-231) is reached through its lists only.
-        return db.Workspaces.AsNoTracking().Where(w => roots.Contains(w.Id) && w.Status != SpaceStatus.Deleted && !closed.Contains(w.Id)
+        return db.Workspaces.AsNoTracking().Where(w => roots.Contains(w.Id) && w.Status != SpaceStatus.Deleted && w.Type != WorkspaceType.Vault && !closed.Contains(w.Id)
                                                        && !db.Sites.Any(s => s.SpaceId == w.Id && s.PersonalOwnerId != null));
     }
 }
@@ -111,7 +112,7 @@ public sealed class ListAllWorkspacesHandler(IAppDbContext db, ICurrentUser me) 
 {
     public Task<PagedResult<WorkspaceDto>> Handle(ListAllWorkspacesQuery q, CancellationToken ct)
     {
-        var query = db.Workspaces.AsNoTracking().Where(w => (q.Type.HasValue ? w.Type == q.Type : w.Type != WorkspaceType.Personal) && w.Status != SpaceStatus.Deleted
+        var query = db.Workspaces.AsNoTracking().Where(w => (q.Type.HasValue ? w.Type == q.Type : w.Type != WorkspaceType.Personal) && w.Type != WorkspaceType.Vault && w.Status != SpaceStatus.Deleted
             && !db.Sites.Any(s => s.SpaceId == w.Id && s.PersonalOwnerId != null));
         if (q.OrganizationId.HasValue) query = query.Where(w => w.OrganizationId == q.OrganizationId);
         if (q.IsLocked.HasValue) query = query.Where(w => w.IsLocked == q.IsLocked);
@@ -147,7 +148,7 @@ public sealed class SaveWorkspaceValidator : AbstractValidator<SaveWorkspaceComm
     public SaveWorkspaceValidator()
     {
         RuleFor(x => x.Name).NotEmpty().WithMessage("Vui lòng nhập tên nhóm tài nguyên.").MaximumLength(255);
-        RuleFor(x => x.Type).Must(t => t != WorkspaceType.Personal).WithMessage("Không thể tạo thêm không gian cá nhân.");
+        RuleFor(x => x.Type).Must(t => !t.IsPrivate()).WithMessage("Không thể tạo thêm không gian cá nhân.");
         RuleFor(x => x.OrganizationId).NotNull().When(x => x.Type == WorkspaceType.Organization).WithMessage("Nhóm tài nguyên của đơn vị phải chọn đơn vị.");
         RuleFor(x => x.QuotaGb).InclusiveBetween(0, 100_000).When(x => x.QuotaGb.HasValue).WithMessage("Dung lượng không hợp lệ.");
         RuleFor(x => x.MemberRole).Must(r => r != WorkspaceMemberRole.Owner).WithMessage("Không thể thêm thành viên với vai trò trưởng nhóm.");
@@ -177,7 +178,7 @@ public sealed class SaveWorkspaceHandler(IAppDbContext db, ICurrentUser me, IPer
         {
             ws = await db.Workspaces.Include(w => w.Members).FirstOrDefaultAsync(w => w.Id == cmd.Id && w.Status != SpaceStatus.Deleted, ct)
                  ?? throw new NotFoundException("Không tìm thấy nhóm tài nguyên.");
-            if (ws.Type == WorkspaceType.Personal) throw new AppException("Không gian cá nhân không chỉnh sửa tại đây.");
+            if (ws.Type.IsPrivate()) throw new AppException("Không gian cá nhân không chỉnh sửa tại đây.");
             if (ws.Status == SpaceStatus.Archived) throw new AppException("Space đã lưu trữ: chỉ đọc. Hãy đưa Space hoạt động lại trước khi sửa.", 423);
             await WorkspaceManagement.EnsureCanChangeAsync(db, auth, perms, uid, ws, ct);
             WorkspaceManagement.EnsureNotLocked(ws);
@@ -214,7 +215,7 @@ public sealed class DeleteWorkspaceHandler(IAppDbContext db, ICurrentUser me, IP
     {
         var uid = me.RequireUserId();
         var ws = await db.Workspaces.FirstOrDefaultAsync(w => w.Id == cmd.Id, ct) ?? throw new NotFoundException("Không tìm thấy nhóm tài nguyên.");
-        if (ws.Type == WorkspaceType.Personal) throw new AppException("Không thể xóa không gian cá nhân.");
+        if (ws.Type.IsPrivate()) throw new AppException("Không thể xóa không gian cá nhân.");
         if (await db.Sites.AnyAsync(s => s.SpaceId == ws.Id && s.PersonalOwnerId != null, ct)) throw new AppException(Lists.PersonalLists.NotDeletable);
         if (ws.OwnerId != uid && !await perms.HasAsync(uid, Perm.WorkspaceDelete, ct)) throw new ForbiddenException("Chỉ trưởng nhóm hoặc quản trị viên được xóa nhóm tài nguyên.");
         if (ws.Status == SpaceStatus.Deleted) throw new NotFoundException("Không tìm thấy nhóm tài nguyên.");
@@ -284,7 +285,7 @@ public sealed class SetWorkspaceMembersHandler(IAppDbContext db, ICurrentUser me
     public async Task<int> Handle(SetWorkspaceMembersCommand cmd, CancellationToken ct)
     {
         var ws = await db.Workspaces.Include(w => w.Members).FirstOrDefaultAsync(w => w.Id == cmd.WorkspaceId, ct) ?? throw new NotFoundException("Không tìm thấy nhóm tài nguyên.");
-        if (ws.Type == WorkspaceType.Personal) throw new AppException("Không gian cá nhân không có thành viên.");
+        if (ws.Type.IsPrivate()) throw new AppException("Không gian cá nhân không có thành viên.");
         await WorkspaceManagement.EnsureCanChangeAsync(db, auth, perms, me.RequireUserId(), ws, ct);
         WorkspaceManagement.EnsureNotLocked(ws);
         if (cmd.Role == WorkspaceMemberRole.Owner) throw new AppException("Dùng chức năng chuyển trưởng nhóm để đổi trưởng nhóm.");
@@ -335,7 +336,7 @@ public sealed class TransferWorkspaceOwnerHandler(IAppDbContext db, ICurrentUser
     {
         var uid = me.RequireUserId();
         var ws = await db.Workspaces.Include(w => w.Members).FirstOrDefaultAsync(w => w.Id == cmd.WorkspaceId, ct) ?? throw new NotFoundException("Không tìm thấy nhóm tài nguyên.");
-        if (ws.Type == WorkspaceType.Personal) throw new AppException("Không thể chuyển chủ sở hữu không gian cá nhân.");
+        if (ws.Type.IsPrivate()) throw new AppException("Không thể chuyển chủ sở hữu không gian cá nhân.");
         if (ws.OwnerId != uid && !await perms.HasAsync(uid, Perm.WorkspaceAdmin, ct)) throw new ForbiddenException();
         if (!await db.Users.AnyAsync(u => u.Id == cmd.NewOwnerId && u.IsActive, ct)) throw new NotFoundException("Không tìm thấy người dùng.");
         foreach (var m in ws.Members.Where(m => m.MemberRole == WorkspaceMemberRole.Owner)) m.MemberRole = WorkspaceMemberRole.Manager;
@@ -361,7 +362,7 @@ public sealed class SetWorkspaceQuotaHandler(IAppDbContext db, IAuditLogger audi
         var ws = await db.Workspaces.FirstOrDefaultAsync(w => w.Id == cmd.WorkspaceId, ct) ?? throw new NotFoundException("Không tìm thấy nhóm tài nguyên.");
         var before = ws.QuotaBytes;
         ws.QuotaBytes = (long)(cmd.QuotaGb * WorkspaceProvisioning.Gb);
-        if (ws.Type == WorkspaceType.Personal)
+        if (ws.Type.IsPrivate())
             await db.Users.Where(u => u.Id == ws.OwnerId).ExecuteUpdateAsync(s => s.SetProperty(u => u.QuotaBytes, ws.QuotaBytes), ct);
         await db.SaveChangesAsync(ct);
         await audit.LogAsync(new AuditEntry(AuditAction.ConfigChange, ResourceType.Workspace, ws.Id, ws.Name, ws.Id, new { quotaFrom = before, quotaTo = ws.QuotaBytes }), ct);

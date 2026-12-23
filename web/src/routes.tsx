@@ -30,6 +30,7 @@ interface AppRoute {
 /** Routes rendered inside MainLayout (authenticated). Paths are relative to "/". */
 const layoutRoutes: AppRoute[] = [
   { path: 'my-drive', Component: lazy(() => import('@/pages/drive/MyDrivePage')) },
+  { path: 'vault', Component: lazy(() => import('@/pages/drive/VaultPage')) },
   { path: 'shared', Component: lazy(() => import('@/pages/drive/SharedPage')) },
   { path: 'shared-by-me', Component: lazy(() => import('@/pages/drive/SharedByMePage')) },
   { path: 'people', Component: lazy(() => import('@/pages/drive/PeoplePage')) },

@@ -23,7 +23,7 @@ public sealed class CaseSearch(AppDbContext db) : ICaseSearch
         if (!c.IncludeDeleted) q = q.Where(f => !f.IsDeleted);
         if (c.WorkspaceIds.Count > 0) q = q.Where(f => c.WorkspaceIds.Contains(f.WorkspaceId));
         if (c.UserIds.Count > 0)
-            q = q.Where(f => (f.CreatedBy != null && c.UserIds.Contains(f.CreatedBy.Value)) || (f.Workspace!.Type == WorkspaceType.Personal && c.UserIds.Contains(f.Workspace.OwnerId)));
+            q = q.Where(f => (f.CreatedBy != null && c.UserIds.Contains(f.CreatedBy.Value)) || ((f.Workspace!.Type == WorkspaceType.Personal || f.Workspace.Type == WorkspaceType.Vault) && c.UserIds.Contains(f.Workspace.OwnerId)));
         if (c.Extensions.Count > 0) q = q.Where(f => c.Extensions.Contains(f.Extension));
         // Days in Vietnam time, like the search of the app.
         if (c.From is { } from) { var start = Utc(from); q = q.Where(f => (f.UpdatedAt ?? f.CreatedAt) >= start); }
@@ -71,7 +71,7 @@ public sealed class CaseSearch(AppDbContext db) : ICaseSearch
         return ids.Where(files.ContainsKey).Select(id =>
         {
             var f = files[id];
-            var space = f.Type == WorkspaceType.Personal && users.TryGetValue(f.OwnerId, out var o) ? $"{f.Ws} - {o.Username}" : f.Ws;
+            var space = f.Type.IsPrivate() && users.TryGetValue(f.OwnerId, out var o) ? $"{f.Ws} - {o.Username}" : f.Ws;
             return new Row(f.Id, f.Name, string.Join('/', RetentionService.FolderIds(f.FolderPath).Select(x => folders.GetValueOrDefault(x, "…"))), space, Who(f.CreatedBy), Who(f.UpdatedBy),
                 f.SizeBytes, f.CreatedAt, f.ModifiedAt, f.PreservedAt is not null ? "preserved" : f.IsDeleted ? "trash" : "live", f.ScanStatus == ScanStatus.Infected);
         }).ToList();

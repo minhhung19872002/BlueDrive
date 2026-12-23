@@ -97,7 +97,7 @@ public sealed class SpaceHandlers(IAppDbContext db, ICurrentUser me, IItemPermis
     private async Task<Workspace> SpaceAsync(Guid id, CancellationToken ct)
     {
         var ws = await db.Workspaces.FirstOrDefaultAsync(w => w.Id == id, ct) ?? throw new NotFoundException("Không tìm thấy không gian.");
-        if (ws.Type == WorkspaceType.Personal) throw new AppException("Drive của tôi không có cài đặt này.");
+        if (ws.Type.IsPrivate()) throw new AppException("Drive của tôi không có cài đặt này.");
         return ws;
     }
 

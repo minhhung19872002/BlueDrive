@@ -53,6 +53,7 @@ public partial class AppDbContext : DbContext, IAppDbContext, IDataProtectionKey
     public DbSet<RecentItem> RecentItems => Set<RecentItem>();
     public DbSet<WopiLock> WopiLocks => Set<WopiLock>();
     public DbSet<DesktopLink> DesktopLinks => Set<DesktopLink>();
+    public DbSet<VaultSession> VaultSessions => Set<VaultSession>();
     public DbSet<ResourcePermission> ResourcePermissions => Set<ResourcePermission>();
     public DbSet<Share> Shares => Set<Share>();
     public DbSet<ShareLink> ShareLinks => Set<ShareLink>();
@@ -283,6 +284,8 @@ public partial class AppDbContext : DbContext, IAppDbContext, IDataProtectionKey
         b.Entity<Workspace>(e =>
         {
             e.HasIndex(x => new { x.OwnerId, x.Type });
+            // One vault per person, whatever two requests do at once.
+            e.HasIndex(x => x.OwnerId, "ux_workspaces_vault").IsUnique().HasFilter(Database.IsNpgsql() ? "type = 'vault'" : "Type = 'vault'");
             e.HasOne(x => x.Owner).WithMany().HasForeignKey(x => x.OwnerId).OnDelete(DeleteBehavior.Restrict);
             e.HasOne(x => x.Organization).WithMany().HasForeignKey(x => x.OrganizationId).OnDelete(DeleteBehavior.SetNull);
         });
@@ -362,6 +365,12 @@ public partial class AppDbContext : DbContext, IAppDbContext, IDataProtectionKey
             e.Property(x => x.Name).HasMaxLength(255);
             e.HasOne<User>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
             e.HasOne<StoredFile>().WithMany().HasForeignKey(x => x.FileId).OnDelete(DeleteBehavior.Cascade);
+        });
+        b.Entity<VaultSession>(e =>
+        {
+            e.HasIndex(x => new { x.UserId, x.SessionId }).IsUnique();
+            e.Property(x => x.SessionId).HasMaxLength(200);
+            e.HasOne<User>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
         });
         b.Entity<RecentItem>(e => { e.HasIndex(x => new { x.UserId, x.ItemId }).IsUnique(); e.HasIndex(x => new { x.UserId, x.AccessedAt }); e.HasIndex(x => new { x.ItemId, x.AccessedAt }); });
 

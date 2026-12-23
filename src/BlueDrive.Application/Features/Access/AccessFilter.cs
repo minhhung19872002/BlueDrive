@@ -13,10 +13,12 @@ namespace BlueDrive.Application.Features.Access;
 /// rights of the user's principals on the item's scope, the role's "doc.view", and files not approved yet visible only to their uploader
 /// and to people who may edit, approve or see drafts there.
 /// </summary>
-public sealed class AccessFilter(IAppDbContext db, IPermissionService rbac)
+public sealed class AccessFilter(IAppDbContext db, IPermissionService rbac, IVaultGate vault)
 {
+    /// <param name="ClosedVault">Their own Personal Vault while it is closed in this session (OD-013).</param>
     /// <param name="Closed">Spaces of sites nobody, or not this person, may enter (<see cref="SpaceState.ClosedSitesAsync"/>).</param>
-    public sealed record Viewer(Guid UserId, bool CanViewDocs, IReadOnlyList<Guid> Principals, IReadOnlyList<Guid> Closed, OutsideLabels? Outside = null);
+    public sealed record Viewer(Guid UserId, bool CanViewDocs, IReadOnlyList<Guid> Principals, IReadOnlyList<Guid> Closed, OutsideLabels? Outside = null,
+        Guid? ClosedVault = null);
 
     /// <summary>For a guest only: the labels in use, and those among them that keep people outside the organisation out.</summary>
     public sealed record OutsideLabels(IReadOnlyList<Guid> Active, IReadOnlyList<Guid> Blocking);
@@ -29,7 +31,7 @@ public sealed class AccessFilter(IAppDbContext db, IPermissionService rbac)
         var codes = await rbac.GetPermissionsAsync(userId, ct);
         var principals = await db.PrincipalMemberships.Where(m => m.UserId == userId).Select(m => m.PrincipalId).ToListAsync(ct);
         return _viewers[userId] = new Viewer(userId, codes.Contains(Perm.DocView) || codes.Contains(Perm.DocAdmin), principals,
-            await SpaceState.ClosedSitesAsync(db, principals, ct), await OutsideAsync(userId, ct));
+            await SpaceState.ClosedSitesAsync(db, principals, ct), await OutsideAsync(userId, ct), await vault.ClosedAsync(userId, ct));
     }
 
     private async Task<OutsideLabels?> OutsideAsync(Guid userId, CancellationToken ct)
@@ -71,6 +73,7 @@ public sealed class AccessFilter(IAppDbContext db, IPermissionService rbac)
         var selfOnly = SelfOnly(v, AccessRight.ViewItems);
         var deleted = db.Workspaces.Where(w => w.Status == SpaceStatus.Deleted).Select(w => w.Id);
         if (v.Closed.Count > 0) q = q.Where(s => s.SpaceId == null || !v.Closed.Contains(s.SpaceId.Value));
+        if (v.ClosedVault is { } closedVault) q = q.Where(s => s.PersonalDriveId == null || s.PersonalDriveId != closedVault);
         if (v.Outside is { } labels) q = WhereOpenToGuests(q, v.UserId, labels);
         return q.Where(s => !s.IsDeleted && !deleted.Contains(s.SpaceId ?? s.PersonalDriveId ?? Guid.Empty)
                             && (s.OwnerUserId == v.UserId || scopes.Contains(s.AclScopeId) || selfOnly.Contains(s.Id)));

@@ -1948,3 +1948,63 @@ body {
   margin: 0;
   overflow-wrap: anywhere;
 }
+
+/* OD-013 Personal Vault: its tile at the top of My files, and its locked page. */
+.bd-vault-tile {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  max-width: 100%;
+  margin-bottom: 12px;
+  padding: 8px 16px 8px 12px;
+  border: 1px solid var(--bd-border);
+  border-radius: 8px;
+  background: var(--bd-surface);
+  color: inherit;
+}
+
+.bd-vault-tile:hover {
+  background: var(--bd-hover);
+}
+
+.bd-vault-tile:focus-visible {
+  outline: 2px solid var(--bd-primary);
+  outline-offset: 2px;
+}
+
+.bd-vault-tile-icon {
+  color: var(--bd-primary);
+  font-size: 26px;
+}
+
+.bd-vault-tile-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.bd-vault-locked {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  max-width: 480px;
+  margin: 0 auto;
+  padding: 48px 16px;
+  text-align: center;
+}
+
+.bd-vault-locked-icon {
+  color: var(--bd-primary);
+  font-size: 64px;
+}
+
+.bd-vault-points {
+  margin: 0;
+  padding-inline-start: 20px;
+  text-align: start;
+}
+
+.bd-vault-points li + li {
+  margin-top: 6px;
+}

@@ -35,6 +35,7 @@ public sealed class OwnershipHandlers(IAppDbContext db, ICurrentUser me, IUserNo
                    ?? throw new NotFoundException("Không tìm thấy tư liệu.");
         if (node.PersonalDriveId is not { } driveId) throw new AppException("Chỉ chuyển quyền sở hữu được tư liệu trong Drive của tôi; tư liệu trong Space thuộc về Space.");
         var drive = await db.Workspaces.AsNoTracking().FirstAsync(w => w.Id == driveId, ct);
+        if (drive.Type == WorkspaceType.Vault) throw new AppException("Hãy chuyển tư liệu ra khỏi Kho cá nhân trước.");
         if (drive.OwnerId != uid) throw new ForbiddenException("Chỉ chủ sở hữu được chuyển quyền sở hữu.");
         return (node, drive);
     }

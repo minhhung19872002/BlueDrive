@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Button, Flex, Result, Spin, Typography } from 'antd'
 import { CloseOutlined } from '@ant-design/icons'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
+import VaultWatch from '@/features/drive/vault/VaultWatch'
 import { useTranslation } from 'react-i18next'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { getErrorMessage } from '@/api/errors'
@@ -81,6 +82,7 @@ export default function BlueOfficePage() {
   }
   return (
     <Flex vertical style={{ height: '100vh' }}>
+      <VaultWatch />
       <Flex align="center" justify="space-between" style={{ padding: '4px 12px', borderBottom: '1px solid rgba(5,5,5,0.06)' }}>
         <Typography.Text strong>{launch.data?.app ?? 'BlueOffice'}</Typography.Text>
         <Button type="text" icon={<CloseOutlined />} onClick={close} aria-label={t('common.close')} />

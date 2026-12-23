@@ -184,7 +184,7 @@ public sealed class UpdateFileMetadataHandler(IAppDbContext db, ICurrentUser me,
 public sealed record MoveItemsCommand(IReadOnlyList<ItemRef> Items, Guid TargetWorkspaceId, Guid? TargetFolderId) : IRequest<int>;
 
 public sealed class MoveItemsHandler(IAppDbContext db, ICurrentUser me, IResourceAuthorizationService auth, QuotaService quota, IPermissionService perms, IAuditLogger audit,
-    Access.AclEditor acl, Access.IItemPermissionService engine, Libraries.DocumentSets sets)
+    Access.AclEditor acl, Access.IItemPermissionService engine, Libraries.DocumentSets sets, TimeProvider clock)
     : IRequestHandler<MoveItemsCommand, int>
 {
     public Task<int> Handle(MoveItemsCommand cmd, CancellationToken ct) => MoveAsync(me.RequireUserId(), cmd, trusted: false, ct);
@@ -204,8 +204,11 @@ public sealed class MoveItemsHandler(IAppDbContext db, ICurrentUser me, IResourc
         var moved = 0;
         // What the item gets from its new place (spec 1.1): its new parent in the tree.
         var newParent = cmd.TargetFolderId ?? Access.PermissionProjection.LibraryOf(cmd.TargetWorkspaceId);
+        var intoVault = await db.Workspaces.AnyAsync(w => w.Id == cmd.TargetWorkspaceId && w.Type == WorkspaceType.Vault, ct);
+        var billed = await quota.BilledToAsync(cmd.TargetWorkspaceId, ct);
         foreach (var item in cmd.Items)
         {
+            if (intoVault) await VaultRules.EnsureNotSharedAsync(db, acl, item.Id, uid, clock.GetUtcNow().UtcDateTime, ct);
             if (item.IsFile)
             {
                 if (!trusted) await auth.EnsureAsync(uid, ResourceType.File, item.Id, AccessLevel.Edit, ct);
@@ -215,7 +218,7 @@ public sealed class MoveItemsHandler(IAppDbContext db, ICurrentUser me, IResourc
                 var bytes = await db.FileVersions.Where(v => v.FileId == f.Id).SumAsync(v => v.SizeBytes, ct);
                 var fromWs = f.WorkspaceId;
                 var fromFolder = f.FolderId;
-                if (fromWs != cmd.TargetWorkspaceId) await quota.EnsureAvailableAsync(cmd.TargetWorkspaceId, bytes, ct);
+                if (fromWs != cmd.TargetWorkspaceId && await quota.BilledToAsync(fromWs, ct) != billed) await quota.EnsureAvailableAsync(cmd.TargetWorkspaceId, bytes, ct);
                 f.Name = await StorageNames.UniqueFileNameAsync(db, cmd.TargetWorkspaceId, cmd.TargetFolderId, f.Name, f.Id, ct);
                 f.WorkspaceId = cmd.TargetWorkspaceId;
                 f.FolderId = cmd.TargetFolderId;
@@ -248,7 +251,7 @@ public sealed class MoveItemsHandler(IAppDbContext db, ICurrentUser me, IResourc
                 var fromWs = folder.WorkspaceId;
                 var subtreeFolderIds = await db.Folders.Where(x => x.Path.StartsWith(folder.Path)).Select(x => x.Id).ToListAsync(ct);
                 var bytes = await db.FileVersions.Where(v => v.File!.FolderId != null && subtreeFolderIds.Contains(v.File.FolderId.Value)).SumAsync(v => v.SizeBytes, ct);
-                if (fromWs != cmd.TargetWorkspaceId) await quota.EnsureAvailableAsync(cmd.TargetWorkspaceId, bytes, ct);
+                if (fromWs != cmd.TargetWorkspaceId && await quota.BilledToAsync(fromWs, ct) != billed) await quota.EnsureAvailableAsync(cmd.TargetWorkspaceId, bytes, ct);
                 var oldPath = folder.Path;
                 folder.Name = await StorageNames.UniqueFolderNameAsync(db, cmd.TargetWorkspaceId, cmd.TargetFolderId, folder.Name, folder.Id, ct);
                 folder.ParentId = cmd.TargetFolderId;
@@ -286,7 +289,7 @@ public static class MoveRules
     {
         if (fromWs == toWs) return;
         var from = await db.Workspaces.AsNoTracking().Where(w => w.Id == fromWs).Select(w => new { w.Type, w.OwnerId, w.AllowMoveOut, w.Name }).FirstAsync(ct);
-        if (from.Type == WorkspaceType.Personal)
+        if (from.Type.IsPrivate())
         {
             if (from.OwnerId != uid) throw new ForbiddenException("Chỉ chủ sở hữu được chuyển tư liệu ra khỏi Drive của họ.");
             return;
@@ -335,7 +338,7 @@ public sealed class MovePreviewHandler(IAppDbContext db, ICurrentUser me, Access
         var names = await Access.PrincipalDisplay.ResolveAsync(db, lose.Concat(gain), ct);
         string Name(Guid id) => names.GetValueOrDefault(id, ("(không xác định)", null)).Name;
         return new MovePreviewDto(lose.Select(Name).Order().ToList(), gain.Select(Name).Order().ToList(),
-            toSpace && await db.Workspaces.AnyAsync(w => w.Id == q.TargetWorkspaceId && w.Type != WorkspaceType.Personal, ct), blocked is not null, blocked);
+            toSpace && await db.Workspaces.AnyAsync(w => w.Id == q.TargetWorkspaceId && w.Type != WorkspaceType.Personal && w.Type != WorkspaceType.Vault, ct), blocked is not null, blocked);
     }
 }
 

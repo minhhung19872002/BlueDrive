@@ -41,6 +41,7 @@ public sealed class EmergencyAccessHandlers(IAppDbContext db, ICurrentUser me, I
         if (reason.Length is < 10 or > 1000) throw new AppException("Bắt buộc nhập lý do (10–1000 ký tự).");
         var ws = await db.Workspaces.AsNoTracking().FirstOrDefaultAsync(w => w.Id == cmd.WorkspaceId && w.Status != SpaceStatus.Deleted, ct)
                  ?? throw new NotFoundException("Không tìm thấy Drive / Space.");
+        if (ws.Type == WorkspaceType.Vault) throw new ForbiddenException("Kho cá nhân chỉ chủ sở hữu mở được. Để điều tra, dùng vụ việc eDiscovery.");
         var now = clock.GetUtcNow().UtcDateTime;
         var expires = now.AddHours(cmd.Hours);
         // The root and every place below it with its own permissions (they do not inherit from the root).

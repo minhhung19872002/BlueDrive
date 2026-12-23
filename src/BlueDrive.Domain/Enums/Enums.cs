@@ -4,7 +4,8 @@ namespace BlueDrive.Domain.Enums;
 
 public enum OrganizationType { DonVi, PhongBan }
 
-public enum WorkspaceType { Personal, Group, Organization }
+/// <summary>Vault: the person's Personal Vault (OD-013), a second drive of theirs that opens only after a two-step sign-in.</summary>
+public enum WorkspaceType { Personal, Group, Organization, Vault }
 
 public enum WorkspaceMemberRole { Owner, Manager, Editor, Uploader, Approver, Viewer }
 

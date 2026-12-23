@@ -23,8 +23,14 @@ public static class TrashAccess
     public static async Task EnsureRoleAsync(IAppDbContext db, IPermissionService perms, Guid userId, Guid workspaceId, string permission, string message, CancellationToken ct)
     {
         if (await perms.HasAsync(userId, permission, ct)) return;
-        if (await db.Workspaces.AnyAsync(w => w.Id == workspaceId && w.Type == WorkspaceType.Personal && w.OwnerId == userId, ct)) return;
+        if (await db.Workspaces.AnyAsync(w => w.Id == workspaceId && (w.Type == WorkspaceType.Personal || w.Type == WorkspaceType.Vault) && w.OwnerId == userId, ct)) return;
         throw new ForbiddenException(message);
+    }
+
+    /// <summary>OD-013: what was deleted from one's vault is only there while the vault is open.</summary>
+    public static async Task EnsureVaultOpenAsync(Access.IVaultGate vault, Guid userId, Guid workspaceId, CancellationToken ct)
+    {
+        if (await vault.ClosedAsync(userId, ct) == workspaceId) throw new NotFoundException("Không tìm thấy mục trong thùng rác.");
     }
 
     /// <summary>Trash of a workspace: members with edit rights (and the owner) — plus everyone for items they deleted themselves.</summary>
@@ -39,7 +45,7 @@ public static class TrashAccess
         CancellationToken ct)
     {
         if (await perms.HasAsync(userId, Perm.WorkspaceAdmin, ct)) return true;
-        if (await db.Workspaces.AnyAsync(w => w.Id == workspaceId && w.Type == WorkspaceType.Personal, ct)) return false;
+        if (await db.Workspaces.AnyAsync(w => w.Id == workspaceId && (w.Type == WorkspaceType.Personal || w.Type == WorkspaceType.Vault), ct)) return false;
         return Domain.Permissions.AccessRights.Has(await engine.GetEffectiveAsync(userId, workspaceId, ct), Domain.Permissions.AccessRight.ManageSpace);
     }
 
@@ -65,15 +71,16 @@ public static class TrashAccess
 /// </summary>
 public sealed record ListMyTrashQuery : PageQuery, IRequest<PagedResult<TrashItemDto>>;
 
-public sealed class ListMyTrashHandler(IAppDbContext db, ICurrentUser me, ISettingsService settings) : IRequestHandler<ListMyTrashQuery, PagedResult<TrashItemDto>>
+public sealed class ListMyTrashHandler(IAppDbContext db, ICurrentUser me, ISettingsService settings, Access.IVaultGate vault) : IRequestHandler<ListMyTrashQuery, PagedResult<TrashItemDto>>
 {
     public async Task<PagedResult<TrashItemDto>> Handle(ListMyTrashQuery q, CancellationToken ct)
     {
         var uid = me.RequireUserId();
-        var myDrives = db.Workspaces.Where(w => w.Type == WorkspaceType.Personal && w.OwnerId == uid).Select(w => w.Id);
-        var folders = db.Folders.AsNoTracking().Where(f => f.IsTrashRoot && f.IsDeleted && f.PreservedAt == null && f.SecondStageAt == null
+        var myDrives = db.Workspaces.Where(w => (w.Type == WorkspaceType.Personal || w.Type == WorkspaceType.Vault) && w.OwnerId == uid).Select(w => w.Id);
+        var closed = await vault.ClosedAsync(uid, ct) ?? Guid.Empty;
+        var folders = db.Folders.AsNoTracking().Where(f => f.WorkspaceId != closed && f.IsTrashRoot && f.IsDeleted && f.PreservedAt == null && f.SecondStageAt == null
             && (myDrives.Contains(f.WorkspaceId) || f.CreatedBy == uid || f.DeletedBy == uid));
-        var files = db.Files.AsNoTracking().Where(f => f.IsTrashRoot && f.IsDeleted && f.PreservedAt == null && f.SecondStageAt == null
+        var files = db.Files.AsNoTracking().Where(f => f.WorkspaceId != closed && f.IsTrashRoot && f.IsDeleted && f.PreservedAt == null && f.SecondStageAt == null
             && (myDrives.Contains(f.WorkspaceId) || f.CreatedBy == uid || f.DeletedBy == uid));
         if (!string.IsNullOrWhiteSpace(q.Q))
         {
@@ -116,12 +123,13 @@ public sealed class ListMyTrashHandler(IAppDbContext db, ICurrentUser me, ISetti
 public sealed record ListTrashQuery(Guid WorkspaceId, int Stage = 1) : PageQuery, IRequest<PagedResult<TrashItemDto>>;
 
 public sealed class ListTrashHandler(IAppDbContext db, ICurrentUser me, IResourceAuthorizationService auth, ISettingsService settings, IPermissionService perms,
-    Access.IItemPermissionService engine) : IRequestHandler<ListTrashQuery, PagedResult<TrashItemDto>>
+    Access.IItemPermissionService engine, Access.IVaultGate vault) : IRequestHandler<ListTrashQuery, PagedResult<TrashItemDto>>
 {
     public async Task<PagedResult<TrashItemDto>> Handle(ListTrashQuery q, CancellationToken ct)
     {
         var uid = me.RequireUserId();
         var ws = await db.Workspaces.AsNoTracking().FirstOrDefaultAsync(w => w.Id == q.WorkspaceId, ct) ?? throw new NotFoundException("Không tìm thấy nhóm tài nguyên.");
+        await TrashAccess.EnsureVaultOpenAsync(vault, uid, ws.Id, ct);
         await TrashAccess.EnsureRoleAsync(db, perms, uid, ws.Id, Perm.TrashView, "Vai trò của bạn không có quyền xem thùng rác.", ct);
         var second = q.Stage == 2;
         if (second && !await TrashAccess.CanManageSecondStageAsync(db, perms, engine, uid, ws.Id, ct))
@@ -176,7 +184,7 @@ public sealed class ListTrashHandler(IAppDbContext db, ICurrentUser me, IResourc
 public sealed record RestoreItemsCommand(IReadOnlyList<ItemRef> Items) : IRequest<int>;
 
 public sealed class RestoreItemsHandler(IAppDbContext db, ICurrentUser me, IResourceAuthorizationService auth, IPermissionService perms, IAuditLogger audit,
-    Access.IItemPermissionService engine, Libraries.DocumentSets sets)
+    Access.IItemPermissionService engine, Libraries.DocumentSets sets, Access.IVaultGate vault)
     : IRequestHandler<RestoreItemsCommand, int>
 {
     public async Task<int> Handle(RestoreItemsCommand cmd, CancellationToken ct)
@@ -250,6 +258,7 @@ public sealed class RestoreItemsHandler(IAppDbContext db, ICurrentUser me, IReso
 
     private async Task EnsureTrashRight(Guid uid, Guid workspaceId, Guid? deletedBy, Guid? createdBy, bool secondStage, CancellationToken ct)
     {
+        await TrashAccess.EnsureVaultOpenAsync(vault, uid, workspaceId, ct);
         // "Thùng rác của tôi": what one made or deleted comes back to them, whatever their role (like Google Drive).
         if (!secondStage && (deletedBy == uid || createdBy == uid)) return;
         await TrashAccess.EnsureRoleAsync(db, perms, uid, workspaceId, Perm.TrashRestore, "Vai trò của bạn không có quyền khôi phục từ thùng rác.", ct);
@@ -273,7 +282,7 @@ public sealed record PurgeItemsCommand(IReadOnlyList<ItemRef>? Items, Guid? Empt
 public sealed record PurgeResult(int Purged, int Remaining);
 
 public sealed class PurgeItemsHandler(IAppDbContext db, ICurrentUser me, IResourceAuthorizationService auth, IPermissionService perms, TrashPurger purger,
-    Access.IItemPermissionService engine, IAuditLogger audit, TimeProvider clock)
+    Access.IItemPermissionService engine, IAuditLogger audit, TimeProvider clock, Access.IVaultGate vault)
     : IRequestHandler<PurgeItemsCommand, PurgeResult>
 {
     /// <summary>Review D3: how long one "Dọn sạch" request deletes for good before it answers (thousands of items took minutes).</summary>
@@ -287,6 +296,7 @@ public sealed class PurgeItemsHandler(IAppDbContext db, ICurrentUser me, IResour
         var mode = PurgeMode.Manual;
         if (cmd.EmptyWorkspaceId is { } wsId)
         {
+            await TrashAccess.EnsureVaultOpenAsync(vault, uid, wsId, ct);
             await TrashAccess.EnsureRoleAsync(db, perms, uid, wsId, Perm.TrashPurge, noPurge, ct);
             var second = cmd.EmptyStage == 2;
             if (second && !await TrashAccess.CanManageSecondStageAsync(db, perms, engine, uid, wsId, ct)) throw new ForbiddenException("Chỉ Quản lý Space và quản trị dọn được thùng rác tầng 2.");
@@ -316,6 +326,7 @@ public sealed class PurgeItemsHandler(IAppDbContext db, ICurrentUser me, IResour
                 ? await db.Files.Where(f => f.Id == item.Id && f.IsDeleted && f.IsTrashRoot && f.PreservedAt == null).Select(f => new { f.WorkspaceId, f.DeletedBy, f.CreatedBy, f.SecondStageAt, f.Name }).FirstOrDefaultAsync(ct)
                 : await db.Folders.Where(f => f.Id == item.Id && f.IsDeleted && f.IsTrashRoot && f.PreservedAt == null).Select(f => new { f.WorkspaceId, f.DeletedBy, f.CreatedBy, f.SecondStageAt, f.Name }).FirstOrDefaultAsync(ct);
             if (row is null) throw new NotFoundException("Không tìm thấy mục trong thùng rác.");
+            await TrashAccess.EnsureVaultOpenAsync(vault, uid, row.WorkspaceId, ct);
             var mine = row.DeletedBy == uid || row.CreatedBy == uid;
             if (!(mine && row.SecondStageAt is null)) await TrashAccess.EnsureRoleAsync(db, perms, uid, row.WorkspaceId, Perm.TrashPurge, noPurge, ct);
             if (row.SecondStageAt is null)

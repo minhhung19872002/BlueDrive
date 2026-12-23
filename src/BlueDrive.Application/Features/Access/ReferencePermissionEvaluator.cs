@@ -59,6 +59,7 @@ public sealed class ReferencePermissionEvaluator(IAppDbContext db, IPermissionSe
         }
         var file = await Restrictions.FactsAsync(db, node.Kind, node.Id, ct);
         var state = await SpaceState.LoadAsync(db, node.SpaceId ?? node.PersonalDriveId, ct);
+        if (state.Vault) return AccessRight.None; // opened by a session, which a comparison does not have
         var rights = state.Apply(Restrictions.Apply(who, node.OwnerUserId == user.UserId, direct, membership, file, state.Locked), user.Principals);
         var label = node.Kind is SecurableKind.File or SecurableKind.Folder ? (await new Labels(db).ForAsync(node.Id, ct))?.Label : null;
         return Labels.Apply(label, node.SpaceId is not null, membership, rights, user.Guest && node.OwnerUserId != user.UserId);

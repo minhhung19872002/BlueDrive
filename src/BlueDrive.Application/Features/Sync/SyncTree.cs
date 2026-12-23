@@ -183,7 +183,7 @@ public sealed class SyncSnapshotHandler(IAppDbContext db, ICurrentUser me, SyncA
         if (q.RootId == SyncIds.SharedRoot)
         {
             var roots = (await Workspaces.WorkspaceQueries.AccessibleAsync(db, uid, ct)).Select(w => w.Id);
-            var noSync = await db.Workspaces.Where(w => !w.AllowSync && w.Type != WorkspaceType.Personal).Select(w => w.Id).ToListAsync(ct);
+            var noSync = await db.Workspaces.Where(w => !w.AllowSync && w.Type != WorkspaceType.Personal && w.Type != WorkspaceType.Vault).Select(w => w.Id).ToListAsync(ct);
             workspaces = (await access.SharedWorkspacesAsync(await roots.ToListAsync(ct), ct)).Where(x => !noSync.Contains(x)).OrderBy(x => x).ToList();
         }
         else if (SyncIds.TryParseRoot(q.RootId, out var wsId))
