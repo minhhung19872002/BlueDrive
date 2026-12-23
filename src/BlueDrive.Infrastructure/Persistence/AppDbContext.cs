@@ -588,6 +588,7 @@ public partial class AppDbContext : DbContext, IAppDbContext, IDataProtectionKey
         {
             e.HasOne<CloudConnection>().WithMany().HasForeignKey(x => x.ConnectionId).OnDelete(DeleteBehavior.Restrict);
             e.Property(x => x.MappingJson).HasColumnType("jsonb");
+            e.Property(x => x.OptionsJson).HasColumnType("jsonb");
             e.Property(x => x.StatsJson).HasColumnType("jsonb");
             e.HasIndex(x => x.CreatedAt);
         });

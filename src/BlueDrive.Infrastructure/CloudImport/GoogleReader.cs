@@ -15,7 +15,8 @@ namespace BlueDrive.Infrastructure.CloudImport;
 internal sealed class GoogleReader(CloudHttp http, CloudCredential credential, CloudMigrationOptions options, TimeProvider clock) : ICloudReader
 {
     private const string Scope = "https://www.googleapis.com/auth/drive.readonly", Prefix = "application/vnd.google-apps.";
-    private const string Fields = "nextPageToken,files(id,name,mimeType,parents,size,md5Checksum,modifiedTime,createdTime,capabilities(canDownload))";
+    private const string Fields = "nextPageToken,files(id,name,mimeType,parents,size,md5Checksum,modifiedTime,createdTime,capabilities(canDownload)," +
+        "shared,hasAugmentedPermissions,inheritedPermissionsDisabled,permissions(type,role,view,emailAddress,displayName,deleted,expirationTime))";
 
     private static readonly Dictionary<string, (string Mime, string Extension)> Exports = new()
     {
@@ -88,12 +89,14 @@ internal sealed class GoogleReader(CloudHttp http, CloudCredential credential, C
         do
         {
             var page = await http.JsonAsync(() => GetAsync(person, $"/files?{where}&spaces=drive&pageSize=1000&fields={Uri.EscapeDataString(Fields)}{Next(next)}", ct), ct);
-            foreach (var f in Items(page, "files")) yield return Entry(f, root);
+            foreach (var f in Items(page, "files")) yield return Entry(f, root, drive.Shared);
             next = Str(page, "nextPageToken");
         } while (next.Length > 0);
     }
 
-    private static CloudEntry Entry(JsonElement f, string root)
+    private static bool True(JsonElement e, string property) => e.TryGetProperty(property, out var v) && v.ValueKind == JsonValueKind.True;
+
+    private static CloudEntry Entry(JsonElement f, string root, bool inDrive)
     {
         var parent = Items(f, "parents").Select(p => p.GetString()).FirstOrDefault();
         var mime = Str(f, "mimeType");
@@ -113,9 +116,69 @@ internal sealed class GoogleReader(CloudHttp http, CloudCredential credential, C
         if (skip is null && kind != "folder" && f.TryGetProperty("capabilities", out var can) && can.TryGetProperty("canDownload", out var d) && d.ValueKind == JsonValueKind.False)
             skip = "chủ sở hữu chặn tải xuống.";
         var md5 = Str(f, "md5Checksum");
+        // Google lists the permissions of a person's own files with them; those of a shared drive have to be asked for.
+        var alone = True(f, "inheritedPermissionsDisabled");
+        var sharing = inDrive ? alone ? new CloudSharing([], false, true) : null : alone || True(f, "shared") ? Sharing(Items(f, "permissions"), alone) : null;
         return new CloudEntry(Str(f, "id"), parent == root ? null : parent, name, kind == "folder",
             export is null && long.TryParse(Str(f, "size"), out var size) ? size : export is null ? 0 : null,
-            md5.Length > 0 ? md5 : Str(f, "modifiedTime"), modified, Date(f, "createdTime"), md5.Length > 0 ? md5 : null, export, skip);
+            md5.Length > 0 ? md5 : Str(f, "modifiedTime"), modified, Date(f, "createdTime"), md5.Length > 0 ? md5 : null, export, skip,
+            Sharing: sharing, AskSharing: inDrive && (alone || True(f, "hasAugmentedPermissions")));
+    }
+
+    private static CloudSharing Sharing(IEnumerable<JsonElement> permissions, bool alone)
+    {
+        var grants = new List<CloudGrant>();
+        var links = false;
+        foreach (var p in permissions)
+        {
+            // "view": sees only that it is there, or a published copy.
+            if (True(p, "deleted") || Str(p, "view").Length > 0) continue;
+            var type = Str(p, "type");
+            if (type is "anyone" or "domain") links = true;
+            if (type is not ("user" or "group")) continue;
+            var roles = new List<string> { Str(p, "role") };
+            if (p.TryGetProperty("permissionDetails", out var details) && details.ValueKind == JsonValueKind.Array)
+                // In a shared drive: only what was given here, not what comes from the drive or a folder above.
+                roles = [.. details.EnumerateArray().Where(d => !True(d, "inherited")).Select(d => Str(d, "role"))];
+            var role = roles.Select(r => r switch
+            {
+                "owner" or "organizer" or "fileOrganizer" or "writer" => CloudRole.Edit, "commenter" => CloudRole.Comment, "reader" => CloudRole.View, _ => (CloudRole?)null,
+            }).Max();
+            if (role is { } r) grants.Add(new CloudGrant(Str(p, "emailAddress"), Str(p, "displayName"), type == "group", r, Date(p, "expirationTime")));
+        }
+        return new CloudSharing(grants, links, alone);
+    }
+
+    public async Task<CloudSharing> SharingAsync(CloudDrive drive, CloudEntry entry, CancellationToken ct)
+    {
+        var fields = Uri.EscapeDataString("nextPageToken,permissions(type,role,view,emailAddress,displayName,deleted,expirationTime,permissionDetails(role,inherited))");
+        var id = Uri.EscapeDataString(entry.Id);
+        var all = new List<JsonElement>();
+        string? next = null;
+        do
+        {
+            var page = await http.JsonAsync(() => GetAsync(credential.AdminEmail!, $"/files/{id}/permissions?supportsAllDrives=true&pageSize=100&fields={fields}{Next(next)}", ct), ct);
+            all.AddRange(Items(page, "permissions"));
+            next = Str(page, "nextPageToken");
+        } while (next.Length > 0);
+        return Sharing(all, entry.Sharing?.Alone == true);
+    }
+
+    /// <summary>Google lets only the versions marked "Keep forever" be downloaded, and none of its own documents.</summary>
+    public async Task<IReadOnlyList<CloudVersion>> VersionsAsync(CloudDrive drive, CloudEntry file, int max, CancellationToken ct)
+    {
+        if (file.ExportAs is not null) return [];
+        var person = drive.Shared ? credential.AdminEmail! : drive.Id;
+        var all = new List<JsonElement>();
+        string? next = null;
+        do
+        {
+            var page = await http.JsonAsync(() => GetAsync(person, $"/files/{Uri.EscapeDataString(file.Id)}/revisions?pageSize=1000&fields={Uri.EscapeDataString("nextPageToken,revisions(id,modifiedTime,size,md5Checksum,keepForever)")}{Next(next)}", ct), ct);
+            all.AddRange(Items(page, "revisions"));
+            next = Str(page, "nextPageToken");
+        } while (next.Length > 0);
+        return [.. all.OrderByDescending(r => Date(r, "modifiedTime")).Skip(1).Where(r => True(r, "keepForever")).Take(max)
+            .Select(r => new CloudVersion(Str(r, "id"), Date(r, "modifiedTime"), long.TryParse(Str(r, "size"), out var size) ? size : null, Str(r, "md5Checksum") is { Length: > 0 } md5 ? md5 : null))];
     }
 
     public async Task<Stream> OpenAsync(CloudDrive drive, CloudEntry file, long from, CancellationToken ct)
@@ -124,7 +187,8 @@ internal sealed class GoogleReader(CloudHttp http, CloudCredential credential, C
         var id = Uri.EscapeDataString(file.Id);
         try
         {
-            return await http.ContentAsync(() => GetAsync(person, file.ExportAs is { } mime ? $"/files/{id}/export?mimeType={Uri.EscapeDataString(mime)}" : $"/files/{id}?alt=media&supportsAllDrives=true", ct), from, ct);
+            return await http.ContentAsync(() => GetAsync(person, file.ExportAs is { } mime ? $"/files/{id}/export?mimeType={Uri.EscapeDataString(mime)}"
+                : file.Version is { } version ? $"/files/{id}/revisions/{Uri.EscapeDataString(version)}?alt=media" : $"/files/{id}?alt=media&supportsAllDrives=true", ct), from, ct);
         }
         catch (CloudStorageException e) when (e.Code == "exportSizeLimitExceeded")
         {

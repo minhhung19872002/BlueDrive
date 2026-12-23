@@ -1726,7 +1726,7 @@
     "unlockedDone": "Group unlocked."
   },
   "cloudMigration": {
-    "hint": "Move files from Google Workspace, Dropbox or Box. BlueDrive only reads at the source: nothing there is changed or deleted. Sharing, comments and older versions are not moved.",
+    "hint": "Move files from Google Workspace, Dropbox or Box. BlueDrive only reads at the source: nothing there is changed or deleted. Comments and sharing links are not moved.",
     "connections": "Connections",
     "addConnection": "Add a connection",
     "editConnection": "Edit connection",
@@ -1744,7 +1744,7 @@
         "three": "Enter an administrator who is a member of the shared drives to move."
       },
       "dropbox": {
-        "one": "In the Dropbox App Console, create a scoped app for the team with files.metadata.read, files.content.read, members.read and team_data.member.",
+        "one": "In the Dropbox App Console, create a scoped app for the team with files.metadata.read, files.content.read, sharing.read, members.read and team_data.member.",
         "two": "A team administrator approves the app with token_access_type=offline; keep the refresh token.",
         "three": "Enter that administrator's email."
       },
@@ -1808,12 +1808,18 @@
     "updated": "Updated",
     "source": "From",
     "target": "To",
+    "sharing": "Keep who has access",
+    "sharingHint": "People and groups found in BlueDrive (people by email, groups by name) get the access they had. Sharing links are not moved. No emails are sent.",
+    "olderVersions": "Older versions of each file",
+    "googleVersionsHint": "Google lets only versions marked \"Keep forever\" be downloaded.",
     "stats": {
       "files": "Files",
       "folders": "Folders",
       "bytes": "Size",
       "updated": "New versions",
       "unchanged": "Unchanged",
+      "shared": "Shared",
+      "versions": "Older versions",
       "renamed": "Renamed",
       "skipped": "Skipped",
       "failed": "Failed"

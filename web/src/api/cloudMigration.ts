@@ -47,6 +47,13 @@ export interface CloudRunStats {
   renamed: number
   skipped: number
   failed: number
+  shared: number
+  versions: number
+}
+
+export interface CloudMoveOptions {
+  sharing: boolean
+  versions: number
 }
 
 export interface CloudRunResult {
@@ -70,6 +77,7 @@ export interface CloudMigration {
   finishedAt?: string | null
   dryRun?: CloudRunResult | null
   lastRun?: CloudRunResult | null
+  options?: CloudMoveOptions
 }
 
 export const listCloudConnections = async () => (await api.get<CloudConnection[]>('/migrations/cloud/connections')).data
@@ -80,6 +88,6 @@ export const removeCloudCredential = async (id: string) => (await api.delete<Clo
 export const deleteCloudConnection = async (id: string) => void (await api.delete(`/migrations/cloud/connections/${id}`))
 export const listCloudSharedDrives = async (id: string) => (await api.get<CloudSharedDrive[]>(`/migrations/cloud/connections/${id}/shared-drives`)).data
 export const listCloudMigrations = async () => (await api.get<CloudMigration[]>('/migrations/cloud')).data
-export const createCloudMigration = async (body: { connectionId: string; name: string; mappings: CloudMapping[] }) => (await api.post<CloudMigration>('/migrations/cloud', body)).data
+export const createCloudMigration = async (body: { connectionId: string; name: string; mappings: CloudMapping[]; options: CloudMoveOptions }) => (await api.post<CloudMigration>('/migrations/cloud', body)).data
 export const startCloudMigration = async (id: string, dryRun: boolean) => (await api.post<CloudMigration>(`/migrations/cloud/${id}/${dryRun ? 'dry-run' : 'run'}`)).data
 export const exportCloudReport = (id: string) => downloadFile(`/migrations/cloud/${id}/report/export`, { format: 'xlsx' }, 'doi-chieu-chuyen-du-lieu.xlsx')

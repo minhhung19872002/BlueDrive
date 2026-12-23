@@ -1687,7 +1687,7 @@
     "unlockedDone": "Đã mở khóa nhóm."
   },
   "cloudMigration": {
-    "hint": "Chuyển tệp từ Google Workspace, Dropbox hoặc Box. BlueDrive chỉ đọc ở nguồn: không sửa, không xoá gì ở đó. Quyền chia sẻ, bình luận và phiên bản cũ không chuyển.",
+    "hint": "Chuyển tệp từ Google Workspace, Dropbox hoặc Box. BlueDrive chỉ đọc ở nguồn: không sửa, không xoá gì ở đó. Bình luận và liên kết chia sẻ không được chuyển.",
     "connections": "Kết nối",
     "addConnection": "Thêm kết nối",
     "editConnection": "Sửa kết nối",
@@ -1705,7 +1705,7 @@
         "three": "Nhập một quản trị viên là thành viên của các ổ chung cần chuyển."
       },
       "dropbox": {
-        "one": "Trong Dropbox App Console, tạo ứng dụng cho cả nhóm với các quyền files.metadata.read, files.content.read, members.read và team_data.member.",
+        "one": "Trong Dropbox App Console, tạo ứng dụng cho cả nhóm với các quyền files.metadata.read, files.content.read, sharing.read, members.read và team_data.member.",
         "two": "Quản trị viên của nhóm chấp thuận ứng dụng với token_access_type=offline; giữ lại refresh token.",
         "three": "Nhập email của quản trị viên đó."
       },
@@ -1769,12 +1769,18 @@
     "updated": "Cập nhật",
     "source": "Từ",
     "target": "Đến",
+    "sharing": "Giữ quyền truy cập",
+    "sharingHint": "Người và nhóm có trong BlueDrive (người theo email, nhóm theo tên) được quyền như ở nguồn. Liên kết chia sẻ không được chuyển. Không gửi email cho ai.",
+    "olderVersions": "Số phiên bản cũ của mỗi tệp",
+    "googleVersionsHint": "Google chỉ cho tải phiên bản được đánh dấu \"Keep forever\".",
     "stats": {
       "files": "Tệp",
       "folders": "Thư mục",
       "bytes": "Dung lượng",
       "updated": "Phiên bản mới",
       "unchanged": "Không đổi",
+      "shared": "Có chia sẻ",
+      "versions": "Phiên bản cũ",
       "renamed": "Đổi tên",
       "skipped": "Bỏ qua",
       "failed": "Lỗi"

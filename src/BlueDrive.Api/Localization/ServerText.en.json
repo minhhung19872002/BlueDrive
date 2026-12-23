@@ -1265,5 +1265,12 @@
  "Dropbox không cho tải loại tệp này (tài liệu trực tuyến).": "Dropbox does not let this kind of file be downloaded (an online document).",
  "lối tắt của Google Drive.": "a Google Drive shortcut.",
  "Google không cho tải loại này (Google {0}).": "Google does not let this kind be downloaded (Google {0}).",
- "chủ sở hữu chặn tải xuống.": "its owner blocks downloads."
+ "chủ sở hữu chặn tải xuống.": "its owner blocks downloads.",
+  "Không đọc được quyền chia sẻ: {0}": "Sharing could not be read: {0}",
+  "Không có {0} trong BlueDrive: {1} mục chưa chia sẻ được với họ.": "{0} is not in BlueDrive: {1} items could not be shared with them.",
+  "{0} mục có liên kết chia sẻ hoặc mở cho cả công ty: phần đó không được chuyển.": "{0} items have a sharing link or are open to the whole company: that part is not moved.",
+  "Một phiên bản cũ của {0} khác nguồn nên không được chuyển.": "An older version of {0} differs from the source and was not moved.",
+  "Không chuyển hết phiên bản cũ của {0}: {1}": "Not all older versions of {0} were moved: {1}",
+  "Không chuyển được quyền chia sẻ của {0}: {1}": "The sharing of {0} was not moved: {1}",
+  "Số phiên bản cũ từ 0 đến 50.": "The number of older versions must be from 0 to 50."
 }

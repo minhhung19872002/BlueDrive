@@ -7,7 +7,7 @@ namespace BlueDrive.Api.Controllers;
 
 public sealed record CloudConnectionBody(string Name, string Provider, CloudCredential? Credential);
 
-public sealed record CloudMigrationBody(Guid ConnectionId, string Name, IReadOnlyList<CloudMapping>? Mappings);
+public sealed record CloudMigrationBody(Guid ConnectionId, string Name, IReadOnlyList<CloudMapping>? Mappings, CloudMoveOptions? Options);
 
 /// <summary>Administration → "Chuyển dữ liệu": files from Google Workspace, Dropbox and Box (SP-307). The handlers check <c>workspace.admin</c>.</summary>
 [Route("api/v1/migrations/cloud")]
@@ -43,7 +43,7 @@ public class CloudMigrationController : ApiControllerBase
     public async Task<IReadOnlyList<CloudMigrationDto>> Migrations() => In(await Mediator.Send(new ListCloudMigrationsQuery()));
 
     [HttpPost]
-    public async Task<CloudMigrationDto> Create(CloudMigrationBody b) => In(await Mediator.Send(new CreateCloudMigrationCommand(b.ConnectionId, b.Name, b.Mappings ?? [])));
+    public async Task<CloudMigrationDto> Create(CloudMigrationBody b) => In(await Mediator.Send(new CreateCloudMigrationCommand(b.ConnectionId, b.Name, b.Mappings ?? [], b.Options)));
 
     [HttpPost("{id:guid}/dry-run")]
     public async Task<CloudMigrationDto> DryRun(Guid id) => In(await Mediator.Send(new StartCloudMigrationCommand(id, true)));

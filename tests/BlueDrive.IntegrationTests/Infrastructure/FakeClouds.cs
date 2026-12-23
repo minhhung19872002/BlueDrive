@@ -28,7 +28,20 @@ public sealed class FakeClouds : IDisposable
         /// <summary>Box: somebody else's.</summary>
         public string? Owner { get; init; }
         public bool Blocked { get; init; }
+        /// <summary>Shared here, by the provider's own role: "editor:minh@old.test", "viewer:group:Kế toán".</summary>
+        public string[] Shares { get; init; } = [];
+        public bool Link { get; init; }
+        /// <summary>Does not take over what the folder above gives.</summary>
+        public bool Limited { get; init; }
+        /// <summary>Oldest first.</summary>
+        public byte[][] Older { get; init; } = [];
     }
+
+    /// <summary>The application may not read who has access.</summary>
+    public bool SharingRefused { get; set; }
+
+    private static IEnumerable<(string Role, bool Group, string Who)> SharesOf(Node n) =>
+        n.Shares.Select(s => s.Split(':')).Select(p => (p[0], p.Length == 3, p[^1]));
 
     public const string Admin = "admin@old.test", Secret = "app-secret", Refresh = "refresh-1", App = "app-1", Enterprise = "777";
     private readonly RSA _key = RSA.Create(2048);
@@ -121,21 +134,61 @@ public sealed class FakeClouds : IDisposable
                 return Json(200, page);
             }
             var parts = path.Split('/', StringSplitOptions.RemoveEmptyEntries);
+            if (parts.Length == 3 && parts[2] == "permissions")
+            {
+                if (c.SharingRefused) return GoogleError(403, "insufficientFilePermissions", "No access to permissions");
+                if (q["supportsAllDrives"] != "true") return GoogleError(404, "notFound", "File not found");
+                var asked = c.Trees.Where(t => t.Key.StartsWith("google:")).SelectMany(t => t.Value).First(n => n.Id == parts[1]);
+                return Json(200, new JsonObject
+                {
+                    // Members of the drive are listed on everything in it.
+                    ["permissions"] = new JsonArray([new JsonObject { ["type"] = "user", ["role"] = "organizer", ["emailAddress"] = "member@old.test",
+                        ["permissionDetails"] = new JsonArray(new JsonObject { ["permissionType"] = "member", ["role"] = "organizer", ["inherited"] = true }) },
+                        .. GooglePermissions(asked, details: true)]),
+                });
+            }
             var node = c.Trees.Where(t => t.Key.StartsWith("google:")).SelectMany(t => t.Value).First(n => n.Id == parts[1]);
+            if (parts.Length >= 3 && parts[2] == "revisions")
+            {
+                // Two older ones, of which only those kept for ever can be downloaded; the last is the current one.
+                if (parts.Length == 4) return q["alt"] == "media" && parts[3].StartsWith("keep") ? Content(r, new Node { Id = parts[3], Name = "", Content = node.Older[int.Parse(parts[3][4..])] }) : GoogleError(403, "notDownloadable", "Not kept");
+                return Json(200, new JsonObject
+                {
+                    ["revisions"] = new JsonArray([.. node.Older.Append(node.Content).Select((b, i) => new JsonObject
+                    {
+                        ["id"] = i < node.Older.Length ? $"keep{i}" : "head", ["modifiedTime"] = node.Modified.AddDays(i - node.Older.Length).ToString("O"), ["size"] = b.Length.ToString(),
+                        ["md5Checksum"] = Convert.ToHexStringLower(MD5.HashData(b)), ["keepForever"] = i < node.Older.Length,
+                    }), new JsonObject { ["id"] = "auto", ["modifiedTime"] = node.Modified.AddYears(-1).ToString("O"), ["size"] = "1", ["keepForever"] = false }]),
+                });
+            }
             if (parts.Length == 3)
                 return node.Content.Length > 1000 ? GoogleError(403, "exportSizeLimitExceeded", "This file is too large to be exported.")
                     : q["mimeType"]!.EndsWith("wordprocessingml.document") ? Content(r, node, exact: false) : GoogleError(400, "badRequest", "Bad type");
             return q["alt"] == "media" ? Content(r, node) : GoogleError(400, "badRequest", "No metadata asked");
         }
 
+        private static IEnumerable<JsonObject> GooglePermissions(Node n, bool details)
+        {
+            foreach (var (role, group, who) in SharesOf(n))
+            {
+                var p = new JsonObject { ["type"] = group ? "group" : "user", ["role"] = role, ["emailAddress"] = group ? "group@old.test" : who, ["displayName"] = who };
+                if (details) p["permissionDetails"] = new JsonArray(new JsonObject { ["permissionType"] = "file", ["role"] = role, ["inherited"] = false });
+                yield return p;
+            }
+            if (n.Link) yield return new JsonObject { ["type"] = "anyone", ["role"] = "reader" };
+        }
+
         private static JsonObject GoogleFile(Node n, string root)
         {
+            var shared = root.StartsWith("root-");
             var o = new JsonObject
             {
+                [shared ? "shared" : "hasAugmentedPermissions"] = n.Shares.Length > 0 || n.Link, ["inheritedPermissionsDisabled"] = n.Limited,
                 ["id"] = n.Id, ["name"] = n.Name, ["parents"] = new JsonArray(n.Parent ?? root), ["modifiedTime"] = n.Modified.ToString("O"), ["createdTime"] = n.Modified.AddDays(-1).ToString("O"),
                 ["mimeType"] = n.Folder ? "application/vnd.google-apps.folder" : n.GoogleKind is { } k ? $"application/vnd.google-apps.{k}" : "text/plain",
                 ["capabilities"] = new JsonObject { ["canDownload"] = !n.Blocked },
             };
+            if (shared) o["permissions"] = new JsonArray([new JsonObject { ["type"] = "user", ["role"] = "owner", ["emailAddress"] = root["root-".Length..] }, .. GooglePermissions(n, details: false)]);
             if (!n.Folder && n.GoogleKind is null)
             {
                 o["size"] = n.Content.Length.ToString();
@@ -172,8 +225,43 @@ public sealed class FakeClouds : IDisposable
             if (key is null || !c.Trees.TryGetValue(key, out var tree)) return Json(400, new JsonObject { ["error_summary"] = "invalid_select_user/" });
             if (url.AbsolutePath == "/2/files/download")
             {
-                var arg = Header("Dropbox-API-Arg")!;
-                return Content(r, tree.First(n => n.Id == (string)JsonNode.Parse(arg)!["path"]!), ranges: false);
+                var arg = (string)JsonNode.Parse(Header("Dropbox-API-Arg")!)!["path"]!;
+                if (arg.StartsWith("rev:")) return Content(r, new Node { Id = arg, Name = "", Content = tree.SelectMany(n => n.Older.Select((b, i) => (Rev: $"rev:{n.Id}{i}", b))).First(x => x.Rev == arg).b }, ranges: false);
+                return Content(r, tree.First(n => n.Id == arg), ranges: false);
+            }
+            if (url.AbsolutePath.StartsWith("/2/sharing/"))
+            {
+                if (c.SharingRefused) return Json(401, new JsonObject { ["error_summary"] = "missing_scope/", ["error"] = new JsonObject { [".tag"] = "missing_scope", ["required_scope"] = "sharing.read" } });
+                var on = tree.First(n => json["file"] is { } file ? n.Id == (string)file! : n.SharedId == ((string?)json["shared_folder_id"] ?? ((string)json["cursor"]!)["more-".Length..]));
+                if (url.AbsolutePath.EndsWith("/get_folder_metadata")) return Json(200, new JsonObject { ["access_inheritance"] = new JsonObject { [".tag"] = on.Limited ? "no_inherit" : "inherit" } });
+                JsonObject Member(string role, bool inherited = false) => new() { ["access_type"] = new JsonObject { [".tag"] = role }, ["is_inherited"] = inherited };
+                if (on.Folder && !url.AbsolutePath.EndsWith("/continue"))
+                {
+                    var above = Member("owner", inherited: true);
+                    above["user"] = new JsonObject { ["email"] = "member@old.test" };
+                    return Json(200, new JsonObject { ["users"] = new JsonArray(above), ["groups"] = new JsonArray(), ["invitees"] = new JsonArray(), ["cursor"] = $"more-{on.SharedId}" });
+                }
+                var (users, groups) = (new JsonArray(), new JsonArray());
+                foreach (var (role, group, who) in SharesOf(on))
+                {
+                    var m = Member(role);
+                    m[group ? "group" : "user"] = group ? new JsonObject { ["group_name"] = who } : new JsonObject { ["email"] = who, ["display_name"] = who };
+                    (group ? groups : users).Add((JsonNode)m);
+                }
+                return Json(200, new JsonObject { ["users"] = users, ["groups"] = groups, ["invitees"] = new JsonArray() });
+            }
+            if (url.AbsolutePath == "/2/files/list_revisions")
+            {
+                var of = tree.First(n => n.Id == (string)json["path"]!);
+                return Json(200, new JsonObject
+                {
+                    ["is_deleted"] = false, ["has_more"] = false,
+                    ["entries"] = new JsonArray([.. of.Older.Append(of.Content).Select((b, i) => new JsonObject
+                    {
+                        ["rev"] = $"{of.Id}{i}", ["size"] = b.Length, ["content_hash"] = Convert.ToHexStringLower(SHA256.HashData(SHA256.HashData(b))),
+                        ["server_modified"] = of.Modified.AddDays(i - of.Older.Length).ToString("yyyy-MM-ddTHH:mm:ssZ"), ["client_modified"] = of.Modified.AddDays(i - of.Older.Length).ToString("yyyy-MM-ddTHH:mm:ssZ"),
+                    }).Reverse().Take((int)json["limit"]!)]),
+                });
             }
             string PathOf(Node n) => (n.Parent is null ? "" : PathOf(tree.First(p => p.Id == n.Parent))) + "/" + n.Name;
             var at = url.AbsolutePath.EndsWith("/continue") ? int.Parse((string)json["cursor"]!) : 0;
@@ -189,6 +277,7 @@ public sealed class FakeClouds : IDisposable
                     o["rev"] = "r";
                     o["client_modified"] = n.Modified.ToString("yyyy-MM-ddTHH:mm:ssZ");
                     o["is_downloadable"] = !n.Blocked;
+                    if ((bool?)json["include_has_explicit_shared_members"] == true || at > 0) o["has_explicit_shared_members"] = n.Shares.Length > 0;
                     // content-hash as documented: SHA-256 of the SHA-256 of each block of 4 MB.
                     o["content_hash"] = Convert.ToHexStringLower(SHA256.HashData([.. n.Content.Chunk(4 * 1024 * 1024).SelectMany(SHA256.HashData)]));
                     return o;
@@ -206,7 +295,26 @@ public sealed class FakeClouds : IDisposable
             var person = r.Headers.TryGetValues("As-User", out var v) ? v.Single()["u-".Length..] : "";
             if (!c.Trees.TryGetValue($"box:{person}", out var tree)) return Json(403, new JsonObject { ["code"] = "forbidden", ["message"] = "No user" });
             var parts = path.Split('/', StringSplitOptions.RemoveEmptyEntries);
-            if (parts[0] == "files") return Content(r, tree.First(n => n.Id == parts[1] && !n.Folder));
+            var one = tree.FirstOrDefault(n => n.Id == parts[1] && n.Folder == (parts[0] == "folders"));
+            if (parts[^1] == "collaborations")
+                return c.SharingRefused ? Json(403, new JsonObject { ["code"] = "access_denied_insufficient_permissions", ["message"] = "No access to collaborations" }) : Json(200, new JsonObject
+                {
+                    // As in Box, whoever comes with the folder above is listed here too.
+                    ["entries"] = new JsonArray([.. SharesOf(one!).Concat(tree.Where(p => p.Id == one!.Parent).SelectMany(SharesOf)).Select(s => new JsonObject
+                    {
+                        ["status"] = "accepted", ["role"] = s.Role, ["accessible_by"] = s.Group ? new JsonObject { ["type"] = "group", ["name"] = s.Who } : new JsonObject { ["type"] = "user", ["login"] = s.Who, ["name"] = s.Who },
+                    }), new JsonObject { ["status"] = "accepted", ["role"] = "owner", ["accessible_by"] = new JsonObject { ["type"] = "user", ["login"] = person } }]),
+                });
+            if (parts[^1] == "versions")
+                return Json(200, new JsonObject
+                {
+                    ["entries"] = new JsonArray([.. one!.Older.Select((b, i) => new JsonObject
+                    {
+                        ["id"] = $"{one.Id}v{i}", ["sha1"] = Convert.ToHexStringLower(SHA1.HashData(b)), ["size"] = b.Length, ["trashed_at"] = null,
+                        ["created_at"] = one.Modified.AddDays(i - one.Older.Length).ToString("O"), ["modified_at"] = one.Modified.AddDays(i - one.Older.Length).ToString("O"),
+                    }).Reverse()]),
+                });
+            if (parts[0] == "files") return Content(r, q["version"] is { } old ? new Node { Id = old, Name = "", Content = one!.Older[int.Parse(old[(one.Id.Length + 1)..])] } : one!);
             var all = tree.Where(n => (n.Parent ?? "0") == parts[1]).ToList();
             var at = int.Parse(q["marker"] ?? "0");
             return Json(200, new JsonObject
@@ -216,6 +324,7 @@ public sealed class FakeClouds : IDisposable
                 {
                     ["id"] = n.Id, ["type"] = n.Folder ? "folder" : "file", ["name"] = n.Name, ["size"] = n.Content.Length, ["etag"] = "0", ["sha1"] = n.Folder ? null : Convert.ToHexStringLower(SHA1.HashData(n.Content)),
                     ["content_modified_at"] = n.Modified.ToString("yyyy-MM-ddTHH:mm:sszzz"), ["owned_by"] = new JsonObject { ["id"] = $"u-{n.Owner ?? person}", ["login"] = n.Owner ?? person },
+                    ["has_collaborations"] = n.Shares.Length > 0 || tree.Any(p => p.Id == n.Parent && p.Shares.Length > 0), ["shared_link"] = n.Link ? new JsonObject { ["url"] = "https://app.box.com/s/x" } : null,
                 })]),
             });
         }

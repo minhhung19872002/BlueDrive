@@ -140,12 +140,12 @@ public class CloudMigrationTests(ApiFactory factory)
     public async Task A_shared_drive_goes_to_a_Space_once(string provider)
     {
         var admin = await factory.AdminClientAsync();
-        var (lan, _, lanUpn) = await factory.CreateUserClientAsync("bien_tap");
+        var (lan, lanId, lanUpn) = await factory.CreateUserClientAsync("bien_tap");
         var old = $"lan-{Guid.NewGuid():N}@old.test";
         var n = Guid.NewGuid().ToString("N");
         var shared = provider == "google" ? $"D{n}" : Random.Shared.NextInt64(10_000_000, 99_999_999).ToString();
         Clouds.Shared[$"{provider}:{shared}"] = "Phòng Kế toán";
-        Clouds.Trees[$"{provider}:{shared}"] = [new Node { Id = $"s{n}", Name = "Quỹ.txt", Content = "quỹ"u8.ToArray() }];
+        Clouds.Trees[$"{provider}:{shared}"] = [new Node { Id = $"s{n}", Name = "Quỹ.txt", Content = "quỹ"u8.ToArray(), Shares = [$"{(provider == "google" ? "writer" : "editor")}:{old}"] }];
         // At Dropbox the team folder also shows among the person's own.
         var mine = new List<Node> { new() { Id = $"m{n}", Name = "Riêng.txt", Content = "riêng"u8.ToArray() } };
         if (provider == "dropbox")
@@ -166,8 +166,124 @@ public class CloudMigrationTests(ApiFactory factory)
         }))).GetProperty("id").GetGuid();
         var run = await RunAsync(admin, id);
         Totals(run).Should().Be((2, 0, 0, 0, provider == "dropbox" ? 1 : 0, 0), run.ToString());
-        (await ItemsAsync(admin, space)).Keys.Should().Contain("Quỹ.txt");
+        var fund = (await ItemsAsync(admin, space))["Quỹ.txt"].GetProperty("id").GetGuid();
+        (await AccessAsync(fund))[lanId.ToString()].Level.Should().Be(BlueDrive.Domain.Permissions.SystemLevels.Editor);
+        run.ToString().Should().NotContain("member@old.test", "members of the drive are the Space's own matter");
         (await ItemsAsync(lan, personal)).Keys.Should().Equal("Riêng.txt");
+    }
+
+    private async Task<Dictionary<string, (Guid Level, bool Direct)>> AccessAsync(Guid item)
+    {
+        await using var scope = factory.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var node = await db.Securables.AsNoTracking().SingleAsync(s => s.Id == item);
+        return (await db.AclEntries.AsNoTracking().Where(e => e.ScopeId == node.AclScopeId).ToListAsync()).GroupBy(e => e.PrincipalId.ToString())
+            .ToDictionary(g => g.Key, g => (g.First().PermissionLevelId, node.HasUniqueAcl));
+    }
+
+    [Theory, InlineData("google"), InlineData("dropbox"), InlineData("box")]
+    public async Task People_keep_the_access_they_had_and_files_their_older_versions(string provider)
+    {
+        var admin = await factory.AdminClientAsync();
+        var (lan, _, lanUpn) = await factory.CreateUserClientAsync("bien_tap");
+        var (minh, minhId, minhUpn) = await factory.CreateUserClientAsync("bien_tap");
+        var (_, hoaId, hoaUpn) = await factory.CreateUserClientAsync("bien_tap");
+        var n = Guid.NewGuid().ToString("N");
+        var (oldLan, oldMinh, gone) = ($"lan-{n}@old.test", $"minh-{n}@old.test", $"gone-{n}@old.test");
+        var (edit, view) = provider switch { "google" => ("writer", "reader"), _ => ("editor", "viewer") };
+        var plan = new Node { Id = $"a{n}", Name = "Kế hoạch", Folder = true, SharedId = $"1{n}", Shares = [$"{view}:{oldMinh}"] };
+        var text = new Node { Id = $"b{n}", Parent = plan.Id, Name = "a.txt", Content = "ba"u8.ToArray(), Older = ["một"u8.ToArray(), "hai"u8.ToArray()], Shares = [$"{edit}:{hoaUpn}", $"{view}:{gone}"] };
+        var plain = new Node { Id = $"c{n}", Parent = plan.Id, Name = "b.txt", Content = "b"u8.ToArray() };
+        // In Box access always goes on to what is below.
+        var closed = new Node { Id = $"d{n}", Parent = plan.Id, Name = "Lương", Folder = true, SharedId = $"2{n}", Limited = provider != "box", Shares = [$"{view}:{hoaUpn}"] };
+        var link = new Node { Id = $"e{n}", Name = "c.txt", Content = "c"u8.ToArray(), Link = true };
+        Clouds.Trees[$"{provider}:{oldLan}"] = [plan, text, plain, closed, link];
+        Clouds.Trees[$"{provider}:{oldMinh}"] = [];
+        var connection = await ConnectAsync(admin, provider);
+        var body = new
+        {
+            connectionId = connection, name = "Có chia sẻ", options = new { sharing = true, versions = 1 },
+            mappings = new[] { new { source = oldLan, targetEmail = lanUpn }, new { source = oldMinh, targetEmail = minhUpn } },
+        };
+        (await admin.PostAsJsonAsync(Base, body with { options = new { sharing = true, versions = 99 } })).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        var id = (await Ok(await admin.PostAsJsonAsync(Base, body))).GetProperty("id").GetGuid();
+        int Count(JsonElement run, string what) => run.GetProperty("totals").GetProperty(what).GetInt32();
+        string[] Problems(JsonElement run) => [.. run.GetProperty("sources").EnumerateArray().SelectMany(s => s.GetProperty("problems").EnumerateArray()).Select(p => p.GetString()!)];
+
+        Count(await RunAsync(admin, id, dry: true), "shared").Should().Be(3);
+        var run = await RunAsync(admin, id);
+        (Count(run, "shared"), Count(run, "versions"), Count(run, "failed")).Should().Be((3, 1, 0), run.ToString());
+        Problems(run).Should().Contain($"Không có {gone} trong BlueDrive: 1 mục chưa chia sẻ được với họ.");
+        // Dropbox does not say in its listing that there is a link.
+        Problems(run).Any(p => p.Contains("liên kết chia sẻ")).Should().Be(provider != "dropbox");
+
+        var ws = await StorageTests.PersonalWorkspaceAsync(lan);
+        var top = await ItemsAsync(lan, ws);
+        var planId = top["Kế hoạch"].GetProperty("id").GetGuid();
+        var inside = await ItemsAsync(lan, ws, planId);
+        Guid Id(string name) => inside[name].GetProperty("id").GetGuid();
+        var (viewer, editor) = (BlueDrive.Domain.Permissions.SystemLevels.Viewer, BlueDrive.Domain.Permissions.SystemLevels.Editor);
+        (await AccessAsync(planId))[minhId.ToString()].Level.Should().Be(viewer);
+        var onText = await AccessAsync(Id("a.txt"));
+        onText[minhId.ToString()].Level.Should().Be(viewer);
+        onText[hoaId.ToString()].Level.Should().Be(editor);
+        (await AccessAsync(Id("b.txt"))).Should().NotContainKey(hoaId.ToString());
+        var onClosed = await AccessAsync(Id("Lương"));
+        onClosed[hoaId.ToString()].Level.Should().Be(viewer);
+        onClosed.ContainsKey(minhId.ToString()).Should().Be(provider == "box", "a folder closed to those of the folder above stays closed");
+        (await minh.GetAsync($"/api/v1/files/{Id("b.txt")}")).StatusCode.Should().Be(HttpStatusCode.OK);
+        (await AccessAsync(top["c.txt"].GetProperty("id").GetGuid())).Should().NotContainKey(minhId.ToString(), "a link shares with nobody by name");
+
+        var versions = (await Ok(await lan.GetAsync($"/api/v1/files/{Id("a.txt")}/versions"))).EnumerateArray().ToList();
+        versions.Select(v => v.GetProperty("versionNo").GetInt32()).Should().Equal(2, 1);
+        versions[1].GetProperty("sizeBytes").GetInt64().Should().Be("hai"u8.Length);
+        versions[1].GetProperty("createdAt").GetDateTime().ToUniversalTime().Should().Be(text.Modified.AddDays(-1));
+
+        // What is taken away in BlueDrive stays away; who was missing gets access once they are here.
+        await using (var scope = factory.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            var acl = scope.ServiceProvider.GetRequiredService<BlueDrive.Application.Features.Access.AclEditor>();
+            var closedId = Id("Lương");
+            foreach (var item in new[] { Id("a.txt"), closedId })
+                await acl.RevokeAsync(await db.AclEntries.Where(e => e.ScopeId == item && e.PrincipalId == hoaId).Select(e => e.Id).SingleAsync(), CancellationToken.None);
+            await db.CloudMigrationItems.Where(i => i.MigrationId == id && i.TargetId == closedId).ExecuteUpdateAsync(u => u.SetProperty(i => i.Unshared, hoaUpn));
+        }
+        await RunAsync(admin, id);
+        (await AccessAsync(Id("a.txt"))).Should().NotContainKey(hoaId.ToString());
+        (await AccessAsync(Id("Lương")))[hoaId.ToString()].Level.Should().Be(viewer);
+    }
+
+    [Theory, InlineData("google"), InlineData("dropbox"), InlineData("box")]
+    public async Task Files_move_when_sharing_cannot_be_read(string provider)
+    {
+        var admin = await factory.AdminClientAsync();
+        var (lan, _, lanUpn) = await factory.CreateUserClientAsync("bien_tap");
+        var n = Guid.NewGuid().ToString("N");
+        var old = $"lan-{n}@old.test";
+        // Google lists the sharing of a person's own files with them; only a shared drive has to be asked.
+        var google = provider == "google";
+        var space = (await Ok(await admin.PostAsJsonAsync("/api/v1/workspaces", new { name = $"S {n}", type = "group" }))).GetProperty("id").GetGuid();
+        if (google) Clouds.Shared[$"google:D{n}"] = "Ổ chung";
+        Clouds.Trees[google ? $"google:D{n}" : $"{provider}:{old}"] =
+        [
+            new Node { Id = $"a{n}", Name = "Mở", Folder = true, SharedId = $"1{n}", Shares = ["viewer:x@old.test"] },
+            new Node { Id = $"b{n}", Name = "Kín", Folder = true, Limited = true },
+        ];
+        var id = (await Ok(await admin.PostAsJsonAsync(Base, new
+        {
+            connectionId = await ConnectAsync(admin, provider), name = "x",
+            mappings = new object[] { google ? new { source = $"D{n}", shared = true, targetWorkspaceId = space } : new { source = old, targetEmail = lanUpn } },
+        }))).GetProperty("id").GetGuid();
+        Clouds.SharingRefused = true;
+        try
+        {
+            var run = await RunAsync(admin, id);
+            Totals(run).Should().Be((0, 2, 0, 0, 0, 0), run.ToString());
+            run.GetProperty("sources")[0].GetProperty("problems").EnumerateArray().Select(p => p.GetString()).Should().ContainSingle(p => p!.StartsWith("Không đọc được quyền chia sẻ:"));
+            if (google) (await AccessAsync((await ItemsAsync(admin, space))["Kín"].GetProperty("id").GetGuid())).Values.Should().OnlyContain(v => v.Direct, "it does not open up to the Space");
+        }
+        finally { Clouds.SharingRefused = false; }
     }
 
     [Fact]

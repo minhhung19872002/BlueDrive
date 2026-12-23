@@ -30,7 +30,7 @@ for (const width of [1440, 390])
         migrations.push({ id: M1, connectionId: C1, provider: 'google', name: 'First group', status: 'created', progress: 0, createdAt: '2026-12-23T01:02:00Z', updatedAt: '2026-12-23T01:02:00Z', mappings: req.postDataJSON().mappings })
         return r.fulfill({ json: migrations[0] })
       }
-      const totals = { folders: 1, files: 12, bytes: 5_000_000, updated: 0, unchanged: 0, renamed: 1, skipped: 1, failed: 0 }
+      const totals = { folders: 1, files: 12, bytes: 5_000_000, updated: 0, unchanged: 0, renamed: 1, skipped: 1, failed: 0, shared: 3, versions: 9 }
       const run = { startedAt: '2026-12-23T01:03:00Z', finishedAt: '2026-12-23T01:04:00Z', totals, sources: [{ source: 'lan@old.test', target: 'lan@new.test', stats: totals, problems: ['Skipped /Survey: a Google form'] }] }
       return r.fulfill({ json: Object.assign(migrations[0], call.endsWith('/dry-run') ? { status: 'dry_run_done', dryRun: run } : { status: 'completed', lastRun: run }) })
     })
@@ -55,11 +55,13 @@ for (const width of [1440, 390])
     await dialog.getByRole('button', { name: 'Add a shared drive' }).click()
     await pick(dialog.getByRole('combobox', { name: 'Shared drives and team folders' }), 'Accounting')
     await pick(dialog.getByRole('combobox', { name: 'Space' }), 'Accounting Space')
+    await expect(dialog.getByRole('checkbox', { name: 'Keep who has access' })).toBeChecked()
+    await dialog.getByLabel('Older versions of each file').fill('5')
     if (process.env.MIGRATION_SHOT) await page.screenshot({ path: `${process.env.MIGRATION_SHOT}/migration-${width}.png` })
     await dialog.getByRole('button', { name: 'Create' }).click()
     await expect(dialog).toHaveCount(0)
     expect(sent.find((s) => s.call === 'POST ')?.body).toEqual({
-      connectionId: C1, name: 'First group',
+      connectionId: C1, name: 'First group', options: { sharing: true, versions: 5 },
       mappings: [
         { source: 'lan@old.test', shared: false, targetEmail: 'lan@new.test' }, { source: 'minh@old.test', shared: false, targetEmail: null },
         { source: 'D1', shared: true, sourceName: 'Accounting', targetWorkspaceId: SPACE },

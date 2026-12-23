@@ -29,6 +29,8 @@ public class CloudMigration : Entity
     public string Status { get; set; } = "created";
     /// <summary>What goes where (JSON).</summary>
     public string MappingJson { get; set; } = "[]";
+    /// <summary>What goes along with the files (JSON).</summary>
+    public string OptionsJson { get; set; } = "{}";
     /// <summary>Results of the last dry run and the last run (JSON).</summary>
     public string StatsJson { get; set; } = "{}";
     public int Progress { get; set; }
@@ -57,5 +59,7 @@ public class CloudMigrationItem : Entity
     /// <summary>done, renamed, failed, skipped.</summary>
     public string Status { get; set; } = "done";
     public string? Note { get; set; }
+    /// <summary>Who has access at the source and is not in BlueDrive, a line each; empty: everybody was found; null: sharing has not been moved.</summary>
+    public string? Unshared { get; set; }
     public DateTime UpdatedAt { get; set; }
 }

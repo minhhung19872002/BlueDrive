@@ -25,8 +25,24 @@ public sealed record CloudDrive(string Id, bool Shared, string Name);
 /// <param name="ExportAs">Google document: the Office type it is exported to.</param>
 /// <param name="Skip">Why it cannot be moved (a form, a shortcut…); null when it can.</param>
 /// <param name="SharedFolderId">Dropbox: the folder is shared, and everyone in it sees the same one.</param>
+/// <param name="Sharing">Who else has access, when the listing already says so.</param>
+/// <param name="AskSharing">It has sharing of its own that <see cref="ICloudReader.SharingAsync"/> tells.</param>
+/// <param name="Version">Id of an older version, to open that one.</param>
 public sealed record CloudEntry(string Id, string? ParentId, string Name, bool IsFolder, long? Size, string Tag, DateTime? Modified, DateTime? Created, string? Hash,
-    string? ExportAs = null, string? Skip = null, string? SharedFolderId = null);
+    string? ExportAs = null, string? Skip = null, string? SharedFolderId = null, CloudSharing? Sharing = null, bool AskSharing = false, string? Version = null);
+
+/// <summary>In order: each may do what the ones before it may. Preview is seeing without downloading.</summary>
+public enum CloudRole { Preview, View, Comment, Edit }
+
+/// <summary>A person (by address) or a group (by name) with access at the source.</summary>
+public sealed record CloudGrant(string Email, string Name, bool Group, CloudRole Role, DateTime? Expires = null);
+
+/// <param name="Grants">May repeat what the parent folder already gives.</param>
+/// <param name="Links">There is also a link, or access for everybody in the company.</param>
+/// <param name="Alone">It does not take over the access of its parent.</param>
+public sealed record CloudSharing(IReadOnlyList<CloudGrant> Grants, bool Links, bool Alone = false);
+
+public sealed record CloudVersion(string Id, DateTime? Modified, long? Size, string? Hash);
 
 /// <summary>A refused or failed call; the message is for the administrator.</summary>
 public sealed class CloudStorageException(int status, string code, string message) : Exception(message)
@@ -48,6 +64,10 @@ public interface ICloudReader : IDisposable
     IAsyncEnumerable<CloudEntry> ListAsync(CloudDrive drive, CancellationToken ct);
     /// <summary>The content from a byte on (0 for an export). The stream may start earlier only by failing.</summary>
     Task<Stream> OpenAsync(CloudDrive drive, CloudEntry file, long from, CancellationToken ct);
+    /// <summary>For an entry with <see cref="CloudEntry.AskSharing"/>.</summary>
+    Task<CloudSharing> SharingAsync(CloudDrive drive, CloudEntry entry, CancellationToken ct);
+    /// <summary>Older versions that can be downloaded, newest first, without the current one.</summary>
+    Task<IReadOnlyList<CloudVersion>> VersionsAsync(CloudDrive drive, CloudEntry file, int max, CancellationToken ct);
 }
 
 public interface ICloudStorage

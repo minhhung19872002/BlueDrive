@@ -18,6 +18,10 @@ public sealed record CloudConnectionDto(Guid Id, string Name, string Provider, s
 /// <param name="TargetEmail">The person in BlueDrive when their address there differs.</param>
 public sealed record CloudMapping(string Source, bool Shared = false, string? SourceName = null, string? TargetEmail = null, Guid? TargetWorkspaceId = null);
 
+/// <param name="Sharing">People and groups keep their access.</param>
+/// <param name="Versions">So many older versions of each file.</param>
+public sealed record CloudMoveOptions(bool Sharing = true, int Versions = 0);
+
 public sealed class CloudRunStats
 {
     public int Folders { get; set; }
@@ -28,10 +32,15 @@ public sealed class CloudRunStats
     public int Renamed { get; set; }
     public int Skipped { get; set; }
     public int Failed { get; set; }
+    /// <summary>Folders and files that got sharing of their own.</summary>
+    public int Shared { get; set; }
+    /// <summary>Older versions.</summary>
+    public int Versions { get; set; }
 
     public void Add(CloudRunStats o)
     {
         Folders += o.Folders; Files += o.Files; Bytes += o.Bytes; Updated += o.Updated; Unchanged += o.Unchanged; Renamed += o.Renamed; Skipped += o.Skipped; Failed += o.Failed;
+        Shared += o.Shared; Versions += o.Versions;
     }
 }
 
@@ -40,7 +49,7 @@ public sealed record CloudRunSource(string Source, string Target, CloudRunStats 
 public sealed record CloudRunResult(DateTime StartedAt, DateTime FinishedAt, CloudRunStats Totals, List<CloudRunSource> Sources);
 
 public sealed record CloudMigrationDto(Guid Id, Guid ConnectionId, string Provider, string Name, string Status, IReadOnlyList<CloudMapping> Mappings, int Progress, string? Error,
-    DateTime CreatedAt, DateTime UpdatedAt, DateTime? FinishedAt, CloudRunResult? DryRun, CloudRunResult? LastRun);
+    DateTime CreatedAt, DateTime UpdatedAt, DateTime? FinishedAt, CloudRunResult? DryRun, CloudRunResult? LastRun, CloudMoveOptions Options);
 
 public sealed record ListCloudConnectionsQuery : IRequest<IReadOnlyList<CloudConnectionDto>>;
 /// <summary>Creates (no <paramref name="Id"/>) or changes a connection; no <paramref name="Credential"/> on a change keeps the stored one.</summary>
@@ -51,7 +60,7 @@ public sealed record RemoveCloudCredentialCommand(Guid Id) : IRequest<CloudConne
 public sealed record DeleteCloudConnectionCommand(Guid Id) : IRequest<Unit>;
 public sealed record ListCloudSharedDrivesQuery(Guid ConnectionId) : IRequest<IReadOnlyList<CloudSharedDrive>>;
 public sealed record ListCloudMigrationsQuery : IRequest<IReadOnlyList<CloudMigrationDto>>;
-public sealed record CreateCloudMigrationCommand(Guid ConnectionId, string Name, IReadOnlyList<CloudMapping> Mappings) : IRequest<CloudMigrationDto>;
+public sealed record CreateCloudMigrationCommand(Guid ConnectionId, string Name, IReadOnlyList<CloudMapping> Mappings, CloudMoveOptions? Options = null) : IRequest<CloudMigrationDto>;
 public sealed record StartCloudMigrationCommand(Guid Id, bool DryRun) : IRequest<CloudMigrationDto>;
 /// <summary>Every folder and file of the migration, as a table.</summary>
 public sealed record ExportCloudMigrationQuery(Guid Id, string Format) : IRequest<ExportedFile>;
@@ -219,7 +228,7 @@ public sealed class CloudMigrationHandlers(IAppDbContext db, ICurrentUser me, IP
         using var stats = JsonDocument.Parse(m.StatsJson);
         CloudRunResult? Run(string key) => stats.RootElement.TryGetProperty(key, out var r) ? r.Deserialize<CloudRunResult>(Json) : null;
         return new CloudMigrationDto(m.Id, m.ConnectionId, provider, m.Name, m.Status, JsonSerializer.Deserialize<List<CloudMapping>>(m.MappingJson, Json) ?? [], m.Progress, m.Error,
-            m.CreatedAt, m.UpdatedAt, m.FinishedAt, Run("dryRun"), Run("lastRun"));
+            m.CreatedAt, m.UpdatedAt, m.FinishedAt, Run("dryRun"), Run("lastRun"), JsonSerializer.Deserialize<CloudMoveOptions>(m.OptionsJson, Json) ?? new());
     }
 
     private async Task<CloudMigrationDto> ToDtoAsync(CloudMigration m, CancellationToken ct) =>
@@ -260,11 +269,14 @@ public sealed class CloudMigrationHandlers(IAppDbContext db, ICurrentUser me, IP
         mappings = [.. mappings.DistinctBy(m => (m.Shared, m.Source))];
         if (mappings.Count == 0) throw new AppException("Chọn ít nhất một người hoặc một ổ chung.");
         if (mappings.Count > 1000) throw new AppException("Một lượt chuyển tối đa 1000 người và ổ chung.");
+        var options = cmd.Options ?? new();
+        if (options.Versions is < 0 or > 50) throw new AppException("Số phiên bản cũ từ 0 đến 50.");
         var now = clock.GetUtcNow().UtcDateTime;
         var migration = new CloudMigration
         {
             ConnectionId = connection.Id, Name = name, CreatedBy = uid, CreatedAt = now, UpdatedAt = now,
             // Shared drives first: what people see of them is then known to have moved.
+            OptionsJson = JsonSerializer.Serialize(options, Json),
             MappingJson = JsonSerializer.Serialize(mappings.OrderByDescending(m => m.Shared), Json),
         };
         db.CloudMigrations.Add(migration);
@@ -298,12 +310,12 @@ public sealed class CloudMigrationHandlers(IAppDbContext db, ICurrentUser me, IP
         [
             names.GetValueOrDefault(i.Source, i.Source), i.Kind == "folder" ? "Thư mục" : "Tệp", i.Path,
             i.Status switch { "done" => "Đã chuyển", "renamed" => "Đã chuyển, đổi tên", "skipped" => "Bỏ qua", _ => "Lỗi" },
-            i.Size > 0 ? i.Size.ToString() : null, i.Note, i.UpdatedAt.ToString("yyyy-MM-dd HH:mm"),
+            i.Size > 0 ? i.Size.ToString() : null, i.Note, i.Unshared?.Replace("\n", ", "), i.UpdatedAt.ToString("yyyy-MM-dd HH:mm"),
         ]).ToList();
         var by = await db.Users.Where(u => u.Id == me.RequireUserId()).Select(u => u.FullName).FirstAsync(ct);
         await audit.LogAsync(new AuditEntry(AuditAction.Export, ResourceId: m.Id, ResourceName: $"Báo cáo chuyển dữ liệu \"{m.Name}\"", Detail: new { rows = rows.Count }), ct);
         return await exporter.ExportAsync(new TableExport($"Đối chiếu chuyển dữ liệu — {m.Name}",
-            [new("Nguồn", 2), new("Loại"), new("Đường dẫn", 3), new("Kết quả"), new("Byte"), new("Ghi chú", 2), new("Lúc")],
+            [new("Nguồn", 2), new("Loại"), new("Đường dẫn", 3), new("Kết quả"), new("Byte"), new("Ghi chú", 2), new("Chưa chia sẻ được với", 2), new("Lúc")],
             rows, items.Count >= ExportMax ? $"Chỉ {ExportMax} dòng đầu" : null, by), ExportFormat.Normalize(q.Format), ct);
     }
 }

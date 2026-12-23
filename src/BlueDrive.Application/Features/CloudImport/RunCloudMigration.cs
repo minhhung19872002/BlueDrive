@@ -21,7 +21,7 @@ public sealed record RunCloudMigrationCommand(Guid MigrationId, bool DryRun) : I
 /// changed as a new version, and tries again what failed. Nothing is deleted in BlueDrive when it disappears at the source.
 /// </summary>
 public sealed class RunCloudMigrationHandler(IAppDbContext db, ICloudStorage storage, ISensitiveDataProtector protector, ISettingsService settings, IFileContentService content,
-    IFileTypeInspector types, QuotaService quota, Libraries.Libraries libraries, IBackgroundJobs jobs, IMalwareScanPolicy scan, IAuditLogger audit, TimeProvider clock,
+    IFileTypeInspector types, QuotaService quota, Libraries.Libraries libraries, IBackgroundJobs jobs, IMalwareScanPolicy scan, IAuditLogger audit, TimeProvider clock, Access.AclEditor acl,
     ILogger<RunCloudMigrationHandler> logger) : IRequestHandler<RunCloudMigrationCommand, Unit>
 {
     /// <summary>A run that has shown no sign of life for this long was interrupted (the Worker restarted): it may be started again.</summary>
@@ -32,6 +32,9 @@ public sealed class RunCloudMigrationHandler(IAppDbContext db, ICloudStorage sto
     private ICloudReader _reader = null!;
     private bool _dry;
     private Guid? _actorOrganization;
+    private CloudMoveOptions _options = new();
+    /// <summary>Address at the source → address in BlueDrive, where they differ.</summary>
+    private Dictionary<string, string> _moved = [];
     /// <summary>Shared folders already moved in this run, and where: everyone in one sees the same folder.</summary>
     private readonly Dictionary<string, string> _shared = [];
 
@@ -41,6 +44,8 @@ public sealed class RunCloudMigrationHandler(IAppDbContext db, ICloudStorage sto
         _dry = cmd.DryRun;
         _actorOrganization = await db.Users.Where(u => u.Id == _m.CreatedBy).Select(u => u.OrganizationId).FirstOrDefaultAsync(ct);
         var mappings = JsonSerializer.Deserialize<List<CloudMapping>>(_m.MappingJson, CloudMigrationHandlers.Json) ?? [];
+        _options = JsonSerializer.Deserialize<CloudMoveOptions>(_m.OptionsJson, CloudMigrationHandlers.Json) ?? new();
+        _moved = mappings.Where(m => !m.Shared && m.TargetEmail is not null).ToDictionary(m => m.Source, m => m.TargetEmail!);
         var started = clock.GetUtcNow().UtcDateTime;
         var results = new List<CloudRunSource>();
         string? error = null;
@@ -74,7 +79,7 @@ public sealed class RunCloudMigrationHandler(IAppDbContext db, ICloudStorage sto
         await db.SaveChangesAsync(ct);
         if (!_dry)
             await audit.LogAsync(new AuditEntry(AuditAction.Upload, ResourceId: _m.Id, ResourceName: $"Chuyển dữ liệu \"{_m.Name}\"",
-                Detail: new { entity = "cloud_migration", totals.Files, totals.Updated, totals.Folders, totals.Bytes, totals.Failed, status = _m.Status }, UserId: _m.CreatedBy), ct);
+                Detail: new { entity = "cloud_migration", totals.Files, totals.Updated, totals.Folders, totals.Bytes, totals.Failed, totals.Shared, totals.Versions, status = _m.Status }, UserId: _m.CreatedBy), ct);
         return Unit.Value;
     }
 
@@ -111,6 +116,7 @@ public sealed class RunCloudMigrationHandler(IAppDbContext db, ICloudStorage sto
         }
 
         Workspace? workspace = null;
+        Guid? owner = null;
         string target;
         if (map.Shared)
         {
@@ -124,6 +130,7 @@ public sealed class RunCloudMigrationHandler(IAppDbContext db, ICloudStorage sto
             var person = await TargetPersonAsync(email, ct);
             if (person is null) return Refused(email, $"Không có người dùng {email} trong BlueDrive.");
             target = person.FullName;
+            owner = person.Id;
             if (!_dry)
             {
                 workspace = await WorkspaceProvisioning.EnsurePersonalWorkspaceAsync(db, settings, person, ct);
@@ -146,7 +153,8 @@ public sealed class RunCloudMigrationHandler(IAppDbContext db, ICloudStorage sto
             // A parent that is not listed (a folder of somebody else): the item goes to the top.
             var children = entries.Values.ToLookup(e => e.ParentId is { } p && entries.ContainsKey(p) ? p : "");
             var known = await db.CloudMigrationItems.AsNoTracking().Where(i => i.MigrationId == _m.Id && i.Source == map.Source).ToDictionaryAsync(i => i.SourceKey, ct);
-            var waiting = new Stack<(string Key, Guid? Folder, string Path)>([("", null, "")]);
+            var sharing = new CloudSharingMover(db, acl, _reader, TargetPersonAsync, _moved, _m.CreatedBy, ProviderName, _dry, clock.GetUtcNow().UtcDateTime);
+            var waiting = new Stack<(string Key, Guid? Folder, string Path, CloudSharingMover.Access Access)>([("", null, "", [])]);
             while (waiting.TryPop(out var at))
                 foreach (var e in children[at.Key].OrderBy(e => e.Name, StringComparer.Ordinal))
                 {
@@ -167,8 +175,20 @@ public sealed class RunCloudMigrationHandler(IAppDbContext db, ICloudStorage sto
                     }
                     try
                     {
-                        if (e.IsFolder) waiting.Push((e.Id, await FolderAsync(map, known, e, workspace, at.Folder, path, stats, Problem, ct), path));
-                        else await FileAsync(map, known, drive, e, workspace, at.Folder, path, stats, Problem, ct);
+                        var folder = e.IsFolder ? await FolderAsync(map, known, e, workspace, at.Folder, path, stats, Problem, ct) : null;
+                        if (!e.IsFolder) await FileAsync(map, known, drive, e, workspace, at.Folder, path, stats, Problem, ct);
+                        var access = at.Access;
+                        if (_options.Sharing)
+                        {
+                            var row = known.GetValueOrDefault(e.Id);
+                            try { access = await sharing.ApplyAsync(drive, e, _dry ? null : row?.TargetId, owner, at.Access, row, stats, ct); }
+                            catch (Exception x) when (x is AppException or CloudStorageException or IOException or HttpRequestException)
+                            {
+                                Problem($"Không chuyển được quyền chia sẻ của {path}: {x.Message}");
+                            }
+                            finally { Forget(); }
+                        }
+                        if (e.IsFolder) waiting.Push((e.Id, folder, path, access));
                     }
                     catch (Exception x) when (x is AppException or CloudStorageException { Status: not 401 } or IOException or HttpRequestException)
                     {
@@ -179,6 +199,7 @@ public sealed class RunCloudMigrationHandler(IAppDbContext db, ICloudStorage sto
                         if (!_dry) await RecordAsync(map, known, e, path, known.GetValueOrDefault(e.Id)?.TargetId, 0, "failed", x.Message, ct);
                     }
                 }
+            foreach (var p in sharing.Problems()) Problem(p);
         }
         catch (CloudStorageException e) when (e.Status is not 401)
         {
@@ -246,9 +267,12 @@ public sealed class RunCloudMigrationHandler(IAppDbContext db, ICloudStorage sto
         }
         else changed = false;
         var now = clock.GetUtcNow().UtcDateTime;
+        var next = isNew ? 1 : (await db.FileVersions.Where(v => v.FileId == file.Id).MaxAsync(v => (int?)v.VersionNo, ct) ?? 0) + 1;
+        var older = isNew && _options.Versions > 0 ? await OlderAsync(drive, e, file.Id, workspace.Id, path, problem, ct) : [];
+        foreach (var v in older) v.VersionNo = next++;
         var version = new FileVersion
         {
-            FileId = file.Id, VersionNo = isNew ? 1 : (await db.FileVersions.Where(v => v.FileId == file.Id).MaxAsync(v => (int?)v.VersionNo, ct) ?? 0) + 1,
+            FileId = file.Id, VersionNo = next,
             StorageKey = stored.StorageKey, SizeBytes = stored.SizeBytes, Checksum = stored.Sha256, CreatedBy = _m.CreatedBy, CreatedAt = e.Modified ?? now,
             ChangeNote = $"Chuyển từ {ProviderName}", IsEncrypted = stored.IsEncrypted, WrappedKey = stored.WrappedKey,
         };
@@ -257,18 +281,19 @@ public sealed class RunCloudMigrationHandler(IAppDbContext db, ICloudStorage sto
         file.ThumbnailKey = null;
         file.PreviewKey = null;
         file.ScanStatus = scan.InitialStatus(stored.SizeBytes);
-        await libraries.StampAsync(file, version, publish: true, ct);
-        if (isNew)
+        foreach (var v in older.Append(version))
         {
-            file.Versions.Add(version);
-            db.Files.Add(file);
+            await libraries.StampAsync(file, v, publish: true, ct);
+            if (isNew) file.Versions.Add(v);
+            else db.FileVersions.Add(v);
         }
-        else db.FileVersions.Add(version);
+        if (isNew) db.Files.Add(file);
         await db.SaveChangesAsync(ct);
         if (isNew) await libraries.ApplyDefaultsAsync(file, ct);
         await libraries.PruneAsync(file, ct);
         if (e.Modified is { } modified) await FileDates.KeepAsync(db, file.Id, version.Id, modified, now, isNew, ct, e.Created);
-        await quota.AddUsageAsync(workspace.Id, stored.SizeBytes, ct);
+        await quota.AddUsageAsync(workspace.Id, stored.SizeBytes + older.Sum(v => v.SizeBytes), ct);
+        stats.Versions += older.Count;
         jobs.EnqueueFileProcessing(file.Id, version.Id);
 
         var mismatch = e.Hash is not null && !string.Equals(hash, e.Hash, StringComparison.OrdinalIgnoreCase);
@@ -283,6 +308,40 @@ public sealed class RunCloudMigrationHandler(IAppDbContext db, ICloudStorage sto
         }
         await RecordAsync(map, known, e, path, file.Id, stored.SizeBytes, mismatch ? "failed" : changed ? "renamed" : "done",
             mismatch ? "Nội dung khác nguồn sau hai lần tải." : changed ? file.Name : null, ct);
+    }
+
+    /// <summary>The versions before the current one, oldest first; one that cannot be had is reported and left out.</summary>
+    private async Task<List<FileVersion>> OlderAsync(CloudDrive drive, CloudEntry e, Guid fileId, Guid workspace, string path, Action<string> problem, CancellationToken ct)
+    {
+        var older = new List<FileVersion>();
+        try
+        {
+            var listed = await _reader.VersionsAsync(drive, e, _options.Versions, ct);
+            // Some services may count the current one among them.
+            foreach (var v in listed.SkipWhile(v => v.Hash is not null && string.Equals(v.Hash, e.Hash, StringComparison.OrdinalIgnoreCase)).Reverse())
+            {
+                await quota.EnsureAvailableAsync(workspace, older.Sum(o => o.SizeBytes) + (v.Size ?? 0), ct);
+                var entry = e with { Version = v.Id, Size = v.Size, Hash = v.Hash };
+                var (stored, hash) = await DownloadAsync(drive, entry, ct);
+                if (v.Hash is not null && !string.Equals(hash, v.Hash, StringComparison.OrdinalIgnoreCase))
+                {
+                    if (!await db.FileVersions.AnyAsync(x => x.StorageKey == stored.StorageKey, ct)) await content.DeleteAsync(stored.StorageKey, ct);
+                    problem($"Một phiên bản cũ của {path} khác nguồn nên không được chuyển.");
+                    continue;
+                }
+                older.Add(new FileVersion
+                {
+                    FileId = fileId, StorageKey = stored.StorageKey, SizeBytes = stored.SizeBytes, Checksum = stored.Sha256, CreatedBy = _m.CreatedBy,
+                    CreatedAt = v.Modified ?? e.Modified ?? clock.GetUtcNow().UtcDateTime, ChangeNote = $"Phiên bản cũ từ {ProviderName}", IsEncrypted = stored.IsEncrypted, WrappedKey = stored.WrappedKey,
+                });
+            }
+        }
+        catch (Exception x) when (x is CloudStorageException or IOException or HttpRequestException or AppException)
+        {
+            // The file itself matters more than its history.
+            problem($"Không chuyển hết phiên bản cũ của {path}: {x.Message}");
+        }
+        return older;
     }
 
     private string ProviderName => _reader.Hash switch { CloudHashKind.Md5 => "Google Drive", CloudHashKind.Sha1 => "Box", _ => "Dropbox" };
@@ -311,6 +370,8 @@ public sealed class RunCloudMigrationHandler(IAppDbContext db, ICloudStorage sto
         else db.CloudMigrationItems.Update(row);
         row.Kind = e.IsFolder ? "folder" : "file";
         row.Path = path.Length > 2000 ? path[..2000] : path;
+        // Made anew: its sharing is given anew.
+        if (row.TargetId != target) row.Unshared = null;
         row.TargetId = target;
         row.Tag = status is "failed" ? null : e.Tag;
         row.Size = size;

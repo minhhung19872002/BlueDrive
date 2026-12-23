@@ -1644,3 +1644,6 @@ Mã ở `src/BlueDrive.Api/BlueAdmin/`, phép thử `BlueAdminContractTests`.
 - **OD-013 Kho cá nhân trên máy tính (2026-12-23).** Cửa sổ riêng thay vì một thư mục trong Explorer như OneDrive: đưa kho vào thư mục đồng bộ thì mỗi lần khoá phải gỡ tệp giữ chỗ, và một lỗi ở
   bước đó bị engine hiểu là người dùng xoá tệp (đã từng xảy ra khi gỡ gói MSIX). Kho đăng nhập bằng phiên BlueID riêng, thẻ chỉ ở bộ nhớ; không gọi `enroll` lần nữa vì sẽ đổi bí mật của thiết
   bị. Bản tạm đã sửa mà chưa gửi được thì không bao giờ bị xoá, trừ lệnh xoá từ xa. Đóng cửa sổ không khoá kho vì tài liệu mở từ kho có thể còn đang sửa.
+- **SP-307 quyền và phiên bản cũ (2026-12-23).** Quyền được cấp một lần cho mỗi mục rồi thôi, thay vì đồng bộ mỗi lần chạy: BlueDrive là nơi quản lý quyền kể từ khi chuyển, chạy lại
+  không được đảo ngược điều quản trị viên đã sửa. Mục chỉ được cấp phần nó có thêm so với thư mục cha, để không ngắt kế thừa vô ích. Không đọc được quyền thì tệp vẫn chuyển
+  nhưng thư mục đã biết là kín vẫn kín.

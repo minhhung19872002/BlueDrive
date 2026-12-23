@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Alert, Button, Card, Drawer, Form, Input, Modal, Popconfirm, Progress, Select, Space, Statistic, Table, Tag, Typography } from 'antd'
+import { Alert, Button, Card, Checkbox, Drawer, Form, Input, InputNumber, Modal, Popconfirm, Progress, Select, Space, Statistic, Table, Tag, Typography } from 'antd'
 import { DeleteOutlined, PlusOutlined } from '@ant-design/icons'
 import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
@@ -66,6 +66,8 @@ interface MigrationValues {
   name: string
   people?: string
   shared?: { drive?: string; space?: string }[]
+  sharing: boolean
+  versions: number | null
 }
 
 /** One person per line: their address at the source, and after "=" the one in BlueDrive when it differs. */
@@ -86,7 +88,7 @@ function MigrationForm({ connections, onClose }: { connections: CloudConnection[
   const driveOptions = (drives.data ?? []).map((d) => ({ value: d.id, label: d.name }))
   const create = useApiMutation(
     (v: MigrationValues) => createCloudMigration({
-      connectionId: v.connectionId, name: v.name,
+      connectionId: v.connectionId, name: v.name, options: { sharing: v.sharing, versions: v.versions ?? 0 },
       mappings: [
         ...people(v.people),
         ...(v.shared ?? []).filter((s) => s.drive).map((s) => ({
@@ -98,7 +100,7 @@ function MigrationForm({ connections, onClose }: { connections: CloudConnection[
   )
   return (
     <Modal open title={t('cloudMigration.newMigration')} okText={t('cloudMigration.create')} cancelText={t('common.cancel')} onCancel={onClose} onOk={() => form.submit()} confirmLoading={create.isPending} width={640}>
-      <Form form={form} layout="vertical" initialValues={{ connectionId: connections[0]?.id, name: '' }} onFinish={(v) => create.mutate(v)}>
+      <Form form={form} layout="vertical" initialValues={{ connectionId: connections[0]?.id, name: '', sharing: true, versions: 0 }} onFinish={(v) => create.mutate(v)}>
         <Form.Item name="connectionId" label={t('cloudMigration.connection')} rules={[{ required: true }]}>
           <Select options={connections.map((c) => ({ value: c.id, label: `${c.name} (${PROVIDERS[c.provider]})` }))} onChange={() => form.setFieldValue('shared', [])} />
         </Form.Item>
@@ -131,6 +133,12 @@ function MigrationForm({ connections, onClose }: { connections: CloudConnection[
             </Form.List>
           </Form.Item>
         )}
+        <Form.Item name="sharing" valuePropName="checked" extra={t('cloudMigration.sharingHint')}>
+          <Checkbox>{t('cloudMigration.sharing')}</Checkbox>
+        </Form.Item>
+        <Form.Item name="versions" label={t('cloudMigration.olderVersions')} extra={provider === 'google' ? t('cloudMigration.googleVersionsHint') : undefined}>
+          <InputNumber min={0} max={50} precision={0} />
+        </Form.Item>
       </Form>
     </Modal>
   )
@@ -138,11 +146,11 @@ function MigrationForm({ connections, onClose }: { connections: CloudConnection[
 
 function Run({ title, run }: { title: string; run: CloudRunResult }) {
   const { t } = useTranslation()
-  const stats = ['files', 'folders', 'bytes', 'updated', 'unchanged', 'renamed', 'skipped', 'failed'] as const
+  const stats = ['files', 'folders', 'bytes', 'updated', 'unchanged', 'shared', 'versions', 'renamed', 'skipped', 'failed'] as const
   return (
     <Card size="small" title={title} extra={formatDateTime(run.finishedAt)} style={{ marginBottom: 16 }}>
       <Space size="large" wrap style={{ marginBottom: 12 }}>
-        {stats.map((k) => <Statistic key={k} title={t(`cloudMigration.stats.${k}`)} value={k === 'bytes' ? formatBytes(run.totals.bytes) : run.totals[k]} />)}
+        {stats.map((k) => <Statistic key={k} title={t(`cloudMigration.stats.${k}`)} value={k === 'bytes' ? formatBytes(run.totals.bytes) : run.totals[k] ?? 0} />)}
       </Space>
       <Table
         rowKey="source" size="small" dataSource={run.sources} pagination={{ pageSize: 20, hideOnSinglePage: true }} scroll={{ x: 'max-content' }}
