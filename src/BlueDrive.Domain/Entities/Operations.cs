@@ -140,6 +140,8 @@ public class ReportJob : Entity
     public string ReportType { get; set; } = "";
     public string Format { get; set; } = "xlsx";
     public string ParametersJson { get; set; } = "{}";
+    /// <summary>"vi" or "en": the language of the person who asked, for the headings and labels of the file (built later, by the Worker).</summary>
+    public string Language { get; set; } = "en";
     /// <summary>What it is about, when it belongs to something: the eDiscovery case of an export.</summary>
     public Guid? SubjectId { get; set; }
     public JobStatus Status { get; set; }

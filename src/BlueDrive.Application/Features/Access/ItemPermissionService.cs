@@ -1,5 +1,6 @@
 using BlueDrive.Application.Abstractions;
 using BlueDrive.Application.Common;
+using BlueDrive.Application.Localization;
 using BlueDrive.Application.Security;
 using BlueDrive.Domain.Entities;
 using BlueDrive.Domain.Enums;
@@ -10,11 +11,11 @@ using Microsoft.Extensions.Caching.Memory;
 namespace BlueDrive.Application.Features.Access;
 
 /// <summary>One reason a user holds rights on an item (spec 4.3 "Explain").</summary>
-public sealed record PermissionSource(string Kind, string Principal, PrincipalKind PrincipalKind, string Level, AccessRight Rights, string Scope,
+public sealed record PermissionSource([property: Localized] string Kind, [property: Localized] string Principal, PrincipalKind PrincipalKind, [property: Localized] string Level, AccessRight Rights, string Scope,
     AclSource Origin, DateTime? ExpiresAt);
 
 public sealed record PermissionExplanation(AccessRight Effective, string ScopeName, bool Inherited, IReadOnlyList<PermissionSource> Sources,
-    IReadOnlyList<string> Restrictions);
+    [property: Localized] IReadOnlyList<string> Restrictions);
 
 /// <summary>
 /// Permission engine of the new model (spec 4.3): rights = OR of the live ACL entries of the user's principals on the item's scope

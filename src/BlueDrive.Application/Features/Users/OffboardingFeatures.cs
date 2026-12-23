@@ -1,3 +1,4 @@
+using BlueDrive.Application.Localization;
 using System.Text.Json;
 using BlueDrive.Application.Abstractions;
 using BlueDrive.Application.Common;
@@ -18,7 +19,7 @@ namespace BlueDrive.Application.Features.Users;
 
 // Spec 8.3: a user leaving (or moving to another unit) — what they own goes to someone, what they shared keeps working.
 
-public sealed record OffboardingSpaceDto(Guid Id, string Name, string Role, bool SoleOwner);
+public sealed record OffboardingSpaceDto(Guid Id, string Name, [property: Localized] string Role, bool SoleOwner);
 
 public sealed record OffboardingPreviewDto(Guid UserId, string FullName, string Username, bool IsActive, int Files, int Folders, long Bytes, int ActiveLinks,
     IReadOnlyList<string> Groups, IReadOnlyList<OffboardingSpaceDto> Spaces);
@@ -29,7 +30,7 @@ public sealed record GetOffboardingPreviewQuery(Guid UserId) : IRequest<Offboard
 /// <param name="RevokeLinks">Revoke the sharing links the user created (otherwise they keep working).</param>
 public sealed record OffboardUserCommand(Guid UserId, Guid RecipientId, bool RevokeLinks, bool Deactivate = true) : IRequest<OffboardingReportDto>;
 
-public sealed record OffboardingLine(string Item, string Detail);
+public sealed record OffboardingLine([property: Localized] string Item, [property: Localized] string Detail);
 
 public sealed record OffboardingReportDto(Guid Id, Guid UserId, string UserName, Guid RecipientId, string RecipientName, DateTime PerformedAt, string PerformedByName,
     IReadOnlyList<OffboardingLine> Lines);
@@ -41,7 +42,7 @@ public sealed record ExportOffboardingQuery(Guid Id, string Format) : IRequest<E
 /// <summary>Spec 8.3 "chuyển đơn vị": the user's unit changes, the report says which accesses come or go with it.</summary>
 public sealed record ChangeUserUnitCommand(Guid UserId, Guid? OrganizationId) : IRequest<UnitChangeReportDto>;
 
-public sealed record UnitChangeReportDto(string FromUnit, string ToUnit, IReadOnlyList<string> Lost, IReadOnlyList<string> Gained);
+public sealed record UnitChangeReportDto([property: Localized] string FromUnit, [property: Localized] string ToUnit, IReadOnlyList<string> Lost, IReadOnlyList<string> Gained);
 
 public sealed class OffboardingHandlers(IAppDbContext db, ICurrentUser me, IPermissionService perms, IAuditLogger audit, TimeProvider clock,
     OffboardingSteps steps, PermissionProjection projection, ITableExporter exporter, IItemPermissionService engine)
@@ -188,7 +189,7 @@ public sealed class OffboardingHandlers(IAppDbContext db, ICurrentUser me, IPerm
             new[] { "Người thực hiện", dto.PerformedByName },
         };
         rows.AddRange(dto.Lines.Select(l => (IReadOnlyList<string?>)new[] { l.Item, l.Detail }));
-        return await exporter.ExportAsync(new TableExport("Biên bản bàn giao dữ liệu người dùng nghỉ việc", [new("Hạng mục", 1), new("Chi tiết", 3)], rows, null, dto.PerformedByName),
+        return await exporter.ExportAsync(new TableExport("Biên bản bàn giao dữ liệu người dùng nghỉ việc", [new("Hạng mục", 1, Labels: true), new("Chi tiết", 3, Labels: true)], rows, null, dto.PerformedByName),
             ExportFormat.Normalize(q.Format), ct);
     }
 

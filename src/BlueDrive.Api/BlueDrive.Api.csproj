@@ -25,10 +25,6 @@
   </ItemGroup>
 
   <ItemGroup>
-    <EmbeddedResource Include="Localization\ServerText.en.json" LogicalName="BlueDrive.Api.Localization.ServerText.en.json" WithCulture="false" />
-  </ItemGroup>
-
-  <ItemGroup>
     <ProjectReference Include="..\BlueDrive.Infrastructure\BlueDrive.Infrastructure.csproj" />
   </ItemGroup>
 

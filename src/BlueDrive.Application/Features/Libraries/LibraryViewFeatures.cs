@@ -1,3 +1,4 @@
+using BlueDrive.Application.Localization;
 using System.Text.Json;
 using BlueDrive.Application.Abstractions;
 using BlueDrive.Application.Common;
@@ -16,7 +17,7 @@ namespace BlueDrive.Application.Features.Libraries;
 
 public sealed record ViewFilter(string Column, string Op, JsonElement? Value);
 
-public sealed record LibraryViewDto(Guid Id, Guid LibraryId, string Name, bool IsPublic, IReadOnlyList<string> Columns, string? SortBy, bool SortDescending,
+public sealed record LibraryViewDto(Guid Id, Guid LibraryId, [property: Localized] string Name, bool IsPublic, IReadOnlyList<string> Columns, string? SortBy, bool SortDescending,
     IReadOnlyList<ViewFilter> Filters, string? GroupBy, bool Flat, bool IsDefault, bool CanEdit);
 
 public sealed record ListViewsQuery(Guid WorkspaceId, Guid LibraryId) : IRequest<IReadOnlyList<LibraryViewDto>>;
@@ -222,8 +223,8 @@ public sealed class LibraryViewHandlers(IAppDbContext db, ICurrentUser me, IItem
     {
         JsonValueKind.String => v.GetString() ?? "",
         JsonValueKind.Array => string.Join(", ", v.EnumerateArray().Select(x => x.ToString())),
-        JsonValueKind.True => "Có",
-        JsonValueKind.False => "Không",
+        JsonValueKind.True => LabelText.Localize("Có"),
+        JsonValueKind.False => LabelText.Localize("Không"),
         _ => v.ToString(),
     };
 

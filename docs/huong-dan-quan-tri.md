@@ -7,7 +7,7 @@ Dành cho cán bộ quản trị hệ thống (vai trò **Quản trị hệ th�
 *Quản trị > Cơ cấu tổ chức*: đơn vị, phòng ban **lấy từ danh bạ BlueID** của tổ chức (đồng bộ khi khởi động và mỗi 15 phút, ngay khi
 BlueID báo thay đổi); thêm, sửa, chuyển, xoá đơn vị ở cổng quản trị BlueID.
 - **Dạng cây** và **dạng bảng**: tìm theo mã/tên (gõ có dấu hoặc không dấu), lọc trạng thái, loại, đơn vị cha; xem chi tiết đơn vị.
-- **Xuất Excel / PDF / In**: theo bộ lọc hiện tại, có tiêu đề, ngày xuất, người xuất (bản in có Quốc hiệu).
+- **Xuất Excel / PDF / In**: theo bộ lọc hiện tại, có tiêu đề, ngày xuất, người xuất (bản in có Quốc hiệu). Tệp xuất theo ngôn ngữ giao diện của người xuất; bản tiếng Anh không có Quốc hiệu.
 
 ## 2. Người dùng, nhóm và khách (BlueID)
 

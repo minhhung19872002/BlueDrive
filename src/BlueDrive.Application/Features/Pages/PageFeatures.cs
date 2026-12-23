@@ -1,3 +1,4 @@
+using BlueDrive.Application.Localization;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using BlueDrive.Application.Abstractions;
@@ -37,7 +38,7 @@ public sealed record PageDto(PageSummaryDto Summary, JsonElement Content, bool S
 
 public sealed record PageTranslationDto(Guid PageId, string Language, TranslationStatus? Status, bool Published, Guid? TranslatorId, string? TranslatorName);
 
-public sealed record PageVersionDto(Guid Id, string Version, string Title, Guid? CreatedBy, string? CreatedByName, DateTime CreatedAt, string? Comment, bool IsPublished);
+public sealed record PageVersionDto(Guid Id, string Version, string Title, Guid? CreatedBy, string? CreatedByName, DateTime CreatedAt, [property: Localized] string? Comment, bool IsPublished);
 
 public sealed record PageDiffDto(string From, string To, bool TitleChanged, string FromTitle, string ToTitle, IReadOnlyList<WebPartDiff> Changes);
 

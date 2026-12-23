@@ -1,5 +1,6 @@
 using BlueDrive.Application.Abstractions;
 using BlueDrive.Application.Common;
+using BlueDrive.Application.Localization;
 using BlueDrive.Domain.Entities;
 using BlueDrive.Domain.Enums;
 using BlueDrive.Domain.Permissions;
@@ -11,7 +12,7 @@ namespace BlueDrive.Application.Features.Access;
 
 // Spec 3.2 / 11.8 "Cấp quyền": administrators change what the levels allow (the matrix of rights × levels) and add levels of their own.
 
-public sealed record AccessRightDto(string Name, string Group, string Description);
+public sealed record AccessRightDto(string Name, [property: Localized] string Group, [property: Localized] string Description);
 
 public sealed record ListAccessRightsQuery : IRequest<IReadOnlyList<AccessRightDto>>;
 

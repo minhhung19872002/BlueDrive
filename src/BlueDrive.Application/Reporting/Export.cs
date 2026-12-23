@@ -1,7 +1,9 @@
 namespace BlueDrive.Application.Reporting;
 
-public sealed record ExportColumn(string Header, float RelativeWidth = 1);
+/// <param name="Labels">The cells are labels of the server (a status, a kind), not what people wrote: written in the language of the export.</param>
+public sealed record ExportColumn(string Header, float RelativeWidth = 1, bool Labels = false);
 
+/// <summary>Title, headings, filter and the cells of label columns are written in Vietnamese and come out in the language of the request (LabelText).</summary>
 public sealed record TableExport(
     string Title,
     IReadOnlyList<ExportColumn> Columns,

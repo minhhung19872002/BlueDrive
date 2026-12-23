@@ -1,4 +1,10 @@
 {
+ "giữ pháp lý \"{0}\"": "the legal hold \"{0}\"",
+ "giữ pháp lý trên thư mục trong Space": "a legal hold on a folder of the Space",
+ "chính sách lưu giữ \"{0}\"": "the retention policy \"{0}\"",
+ "tư liệu trong kho lưu giữ": "preserved files",
+ "kiểm hợp lệ của danh sách": "the validation of the list",
+ "Graph trả {0}.": "Graph answered {0}.",
  "Tên không được chứa các ký tự / \\ : * ? \" < > |": "A name can't contain the characters / \\ : * ? \" < > |",
  "Cột \"{0}\": {1} (\"{2}\").": "Column \"{0}\": {1} (\"{2}\").",
  "Quyền không hợp lệ: {0}": "These permissions aren't valid: {0}",

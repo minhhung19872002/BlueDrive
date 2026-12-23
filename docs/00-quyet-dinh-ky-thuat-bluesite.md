@@ -1654,3 +1654,7 @@ Mã ở `src/BlueDrive.Api/BlueAdmin/`, phép thử `BlueAdminContractTests`.
   Không thêm thư viện của Google hay Apple: hai lời gọi REST, thẻ tự ký như phần chuyển Google Workspace. Điện thoại gắn với phiên BlueID (`sid`), nên thu hồi phiên xoá luôn đăng ký; một thẻ
   thiết bị chỉ có một dòng trong cả hệ thống, người đăng nhập sau thay người trước, kể cả khác tổ chức. FCM nhận tin "chỉ dữ liệu" vì `expo-notifications` đọc như vậy. Không gửi khi thông báo đã
   được đọc trên web. Quá 60 ngày không mở ứng dụng thì ngừng gửi. Chưa thử với Google/Apple thật.
+- **Nhãn, báo cáo và tệp xuất theo ngôn ngữ người đọc (2026-12-23).** Trường DTO gắn `[property: Localized]` được đổi sang tiếng Anh lúc ghi JSON, tra ở `LabelText.en.json`; CSDL giữ câu tiếng Việt nên
+  dữ liệu cũ cũng đọc được. Chỉ gắn lên chữ do hệ thống sinh; điều người dùng đặt tên hoặc gõ giữ nguyên. Báo cáo chạy nền không có yêu cầu nào đi kèm, nên ngôn ngữ được lưu cùng công việc
+  (`report_jobs.language`); công việc tạo trước đó ra tiếng Anh. Quốc hiệu và tiêu ngữ chỉ in trên bản tiếng Việt. Thư mục của mẫu Space được tạo theo ngôn ngữ của người tạo và không đổi về sau.
+  Drive của người khác hiện bằng tên người đó trong bản tiếng Anh. BlueDrive Desktop chỉ có tiếng Việt nên luôn gửi `Accept-Language: vi`.

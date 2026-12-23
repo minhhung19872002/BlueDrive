@@ -316,6 +316,9 @@ public sealed class DeviceAuthHandler(ITokenStore store, DesktopAuthenticator au
     private static void Stamp(HttpRequestMessage request, DeviceTokens tokens)
     {
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", tokens.AccessToken);
+        // The app is Vietnamese: messages, notifications and version notes of the server too (English is its default).
+        request.Headers.AcceptLanguage.Clear();
+        request.Headers.AcceptLanguage.ParseAdd("vi");
         request.Headers.Remove(DeviceHeader);
         if (tokens.DeviceId != Guid.Empty) request.Headers.TryAddWithoutValidation(DeviceHeader, tokens.DeviceId.ToString());
     }

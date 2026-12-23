@@ -1,8 +1,7 @@
 using System.Reflection;
 using System.Text.Json;
-using BlueDrive.Application.Localization;
 
-namespace BlueDrive.Api.Localization;
+namespace BlueDrive.Application.Localization;
 
 /// <summary>
 /// Messages the API sends back (ProblemDetails title, detail and field errors) in the language of the request. The code writes them in
@@ -13,9 +12,6 @@ namespace BlueDrive.Api.Localization;
 public static class ServerText
 {
     private static readonly Lazy<TextCatalogue> English = new(Load);
-
-    /// <summary>Sets the language of the current request (called once, before the exception handler).</summary>
-    public static void UseLanguageOf(HttpContext ctx) => RequestLanguage.Vietnamese = IsVietnamese(ctx.Request.Headers.AcceptLanguage.ToString());
 
     public static bool IsVietnamese(string acceptLanguage)
     {
@@ -34,7 +30,7 @@ public static class ServerText
 
     private static TextCatalogue Load()
     {
-        using var stream = Assembly.GetExecutingAssembly().GetManifestResourceStream("BlueDrive.Api.Localization.ServerText.en.json")
+        using var stream = Assembly.GetExecutingAssembly().GetManifestResourceStream("BlueDrive.Application.Localization.ServerText.en.json")
             ?? throw new InvalidOperationException("ServerText.en.json is not embedded.");
         return new TextCatalogue(JsonSerializer.Deserialize<Dictionary<string, string>>(stream) ?? []);
     }

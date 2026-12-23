@@ -97,7 +97,7 @@ public sealed class ViewHandlers(IAppDbContext db, ICurrentUser me, IContentTick
         var uid = me.RequireUserId();
         if (await DriveAsync(uid, q.WorkspaceId, ct) is not { } drive)
             return new StorageFolderView(new PagedResult<StorageFolderItemDto>([], 0, q.SafePage, q.SafePageSize), [], 0);
-        var path = new List<Storage.BreadcrumbItem> { new(null, await db.Workspaces.AsNoTracking().Where(w => w.Id == drive).Select(w => w.Name).FirstAsync(ct)) };
+        var path = new List<Storage.BreadcrumbItem> { new(null, await Storage.DriveNames.OfAsync(db, await db.Workspaces.AsNoTracking().FirstAsync(w => w.Id == drive, ct), uid, ct)) };
         var files = db.Files.AsNoTracking().Where(f => f.WorkspaceId == drive && !f.IsDeleted);
         var folders = db.Folders.AsNoTracking().Where(f => f.WorkspaceId == drive && !f.IsDeleted);
         IQueryable<Domain.Entities.StoredFile> below;

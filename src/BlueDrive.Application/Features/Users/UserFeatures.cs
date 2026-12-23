@@ -1,4 +1,5 @@
 using BlueDrive.Application.Features.Access;
+using BlueDrive.Application.Localization;
 using System.Security.Cryptography;
 using BlueDrive.Application.Abstractions;
 using BlueDrive.Application.Common;
@@ -133,14 +134,14 @@ public sealed class ExportUsersHandler(IAppDbContext db, ITableExporter exporter
     {
         var rows = (await UserQueries.Project(await UserQueries.FilterAsync(db, q.Filter, ct)).Take(50_000).ToListAsync(ct)).Select(u => UserQueries.Decrypt(u, pii)).ToList();
         var filters = new List<string>();
-        if (!string.IsNullOrWhiteSpace(q.Filter.Q)) filters.Add($"Từ khóa \"{q.Filter.Q}\"");
-        if (q.Filter.OrganizationId.HasValue) filters.Add($"Đơn vị: {await db.Organizations.Where(o => o.Id == q.Filter.OrganizationId).Select(o => o.Name).FirstOrDefaultAsync(ct)}");
-        if (q.Filter.RoleId.HasValue) filters.Add($"Vai trò: {await db.Roles.Where(o => o.Id == q.Filter.RoleId).Select(o => o.Name).FirstOrDefaultAsync(ct)}");
-        if (q.Filter.GroupId.HasValue) filters.Add($"Nhóm: {await db.UserGroups.Where(o => o.Id == q.Filter.GroupId).Select(o => o.Name).FirstOrDefaultAsync(ct)}");
-        if (!string.IsNullOrEmpty(q.Filter.Status)) filters.Add($"Trạng thái: {q.Filter.Status switch { "inactive" => "Ngừng hoạt động", _ => "Hoạt động" }}");
+        if (!string.IsNullOrWhiteSpace(q.Filter.Q)) filters.Add(LabelText.Localize($"Từ khóa \"{q.Filter.Q}\""));
+        if (q.Filter.OrganizationId.HasValue) filters.Add(LabelText.Localize($"Đơn vị: {await db.Organizations.Where(o => o.Id == q.Filter.OrganizationId).Select(o => o.Name).FirstOrDefaultAsync(ct)}"));
+        if (q.Filter.RoleId.HasValue) filters.Add(LabelText.Localize($"Vai trò: {await db.Roles.Where(o => o.Id == q.Filter.RoleId).Select(o => o.Name).FirstOrDefaultAsync(ct)}"));
+        if (q.Filter.GroupId.HasValue) filters.Add(LabelText.Localize($"Nhóm: {await db.UserGroups.Where(o => o.Id == q.Filter.GroupId).Select(o => o.Name).FirstOrDefaultAsync(ct)}"));
+        if (!string.IsNullOrEmpty(q.Filter.Status)) filters.Add(LabelText.Localize($"Trạng thái: {q.Filter.Status switch { "inactive" => "Ngừng hoạt động", _ => "Hoạt động" }}"));
         var file = await exporter.ExportAsync(new TableExport("Danh sách người dùng",
             [new("Tên đăng nhập", 1.4f), new("Họ và tên", 2), new("Email", 2), new("Điện thoại", 1.2f), new("Đơn vị", 2.2f), new("Chức vụ", 1.4f),
-             new("Vai trò", 1.8f), new("Dung lượng (đã dùng/cấp)", 1.6f), new("Trạng thái", 1.1f), new("Đăng nhập gần nhất", 1.4f)],
+             new("Vai trò", 1.8f), new("Dung lượng (đã dùng/cấp)", 1.6f), new("Trạng thái", 1.1f, Labels: true), new("Đăng nhập gần nhất", 1.4f)],
             rows.Select(u => (IReadOnlyList<string?>)[u.Username, u.FullName, u.Email, u.Phone, u.OrganizationName, u.Position,
                 string.Join(", ", u.Roles.Select(r => r.Name)), $"{TextUtil.FormatBytes(u.UsedBytes)} / {TextUtil.FormatBytes(u.QuotaBytes)}",
                 UserStatusNames.Of(u), u.LastLoginAt is { } l ? l.AddHours(7).ToString("dd/MM/yyyy HH:mm") : ""]).ToList(),

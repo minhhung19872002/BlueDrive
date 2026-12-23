@@ -1,5 +1,6 @@
 using BlueDrive.Application.Abstractions;
 using BlueDrive.Application.Common;
+using BlueDrive.Application.Localization;
 using BlueDrive.Application.Settings;
 using BlueDrive.Domain.Entities;
 using BlueDrive.Domain.Enums;
@@ -15,7 +16,7 @@ namespace BlueDrive.Application.Features.Access;
 /// </summary>
 /// <param name="ExternalSource">Which tier set <paramref name="External"/> ("Hệ thống", the Space, a folder or the item).</param>
 /// <param name="AnyoneLinkMaxDays">Longest life of an "anyone" link (0 = no limit).</param>
-public sealed record EffectiveSharingPolicy(ExternalSharing External, string ExternalSource, int AnyoneLinkMaxDays, bool MembersShareOutside,
+public sealed record EffectiveSharingPolicy(ExternalSharing External, [property: Localized] string ExternalSource, int AnyoneLinkMaxDays, bool MembersShareOutside,
     bool AllowItemSharing, AccessRequestDeciders Deciders, bool InSpace, ExternalSharing? ItemExternal);
 
 public sealed class SharingPolicy(IAppDbContext db, ISettingsService settings, IItemPermissionService engine, TimeProvider clock, Labels labels)

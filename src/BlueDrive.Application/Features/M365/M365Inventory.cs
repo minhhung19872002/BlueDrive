@@ -1,3 +1,4 @@
+using BlueDrive.Application.Localization;
 using System.Text.Json;
 using BlueDrive.Application.Abstractions;
 using BlueDrive.Application.Common;
@@ -19,7 +20,7 @@ public sealed record M365InventorySite(string Id, string Name, string Url, List<
 /// <summary>A person's OneDrive and the BlueID person it goes to (<c>TargetUserId</c> null: nobody with that sign-in name or email).</summary>
 public sealed record M365InventoryOneDrive(string Upn, string? DriveId, int Files, int Folders, long Bytes, Guid? TargetUserId, string? Error);
 
-public sealed record M365InventoryPeople(int Total, int Matched, List<string> Unmatched, string? Error);
+public sealed record M365InventoryPeople(int Total, int Matched, List<string> Unmatched, [property: Localized] string? Error);
 
 /// <summary>What a migration would move (spec 3, step 1), and what Graph cannot read.</summary>
 public sealed record M365Inventory(DateTime ScannedAt, List<M365InventorySite> Sites, List<M365InventoryOneDrive> OneDrives, M365InventoryPeople People, int Throttled)

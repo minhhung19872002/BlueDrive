@@ -1,6 +1,7 @@
 using BlueDrive.Application.Abstractions;
 using BlueDrive.Application.Common;
 using BlueDrive.Application.Features.Access;
+using BlueDrive.Application.Localization;
 using BlueDrive.Application.Reporting;
 using BlueDrive.Application.Security;
 using BlueDrive.Application.Settings;
@@ -16,7 +17,7 @@ namespace BlueDrive.Application.Features.Sites;
 // governance reports and site access reviews. Every action is audited (IAuditLogger) and shows in the audit log filtered by the site's Space.
 
 public sealed record AdminSiteRow(Guid Id, string Title, string Alias, SiteType Type, Guid? HubId, string? HubTitle, bool IsHub, bool IsHomeSite, long UsedBytes, long QuotaBytes,
-    DateTime LastActivityAt, IReadOnlyList<string> Owners, string? SuggestedOwner, string? LabelName, ExternalSharing ExternalSharing, SiteLockState LockState,
+    DateTime LastActivityAt, IReadOnlyList<string> Owners, string? SuggestedOwner, [property: Localized] string? LabelName, ExternalSharing ExternalSharing, SiteLockState LockState,
     DateTime CreatedAt, DateTime? DeletedAt, Guid SpaceId, IReadOnlyList<SiteAccessGroup> AccessGroups, bool RestrictDiscovery);
 
 public sealed record SiteAccessGroup(Guid Id, string Name);
@@ -45,7 +46,7 @@ public sealed record GovernanceRow(Guid SiteId, string SiteTitle, string SiteAli
 /// <param name="Kind">external (sites shared outside the most), anyone_links (open "Anyone" links), unique_permissions, labels (sensitive content).</param>
 public sealed record GovernanceReportQuery(string Kind, int Take = 100) : IRequest<IReadOnlyList<GovernanceRow>>;
 
-public sealed record SiteAccessEntry(Guid PrincipalId, PrincipalKind Kind, string Name, bool IsGuest, string Level, DateTime? ExpiresAt, string Source);
+public sealed record SiteAccessEntry(Guid PrincipalId, PrincipalKind Kind, [property: Localized] string Name, bool IsGuest, [property: Localized] string Level, DateTime? ExpiresAt, [property: Localized] string Source);
 
 public sealed record SiteAccessListDto(Guid SiteId, string SiteTitle, IReadOnlyList<SiteAccessEntry> Entries, int ItemsWithUniquePermissions, int OpenAnyoneLinks, int GuestCount);
 
@@ -166,7 +167,7 @@ public sealed class SiteGovernanceHandlers(IAppDbContext db, ICurrentUser me, Si
         var rows = await RowsAsync(await FilterAsync(q.Filter, ct), q.Filter.Sort, 0, 10_000, ct);
         var file = await exporter.ExportAsync(new TableExport("Danh sách site",
             [new("Site", 2), new("Địa chỉ", 1.4f), new("Loại", 1), new("Hub", 1.4f), new("Chủ sở hữu", 2), new("Dung lượng (đã dùng/cấp)", 1.6f),
-             new("Hoạt động gần nhất", 1.3f), new("Nhãn", 1), new("Chia sẻ ngoài", 1.2f), new("Trạng thái", 1)],
+             new("Hoạt động gần nhất", 1.3f), new("Nhãn", 1, Labels: true), new("Chia sẻ ngoài", 1.2f), new("Trạng thái", 1, Labels: true)],
             rows.Select(r => (IReadOnlyList<string?>)[r.Title, "/sites/" + r.Alias, r.Type.ToString(), r.IsHub ? "(hub)" : r.HubTitle, string.Join(", ", r.Owners),
                 $"{TextUtil.FormatBytes(r.UsedBytes)} / {TextUtil.FormatBytes(r.QuotaBytes)}", r.LastActivityAt.AddHours(7).ToString("dd/MM/yyyy"), r.LabelName,
                 r.ExternalSharing.ToString(), r.DeletedAt is not null ? "Đã xoá" : r.LockState.ToString()]).ToList(),

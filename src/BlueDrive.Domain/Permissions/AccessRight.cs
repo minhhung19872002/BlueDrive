@@ -115,7 +115,7 @@ public static class AccessRights
         [AccessRight.DeleteItems] = "Xóa (đưa vào thùng rác)",
         [AccessRight.RenameMove] = "Đổi tên, di chuyển",
         [AccessRight.CreateFolders] = "Tạo thư mục",
-        [AccessRight.Comment] = "Bình luận",
+        [AccessRight.Comment] = "Viết bình luận",
         [AccessRight.CheckOutOverride] = "Hủy lấy ra (check-out) của người khác",
         [AccessRight.RestoreVersions] = "Khôi phục phiên bản",
         [AccessRight.SuggestEdits] = "Đề xuất sửa tài liệu Office (thay đổi được theo dõi)",

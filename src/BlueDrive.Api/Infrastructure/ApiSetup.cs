@@ -1,3 +1,4 @@
+using BlueDrive.Application.Localization;
 using System.Reflection;
 using BlueDrive.Application.Abstractions;
 using BlueDrive.Infrastructure.Jobs;
@@ -25,6 +26,7 @@ public static class ApiSetup
             .AddJsonOptions(o =>
             {
                 o.JsonSerializerOptions.Converters.Add(new System.Text.Json.Serialization.JsonStringEnumConverter(System.Text.Json.JsonNamingPolicy.SnakeCaseLower));
+                o.JsonSerializerOptions.TypeInfoResolver = new System.Text.Json.Serialization.Metadata.DefaultJsonTypeInfoResolver { Modifiers = { LocalizedJson.Modify } };
             })
             .ConfigureApiBehaviorOptions(o => o.InvalidModelStateResponseFactory = ctx => ProblemFactory.FromModelState(ctx));
         services.AddBlueDriveSecurity(config);
@@ -118,7 +120,7 @@ public static class ApiSetup
         // Messages of this request (errors included, so before the exception handler) in the language the app asked for — English by default.
         app.Use((ctx, next) =>
         {
-            Localization.ServerText.UseLanguageOf(ctx);
+            RequestLanguage.Vietnamese = ServerText.IsVietnamese(ctx.Request.Headers.AcceptLanguage.ToString());
             return next(ctx);
         });
         app.UseBlueDriveSecurityHeaders();

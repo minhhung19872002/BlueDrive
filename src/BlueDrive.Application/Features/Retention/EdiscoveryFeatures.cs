@@ -1,3 +1,4 @@
+using BlueDrive.Application.Localization;
 using System.Text.Json;
 using BlueDrive.Application.Abstractions;
 using BlueDrive.Application.Common;
@@ -220,6 +221,7 @@ public sealed class EdiscoveryHandlers(IAppDbContext db, ICurrentUser me, IPermi
         if (count > CaseExport.MaxFiles) throw new AppException("Quá 100.000 tệp khớp điều kiện. Hãy thu hẹp và xuất từng phần.");
         var job = new ReportJob
         {
+            Language = RequestLanguage.Vietnamese ? "vi" : "en",
             RequestedBy = uid, ReportType = CaseExport.Type, Format = "zip", Status = JobStatus.Queued, SubjectId = c.Id, CreatedAt = clock.GetUtcNow().UtcDateTime,
             ParametersJson = JsonSerializer.Serialize(new CaseExportParameters(c.Id, c.Name, q, cmd.IncludeVersions), Json),
         };

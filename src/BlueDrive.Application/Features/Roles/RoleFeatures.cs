@@ -1,5 +1,6 @@
 using BlueDrive.Application.Abstractions;
 using BlueDrive.Application.Common;
+using BlueDrive.Application.Localization;
 using BlueDrive.Application.Reporting;
 using BlueDrive.Application.Security;
 using BlueDrive.Domain.Entities;
@@ -10,7 +11,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace BlueDrive.Application.Features.Roles;
 
-public sealed record RoleDto(Guid Id, string Code, string Name, string? Description, bool IsSystem, int UserCount, int PermissionCount);
+public sealed record RoleDto(Guid Id, string Code, [property: Localized] string Name, [property: Localized] string? Description, bool IsSystem, int UserCount, int PermissionCount);
 
 public sealed record ListRolesQuery(string? Q) : IRequest<IReadOnlyList<RoleDto>>;
 
@@ -91,11 +92,11 @@ public sealed class DeleteRoleHandler(IAppDbContext db, IPermissionService perms
 }
 
 // ---------- #8 permission matrix of one role ----------
-public sealed record MatrixFunction(string Function, string FunctionName, string Module, string ModuleName, IReadOnlyList<string> AvailableActions);
+public sealed record MatrixFunction(string Function, [property: Localized] string FunctionName, string Module, [property: Localized] string ModuleName, IReadOnlyList<string> AvailableActions);
 
-public sealed record ActionDto(string Code, string Name);
+public sealed record ActionDto(string Code, [property: Localized] string Name);
 
-public sealed record RolePermissionMatrixDto(Guid RoleId, string RoleName, bool IsSystem, IReadOnlyList<ActionDto> Actions,
+public sealed record RolePermissionMatrixDto(Guid RoleId, [property: Localized] string RoleName, bool IsSystem, IReadOnlyList<ActionDto> Actions,
     IReadOnlyList<MatrixFunction> Functions, IReadOnlyList<string> Granted);
 
 public sealed record GetRolePermissionsQuery(Guid RoleId) : IRequest<RolePermissionMatrixDto>;
@@ -145,7 +146,7 @@ public sealed class SetRolePermissionsHandler(IAppDbContext db, IPermissionServi
 }
 
 // ---------- #9 comparison table: all functions x all roles ----------
-public sealed record ComparisonRow(string Code, string Module, string ModuleName, string Function, string FunctionName, string Action, string ActionName,
+public sealed record ComparisonRow(string Code, string Module, [property: Localized] string ModuleName, string Function, [property: Localized] string FunctionName, string Action, [property: Localized] string ActionName,
     IReadOnlyDictionary<Guid, bool> Roles);
 
 public sealed record PermissionComparisonDto(IReadOnlyList<RoleDto> Roles, IReadOnlyList<ComparisonRow> Rows);
@@ -177,7 +178,7 @@ public sealed class ExportPermissionComparisonHandler(IMediator mediator, ITable
     public async Task<ExportedFile> Handle(ExportPermissionComparisonQuery q, CancellationToken ct)
     {
         var data = await mediator.Send(new GetPermissionComparisonQuery(q.Module, q.Q), ct);
-        var columns = new List<ExportColumn> { new("Phân hệ", 1.4f), new("Chức năng", 2), new("Hành động", 1.3f), new("Mã quyền", 1.6f) };
+        var columns = new List<ExportColumn> { new("Phân hệ", 1.4f, Labels: true), new("Chức năng", 2, Labels: true), new("Hành động", 1.3f, Labels: true), new("Mã quyền", 1.6f) };
         columns.AddRange(data.Roles.Select(r => new ExportColumn(r.Name, 1)));
         var rows = data.Rows.Select(r =>
         {

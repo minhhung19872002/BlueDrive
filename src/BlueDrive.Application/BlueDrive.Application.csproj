@@ -13,6 +13,8 @@
   </ItemGroup>
 
   <ItemGroup>
+    <EmbeddedResource Include="Localization\ServerText.en.json" LogicalName="BlueDrive.Application.Localization.ServerText.en.json" WithCulture="false" />
+    <EmbeddedResource Include="Localization\LabelText.en.json" LogicalName="BlueDrive.Application.Localization.LabelText.en.json" WithCulture="false" />
     <EmbeddedResource Include="Localization\NotificationText.en.json" LogicalName="BlueDrive.Application.Localization.NotificationText.en.json" WithCulture="false" />
   </ItemGroup>
 

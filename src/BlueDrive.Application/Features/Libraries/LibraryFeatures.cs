@@ -2,6 +2,7 @@ using BlueDrive.Application.Abstractions;
 using BlueDrive.Application.Common;
 using BlueDrive.Application.Features.Access;
 using BlueDrive.Application.Features.Storage;
+using BlueDrive.Application.Localization;
 using BlueDrive.Application.Security;
 using BlueDrive.Domain.Entities;
 using BlueDrive.Domain.Enums;
@@ -236,7 +237,7 @@ public sealed class Libraries(IAppDbContext db, IFileContentService content, Quo
 
 // ---------- API ----------
 
-public sealed record LibraryDto(Guid Id, Guid WorkspaceId, string Name, bool IsDefault, Guid? FolderId, VersioningMode Versioning, int MajorLimit, int MinorLimit,
+public sealed record LibraryDto(Guid Id, Guid WorkspaceId, [property: Localized] string Name, bool IsDefault, Guid? FolderId, VersioningMode Versioning, int MajorLimit, int MinorLimit,
     int? DeleteVersionsOlderThanDays, bool RequireCheckout, bool ContentApproval, IReadOnlyList<string> AllowedExtensions, int? MaxFileSizeMb, bool CanManage,
     DraftVisibility DraftVisibility);
 

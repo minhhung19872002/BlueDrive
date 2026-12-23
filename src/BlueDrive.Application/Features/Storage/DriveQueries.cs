@@ -1,5 +1,6 @@
 using BlueDrive.Application.Abstractions;
 using BlueDrive.Application.Common;
+using BlueDrive.Application.Localization;
 using BlueDrive.Application.Security;
 using BlueDrive.Domain.Entities;
 using BlueDrive.Domain.Enums;
@@ -37,20 +38,45 @@ public sealed record AccessFlags(bool CanView, bool CanDownload, bool CanEdit, b
 public sealed record FolderInfoDto(Guid? Id, string Name, Guid WorkspaceId, string WorkspaceName, WorkspaceType WorkspaceType, Guid? ParentId,
     bool RequiresApproval, bool BreakInheritance, IReadOnlyList<BreadcrumbItem> Breadcrumb, AccessFlags Access, bool IsDocumentSet = false);
 
+/// <summary>
+/// What a Drive is called on the screen. It is stored as "Tài liệu của <tên>"; in English one's own is "My files" and somebody else's goes by the
+/// person's name.
+/// </summary>
+public static class DriveNames
+{
+    public static string Of(Workspace ws, Guid reader, string? ownerName) => ws.Type != WorkspaceType.Personal ? ws.Name
+        : ws.OwnerId == reader ? LabelText.Localize("Tài liệu của tôi") : RequestLanguage.Vietnamese ? ws.Name : ownerName ?? ws.Name;
+
+    public static async Task<string> OfAsync(IAppDbContext db, Workspace ws, Guid reader, CancellationToken ct) =>
+        Of(ws, reader, ws.Type == WorkspaceType.Personal && ws.OwnerId != reader && !RequestLanguage.Vietnamese
+            ? await db.Users.AsNoTracking().Where(u => u.Id == ws.OwnerId).Select(u => u.FullName).FirstOrDefaultAsync(ct) : null);
+}
+
 public static class DriveProjection
 {
-    public static IQueryable<DriveItemDto> Files(IAppDbContext db, IQueryable<StoredFile> q, Guid userId) => q.Select(f => new DriveItemDto(
+    // English: a Drive by its owner's name (DriveNames).
+    private static bool ByOwner => !RequestLanguage.Vietnamese;
+
+    public static IQueryable<DriveItemDto> Files(IAppDbContext db, IQueryable<StoredFile> q, Guid userId)
+    {
+        var byOwner = ByOwner;
+        return q.Select(f => new DriveItemDto(
         f.Id, "file", f.Name, f.WorkspaceId, f.FolderId, f.SizeBytes, f.MediaType, f.Extension, f.MimeType, f.CreatedAt, f.UpdatedAt, f.CreatedBy,
         db.Users.Where(u => u.Id == f.CreatedBy).Select(u => u.FullName).FirstOrDefault(),
         db.UserFavorites.Any(s => s.UserId == userId && s.ItemType == FavoriteItemType.File && s.ItemId == f.Id),
         f.ThumbnailKey != null, f.ApprovalStatus, db.FileVersions.Where(v => v.Id == f.CurrentVersionId).Select(v => (int?)v.VersionNo).FirstOrDefault(),
-        f.Title, f.Tags, f.Workspace!.Name, null, null, null, f.CheckedOutBy, f.PinnedAt != null));
+        f.Title, f.Tags, byOwner && f.Workspace!.Type == WorkspaceType.Personal ? f.Workspace.Owner!.FullName : f.Workspace!.Name, null, null, null, f.CheckedOutBy, f.PinnedAt != null));
+    }
 
-    public static IQueryable<DriveItemDto> Folders(IAppDbContext db, IQueryable<Folder> q, Guid userId) => q.Select(f => new DriveItemDto(
+    public static IQueryable<DriveItemDto> Folders(IAppDbContext db, IQueryable<Folder> q, Guid userId)
+    {
+        var byOwner = ByOwner;
+        return q.Select(f => new DriveItemDto(
         f.Id, "folder", f.Name, f.WorkspaceId, f.ParentId, 0, null, null, null, f.CreatedAt, f.UpdatedAt, f.CreatedBy,
         db.Users.Where(u => u.Id == f.CreatedBy).Select(u => u.FullName).FirstOrDefault(),
         db.UserFavorites.Any(s => s.UserId == userId && s.ItemType == FavoriteItemType.Folder && s.ItemId == f.Id),
-        false, null, null, null, null, f.Workspace!.Name, null, null, null, null, f.PinnedAt != null, f.IsDocumentSet));
+        false, null, null, null, null, byOwner && f.Workspace!.Type == WorkspaceType.Personal ? f.Workspace.Owner!.FullName : f.Workspace!.Name, null, null, null, null, f.PinnedAt != null, f.IsDocumentSet));
+    }
 
     /// <summary>Hides not-yet-approved files from users who can neither edit nor approve (except their own uploads).</summary>
     public static IQueryable<StoredFile> VisibleApproval(IQueryable<StoredFile> q, ResourceAccess access, Guid userId)
@@ -147,7 +173,7 @@ public sealed class GetFolderInfoHandler(IAppDbContext db, ICurrentUser me, IRes
     {
         var uid = me.RequireUserId();
         var ws = await db.Workspaces.AsNoTracking().FirstOrDefaultAsync(w => w.Id == q.WorkspaceId, ct) ?? throw new NotFoundException("Không tìm thấy nhóm tài nguyên.");
-        var wsName = ws.Type == WorkspaceType.Personal ? (ws.OwnerId == uid ? "Tài liệu của tôi" : ws.Name) : ws.Name;
+        var wsName = await DriveNames.OfAsync(db, ws, uid, ct);
         if (q.FolderId is not { } fid)
         {
             var a = await auth.GetAccessAsync(uid, ResourceType.Workspace, ws.Id, ct);
@@ -190,14 +216,14 @@ public sealed class GetFolderTreeHandler(IAppDbContext db, ICurrentUser me, IRes
 }
 
 /// <param name="Major">With <paramref name="Minor"/>: the 1.0 / 1.1 label (spec 1.4); a minor version is a draft.</param>
-public sealed record FileVersionDto(Guid Id, int VersionNo, long SizeBytes, string? ChangeNote, Guid? CreatedBy, string? CreatedByName, DateTime CreatedAt, bool IsCurrent,
+public sealed record FileVersionDto(Guid Id, int VersionNo, long SizeBytes, [property: Localized] string? ChangeNote, Guid? CreatedBy, string? CreatedByName, DateTime CreatedAt, bool IsCurrent,
     int Major = 0, int Minor = 0, bool IsPublished = true);
 
 public sealed record CatalogTagDto(Guid Id, Guid CatalogId, string CatalogName, string Name);
 
 public sealed record FileDetailDto(
     Guid Id, string Name, string? Title, string? Description, IReadOnlyList<string> Tags, string Extension, string MimeType, MediaType MediaType,
-    string MediaTypeName, long SizeBytes, Guid WorkspaceId, string WorkspaceName, WorkspaceType WorkspaceType, Guid? FolderId, IReadOnlyList<BreadcrumbItem> Location,
+    [property: Localized] string MediaTypeName, long SizeBytes, Guid WorkspaceId, string WorkspaceName, WorkspaceType WorkspaceType, Guid? FolderId, IReadOnlyList<BreadcrumbItem> Location,
     Guid? CreatedBy, string? CreatedByName, DateTime CreatedAt, Guid? UpdatedBy, string? UpdatedByName, DateTime? UpdatedAt,
     ApprovalStatus ApprovalStatus, string? RejectionReason, ScanStatus ScanStatus, int? Width, int? Height, double? DurationSeconds,
     bool HasThumbnail, bool HasPreview, string? ChecksumSha256, IReadOnlyList<CatalogTagDto> Catalogs, IReadOnlyList<FileVersionDto> Versions,
@@ -280,7 +306,7 @@ public static class FileLocation
     public static async Task<List<BreadcrumbItem>> BuildAsync(IAppDbContext db, Workspace ws, Folder? folder, Guid userId, CancellationToken ct,
         IResourceAuthorizationService? auth = null)
     {
-        var wsName = ws.Type == WorkspaceType.Personal ? (ws.OwnerId == userId ? "Tài liệu của tôi" : ws.Name) : ws.Name;
+        var wsName = await DriveNames.OfAsync(db, ws, userId, ct);
         var list = new List<BreadcrumbItem> { new(null, wsName) };
         if (folder is not null)
         {
@@ -291,7 +317,7 @@ public static class FileLocation
         if (auth is null || await auth.CanAsync(userId, ResourceType.Workspace, ws.Id, AccessLevel.View, ct)) return list;
         var first = 1;
         while (first < list.Count && !await auth.CanAsync(userId, ResourceType.Folder, list[first].Id!.Value, AccessLevel.View, ct)) first++;
-        return [new BreadcrumbItem(null, "Được chia sẻ với tôi", Shared: true), .. list.Skip(first)];
+        return [new BreadcrumbItem(null, LabelText.Localize("Được chia sẻ với tôi"), Shared: true), .. list.Skip(first)];
     }
 
     public static string ToText(IEnumerable<BreadcrumbItem> crumbs) => string.Join(" / ", crumbs.Select(c => c.Name));

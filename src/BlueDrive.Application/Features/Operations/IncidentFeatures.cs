@@ -1,5 +1,6 @@
 using BlueDrive.Application.Abstractions;
 using BlueDrive.Application.Common;
+using BlueDrive.Application.Localization;
 using BlueDrive.Application.Reporting;
 using BlueDrive.Application.Security;
 using BlueDrive.Domain.Entities;
@@ -40,7 +41,7 @@ public static class IncidentNames
     };
 }
 
-public sealed record IncidentEventDto(DateTime OccurredAt, string EventType, string? Note, string? UserName);
+public sealed record IncidentEventDto(DateTime OccurredAt, string EventType, [property: Localized] string? Note, string? UserName);
 
 public sealed record IncidentDto(Guid Id, string Code, string Title, string Description, IncidentCategory Category, IncidentSeverity Severity, IncidentStatus Status,
     DateTime DetectedAt, DateTime ReportedAt, Guid ReporterId, string ReporterName, Guid? HandlerId, string? HandlerName, Guid? AlertId, string? AlertMessage,
@@ -95,7 +96,7 @@ public sealed class GetIncidentHandler(IAppDbContext db) : IRequestHandler<GetIn
                 ?? throw new NotFoundException("Không tìm thấy hồ sơ sự cố.");
         var events = await db.IncidentEvents.AsNoTracking().Where(e => e.IncidentId == q.Id).OrderBy(e => e.OccurredAt)
             .Select(e => new IncidentEventDto(e.OccurredAt, e.EventType, e.Note, db.Users.Where(u => u.Id == e.UserId).Select(u => u.FullName).FirstOrDefault())).ToListAsync(ct);
-        return i with { Events = events };
+        return i with { Events = events, AlertMessage = i.AlertMessage is { } alert ? NotificationText.Localize("alert", "", alert).Body : null };
     }
 }
 
@@ -268,16 +269,16 @@ public sealed class ExportIncidentHandler(ITableExporter exporter, IAuditLogger 
         static string Vn(DateTime? d) => d is { } x ? x.AddHours(7).ToString("dd/MM/yyyy HH:mm") : "";
         var rows = new List<IReadOnlyList<string?>>
         {
-            new[] { "Mã hồ sơ", i.Code }, new[] { "Tiêu đề", i.Title }, new[] { "Loại sự cố", IncidentNames.Category(i.Category) },
-            new[] { "Mức độ", IncidentNames.Severity(i.Severity) }, new[] { "Trạng thái", IncidentNames.Status(i.Status) },
+            new[] { "Mã hồ sơ", i.Code }, new[] { "Tiêu đề", i.Title }, new[] { "Loại sự cố", LabelText.Localize(IncidentNames.Category(i.Category)) },
+            new[] { "Mức độ", LabelText.Localize(IncidentNames.Severity(i.Severity)) }, new[] { "Trạng thái", LabelText.Localize(IncidentNames.Status(i.Status)) },
             new[] { "Thời điểm phát hiện", Vn(i.DetectedAt) }, new[] { "Thời điểm lập hồ sơ", Vn(i.ReportedAt) }, new[] { "Người lập", i.ReporterName },
             new[] { "Người xử lý", i.HandlerName }, new[] { "Cảnh báo liên quan", i.AlertMessage }, new[] { "Mô tả", i.Description },
             new[] { "Phạm vi ảnh hưởng", i.AffectedSystems }, new[] { "Nguyên nhân", i.Cause }, new[] { "Đơn vị phối hợp", i.CoordinatingParties },
             new[] { "Biện pháp khắc phục", i.Remediation }, new[] { "Kết luận", i.Conclusion }, new[] { "Thời điểm khắc phục", Vn(i.ResolvedAt) },
             new[] { "Thời điểm đóng", Vn(i.ClosedAt) },
         };
-        rows.AddRange((i.Events ?? []).Select(e => (IReadOnlyList<string?>)[$"Diễn biến {Vn(e.OccurredAt)}", $"{e.UserName ?? "Hệ thống"}: {e.Note}"]));
-        var file = await exporter.ExportAsync(new TableExport($"Hồ sơ sự cố an toàn thông tin {i.Code}", [new("Mục", 1.2f), new("Nội dung", 4f)], rows,
+        rows.AddRange((i.Events ?? []).Select(e => (IReadOnlyList<string?>)[$"Diễn biến {Vn(e.OccurredAt)}", $"{e.UserName ?? LabelText.Localize("Hệ thống")}: {LabelText.Localize(e.Note ?? "")}"]));
+        var file = await exporter.ExportAsync(new TableExport($"Hồ sơ sự cố an toàn thông tin {i.Code}", [new("Mục", 1.2f, Labels: true), new("Nội dung", 4f)], rows,
             "Lập theo quy trình ứng phó sự cố an toàn thông tin (TT 20/2017/TT-BTTTT)", q.ExportedBy), q.Format, ct);
         await audit.LogAsync(new AuditEntry(AuditAction.Export, ResourceName: $"Sự cố ATTT {i.Code}", Detail: new { incident = i.Id, q.Format }), ct);
         return file;
@@ -294,8 +295,8 @@ public sealed class ExportIncidentsHandler(IAppDbContext db, ITableExporter expo
         var rows = await IncidentQueries.Project(db, IncidentQueries.Apply(db.SecurityIncidents.AsNoTracking(), q.Filter, null).OrderBy(i => i.DetectedAt)).ToListAsync(ct);
         static string Vn(DateTime? d) => d is { } x ? x.AddHours(7).ToString("dd/MM/yyyy HH:mm") : "";
         var file = await exporter.ExportAsync(new TableExport("Sổ theo dõi sự cố an toàn thông tin",
-            [new("Mã", 1.3f), new("Tiêu đề", 2.5f), new("Loại", 1.3f), new("Mức độ", 1f), new("Phát hiện", 1.3f), new("Người xử lý", 1.4f),
-             new("Trạng thái", 1.2f), new("Khắc phục", 1.3f), new("Kết luận", 2.5f)],
+            [new("Mã", 1.3f), new("Tiêu đề", 2.5f), new("Loại", 1.3f, Labels: true), new("Mức độ", 1f, Labels: true), new("Phát hiện", 1.3f), new("Người xử lý", 1.4f),
+             new("Trạng thái", 1.2f, Labels: true), new("Khắc phục", 1.3f), new("Kết luận", 2.5f)],
             rows.Select(i => (IReadOnlyList<string?>)[i.Code, i.Title, IncidentNames.Category(i.Category), IncidentNames.Severity(i.Severity), Vn(i.DetectedAt),
                 i.HandlerName, IncidentNames.Status(i.Status), Vn(i.ResolvedAt), i.Conclusion]).ToList(), null, q.ExportedBy), q.Format, ct);
         await audit.LogAsync(new AuditEntry(AuditAction.Export, ResourceName: "Sổ theo dõi sự cố ATTT", Detail: new { count = rows.Count, q.Format }), ct);

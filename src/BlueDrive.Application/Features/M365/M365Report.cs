@@ -1,3 +1,4 @@
+using BlueDrive.Application.Localization;
 using System.Text.Json;
 using BlueDrive.Application.Abstractions;
 using BlueDrive.Application.Common;
@@ -13,7 +14,7 @@ namespace BlueDrive.Application.Features.M365;
 public sealed record M365ReportCount(string Kind, string Status, int Count, long Bytes);
 
 /// <summary>An object that needs a look: failed, content hash different from the source, renamed, deleted at the source.</summary>
-public sealed record M365ReportIssue(string Kind, string Path, string Status, string? Note, string? SourceHash, string? TargetHash, Guid? TargetId);
+public sealed record M365ReportIssue(string Kind, string Path, string Status, [property: Localized] string? Note, string? SourceHash, string? TargetHash, Guid? TargetId);
 
 /// <summary>
 /// The reconciliation report (spec 3, step 6): what the scan counted at the source, what the dry run and the last run did, what BlueDrive holds
@@ -70,8 +71,8 @@ public sealed class M365ReportHandlers(IAppDbContext db, ICurrentUser me, IPermi
         var by = await db.Users.Where(u => u.Id == me.RequireUserId()).Select(u => u.FullName).FirstAsync(ct);
         await audit.LogAsync(new AuditEntry(AuditAction.Export, ResourceId: m.Id, ResourceName: $"Báo cáo chuyển dữ liệu Microsoft 365 \"{m.Name}\"", Detail: new { rows = rows.Count }), ct);
         return await exporter.ExportAsync(new TableExport($"Đối chiếu chuyển dữ liệu Microsoft 365 — {m.Name}",
-            [new("Nguồn", 2), new("Loại"), new("Đường dẫn", 3), new("Kết quả"), new("Byte"), new("QuickXorHash nguồn", 1.5f), new("QuickXorHash BlueDrive", 1.5f),
-             new("Ghi chú", 2), new("Lúc")],
+            [new("Nguồn", 2), new("Loại", Labels: true), new("Đường dẫn", 3), new("Kết quả", Labels: true), new("Byte"), new("QuickXorHash nguồn", 1.5f), new("QuickXorHash BlueDrive", 1.5f),
+             new("Ghi chú", 2, Labels: true), new("Lúc")],
             rows, items.Count >= ExportMax ? $"Chỉ {ExportMax} dòng đầu" : null, by), ExportFormat.Normalize(q.Format), ct);
     }
 

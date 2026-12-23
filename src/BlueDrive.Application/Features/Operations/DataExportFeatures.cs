@@ -1,5 +1,6 @@
 using BlueDrive.Application.Abstractions;
 using BlueDrive.Application.Features.Monitoring;
+using BlueDrive.Application.Localization;
 using BlueDrive.Domain.Entities;
 using BlueDrive.Domain.Enums;
 using MediatR;
@@ -24,6 +25,7 @@ public sealed class StartDataExportHandler(IAppDbContext db, ICurrentUser me, IR
     {
         var job = new ReportJob
         {
+            Language = RequestLanguage.Vietnamese ? "vi" : "en",
             RequestedBy = me.RequireUserId(), ReportType = DataExport.Type, Format = "zip", Status = JobStatus.Queued, CreatedAt = clock.GetUtcNow().UtcDateTime,
             ParametersJson = System.Text.Json.JsonSerializer.Serialize(new { cmd.IncludeVersions, cmd.IncludeAuditLogs }, System.Text.Json.JsonSerializerOptions.Web),
         };
@@ -63,7 +65,7 @@ public sealed class PurgeExportPackagesHandler(IAppDbContext db, IDataExporter e
     }
 }
 
-public sealed record ServiceCheck(string Name, string Status, string? Detail, double? DurationMs);
+public sealed record ServiceCheck([property: Localized] string Name, string Status, [property: Localized] string? Detail, double? DurationMs);
 
 public sealed record SystemStatusDto(string Version, string GitSha, DateTime ServerTimeUtc, IReadOnlyList<ServiceCheck> Checks, long DiskFreeBytes, long DiskTotalBytes,
     BackupJobDto? LastBackup, int QueuedJobs, int FailedJobs, int WorkerServers);

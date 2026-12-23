@@ -1,3 +1,4 @@
+using BlueDrive.Application.Localization;
 using System.Text.Json;
 using BlueDrive.Application.Abstractions;
 using BlueDrive.Application.Common;
@@ -28,8 +29,8 @@ public static class ReportTypes
     };
 }
 
-public sealed record ReportJobDto(Guid Id, string ReportType, string Title, string Format, JobStatus Status, int Progress, string? FileName, string? Error,
-    DateTime CreatedAt, DateTime? FinishedAt, string Message);
+public sealed record ReportJobDto(Guid Id, string ReportType, [property: Localized] string Title, string Format, JobStatus Status, int Progress, string? FileName, [property: Localized] string? Error,
+    DateTime CreatedAt, DateTime? FinishedAt, [property: Localized] string Message);
 
 public interface IReportQueue
 {
@@ -45,6 +46,7 @@ public sealed class CreateReportHandler(IAppDbContext db, ICurrentUser me, IRepo
         if (!ReportTypes.Titles.ContainsKey(cmd.ReportType) || cmd.ReportType is Operations.DataExport.Type or Retention.CaseExport.Type) throw new AppException("Loại báo cáo không hợp lệ.");
         var job = new ReportJob
         {
+            Language = RequestLanguage.Vietnamese ? "vi" : "en",
             RequestedBy = me.RequireUserId(), ReportType = cmd.ReportType, Format = ExportFormat.Normalize(cmd.Format),
             ParametersJson = cmd.Parameters?.GetRawText() ?? "{}", Status = JobStatus.Queued, CreatedAt = clock.GetUtcNow().UtcDateTime,
         };
@@ -119,6 +121,7 @@ public sealed class RunReportJobHandler(IAppDbContext db, ITableExporter exporte
     {
         var job = await db.ReportJobs.FirstOrDefaultAsync(j => j.Id == cmd.Id, ct);
         if (job is null || job.Status is JobStatus.Succeeded) return Unit.Value;
+        RequestLanguage.Vietnamese = job.Language == "vi";
         job.Status = JobStatus.Running;
         job.Progress = 10;
         await db.SaveChangesAsync(ct);
@@ -185,10 +188,10 @@ public sealed class RunReportJobHandler(IAppDbContext db, ITableExporter exporte
                 if (rows.Count > limit)
                 {
                     rows.RemoveAt(limit);
-                    described = $"{described}{(string.IsNullOrEmpty(described) ? "" : "; ")}chỉ gồm {limit:N0} dòng mới nhất — thu hẹp khoảng thời gian để xem phần còn lại";
+                    described = (string.IsNullOrEmpty(described) ? "" : described + "; ") + LabelText.Localize($"chỉ gồm {limit:N0} dòng mới nhất — thu hẹp khoảng thời gian để xem phần còn lại");
                 }
                 return new TableExport(title,
-                    [new("Thời gian", 1.4f), new("Người dùng", 1.6f), new("Đơn vị", 1.8f), new("Hành động", 1.2f), new("Đối tượng", 2.4f), new("Nhóm", 1.4f), new("IP", 1.1f)],
+                    [new("Thời gian", 1.4f), new("Người dùng", 1.6f), new("Đơn vị", 1.8f), new("Hành động", 1.2f, true), new("Đối tượng", 2.4f), new("Nhóm", 1.4f), new("IP", 1.1f)],
                     rows.Select(r => (IReadOnlyList<string?>)[Vn(r.OccurredAt), r.FullName ?? r.Username, r.OrganizationName, AuditQueries.ActionNames.GetValueOrDefault(r.Action, r.Action.ToString()),
                         r.ResourceName, r.WorkspaceName, r.Ip]).ToList(), described, exportedBy);
             }
@@ -196,7 +199,7 @@ public sealed class RunReportJobHandler(IAppDbContext db, ITableExporter exporte
             {
                 var f = JsonSerializer.Deserialize<AlertFilter>(job.ParametersJson, Json) ?? new AlertFilter();
                 var rows = (await AlertQueries.Project(db, AlertQueries.Filter(db, f)).Take(100_000).ToListAsync(ct)).Select(AlertQueries.Named).ToList();
-                return new TableExport(title, [new("Thời gian", 1.3f), new("Loại", 1.5f), new("Mức độ", 0.9f), new("Nội dung", 4), new("Trạng thái", 1.6f)],
+                return new TableExport(title, [new("Thời gian", 1.3f), new("Loại", 1.5f), new("Mức độ", 0.9f, true), new("Nội dung", 4), new("Trạng thái", 1.6f, true)],
                     rows.Select(r => (IReadOnlyList<string?>)[Vn(r.CreatedAt), r.TypeName, r.Severity switch { AlertSeverity.Critical => "Nghiêm trọng", AlertSeverity.Warning => "Cảnh báo", _ => "Thông tin" },
                         r.Message, r.IsAcknowledged ? $"Đã xử lý ({r.AcknowledgedByName})" : "Chưa xử lý"]).ToList(), null, exportedBy);
             }
@@ -206,7 +209,7 @@ public sealed class RunReportJobHandler(IAppDbContext db, ITableExporter exporte
                 var p = JsonSerializer.Deserialize<StorageReportParams>(job.ParametersJson, Json) ?? new StorageReportParams(null, null);
                 var rows = (await StorageStats.RowsAsync(db, by, p.OrganizationId, p.Q, ct)).OrderByDescending(r => r.UsedBytes).ToList();
                 var nameHeader = by switch { "organization" => "Đơn vị", "workspace" => "Nhóm tài nguyên", _ => "Người dùng" };
-                return new TableExport(title, [new(nameHeader, 2.4f), new("Mã/Tài khoản", 1.3f), new("Ghi chú", 2), new("Đã dùng", 1.1f), new("Hạn mức", 1.1f), new("Còn lại", 1.1f), new("Tỷ lệ", 0.8f), new("Số tệp", 0.8f)],
+                return new TableExport(title, [new(nameHeader, 2.4f), new("Mã/Tài khoản", 1.3f), new("Ghi chú", 2, true), new("Đã dùng", 1.1f), new("Hạn mức", 1.1f), new("Còn lại", 1.1f), new("Tỷ lệ", 0.8f), new("Số tệp", 0.8f)],
                     rows.Select(r => (IReadOnlyList<string?>)[r.Name, r.Code, r.Extra, TextUtil.FormatBytes(r.UsedBytes), TextUtil.FormatBytes(r.QuotaBytes),
                         TextUtil.FormatBytes(Math.Max(0, r.QuotaBytes - r.UsedBytes)), $"{r.Percent}%", r.Files.ToString()]).ToList(), null, exportedBy);
             }
@@ -218,9 +221,9 @@ public sealed class RunReportJobHandler(IAppDbContext db, ITableExporter exporte
     private static string? DescribeAudit(AuditLogFilter f)
     {
         var parts = new List<string>();
-        if (f.From.HasValue || f.To.HasValue) parts.Add($"Thời gian: {f.From:dd/MM/yyyy} - {f.To:dd/MM/yyyy}");
-        if (f.Actions is { Count: > 0 }) parts.Add("Hành động: " + string.Join(", ", f.Actions.Select(a => AuditQueries.ActionNames.GetValueOrDefault(a, a.ToString()))));
-        if (!string.IsNullOrWhiteSpace(f.Q)) parts.Add($"Từ khóa: {f.Q}");
+        if (f.From.HasValue || f.To.HasValue) parts.Add(LabelText.Localize($"Thời gian: {f.From:dd/MM/yyyy} - {f.To:dd/MM/yyyy}"));
+        if (f.Actions is { Count: > 0 }) parts.Add(LabelText.Localize("Hành động") + ": " + string.Join(", ", f.Actions.Select(a => LabelText.Localize(AuditQueries.ActionNames.GetValueOrDefault(a, a.ToString())))));
+        if (!string.IsNullOrWhiteSpace(f.Q)) parts.Add(LabelText.Localize($"Từ khóa: {f.Q}"));
         if (!string.IsNullOrWhiteSpace(f.Ip)) parts.Add($"IP: {f.Ip}");
         return parts.Count > 0 ? string.Join("; ", parts) : null;
     }

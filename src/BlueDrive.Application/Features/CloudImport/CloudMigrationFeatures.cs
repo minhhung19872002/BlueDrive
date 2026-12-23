@@ -315,7 +315,7 @@ public sealed class CloudMigrationHandlers(IAppDbContext db, ICurrentUser me, IP
         var by = await db.Users.Where(u => u.Id == me.RequireUserId()).Select(u => u.FullName).FirstAsync(ct);
         await audit.LogAsync(new AuditEntry(AuditAction.Export, ResourceId: m.Id, ResourceName: $"Báo cáo chuyển dữ liệu \"{m.Name}\"", Detail: new { rows = rows.Count }), ct);
         return await exporter.ExportAsync(new TableExport($"Đối chiếu chuyển dữ liệu — {m.Name}",
-            [new("Nguồn", 2), new("Loại"), new("Đường dẫn", 3), new("Kết quả"), new("Byte"), new("Ghi chú", 2), new("Chưa chia sẻ được với", 2), new("Lúc")],
+            [new("Nguồn", 2), new("Loại", Labels: true), new("Đường dẫn", 3), new("Kết quả", Labels: true), new("Byte"), new("Ghi chú", 2, Labels: true), new("Chưa chia sẻ được với", 2), new("Lúc")],
             rows, items.Count >= ExportMax ? $"Chỉ {ExportMax} dòng đầu" : null, by), ExportFormat.Normalize(q.Format), ct);
     }
 }

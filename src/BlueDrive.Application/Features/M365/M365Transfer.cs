@@ -1,3 +1,4 @@
+using BlueDrive.Application.Localization;
 using System.Text.Json;
 using BlueDrive.Application.Abstractions;
 using BlueDrive.Application.Common;
@@ -47,9 +48,9 @@ public sealed class M365RunStats
 }
 
 /// <summary>Where a run left things: the totals, the sites created, the problems (renames, failures) — the start of the report.</summary>
-public sealed record M365RunResult(bool DryRun, DateTime StartedAt, DateTime FinishedAt, M365RunStats Totals, List<M365RunSource> Sources, List<string> Notes, int Throttled);
+public sealed record M365RunResult(bool DryRun, DateTime StartedAt, DateTime FinishedAt, M365RunStats Totals, List<M365RunSource> Sources, [property: Localized] List<string> Notes, int Throttled);
 
-public sealed record M365RunSource(string Kind, string Name, string Target, M365RunStats Stats, List<string> Problems);
+public sealed record M365RunSource(string Kind, [property: Localized] string Name, [property: Localized] string Target, M365RunStats Stats, [property: Localized] List<string> Problems);
 
 /// <summary>Queues a dry run or a run (spec 3, steps 3 and 4).</summary>
 public sealed record StartM365RunCommand(Guid Id, bool DryRun) : IRequest<M365MigrationDto>;

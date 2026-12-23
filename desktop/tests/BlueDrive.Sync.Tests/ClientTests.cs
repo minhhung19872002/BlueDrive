@@ -17,6 +17,7 @@ public class ClientTests
         public string? EnrolledWith;
         public string? EnrollBody;
         public string? DeviceHeaderSeen;
+        public string? LanguageSeen;
         public bool RevokeDevice;
         public readonly Guid DeviceId = Guid.NewGuid();
 
@@ -45,6 +46,7 @@ public class ClientTests
             if (u.Host == "drive.example" && u.AbsolutePath == "/api/v1/sync/roots")
             {
                 DeviceHeaderSeen = request.Headers.TryGetValues(DeviceAuthHandler.DeviceHeader, out var v) ? v.Single() : null;
+                LanguageSeen = request.Headers.AcceptLanguage.ToString();
                 if (!RevokeDevice) return Json("[]");
                 var refused = new HttpResponseMessage(HttpStatusCode.Forbidden) { Content = new StringContent("""{"detail":"Thiết bị đã bị thu hồi."}""") };
                 refused.Headers.Add("X-BlueDrive-Device-Status", "revoked");
@@ -99,6 +101,7 @@ public class ClientTests
         using var api = BlueDriveHttp.Create(new Uri("https://drive.example/"), store, auth, world);
         (await api.GetAsync("api/v1/sync/roots")).StatusCode.Should().Be(HttpStatusCode.OK);
         world.DeviceHeaderSeen.Should().Be(world.DeviceId.ToString());
+        world.LanguageSeen.Should().Be("vi", "the app is Vietnamese, the server's default is English");
         world.TokenForms.Last()["grant_type"].Should().Be("refresh_token");
         world.TokenForms.Last()["refresh_token"].Should().Be("rt-1");
         store.Load()!.RefreshToken.Should().Be("rt-2");

@@ -1,5 +1,6 @@
 using BlueDrive.Application.Abstractions;
 using BlueDrive.Application.Common;
+using BlueDrive.Application.Localization;
 using BlueDrive.Domain.Entities;
 using BlueDrive.Domain.Enums;
 using BlueDrive.Domain.Permissions;
@@ -16,8 +17,8 @@ public sealed record AccessInfoDto(Guid ItemId, bool HasAccess, string? OwnerNam
 
 public sealed record GetAccessInfoQuery(Guid ItemId) : IRequest<AccessInfoDto>;
 
-public sealed record AccessRequestDto(Guid Id, Guid ItemId, string ItemName, SecurableKind ItemKind, Guid RequesterId, string RequesterName, Guid RequestedLevelId,
-    string RequestedLevelName, string? Message, AccessRequestStatus Status, DateTime CreatedAt, Guid? DecidedBy, Guid? DecidedLevelId, DateTime? DecidedAt);
+public sealed record AccessRequestDto(Guid Id, Guid ItemId, [property: Localized] string ItemName, SecurableKind ItemKind, Guid RequesterId, string RequesterName, Guid RequestedLevelId,
+    [property: Localized] string RequestedLevelName, string? Message, AccessRequestStatus Status, DateTime CreatedAt, Guid? DecidedBy, Guid? DecidedLevelId, DateTime? DecidedAt);
 
 public sealed record RequestAccessCommand(Guid ItemId, Guid LevelId, string? Message) : IRequest<Guid>;
 

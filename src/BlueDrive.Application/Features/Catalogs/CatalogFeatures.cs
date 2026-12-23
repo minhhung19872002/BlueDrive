@@ -183,7 +183,7 @@ public sealed class ExportCatalogItemsHandler(IAppDbContext db, IMediator mediat
         var items = await mediator.Send(new ListCatalogItemsQuery(q.CatalogId, null, null), ct);
         var codes = items.ToDictionary(i => i.Id, i => i.Code);
         var file = await exporter.ExportAsync(new TableExport($"Danh mục {cat.Name}",
-            [new("Mã", 1.5f), new("Tên", 3), new("Mã mục cha", 1.5f), new("Thứ tự", 0.8f), new("Trạng thái", 1.2f), new("Số tư liệu", 1)],
+            [new("Mã", 1.5f), new("Tên", 3), new("Mã mục cha", 1.5f), new("Thứ tự", 0.8f), new("Trạng thái", 1.2f, Labels: true), new("Số tư liệu", 1)],
             items.Select(i => (IReadOnlyList<string?>)[i.Code, i.Name, i.ParentId is { } p && codes.TryGetValue(p, out var pc) ? pc : "", i.SortOrder.ToString(),
                 i.IsActive ? "Đang sử dụng" : "Ngừng sử dụng", i.FileCount.ToString()]).ToList(), null, q.ExportedBy), q.Format, ct);
         await audit.LogAsync(new AuditEntry(AuditAction.Export, ResourceName: file.FileName, Detail: new { report = "catalog", catalogId = cat.Id }), ct);

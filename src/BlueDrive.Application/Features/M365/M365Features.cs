@@ -1,3 +1,4 @@
+using BlueDrive.Application.Localization;
 using System.Security.Cryptography;
 using System.Text.Json;
 using BlueDrive.Application.Abstractions;
@@ -47,7 +48,7 @@ public sealed record M365Scope(List<M365SiteRef> Sites, List<string> OneDrives);
 
 public sealed record M365MigrationOptions(int Versions = 0, bool Permissions = false);
 
-public sealed record M365MigrationDto(Guid Id, Guid ConnectionId, string Name, string Status, M365Scope Scope, M365MigrationOptions Options, int Progress, string? Error,
+public sealed record M365MigrationDto(Guid Id, Guid ConnectionId, string Name, string Status, M365Scope Scope, M365MigrationOptions Options, int Progress, [property: Localized] string? Error,
     DateTime CreatedAt, DateTime UpdatedAt, DateTime? FinishedAt, M365Inventory? Inventory);
 
 public sealed record ListM365MigrationsQuery : IRequest<IReadOnlyList<M365MigrationDto>>;

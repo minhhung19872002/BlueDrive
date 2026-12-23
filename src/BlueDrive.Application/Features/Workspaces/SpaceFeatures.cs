@@ -2,6 +2,7 @@ using BlueDrive.Application.Abstractions;
 using BlueDrive.Application.Common;
 using BlueDrive.Application.Features.Access;
 using BlueDrive.Application.Features.Storage;
+using BlueDrive.Application.Localization;
 using BlueDrive.Application.Security;
 using BlueDrive.Domain.Entities;
 using BlueDrive.Domain.Enums;
@@ -18,7 +19,18 @@ public sealed record SpaceTemplate(string Code, string Name, string Description,
 
 public static class SpaceTemplates
 {
-    public static readonly IReadOnlyList<SpaceTemplate> All =
+    /// <summary>In the language of the person making the Space: its folders stay as they were named.</summary>
+    public static IReadOnlyList<SpaceTemplate> All => RequestLanguage.Vietnamese ? Vietnamese : English;
+
+    private static readonly IReadOnlyList<SpaceTemplate> English =
+    [
+        new("blank", "Blank", "No folders to start with.", []),
+        new("department", "Department", "Documents, reports and forms of a department.", ["Incoming documents", "Outgoing documents", "Reports", "Forms", "Internal documents"]),
+        new("project", "Project", "Plans, designs, minutes and progress reports of a project.", ["Plans", "Design documents", "Meeting minutes", "Progress reports", "Contracts"]),
+        new("campaign", "Media campaign", "What a campaign produces: scripts, images, videos, publications.", ["Scripts", "Images", "Videos", "Publications", "Results"]),
+    ];
+
+    private static readonly IReadOnlyList<SpaceTemplate> Vietnamese =
     [
         new("blank", "Trống", "Không có sẵn thư mục.", []),
         new("department", "Phòng ban", "Văn bản, báo cáo, biểu mẫu của một phòng ban.", ["Văn bản đến", "Văn bản đi", "Báo cáo", "Biểu mẫu", "Tài liệu nội bộ"]),
@@ -44,7 +56,7 @@ public static class SpaceTemplates
 
 public sealed record ListSpaceTemplatesQuery : IRequest<IReadOnlyList<SpaceTemplate>>;
 
-public sealed record SpaceGroupMemberDto(PrincipalKind PrincipalKind, Guid PrincipalId, string Name, WorkspaceMemberRole MemberRole, DateTime AddedAt);
+public sealed record SpaceGroupMemberDto(PrincipalKind PrincipalKind, Guid PrincipalId, [property: Localized] string Name, WorkspaceMemberRole MemberRole, DateTime AddedAt);
 
 public sealed record ListSpaceGroupMembersQuery(Guid WorkspaceId) : IRequest<IReadOnlyList<SpaceGroupMemberDto>>;
 

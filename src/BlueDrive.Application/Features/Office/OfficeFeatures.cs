@@ -151,7 +151,9 @@ public sealed class CreateDocumentHandler(IOfficeEditorProvider office, ISender 
     public async Task<UploadResult> Handle(CreateDocumentCommand cmd, CancellationToken ct)
     {
         var bytes = cmd.Empty ? [] : office.BlankTemplate(cmd.Kind) ?? throw new AppException("Không có mẫu tài liệu trống cho định dạng này.");
-        var defaultName = cmd.Kind switch { "docx" => "Tài liệu mới", "xlsx" => "Bảng tính mới", "pptx" => "Bản trình chiếu mới", _ => "Văn bản mới" };
+        var defaultName = Localization.RequestLanguage.Vietnamese
+            ? cmd.Kind switch { "docx" => "Tài liệu mới", "xlsx" => "Bảng tính mới", "pptx" => "Bản trình chiếu mới", _ => "Văn bản mới" }
+            : cmd.Kind switch { "docx" => "New document", "xlsx" => "New spreadsheet", "pptx" => "New presentation", _ => "New text file" };
         var baseName = string.IsNullOrWhiteSpace(cmd.Name) ? defaultName : Path.GetFileNameWithoutExtension(cmd.Name.Trim());
         var path = await temp.WriteTempAsync(bytes, ct);
         try

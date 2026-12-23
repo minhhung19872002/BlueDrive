@@ -1,6 +1,7 @@
 using BlueDrive.Application.Abstractions;
 using BlueDrive.Application.Common;
 using BlueDrive.Application.Features.Storage;
+using BlueDrive.Application.Localization;
 using BlueDrive.Application.Settings;
 using BlueDrive.Domain.Entities;
 using BlueDrive.Domain.Enums;
@@ -10,7 +11,7 @@ using Microsoft.EntityFrameworkCore;
 namespace BlueDrive.Application.Features.Operations;
 
 public sealed record BackupJobDto(Guid Id, BackupType Type, string Mode, JobStatus Status, DateTime CreatedAt, DateTime? StartedAt, DateTime? FinishedAt,
-    long SizeBytes, string? Checksum, string? Error, string? RequestedByName, bool HasDbDump, bool HasFiles);
+    long SizeBytes, string? Checksum, [property: Localized] string? Error, string? RequestedByName, bool HasDbDump, bool HasFiles);
 
 public sealed record BackupScheduleDto(string Cron, int RetentionCount, int FullDayOfWeek, bool ToS3, DateTime? NextRunAt, BackupJobDto? LastBackup, long FreeDiskBytes);
 

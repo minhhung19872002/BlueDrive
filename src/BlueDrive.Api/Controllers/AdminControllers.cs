@@ -201,7 +201,7 @@ public class SettingsController : ApiControllerBase
 {
     [HttpGet, HasPermission(Perm.SettingsView)]
     public async Task<IReadOnlyList<SettingDto>> List() => (await Mediator.Send(new ListSettingsQuery()))
-        .Select(s => s with { Group = Localization.ServerText.Localize(s.Group), Label = Localization.ServerText.Localize(s.Label) }).ToList();
+        .Select(s => s with { Group = Application.Localization.ServerText.Localize(s.Group), Label = Application.Localization.ServerText.Localize(s.Label) }).ToList();
 
     /// <summary>Cập nhật nhiều cấu hình (tự ghi nhật ký thay đổi và audit config_change).</summary>
     [HttpPut, HasPermission(Perm.SettingsEdit)]
@@ -244,9 +244,7 @@ public class ItemAccessController : ApiControllerBase
     [HttpGet("explain")]
     public async Task<Application.Features.Access.PermissionExplanation> Explain(Guid id, [FromQuery] Guid? user)
     {
-        var explanation = await Mediator.Send(new Application.Features.Access.ExplainPermissionsQuery(id, user));
-        // The restrictions are sentences shown as they are: in the request's language, like error messages.
-        return explanation with { Restrictions = explanation.Restrictions.Select(Localization.ServerText.Localize).ToList() };
+        return await Mediator.Send(new Application.Features.Access.ExplainPermissionsQuery(id, user));
     }
 
     /// <summary>Người có quyền truy cập (kèm nguồn quyền).</summary>

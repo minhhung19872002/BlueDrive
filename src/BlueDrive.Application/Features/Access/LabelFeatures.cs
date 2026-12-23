@@ -1,5 +1,6 @@
 using BlueDrive.Application.Abstractions;
 using BlueDrive.Application.Common;
+using BlueDrive.Application.Localization;
 using BlueDrive.Application.Security;
 using BlueDrive.Domain.Entities;
 using BlueDrive.Domain.Enums;
@@ -12,7 +13,7 @@ namespace BlueDrive.Application.Features.Access;
 
 // Spec 7.1: sensitivity labels. NOT for state secrets: BlueDrive does not store information classified as state secret.
 
-public sealed record LabelDto(Guid Id, string Name, string Color, string Description, int Priority, bool BlockExternal, bool BlockAnyoneLinks, bool ViewOnlyOutsideSpace,
+public sealed record LabelDto(Guid Id, [property: Localized] string Name, string Color, [property: Localized] string Description, int Priority, bool BlockExternal, bool BlockAnyoneLinks, bool ViewOnlyOutsideSpace,
     bool Watermark, bool BlockSync, bool IsActive, int? RetentionYears = null, IReadOnlyList<string>? AutoDetectors = null, IReadOnlyList<string>? AutoKeywords = null,
     int AutoMinCount = 1);
 
@@ -104,7 +105,7 @@ public sealed record SetLabelCommand(Guid ItemId, Guid? LabelId, string? Reason)
 
 public sealed record GetItemLabelQuery(Guid ItemId) : IRequest<ItemLabelDto>;
 
-public sealed record ItemLabelDto(LabelDto? Label, string? Source, LabelDto? Own, bool CanChange, bool Automatic = false);
+public sealed record ItemLabelDto(LabelDto? Label, [property: Localized] string? Source, LabelDto? Own, bool CanChange, bool Automatic = false);
 
 public sealed class LabelHandlers(IAppDbContext db, ICurrentUser me, IItemPermissionService engine, IPermissionService perms, Labels labels, IAuditLogger audit, IAutoLabelQueue autoLabels)
     : IRequestHandler<ListLabelsQuery, IReadOnlyList<LabelDto>>, IRequestHandler<SaveLabelCommand, Guid>, IRequestHandler<SetLabelCommand, Unit>,

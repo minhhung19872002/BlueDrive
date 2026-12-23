@@ -15,8 +15,9 @@ Bảng theo dõi: `docs/so-sanh-onedrive.md` và `docs/so-sanh-sharepoint.md`. K
 | OD-167 | Ghim nhóm vào "Truy cập nhanh" | 5b297e6 |
 | SP-110 | Khối "Thuộc tính danh sách" nối với khối Danh sách | 7f4439f |
 | OD-178 | Thông báo và email khi xoá nhiều tệp | 660cec9 |
-| OD-168 | Màn Thông báo trong app di động; thông báo và email đọc được bằng tiếng Anh | 805093f và commit "notifications and mails read in English" |
-| OD-172 | Thông báo đẩy tới app di động (mã và phép thử với máy chủ giả; chờ khoá Firebase/Apple) | commit "push notifications to the phone app" |
+| OD-168 | Màn Thông báo trong app di động; thông báo và email đọc được bằng tiếng Anh | 805093f, 89641f6 |
+| OD-172 | Thông báo đẩy tới app di động (mã và phép thử với máy chủ giả; chờ khoá Firebase/Apple) | 3d322d8 |
+| OD-021 | Nhãn máy chủ gửi (cấp quyền, nguồn quyền, ghi chú phiên bản), báo cáo và tệp xuất đọc được bằng tiếng Anh; đổi ngôn ngữ thì dữ liệu đổi theo ngay (vẫn "Một phần": hai ngôn ngữ) | commit "labels, reports and exports read in English" |
 | OD-170 | Thông báo và email khi người khác sửa tệp của mình | da8a547 |
 | OD-147 | Ngày chụp, máy ảnh, nơi chụp (EXIF) trong Chi tiết | 86cb9d7 |
 | SP-202 | Cột "Vị trí" cho danh sách | be5a068 |

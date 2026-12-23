@@ -8,6 +8,7 @@ import { signOut } from '@/features/bootstrap';
 import { authenticateBiometric, biometricAvailable } from '@/features/LockScreen';
 import { t, useLanguage } from '@/i18n';
 import { useAuth } from '@/store/auth';
+import { invalidateData } from '@/store/query';
 import { toast } from '@/store/toast';
 import { useColors } from '@/theme';
 import { formatDate } from '@/utils/format';
@@ -17,7 +18,12 @@ export default function SettingsScreen() {
   const c = useColors();
   const scheme = useColorScheme();
   const lang = useLanguage((s) => s.lang);
-  const setLanguage = useLanguage((s) => s.setLanguage);
+  const saveLanguage = useLanguage((s) => s.setLanguage);
+  // Names and notes from the server are in the language they were asked for: ask again.
+  const setLanguage = async (l: 'en' | 'vi') => {
+    await saveLanguage(l);
+    await invalidateData();
+  };
   const server = useAuth((s) => s.serverUrl);
   const user = useAuth((s) => s.user);
   const biometric = useAuth((s) => s.biometricEnabled);

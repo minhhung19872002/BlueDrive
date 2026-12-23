@@ -1,5 +1,6 @@
 using BlueDrive.Application.Abstractions;
 using BlueDrive.Application.Common;
+using BlueDrive.Application.Localization;
 using BlueDrive.Application.Reporting;
 using BlueDrive.Domain.Entities;
 using BlueDrive.Domain.Enums;
@@ -98,13 +99,13 @@ public sealed class ExportOrganizationsHandler(IAppDbContext db, ITableExporter 
     {
         var rows = await OrganizationQueries.Filter(db, q.Filter).Take(50_000).ToListAsync(ct);
         var filters = new List<string>();
-        if (!string.IsNullOrWhiteSpace(q.Filter.Q)) filters.Add($"Từ khóa \"{q.Filter.Q}\"");
-        if (q.Filter.IsActive.HasValue) filters.Add(q.Filter.IsActive.Value ? "Đang hoạt động" : "Ngừng hoạt động");
-        if (q.Filter.Type.HasValue) filters.Add(OrgNames.Type(q.Filter.Type.Value));
-        if (q.Filter.ParentId.HasValue) filters.Add($"Thuộc: {rows.FirstOrDefault()?.ParentName ?? q.Filter.ParentId.ToString()}");
+        if (!string.IsNullOrWhiteSpace(q.Filter.Q)) filters.Add(LabelText.Localize($"Từ khóa \"{q.Filter.Q}\""));
+        if (q.Filter.IsActive.HasValue) filters.Add(LabelText.Localize(q.Filter.IsActive.Value ? "Đang hoạt động" : "Ngừng hoạt động"));
+        if (q.Filter.Type.HasValue) filters.Add(LabelText.Localize(OrgNames.Type(q.Filter.Type.Value)));
+        if (q.Filter.ParentId.HasValue) filters.Add(LabelText.Localize($"Thuộc: {rows.FirstOrDefault()?.ParentName ?? q.Filter.ParentId.ToString()}"));
         var file = await exporter.ExportAsync(new TableExport("Danh sách đơn vị, phòng ban",
-            [new("Mã", 1), new("Tên đơn vị/phòng ban", 3), new("Loại", 1), new("Trực thuộc", 2.5f), new("Điện thoại", 1.2f), new("Email", 2),
-             new("Địa chỉ", 2.5f), new("Số người dùng", 1), new("Trạng thái", 1.2f)],
+            [new("Mã", 1), new("Tên đơn vị/phòng ban", 3), new("Loại", 1, Labels: true), new("Trực thuộc", 2.5f), new("Điện thoại", 1.2f), new("Email", 2),
+             new("Địa chỉ", 2.5f), new("Số người dùng", 1), new("Trạng thái", 1.2f, Labels: true)],
             rows.Select(r => (IReadOnlyList<string?>)[r.Code, r.Name, OrgNames.Type(r.Type), r.ParentName, r.Phone, r.Email, r.Address,
                 r.UserCount.ToString(), r.IsActive ? "Hoạt động" : "Ngừng hoạt động"]).ToList(),
             filters.Count > 0 ? string.Join("; ", filters) : null, q.ExportedBy), q.Format, ct);

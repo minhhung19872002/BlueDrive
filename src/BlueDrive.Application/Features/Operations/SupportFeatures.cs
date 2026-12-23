@@ -1,5 +1,6 @@
 using BlueDrive.Application.Abstractions;
 using BlueDrive.Application.Common;
+using BlueDrive.Application.Localization;
 using BlueDrive.Application.Reporting;
 using BlueDrive.Application.Security;
 using BlueDrive.Domain.Entities;
@@ -21,7 +22,7 @@ public static class Sla
     };
 }
 
-public sealed record TicketEventDto(DateTime OccurredAt, string EventType, string? Note, string? UserName);
+public sealed record TicketEventDto(DateTime OccurredAt, string EventType, [property: Localized] string? Note, string? UserName);
 
 public sealed record TicketDto(Guid Id, string Code, string Title, string Content, TicketPriority Priority, TicketStatus Status, Guid ReporterId, string ReporterName,
     Guid? AssigneeId, string? AssigneeName, DateTime ReceivedAt, DateTime DueAt, DateTime? ResolvedAt, string? Resolution, bool IsOverdue, double? ResolutionHours,
@@ -203,8 +204,8 @@ public sealed class ExportSlaReportHandler(IAppDbContext db, ITableExporter expo
             .Select(TicketQueries.WithHours).ToList();
         static string Vn(DateTime? d) => d is { } x ? x.AddHours(7).ToString("dd/MM/yyyy HH:mm") : "";
         return await exporter.ExportAsync(new TableExport("Báo cáo xử lý yêu cầu hỗ trợ, sự cố (SLA)",
-            [new("Mã", 1.3f), new("Tiêu đề", 2.5f), new("Mức độ", 1.1f), new("Người gửi", 1.5f), new("Người xử lý", 1.5f), new("Tiếp nhận", 1.3f), new("Hạn xử lý", 1.3f),
-             new("Hoàn thành", 1.3f), new("Số giờ", 0.8f), new("Trạng thái", 1.2f), new("Đúng hạn", 0.9f)],
+            [new("Mã", 1.3f), new("Tiêu đề", 2.5f), new("Mức độ", 1.1f, Labels: true), new("Người gửi", 1.5f), new("Người xử lý", 1.5f), new("Tiếp nhận", 1.3f), new("Hạn xử lý", 1.3f),
+             new("Hoàn thành", 1.3f), new("Số giờ", 0.8f), new("Trạng thái", 1.2f, Labels: true), new("Đúng hạn", 0.9f, Labels: true)],
             rows.Select(t => (IReadOnlyList<string?>)[t.Code, t.Title, Sla.PriorityName(t.Priority), t.ReporterName, t.AssigneeName, Vn(t.ReceivedAt), Vn(t.DueAt), Vn(t.ResolvedAt),
                 t.ResolutionHours?.ToString("0.#"), Sla.StatusName(t.Status), t.IsOverdue ? "Quá hạn" : "Đúng hạn"]).ToList(),
             "Khẩn cấp: xử lý trong 4 giờ; Không khẩn cấp: trong 24 giờ", q.ExportedBy), q.Format, ct);

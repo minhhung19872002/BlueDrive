@@ -1,5 +1,6 @@
 using BlueDrive.Application.Abstractions;
 using BlueDrive.Application.Common;
+using BlueDrive.Application.Localization;
 using BlueDrive.Application.Security;
 using BlueDrive.Domain.Entities;
 using BlueDrive.Domain.Enums;
@@ -20,7 +21,7 @@ public sealed record EndEmergencyAccessCommand(Guid Id) : IRequest<Unit>;
 
 public sealed record ListEmergencyAccessQuery : IRequest<IReadOnlyList<EmergencyAccessDto>>;
 
-public sealed record EmergencyAccessDto(Guid Id, Guid WorkspaceId, string WorkspaceName, bool IsPersonal, Guid AdminId, string AdminName, string Reason, bool Investigation,
+public sealed record EmergencyAccessDto(Guid Id, Guid WorkspaceId, [property: Localized] string WorkspaceName, bool IsPersonal, Guid AdminId, string AdminName, string Reason, bool Investigation,
     DateTime CreatedAt, DateTime ExpiresAt, DateTime? EndedAt, string? EndedByName, bool Active);
 
 public sealed class EmergencyAccessHandlers(IAppDbContext db, ICurrentUser me, IPermissionService perms, IAuditLogger audit, TimeProvider clock, AclEditor acl,

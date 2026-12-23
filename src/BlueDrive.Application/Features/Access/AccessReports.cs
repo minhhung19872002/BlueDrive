@@ -1,6 +1,7 @@
 using BlueDrive.Application.Abstractions;
 using BlueDrive.Application.Common;
 using BlueDrive.Application.Features.Sharing;
+using BlueDrive.Application.Localization;
 using BlueDrive.Application.Reporting;
 using BlueDrive.Application.Security;
 using BlueDrive.Domain.Entities;
@@ -16,7 +17,8 @@ namespace BlueDrive.Application.Features.Access;
 
 public sealed record ReportRow(Guid? ItemId, Guid? WorkspaceId, IReadOnlyList<string?> Cells);
 
-public sealed record AccessReportDto(string Kind, string Title, IReadOnlyList<string> Columns, IReadOnlyList<ReportRow> Rows, bool Truncated, string? Summary);
+public sealed record AccessReportDto(string Kind, [property: Localized] string Title, [property: Localized] IReadOnlyList<string> Columns, IReadOnlyList<ReportRow> Rows, bool Truncated,
+    [property: Localized] string? Summary);
 
 /// <param name="Kind">check, user-access, external, links, unique, expiring.</param>
 public sealed record RunAccessReportQuery(string Kind, Guid? WorkspaceId = null, Guid? UserId = null, Guid? GroupId = null, Guid? ItemId = null, int Days = 30)
@@ -24,7 +26,7 @@ public sealed record RunAccessReportQuery(string Kind, Guid? WorkspaceId = null,
 
 public sealed record ExportAccessReportQuery(RunAccessReportQuery Report, string Format) : IRequest<ExportedFile>;
 
-public sealed record BulkResultDto(int Count, string Message);
+public sealed record BulkResultDto(int Count, [property: Localized] string Message);
 
 /// <summary>Revoke every "Bất kỳ ai" link — of a Space, or of the whole system (administrators).</summary>
 public sealed record BulkRevokeAnyoneLinksCommand(Guid? WorkspaceId) : IRequest<BulkResultDto>;
@@ -48,16 +50,16 @@ public sealed class AccessReportHandlers(IAppDbContext db, ICurrentUser me, IPer
         throw new ForbiddenException("Báo cáo này dành cho quản trị hoặc Quản lý Space (chọn Space của mình).");
     }
 
-    private static string D(DateTime? t) => t is { } v ? v.AddHours(7).ToString("dd/MM/yyyy HH:mm") : "Không thời hạn";
+    private static string D(DateTime? t) => t is { } v ? v.AddHours(7).ToString("dd/MM/yyyy HH:mm") : L("Không thời hạn");
 
-    private static string KindName(SecurableKind k) => k switch
+    private static string KindName(SecurableKind k) => L(k switch
     {
         SecurableKind.Space => "Space",
         SecurableKind.Drive => "Drive",
         SecurableKind.Folder => "Thư mục",
         SecurableKind.File => "Tệp",
         _ => k.ToString(),
-    };
+    });
 
     private sealed record Node(Guid Id, string Name, SecurableKind Kind, Guid? Root);
 
@@ -75,7 +77,9 @@ public sealed class AccessReportHandlers(IAppDbContext db, ICurrentUser me, IPer
     }
 
     private async Task<Dictionary<Guid, string>> LevelNamesAsync(CancellationToken ct) =>
-        await db.PermissionLevels.AsNoTracking().ToDictionaryAsync(l => l.Id, l => l.Name, ct);
+        (await db.PermissionLevels.AsNoTracking().Select(l => new { l.Id, l.Name }).ToListAsync(ct)).ToDictionary(l => l.Id, l => L(l.Name));
+
+    private static string L(string label) => LabelText.Localize(label);
 
     public async Task<AccessReportDto> Handle(RunAccessReportQuery q, CancellationToken ct)
     {
@@ -93,12 +97,12 @@ public sealed class AccessReportHandlers(IAppDbContext db, ICurrentUser me, IPer
                     var name = await db.Users.Where(u => u.Id == userId).Select(u => u.FullName + " (" + u.Username + ")").FirstOrDefaultAsync(ct)
                                ?? throw new NotFoundException("Không tìm thấy người dùng.");
                     var x = await engine.ExplainAsync(userId, itemId, ct);
-                    var rights = AccessRights.Descriptions.Where(d => x.Effective.Has(d.Key)).Select(d => d.Value).ToList();
-                    var rows = x.Sources.Select(s => new ReportRow(itemId, node.Root, [s.Kind, s.Principal, s.Level, s.Scope, D(s.ExpiresAt)])).ToList();
+                    var rights = AccessRights.Descriptions.Where(d => x.Effective.Has(d.Key)).Select(d => L(d.Value)).ToList();
+                    var rows = x.Sources.Select(s => new ReportRow(itemId, node.Root, [L(s.Kind), L(s.Principal), L(s.Level), s.Scope, D(s.ExpiresAt)])).ToList();
                     var summary = x.Effective == AccessRight.None
-                        ? $"{name} không có quyền trên {KindName(node.Kind).ToLowerInvariant()} \"{node.Name}\"."
-                        : $"Quyền hiệu lực của {name} trên \"{node.Name}\": {string.Join(", ", rights)}." + (x.Inherited ? $" Kế thừa từ \"{x.ScopeName}\"." : "")
-                          + (x.Restrictions.Count > 0 ? " Giới hạn: " + string.Join("; ", x.Restrictions) + "." : "");
+                        ? L($"{name} không có quyền trên \"{node.Name}\".")
+                        : L($"Quyền hiệu lực của {name} trên \"{node.Name}\"") + $": {string.Join(", ", rights)}." + (x.Inherited ? $" {L($"Kế thừa từ \"{x.ScopeName}\"")}." : "")
+                          + (x.Restrictions.Count > 0 ? $" {L("Giới hạn")}: " + string.Join("; ", x.Restrictions.Select(r => L(r).TrimEnd('.'))) + "." : "");
                     return new AccessReportDto(q.Kind, $"Kiểm tra quyền — {name}", ["Nguồn", "Đối tượng", "Cấp quyền", "Áp dụng tại", "Hết hạn"], rows, false, summary);
                 }
                 if (q.GroupId is { } groupId)
@@ -107,7 +111,7 @@ public sealed class AccessReportHandlers(IAppDbContext db, ICurrentUser me, IPer
                     var gname = await db.UserGroups.Where(g => g.Id == groupId).Select(g => g.Name).FirstOrDefaultAsync(ct) ?? throw new NotFoundException("Không tìm thấy nhóm.");
                     var entries = await db.AclEntries.AsNoTracking().Where(e => e.ScopeId == scope && e.PrincipalId == groupId && (e.ExpiresAt == null || e.ExpiresAt > now)).ToListAsync(ct);
                     var scopeName = await db.Securables.Where(s => s.Id == scope).Select(s => s.Name).FirstAsync(ct);
-                    var rows = entries.Select(e => new ReportRow(itemId, node.Root, ["Cấp trực tiếp cho nhóm", gname, levels.GetValueOrDefault(e.PermissionLevelId, ""), scopeName, D(e.ExpiresAt)])).ToList();
+                    var rows = entries.Select(e => new ReportRow(itemId, node.Root, [L("Cấp trực tiếp cho nhóm"), gname, levels.GetValueOrDefault(e.PermissionLevelId, ""), scopeName, D(e.ExpiresAt)])).ToList();
                     return new AccessReportDto(q.Kind, $"Kiểm tra quyền — nhóm {gname}", ["Nguồn", "Đối tượng", "Cấp quyền", "Áp dụng tại", "Hết hạn"], rows, false,
                         rows.Count == 0 ? $"Nhóm \"{gname}\" không được cấp quyền trực tiếp trên \"{node.Name}\" (thành viên vẫn có thể có quyền qua Space, đơn vị)." : null);
                 }
@@ -128,8 +132,8 @@ public sealed class AccessReportHandlers(IAppDbContext db, ICurrentUser me, IPer
                 {
                     var n = nodes[e.ScopeId];
                     return new ReportRow(n.Id, n.Root, [n.Name, KindName(n.Kind), n.Root is { } r ? roots.GetValueOrDefault(r) : null, levels.GetValueOrDefault(e.PermissionLevelId, ""),
-                        e.PrincipalId == userId ? "Cấp trực tiếp" : who.GetValueOrDefault(e.PrincipalId, ("(không xác định)", null)).Name,
-                        n.Kind == SecurableKind.File ? "Tệp này" : "Mục này và mọi mục bên trong còn kế thừa", D(e.ExpiresAt)]);
+                        L(e.PrincipalId == userId ? "Cấp trực tiếp" : who.GetValueOrDefault(e.PrincipalId, ("(không xác định)", null)).Name),
+                        L(n.Kind == SecurableKind.File ? "Tệp này" : "Mục này và mọi mục bên trong còn kế thừa"), D(e.ExpiresAt)]);
                 }).OrderBy(r => r.Cells[2]).ThenBy(r => r.Cells[0]).Take(Max).ToList();
                 var name = await db.Users.Where(u => u.Id == userId).Select(u => u.FullName).FirstOrDefaultAsync(ct) ?? "";
                 return new AccessReportDto(q.Kind, $"{name} truy cập được gì", ["Tư liệu", "Loại", "Space / Drive", "Cấp quyền", "Qua", "Phạm vi", "Hết hạn"], rows,
@@ -146,11 +150,11 @@ public sealed class AccessReportHandlers(IAppDbContext db, ICurrentUser me, IPer
                 var roots = await RootNamesAsync(nodes.Values, ct);
                 var people = await PrincipalDisplay.ResolveAsync(db, guestEntries.Select(e => e.PrincipalId).Concat(guestEntries.Where(e => e.GrantedBy != null).Select(e => e.GrantedBy!.Value))
                     .Concat(anyone.Where(l => l.CreatedBy != null).Select(l => l.CreatedBy!.Value)), ct);
-                string P(Guid? id) => id is { } v ? people.GetValueOrDefault(v, ("(không xác định)", null)).Name : "—";
+                string P(Guid? id) => id is { } v ? L(people.GetValueOrDefault(v, ("(không xác định)", null)).Name) : "—";
                 var rows = guestEntries.Where(e => nodes.ContainsKey(e.ScopeId)).Select(e => (n: nodes[e.ScopeId], row: (IReadOnlyList<string?>)
-                        [nodes[e.ScopeId].Name, null, $"Khách: {P(e.PrincipalId)}", levels.GetValueOrDefault(e.PermissionLevelId, ""), P(e.GrantedBy), D(e.GrantedAt), D(e.ExpiresAt)]))
+                        [nodes[e.ScopeId].Name, null, L($"Khách: {P(e.PrincipalId)}"), levels.GetValueOrDefault(e.PermissionLevelId, ""), P(e.GrantedBy), D(e.GrantedAt), D(e.ExpiresAt)]))
                     .Concat(anyone.Where(l => nodes.ContainsKey(l.ResourceId)).Select(l => (n: nodes[l.ResourceId], row: (IReadOnlyList<string?>)
-                        [nodes[l.ResourceId].Name, null, l.Scope == ShareLinkScope.Invited ? $"Người ngoài: {string.Join(", ", invited[l.Id])}" : "Liên kết \"Bất kỳ ai\"", l.LevelId is { } lv ? levels.GetValueOrDefault(lv, "") : "", P(l.CreatedBy), D(l.CreatedAt), D(l.ExpiresAt)])))
+                        [nodes[l.ResourceId].Name, null, L(l.Scope == ShareLinkScope.Invited ? $"Người ngoài: {string.Join(", ", invited[l.Id])}" : "Liên kết \"Bất kỳ ai\""), l.LevelId is { } lv ? levels.GetValueOrDefault(lv, "") : "", P(l.CreatedBy), D(l.CreatedAt), D(l.ExpiresAt)])))
                     .Select(x => new ReportRow(x.n.Id, x.n.Root, [x.row[0], x.n.Root is { } r ? roots.GetValueOrDefault(r) : null, .. x.row.Skip(2)])).ToList();
                 return new AccessReportDto(q.Kind, "Chia sẻ ra ngoài", ["Tư liệu", "Space / Drive", "Chia sẻ cho", "Cấp quyền", "Người chia sẻ", "Lúc", "Hết hạn"], rows,
                     guestEntries.Count >= Max || anyone.Count >= Max, $"{rows.Count} mục chia sẻ cho khách hoặc liên kết ẩn danh.");
@@ -165,9 +169,9 @@ public sealed class AccessReportHandlers(IAppDbContext db, ICurrentUser me, IPer
                 var rows = all.Where(l => nodes.ContainsKey(l.ResourceId)).Take(Max).Select(l =>
                 {
                     var n = nodes[l.ResourceId];
-                    return new ReportRow(n.Id, n.Root, [n.Name, n.Root is { } r ? roots.GetValueOrDefault(r) : null, ShareLinkMapping.ScopeLabel(l.Scope),
+                    return new ReportRow(n.Id, n.Root, [n.Name, n.Root is { } r ? roots.GetValueOrDefault(r) : null, L(ShareLinkMapping.ScopeLabel(l.Scope)),
                         l.LevelId is { } lv ? levels.GetValueOrDefault(lv, "") : "", l.CreatedBy is { } c ? people.GetValueOrDefault(c, ("", null)).Name : "—", D(l.CreatedAt), D(l.ExpiresAt),
-                        l.ExpiresAt is null ? "Không thời hạn" : null]);
+                        l.ExpiresAt is null ? L("Không thời hạn") : null]);
                 }).ToList();
                 return new AccessReportDto(q.Kind, "Liên kết đang hiệu lực", ["Tư liệu", "Space / Drive", "Ai dùng được", "Cấp quyền", "Người tạo", "Tạo lúc", "Hết hạn", "Lưu ý"], rows,
                     all.Count > Max, $"{rows.Count} liên kết, {rows.Count(r => r.Cells[7] is not null)} liên kết không thời hạn.");
@@ -205,12 +209,12 @@ public sealed class AccessReportHandlers(IAppDbContext db, ICurrentUser me, IPer
                 var nodes = await NodesAsync(entries.Select(e => e.ScopeId).Concat(linkRows.Select(l => l.ResourceId)), space, ct);
                 var roots = await RootNamesAsync(nodes.Values, ct);
                 var people = await PrincipalDisplay.ResolveAsync(db, entries.Select(e => e.PrincipalId), ct);
-                string State(DateTime at) => at <= now ? "Đã hết hạn" : "Sắp hết hạn";
+                string State(DateTime at) => L(at <= now ? "Đã hết hạn" : "Sắp hết hạn");
                 var rows = entries.Where(e => nodes.ContainsKey(e.ScopeId)).Select(e => (at: e.ExpiresAt!.Value, row: new ReportRow(e.ScopeId, nodes[e.ScopeId].Root,
                         [nodes[e.ScopeId].Name, nodes[e.ScopeId].Root is { } r ? roots.GetValueOrDefault(r) : null, people.GetValueOrDefault(e.PrincipalId, ("", null)).Name,
                          levels.GetValueOrDefault(e.PermissionLevelId, ""), D(e.ExpiresAt), State(e.ExpiresAt!.Value)])))
                     .Concat(linkRows.Where(l => nodes.ContainsKey(l.ResourceId)).Select(l => (at: l.ExpiresAt!.Value, row: new ReportRow(l.ResourceId, nodes[l.ResourceId].Root,
-                        [nodes[l.ResourceId].Name, nodes[l.ResourceId].Root is { } r ? roots.GetValueOrDefault(r) : null, $"Liên kết ({ShareLinkMapping.ScopeLabel(l.Scope)})",
+                        [nodes[l.ResourceId].Name, nodes[l.ResourceId].Root is { } r ? roots.GetValueOrDefault(r) : null, L(ShareLinkMapping.ScopeLabel(l.Scope)),
                          l.LevelId is { } lv ? levels.GetValueOrDefault(lv, "") : "", D(l.ExpiresAt), State(l.ExpiresAt!.Value)]))))
                     .OrderBy(x => x.at).Select(x => x.row).ToList();
                 return new AccessReportDto(q.Kind, $"Quyền sắp / đã hết hạn (±{days} ngày)", ["Tư liệu", "Space / Drive", "Đối tượng", "Cấp quyền", "Hết hạn", "Trạng thái"], rows,
@@ -228,7 +232,7 @@ public sealed class AccessReportHandlers(IAppDbContext db, ICurrentUser me, IPer
         var rows = report.Rows.Select(r => r.Cells).ToList();
         await audit.LogAsync(new AuditEntry(AuditAction.Export, ResourceName: report.Title, Detail: new { accessReport = q.Report.Kind, rows = rows.Count, q.Report.WorkspaceId }), ct);
         return await exporter.ExportAsync(new TableExport(report.Title, report.Columns.Select(c => new ExportColumn(c)).ToList(), rows,
-            report.Summary + (report.Truncated ? $" (chỉ {Max} dòng đầu)" : ""), by), ExportFormat.Normalize(q.Format), ct);
+            (report.Summary is { } s ? L(s) : "") + (report.Truncated ? $" ({L($"Chỉ {Max} dòng đầu")})" : ""), by), ExportFormat.Normalize(q.Format), ct);
     }
 
     public async Task<BulkResultDto> Handle(BulkRevokeAnyoneLinksCommand cmd, CancellationToken ct)

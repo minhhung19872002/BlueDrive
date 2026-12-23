@@ -2,6 +2,7 @@ using BlueDrive.Application.Abstractions;
 using BlueDrive.Application.Common;
 using BlueDrive.Application.Features.Access;
 using BlueDrive.Application.Features.Storage;
+using BlueDrive.Application.Localization;
 using BlueDrive.Application.Security;
 using BlueDrive.Domain.Entities;
 using BlueDrive.Domain.Enums;
@@ -164,7 +165,7 @@ public sealed class RetentionService(IAppDbContext db, TimeProvider clock)
 
 // ---------------------------------------------------------------- policies
 
-public sealed record RetentionPolicyDto(Guid Id, string Name, string Description, RetentionScope ScopeKind, Guid ScopeId, Guid? WorkspaceId, string ScopeName,
+public sealed record RetentionPolicyDto(Guid Id, string Name, string Description, RetentionScope ScopeKind, Guid ScopeId, Guid? WorkspaceId, [property: Localized] string ScopeName,
     int Years, RetentionBasis Basis, RetentionExpiry OnExpiry, bool IsActive, DateTime CreatedAt, string? CreatedByName);
 
 public sealed record ListRetentionPoliciesQuery : IRequest<IReadOnlyList<RetentionPolicyDto>>;
@@ -176,7 +177,7 @@ public sealed record DeleteRetentionPolicyCommand(Guid Id) : IRequest<Unit>;
 
 // ---------------------------------------------------------------- holds
 
-public sealed record LegalHoldDto(Guid Id, string Name, string Reason, HoldScope ScopeKind, Guid ScopeId, string ScopeName, DateTime CreatedAt, string? CreatedByName,
+public sealed record LegalHoldDto(Guid Id, string Name, string Reason, HoldScope ScopeKind, Guid ScopeId, [property: Localized] string ScopeName, DateTime CreatedAt, string? CreatedByName,
     DateTime? ReleasedAt, string? ReleasedByName, string? ReleaseReason);
 
 public sealed record ListLegalHoldsQuery(bool IncludeReleased = false) : IRequest<IReadOnlyList<LegalHoldDto>>

@@ -1,6 +1,7 @@
 using BlueDrive.Application.Features.Access;
 using BlueDrive.Application.Abstractions;
 using BlueDrive.Application.Common;
+using BlueDrive.Application.Localization;
 using BlueDrive.Application.Security;
 using BlueDrive.Application.Settings;
 using BlueDrive.Domain.Entities;
@@ -21,10 +22,14 @@ public sealed record WorkspaceMemberDto(Guid UserId, string Username, string Ful
 
 public static class WorkspaceQueries
 {
-    public static IQueryable<WorkspaceDto> Project(IAppDbContext db, IQueryable<Workspace> q, Guid userId) => q.Select(w => new WorkspaceDto(
-        w.Id, w.Name, w.Description, w.Type, w.OrganizationId, w.Organization != null ? w.Organization.Name : null, w.OwnerId, w.Owner!.FullName,
+    public static IQueryable<WorkspaceDto> Project(IAppDbContext db, IQueryable<Workspace> q, Guid userId)
+    {
+        var byOwner = !RequestLanguage.Vietnamese; // DriveNames
+        return q.Select(w => new WorkspaceDto(
+        w.Id, byOwner && w.Type == WorkspaceType.Personal ? w.Owner!.FullName : w.Name, w.Description, w.Type, w.OrganizationId, w.Organization != null ? w.Organization.Name : null, w.OwnerId, w.Owner!.FullName,
         w.QuotaBytes, w.UsedBytes, w.IsLocked, w.Members.Where(m => m.UserId == userId).Select(m => (WorkspaceMemberRole?)m.MemberRole).FirstOrDefault(),
         w.Members.Count, w.CreatedAt, w.Status, w.CoverFileId));
+    }
 
     /// <summary>
     /// Workspaces whose root the user may see on the new permission model: their Drive của tôi, Spaces they are a member of (Space groups),

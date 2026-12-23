@@ -1,6 +1,7 @@
 using BlueDrive.Application.Abstractions;
 using BlueDrive.Application.Features.Monitoring;
 using BlueDrive.Application.Features.Storage;
+using BlueDrive.Application.Localization;
 using BlueDrive.Application.Security;
 using BlueDrive.Domain.Enums;
 using MediatR;
@@ -9,7 +10,7 @@ using Microsoft.Extensions.Caching.Memory;
 
 namespace BlueDrive.Application.Features.Dashboards;
 
-public sealed record TypeSlice(MediaType MediaType, string Name, long Bytes, int Files);
+public sealed record TypeSlice(MediaType MediaType, [property: Localized] string Name, long Bytes, int Files);
 
 public sealed record FolderUsage(Guid Id, string Name, string Path, long Bytes, int Files);
 

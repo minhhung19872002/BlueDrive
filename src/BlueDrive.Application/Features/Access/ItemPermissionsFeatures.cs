@@ -1,5 +1,6 @@
 using BlueDrive.Application.Abstractions;
 using BlueDrive.Application.Common;
+using BlueDrive.Application.Localization;
 using BlueDrive.Application.Security;
 using BlueDrive.Domain.Common;
 using BlueDrive.Domain.Entities;
@@ -14,15 +15,15 @@ namespace BlueDrive.Application.Features.Access;
 // Sharing on the new permission model (spec 5.1, API section 10: items/{id}/permissions, inheritance, general-access).
 
 /// <param name="RightNames">The rights of the level by name (the administration matrix).</param>
-public sealed record PermissionLevelDto(Guid Id, string Code, string Name, string Description, long Rights, bool IsSystem, int SortOrder,
+public sealed record PermissionLevelDto(Guid Id, string Code, [property: Localized] string Name, [property: Localized] string Description, long Rights, bool IsSystem, int SortOrder,
     IReadOnlyList<string>? RightNames = null, bool IsCustomized = false);
 
 public sealed record PrincipalTarget(PrincipalKind Kind, Guid Id);
 
 /// <param name="Origin">direct (on this item), inherited (from a folder above), space (Space membership).</param>
 /// <param name="Editable">Can be changed or removed here (a direct grant on this item, by someone who manages its permissions).</param>
-public sealed record ItemPermissionDto(Guid Id, PrincipalKind PrincipalKind, Guid PrincipalId, string PrincipalName, string? Detail, Guid LevelId, string LevelName,
-    DateTime? ExpiresAt, string Origin, string OriginLabel, bool Editable, bool AppliesToChildren);
+public sealed record ItemPermissionDto(Guid Id, PrincipalKind PrincipalKind, Guid PrincipalId, [property: Localized] string PrincipalName, [property: Localized] string? Detail, Guid LevelId, [property: Localized] string LevelName,
+    DateTime? ExpiresAt, string Origin, [property: Localized] string OriginLabel, bool Editable, bool AppliesToChildren);
 
 /// <param name="GeneralAccess">restricted, organization (everyone in the unit using the system).</param>
 /// <param name="ApprovalEnabled">The item's library approves content (#43): only then is "Duyệt nội dung" worth offering.</param>

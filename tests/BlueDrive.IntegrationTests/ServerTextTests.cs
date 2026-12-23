@@ -1,6 +1,6 @@
 using System.Net;
 using System.Text.RegularExpressions;
-using BlueDrive.Api.Localization;
+using BlueDrive.Application.Localization;
 using BlueDrive.IntegrationTests.Infrastructure;
 using FluentAssertions;
 using Xunit;
@@ -13,7 +13,7 @@ namespace BlueDrive.IntegrationTests;
 /// </summary>
 public sealed partial class ServerTextCatalogueTests
 {
-    private static readonly Regex VietnameseLetter = VietnameseLetterRegex();
+    internal static readonly Regex VietnameseLetter = VietnameseLetterRegex();
     private static readonly Regex Literal = LiteralRegex();
     // Lines that build a message sent back to the client (same rule as the script that built the catalogue).
     private static readonly Regex MessageLine = MessageLineRegex();
@@ -47,7 +47,7 @@ public sealed partial class ServerTextCatalogueTests
                 }
             }
         }
-        string.Join("\n", missing).Should().BeEmpty("each Vietnamese message needs its English in src/BlueDrive.Api/Localization/ServerText.en.json");
+        string.Join("\n", missing).Should().BeEmpty("each Vietnamese message needs its English in src/BlueDrive.Application/Localization/ServerText.en.json");
     }
 
     /// <summary>
@@ -73,7 +73,7 @@ public sealed partial class ServerTextCatalogueTests
             }
         }
         read.Should().BeGreaterThan(800);
-        string.Join("\n", missing).Should().BeEmpty("each Vietnamese message needs its English in src/BlueDrive.Api/Localization/ServerText.en.json");
+        string.Join("\n", missing).Should().BeEmpty("each Vietnamese message needs its English in src/BlueDrive.Application/Localization/ServerText.en.json");
     }
 
     /// <summary>The settings page shows names and groups the server sends.</summary>

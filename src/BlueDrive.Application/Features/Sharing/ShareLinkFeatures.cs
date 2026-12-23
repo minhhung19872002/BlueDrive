@@ -1,4 +1,5 @@
-﻿using System.Security.Cryptography;
+﻿using BlueDrive.Application.Localization;
+using System.Security.Cryptography;
 using System.Text.Json;
 using BlueDrive.Application.Abstractions;
 using BlueDrive.Application.Features.Access;
@@ -23,7 +24,7 @@ public sealed record LinkPersonDto(Guid Id, string Name);
 /// <param name="Url">Empty for a link made before tokens were stored only as hashes (it still works, its address cannot be shown again).</param>
 public sealed record ShareLinkDto(Guid Id, string Token, string Url, ResourceType ResourceType, Guid ResourceId, bool AllowDownload, bool AllowView,
     DateTime? ExpiresAt, int? MaxAccessCount, int AccessCount, bool IsRevoked, bool RequireLogin, DateTime CreatedAt, string Status, bool AllowEdit,
-    ShareLinkScope Scope, Guid? LevelId, string? LevelName, IReadOnlyList<LinkPersonDto> People, string? CreatedByName, bool FileRequest = false,
+    ShareLinkScope Scope, Guid? LevelId, [property: Localized] string? LevelName, IReadOnlyList<LinkPersonDto> People, string? CreatedByName, bool FileRequest = false,
     IReadOnlyList<string>? Emails = null);
 
 public static class ShareLinkMapping

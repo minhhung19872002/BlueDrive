@@ -1,5 +1,6 @@
 using BlueDrive.Application.Abstractions;
 using BlueDrive.Application.Common;
+using BlueDrive.Application.Localization;
 using BlueDrive.Application.Security;
 using BlueDrive.Domain.Permissions;
 using MediatR;
@@ -7,7 +8,7 @@ using MediatR;
 namespace BlueDrive.Application.Features.Access;
 
 /// <summary>Rights of a user on an item, as atomic right names (spec 10: items/{id}/effective-permissions).</summary>
-public sealed record EffectivePermissionsDto(Guid ItemId, Guid UserId, long Mask, IReadOnlyList<string> Rights, IReadOnlyList<string> Descriptions);
+public sealed record EffectivePermissionsDto(Guid ItemId, Guid UserId, long Mask, IReadOnlyList<string> Rights, [property: Localized] IReadOnlyList<string> Descriptions);
 
 public sealed record GetEffectivePermissionsQuery(Guid ItemId, Guid? UserId) : IRequest<EffectivePermissionsDto>;
 

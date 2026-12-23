@@ -1,6 +1,7 @@
 using BlueDrive.Application.Abstractions;
 using BlueDrive.Application.Common;
 using BlueDrive.Application.Features.Storage;
+using BlueDrive.Application.Localization;
 using BlueDrive.Application.Security;
 using BlueDrive.Domain.Entities;
 using BlueDrive.Domain.Enums;
@@ -13,8 +14,8 @@ namespace BlueDrive.Application.Features.Sharing;
 public sealed record PrincipalRef(PrincipalType Type, Guid Id);
 
 /// <param name="FromParent">Comes from a parent folder or the workspace (lost when the item stops inheriting, unless copied).</param>
-public sealed record AccessEntryDto(Guid? Id, PrincipalType PrincipalType, Guid PrincipalId, string PrincipalName, AccessLevel AccessLevel,
-    bool Inherit, DateTime? ExpiresAt, string Source, string? SourceName, bool Editable, bool FromParent = false);
+public sealed record AccessEntryDto(Guid? Id, PrincipalType PrincipalType, Guid PrincipalId, [property: Localized] string PrincipalName, AccessLevel AccessLevel,
+    bool Inherit, DateTime? ExpiresAt, string Source, [property: Localized] string? SourceName, bool Editable, bool FromParent = false);
 
 public sealed record ResourceAccessListDto(ResourceType ResourceType, Guid ResourceId, string Name, bool BreakInheritance, bool CanManage, IReadOnlyList<AccessEntryDto> Entries);
 

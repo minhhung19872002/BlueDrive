@@ -1,6 +1,7 @@
 using BlueDrive.Application.Abstractions;
 using BlueDrive.Application.Common;
 using BlueDrive.Application.Features.Workspaces;
+using BlueDrive.Application.Localization;
 using BlueDrive.Domain.Entities;
 using BlueDrive.Domain.Enums;
 using MediatR;
@@ -65,12 +66,12 @@ public static class AuditQueries
     public static readonly IReadOnlyDictionary<AuditAction, string> ActionNames = new Dictionary<AuditAction, string>
     {
         [AuditAction.Login] = "Đăng nhập", [AuditAction.Logout] = "Đăng xuất", [AuditAction.LoginFailed] = "Đăng nhập sai", [AuditAction.Upload] = "Tải lên",
-        [AuditAction.Download] = "Tải xuống", [AuditAction.View] = "Xem", [AuditAction.Edit] = "Chỉnh sửa", [AuditAction.Create] = "Tạo mới", [AuditAction.Share] = "Chia sẻ",
+        [AuditAction.Download] = "Tải xuống", [AuditAction.View] = "Xem", [AuditAction.Edit] = "Sửa", [AuditAction.Create] = "Tạo mới", [AuditAction.Share] = "Chia sẻ",
         [AuditAction.Unshare] = "Hủy chia sẻ", [AuditAction.Rename] = "Đổi tên", [AuditAction.Move] = "Di chuyển", [AuditAction.Copy] = "Sao chép", [AuditAction.Delete] = "Xóa",
         [AuditAction.Restore] = "Khôi phục", [AuditAction.Purge] = "Xóa vĩnh viễn", [AuditAction.PermissionChange] = "Đổi quyền", [AuditAction.ConfigChange] = "Đổi cấu hình",
         [AuditAction.PasswordChange] = "Đổi mật khẩu", [AuditAction.PasswordReset] = "Khôi phục mật khẩu", [AuditAction.SessionRevoke] = "Thu hồi phiên",
         [AuditAction.UserLock] = "Khóa tài khoản", [AuditAction.UserUnlock] = "Mở khóa tài khoản", [AuditAction.Approve] = "Phê duyệt", [AuditAction.Reject] = "Từ chối",
-        [AuditAction.VersionRestore] = "Khôi phục phiên bản", [AuditAction.Comment] = "Bình luận", [AuditAction.ShareLinkAccess] = "Truy cập liên kết",
+        [AuditAction.VersionRestore] = "Khôi phục phiên bản", [AuditAction.Comment] = "Viết bình luận", [AuditAction.ShareLinkAccess] = "Truy cập liên kết",
         [AuditAction.Export] = "Xuất dữ liệu", [AuditAction.Backup] = "Sao lưu", [AuditAction.Import] = "Nhập dữ liệu",
     };
 }
@@ -87,7 +88,7 @@ public sealed class SearchAuditLogsHandler(IAppDbContext db) : IRequestHandler<S
 /// <summary>Recomputes the hash chain to detect tampering (spec §4.11).</summary>
 public sealed record VerifyAuditChainQuery(long? FromId, int Max = 200_000) : IRequest<AuditChainReport>;
 
-public sealed record AuditChainReport(bool Valid, long Checked, long? FirstInvalidId, string Message);
+public sealed record AuditChainReport(bool Valid, long Checked, long? FirstInvalidId, [property: Localized] string Message);
 
 public interface IAuditChainVerifier
 {
@@ -100,7 +101,7 @@ public sealed class VerifyAuditChainHandler(IAuditChainVerifier verifier) : IReq
 }
 
 // ---------- #13 storage statistics ----------
-public sealed record UsageRow(Guid Id, string Name, string? Code, string? Extra, long UsedBytes, long QuotaBytes, int Files)
+public sealed record UsageRow(Guid Id, string Name, string? Code, [property: Localized] string? Extra, long UsedBytes, long QuotaBytes, int Files)
 {
     public double Percent => QuotaBytes > 0 ? Math.Round((double)UsedBytes / QuotaBytes * 100, 1) : 0;
 }

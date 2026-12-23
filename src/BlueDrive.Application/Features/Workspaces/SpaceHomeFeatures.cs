@@ -2,6 +2,7 @@ using BlueDrive.Application.Abstractions;
 using BlueDrive.Application.Common;
 using BlueDrive.Application.Features.Access;
 using BlueDrive.Application.Features.Storage;
+using BlueDrive.Application.Localization;
 using BlueDrive.Domain.Enums;
 using BlueDrive.Domain.Permissions;
 using MediatR;
@@ -13,7 +14,7 @@ namespace BlueDrive.Application.Features.Workspaces;
 
 public sealed record SpaceHomeMemberDto(string Name, WorkspaceMemberRole Role, bool IsGroup);
 
-public sealed record SpaceLibraryDto(Guid Id, string Name, bool IsDefault);
+public sealed record SpaceLibraryDto(Guid Id, [property: Localized] string Name, bool IsDefault);
 
 public sealed record SpaceHomeDto(Guid Id, string Name, string? Description, string? CoverUrl, int MemberCount, IReadOnlyList<SpaceHomeMemberDto> Members,
     IReadOnlyList<DriveItemDto> RecentFiles, long UsedBytes, long QuotaBytes, IReadOnlyList<SpaceLibraryDto> Libraries, int UniqueScopes, bool CanManage);
@@ -21,7 +22,7 @@ public sealed record SpaceHomeDto(Guid Id, string Name, string? Description, str
 public sealed record GetSpaceHomeQuery(Guid WorkspaceId) : IRequest<SpaceHomeDto>;
 
 /// <summary>A folder or file of the Space with permissions of its own: what it has besides the Space's members.</summary>
-public sealed record UniqueScopeDto(Guid Id, string Name, SecurableKind Kind, string Location, int Entries, IReadOnlyList<string> Direct, int Links);
+public sealed record UniqueScopeDto(Guid Id, string Name, SecurableKind Kind, [property: Localized] string Location, int Entries, [property: Localized] IReadOnlyList<string> Direct, int Links);
 
 public sealed record ListUniqueScopesQuery(Guid WorkspaceId) : IRequest<IReadOnlyList<UniqueScopeDto>>;
 

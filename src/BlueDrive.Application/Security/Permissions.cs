@@ -1,3 +1,5 @@
+using BlueDrive.Application.Localization;
+
 namespace BlueDrive.Application.Security;
 
 /// <summary>
@@ -11,7 +13,7 @@ public static class Perm
         public const string View = "view", Upload = "upload", Edit = "edit", Delete = "delete", Share = "share", Approve = "approve", Admin = "admin";
         public static readonly (string Code, string Name)[] All =
         [
-            (View, "Xem"), (Upload, "Tải lên / Thêm mới"), (Edit, "Chỉnh sửa"), (Delete, "Xóa"),
+            (View, "Xem"), (Upload, "Tải lên / Thêm mới"), (Edit, "Sửa"), (Delete, "Xóa"),
             (Share, "Chia sẻ"), (Approve, "Phê duyệt"), (Admin, "Quản trị"),
         ];
     }
@@ -47,7 +49,7 @@ public static class Perm
     /// <summary>BlueSite: create sites (by the tenant's creation policy); administer sites (the site admin centre).</summary>
     public const string SiteCreate = "site.upload", SiteAdmin = "site.admin";
 
-    public sealed record Definition(string Code, string Module, string ModuleName, string Function, string FunctionName, string Action, string Name, int SortOrder);
+    public sealed record Definition(string Code, string Module, [property: Localized] string ModuleName, string Function, [property: Localized] string FunctionName, string Action, [property: Localized] string Name, int SortOrder);
 
     private static readonly (string Module, string ModuleName, string Function, string FunctionName, string[] Actions)[] Functions =
     [
