@@ -12,6 +12,11 @@ x-dotnet-env: &dotnet-env
   # BlueOffice through WOPI (off when empty). The signing key is a PEM file mounted into the container.
   Wopi__DiscoveryUrl: ${WOPI_DISCOVERY_URL:-}
   Wopi__SigningKeyFile: ${WOPI_SIGNING_KEY_FILE:-}
+  # Push notifications to the phone app (OD-172): off when empty. Paths of files in PUSH_KEY_DIR, mounted at /app/push.
+  Push__FcmKeyFile: ${PUSH_FCM_KEY_FILE:-}
+  Push__ApnsKeyFile: ${PUSH_APNS_KEY_FILE:-}
+  Push__ApnsKeyId: ${PUSH_APNS_KEY_ID:-}
+  Push__ApnsTeamId: ${PUSH_APNS_TEAM_ID:-}
   App__OrganizationName: ${ORGANIZATION_NAME:-Trung tâm Thông tin, Chuyển đổi số và Dịch vụ dân số}
   # Key derivation of share links and signed addresses (not a sign-in: people sign in through BlueID).
   Jwt__Secret: ${JWT_SECRET:?Thiếu JWT_SECRET trong .env}
@@ -125,6 +130,8 @@ services:
       - backups:/data/backups
       - logs:/app/logs
       - ${BLUEID_KEY_FILE:-./blueid/client.key.pem}:/app/blueid/client.key.pem:ro
+      # Push notifications: the keys of Firebase and Apple (a folder: absent = empty). Only the worker sends.
+      - ${PUSH_KEY_DIR:-./push}:/app/push:ro
     depends_on:
       postgres: { condition: service_healthy }
       api: { condition: service_started }

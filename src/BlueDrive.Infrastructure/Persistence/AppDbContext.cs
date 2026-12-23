@@ -54,6 +54,7 @@ public partial class AppDbContext : DbContext, IAppDbContext, IDataProtectionKey
     public DbSet<WopiLock> WopiLocks => Set<WopiLock>();
     public DbSet<DesktopLink> DesktopLinks => Set<DesktopLink>();
     public DbSet<VaultSession> VaultSessions => Set<VaultSession>();
+    public DbSet<PushDevice> PushDevices => Set<PushDevice>();
     public DbSet<ResourcePermission> ResourcePermissions => Set<ResourcePermission>();
     public DbSet<Share> Shares => Set<Share>();
     public DbSet<ShareLink> ShareLinks => Set<ShareLink>();
@@ -375,6 +376,17 @@ public partial class AppDbContext : DbContext, IAppDbContext, IDataProtectionKey
         {
             e.HasIndex(x => new { x.UserId, x.SessionId }).IsUnique();
             e.Property(x => x.SessionId).HasMaxLength(200);
+            e.HasOne<User>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
+        });
+        b.Entity<PushDevice>(e =>
+        {
+            e.HasIndex(x => x.TokenHash).IsUnique();
+            e.HasIndex(x => x.UserId);
+            e.HasIndex(x => x.SessionId);
+            e.Property(x => x.SessionId).HasMaxLength(200);
+            e.Property(x => x.Platform).HasMaxLength(10);
+            e.Property(x => x.TokenHash).HasMaxLength(64);
+            e.Property(x => x.Language).HasMaxLength(5);
             e.HasOne<User>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
         });
         b.Entity<RecentItem>(e => { e.HasIndex(x => new { x.UserId, x.ItemId }).IsUnique(); e.HasIndex(x => new { x.UserId, x.AccessedAt }); e.HasIndex(x => new { x.ItemId, x.AccessedAt }); });

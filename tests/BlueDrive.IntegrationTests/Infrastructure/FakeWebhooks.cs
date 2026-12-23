@@ -45,6 +45,20 @@ public sealed class RecordingWebhookQueue : IWebhookQueue
     public void Enqueue(Guid subscriptionId, string payload) => Queued.Enqueue((subscriptionId, payload));
 }
 
+/// <summary>Notifications queued for phones (OD-172), kept for the test to send.</summary>
+public sealed class RecordingPushQueue : BlueDrive.Application.Features.Settings.IPushQueue
+{
+    public ConcurrentQueue<(Guid NotificationId, Guid DeviceId)> Queued { get; } = new();
+
+    public void Enqueue(Guid notificationId, Guid deviceId) => Queued.Enqueue((notificationId, deviceId));
+
+    public sealed class Availability : BlueDrive.Application.Features.Settings.IPushAvailability
+    {
+        public bool Android => true;
+        public bool Ios => true;
+    }
+}
+
 /// <summary>Emails queued for the Worker (<see cref="BlueDrive.Application.Abstractions.IUserEmailQueue"/>), kept for the test to read.</summary>
 public sealed class RecordingUserEmailQueue(FakeEmailSender sender) : BlueDrive.Application.Abstractions.IUserEmailQueue
 {

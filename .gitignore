@@ -51,4 +51,5 @@ artifacts/perf-permissions-results.md
 __pycache__/
 deploy/blueid/
 deploy/wopi/
+deploy/push/
 deploy/perf/blueid-key-from-volume.pem

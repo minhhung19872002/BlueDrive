@@ -125,6 +125,19 @@ gì, kể cả liên kết công khai; ứng dụng desktop tạm dừng và t�
 - **Nhận ra vật thể và cảnh trong ảnh**: Worker xem ảnh thu nhỏ của từng ảnh (khoảng 1 giây mỗi ảnh, chung hàng đợi ưu tiên thấp với nhận dạng chữ, chạy 5 phút một lần), ảnh cũ cũng được xem dần sau khi nâng cấp. Mô hình nằm sẵn trong image Worker, chạy trên CPU và chiếm khoảng 230 MB RAM khi làm việc; ảnh không gửi ra ngoài. Tắt: `PICTURE_LABELS_ENABLED=false` trong `deploy/.env` (nhãn đã có vẫn còn).
 - **ClamAV**: tệp lớn hơn `CLAMAV_MAX_SCAN_MB` (mặc định 200 MB) không được quét, hiển thị "Bỏ qua quét (tệp quá lớn)" và tải được kèm cảnh báo. Tăng giới hạn thì clamd cần thêm RAM (khoảng 2–3 lần kích thước tệp). Khi ClamAV lỗi liên tục, tệp chuyển sang "Không quét được" sau 3 lần thử và hệ thống tạo cảnh báo *Không quét được mã độc*.
 
+### 8b. Thông báo đẩy tới ứng dụng điện thoại
+
+Mặc định tắt: người dùng vẫn thấy thông báo ở nút chuông khi mở ứng dụng. Muốn điện thoại hiện thông báo cả khi không mở ứng dụng:
+
+1. **Android**: tạo dự án ở Firebase, thêm ứng dụng Android `vn.bluestar.bluedrive`. Tải `google-services.json`, đặt vào thư mục `mobile/` rồi dựng lại APK. Ở *Project settings › Service
+   accounts*, tạo khoá (tệp JSON), đặt vào `deploy/push/` trên máy chủ và ghi `PUSH_FCM_KEY_FILE=/app/push/<tên tệp>` trong `.env`.
+2. **iPhone, iPad**: ở Apple Developer, bật *Push Notifications* cho `vn.bluestar.bluedrive`, tạo khoá APNs (tệp `.p8`), đặt vào `deploy/push/`, ghi `PUSH_APNS_KEY_FILE`,
+   `PUSH_APNS_KEY_ID`, `PUSH_APNS_TEAM_ID`.
+3. Khởi động lại `api` và `worker`. Container chạy bằng người dùng không phải root nên phải đọc được các tệp khoá.
+
+Nội dung thông báo (tên người, tên tệp) đi qua Google hoặc Apple và có thể hiện trên màn hình khoá; người dùng tắt được trong cài đặt của điện thoại. Điện thoại ngừng nhận khi người đó đăng xuất,
+khi phiên bị thu hồi ở BlueID, hoặc khi không mở ứng dụng trong 60 ngày.
+
 ## 9. Sao lưu và phục hồi
 *Quản trị > Sao lưu*.
 - **Lịch tự động**: hằng ngày theo giờ, hằng tuần, hoặc cron tùy chỉnh; số bản giữ lại; ngày sao lưu đầy đủ trong tuần (các ngày khác sao lưu tăng dần); tùy chọn sao chép lên S3.

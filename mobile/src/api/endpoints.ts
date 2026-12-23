@@ -31,6 +31,16 @@ export const notificationApi = {
   markRead: (ids: string[]) => api<{ updated: number }>('/notifications/mark-read', { method: 'POST', body: ids }),
 };
 
+// ---------- Push notifications (OD-172) ----------
+export const pushApi = {
+  /** Whether this server can send to phones. */
+  available: () => api<{ android: boolean; ios: boolean }>('/push-devices/available'),
+  register: (body: { platform: 'android' | 'ios'; token: string; language: 'en' | 'vi'; sandbox: boolean }) =>
+    api<void>('/push-devices', { method: 'PUT', body, responseType: 'none' }),
+  /** This sign-in on this phone. */
+  remove: () => api<void>('/push-devices', { method: 'DELETE', responseType: 'none', timeoutMs: 5_000 }),
+};
+
 // ---------- Personal Vault (OD-013) ----------
 export const vaultApi = {
   get: () => api<Vault>('/vault'),

@@ -89,6 +89,7 @@ public interface IAppDbContext
     DbSet<WopiLock> WopiLocks { get; }
     DbSet<DesktopLink> DesktopLinks { get; }
     DbSet<VaultSession> VaultSessions { get; }
+    DbSet<PushDevice> PushDevices { get; }
     DbSet<ResourcePermission> ResourcePermissions { get; }
     DbSet<Share> Shares { get; }
     DbSet<ShareLink> ShareLinks { get; }

@@ -2,6 +2,7 @@ import { ApiError, refreshTokens } from '@/api/client';
 import { authApi } from '@/api/endpoints';
 import type { UserProfile } from '@/api/types';
 import type { BlueIdTokens } from '@/features/blueid';
+import { forgetPush } from '@/features/push';
 import { forgetVault } from '@/features/vault';
 import { useCameraUpload } from '@/store/cameraUpload';
 import { useOffline } from '@/store/offline';
@@ -70,6 +71,7 @@ export async function completeBlueIdSignIn(tokens: BlueIdTokens) {
 
 /** Wipe tokens and cached data on this device. */
 export async function signOut() {
+  await forgetPush();
   await useAuth.getState().clearSession();
   useOffline.getState().clear();
   useCameraUpload.getState().clear();

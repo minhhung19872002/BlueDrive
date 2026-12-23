@@ -16,6 +16,7 @@ Bảng theo dõi: `docs/so-sanh-onedrive.md` và `docs/so-sanh-sharepoint.md`. K
 | SP-110 | Khối "Thuộc tính danh sách" nối với khối Danh sách | 7f4439f |
 | OD-178 | Thông báo và email khi xoá nhiều tệp | 660cec9 |
 | OD-168 | Màn Thông báo trong app di động; thông báo và email đọc được bằng tiếng Anh | 805093f và commit "notifications and mails read in English" |
+| OD-172 | Thông báo đẩy tới app di động (mã và phép thử với máy chủ giả; chờ khoá Firebase/Apple) | commit "push notifications to the phone app" |
 | OD-170 | Thông báo và email khi người khác sửa tệp của mình | da8a547 |
 | OD-147 | Ngày chụp, máy ảnh, nơi chụp (EXIF) trong Chi tiết | 86cb9d7 |
 | SP-202 | Cột "Vị trí" cho danh sách | be5a068 |
@@ -94,7 +95,7 @@ Bảng theo dõi: `docs/so-sanh-onedrive.md` và `docs/so-sanh-sharepoint.md`. K
 | SP-307 (một phần) | Ổ mạng: giữ quyền NTFS theo bảng ghép tài khoản | e1977b7 |
 
 Tổng còn lại sau đợt này:
-- OneDrive: 188 Có, 5 Một phần, 1 Chưa.
+- OneDrive: 188 Có, 6 Một phần, 0 Chưa.
 - SharePoint: 285 Có, 3 Một phần, 1 Chưa.
 
 ## Đang dở

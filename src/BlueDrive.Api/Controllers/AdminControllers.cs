@@ -472,6 +472,28 @@ public class NotificationsController : ApiControllerBase
     public async Task<IActionResult> MarkRead([FromBody] IReadOnlyList<Guid>? ids) => Ok(new { updated = await Mediator.Send(new MarkNotificationsReadCommand(ids)) });
 }
 
+/// <summary>Thông báo đẩy tới ứng dụng điện thoại (OD-172).</summary>
+[Route("api/v1/push-devices")]
+public class PushDevicesController : ApiControllerBase
+{
+    [HttpGet("available")]
+    public Task<PushAvailabilityDto> Available() => Mediator.Send(new GetPushAvailabilityQuery());
+
+    [HttpPut]
+    public async Task<IActionResult> Register(RegisterPushDeviceCommand cmd)
+    {
+        await Mediator.Send(cmd);
+        return NoContent();
+    }
+
+    [HttpDelete]
+    public async Task<IActionResult> Remove()
+    {
+        await Mediator.Send(new RemovePushDeviceCommand());
+        return NoContent();
+    }
+}
+
 /// <summary>Chính sách lưu giữ, kho lưu giữ, danh sách chờ duyệt xóa (đặc tả 7.2).</summary>
 [Route("api/v1/admin/retention")]
 public class RetentionController : ApiControllerBase

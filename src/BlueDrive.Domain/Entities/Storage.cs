@@ -273,6 +273,28 @@ public class VaultSession : Entity
     public DateTime ExpiresAt { get; set; }
 }
 
+/// <summary>OD-172: the phone app of one sign-in, reached through Google (FCM) or Apple (APNs).</summary>
+public class PushDevice : Entity
+{
+    public const string Android = "android", Ios = "ios";
+
+    public Guid UserId { get; set; }
+    /// <summary>The BlueID session (claim <c>sid</c>): when it ends, so do the notifications.</summary>
+    public string SessionId { get; set; } = "";
+    public string Platform { get; set; } = Android;
+    /// <summary>The token of the service, encrypted.</summary>
+    public string Token { get; set; } = "";
+    /// <summary>SHA-256 of the token: one row a phone.</summary>
+    public string TokenHash { get; set; } = "";
+    /// <summary>Language of the app there: "vi" or "en".</summary>
+    public string Language { get; set; } = "en";
+    /// <summary>iOS: a development build, reached through Apple's sandbox.</summary>
+    public bool Sandbox { get; set; }
+    public DateTime CreatedAt { get; set; }
+    /// <summary>The app was last started.</summary>
+    public DateTime LastSeenAt { get; set; }
+}
+
 public class RecentItem : Entity
 {
     public Guid UserId { get; set; }

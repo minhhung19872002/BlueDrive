@@ -19,6 +19,8 @@ public class RawSqlTenantScanTests
         ("Features/Lists/ListQuery.cs", "FROM lists.list_items i WHERE {where}", "WHERE comes from ListQuery.Where, which starts with i.tenant_id"),
         ("Features/Lists/ListQuery.cs", "FROM lists.list_items i WHERE {Where}", "WHERE comes from ListQuery.Where, which starts with i.tenant_id"),
         ("Features/Pages/SiteContentFeatures.cs", "FROM lists.list_items i WHERE {query.Where}", "WHERE comes from ListQuery.Where, which starts with i.tenant_id"),
+        ("Infrastructure/BlueIdStores.cs", "FROM push_devices WHERE user_id = @person", "revocations of BlueID name the person; ids are unique across tenants"),
+        ("Infrastructure/BlueIdStores.cs", "FROM push_devices WHERE session_id = @key", "revocations of BlueID name the session; ids are unique across tenants"),
     ];
 
     /// <summary>Tables written only by hand-written SQL (not EF entities), with tenant_id since migration TenantRawTables.</summary>

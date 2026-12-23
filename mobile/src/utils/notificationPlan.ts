@@ -22,3 +22,9 @@ export function notificationTarget(link: string | null | undefined, server: stri
   if (path === '/shared') return { kind: 'shared' };
   return { kind: 'web', url: server + link };
 }
+
+/** What the server put into a pushed notification. */
+export function pushedContent(data: Record<string, unknown> | null | undefined): { id: string | null; link: string | null } {
+  const text = (v: unknown) => (typeof v === 'string' && v ? v : null);
+  return { id: text(data?.id), link: text(data?.link) };
+}

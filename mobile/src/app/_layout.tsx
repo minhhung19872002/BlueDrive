@@ -15,6 +15,7 @@ import { ItemActionsProvider } from '@/features/ItemActions';
 import { LockScreen, useAutoLock } from '@/features/LockScreen';
 import { hasIncoming } from '@/features/incoming';
 import { useOfflineChecks } from '@/features/offline';
+import { usePush } from '@/features/push';
 import { useVaultWatch } from '@/features/vault';
 import { loadLanguage, t, useLanguage } from '@/i18n';
 import { useAuth } from '@/store/auth';
@@ -71,6 +72,7 @@ export default function RootLayout() {
   useOfflineChecks(signedIn);
   useCameraRounds(signedIn);
   useVaultWatch(signedIn);
+  usePush();
   // Started without a connection: straight to what can be opened.
   useEffect(() => {
     if (signedIn && startOffline) router.push('/offline');

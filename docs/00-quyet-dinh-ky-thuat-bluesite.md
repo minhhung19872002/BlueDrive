@@ -1650,3 +1650,7 @@ Mã ở `src/BlueDrive.Api/BlueAdmin/`, phép thử `BlueAdminContractTests`.
 - **Thông báo và email theo ngôn ngữ người đọc (2026-12-23).** Bảng `notifications` vẫn giữ câu tiếng Việt; tiếng Anh tra ở `NotificationText.en.json` lúc trả về, nên thông báo cũ cũng đọc được bằng
   tiếng Anh. Đẩy realtime gửi cả hai bản vì máy chủ không biết trang đang mở dùng ngôn ngữ nào. Email do yêu cầu của một người gây ra (gửi trang, mời khách, mã xác minh) theo ngôn ngữ của yêu
   cầu đó; email do hệ thống tự gửi (tóm tắt, cảnh báo, quy tắc danh sách) viết tiếng Anh, vì chưa có nơi lưu ngôn ngữ của từng người. Điều người dùng gõ không bao giờ bị dịch.
+- **OD-172 thông báo đẩy (2026-12-23).** Máy chủ gửi thẳng tới FCM HTTP v1 và APNs, không qua dịch vụ của Expo: tên tệp và tên người không đi thêm qua một bên thứ ba, và không cần tài khoản Expo.
+  Không thêm thư viện của Google hay Apple: hai lời gọi REST, thẻ tự ký như phần chuyển Google Workspace. Điện thoại gắn với phiên BlueID (`sid`), nên thu hồi phiên xoá luôn đăng ký; một thẻ
+  thiết bị chỉ có một dòng trong cả hệ thống, người đăng nhập sau thay người trước, kể cả khác tổ chức. FCM nhận tin "chỉ dữ liệu" vì `expo-notifications` đọc như vậy. Không gửi khi thông báo đã
+  được đọc trên web. Quá 60 ngày không mở ứng dụng thì ngừng gửi. Chưa thử với Google/Apple thật.

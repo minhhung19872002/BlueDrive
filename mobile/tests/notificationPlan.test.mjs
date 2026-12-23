@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { notificationTarget } from '../src/utils/notificationPlan.ts';
+import { notificationTarget, pushedContent } from '../src/utils/notificationPlan.ts';
 
 const server = 'https://drive.test';
 const a = '11111111-1111-4111-8111-111111111111';
@@ -25,4 +25,9 @@ test('what has no screen here opens on the web, on the same server', () => {
 
 test('a notification may lead nowhere', () => {
   for (const link of [null, undefined, '', 'javascript:alert(1)']) assert.equal(to(link), null);
+});
+
+test('what a pushed notification carries', () => {
+  assert.deepEqual(pushedContent({ id: a, link: `/files/${b}` }), { id: a, link: `/files/${b}` });
+  for (const data of [null, undefined, {}, { id: 5, link: null }, { id: '', link: '' }]) assert.deepEqual(pushedContent(data), { id: null, link: null });
 });

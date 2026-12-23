@@ -50,6 +50,14 @@
       "expo-secure-store",
       "expo-background-task",
       [
+        "expo-notifications",
+        {
+          "icon": "./assets/android-icon-monochrome.png",
+          "color": "#0b5394",
+          "defaultChannel": "default"
+        }
+      ],
+      [
         "expo-sharing",
         {
           "ios": {

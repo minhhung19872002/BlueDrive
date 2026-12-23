@@ -156,9 +156,9 @@ public class TenantTests(ApiFactory factory)
         var all = Application.Features.Operations.RealtimeGroups.AllUsers;
         // Sent first: if it leaked, it would arrive before the second one (one channel, in order).
         await using (var other = new AppDbContext(options, new FixedTenant(Guid.NewGuid())))
-            await new BlueDrive.Infrastructure.Realtime.DbNotificationPublisher(other, data, TimeProvider.System).BroadcastToGroupAsync(all, "announcement", new { from = "other" });
+            await new BlueDrive.Infrastructure.Realtime.DbNotificationPublisher(other, data, TimeProvider.System, new RecordingPushQueue.Availability(), new RecordingPushQueue()).BroadcastToGroupAsync(all, "announcement", new { from = "other" });
         await using (var mine = new AppDbContext(options, new FixedTenant(Guid.Parse(FakeBlueId.TenantA))))
-            await new BlueDrive.Infrastructure.Realtime.DbNotificationPublisher(mine, data, TimeProvider.System).BroadcastToGroupAsync(all, "announcement", new { from = "mine" });
+            await new BlueDrive.Infrastructure.Realtime.DbNotificationPublisher(mine, data, TimeProvider.System, new RecordingPushQueue.Availability(), new RecordingPushQueue()).BroadcastToGroupAsync(all, "announcement", new { from = "mine" });
 
         for (var i = 0; i < 100 && !got.Contains("mine"); i++) await Task.Delay(100);
         got.Should().Equal(["mine"], "the other tenant's announcement is not delivered here");

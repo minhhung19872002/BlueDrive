@@ -77,6 +77,9 @@ public class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
             services.AddScoped<BlueDrive.Application.Features.Extensibility.IWebhookQueue>(sp => sp.GetRequiredService<RecordingWebhookQueue>());
             services.AddScoped<BlueDrive.Application.Abstractions.IEmailSender>(sp => sp.GetRequiredService<FakeEmailSender>());
             services.AddSingleton<RecordingUserEmailQueue>();
+            services.AddSingleton<RecordingPushQueue>();
+            services.AddScoped<BlueDrive.Application.Features.Settings.IPushQueue>(sp => sp.GetRequiredService<RecordingPushQueue>());
+            services.AddSingleton<BlueDrive.Application.Features.Settings.IPushAvailability, RecordingPushQueue.Availability>();
             services.AddScoped<BlueDrive.Application.Abstractions.IUserEmailQueue>(sp => sp.GetRequiredService<RecordingUserEmailQueue>());
         });
         ConfigureMore(builder);

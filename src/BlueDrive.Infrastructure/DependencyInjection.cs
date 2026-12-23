@@ -95,6 +95,12 @@ public static class DependencyInjection
         services.AddScoped<IBackgroundJobs, Jobs.HangfireBackgroundJobs>();
         services.AddScoped<IUserEmailQueue, Jobs.HangfireUserEmailQueue>();
         services.AddScoped<Jobs.UserEmailJob>();
+        services.Configure<Push.PushOptions>(config.GetSection(Push.PushOptions.Section));
+        services.AddHttpClient(Push.PushSender.ClientName, c => c.Timeout = TimeSpan.FromSeconds(30));
+        services.AddSingleton<Application.Features.Settings.IPushAvailability, Push.PushAvailability>();
+        services.AddSingleton<Push.PushSender>();
+        services.AddScoped<Application.Features.Settings.IPushQueue, Jobs.HangfirePushQueue>();
+        services.AddScoped<Jobs.PushJob>();
         services.AddScoped<Jobs.OutsideEmailJob>();
         services.AddScoped<Media.IFileProcessor, Media.FileProcessor>();
         services.AddScoped<Jobs.FileProcessingJob>();

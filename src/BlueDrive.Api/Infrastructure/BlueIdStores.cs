@@ -29,16 +29,22 @@ public sealed class PgBlueIdRevocations(NpgsqlDataSource dataSource, TimeProvide
             INSERT INTO blueid_revocations (kind, key, reason, toe) VALUES ('user', @key, @reason, @toe)
             ON CONFLICT (kind, key) DO UPDATE SET reason = EXCLUDED.reason, toe = EXCLUDED.toe WHERE blueid_revocations.toe <= EXCLUDED.toe
             """, ct, ("key", sub), ("reason", reason), ("toe", toe.UtcDateTime));
+        // The phones signed in before it get no more notifications (OD-172).
+        if (Guid.TryParse(sub, out var person))
+            await ExecAsync("DELETE FROM push_devices WHERE user_id = @person AND last_seen_at <= @toe", ct, ("person", person), ("toe", toe.UtcDateTime));
         await TrimAsync(ct);
     }
 
     public async Task RevokeSessionsAsync(IEnumerable<string> sids, DateTimeOffset toe, string reason, CancellationToken ct)
     {
         foreach (var sid in sids.Where(s => !string.IsNullOrEmpty(s)).Distinct(StringComparer.Ordinal))
+        {
             await ExecAsync("""
                 INSERT INTO blueid_revocations (kind, key, reason, toe) VALUES ('session', @key, @reason, @toe)
                 ON CONFLICT (kind, key) DO UPDATE SET reason = EXCLUDED.reason, toe = EXCLUDED.toe WHERE blueid_revocations.toe <= EXCLUDED.toe
                 """, ct, ("key", sid), ("reason", reason), ("toe", toe.UtcDateTime));
+            await ExecAsync("DELETE FROM push_devices WHERE session_id = @key", ct, ("key", sid));
+        }
         await TrimAsync(ct);
     }
 

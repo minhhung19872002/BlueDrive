@@ -1,5 +1,6 @@
 using System.Text.Json;
 using BlueDrive.Application.Abstractions;
+using BlueDrive.Application.Features.Settings;
 using BlueDrive.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
@@ -13,8 +14,11 @@ public sealed record RealtimeEnvelope(string Group, string Method, JsonElement P
 /// Persists notifications and publishes them on the "bluedrive_realtime" channel; the API's RealtimeRelay
 /// LISTENs and forwards to SignalR groups ("t:{tenant}:user:{id}", "t:{tenant}:file:{id}"...). Works without Redis.
 /// </summary>
-public sealed class DbNotificationPublisher(IAppDbContext db, NpgsqlDataSource dataSource, TimeProvider clock) : IUserNotifier
+public sealed class DbNotificationPublisher(IAppDbContext db, NpgsqlDataSource dataSource, TimeProvider clock, IPushAvailability push, IPushQueue pushQueue) : IUserNotifier
 {
+    /// <summary>A phone whose app was not opened for this long gets nothing: its sign-in at BlueID has most likely run out.</summary>
+    public static readonly TimeSpan PushDevicesFor = TimeSpan.FromDays(60);
+
     public const string Channel = "bluedrive_realtime";
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
@@ -46,6 +50,11 @@ public sealed class DbNotificationPublisher(IAppDbContext db, NpgsqlDataSource d
         foreach (var n in rows)
             await SendAsync(new RealtimeEnvelope($"user:{n.UserId}", "notification",
                 JsonSerializer.SerializeToElement(new { n.Id, n.Type, n.Title, n.Body, n.Link, n.IsRead, n.CreatedAt, titleEn, bodyEn }, Json)), ct);
+        if (!push.Android && !push.Ios) return;
+        var ids = rows.Select(n => n.UserId).ToList();
+        var since = now - PushDevicesFor;
+        var devices = await db.PushDevices.AsNoTracking().Where(d => ids.Contains(d.UserId) && d.LastSeenAt > since).Select(d => new { d.Id, d.UserId, d.Platform }).ToListAsync(ct);
+        foreach (var d in devices.Where(d => d.Platform == PushDevice.Ios ? push.Ios : push.Android)) pushQueue.Enqueue(rows.First(n => n.UserId == d.UserId).Id, d.Id);
     }
 
     private async Task SendAsync(RealtimeEnvelope env, CancellationToken ct)

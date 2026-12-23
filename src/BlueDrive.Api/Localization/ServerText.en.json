@@ -1,4 +1,5 @@
 {
+ "Chỉ ứng dụng điện thoại đã đăng nhập mới nhận được thông báo đẩy.": "Only the phone app, signed in, can receive push notifications.",
  " : ext)} chưa được phép tải lên. Các định dạng cho phép: {string.Join(": " : ext)} isn't allowed for upload. Allowed formats: {string.Join(",
  "\"{0}\" không phải tên đăng nhập Microsoft 365 (UPN).": "\"{0}\" isn't a Microsoft 365 user name (UPN).",
  "\"{0}\" không phải địa chỉ site SharePoint Online (https://<tên>.sharepoint.com/sites/…).": "\"{0}\" isn't a SharePoint Online site address (https://<name>.sharepoint.com/sites/…).",
