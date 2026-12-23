@@ -43,6 +43,24 @@ public class PageTests(ApiFactory factory)
     }
 
     [Fact]
+    public async Task A_page_sent_by_email_reaches_the_person_with_a_link_that_opens()
+    {
+        var (owner, _, _, visitor, visitorId, site) = await SiteAsync(factory);
+        (await visitor.PutAsJsonAsync("/api/v1/auth/me", new { fullName = "Người nhận", email = $"{visitorId:N}@nhan.test" })).EnsureSuccessStatusCode();
+        var home = site.GetProperty("homePageId").GetGuid();
+        (await (await owner.PostAsJsonAsync($"/api/v1/pages/{home}/email", new { userIds = new[] { visitorId }, message = "Đọc giúp mình" })).Content.ReadAsStringAsync()).Should().Be("1");
+        var mail = factory.Services.GetRequiredService<FakeEmailSender>().Sent.Single(m => m.To == $"{visitorId:N}@nhan.test");
+        mail.Body.Should().MatchRegex("href=\"https?://[^\"]+/sites/[^\"]+/pages/" + home);
+        System.Net.WebUtility.HtmlDecode(mail.Body).Should().Contain("Đọc giúp mình");
+
+        // "Manage access" names the person by the address, not by its encrypted form.
+        var access = await (await owner.GetAsync($"/api/v1/items/{site.GetProperty("spaceId").GetGuid()}/permissions")).ReadJsonAsync();
+        access.GetProperty("entries").EnumerateArray().Single(e => e.GetProperty("principalId").GetGuid() == visitorId).GetProperty("detail").GetString()
+            .Should().Be($"{visitorId:N}@nhan.test");
+        access.ToString().Should().NotContain("dp:");
+    }
+
+    [Fact]
     public async Task A_new_site_has_a_published_home_page_and_readers_see_only_published_pages()
     {
         var (owner, _, _, visitor, _, site) = await SiteAsync(factory);

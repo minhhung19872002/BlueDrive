@@ -51,7 +51,7 @@ public sealed record RuleTarget(IReadOnlyList<Guid> UserIds, string? PersonColum
 /// a notification). Values set by a rule do not fire rules again.
 /// </summary>
 public sealed class ListRuleEngine(IAppDbContext db, IItemPermissionService engine, IUserNotifier notifier, IEmailSender email, ISensitiveDataProtector pii,
-    ILogger<ListRuleEngine> log)
+    Microsoft.Extensions.Configuration.IConfiguration config, ILogger<ListRuleEngine> log)
 {
     public sealed record Change(SiteList List, Site Site, ListItem Item, JsonObject? Before, JsonObject After, IReadOnlyList<LibraryColumn> Columns, Guid ActorId, string ActorName);
 
@@ -150,6 +150,7 @@ public sealed class ListRuleEngine(IAppDbContext db, IItemPermissionService engi
             }
         }
         if (emailTo.Count == 0) return;
+        var url = (config["App:PublicBaseUrl"] ?? "http://localhost").TrimEnd('/') + link;
         var addresses = await db.Users.AsNoTracking().Where(u => emailTo.Contains(u.Id) && u.IsActive && u.Email != null).Select(u => u.Email!).ToListAsync(ct);
         foreach (var protectedEmail in addresses)
         {
@@ -158,7 +159,7 @@ public sealed class ListRuleEngine(IAppDbContext db, IItemPermissionService engi
             try
             {
                 await email.SendAsync(to, $"[BlueSite] {message}",
-                    $"<p>{WebUtility.HtmlEncode(message)}</p><p><a href=\"{WebUtility.HtmlEncode(link)}\">{WebUtility.HtmlEncode(c.List.Title)}</a></p>", ct);
+                    $"<p>{WebUtility.HtmlEncode(message)}</p><p><a href=\"{WebUtility.HtmlEncode(url)}\">{WebUtility.HtmlEncode(c.List.Title)}</a></p>", ct);
             }
             catch (Exception e) when (e is not OperationCanceledException)
             {

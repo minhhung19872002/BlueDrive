@@ -605,8 +605,9 @@ public class ListTests(ApiFactory factory)
         (await c.Owner.PostAsJsonAsync($"/api/v1/lists/{listId}/rules", new
         {
             name = "Báo khi duyệt", trigger = "column_changed", condition = new { column = "status", equals = "Approved" }, action = "notify",
-            recipients = new { userIds = new[] { c.VisitorId, outsiderId } },
+            recipients = new { userIds = new[] { c.VisitorId, outsiderId }, email = true },
         })).IsSuccessStatusCode.Should().BeTrue();
+        (await c.Visitor.PutAsJsonAsync("/api/v1/auth/me", new { fullName = "Người nhận", email = $"{c.VisitorId:N}@nhan.test" })).EnsureSuccessStatusCode();
         (await c.Owner.PostAsJsonAsync($"/api/v1/lists/{listId}/rules", new
         {
             trigger = "column_changed", condition = new { column = "status", equals = "Approved" }, action = "set_value", recipients = new { column = "reviewed", value = true },
@@ -627,6 +628,8 @@ public class ListTests(ApiFactory factory)
         (await db.Notifications.CountAsync(n => n.UserId == c.VisitorId && n.Type == "list_rule")).Should().Be(1);
         (await db.Notifications.CountAsync(n => n.UserId == outsiderId && n.Type == "list_rule")).Should().Be(0, "the outsider cannot open the list");
         (await db.Notifications.CountAsync(n => n.UserId == c.MemberId && n.Type == "list_rule")).Should().Be(1, "the member's alert on new items");
+        factory.Services.GetRequiredService<FakeEmailSender>().Sent.Single(m => m.To == $"{c.VisitorId:N}@nhan.test").Body
+            .Should().MatchRegex("href=\"https?://[^\"]+/sites/[^\"]+/lists/" + listId);
         _ = outsider;
     }
 

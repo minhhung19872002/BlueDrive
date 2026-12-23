@@ -105,7 +105,7 @@ public sealed record ListWebPartsQuery : IRequest<JsonElement>;
 
 public sealed class PageHandlers(IAppDbContext db, PageAccess access, SiteAccess siteAccess, IPageStore store, AccessFilter filter, IItemPermissionService engine,
     IContentTicketService tickets, IContentSanitizer sanitizer, ISettingsService settings, IEmailSender email, IAuditLogger audit, TimeProvider clock,
-    PageLiveSessions live)
+    PageLiveSessions live, ISensitiveDataProtector pii, Microsoft.Extensions.Configuration.IConfiguration config)
     : IRequestHandler<ListPagesQuery, IReadOnlyList<PageSummaryDto>>, IRequestHandler<CreatePageCommand, PageSummaryDto>, IRequestHandler<GetPageQuery, PageDto>,
       IRequestHandler<GetPageBySlugQuery, PageDto>, IRequestHandler<CheckOutPageCommand, PageLockDto>, IRequestHandler<ReleasePageCommand, Unit>,
       IRequestHandler<AutosavePageCommand, JsonElement>, IRequestHandler<SavePageDraftCommand, PageVersionDto>, IRequestHandler<PublishPageCommand, PageSummaryDto>,
@@ -519,13 +519,15 @@ public sealed class PageHandlers(IAppDbContext db, PageAccess access, SiteAccess
         var me = await db.Users.AsNoTracking().Where(u => u.Id == access.UserId).Select(u => u.FullName).FirstAsync(ct);
         var people = await db.Users.AsNoTracking().Where(u => cmd.UserIds.Contains(u.Id) && u.IsActive).Select(u => new { u.Id, u.Email }).ToListAsync(ct);
         var message = sanitizer.Text(cmd.Message, 2000);
+        var baseUrl = (config["App:PublicBaseUrl"] ?? "http://localhost").TrimEnd('/');
         var sent = 0;
         foreach (var p in people)
         {
-            if (string.IsNullOrWhiteSpace(p.Email) || !await engine.HasAsync(p.Id, page.Id, AccessRight.ViewItems, ct)) continue;
-            var html = $"<p>{System.Net.WebUtility.HtmlEncode(me)} gửi bạn trang <a href=\"/sites/{site.UrlAlias}/pages/{page.Id}\">{System.Net.WebUtility.HtmlEncode(page.Title)}</a>.</p>"
+            var to = pii.Unprotect(p.Email);
+            if (string.IsNullOrWhiteSpace(to) || !await engine.HasAsync(p.Id, page.Id, AccessRight.ViewItems, ct)) continue;
+            var html = $"<p>{System.Net.WebUtility.HtmlEncode(me)} gửi bạn trang <a href=\"{baseUrl}/sites/{site.UrlAlias}/pages/{page.Id}\">{System.Net.WebUtility.HtmlEncode(page.Title)}</a>.</p>"
                        + (message.Length > 0 ? $"<blockquote>{System.Net.WebUtility.HtmlEncode(message)}</blockquote>" : "");
-            await email.SendAsync(p.Email, $"{me} gửi bạn trang \"{page.Title}\"", html, ct);
+            await email.SendAsync(to, $"{me} gửi bạn trang \"{page.Title}\"", html, ct);
             sent++;
         }
         await audit.LogAsync(new AuditEntry(AuditAction.Share, ResourceType.Page, page.Id, page.Title, site.SpaceId, new { email = sent }), ct);

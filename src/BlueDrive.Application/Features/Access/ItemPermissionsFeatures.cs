@@ -43,7 +43,7 @@ public sealed class ListPermissionLevelsHandler(IAppDbContext db) : IRequestHand
 /// <summary>"Người có quyền truy cập": who has access to an item and where it comes from (spec 5.1).</summary>
 public sealed record GetItemPermissionsQuery(Guid ItemId) : IRequest<ItemPermissionsDto>;
 
-public sealed class GetItemPermissionsHandler(IAppDbContext db, ICurrentUser me, IItemPermissionService engine, TimeProvider clock)
+public sealed class GetItemPermissionsHandler(IAppDbContext db, ICurrentUser me, IItemPermissionService engine, TimeProvider clock, ISensitiveDataProtector pii)
     : IRequestHandler<GetItemPermissionsQuery, ItemPermissionsDto>
 {
     public async Task<ItemPermissionsDto> Handle(GetItemPermissionsQuery q, CancellationToken ct)
@@ -55,7 +55,7 @@ public sealed class GetItemPermissionsHandler(IAppDbContext db, ICurrentUser me,
         var now = clock.GetUtcNow().UtcDateTime;
         var entries = await db.AclEntries.AsNoTracking().Where(e => e.ScopeId == scope.Id && (e.ExpiresAt == null || e.ExpiresAt > now) && (e.AppliesToChildren || scope.Id == node.Id))
             .Join(db.PermissionLevels, e => e.PermissionLevelId, l => l.Id, (e, l) => new { e, l.Name, l.SortOrder }).ToListAsync(ct);
-        var names = await PrincipalDisplay.ResolveAsync(db, entries.Select(x => x.e.PrincipalId), ct);
+        var names = await PrincipalDisplay.ResolveAsync(db, entries.Select(x => x.e.PrincipalId), ct, pii);
         var canManage = rights.Has(AccessRight.ManagePermissions);
         var everyone = entries.Where(x => x.e.PrincipalKind == PrincipalKind.Everyone).OrderBy(x => x.SortOrder).FirstOrDefault();
         var owner = node.OwnerUserId is { } o ? await db.Users.AsNoTracking().Where(u => u.Id == o).Select(u => u.FullName).FirstOrDefaultAsync(ct) : null;
@@ -156,17 +156,18 @@ public static class SpaceShares
     }
 }
 
-/// <summary>Display names of principals, with a detail line (username, "nhóm", "đơn vị").</summary>
+/// <summary>Display names of principals, with a detail line (email — read with <c>pii</c>, it is stored encrypted — or username, "nhóm", "đơn vị").</summary>
 public static class PrincipalDisplay
 {
-    public static async Task<Dictionary<Guid, (string Name, string? Detail)>> ResolveAsync(IAppDbContext db, IEnumerable<Guid> ids, CancellationToken ct)
+    public static async Task<Dictionary<Guid, (string Name, string? Detail)>> ResolveAsync(IAppDbContext db, IEnumerable<Guid> ids, CancellationToken ct,
+        ISensitiveDataProtector? pii = null)
     {
         var list = ids.Distinct().ToList();
         var principals = await db.Principals.AsNoTracking().Where(p => list.Contains(p.Id)).ToListAsync(ct);
         var users = await db.Users.AsNoTracking().Where(u => list.Contains(u.Id)).Select(u => new { u.Id, u.Username, u.Email }).ToDictionaryAsync(u => u.Id, ct);
         return principals.ToDictionary(p => p.Id, p => (p.DisplayName, p.Kind switch
         {
-            PrincipalKind.User => users.TryGetValue(p.Id, out var u) ? u.Email ?? u.Username : null,
+            PrincipalKind.User or PrincipalKind.Guest => users.TryGetValue(p.Id, out var u) ? pii?.Unprotect(u.Email) ?? u.Username : null,
             PrincipalKind.Group => "Nhóm người dùng",
             PrincipalKind.OrgUnit => "Đơn vị",
             PrincipalKind.OrgUnitTree => "Đơn vị (gồm đơn vị con)",
