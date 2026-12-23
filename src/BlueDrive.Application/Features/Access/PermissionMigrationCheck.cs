@@ -9,7 +9,8 @@ namespace BlueDrive.Application.Features.Access;
 /// <summary>
 /// Spec 12: after projecting the current model onto the new one, checks on random (user, item) pairs that the new rights are not below
 /// the current ones (old ⊆ new), and lists every difference. Two differences are deliberate (docs/migration-permissions.md, section 3)
-/// and reported apart: the document administrator no longer sees everyone's content, and links are not part of the comparison.
+/// and reported apart: the document administrator no longer sees everyone's content, and links are not part of the comparison. Personal Vaults are left out: they
+/// came after the old model and open only in a signed-in session (OD-013), which a comparison does not have.
 /// </summary>
 public sealed record VerifyPermissionMigrationQuery(int Samples = 10_000, int? Seed = null) : IRequest<PermissionMigrationReport>;
 
@@ -23,8 +24,9 @@ public sealed class VerifyPermissionMigrationHandler(IAppDbContext db, LegacyRes
     public async Task<PermissionMigrationReport> Handle(VerifyPermissionMigrationQuery q, CancellationToken ct)
     {
         var users = await db.Users.AsNoTracking().Where(u => u.IsActive).Select(u => new { u.Id, u.Username }).ToListAsync(ct);
+        var vaults = db.Workspaces.Where(w => w.Type == WorkspaceType.Vault).Select(w => (Guid?)w.Id);
         var items = await db.Securables.AsNoTracking()
-            .Where(s => !s.IsDeleted && (s.Kind == SecurableKind.Folder || s.Kind == SecurableKind.File || s.Kind == SecurableKind.Space || s.Kind == SecurableKind.Drive))
+            .Where(s => !s.IsDeleted && (s.PersonalDriveId == null || !vaults.Contains(s.PersonalDriveId)) && (s.Kind == SecurableKind.Folder || s.Kind == SecurableKind.File || s.Kind == SecurableKind.Space || s.Kind == SecurableKind.Drive))
             .Select(s => new { s.Id, s.Kind, s.Name }).ToListAsync(ct);
         if (users.Count == 0 || items.Count == 0) return new PermissionMigrationReport(0, 0, 0, 0, [], []);
         var random = q.Seed is { } seed ? new Random(seed) : Random.Shared;

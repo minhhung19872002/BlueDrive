@@ -179,6 +179,19 @@ public class VaultTests(ApiFactory factory)
     }
 
     [Fact]
+    public async Task The_check_of_the_permission_model_leaves_vaults_out()
+    {
+        var who = FakeBlueId.Person.Member(["drive.standard"]);
+        var strong = Session(who, FakeBlueId.TwoStep);
+        var ws = (await (await strong.PostAsync("/api/v1/vault/open", null)).ReadJsonAsync()).GetProperty("workspaceId").GetGuid();
+        await UploadAsync(strong, ws, "x.txt", "x");
+        var admin = await factory.AdminClientAsync();
+        (await admin.PostAsync("/api/v1/admin/permission-model/rebuild", null)).EnsureSuccessStatusCode();
+        var report = await (await admin.GetAsync("/api/v1/admin/permission-model/verify?samples=3000&seed=7")).ReadJsonAsync();
+        report.GetProperty("narrower").EnumerateArray().Select(d => d.GetProperty("itemId").GetGuid()).Should().NotContain(ws, "a closed vault is not a lost right");
+    }
+
+    [Fact]
     public async Task The_web_signs_in_again_with_two_steps_and_opens_it_in_the_new_session()
     {
         var who = FakeBlueId.Person.Member();
