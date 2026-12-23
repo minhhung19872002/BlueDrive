@@ -5,7 +5,7 @@ namespace BlueDrive.Application.Localization;
 
 /// <summary>
 /// English of texts the code writes in Vietnamese. An entry is a whole text, or a template with <c>{0}</c>, <c>{1}</c>… where the code puts a
-/// value in; the values of a template are looked up too (a status name inside a sentence).
+/// value in; the values of a template are looked up too (a status name, or a whole message, inside a sentence).
 /// </summary>
 public sealed partial class TextCatalogue
 {
@@ -13,7 +13,7 @@ public sealed partial class TextCatalogue
     private readonly List<Template> _templates = [];
     private readonly IReadOnlyDictionary<string, string>? _values;
 
-    private sealed record Template(Regex Pattern, string English, int FixedLength);
+    private sealed record Template(Regex Pattern, string English, int FixedLength, string Start, string End);
 
     /// <param name="values">What a template's values are looked up in; the catalogue's own whole texts when left out.</param>
     public TextCatalogue(IReadOnlyDictionary<string, string> entries, IReadOnlyDictionary<string, string>? values = null)
@@ -49,7 +49,7 @@ public sealed partial class TextCatalogue
             var english = Placeholder().Replace(en, m => "{" + order.IndexOf(int.Parse(m.Groups[1].Value)) + "}");
             // A template that is (almost) all values ("{0}: {1}") would match any message: only its parts are translated, via the exact entries.
             if (fixedLength < 4) continue;
-            _templates.Add(new Template(new Regex("^" + pattern + "$", RegexOptions.Singleline | RegexOptions.CultureInvariant), english, fixedLength));
+            _templates.Add(new Template(new Regex("^" + pattern + "$", RegexOptions.Singleline | RegexOptions.CultureInvariant), english, fixedLength, parts[0], parts[^1]));
         }
         // The most specific template first ("Tệp {0} quá lớn" before "{0} quá lớn").
         _templates.Sort((a, b) => b.FixedLength.CompareTo(a.FixedLength));
@@ -64,12 +64,13 @@ public sealed partial class TextCatalogue
         if (_exact.TryGetValue(text, out var en)) return en;
         foreach (var template in _templates)
         {
+            if (!text.StartsWith(template.Start, StringComparison.Ordinal) || !text.EndsWith(template.End, StringComparison.Ordinal)) continue;
             var match = template.Pattern.Match(text);
             if (!match.Success) continue;
             return Placeholder().Replace(template.English, m =>
             {
                 var value = match.Groups[int.Parse(m.Groups[1].Value) + 1].Value;
-                return (_values ?? _exact).GetValueOrDefault(value, value);
+                return (_values is null ? Find(value) : _values.GetValueOrDefault(value)) ?? value;
             });
         }
         return null;

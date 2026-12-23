@@ -50,6 +50,32 @@ public sealed partial class ServerTextCatalogueTests
         string.Join("\n", missing).Should().BeEmpty("each Vietnamese message needs its English in src/BlueDrive.Api/Localization/ServerText.en.json");
     }
 
+    /// <summary>
+    /// The scan above reads line by line; this one reads whole messages: written over several lines, handed to a check that throws
+    /// ("DemandWriteAsync(…, "Bạn không có quyền…")"), or put into another message.
+    /// </summary>
+    [Fact]
+    public void Every_message_handed_to_a_check_or_written_over_several_lines_has_one_too()
+    {
+        var root = Path.Combine(RepoRoot(), "src");
+        var missing = new List<string>();
+        var read = 0;
+        foreach (var file in Directory.EnumerateFiles(root, "*.cs", SearchOption.AllDirectories))
+        {
+            var rel = Path.GetRelativePath(root, file).Replace('\\', '/');
+            // BlueAdmin's screens carry both languages themselves.
+            if (rel.Contains("/obj/") || rel.Contains("/bin/") || rel.Contains("Migrations") || rel.EndsWith("BlueAdminText.cs")) continue;
+            foreach (var text in CSharpTexts.Read(File.ReadAllText(file)))
+            {
+                if (!VietnameseLetter.IsMatch(text.Value) || !ErrorCall().IsMatch(text.Call)) continue;
+                read++;
+                if (!ServerText.Known.Contains(text.Value)) missing.Add($"{rel}:{text.Line}: {text.Value}");
+            }
+        }
+        read.Should().BeGreaterThan(800);
+        string.Join("\n", missing).Should().BeEmpty("each Vietnamese message needs its English in src/BlueDrive.Api/Localization/ServerText.en.json");
+    }
+
     /// <summary>The settings page shows names and groups the server sends.</summary>
     [Fact]
     public void Every_setting_has_an_English_name()
@@ -65,6 +91,8 @@ public sealed partial class ServerTextCatalogueTests
         ServerText.IsVietnamese("vi-VN,vi;q=0.9,en;q=0.8").Should().BeTrue();
         ServerText.IsVietnamese("en-US,vi;q=0.5").Should().BeFalse();
         ServerText.IsVietnamese("").Should().BeFalse();
+        ServerText.ToEnglish("Không đủ dung lượng: nhóm \"Kế toán\" còn trống 1 MB, cần 5 MB. Vui lòng dọn thùng rác hoặc liên hệ quản trị viên để tăng hạn mức.")
+            .Should().Be("Not enough storage: the group \"Kế toán\" has 1 MB left, 5 MB is needed. Empty the recycle bin, or ask an administrator for a higher quota.");
         // "Check permissions" (SP-038): the restriction that lists rights reads as one English sentence.
         ServerText.ToEnglish("Vai trò hệ thống giới hạn quyền có được nhờ là thành viên Space/nhóm (không gồm: sửa, xóa). Quyền được chia sẻ trực tiếp và Tài liệu của tôi không bị giới hạn.")
             .Should().StartWith("Their system role limits");
@@ -109,6 +137,9 @@ public sealed partial class ServerTextCatalogueTests
 
     [GeneratedRegex(@"Exception\(|WithMessage\(|ProblemFactory\.Create\(|Problem\(|BadRequest\(|Conflict\(|NotFound\(|Forbid|Unauthorized|errors|Errors|Fail\(|throw ")]
     private static partial Regex MessageLineRegex();
+
+    [GeneratedRegex(@"^(throw|\w*Exception|Demand\w*Async|Ensure\w*|Require\w*|Fail\w*|[pP]roblem|\w*AddModelError|WithMessage)$")]
+    private static partial Regex ErrorCall();
 }
 
 /// <summary>Without <c>Accept-Language: vi</c> the same error reads in English.</summary>
