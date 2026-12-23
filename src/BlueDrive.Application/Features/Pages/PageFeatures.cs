@@ -525,9 +525,10 @@ public sealed class PageHandlers(IAppDbContext db, PageAccess access, SiteAccess
         {
             var to = pii.Unprotect(p.Email);
             if (string.IsNullOrWhiteSpace(to) || !await engine.HasAsync(p.Id, page.Id, AccessRight.ViewItems, ct)) continue;
-            var html = $"<p>{System.Net.WebUtility.HtmlEncode(me)} gửi bạn trang <a href=\"{baseUrl}/sites/{site.UrlAlias}/pages/{page.Id}\">{System.Net.WebUtility.HtmlEncode(page.Title)}</a>.</p>"
+            var sentYou = Localization.RequestLanguage.Vietnamese ? "gửi bạn trang" : "sent you the page";
+            var html = $"<p>{System.Net.WebUtility.HtmlEncode(me)} {sentYou} <a href=\"{baseUrl}/sites/{site.UrlAlias}/pages/{page.Id}\">{System.Net.WebUtility.HtmlEncode(page.Title)}</a>.</p>"
                        + (message.Length > 0 ? $"<blockquote>{System.Net.WebUtility.HtmlEncode(message)}</blockquote>" : "");
-            await email.SendAsync(to, $"{me} gửi bạn trang \"{page.Title}\"", html, ct);
+            await email.SendAsync(to, $"{me} {sentYou} \"{page.Title}\"", html, ct);
             sent++;
         }
         await audit.LogAsync(new AuditEntry(AuditAction.Share, ResourceType.Page, page.Id, page.Title, site.SpaceId, new { email = sent }), ct);

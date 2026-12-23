@@ -1,0 +1,334 @@
+{
+  "names": {
+    "Chủ sở hữu / Quản lý": "Owner / Manager",
+    "Quản lý nội dung": "Manage content",
+    "Chỉnh sửa": "Can edit",
+    "Đóng góp": "Can contribute",
+    "Xem lại": "Can review",
+    "Bình luận": "Can comment",
+    "Chỉ xem": "Can view",
+    "Thấp": "Low",
+    "Trung bình": "Medium",
+    "Cao": "High",
+    "Nghiêm trọng": "Critical",
+    "Mới phát hiện": "Newly detected",
+    "Đang điều tra": "Investigating",
+    "Đang ngăn chặn": "Containing",
+    "Đang khắc phục": "Recovering",
+    "Đã khắc phục": "Resolved",
+    "Đã đóng": "Closed",
+    "Khẩn cấp": "Urgent",
+    "Không khẩn cấp": "Non-urgent",
+    "Mới tiếp nhận": "New",
+    "Đang xử lý": "In progress",
+    "Chờ phản hồi": "Waiting for a reply",
+    "Đã xử lý": "Done",
+    "Đăng nhập sai nhiều lần": "Repeated failed sign-ins",
+    "Dung lượng sắp vượt ngưỡng": "Storage nearing quota",
+    "Dung lượng vượt hạn mức": "Storage over quota",
+    "Tải xuống bất thường": "Unusual downloads",
+    "Sao lưu thất bại": "Backup failed",
+    "Phát hiện mã độc": "Malware detected",
+    "Dấu hiệu mã độc tống tiền": "Signs of ransomware",
+    "Báo cáo nhật ký hoạt động": "Activity log report",
+    "Báo cáo dung lượng lưu trữ theo tài khoản": "Storage by account report",
+    "Báo cáo dung lượng lưu trữ theo đơn vị": "Storage by unit report",
+    "Báo cáo dung lượng lưu trữ theo nhóm tài nguyên": "Storage by Space report",
+    "Báo cáo cảnh báo bất thường": "Alerts report",
+    "Gói dữ liệu bàn giao": "Data export package",
+    "Gói dữ liệu vụ việc eDiscovery": "eDiscovery case package",
+    "Chỉ xem (không tải)": "Can view, no download",
+    "Duyệt nội dung": "Can approve",
+    "Quản lý cấu trúc": "Manage structure",
+    "Không quét được mã độc": "Malware scan failed",
+    "không xác định": "unknown",
+    "đột xuất": "manual",
+    "định kỳ": "scheduled"
+  },
+  "kinds": {
+    "access_request": {
+      "titles": {
+        "{0} yêu cầu quyền \"{1}\" trên \"{2}\"": "{0} asked for the \"{1}\" permission on \"{2}\"",
+        "Yêu cầu quyền truy cập \"{0}\" đã được duyệt ({1})": "Your request for access to \"{0}\" was approved ({1})",
+        "Yêu cầu quyền truy cập của bạn đã bị từ chối": "Your request for access was declined"
+      }
+    },
+    "emergency": {
+      "titles": {
+        "Quản trị truy cập khẩn cấp": "Emergency administrator access"
+      },
+      "bodies": {
+        "{0} được cấp quyền truy cập tạm thời vào {1} đến {2}. Lý do: {3}": "{0} was given temporary access to {1} until {2}. Reason: {3}"
+      }
+    },
+    "permission_expiry": {
+      "titles": {
+        "Quyền \"{0}\" của bạn trên \"{1}\" đã hết hạn": "Your \"{0}\" permission on \"{1}\" has expired",
+        "Quyền \"{0}\" của bạn trên \"{1}\" sẽ hết hạn lúc {2}": "Your \"{0}\" permission on \"{1}\" expires at {2}",
+        "Quyền của {0} trên \"{1}\" đã hết hạn": "The permission of {0} on \"{1}\" has expired",
+        "Quyền của {0} trên \"{1}\" sẽ hết hạn lúc {2}": "The permission of {0} on \"{1}\" expires at {2}",
+        "Liên kết chia sẻ \"{0}\" sẽ hết hạn lúc {1}": "The sharing link to \"{0}\" expires at {1}",
+        "Quyền của bạn trên \"{0}\" đã được gia hạn đến {1}": "Your permission on \"{0}\" was extended to {1}"
+      },
+      "bodies": {
+        "Bạn có thể đề nghị người chia sẻ cấp lại.": "You can ask the person who shared it to give it again.",
+        "Bấm Gia hạn để đề nghị người chia sẻ gia hạn.": "Choose Extend to ask the person who shared it for more time.",
+        "Bấm Gia hạn để kéo dài quyền.": "Choose Extend to give more time.",
+        "Bấm Gia hạn để kéo dài liên kết.": "Choose Extend to keep the link working longer."
+      }
+    },
+    "share": {
+      "titles": {
+        "{0} đã chia sẻ \"{1}\" với bạn ({2})": "{0} shared \"{1}\" with you ({2})",
+        "{0} đã chia sẻ \"{1}\" với bạn": "{0} shared \"{1}\" with you",
+        "{0} đã gửi bạn liên kết tới \"{1}\"": "{0} sent you a link to \"{1}\"",
+        "{0} đã chia sẻ album \"{1}\" với bạn": "{0} shared the album \"{1}\" with you"
+      }
+    },
+    "mention": {
+      "titles": {
+        "{0} đã nhắc đến bạn trong \"{1}\"": "{0} mentioned you in \"{1}\""
+      }
+    },
+    "comment": {
+      "titles": {
+        "{0} đã bình luận về \"{1}\"": "{0} commented on \"{1}\""
+      }
+    },
+    "offboarding": {
+      "titles": {
+        "{0} đã bị xoá khỏi BlueID": "{0} was removed from BlueID"
+      },
+      "bodies": {
+        "Dữ liệu của người này đang chờ bàn giao (xử lý nghỉ việc).": "This person's data is waiting to be handed over (offboarding)."
+      }
+    },
+    "checkout": {
+      "titles": {
+        "Tệp \"{0}\" đã được người quản lý check-in thay bạn": "A manager checked in \"{0}\" for you"
+      }
+    },
+    "library_rule": {
+      "titles": {
+        "{0}: \"{1}\" được thêm trong \"{2}\"": "{0}: \"{1}\" was added in \"{2}\"",
+        "{0}: \"{1}\" được sửa trong \"{2}\"": "{0}: \"{1}\" was changed in \"{2}\"",
+        "{0}: \"{1}\" bị xoá trong \"{2}\"": "{0}: \"{1}\" was deleted in \"{2}\"",
+        "{0}: {1} tệp được thêm trong \"{2}\"": "{0}: {1} files were added in \"{2}\"",
+        "{0}: {1} tệp được sửa trong \"{2}\"": "{0}: {1} files were changed in \"{2}\"",
+        "{0}: {1} tệp bị xoá trong \"{2}\"": "{0}: {1} files were deleted in \"{2}\"",
+        "{0}: \"{1}\" đổi \"{2}\" thành \"{3}\" trong \"{4}\"": "{0}: \"{1}\" had \"{2}\" changed to \"{3}\" in \"{4}\"",
+        "{0}: \"{1}\" đổi \"{2}\" trong \"{3}\"": "{0}: \"{1}\" had \"{2}\" changed in \"{3}\"",
+        "{0}: {1} tệp đổi \"{2}\" thành \"{3}\" trong \"{4}\"": "{0}: {1} files had \"{2}\" changed to \"{3}\" in \"{4}\"",
+        "{0}: {1} tệp đổi \"{2}\" trong \"{3}\"": "{0}: {1} files had \"{2}\" changed in \"{3}\""
+      }
+    },
+    "list_approval": {
+      "titles": {
+        "Mục \"{0}\" đã được duyệt": "The item \"{0}\" was approved",
+        "Mục \"{0}\" bị từ chối": "The item \"{0}\" was rejected"
+      }
+    },
+    "list_rule": {
+      "titles": {
+        "{0} đã thêm \"{1}\" trong {2}": "{0} added \"{1}\" in {2}",
+        "{0} đã sửa \"{1}\" trong {2}": "{0} changed \"{1}\" in {2}",
+        "{0} đã xoá \"{1}\" khỏi {2}": "{0} deleted \"{1}\" from {2}"
+      }
+    },
+    "alert": {
+      "titles": {
+        "Cảnh báo: {0}": "Alert: {0}"
+      },
+      "bodies": {
+        "{0} tệp trong \"{1}\" có thể đã bị mã độc tống tiền mã hoá trong một giờ qua.": "{0} files in \"{1}\" may have been encrypted by ransomware in the last hour.",
+        "Dung lượng cá nhân \"{0}\" đã dùng {1}% hạn mức ({2}).": "The personal storage \"{0}\" has used {1}% of its quota ({2}).",
+        "Dung lượng cá nhân \"{0}\" đã dùng {1}% hạn mức ({2}). Không tải lên và tạo phiên bản mới được nữa (vẫn xem, tải xuống được).": "The personal storage \"{0}\" has used {1}% of its quota ({2}). Nothing more can be uploaded and no new versions can be made (viewing and downloading still work).",
+        "Space \"{0}\" đã dùng {1}% hạn mức ({2}).": "The Space \"{0}\" has used {1}% of its quota ({2}).",
+        "Space \"{0}\" đã dùng {1}% hạn mức ({2}). Không tải lên và tạo phiên bản mới được nữa (vẫn xem, tải xuống được).": "The Space \"{0}\" has used {1}% of its quota ({2}). Nothing more can be uploaded and no new versions can be made (viewing and downloading still work).",
+        "Tài khoản '{0}' đã tải xuống {1} tệp trong 1 giờ qua (ngưỡng {2}) từ IP {3}.": "The account '{0}' downloaded {1} files in the last hour (threshold {2}) from the IP address {3}.",
+        "Phát hiện mã độc ({0}) trong tệp \"{1}\" do người dùng tải lên. Tệp đã bị cách ly.": "Malware ({0}) was found in the file \"{1}\" that a user uploaded. The file was quarantined.",
+        "Không quét virus được tệp \"{0}\" sau nhiều lần thử ({1}). Kiểm tra dịch vụ ClamAV.": "The file \"{0}\" could not be scanned for viruses after several tries ({1}). Check the ClamAV service.",
+        "Sao lưu {0} thất bại: {1}": "The {0} backup failed: {1}",
+        "Sao lưu {0} thất bại: Không đủ chỗ trống để sao lưu: cần khoảng {1} (gồm phần dự trữ), ổ sao lưu còn {2}. Hãy dọn bản sao lưu cũ, giảm số bản giữ lại hoặc chuyển đích sao lưu sang ổ khác / S3.": "The {0} backup failed: not enough free space. About {1} is needed (with the reserve) and {2} is left on the backup disk. Remove old backups, keep fewer of them, or move the backup target to another disk / S3."
+      }
+    },
+    "quota": {
+      "titles": {
+        "Đã hết dung lượng": "Storage is full",
+        "Dung lượng đã dùng {0}%": "{0}% of the storage is used"
+      },
+      "bodies": {
+        "Dung lượng cá nhân \"{0}\" đã dùng {1}% hạn mức ({2}).": "The personal storage \"{0}\" has used {1}% of its quota ({2}).",
+        "Dung lượng cá nhân \"{0}\" đã dùng {1}% hạn mức ({2}). Không tải lên và tạo phiên bản mới được nữa (vẫn xem, tải xuống được).": "The personal storage \"{0}\" has used {1}% of its quota ({2}). Nothing more can be uploaded and no new versions can be made (viewing and downloading still work).",
+        "Space \"{0}\" đã dùng {1}% hạn mức ({2}).": "The Space \"{0}\" has used {1}% of its quota ({2}).",
+        "Space \"{0}\" đã dùng {1}% hạn mức ({2}). Không tải lên và tạo phiên bản mới được nữa (vẫn xem, tải xuống được).": "The Space \"{0}\" has used {1}% of its quota ({2}). Nothing more can be uploaded and no new versions can be made (viewing and downloading still work)."
+      }
+    },
+    "report": {
+      "titles": {
+        "{0} đã sẵn sàng": "{0} is ready",
+        "Tạo báo cáo thất bại": "The report could not be made"
+      },
+      "bodies": {
+        "Tệp {0} ({1} dòng)": "File {0} ({1} rows)",
+        "Báo cáo nhật ký hoạt động": "Activity log report",
+        "Báo cáo dung lượng lưu trữ theo tài khoản": "Storage by account report",
+        "Báo cáo dung lượng lưu trữ theo đơn vị": "Storage by unit report",
+        "Báo cáo dung lượng lưu trữ theo nhóm tài nguyên": "Storage by Space report",
+        "Báo cáo cảnh báo bất thường": "Alerts report",
+        "Gói dữ liệu bàn giao": "Data export package",
+        "Gói dữ liệu vụ việc eDiscovery": "eDiscovery case package"
+      }
+    },
+    "incident": {
+      "titles": {
+        "Sự cố ATTT mới {0} ({1})": "New security incident {0} ({1})",
+        "Bạn được phân công xử lý sự cố {0}": "You were assigned to incident {0}",
+        "Sự cố {0}: {1}": "Incident {0}: {1}"
+      }
+    },
+    "ticket": {
+      "titles": {
+        "Yêu cầu hỗ trợ mới {0} ({1})": "New support request {0} ({1})",
+        "Bạn được giao xử lý {0}": "You were assigned {0}",
+        "Yêu cầu {0} được cập nhật": "Request {0} was updated"
+      },
+      "bodies": {
+        "Đổi mức độ: {0}": "Priority: {0}",
+        "Trạng thái: {0}": "Status: {0}",
+        "Cập nhật kết quả xử lý": "The outcome was updated"
+      }
+    },
+    "page_like": {
+      "titles": {
+        "{0} đã thích \"{1}\"": "{0} liked \"{1}\""
+      }
+    },
+    "page_approval": {
+      "titles": {
+        "Trang chờ duyệt: {0}": "Page waiting for approval: {0}",
+        "Trang bị từ chối: {0}": "Page rejected: {0}",
+        "Trang đã được duyệt: {0}": "Page approved: {0}"
+      }
+    },
+    "page_translation": {
+      "titles": {
+        "Trang gốc \"{0}\" vừa được cập nhật": "The original page \"{0}\" was just updated",
+        "Bạn được giao dịch trang \"{0}\" ({1})": "You were asked to translate the page \"{0}\" ({1})"
+      },
+      "bodies": {
+        "Bản dịch {0} cần xem lại.": "The translation ({0}) needs a review."
+      }
+    },
+    "file_request": {
+      "titles": {
+        "{0} đã gửi tệp \"{1}\" vào \"{2}\"": "{0} sent the file \"{1}\" to \"{2}\""
+      }
+    },
+    "approval": {
+      "titles": {
+        "Tư liệu \"{0}\" đã được phê duyệt": "\"{0}\" was approved",
+        "Tư liệu \"{0}\" bị từ chối": "\"{0}\" was rejected",
+        "Tư liệu \"{0}\" chờ phê duyệt": "\"{0}\" is waiting for approval"
+      },
+      "bodies": {
+        "Lý do: {0}": "Reason: {0}"
+      }
+    },
+    "hub_join": {
+      "titles": {
+        "Site \"{0}\" xin gắn vào hub \"{1}\"": "The site \"{0}\" asks to join the hub \"{1}\"",
+        "Site \"{0}\" đã được gắn vào hub \"{1}\"": "The site \"{0}\" joined the hub \"{1}\"",
+        "Yêu cầu gắn site \"{0}\" vào hub \"{1}\" bị từ chối": "The request of the site \"{0}\" to join the hub \"{1}\" was declined"
+      }
+    },
+    "site_request": {
+      "titles": {
+        "Yêu cầu tạo site: {0}": "Site request: {0}",
+        "Yêu cầu tạo site \"{0}\" bị từ chối": "The request for the site \"{0}\" was declined",
+        "Site \"{0}\" đã được tạo": "The site \"{0}\" was created"
+      }
+    },
+    "site_access_review": {
+      "titles": {
+        "Rà soát quyền truy cập site \"{0}\"": "Review who has access to the site \"{0}\""
+      },
+      "bodies": {
+        "{0} mục quyền, {1} khách, {2} mục có quyền riêng, {3} liên kết \"Bất kỳ ai\". Hạn {4}.": "{0} permissions, {1} guests, {2} items with their own permissions, {3} \"Anyone\" links. Due {4}."
+      }
+    },
+    "site_ownerless": {
+      "titles": {
+        "Site \"{0}\" không còn chủ sở hữu": "The site \"{0}\" has no owner any more"
+      },
+      "bodies": {
+        "Chủ sở hữu đã nghỉ hoặc bị gỡ. Mở trung tâm quản trị site để chọn người thay.": "The owner has left or was removed. Open the site admin center to choose a new one."
+      }
+    },
+    "site_inactive": {
+      "titles": {
+        "Site \"{0}\" không hoạt động {1} tháng": "The site \"{0}\" has been inactive for {1} months"
+      },
+      "bodies": {
+        "Nếu vẫn không có hoạt động trong 30 ngày, site sẽ chuyển sang chỉ đọc. Mở site để giữ hoạt động.": "With no activity for 30 more days, the site becomes read-only. Open it to keep it active.",
+        "Hãy xem site còn cần không; có thể xoá hoặc lưu trữ.": "Check whether the site is still needed; it can be deleted or archived."
+      }
+    },
+    "site_access_review_expired": {
+      "titles": {
+        "{0} đợt rà soát quyền site quá hạn chưa xác nhận": "{0} site access reviews are overdue"
+      }
+    },
+    "folder_alert": {
+      "titles": {
+        "\"{0}\" đã thay đổi trong \"{1}\"": "\"{0}\" changed in \"{1}\"",
+        "{0} tệp đã thay đổi trong \"{1}\"": "{0} files changed in \"{1}\""
+      },
+      "bodies": {
+        "{0} đã thêm": "{0} added",
+        "{0} đã sửa": "{0} changed",
+        "{0} đã đổi tên": "{0} renamed",
+        "{0} đã chuyển": "{0} moved",
+        "{0} đã xoá": "{0} deleted",
+        "{0} đã khôi phục": "{0} restored"
+      }
+    },
+    "mass_delete": {
+      "titles": {
+        "{0} mục vừa bị xoá khỏi Tệp của tôi": "{0} items were deleted from My files"
+      },
+      "bodies": {
+        "Nếu không phải bạn muốn xoá, hãy khôi phục chúng từ Thùng rác.": "If you did not mean to delete them, restore them from the Recycle bin."
+      }
+    },
+    "mass_encryption": {
+      "titles": {
+        "Dấu hiệu mã độc tống tiền: {0} tệp có thể đã bị mã hoá": "Signs of ransomware: {0} files may have been encrypted"
+      },
+      "bodies": {
+        "Ngắt mạng máy tính đang đồng bộ, quét mã độc, rồi khôi phục tệp về trước lúc bị mã hoá.": "Disconnect the computer that syncs, scan it for malware, then restore the files to before they were encrypted."
+      }
+    },
+    "ownership": {
+      "titles": {
+        "{0} muốn chuyển quyền sở hữu \"{1}\" cho bạn": "{0} wants to make you the owner of \"{1}\"",
+        "Yêu cầu chuyển quyền sở hữu \"{0}\" đã bị từ chối": "The transfer of \"{0}\" was declined",
+        "Đã chuyển quyền sở hữu \"{0}\"; bạn vẫn có quyền Chỉnh sửa": "\"{0}\" has a new owner; you can still edit it"
+      },
+      "bodies": {
+        "Bấm để chấp nhận hoặc từ chối.": "Open to accept or decline."
+      }
+    },
+    "shared_edit": {
+      "titles": {
+        "{0} đã sửa \"{1}\"": "{0} edited \"{1}\""
+      }
+    },
+    "device": {
+      "titles": {
+        "Quản trị viên yêu cầu xóa dữ liệu BlueDrive trên máy \"{0}\"": "An administrator asked to erase the BlueDrive data on \"{0}\"",
+        "Máy \"{0}\" đã bị thu hồi quyền đồng bộ": "\"{0}\" may no longer sync"
+      }
+    }
+  }
+}

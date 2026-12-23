@@ -1647,3 +1647,6 @@ Mã ở `src/BlueDrive.Api/BlueAdmin/`, phép thử `BlueAdminContractTests`.
 - **SP-307 quyền và phiên bản cũ (2026-12-23).** Quyền được cấp một lần cho mỗi mục rồi thôi, thay vì đồng bộ mỗi lần chạy: BlueDrive là nơi quản lý quyền kể từ khi chuyển, chạy lại
   không được đảo ngược điều quản trị viên đã sửa. Mục chỉ được cấp phần nó có thêm so với thư mục cha, để không ngắt kế thừa vô ích. Không đọc được quyền thì tệp vẫn chuyển
   nhưng thư mục đã biết là kín vẫn kín.
+- **Thông báo và email theo ngôn ngữ người đọc (2026-12-23).** Bảng `notifications` vẫn giữ câu tiếng Việt; tiếng Anh tra ở `NotificationText.en.json` lúc trả về, nên thông báo cũ cũng đọc được bằng
+  tiếng Anh. Đẩy realtime gửi cả hai bản vì máy chủ không biết trang đang mở dùng ngôn ngữ nào. Email do yêu cầu của một người gây ra (gửi trang, mời khách, mã xác minh) theo ngôn ngữ của yêu
+  cầu đó; email do hệ thống tự gửi (tóm tắt, cảnh báo, quy tắc danh sách) viết tiếng Anh, vì chưa có nơi lưu ngôn ngữ của từng người. Điều người dùng gõ không bao giờ bị dịch.

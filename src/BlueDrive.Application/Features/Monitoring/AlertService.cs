@@ -28,6 +28,7 @@ public sealed class AlertService(
         [AlertType.BackupFailed] = "Sao lưu thất bại",
         [AlertType.MalwareDetected] = "Phát hiện mã độc",
         [AlertType.MassEncryption] = "Dấu hiệu mã độc tống tiền",
+        [AlertType.MalwareScanFailed] = "Không quét được mã độc",
     };
 
     public async Task<Alert> RaiseAsync(AlertType type, AlertSeverity severity, string message, Guid? userId = null, Guid? workspaceId = null,
@@ -54,14 +55,15 @@ public sealed class AlertService(
                                     join u in db.Users on ur.UserId equals u.Id
                                     where rp.PermissionCode == Perm.AlertView && u.IsActive && u.Email != null
                                     select u.Email).Distinct().ToListAsync(ct);
+            var (subject, text) = Localization.NotificationText.ToEnglish("alert", title, message);
             foreach (var enc in recipients)
             {
                 var to = pii.Unprotect(enc);
                 if (string.IsNullOrWhiteSpace(to)) continue;
                 try
                 {
-                    await email.SendAsync(to, $"[BlueDrive] {title}",
-                        $"<p><b>{System.Net.WebUtility.HtmlEncode(title)}</b></p><p>{System.Net.WebUtility.HtmlEncode(message)}</p><p>Thời điểm: {now.AddHours(7):dd/MM/yyyy HH:mm}</p>", ct);
+                    await email.SendAsync(to, $"[BlueDrive] {subject}",
+                        $"<p><b>{System.Net.WebUtility.HtmlEncode(subject)}</b></p><p>{System.Net.WebUtility.HtmlEncode(text)}</p><p>Time: {now.AddHours(7):dd/MM/yyyy HH:mm} (UTC+7)</p>", ct);
                 }
                 catch (Exception ex) when (ex is not OperationCanceledException)
                 {

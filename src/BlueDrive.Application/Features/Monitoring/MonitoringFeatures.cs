@@ -250,7 +250,16 @@ public static class AlertQueries
         db.SecurityIncidents.Where(i => i.AlertId == a.Id).Select(i => (Guid?)i.Id).FirstOrDefault(),
         db.SecurityIncidents.Where(i => i.AlertId == a.Id).Select(i => i.Code).FirstOrDefault()));
 
-    public static AlertDto Named(AlertDto a) => a with { TypeName = AlertService.TypeNames.GetValueOrDefault(a.Type, a.Type.ToString()) };
+    /// <summary>With the name of its type, in the language of the request.</summary>
+    public static AlertDto Named(AlertDto a)
+    {
+        var name = AlertService.TypeNames.GetValueOrDefault(a.Type, a.Type.ToString());
+        return a with
+        {
+            TypeName = Localization.NotificationText.Localize("alert", name, null).Title,
+            Message = Localization.NotificationText.Localize("alert", "", a.Message).Body!,
+        };
+    }
 }
 
 public sealed record ListAlertsQuery(AlertFilter Filter, int Page = 1, int PageSize = 50) : IRequest<PagedResult<AlertDto>>;

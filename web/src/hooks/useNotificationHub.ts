@@ -3,9 +3,12 @@ import { HubConnectionBuilder, LogLevel } from '@microsoft/signalr'
 import { CSRF_HEADER } from '@/api/identity'
 import type { NotificationDto } from '@/types/admin'
 
+/** As pushed: written in Vietnamese, with the English next to it. */
+export type PushedNotification = NotificationDto & { titleEn?: string; bodyEn?: string | null }
+
 export interface NotificationHubHandlers {
   /** A personal notification for the signed-in user. */
-  notification?: (n: NotificationDto) => void
+  notification?: (n: PushedNotification) => void
   /** A system announcement was added, changed or removed (sent to every signed-in user). */
   announcement?: () => void
 }
@@ -27,7 +30,7 @@ export function useNotificationHub(handlers: NotificationHubHandlers, enabled: b
       .withAutomaticReconnect([0, 2_000, 10_000, 30_000, 60_000])
       .configureLogging(LogLevel.Warning)
       .build()
-    connection.on('notification', (n: NotificationDto) => handlersRef.current.notification?.(n))
+    connection.on('notification', (n: PushedNotification) => handlersRef.current.notification?.(n))
     connection.on('announcement', () => handlersRef.current.announcement?.())
     // Realtime is best effort: unread-count polling keeps the bell up to date while the hub is unreachable.
     // Automatic reconnect only covers drops after a successful start, so retry the initial start ourselves

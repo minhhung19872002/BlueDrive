@@ -69,6 +69,17 @@ public sealed class GuestService(IAppDbContext db, ISettingsService settings, Sh
         var to = pii.Unprotect(await db.Users.Where(u => u.Id == guestId).Select(u => u.Email).FirstAsync(ct));
         if (string.IsNullOrWhiteSpace(to)) return;
         var link = (config["App:PublicBaseUrl"] ?? "http://localhost").TrimEnd('/') + next;
+        if (!Localization.RequestLanguage.Vietnamese)
+        {
+            await email.SendAsync(to, $"[BlueDrive] {sharer} shared \"{itemName}\" with you",
+                $"""
+                <p>Hello,</p>
+                <p><b>{WebUtility.HtmlEncode(sharer)}</b> shared <b>{WebUtility.HtmlEncode(itemName)}</b> with you on BlueDrive.</p>
+                {(string.IsNullOrWhiteSpace(message) ? "" : $"<p><i>{WebUtility.HtmlEncode(message)}</i></p>")}
+                <p><a href="{link}">Open</a> — sign in with your BlueID guest account.</p>
+                """, ct);
+            return;
+        }
         await email.SendAsync(to, $"[BlueDrive] {sharer} đã chia sẻ \"{itemName}\" với bạn",
             $"""
             <p>Xin chào,</p>

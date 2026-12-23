@@ -24,7 +24,7 @@ public sealed class NotificationDigestRunner(IAppDbContext db, IUserEmailQueue e
         if (people.Count == 0) return 0;
         var ids = people.Select(u => u.Id).ToList();
         var unread = await db.Notifications.AsNoTracking().Where(n => ids.Contains(n.UserId) && !n.IsRead && n.CreatedAt > since && n.CreatedAt <= now)
-            .OrderByDescending(n => n.CreatedAt).Select(n => new { n.UserId, n.Title, n.Link, n.CreatedAt }).ToListAsync(ct);
+            .OrderByDescending(n => n.CreatedAt).Select(n => new { n.UserId, n.Type, n.Title, n.Link, n.CreatedAt }).ToListAsync(ct);
         var baseUrl = (config["App:PublicBaseUrl"] ?? "http://localhost").TrimEnd('/');
         var sent = 0;
         foreach (var person in people)
@@ -33,7 +33,7 @@ public sealed class NotificationDigestRunner(IAppDbContext db, IUserEmailQueue e
             if (mine.Count == 0) continue;
             var rows = string.Join("", mine.Take(Listed).Select(n =>
             {
-                var title = WebUtility.HtmlEncode(n.Title);
+                var title = WebUtility.HtmlEncode(Localization.NotificationText.ToEnglish(n.Type, n.Title, null).Title);
                 return n.Link is { Length: > 0 } link && link.StartsWith('/')
                     ? $"<li><a href=\"{baseUrl}{WebUtility.HtmlEncode(link)}\">{title}</a></li>"
                     : $"<li>{title}</li>";

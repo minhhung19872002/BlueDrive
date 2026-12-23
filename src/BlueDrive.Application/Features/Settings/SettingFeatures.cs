@@ -141,11 +141,19 @@ public sealed record ListNotificationsQuery(bool UnreadOnly = false) : PageQuery
 
 public sealed class ListNotificationsHandler(IAppDbContext db, ICurrentUser me) : IRequestHandler<ListNotificationsQuery, PagedResult<NotificationDto>>
 {
-    public Task<PagedResult<NotificationDto>> Handle(ListNotificationsQuery q, CancellationToken ct)
+    public async Task<PagedResult<NotificationDto>> Handle(ListNotificationsQuery q, CancellationToken ct)
     {
         var uid = me.RequireUserId();
-        return db.Notifications.AsNoTracking().Where(n => n.UserId == uid && (!q.UnreadOnly || !n.IsRead)).OrderByDescending(n => n.CreatedAt)
+        var page = await db.Notifications.AsNoTracking().Where(n => n.UserId == uid && (!q.UnreadOnly || !n.IsRead)).OrderByDescending(n => n.CreatedAt)
             .Select(n => new NotificationDto(n.Id, n.Type, n.Title, n.Body, n.Link, n.IsRead, n.CreatedAt)).ToPagedAsync(q, ct);
+        return page with
+        {
+            Items = page.Items.Select(n =>
+            {
+                var (title, body) = Localization.NotificationText.Localize(n.Type, n.Title, n.Body);
+                return n with { Title = title, Body = body };
+            }).ToList(),
+        };
     }
 }
 

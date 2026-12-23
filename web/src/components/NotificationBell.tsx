@@ -9,7 +9,7 @@ import { qk } from '@/api/queryKeys'
 import { qko } from '@/api/queryKeys.ops'
 import { getUnreadNotificationCount, listNotifications, markNotificationsRead } from '@/api/system'
 import { useApiMutation } from '@/hooks/useApiMutation'
-import { useNotificationHub } from '@/hooks/useNotificationHub'
+import { useNotificationHub, type PushedNotification } from '@/hooks/useNotificationHub'
 import type { NotificationDto } from '@/types/admin'
 import type { Paged } from '@/types/common'
 import { formatRelative } from '@/utils/format'
@@ -18,7 +18,7 @@ const PAGE_SIZE = 10
 
 /** Header bell: unread badge (polled every 60s), latest notifications, realtime push via SignalR. */
 export default function NotificationBell() {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const { notification } = App.useApp()
   const navigate = useNavigate()
   const queryClient = useQueryClient()
@@ -41,14 +41,16 @@ export default function NotificationBell() {
   const markOne = useApiMutation((id: string) => markNotificationsRead([id]), { invalidate: [qk.notifications] })
 
   const onPush = useCallback(
-    (n: NotificationDto) => {
+    ({ titleEn, bodyEn, ...pushed }: PushedNotification) => {
+      // The server does not know the language of each open page: it sends both.
+      const n = i18n.language === 'vi' ? pushed : { ...pushed, title: titleEn ?? pushed.title, body: bodyEn ?? pushed.body }
       queryClient.setQueryData<number>(qk.unreadCount, (c) => (c ?? 0) + 1)
       queryClient.setQueryData<Paged<NotificationDto>>([...qk.notificationList, PAGE_SIZE], (old) =>
         old ? { ...old, total: old.total + 1, items: [n, ...old.items].slice(0, PAGE_SIZE) } : old,
       )
       notification.info({ title: n.title, description: n.body ?? undefined, placement: 'topRight' })
     },
-    [notification, queryClient],
+    [notification, queryClient, i18n],
   )
   // The bell owns the single hub connection; announcement changes refresh the banner (AnnouncementBanner).
   const hubHandlers = useMemo(

@@ -41,9 +41,11 @@ public sealed class DbNotificationPublisher(IAppDbContext db, NpgsqlDataSource d
         var rows = userIds.Distinct().Select(u => new Notification { UserId = u, Type = type, Title = title, Body = body, Link = link, CreatedAt = now }).ToList();
         db.Notifications.AddRange(rows);
         await db.SaveChangesAsync(ct);
+        // Who is listening, and in which language, is not known here: both go along.
+        var (titleEn, bodyEn) = Application.Localization.NotificationText.ToEnglish(type, title, body);
         foreach (var n in rows)
             await SendAsync(new RealtimeEnvelope($"user:{n.UserId}", "notification",
-                JsonSerializer.SerializeToElement(new { n.Id, n.Type, n.Title, n.Body, n.Link, n.IsRead, n.CreatedAt }, Json)), ct);
+                JsonSerializer.SerializeToElement(new { n.Id, n.Type, n.Title, n.Body, n.Link, n.IsRead, n.CreatedAt, titleEn, bodyEn }, Json)), ct);
     }
 
     private async Task SendAsync(RealtimeEnvelope env, CancellationToken ct)

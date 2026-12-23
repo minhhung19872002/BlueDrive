@@ -152,14 +152,15 @@ public sealed class ListRuleEngine(IAppDbContext db, IItemPermissionService engi
         if (emailTo.Count == 0) return;
         var url = (config["App:PublicBaseUrl"] ?? "http://localhost").TrimEnd('/') + link;
         var addresses = await db.Users.AsNoTracking().Where(u => emailTo.Contains(u.Id) && u.IsActive && u.Email != null).Select(u => u.Email!).ToListAsync(ct);
+        var text = Localization.NotificationText.ToEnglish("list_rule", message, null).Title;
         foreach (var protectedEmail in addresses)
         {
             var to = pii.Unprotect(protectedEmail);
             if (string.IsNullOrWhiteSpace(to)) continue;
             try
             {
-                await email.SendAsync(to, $"[BlueSite] {message}",
-                    $"<p>{WebUtility.HtmlEncode(message)}</p><p><a href=\"{WebUtility.HtmlEncode(url)}\">{WebUtility.HtmlEncode(c.List.Title)}</a></p>", ct);
+                await email.SendAsync(to, $"[BlueSite] {text}",
+                    $"<p>{WebUtility.HtmlEncode(text)}</p><p><a href=\"{WebUtility.HtmlEncode(url)}\">{WebUtility.HtmlEncode(c.List.Title)}</a></p>", ct);
             }
             catch (Exception e) when (e is not OperationCanceledException)
             {

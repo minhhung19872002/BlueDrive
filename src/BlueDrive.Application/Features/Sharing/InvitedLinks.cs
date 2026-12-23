@@ -55,7 +55,20 @@ public sealed class LinkInvites(IAppDbContext db, ISensitiveDataProtector pii, I
         await db.SaveChangesAsync(ct);
     }
 
-    public void MailInvitation(string to, string sharer, string itemName, string url, string? message) =>
+    /// <summary>In the language the person sharing uses BlueDrive in.</summary>
+    public void MailInvitation(string to, string sharer, string itemName, string url, string? message)
+    {
+        if (!Localization.RequestLanguage.Vietnamese)
+        {
+            email.EnqueueOutside(to, $"[BlueDrive] {sharer} shared \"{itemName}\" with you",
+                $"""
+                <p>Hello,</p>
+                <p><b>{WebUtility.HtmlEncode(sharer)}</b> shared <b>{WebUtility.HtmlEncode(itemName)}</b> with you on BlueDrive.</p>
+                {(string.IsNullOrWhiteSpace(message) ? "" : $"<p><i>{WebUtility.HtmlEncode(message)}</i></p>")}
+                <p><a href="{url}">Open</a> — the link works only with this email address: BlueDrive sends a verification code here when you open it.</p>
+                """);
+            return;
+        }
         email.EnqueueOutside(to, $"[BlueDrive] {sharer} đã chia sẻ \"{itemName}\" với bạn",
             $"""
             <p>Xin chào,</p>
@@ -63,6 +76,7 @@ public sealed class LinkInvites(IAppDbContext db, ISensitiveDataProtector pii, I
             {(string.IsNullOrWhiteSpace(message) ? "" : $"<p><i>{WebUtility.HtmlEncode(message)}</i></p>")}
             <p><a href="{url}">Mở tư liệu</a> — liên kết chỉ dùng được với địa chỉ email này: BlueDrive gửi mã xác minh tới đây khi bạn mở.</p>
             """);
+    }
 
     /// <summary>Sends a new code when the address is on the list; says nothing otherwise, so the page can't be used to find out who is.</summary>
     public async Task SendCodeAsync(ShareLink link, string address, CancellationToken ct)
@@ -79,6 +93,16 @@ public sealed class LinkInvites(IAppDbContext db, ISensitiveDataProtector pii, I
                 .ExecuteUpdateAsync(s => s.SetProperty(i => i.CodeHash, CodeHash(invite.Id, code)).SetProperty(i => i.CodeSentAt, now).SetProperty(i => i.Attempts, 0), ct) == 0) return;
         var name = await db.Securables.AsNoTracking().Where(s => s.Id == link.ResourceId).Select(s => s.Name).FirstOrDefaultAsync(ct) ?? "";
         // Queued: a mail server's delay (or failure) would tell a listed address from another one.
+        if (!Localization.RequestLanguage.Vietnamese)
+        {
+            email.EnqueueOutside(pii.Unprotect(invite.Email)!, $"[BlueDrive] Verification code: {code}",
+                $"""
+                <p>The code to open <b>{WebUtility.HtmlEncode(name)}</b> on BlueDrive:</p>
+                <p style="font-size:24px;letter-spacing:4px"><b>{code}</b></p>
+                <p>The code works once, within {(int)CodeLife.TotalMinutes} minutes. If you did not ask for it, ignore this email.</p>
+                """);
+            return;
+        }
         email.EnqueueOutside(pii.Unprotect(invite.Email)!, $"[BlueDrive] Mã xác minh: {code}",
             $"""
             <p>Mã để mở <b>{WebUtility.HtmlEncode(name)}</b> trên BlueDrive:</p>
