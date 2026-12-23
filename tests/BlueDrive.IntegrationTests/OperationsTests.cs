@@ -52,8 +52,12 @@ public class OperationsTests(ApiFactory factory)
     {
         var admin = await factory.AdminClientAsync();
         await (await admin.PostAsJsonAsync("/api/v1/change-logs", new { version = "1.0.1", changeType = "fix", description = "Sửa lỗi hiển thị" })).ReadJsonAsync();
-        var logs = await (await admin.GetAsync("/api/v1/change-logs")).ReadJsonAsync();
-        logs.GetProperty("items").EnumerateArray().Select(l => l.GetProperty("changeType").GetString()).Should().Contain(["deploy", "fix"]);
+        // Asked for by type: every setting another test changes is an entry too, and they fill the first page.
+        foreach (var type in new[] { "deploy", "fix" })
+        {
+            var logs = await (await admin.GetAsync($"/api/v1/change-logs?changeType={type}")).ReadJsonAsync();
+            logs.GetProperty("items").EnumerateArray().Select(l => l.GetProperty("changeType").GetString()).Should().NotBeEmpty().And.OnlyContain(t => t == type);
+        }
 
         var status = await (await admin.GetAsync("/api/v1/system/status")).ReadJsonAsync();
         var checks = status.GetProperty("checks").EnumerateArray().ToDictionary(c => c.GetProperty("name").GetString()!, c => c.GetProperty("status").GetString());
