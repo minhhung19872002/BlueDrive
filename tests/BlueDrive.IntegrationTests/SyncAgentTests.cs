@@ -266,7 +266,7 @@ public sealed class SyncAgentTests(ApiFactory factory) : IDisposable
             folderId = items.GetProperty("items").EnumerateArray().FirstOrDefault(i => i.GetProperty("name").GetString() == "Lưu trữ") is { ValueKind: System.Text.Json.JsonValueKind.Object } f
                 ? f.GetProperty("id").GetString() : null;
             return folderId is not null && (await NamesAsync(user, ws, folderId)).Count == 120 && agent.Status.State == AgentState.Idle;
-        }, "120 tệp lên máy chủ", 60);
+        }, "120 tệp lên máy chủ", 240);
 
         // The user deletes them one by one (like Explorer), and halfway the web changes something: the pushed pass must wait.
         // The web change runs alongside (not awaited in the loop): a slow request would otherwise pause the deleting longer than the quiet
@@ -279,9 +279,9 @@ public sealed class SyncAgentTests(ApiFactory factory) : IDisposable
             if (i == 40) webChange = user.PostAsJsonAsync("/api/v1/folders", new { workspaceId = ws, name = "Từ trình duyệt" });
             await Task.Delay(5);
         }
+        // A stall of the machine longer than the quiet period makes it ask early (CI: at 37); the question then counts the rest too.
         (await webChange!).EnsureSuccessStatusCode();
-        await Until(() => Task.FromResult(agent.Status.PendingMassDelete > 0), "câu hỏi xóa hàng loạt", 30);
-        agent.Status.PendingMassDelete.Should().Be(120);
+        await Until(() => Task.FromResult(agent.Status.PendingMassDelete == 120), "câu hỏi xóa hàng loạt", 30);
         (await NamesAsync(user, ws, folderId)).Should().HaveCount(120, "nothing is deleted on BlueDrive before the user answers");
     }
 

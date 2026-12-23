@@ -36,9 +36,13 @@ test('the share dialog gives the code for a public link', async ({ page, baseURL
   const dialog = page.getByRole('dialog', { name: 'Embed' })
   const code = dialog.getByRole('textbox', { name: 'Code' })
   await expect(code).toHaveValue(`<iframe src="${baseURL}/embed/tok" width="610" height="367" style="border:0" loading="lazy" allowfullscreen></iframe>`)
-  await dialog.getByRole('combobox', { name: 'Size' }).click()
-  await page.locator('.ant-select-item-option', { hasText: 'Full width' }).click()
-  await expect(code).toHaveValue(/width="100%" height="480"/)
+  // A click while the list is still unfolding can miss (CI): choose again until it took.
+  await expect(async () => {
+    const option = page.locator('.ant-select-item-option', { hasText: 'Full width' })
+    if (!(await option.isVisible())) await dialog.getByRole('combobox', { name: 'Size' }).click()
+    await option.click({ timeout: 2_000 })
+    await expect(code).toHaveValue(/width="100%" height="480"/, { timeout: 1_000 })
+  }).toPass({ timeout: 15_000 })
 })
 
 test('another site shows the file, with a way to BlueDrive in a tab of its own', async ({ page, baseURL }) => {
