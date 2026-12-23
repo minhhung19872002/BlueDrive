@@ -100,23 +100,23 @@ test('readers see the places; tall content pushes the rest down; phones get one 
   await page.setViewportSize({ width: 1440, height: 1000 })
   const tall = { ...part('tall', { x: 0, y: 0, w: 4, h: 2 }), props: { html: '<p>line</p>'.repeat(30) } }
   await openEditor(page, [{ id: 's1', layout: 'flexible', columns: [{ webParts: [part('below', { x: 0, y: 2, w: 12, h: 2 }), tall, part('right', { x: 8, y: 0, w: 4, h: 2 })] }] }])
-  // The dialog zooms in: measured half-way, everything is smaller (CI).
-  const zoomedIn = (dialog: string) =>
-    expect.poll(() => page.locator(dialog).evaluate((e) => Math.abs(e.getBoundingClientRect().width - (e as HTMLElement).offsetWidth))).toBeLessThan(0.6)
   await page.getByRole('button', { name: 'Desktop preview' }).click()
   const items = page.locator('.ant-modal .bs-flex-item')
   await expect(items).toHaveText([/line/, 'right', 'below'])
-  await zoomedIn('.ant-modal')
-  const [t, r, b] = await Promise.all([0, 1, 2].map(async (i) => (await items.nth(i).boundingBox())!))
-  expect(t!.height).toBeGreaterThan(600)
-  expect(r!.x).toBeGreaterThan(t!.x + t!.width)
-  expect(b!.y).toBeGreaterThanOrEqual(t!.y + t!.height)
-  expect(b!.width).toBeGreaterThan(t!.width * 2.5)
+  // The dialog opens with a zoom: measured again until it stands still.
+  await expect(async () => {
+    const [t, r, b] = await Promise.all([0, 1, 2].map(async (i) => (await items.nth(i).boundingBox())!))
+    expect(t!.height).toBeGreaterThan(600)
+    expect(r!.x).toBeGreaterThan(t!.x + t!.width)
+    expect(b!.y).toBeGreaterThanOrEqual(t!.y + t!.height)
+    expect(b!.width).toBeGreaterThan(t!.width * 2.5)
+  }).toPass({ timeout: 15_000 })
   await page.locator('.ant-modal-close').click()
   await page.getByRole('button', { name: 'Mobile preview' }).click()
   const phone = page.locator('.bs-preview-mobile .bs-flex-item')
   await expect(phone).toHaveCount(3)
-  await zoomedIn('.ant-modal:has(.bs-preview-mobile)')
-  const xs = await Promise.all([0, 1, 2].map(async (i) => (await phone.nth(i).boundingBox())!.x))
-  expect(new Set(xs.map(Math.round)).size).toBe(1)
+  await expect(async () => {
+    const xs = await Promise.all([0, 1, 2].map(async (i) => (await phone.nth(i).boundingBox())!.x))
+    expect(new Set(xs.map(Math.round)).size).toBe(1)
+  }).toPass({ timeout: 15_000 })
 })
