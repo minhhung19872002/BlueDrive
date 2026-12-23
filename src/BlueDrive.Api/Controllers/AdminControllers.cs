@@ -200,7 +200,8 @@ public class CatalogsController : ApiControllerBase
 public class SettingsController : ApiControllerBase
 {
     [HttpGet, HasPermission(Perm.SettingsView)]
-    public Task<IReadOnlyList<SettingDto>> List() => Mediator.Send(new ListSettingsQuery());
+    public async Task<IReadOnlyList<SettingDto>> List() => (await Mediator.Send(new ListSettingsQuery()))
+        .Select(s => s with { Group = Localization.ServerText.Localize(s.Group), Label = Localization.ServerText.Localize(s.Label) }).ToList();
 
     /// <summary>Cập nhật nhiều cấu hình (tự ghi nhật ký thay đổi và audit config_change).</summary>
     [HttpPut, HasPermission(Perm.SettingsEdit)]

@@ -50,6 +50,14 @@ public sealed partial class ServerTextCatalogueTests
         missing.Should().BeEmpty("each Vietnamese message needs its English in src/BlueDrive.Api/Localization/ServerText.en.json");
     }
 
+    /// <summary>The settings page shows names and groups the server sends.</summary>
+    [Fact]
+    public void Every_setting_has_an_English_name()
+    {
+        var texts = BlueDrive.Application.Settings.SettingKeys.All.SelectMany(d => new[] { d.Group, d.Label }).Distinct();
+        texts.Where(t => VietnameseLetter.IsMatch(t) && !ServerText.Known.Contains(t)).Should().BeEmpty();
+    }
+
     [Fact]
     public void Templates_translate_their_values_too()
     {
@@ -121,8 +129,17 @@ public sealed class ServerLanguageTests(ApiFactory factory)
         en.GetProperty("title").GetString().Should().Be("Not found");
         en.GetProperty("detail").GetString().Should().MatchRegex("^[ -~]+$", "no Vietnamese letters");
 
+        (await SettingLabelAsync(admin)).Should().Be("Largest upload (MB)");
+
         admin.DefaultRequestHeaders.AcceptLanguage.ParseAdd("vi");
         var vi = System.Text.Json.JsonDocument.Parse(await (await admin.GetAsync(missing)).Content.ReadAsStringAsync()).RootElement;
         vi.GetProperty("title").GetString().Should().Be("Không tìm thấy");
+        (await SettingLabelAsync(admin)).Should().Be("Kích thước tải lên tối đa (MB)");
+    }
+
+    private static async Task<string?> SettingLabelAsync(HttpClient client)
+    {
+        var settings = System.Text.Json.JsonDocument.Parse(await client.GetStringAsync("/api/v1/settings")).RootElement;
+        return settings.EnumerateArray().Single(s => s.GetProperty("key").GetString() == "upload.max_size_mb").GetProperty("label").GetString();
     }
 }
