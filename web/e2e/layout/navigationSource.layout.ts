@@ -25,6 +25,6 @@ test('the site navigation is taken from a term set', async ({ page }) => {
   await expect.poll(() => sent).toEqual([{ termSetId: null }])
   await panel.getByText('From a term set', { exact: true }).click()
   await expect(panel.getByRole('button', { name: 'Add link' })).toBeHidden()
-  await pick(panel.getByRole('combobox', { name: 'Term set' }), 'Main menu')
+  await pick(panel.getByRole('combobox', { name: 'Term set' }), 'Main menu', () => sent.length > 1)
   await expect.poll(() => sent).toEqual([{ termSetId: null }, { termSetId: 'set1' }])
 })
