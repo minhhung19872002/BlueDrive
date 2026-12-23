@@ -33,7 +33,15 @@ export const vi = {
     groups: 'Nhóm',
     more: 'Thêm',
   },
+  notifications: {
+    empty: 'Chưa có thông báo',
+    emptyHint: 'Ở đây báo cho bạn khi có người chia sẻ tệp, bình luận hoặc nhắc đến bạn.',
+    markAllRead: 'Đánh dấu tất cả đã đọc',
+    unread: 'Chưa đọc',
+    bell: 'Thông báo, {n} chưa đọc',
+  },
   titles: {
+    notifications: 'Thông báo',
     cameraUpload: 'Tự động tải ảnh',
     shareIn: 'Lưu vào BlueDrive',
     offline: 'Tệp trên thiết bị',

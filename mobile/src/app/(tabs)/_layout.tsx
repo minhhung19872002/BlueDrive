@@ -1,8 +1,9 @@
 import { router } from 'expo-router';
 import { Tabs } from 'expo-router/js-tabs';
-import { Pressable, type ColorValue } from 'react-native';
+import { Pressable, StyleSheet, Text, View, type ColorValue } from 'react-native';
 
 import { Icon, type IconName } from '@/components/ui';
+import { useUnreadCount } from '@/features/notifications';
 import { t } from '@/i18n';
 import { useColors } from '@/theme';
 
@@ -14,10 +15,27 @@ function tabIcon(name: IconName, focusedName: IconName) {
 
 export default function TabsLayout() {
   const c = useColors();
-  const searchButton = () => (
-    <Pressable onPress={() => router.push('/search')} hitSlop={10} style={{ paddingHorizontal: 16 }} accessibilityLabel={t('titles.search')}>
-      <Icon name="magnify" color={c.text} />
-    </Pressable>
+  const unread = useUnreadCount();
+  const headerButtons = () => (
+    <View style={styles.buttons}>
+      <Pressable
+        onPress={() => router.push('/notifications')}
+        hitSlop={10}
+        style={styles.button}
+        accessibilityRole="button"
+        accessibilityLabel={unread > 0 ? t('notifications.bell', { n: unread }) : t('titles.notifications')}
+      >
+        <Icon name="bell-outline" color={c.text} />
+        {unread > 0 ? (
+          <View style={[styles.badge, { backgroundColor: c.danger }]}>
+            <Text style={styles.badgeText}>{unread > 99 ? '99+' : unread}</Text>
+          </View>
+        ) : null}
+      </Pressable>
+      <Pressable onPress={() => router.push('/search')} hitSlop={10} style={styles.button} accessibilityRole="button" accessibilityLabel={t('titles.search')}>
+        <Icon name="magnify" color={c.text} />
+      </Pressable>
+    </View>
   );
   return (
     <Tabs
@@ -27,7 +45,7 @@ export default function TabsLayout() {
         tabBarStyle: { backgroundColor: c.surface, borderTopColor: c.border },
         headerStyle: { backgroundColor: c.surface },
         headerTintColor: c.text,
-        headerRight: searchButton,
+        headerRight: headerButtons,
       }}
     >
       <Tabs.Screen name="index" options={{ title: t('tabs.home'), headerTitle: t('app.name'), tabBarIcon: tabIcon('home-outline', 'home') }} />
@@ -38,3 +56,10 @@ export default function TabsLayout() {
     </Tabs>
   );
 }
+
+const styles = StyleSheet.create({
+  buttons: { flexDirection: 'row', paddingRight: 8 },
+  button: { paddingHorizontal: 10 },
+  badge: { position: 'absolute', top: -5, right: 2, minWidth: 17, height: 17, borderRadius: 9, paddingHorizontal: 4, alignItems: 'center', justifyContent: 'center' },
+  badgeText: { color: '#fff', fontSize: 10, fontWeight: '700' },
+});

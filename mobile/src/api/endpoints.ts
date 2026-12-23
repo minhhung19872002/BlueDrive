@@ -1,7 +1,7 @@
 import { t } from '@/i18n';
 import { absoluteUrl, api, ApiError, parseError, USER_AGENT } from './client';
 import type {
-  DownloadUrl, DriveItem, FileDetail, FolderInfo, FolderTreeNode, ItemPermissions, ItemRef, OfficeConfig, Paged,
+  AppNotification, DownloadUrl, DriveItem, FileDetail, FolderInfo, FolderTreeNode, ItemPermissions, ItemRef, OfficeConfig, Paged,
   PermissionLevel, PersonalDashboard, SearchResult, SharedItem, ShareLink, ShareTarget, UserGroup, UserLookup, UserProfile, Vault, Workspace, WorkspaceType,
 } from './types';
 
@@ -21,6 +21,14 @@ export const feedbackApi = {
   /** The server keeps the sender only with contactAllowed. */
   send: (body: { kind: FeedbackKind; rating: number | null; text: string; area: FeedbackArea; platform: 'android' | 'ios'; appVersion: string; contactAllowed: boolean }) =>
     api<void>('/feedback', { method: 'POST', body, responseType: 'none' }),
+};
+
+// ---------- Notifications ----------
+export const notificationApi = {
+  list: (page: number) => api<Paged<AppNotification>>('/notifications', { query: { page, pageSize: PAGE_SIZE } }),
+  unreadCount: () => api<{ count: number }>('/notifications/unread-count'),
+  /** No ids: all of them. */
+  markRead: (ids: string[]) => api<{ updated: number }>('/notifications/mark-read', { method: 'POST', body: ids }),
 };
 
 // ---------- Personal Vault (OD-013) ----------

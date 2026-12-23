@@ -119,6 +119,7 @@ export default function RootLayout() {
                   <Stack.Screen name="search" options={{ title: t('titles.search') }} />
                   <Stack.Screen name="starred" options={{ title: t('titles.starred') }} />
                   <Stack.Screen name="camera-upload" options={{ title: t('titles.cameraUpload') }} />
+                  <Stack.Screen name="notifications" options={{ title: t('titles.notifications') }} />
                   <Stack.Screen name="settings" options={{ title: t('titles.settings') }} />
                   <Stack.Screen name="feedback" options={{ title: t('titles.feedback') }} />
                 </Stack.Protected>

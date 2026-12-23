@@ -17,6 +17,17 @@ export interface Paged<T> {
   pageSize: number;
 }
 
+/** A row of the bell: title and body come in the language of the app. */
+export interface AppNotification {
+  id: string;
+  type: string;
+  title: string;
+  body: string | null;
+  link: string | null;
+  isRead: boolean;
+  createdAt: string;
+}
+
 export interface UserProfile {
   id: string;
   username: string;

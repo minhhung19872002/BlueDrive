@@ -35,7 +35,15 @@ export const en: typeof vi = {
     groups: 'Groups',
     more: 'More',
   },
+  notifications: {
+    empty: 'No notifications',
+    emptyHint: 'You are told here when someone shares a file with you, comments or mentions you.',
+    markAllRead: 'Mark all as read',
+    unread: 'Unread',
+    bell: 'Notifications, {n} unread',
+  },
   titles: {
+    notifications: 'Notifications',
     cameraUpload: 'Camera upload',
     shareIn: 'Save to BlueDrive',
     offline: 'Offline files',
