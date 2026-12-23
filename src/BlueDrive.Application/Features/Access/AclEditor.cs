@@ -188,17 +188,24 @@ public sealed class AclEditor(IAppDbContext db, TimeProvider clock)
     }
 
     /// <summary>scope_grants of one scope = OR of its live entries per principal.</summary>
-    public async Task RefreshGrantsAsync(Guid scopeId, CancellationToken ct)
+    public Task RefreshGrantsAsync(Guid scopeId, CancellationToken ct) => RefreshGrantsAsync([scopeId], ct);
+
+    /// <summary>
+    /// The same for many scopes, read and saved once: a save per scope looks through every tracked row each time, which made a rebuild
+    /// of an organisation with many Spaces take minutes.
+    /// </summary>
+    public async Task RefreshGrantsAsync(IReadOnlyCollection<Guid> scopeIds, CancellationToken ct)
     {
+        if (scopeIds.Count == 0) return;
         var now = clock.GetUtcNow().UtcDateTime;
-        var live = await db.AclEntries.AsNoTracking().Where(e => e.ScopeId == scopeId && e.AppliesToChildren && (e.ExpiresAt == null || e.ExpiresAt > now))
-            .Join(db.PermissionLevels, e => e.PermissionLevelId, l => l.Id, (e, l) => new { e.PrincipalId, l.Permissions }).ToListAsync(ct);
-        var wanted = live.GroupBy(x => x.PrincipalId).ToDictionary(g => g.Key, g => g.Aggregate(AccessRight.None, (m, x) => m | x.Permissions));
-        var rows = await db.ScopeGrants.Where(g => g.ScopeId == scopeId).ToListAsync(ct);
+        var live = await db.AclEntries.AsNoTracking().Where(e => scopeIds.Contains(e.ScopeId) && e.AppliesToChildren && (e.ExpiresAt == null || e.ExpiresAt > now))
+            .Join(db.PermissionLevels, e => e.PermissionLevelId, l => l.Id, (e, l) => new { e.ScopeId, e.PrincipalId, l.Permissions }).ToListAsync(ct);
+        var wanted = live.GroupBy(x => (x.ScopeId, x.PrincipalId)).ToDictionary(g => g.Key, g => g.Aggregate(AccessRight.None, (m, x) => m | x.Permissions));
+        var rows = await db.ScopeGrants.Where(g => scopeIds.Contains(g.ScopeId)).ToListAsync(ct);
         foreach (var row in rows)
-            if (wanted.Remove(row.PrincipalId, out var rights)) row.Permissions = rights;
+            if (wanted.Remove((row.ScopeId, row.PrincipalId), out var rights)) row.Permissions = rights;
             else db.ScopeGrants.Remove(row);
-        db.ScopeGrants.AddRange(wanted.Select(w => new ScopeGrant { ScopeId = scopeId, PrincipalId = w.Key, Permissions = w.Value }));
+        db.ScopeGrants.AddRange(wanted.Select(w => new ScopeGrant { ScopeId = w.Key.ScopeId, PrincipalId = w.Key.PrincipalId, Permissions = w.Value }));
         await db.SaveChangesAsync(ct);
     }
 

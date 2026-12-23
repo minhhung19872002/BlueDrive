@@ -1663,3 +1663,5 @@ Mã ở `src/BlueDrive.Api/BlueAdmin/`, phép thử `BlueAdminContractTests`.
   nhập (cookie 14 ngày, trượt), nên claim quá 7 ngày kể từ `iat` coi như không có. Ứng dụng desktop nhận 503 như giới hạn mạng: nó chờ và giữ tệp, vì 403 bị hiểu là từ chối từng tệp. Không cho đặt
   khi phiên của quản trị viên không có claim (BlueID chưa kiểm: mọi thiết bị sẽ thành thiết bị lạ), và không cho đặt "chặn" từ thiết bị lạ. Site bị chặn trả lời 403 kèm lý do thay vì 404, chỉ cho
   người vốn có quyền ở đó.
+- **Dựng lại mô hình quyền (2026-12-24).** `scope_grants` của mọi gốc được đọc và lưu một lượt. Trước đó mỗi Space / kho cá nhân một lần `SaveChanges`, mỗi lần EF quét lại mọi dòng đang theo dõi, nên
+  thời gian tăng theo bình phương: thêm 300 nhóm mất 138 giây, nay 5 giây (máy dev). Việc này giữ khoá phép chiếu, nên trong lúc đó mọi thay đổi thành viên phải chờ. Phép thử đếm số lần lưu, không đo giờ.

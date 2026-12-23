@@ -185,9 +185,13 @@ public class PermissionModelTests(ApiFactory factory)
         }
 
         // Spec 12: on random pairs from the whole database (every other test's data too), the new rights are never below the old ones.
-        var report = await (await admin.GetAsync("/api/v1/admin/permission-model/verify?samples=3000&seed=7")).ReadJsonAsync();
-        report.GetProperty("pairs").GetInt32().Should().BeGreaterThan(100);
-        report.GetProperty("narrower").GetArrayLength().Should().Be(0, report.GetProperty("narrower").ToString());
+        // Three calls: each pair costs a dozen queries, and one call for all of them passed the client's time limit on a busy machine.
+        foreach (var seed in new[] { 7, 8, 9 })
+        {
+            var report = await (await admin.GetAsync($"/api/v1/admin/permission-model/verify?samples=1000&seed={seed}")).ReadJsonAsync();
+            report.GetProperty("pairs").GetInt32().Should().BeGreaterThan(100);
+            report.GetProperty("narrower").GetArrayLength().Should().Be(0, report.GetProperty("narrower").ToString());
+        }
 
         // Perm-Phase 2: the engine on the API, and "Kiểm tra quyền" explains where a right comes from.
         var effective = await (await admin.GetAsync($"/api/v1/items/{inC}/effective-permissions?user={inGroupId}")).ReadJsonAsync();
@@ -211,5 +215,33 @@ public class PermissionModelTests(ApiFactory factory)
         await (await admin.PostAsync("/api/v1/admin/permission-model/rebuild", null)).ReadJsonAsync();
         using (var scope = factory.Services.CreateScope())
             (await scope.ServiceProvider.GetRequiredService<AppDbContext>().Libraries.AnyAsync(l => l.Id == PermissionProjection.LibraryOf(ws))).Should().BeTrue();
+    }
+
+    /// <summary>The scheduled rebuild saves a fixed number of times: once per Space made it take minutes for an organisation with many.</summary>
+    [Fact]
+    public async Task A_rebuild_saves_as_often_for_many_spaces_as_for_few()
+    {
+        var (_, ownerId, _) = await factory.CreateUserClientAsync("bien_tap");
+        using var scope = factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        // Rolled back at the end: the other tests share this database.
+        await using var tx = await db.Database.BeginTransactionAsync();
+        var added = Enumerable.Range(1, 20).Select(i => new Workspace { Name = $"Nhóm dựng lại {i}", OwnerId = ownerId, Type = WorkspaceType.Group }).ToList();
+        db.Workspaces.AddRange(added);
+        await db.SaveChangesAsync();
+        var saves = 0;
+        db.SavedChanges += (_, _) => saves++;
+        await scope.ServiceProvider.GetRequiredService<PermissionProjection>().RebuildAsync(CancellationToken.None);
+        saves.Should().BeLessThan(10);
+
+        // Every root lets its own groups in, each with the rights of its level.
+        var ids = added.Select(w => w.Id).ToList();
+        var levels = await db.PermissionLevels.AsNoTracking().ToDictionaryAsync(l => l.Id, l => l.Permissions);
+        var wanted = (await db.AclEntries.AsNoTracking().Where(e => ids.Contains(e.ScopeId)).ToListAsync())
+            .GroupBy(e => (e.ScopeId, e.PrincipalId)).Select(g => (g.Key.ScopeId, g.Key.PrincipalId, g.Aggregate(AccessRight.None, (m, e) => m | levels[e.PermissionLevelId]))).ToList();
+        wanted.Select(w => w.ScopeId).Distinct().Should().HaveCount(ids.Count);
+        (await db.ScopeGrants.AsNoTracking().Where(g => ids.Contains(g.ScopeId)).ToListAsync())
+            .Select(g => (g.ScopeId, g.PrincipalId, g.Permissions)).Should().BeEquivalentTo(wanted);
+        await tx.RollbackAsync();
     }
 }

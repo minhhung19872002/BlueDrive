@@ -18,7 +18,7 @@ Bảng theo dõi: `docs/so-sanh-onedrive.md` và `docs/so-sanh-sharepoint.md`. K
 | OD-168 | Màn Thông báo trong app di động; thông báo và email đọc được bằng tiếng Anh | 805093f, 89641f6 |
 | OD-172 | Thông báo đẩy tới app di động (mã và phép thử với máy chủ giả; chờ khoá Firebase/Apple) | 3d322d8 |
 | OD-021 | Nhãn máy chủ gửi (cấp quyền, nguồn quyền, ghi chú phiên bản), báo cáo và tệp xuất đọc được bằng tiếng Anh; đổi ngôn ngữ thì dữ liệu đổi theo ngay (vẫn "Một phần": hai ngôn ngữ) | 582a8ba |
-| OD-086, SP-296 | Thiết bị không phải của tổ chức: chỉ web hoặc chặn, cho cả tổ chức và từng site | commit "limit or block devices that are not the organisation's" |
+| OD-086, SP-296 | Thiết bị không phải của tổ chức: chỉ web hoặc chặn, cho cả tổ chức và từng site | `00ae03c` |
 | OD-170 | Thông báo và email khi người khác sửa tệp của mình | da8a547 |
 | OD-147 | Ngày chụp, máy ảnh, nơi chụp (EXIF) trong Chi tiết | 86cb9d7 |
 | SP-202 | Cột "Vị trí" cho danh sách | be5a068 |

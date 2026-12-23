@@ -445,7 +445,7 @@ public sealed class PermissionProjection(IAppDbContext db, TimeProvider clock, A
         await db.SaveChangesAsync(ct);
         await BumpMembershipVersionsAsync(affected, ct);
         if (!import)
-            foreach (var root in rootIds) await editor.RefreshGrantsAsync(root, ct);
+            await editor.RefreshGrantsAsync(rootIds, ct);
         Detach();
         if (own is not null)
         {
