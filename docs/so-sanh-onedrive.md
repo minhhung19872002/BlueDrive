@@ -27,13 +27,13 @@ Chỉ ghi `Có` khi thấy bằng chứng trong mã; chỗ chưa xác nhận ghi
 | 5. Phiên bản và khôi phục | 8 | 0 | 0 | 0 | 0 | 8 |
 | 6. Đồng bộ (Desktop) | 17 | 2 | 0 | 0 | 0 | 19 |
 | 7. Xem và soạn thảo | 18 | 0 | 0 | 0 | 1 | 19 |
-| 8. Bảng chi tiết, hoạt động, thuộc tính, nhãn | 10 | 1 | 0 | 0 | 0 | 11 |
-| 9. Tìm kiếm, sắp xếp, lọc, dạng xem | 13 | 1 | 0 | 0 | 0 | 14 |
+| 8. Bảng chi tiết, hoạt động, thuộc tính, nhãn | 11 | 0 | 0 | 0 | 0 | 11 |
+| 9. Tìm kiếm, sắp xếp, lọc, dạng xem | 14 | 0 | 0 | 0 | 0 | 14 |
 | 10. Yêu thích, lối tắt, thư viện dùng chung | 6 | 0 | 0 | 0 | 0 | 6 |
 | 11. Thông báo, email, hoạt động | 10 | 0 | 1 | 0 | 0 | 11 |
 | 12. Liên quan quản trị (người dùng thấy) | 10 | 0 | 0 | 0 | 2 | 12 |
 | 13. Di động và máy tính | 13 | 1 | 0 | 0 | 0 | 14 |
-| **Tổng** | **185** | **8** | **1** | **2** | **8** | **204** |
+| **Tổng** | **187** | **6** | **1** | **2** | **8** | **204** |
 
 ## 1. Shell / điều hướng
 
@@ -215,7 +215,7 @@ Chỉ ghi `Có` khi thấy bằng chứng trong mã; chỗ chưa xác nhận ghi
 | OD-139 | Hoạt động của tệp trong bảng chi tiết | Có | Tab *Hoạt động* trong chi tiết tệp (`FileActivityPanel`, `GET /files/{id}/activity`): tạo, tải lên, sửa, đổi tên, di chuyển, chia sẻ, bình luận, duyệt, khôi phục — ai, khi nào; không lộ chi tiết nhật ký; phép thử `FileActivityTests` | S: See file details in OneDrive |
 | OD-140 | Ai đã xem tệp (Viewers) | Có | `FileViewersSection`; API `GET /files/{id}/viewers`; `FileViewersTests`, E2E `file-viewers.spec.ts` | S: See who has viewed your file |
 | OD-141 | Ai có quyền (trong bảng chi tiết) | Có | `info.whoHasAccess`, `AccessSummary` | S: Manage access in OneDrive |
-| OD-142 | Tags (OneDrive cá nhân: tự gắn thẻ ảnh) | Một phần | Thẻ do người dùng gõ (`drive.tags`, sửa hàng loạt); không tự gắn thẻ ảnh | S: Tag photos in OneDrive |
+| OD-142 | Tags (OneDrive cá nhân: tự gắn thẻ ảnh) | Có | Thẻ do người dùng gõ (`drive.tags`, sửa hàng loạt); ảnh được tự nhận ra vật thể và cảnh (216 nhãn, tiếng Anh và tiếng Việt, tối đa 6 mỗi ảnh), hiện ở dòng *Trong ảnh* của bảng thông tin: bấm để tìm ảnh cùng nhãn, người sửa được tệp bỏ được nhãn sai. Mô hình SigLIP 2 chạy trong Worker, ảnh không rời máy chủ (`PictureLabelJob`, `picture_labels`; `PictureLabelTests`, `pictureLabels.layout.ts`) | S: Tag photos in OneDrive |
 | OD-143 | Mô tả / tiêu đề tệp | Có | `MetadataEditor`; `PUT /files/metadata` | S: See file details in OneDrive |
 | OD-144 | Sensitivity labels | Có | Nhãn phân loại của BlueDrive (`/admin/labels`, *Đổi nhãn*, kế thừa thư mục → Space); không phải Purview | L/purview/sensitivity-labels-sharepoint-onedrive-files |
 | OD-145 | Retention label trên từng tệp | Có | Quản trị gắn chính sách lưu giữ vào một nhãn (`/admin/retention`, phạm vi *Nhãn*); người sửa được tệp tự gắn nhãn đó (*Đổi nhãn*, ô chọn ghi "lưu giữ N năm", `LabelDto.RetentionYears`), bảng *Chi tiết* hiện *Lưu giữ: được giữ đến …* kèm tên chính sách (`FileDetailDto.RetainUntil`; giữ pháp lý không lộ cho người dùng). Tệp bị xoá trong thời hạn vào kho lưu giữ (`AdvancedAdminTests.A_label_bound_to_retention…`) | L/purview/retention |
@@ -230,7 +230,7 @@ Chỉ ghi `Có` khi thấy bằng chứng trong mã; chỗ chưa xác nhận ghi
 | OD-149 | Tìm theo nội dung tài liệu | Có | Toàn văn Word/Excel/PowerPoint/ODF/PDF có lớp chữ, đoạn trích tô sáng, không dấu (`f_unaccent`) | S: Search for files in OneDrive |
 | OD-150 | Bộ lọc tìm kiếm (loại, người, ngày) | Có | Loại, định dạng, danh mục, đơn vị, người đăng, thời gian, dung lượng, thẻ, phạm vi | S: Search for files in OneDrive |
 | OD-151 | Tìm trong thư mục hiện tại | Có | `drive.searchInFolder` | S: Search for files in OneDrive |
-| OD-152 | Tìm ảnh theo nội dung/OCR | Một phần | Chữ trong ảnh và PDF quét (50 trang đầu) tìm được, tiếng Việt và tiếng Anh: Tesseract trong Worker, hàng đợi riêng (`Ocr`, `OcrJob`, `file_texts.needs_ocr`; `DocumentTextTests`, `SearchTests`); chưa tìm được theo vật thể trong ảnh ("bãi biển", "con mèo") | S: Search for files in OneDrive |
+| OD-152 | Tìm ảnh theo nội dung/OCR | Có | Vật thể và cảnh trong ảnh ("bãi biển", "bai bien", "beach"; `PictureLabelTests`). Chữ trong ảnh và PDF quét (50 trang đầu) tìm được, tiếng Việt và tiếng Anh: Tesseract trong Worker, hàng đợi riêng (`Ocr`, `OcrJob`, `file_texts.needs_ocr`; `DocumentTextTests`, `SearchTests`) | S: Search for files in OneDrive |
 | OD-153 | Sắp xếp (tên, ngày sửa, kích thước) | Có | `ExplorerToolbar` (`drive.sort.*`) | S: Find your way around OneDrive for work or school |
 | OD-154 | List view | Có | `drive.viewList` — `ItemListView` | S: Find your way around OneDrive for work or school |
 | OD-155 | Compact list | Có | Dạng xem thứ ba *Danh sách gọn* trên thanh công cụ của thư mục (dòng thấp, biểu tượng nhỏ), nhớ theo trình duyệt cùng lựa chọn danh sách/lưới | S: Find your way around OneDrive for work or school |

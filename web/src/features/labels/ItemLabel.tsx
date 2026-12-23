@@ -35,7 +35,7 @@ export default function ItemLabel({ itemId }: { itemId: string }) {
     <>
       <Space wrap size={4}>
         {current ? (
-          <Tag color={current.color} icon={<TagOutlined />}>
+          <Tag color={current.color} icon={<TagOutlined />} style={{ whiteSpace: "normal" }}>
             {current.name}
           </Tag>
         ) : (

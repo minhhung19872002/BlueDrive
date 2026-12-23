@@ -81,6 +81,7 @@ public partial class AppDbContext : DbContext, IAppDbContext, IDataProtectionKey
     public DbSet<OwnershipTransfer> OwnershipTransfers => Set<OwnershipTransfer>();
     public DbSet<WorkspaceGroupMember> WorkspaceGroupMembers => Set<WorkspaceGroupMember>();
     public DbSet<FileText> FileTexts => Set<FileText>();
+    public DbSet<PictureLabelSet> PictureLabels => Set<PictureLabelSet>();
     public DbSet<Space> Spaces => Set<Space>();
     public DbSet<PersonalDrive> PersonalDrives => Set<PersonalDrive>();
     public DbSet<Library> Libraries => Set<Library>();
@@ -516,6 +517,17 @@ public partial class AppDbContext : DbContext, IAppDbContext, IDataProtectionKey
         b.Entity<Comment>().HasIndex(x => new { x.FileId, x.CreatedAt });
         b.Entity<Notification>().HasIndex(x => new { x.UserId, x.IsRead, x.CreatedAt });
         b.Entity<SavedSearch>().HasIndex(x => x.UserId);
+        b.Entity<PictureLabelSet>(e =>
+        {
+            e.HasKey(x => x.FileId);
+            e.HasOne<StoredFile>().WithOne().HasForeignKey<PictureLabelSet>(x => x.FileId).OnDelete(DeleteBehavior.Cascade);
+            if (Database.IsNpgsql())
+            {
+                e.Property<NpgsqlTsVector>("WordsVector").HasComputedColumnSql("setweight(to_tsvector('simple', f_unaccent(words)), 'D')", stored: true);
+                e.HasIndex("WordsVector").HasMethod("GIN");
+            }
+        });
+
 
         b.Entity<AuditLog>(e =>
         {

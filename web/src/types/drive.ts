@@ -146,6 +146,8 @@ export interface FileDetail {
   watermark?: boolean
   /** OD-145: the retention policy keeping the file (through its label, library…) and until when. */
   retentionName?: string | null
+  /** What a picture shows, recognised by the server (OD-142). */
+  pictureLabels?: { code: string; en: string; vi: string }[] | null
   retainUntil?: string | null
   /** EXIF of a photo (OD-147); takenAt is the camera's clock without a zone. */
   photo?: { takenAt: string | null; camera: string | null; latitude: number | null; longitude: number | null } | null

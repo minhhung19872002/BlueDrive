@@ -1631,3 +1631,9 @@ Mã ở `src/BlueDrive.Api/BlueAdmin/`, phép thử `BlueAdminContractTests`.
   Wikimedia Commons vì không cần khoá; Openverse cho người gọi ẩn danh 10 lượt tìm mỗi ngày (đo 2026-12-23) nên không dùng được. Chỉ nhận ảnh phạm vi công cộng / CC0 không
   có hạn chế khác, nên trang không phải ghi nguồn; giấy phép được kiểm lại lúc lấy ảnh. Trình duyệt không gọi ra ngoài (CSP `img-src 'self'`): ảnh nhỏ đi qua máy chủ, chỉ từ hai
   máy chủ ảnh của Wikimedia, không theo chuyển hướng. Mặc định tắt vì từ khoá rời tổ chức. Wikimedia hay trả "too busy" → thử lại tối đa hai lần. Ảnh chọn đi qua đường tải tệp thường.
+- **OD-142 / OD-152 nhận ra vật thể trong ảnh (2026-12-23).** Mô hình SigLIP 2 (`google/siglip2-base-patch16-224`, Apache-2.0) chạy bằng ONNX Runtime trong Worker, không gọi dịch vụ ngoài. Chỉ
+  nửa đọc ảnh nằm trong image (55 MB, bản `q4f16`, tải lúc dựng image, kiểm SHA-256); nửa đọc chữ chỉ dùng một lần để tính véc-tơ của 216 nhãn (`scripts/picture-labels.py` →
+  `PictureLabels.bin`), nên thêm nhãn là sửa `PictureLabels.txt` rồi chạy lại. Bản 8 bit bị loại: véc-tơ chỉ giống bản gốc 0,75, còn `q4f16` là 0,96 và nhỏ hơn. Ngưỡng 0,095 và
+  không kém nhãn đầu quá 0,04, tối đa 6 nhãn, chọn trên 58 ảnh của Wikimedia Commons: ưu tiên không đoán bừa, nên có ảnh không có nhãn nào. Bảng riêng `picture_labels` thay vì thêm cột
+  vào `file_texts` (thêm cột tính sẵn ghi lại cả bảng). Nhãn không đi vào bộ gắn nhãn bảo mật tự động (`AutoLabeler`): máy nhận nhầm thì không được đổi quyền của tệp. Nhãn người dùng đã bỏ
+  không quay lại khi có phiên bản mới. Không nhận diện khuôn mặt.

@@ -20,6 +20,7 @@ import { APPROVAL_COLORS, folderUrl } from '../utils'
 import AccessSummary from './AccessSummary'
 import FileViewersSection from './FileViewersSection'
 import MetadataEditor from './MetadataEditor'
+import PictureLabels from './PictureLabels'
 
 export type InfoSubject =
   | { kind: 'file'; id: string }
@@ -154,10 +155,12 @@ function FileInfo({ id, onManageAccess }: { id: string; onManageAccess?: InfoPan
               </Descriptions.Item>
             )}
             <Descriptions.Item label={t('info.versions')}>
-              {t('info.versionsValue', { count: f.versions.length, current: current ? versionLabel(current) : '1' })}{' '}
-              <Button type="link" size="small" icon={<HistoryOutlined />} onClick={() => setVersionsOpen(true)} style={{ padding: 0, height: 'auto' }}>
-                {t('collab.versions.history')}
-              </Button>
+              <Space wrap size={[4, 0]}>
+                {t('info.versionsValue', { count: f.versions.length, current: current ? versionLabel(current) : '1' })}
+                <Button type="link" size="small" icon={<HistoryOutlined />} onClick={() => setVersionsOpen(true)} style={{ padding: 0, height: 'auto' }}>
+                  {t('collab.versions.history')}
+                </Button>
+              </Space>
             </Descriptions.Item>
             <Descriptions.Item label={t('info.approval')}>
               <Tag color={APPROVAL_COLORS[f.approvalStatus]}>{t(`approval.status.${f.approvalStatus}`)}</Tag>
@@ -186,6 +189,11 @@ function FileInfo({ id, onManageAccess }: { id: string; onManageAccess?: InfoPan
                 '—'
               )}
             </Descriptions.Item>
+            {!!f.pictureLabels?.length && (
+              <Descriptions.Item label={t('info.inPicture')}>
+                <PictureLabels fileId={f.id} labels={f.pictureLabels} canEdit={f.access.canEdit && !f.access.workspaceLocked} />
+              </Descriptions.Item>
+            )}
             <Descriptions.Item label={t('common.description')}>
               <span style={{ whiteSpace: 'pre-wrap' }}>{f.description || '—'}</span>
             </Descriptions.Item>

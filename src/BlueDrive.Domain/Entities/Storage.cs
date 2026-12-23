@@ -320,6 +320,18 @@ public class FileText
     public DateTime ExtractedAt { get; set; }
 }
 
+/// <summary>What the current version of a picture shows (OD-142): codes of PictureLabels.txt, best first. A row also marks the version as looked at.</summary>
+public class PictureLabelSet
+{
+    public Guid FileId { get; set; }
+    public Guid VersionId { get; set; }
+    public List<string> Labels { get; set; } = [];
+    /// <summary>Labels a person took off; they do not come back with a newer version.</summary>
+    public List<string> Removed { get; set; } = [];
+    /// <summary>Names of the labels in every language, for the search.</summary>
+    public string Words { get; set; } = "";
+}
+
 public class ShareLink : AuditableEntity
 {
     /// <summary>SHA-256 (hex) of the token; the token itself is never stored (new links: derived from the id with a server key).</summary>

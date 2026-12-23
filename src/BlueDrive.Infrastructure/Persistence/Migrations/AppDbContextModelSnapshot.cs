@@ -4847,6 +4847,52 @@ namespace BlueDrive.Infrastructure.Persistence.Migrations
                     b.ToTable("photo_album_members", (string)null);
                 });
 
+            modelBuilder.Entity("BlueDrive.Domain.Entities.PictureLabelSet", b =>
+                {
+                    b.Property<Guid>("FileId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("file_id");
+
+                    b.PrimitiveCollection<List<string>>("Labels")
+                        .IsRequired()
+                        .HasColumnType("text[]")
+                        .HasColumnName("labels");
+
+                    b.PrimitiveCollection<List<string>>("Removed")
+                        .IsRequired()
+                        .HasColumnType("text[]")
+                        .HasColumnName("removed");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<Guid>("VersionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("version_id");
+
+                    b.Property<string>("Words")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("words");
+
+                    b.Property<NpgsqlTsVector>("WordsVector")
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("tsvector")
+                        .HasColumnName("words_vector")
+                        .HasComputedColumnSql("setweight(to_tsvector('simple', f_unaccent(words)), 'D')", true);
+
+                    b.HasKey("FileId")
+                        .HasName("pk_picture_labels");
+
+                    b.HasIndex("WordsVector")
+                        .HasDatabaseName("ix_picture_labels_words_vector");
+
+                    NpgsqlIndexBuilderExtensions.HasMethod(b.HasIndex("WordsVector"), "GIN");
+
+                    b.ToTable("picture_labels", (string)null);
+                });
+
             modelBuilder.Entity("BlueDrive.Domain.Entities.Principal", b =>
                 {
                     b.Property<Guid>("TenantId")
@@ -9053,6 +9099,16 @@ namespace BlueDrive.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_photo_album_members_users_user_id");
+                });
+
+            modelBuilder.Entity("BlueDrive.Domain.Entities.PictureLabelSet", b =>
+                {
+                    b.HasOne("BlueDrive.Domain.Entities.StoredFile", null)
+                        .WithOne()
+                        .HasForeignKey("BlueDrive.Domain.Entities.PictureLabelSet", "FileId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_picture_labels_files_file_id");
                 });
 
             modelBuilder.Entity("BlueDrive.Domain.Entities.RolePermission", b =>

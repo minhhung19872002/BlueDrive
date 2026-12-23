@@ -50,6 +50,7 @@ public interface IAppDbContext
     DbSet<SiteColumn> SiteColumns { get; }
     DbSet<ContentTypeLink> ContentTypeLinks { get; }
     DbSet<FileText> FileTexts { get; }
+    DbSet<PictureLabelSet> PictureLabels { get; }
     DbSet<Space> Spaces { get; }
     DbSet<PersonalDrive> PersonalDrives { get; }
     DbSet<Library> Libraries { get; }

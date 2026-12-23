@@ -106,6 +106,7 @@ gì, kể cả liên kết công khai; ứng dụng desktop tạm dừng và t�
   - Ước lượng: với khoảng 100 người dùng đồng thời, thường chỉ một phần nhỏ mở Office cùng lúc; nếu thường xuyên có trên 20 người soạn thảo, cần mua giấy phép ONLYOFFICE Docs Enterprise (theo số kết nối) hoặc chuyển sang bản Developer, rồi thay image trong `deploy/docker-compose.yml` — không phải sửa mã BlueDrive.
   - Theo dõi: `docker compose logs onlyoffice | grep -i "connection"`; người dùng nên đóng tab tài liệu không còn dùng.
 - **Nhận dạng chữ trong ảnh và PDF quét**: Worker đọc từng ảnh một (khoảng 1–4 giây mỗi ảnh hoặc trang, ưu tiên thấp nhất), nên sau khi nâng cấp, kho có nhiều ảnh cần vài giờ tới vài ngày mới tìm được hết theo chữ. Tắt: `OCR_ENABLED=false` trong `deploy/.env`.
+- **Nhận ra vật thể và cảnh trong ảnh**: Worker xem ảnh thu nhỏ của từng ảnh (khoảng 1 giây mỗi ảnh, chung hàng đợi ưu tiên thấp với nhận dạng chữ, chạy 5 phút một lần), ảnh cũ cũng được xem dần sau khi nâng cấp. Mô hình nằm sẵn trong image Worker, chạy trên CPU và chiếm khoảng 230 MB RAM khi làm việc; ảnh không gửi ra ngoài. Tắt: `PICTURE_LABELS_ENABLED=false` trong `deploy/.env` (nhãn đã có vẫn còn).
 - **ClamAV**: tệp lớn hơn `CLAMAV_MAX_SCAN_MB` (mặc định 200 MB) không được quét, hiển thị "Bỏ qua quét (tệp quá lớn)" và tải được kèm cảnh báo. Tăng giới hạn thì clamd cần thêm RAM (khoảng 2–3 lần kích thước tệp). Khi ClamAV lỗi liên tục, tệp chuyển sang "Không quét được" sau 3 lần thử và hệ thống tạo cảnh báo *Không quét được mã độc*.
 
 ## 9. Sao lưu và phục hồi

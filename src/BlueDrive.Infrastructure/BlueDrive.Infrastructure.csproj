@@ -45,6 +45,7 @@
 
   <ItemGroup>
     <EmbeddedResource Include="Fonts\*.ttf" />
+    <EmbeddedResource Include="Media\PictureLabels.*" Exclude="Media\*.cs" />
     <EmbeddedResource Include="Office\Templates\*" />
     <EmbeddedResource Include="Persistence\Seed\Samples\*" />
   </ItemGroup>

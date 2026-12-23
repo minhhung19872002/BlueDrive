@@ -12,6 +12,7 @@ using Microsoft.AspNetCore.DataProtection;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Npgsql;
 
 namespace BlueDrive.Infrastructure;
@@ -125,6 +126,10 @@ public static class DependencyInjection
         services.AddScoped<Application.Features.Access.IAutoLabelQueue, Jobs.HangfireAutoLabelQueue>();
         services.AddScoped<Jobs.AutoLabelRescanJob>();
         services.AddScoped<Jobs.PermissionProjectionJob>();
+        services.AddScoped<Jobs.PictureLabelJob>();
+        services.AddSingleton<Media.PictureLabels>();
+        services.AddSingleton<Application.Features.Storage.IPictureLabelNames>(sp => sp.GetRequiredService<Media.PictureLabels>());
+        services.TryAddSingleton<Media.IPictureVectors, Media.NoPictureVectors>();
         services.AddScoped<Jobs.AclExpiryJob>();
 
         services.AddScoped<Application.Features.Search.IFileSearchService, Search.FileSearchService>();

@@ -1219,5 +1219,13 @@
  "Từ khoá tìm ảnh dài từ 1 đến 100 ký tự.": "Search words must be 1 to 100 characters long.",
  "Nguồn ảnh trên web đang không trả lời. Hãy thử lại sau ít phút.": "The web image source isn't answering. Try again in a few minutes.",
  "Quản trị viên chưa bật tìm ảnh trên web.": "Your administrator hasn't turned on web image search.",
- "Phần của trang mẫu thiếu \"columns\".": "A section of the template page has no \"columns\"."
+ "Phần của trang mẫu thiếu \"columns\".": "A section of the template page has no \"columns\".",
+ "Khối của trang mẫu thiếu \"type\".": "A web part of the template page has no \"type\".",
+ "Trang của mẫu site không gắn tệp được; hãy thêm ảnh sau khi tạo site.": "A template page cannot have files attached; add pictures after the site is created.",
+ "Tham chiếu \"{0}\" của mẫu thiếu tên.": "The template reference \"{0}\" has no name.",
+ "Không tìm thấy trang \"{0}\" của mẫu.": "The template page \"{0}\" was not found.",
+ "Không tìm thấy danh sách \"{0}\" của mẫu.": "The template list \"{0}\" was not found.",
+ "Tham chiếu \"{0}\" của mẫu không được hỗ trợ.": "The template reference \"{0}\" is not supported.",
+ "Hành động thiếu \"sections\".": "The action has no \"sections\".",
+ "Client secret quá dài.": "The client secret is too long."
 }

@@ -29,6 +29,7 @@ try
     builder.Services.AddScoped<ITenantSwitch>(sp => sp.GetRequiredService<BlueDrive.Infrastructure.Security.SystemTenantContext>());
     builder.Services.AddScoped<BlueDrive.Application.Features.Sync.ISyncNotifier, WorkerSyncNotifier>();
     builder.Services.AddApplication();
+    builder.Services.AddSingleton<BlueDrive.Infrastructure.Media.IPictureVectors, SiglipVectors>();
     builder.Services.AddInfrastructure(builder.Configuration);
     builder.Services.AddBlueDriveHangfire(builder.Configuration, runServer: !oneOff);
     if (!oneOff) builder.Services.AddHostedService<RecurringJobsRegistrar>();

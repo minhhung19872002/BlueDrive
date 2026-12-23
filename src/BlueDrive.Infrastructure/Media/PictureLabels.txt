@@ -1,0 +1,217 @@
+# What a picture can show (OD-142, OD-152): code | English name | Vietnamese name | words it is also found by | what the model is asked (scripts/picture-labels.py)
+person|person|người|people human người man woman|a person
+crowd|crowd|đám đông||a crowd of people
+baby|baby|em bé|infant trẻ sơ sinh|a baby
+child|child|trẻ em|kid trẻ con|a child
+portrait|portrait|chân dung||a portrait of a person
+group|group|nhóm người||a group of people posing together
+wedding|wedding|đám cưới||a wedding
+birthday|birthday|sinh nhật||a birthday party
+meeting|meeting|cuộc họp||people in a meeting
+conference|conference|hội nghị||a conference with an audience
+concert|concert|hoà nhạc||a concert on stage
+ceremony|ceremony|buổi lễ||a ceremony
+graduation|graduation|tốt nghiệp||a graduation ceremony
+parade|parade|diễu hành||a parade
+festival|festival|lễ hội||a festival
+fireworks|fireworks|pháo hoa||fireworks
+christmas|christmas|giáng sinh|noel|a christmas tree
+sport|sport|thể thao|sports|people playing sports
+football|football|bóng đá|soccer|a football match, soccer
+basketball|basketball|bóng rổ||a basketball game
+tennis|tennis|quần vợt||a tennis match
+swimming|swimming|bơi lội||people swimming
+running|running|chạy bộ||people running a race
+cycling|cycling|đạp xe||people cycling
+skiing|skiing|trượt tuyết||people skiing
+hiking|hiking|leo núi||people hiking
+fishing|fishing|câu cá||a person fishing
+dance|dance|múa||people dancing
+cat|cat|mèo|kitten mèo con|a cat
+dog|dog|chó|puppy cún|a dog
+bird|bird|chim||a bird
+fish|fish|cá||a fish
+horse|horse|ngựa||a horse
+cow|cow|bò||a cow
+pig|pig|lợn||a pig
+sheep|sheep|cừu||a sheep
+goat|goat|dê||a goat
+chicken|chicken|gà||a chicken
+duck|duck|vịt||a duck
+elephant|elephant|voi||an elephant
+monkey|monkey|khỉ||a monkey
+bear|bear|gấu||a bear
+lion|lion|sư tử||a lion
+tiger|tiger|hổ||a tiger
+rabbit|rabbit|thỏ||a rabbit
+butterfly|butterfly|bướm||a butterfly
+insect|insect|côn trùng||an insect
+snake|snake|rắn||a snake
+frog|frog|ếch||a frog
+turtle|turtle|rùa||a turtle
+flower|flower|hoa|flowers bông hoa|a flower
+rose|rose|hoa hồng||a rose
+lotus|lotus|hoa sen||a lotus flower
+tree|tree|cây||a tree
+forest|forest|rừng||a forest
+leaf|leaf|lá cây||leaves
+grass|grass|cỏ||a grass field
+garden|garden|vườn||a garden
+park|park|công viên||a park
+farm|farm|trang trại||a farm
+rice-field|rice field|ruộng lúa||a rice field
+mushroom|mushroom|nấm||a mushroom
+mountain|mountain|núi||mountains
+hill|hill|đồi||hills
+beach|beach|bãi biển||a beach
+sea|sea|biển|ocean đại dương|the sea
+lake|lake|hồ||a lake
+river|river|sông||a river
+waterfall|waterfall|thác nước||a waterfall
+island|island|đảo||an island
+desert|desert|sa mạc||a dry sandy desert landscape
+cave|cave|hang động||a cave
+rock|rock|đá||rocks
+snow|snow|tuyết||snow
+ice|ice|băng||ice
+rain|rain|mưa||rain
+fog|fog|sương mù||fog, misty weather
+cloud|cloud|mây||clouds in the sky
+sky|sky|bầu trời||the sky
+sunset|sunset|hoàng hôn||a sunset
+sunrise|sunrise|bình minh||a sunrise
+night|night|ban đêm||a scene at night
+rainbow|rainbow|cầu vồng||a rainbow
+moon|moon|mặt trăng||the moon
+stars|stars|sao trời||stars in the night sky
+fire|fire|lửa||fire
+flood|flood|lũ lụt||a flood
+city|city|thành phố|skyline|a city skyline
+street|street|đường phố|phố|a city street
+road|road|con đường||a road
+bridge|bridge|cầu||a bridge
+building|building|toà nhà|tòa nhà|a building
+skyscraper|skyscraper|nhà cao tầng||a skyscraper
+house|house|nhà|home căn nhà|a house
+church|church|nhà thờ||a church
+temple|temple|chùa|pagoda đền|a buddhist temple, pagoda
+mosque|mosque|nhà thờ hồi giáo||a mosque
+castle|castle|lâu đài||a castle
+tower|tower|tháp||a tower
+monument|monument|tượng đài||a monument
+statue|statue|tượng||a statue
+ruins|ruins|di tích||ancient ruins
+stadium|stadium|sân vận động||a stadium
+school|school|trường học||a school building
+classroom|classroom|lớp học||a classroom
+hospital|hospital|bệnh viện||a hospital
+library|library|thư viện||a library with bookshelves
+museum|museum|bảo tàng||a museum interior
+factory|factory|nhà máy||a factory
+warehouse|warehouse|nhà kho||a warehouse
+construction|construction|công trường|xây dựng|a construction site
+shop|shop|cửa hàng||a shop
+market|market|chợ||a street market
+restaurant|restaurant|nhà hàng||a restaurant
+office|office|văn phòng||an office interior
+kitchen|kitchen|nhà bếp||a kitchen
+bedroom|bedroom|phòng ngủ||a bedroom
+living-room|living room|phòng khách||a living room
+bathroom|bathroom|phòng tắm||a bathroom
+stairs|stairs|cầu thang||stairs
+door|door|cửa||a door
+window|window|cửa sổ||a window
+pool|pool|hồ bơi|bể bơi|a swimming pool
+playground|playground|sân chơi||a playground
+cemetery|cemetery|nghĩa trang||a cemetery
+car|car|ô tô|automobile xe hơi oto|a car
+truck|truck|xe tải||a truck
+bus|bus|xe buýt||a bus
+motorcycle|motorcycle|xe máy|motorbike mô tô scooter|a motorcycle
+bicycle|bicycle|xe đạp|bike|a bicycle
+train|train|tàu hoả|xe lửa railway|a train
+airplane|airplane|máy bay|plane aircraft|an airplane
+helicopter|helicopter|trực thăng||a helicopter
+boat|boat|thuyền||a boat
+ship|ship|tàu thuỷ|tàu biển|a ship
+airport|airport|sân bay||an airport
+train-station|train station|nhà ga||a train station
+harbour|harbour|bến cảng|harbor port cảng|a harbour with boats
+parking|parking|bãi đỗ xe||a parking lot
+traffic|traffic|giao thông||heavy traffic
+tractor|tractor|máy kéo||a tractor
+excavator|excavator|máy xúc||an excavator
+food|food|món ăn|đồ ăn meal|a dish of food
+fruit|fruit|trái cây|hoa quả|fruit
+vegetables|vegetables|rau củ||vegetables
+meat|meat|thịt||meat
+seafood|seafood|hải sản||seafood
+rice|rice|cơm||a bowl of rice
+noodles|noodles|phở, mì|phở bún mì pho|a bowl of noodle soup
+bread|bread|bánh mì||bread
+cake|cake|bánh ngọt||a cake
+pizza|pizza|pizza||a pizza
+ice-cream|ice cream|kem||ice cream
+coffee|coffee|cà phê||a cup of coffee
+tea|tea|trà||a cup of tea
+beer|beer|bia||a glass of beer
+wine|wine|rượu vang||a glass of wine
+bottle|bottle|chai||a bottle
+table|table|bàn||a table
+chair|chair|ghế||a chair
+sofa|sofa|ghế sofa|couch|a sofa
+bed|bed|giường||a bed
+lamp|lamp|đèn||a lamp
+clock|clock|đồng hồ||a clock
+computer|computer|máy tính||a computer
+laptop|laptop|máy tính xách tay|notebook|a laptop
+phone|phone|điện thoại|smartphone di động mobile|a mobile phone
+camera|camera|máy ảnh||a camera
+television|television|ti vi|tv|a television
+keyboard|keyboard|bàn phím||a computer keyboard
+server|server|máy chủ||server racks in a data center
+electronics|electronics|mạch điện tử||electronic circuit board
+machine|machine|máy móc||an industrial machine
+tools|tools|dụng cụ||hand tools
+book|book|sách||a book
+newspaper|newspaper|báo||a newspaper
+toy|toy|đồ chơi||toys
+ball|ball|quả bóng||a ball
+bag|bag|túi xách||a bag
+clothes|clothes|quần áo|clothing|clothes
+shoes|shoes|giày dép||shoes
+hat|hat|mũ||a hat
+glasses|glasses|kính|mắt kính|eyeglasses
+jewellery|jewellery|trang sức|jewelry|jewellery
+money|money|tiền|cash tiền mặt|money, banknotes
+gift|gift|quà||gift boxes
+umbrella|umbrella|ô dù|ô|an umbrella
+balloon|balloon|bóng bay||balloons
+flag|flag|cờ||a flag
+guitar|guitar|đàn ghi ta||a guitar
+piano|piano|đàn piano||a piano
+musical-instrument|musical instrument|nhạc cụ||a musical instrument
+medicine|medicine|thuốc||medicine pills
+medical|medical|thiết bị y tế||medical equipment in a hospital
+document|document|tài liệu||a scanned document page
+receipt|receipt|hoá đơn|invoice biên lai hóa đơn|a receipt
+handwriting|handwriting|chữ viết tay||handwritten text
+business-card|business card|danh thiếp||a business card
+certificate|certificate|giấy chứng nhận|chứng chỉ bằng khen|a certificate
+id-card|id card|giấy tờ tuỳ thân|căn cước cccd passport hộ chiếu|an identity card
+map|map|bản đồ||a map
+chart|chart|biểu đồ|graph đồ thị|a chart or graph
+diagram|diagram|sơ đồ||a diagram
+screenshot|screenshot|ảnh chụp màn hình|chụp màn hình|a screenshot of a computer screen
+whiteboard|whiteboard|bảng trắng||a whiteboard with writing
+poster|poster|áp phích||a poster
+logo|logo|logo||a logo
+sign|sign|biển báo||a sign with text
+qr-code|qr code|mã QR||a QR code
+drawing|drawing|hình vẽ|sketch hình vẽ|a drawing
+painting|painting|tranh vẽ||a painting
+cartoon|cartoon|hoạt hình||a cartoon
+floor-plan|floor plan|bản vẽ mặt bằng||a floor plan
+black-and-white|black and white|đen trắng||a black and white photo
+aerial|aerial|ảnh từ trên cao||an aerial view
+selfie|selfie|ảnh tự chụp|tự sướng|a selfie

@@ -184,6 +184,7 @@ public sealed class StorageRecurringJobs(IRecurringJobManager jobs) : IRecurring
         Each<NewsDigestJob>("news-digests", "5 * * * *");
         Each<TextIndexBackfillJob>("text-index-backfill", "*/10 * * * *");
         Each<OcrJob>("text-ocr", "*/5 * * * *");
+        Each<PictureLabelJob>("picture-labels", "2-59/5 * * * *");
         Each<PermissionProjectionJob>("permission-projection", "30 2 * * *", Vietnam); // safety net: the model follows every change (AccessModelInterceptor)
         Each<AclExpiryJob>("acl-expiry", "*/5 * * * *");
         Each<PublishScheduledPagesJob>("bluesite-scheduled-pages", "* * * * *");

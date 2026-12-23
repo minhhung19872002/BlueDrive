@@ -676,6 +676,8 @@
     "size": "Kích thước",
     "dimensions": "Kích thước ảnh",
     "taken": "Ngày chụp",
+    "inPicture": "Trong ảnh",
+    "removeLabel": "Bỏ \"{{name}}\"",
     "camera": "Máy ảnh",
     "place": "Nơi chụp",
     "createdBy": "Người tạo",

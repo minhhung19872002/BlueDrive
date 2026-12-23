@@ -205,7 +205,7 @@ public sealed record FileDetailDto(
     Guid? CheckedOutBy = null, string? CheckedOutByName = null, DateTime? CheckedOutAt = null, bool HasDraft = false, VersioningMode Versioning = VersioningMode.Major,
     bool RequireCheckout = false, string? LibraryName = null,
     string? LabelName = null, string? LabelColor = null, bool Watermark = false, PhotoInfoDto? Photo = null,
-    string? RetentionName = null, DateTime? RetainUntil = null);
+    string? RetentionName = null, DateTime? RetainUntil = null, IReadOnlyList<PictureLabelDto>? PictureLabels = null);
 
 /// <summary>EXIF of a photo (OD-147). TakenAt is the camera's own clock without a zone ("yyyy-MM-ddTHH:mm:ss"), shown as written.</summary>
 public sealed record PhotoInfoDto(string? TakenAt, string? Camera, double? Latitude, double? Longitude);
@@ -214,7 +214,7 @@ public sealed record GetFileDetailQuery(Guid Id, bool RecordView = true) : IRequ
 
 public sealed class GetFileDetailHandler(IAppDbContext db, ICurrentUser me, IResourceAuthorizationService auth, IContentTicketService tickets, TimeProvider clock,
     Libraries.Libraries libraries, Access.IItemPermissionService engine, Access.Labels labels, BlueDrive.Application.Abstractions.ISettingsService settings,
-    Retention.RetentionService retention)
+    Retention.RetentionService retention, IPictureLabelNames pictureLabels)
     : IRequestHandler<GetFileDetailQuery, FileDetailDto>
 {
     public async Task<FileDetailDto> Handle(GetFileDetailQuery q, CancellationToken ct)
@@ -238,6 +238,10 @@ public sealed class GetFileDetailHandler(IAppDbContext db, ICurrentUser me, IRes
         var catalogs = await db.FileCatalogItems.AsNoTracking().Where(c => c.FileId == f.Id)
             .Select(c => new CatalogTagDto(c.CatalogItemId, c.CatalogItem!.CatalogId, c.CatalogItem.Catalog!.Name, c.CatalogItem.Name)).ToListAsync(ct);
         var starred = await db.UserFavorites.AnyAsync(s => s.UserId == uid && s.ItemType == FavoriteItemType.File && s.ItemId == f.Id, ct);
+        // OD-142: of the version people see now; one uploaded a moment ago has not been looked at yet.
+        var shows = f.MediaType != MediaType.Image ? null
+            : (await db.PictureLabels.AsNoTracking().Where(l => l.FileId == f.Id && l.VersionId == f.CurrentVersionId).Select(l => l.Labels).FirstOrDefaultAsync(ct))
+                ?.Select(pictureLabels.Name).OfType<PictureLabelDto>().ToList();
         if (q.RecordView)
         {
             var now = clock.GetUtcNow().UtcDateTime;
@@ -263,7 +267,7 @@ public sealed class GetFileDetailHandler(IAppDbContext db, ICurrentUser me, IRes
             // Spec 11.9: a watermark for "Chỉ xem" and for labels requiring it.
             label?.Name, label?.Color, label?.Watermark == true || !access.CanDownload,
             f.TakenAt is null && f.Camera is null && f.Latitude is null ? null : new PhotoInfoDto(f.TakenAt?.ToString("yyyy-MM-dd'T'HH:mm:ss", System.Globalization.CultureInfo.InvariantCulture), f.Camera, f.Latitude, f.Longitude),
-            kept?.PolicyName, kept?.RetainUntil);
+            kept?.PolicyName, kept?.RetainUntil, shows);
     }
 }
 

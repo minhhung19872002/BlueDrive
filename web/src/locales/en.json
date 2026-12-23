@@ -683,6 +683,8 @@
     "size": "Size",
     "dimensions": "Dimensions",
     "taken": "Taken",
+    "inPicture": "In the picture",
+    "removeLabel": "Remove \"{{name}}\"",
     "camera": "Camera",
     "place": "Place",
     "createdBy": "Created by",
