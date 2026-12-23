@@ -129,9 +129,11 @@ public sealed class NoPlaceholders : IPlaceholderProvider
 public class RemoteTransientException(string message, Exception? inner = null) : Exception(message, inner);
 
 /// <summary>Permanent refusal (403, 413, blocked type, quota): not retried, shown in "Vấn đề".</summary>
-public class RemotePermanentException(string message, int status) : Exception(message)
+public class RemotePermanentException(string message, int status, string? code = null) : Exception(message)
 {
     public int Status { get; } = status;
+    /// <summary>The server's own name for the refusal (<c>vault_sign_in</c>…), when it gives one.</summary>
+    public string? Code { get; } = code;
 }
 
 public sealed class RemotePreconditionFailedException(RemoteItem? current) : Exception("Tài liệu đã thay đổi trên máy chủ.")

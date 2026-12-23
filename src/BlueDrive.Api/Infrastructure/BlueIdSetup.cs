@@ -421,7 +421,7 @@ public static class BlueIdSetup
         // the public client of the desktop (contract 1.19 3.1): the code comes back to the desktop's loopback address, not to this server.
         app.MapGet("/api/v1/auth/desktop/authorize", async (HttpContext http, BlueIdSettings s, Microsoft.Extensions.Options.IOptionsMonitor<OpenIdConnectOptions> oidc,
             [FromQuery(Name = "redirect_uri")] string? redirectUri, [FromQuery(Name = "code_challenge")] string? challenge,
-            [FromQuery(Name = "code_challenge_method")] string? method, string? state, string? claims) =>
+            [FromQuery(Name = "code_challenge_method")] string? method, string? state, string? claims, bool? twoSteps) =>
         {
             if (redirectUri is null || !DesktopRedirect(redirectUri) || method != "S256" || challenge is not { Length: >= 43 and <= 128 })
                 return Results.Problem(statusCode: 400, detail: "Yêu cầu đăng nhập của BlueDrive Desktop không hợp lệ.");
@@ -429,7 +429,9 @@ public static class BlueIdSetup
             var url = $"{meta.AuthorizationEndpoint}?response_type=code&client_id={Uri.EscapeDataString(s.DesktopClientId)}&redirect_uri={Uri.EscapeDataString(redirectUri)}" +
                 $"&scope={Uri.EscapeDataString(string.Join(' ', BlueIdSettings.Scopes))}&resource={Uri.EscapeDataString(s.Resource)}" +
                 $"&code_challenge={Uri.EscapeDataString(challenge)}&code_challenge_method=S256&claims={Uri.EscapeDataString(ClaimsRequest(claims is { Length: < 2048 } ? claims : null))}" +
-                (state is { Length: > 0 and < 512 } ? $"&state={Uri.EscapeDataString(state)}" : "");
+                (state is { Length: > 0 and < 512 } ? $"&state={Uri.EscapeDataString(state)}" : "") +
+                // The Personal Vault: sign in again now, with two steps, as on the web.
+                (twoSteps == true ? "&acr_values=urn%3Ablueid%3Aacr%3Amfa&max_age=0" : "");
             return Results.Redirect(url);
         }).AllowAnonymous();
 

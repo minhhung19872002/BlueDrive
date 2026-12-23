@@ -303,6 +303,7 @@ public partial class App : Application
         }
         menu.Add(Item("Mở BlueDrive", ShowFlyout));
         menu.Add(Item("Mở thư mục BlueDrive", () => FlyoutViewModel.OpenPath(_host.Sessions.FirstOrDefault()?.Config.SyncFolder)));
+        menu.Add(Item("Kho cá nhân", () => ShowVault(_host.Sessions.FirstOrDefault())));
         menu.Add(new NativeMenuItemSeparator());
         menu.Add(Item("Cài đặt", ShowSettings));
         menu.Add(Item("Thoát BlueDrive", () => _ = QuitAsync()));
@@ -371,6 +372,25 @@ public partial class App : Application
         }
         _settings.Show();
         _settings.Activate();
+    }
+
+    private readonly Dictionary<AccountSession, VaultWindow> _vaults = [];
+
+    public void ShowVault(AccountSession? session)
+    {
+        _flyout?.Hide();
+        if (session is null)
+        {
+            ShowWizard();
+            return;
+        }
+        if (!_vaults.TryGetValue(session, out var w))
+        {
+            _vaults[session] = w = new VaultWindow(new VaultViewModel(session.Vault));
+            w.Closed += (_, _) => _vaults.Remove(session);
+        }
+        w.Show();
+        w.Activate();
     }
 
     public void ShowWizard()

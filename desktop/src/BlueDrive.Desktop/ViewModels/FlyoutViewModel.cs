@@ -113,6 +113,9 @@ public partial class FlyoutViewModel : ObservableObject
     }
 
     [RelayCommand]
+    private void OpenVault() => _app?.ShowVault(Session);
+
+    [RelayCommand]
     private void Help()
     {
         if (Session is not null) OpenPath(new Uri(new Uri(Session.Config.ServerUrl), "support").ToString());

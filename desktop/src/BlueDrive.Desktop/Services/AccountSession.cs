@@ -18,6 +18,8 @@ public sealed class AccountSession : IAsyncDisposable, IBackupAccount
     private SyncStateDb? _reader;
 
     public AccountConfig Config { get; private set; }
+    /// <summary>"Kho cá nhân": its own sign-in, apart from the sync engine.</summary>
+    public PersonalVault Vault { get; }
     public SyncAgent Agent { get; }
     public IOnDemandPlatform? Platform { get; private set; }
     /// <summary>macOS files on demand (File Provider domain) when the account uses it.</summary>
@@ -52,6 +54,12 @@ public sealed class AccountSession : IAsyncDisposable, IBackupAccount
             OnDemand = config.OnDemand && CloudFiles.Supported(config.SyncFolder) && !MacFileProvider.Available ? ctx => Platform = NewPlatform(ctx, appVersion) : null,
             RemoteOnly = config.OnDemand && MacFileProvider.Available,
         });
+        Vault = new PersonalVault(config.ServerUrl, store.Tokens(config.Id), Path.Combine(store.AccountDir(config.Id), "vault-open"),
+            new RemoteStoreOptions { UploadLimit = up, DownloadLimit = down });
+        Agent.StatusChanged += s =>
+        {
+            if (s.State is AgentState.Revoked or AgentState.Wiped) _ = Vault.WipeAsync();
+        };
         if (MacOnDemand)
         {
             FileProvider = new MacFileProvider(config.Id, Agent.Remote);
@@ -363,6 +371,7 @@ public sealed class AccountSession : IAsyncDisposable, IBackupAccount
     {
         _locks?.Dispose();
         await _editingTimer.DisposeAsync();
+        await Vault.DisposeAsync();
         await Agent.DisposeAsync();
         if (FileProvider is not null) await FileProvider.DisposeAsync();
         lock (_readGate) _reader?.Dispose();

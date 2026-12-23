@@ -35,4 +35,37 @@ public static class Dialogs
         await dialog.ShowDialog(owner);
         return result;
     }
+
+    /// <summary>Asks for one line of text; null when cancelled.</summary>
+    public static async Task<string?> AskAsync(Window owner, string title, string label, string ok)
+    {
+        string? result = null;
+        var dialog = new Window
+        {
+            Title = title, Width = 440, SizeToContent = SizeToContent.Height, CanResize = false, WindowStartupLocation = WindowStartupLocation.CenterOwner,
+            ShowInTaskbar = false,
+        };
+        var box = new TextBox { MaxLength = 200 };
+        Avalonia.Automation.AutomationProperties.SetName(box, label);
+        var okButton = new Button { Content = ok, Classes = { "accent" }, IsDefault = true };
+        var cancel = new Button { Content = "Hủy", IsCancel = true };
+        okButton.Click += (_, _) =>
+        {
+            result = box.Text;
+            dialog.Close();
+        };
+        cancel.Click += (_, _) => dialog.Close();
+        dialog.Opened += (_, _) => box.Focus();
+        dialog.Content = new StackPanel
+        {
+            Margin = new Avalonia.Thickness(20), Spacing = 12,
+            Children =
+            {
+                new TextBlock { Text = label }, box,
+                new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, HorizontalAlignment = HorizontalAlignment.Right, Children = { cancel, okButton } },
+            },
+        };
+        await dialog.ShowDialog(owner);
+        return result;
+    }
 }

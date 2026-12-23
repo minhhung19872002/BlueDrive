@@ -88,9 +88,10 @@ Bảng theo dõi: `docs/so-sanh-onedrive.md` và `docs/so-sanh-sharepoint.md`. K
 | SP-092 | Ô chọn ảnh: ảnh có sẵn, tìm ảnh trên web, tài sản của tổ chức | 9e1bf40 |
 | OD-142, OD-152 | Tự nhận ra vật thể và cảnh trong ảnh, tìm ảnh theo đó | 09705e1 |
 | SP-307 (một phần) | Chuyển tệp từ Google Workspace, Dropbox, Box; chưa chuyển quyền, chưa thử với dịch vụ thật | (xem `git log`) |
+| OD-013 | Kho cá nhân trong app máy tính: mở, sửa, thêm tệp; không để lại gì khi khoá | (xem `git log`) |
 
 Tổng còn lại sau đợt này:
-- OneDrive: 187 Có, 6 Một phần, 1 Chưa.
+- OneDrive: 188 Có, 5 Một phần, 1 Chưa.
 - SharePoint: 285 Có, 3 Một phần, 1 Chưa.
 
 ## Đang dở

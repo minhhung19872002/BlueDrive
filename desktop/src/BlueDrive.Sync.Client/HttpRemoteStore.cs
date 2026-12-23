@@ -316,6 +316,17 @@ public sealed class HttpRemoteStore : IRemoteStore, IRemoteRangeReader
         return await GetItemAsync(fileId.ToString(), ct);
     }
 
+    /// <summary>A new file, or a new version of <paramref name="target"/>, where the sync endpoints do not reach (Personal Vault).</summary>
+    public async Task<Guid> UploadFileAsync(Guid workspaceId, Guid? folderId, Guid? target, string name, Stream content, CancellationToken ct)
+    {
+        var hash = await ContentHash.Sha256Async(content, ct);
+        content.Position = 0;
+        var fields = new Dictionary<string, string> { ["workspaceId"] = workspaceId.ToString(), ["content_hash"] = hash, ["conflict"] = "fail" };
+        if (folderId is { } f) fields["folderId"] = f.ToString();
+        if (target is { } t) fields["targetFileId"] = t.ToString();
+        return await UploadAsync(name, fields, content, (target ?? folderId ?? workspaceId).ToString(), ct);
+    }
+
     public Task<RemoteItem> UploadVersionAsync(string itemId, long baseRevision, Stream content, string hash, CancellationToken ct) =>
         UploadVersionAsync(itemId, baseRevision, content, hash, null, ct);
 

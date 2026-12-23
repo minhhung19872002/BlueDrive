@@ -42,6 +42,13 @@ public class BlueIdDesktopTests(BlueIdApiFactory factory)
         q["code_challenge"].Should().Be(challenge);
         q["state"].Should().Be("s1");
         q["claims"].Should().Contain("cp1").And.Contain("1795000000");
+        q["max_age"].Should().BeNull();
+
+        // To open the Personal Vault: a new sign-in with two steps.
+        var again = System.Web.HttpUtility.ParseQueryString((await anonymous.GetAsync("/api/v1/auth/desktop/authorize?twoSteps=true&redirect_uri=" +
+            Uri.EscapeDataString("http://127.0.0.1:53111/oauth/callback") + $"&code_challenge={challenge}&code_challenge_method=S256")).Headers.Location!.Query);
+        again["acr_values"].Should().Be("urn:blueid:acr:mfa");
+        again["max_age"].Should().Be("0");
 
         // Only the loopback address BlueID registered for the desktop, only PKCE S256.
         foreach (var bad in new[] { "http://localhost:53111/oauth/callback", "https://evil.example/oauth/callback", "http://127.0.0.1:53111/callback" })

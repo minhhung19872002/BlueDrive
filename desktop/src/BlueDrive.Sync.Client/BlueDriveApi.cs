@@ -80,13 +80,48 @@ public sealed class BlueDriveApi(HttpClient http)
         SendAsync<Version>(HttpMethod.Post, $"api/v1/files/{fileId}/versions/{versionId}/restore", null, ct);
 
     /// <summary>Saves an older version somewhere (the API redirects to a short-lived signed URL).</summary>
-    public async Task DownloadVersionAsync(string fileId, Guid versionId, Stream destination, CancellationToken ct = default)
+    public Task DownloadVersionAsync(string fileId, Guid versionId, Stream destination, CancellationToken ct = default) =>
+        DownloadAsync($"api/v1/sync/items/{fileId}/content?version={versionId}", destination, ct);
+
+    private async Task DownloadAsync(string url, Stream destination, CancellationToken ct)
     {
-        using var res = await Send(new HttpRequestMessage(HttpMethod.Get, $"api/v1/sync/items/{fileId}/content?version={versionId}"), ct);
+        using var res = await Send(new HttpRequestMessage(HttpMethod.Get, url), ct);
         var location = res.Headers.Location ?? throw new RemoteTransientException("Máy chủ không trả về địa chỉ tải xuống.");
         using var content = await Send(new HttpRequestMessage(HttpMethod.Get, location.IsAbsoluteUri ? location : new Uri(http.BaseAddress!, location)), ct);
         await (await content.Content.ReadAsStreamAsync(ct)).CopyToAsync(destination, ct);
     }
+
+    // ---------------------------------------------------------------- Personal Vault (OD-013): only with the tokens of its own sign-in
+
+    public sealed record Vault(Guid? WorkspaceId, bool Open, DateTime? ExpiresAt);
+    /// <param name="Type">"file" or "folder".</param>
+    public sealed record VaultItem(Guid Id, string Type, string Name, long SizeBytes, DateTime CreatedAt, DateTime? UpdatedAt);
+
+    public Task<Vault> VaultAsync(CancellationToken ct = default) => GetAsync<Vault>("api/v1/vault", ct);
+    public Task<Vault> OpenVaultAsync(CancellationToken ct = default) => SendAsync<Vault>(HttpMethod.Post, "api/v1/vault/open", null, ct);
+    public Task<Vault> ExtendVaultAsync(CancellationToken ct = default) => SendAsync<Vault>(HttpMethod.Post, "api/v1/vault/extend", null, ct);
+    /// <summary>Closes it in this session only.</summary>
+    public Task<Vault> LockVaultAsync(CancellationToken ct = default) => SendAsync<Vault>(HttpMethod.Post, "api/v1/vault/lock?here=true", null, ct);
+
+    /// <summary>Everything in one folder of a workspace, folders first.</summary>
+    public async Task<IReadOnlyList<VaultItem>> VaultItemsAsync(Guid workspaceId, Guid? folderId, CancellationToken ct = default)
+    {
+        var all = new List<VaultItem>();
+        for (var page = 1; ; page++)
+        {
+            var part = await GetAsync<Paged<VaultItem>>($"api/v1/workspaces/{workspaceId}/items?page={page}&pageSize=200{(folderId is { } f ? $"&folderId={f}" : "")}", ct);
+            all.AddRange(part.Items);
+            if (part.Items.Count == 0 || all.Count >= part.Total) return [.. all.OrderBy(i => i.Type == "file").ThenBy(i => i.Name, StringComparer.CurrentCultureIgnoreCase)];
+        }
+    }
+
+    public async Task CreateFolderAsync(Guid workspaceId, Guid? parentId, string name, CancellationToken ct = default) =>
+        await SendAsync<JsonElement>(HttpMethod.Post, "api/v1/folders", new { workspaceId, parentId, name }, ct);
+
+    public async Task DeleteItemAsync(string type, Guid id, CancellationToken ct = default) =>
+        await SendAsync<JsonElement>(HttpMethod.Post, "api/v1/items/delete", new { items = new[] { new { type, id } } }, ct);
+
+    public Task DownloadFileAsync(Guid fileId, Stream destination, CancellationToken ct = default) => DownloadAsync($"api/v1/files/{fileId}/content", destination, ct);
 
     /// <summary>GET /sync/policy: limits and options set by the administrator ("Cấu hình hệ thống" → Đồng bộ).</summary>
     public sealed record SyncPolicy(
@@ -124,15 +159,23 @@ public sealed class BlueDriveApi(HttpClient http)
         var text = await res.Content.ReadAsStringAsync(ct);
         var status = (int)res.StatusCode;
         res.Dispose();
-        string? detail = null;
-        try { if (text.StartsWith('{')) detail = JsonDocument.Parse(text).RootElement.TryGetProperty("detail", out var d) ? d.GetString() : null; }
+        string? detail = null, code = null;
+        try
+        {
+            if (text.StartsWith('{'))
+            {
+                var problem = JsonDocument.Parse(text).RootElement;
+                detail = problem.TryGetProperty("detail", out var d) ? d.GetString() : null;
+                code = problem.TryGetProperty("code", out var c) && c.ValueKind == JsonValueKind.String ? c.GetString() : null;
+            }
+        }
         catch (JsonException) { }
         throw status switch
         {
             401 => new SignInRequiredException(detail ?? "Cần đăng nhập lại."),
             404 => new RemoteNotFoundException(req.RequestUri?.ToString() ?? ""),
             >= 500 or 408 or 429 => new RemoteTransientException(detail ?? $"Máy chủ tạm thời lỗi ({status})."),
-            _ => new RemotePermanentException(detail ?? $"Máy chủ từ chối thao tác ({status}).", status),
+            _ => new RemotePermanentException(detail ?? $"Máy chủ từ chối thao tác ({status}).", status, code),
         };
     }
 }

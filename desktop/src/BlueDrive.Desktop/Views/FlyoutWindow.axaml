@@ -27,12 +27,15 @@
     </Border>
     <!-- Footer buttons -->
     <Border DockPanel.Dock="Bottom" BorderThickness="0,1,0,0" BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}" Padding="8">
-      <UniformGrid Columns="4">
-        <Button Command="{Binding OpenFolderCommand}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Background="Transparent" ToolTip.Tip="Mở thư mục BlueDrive">
+      <UniformGrid Columns="5">
+        <Button Command="{Binding OpenFolderCommand}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Background="Transparent" Padding="2,5" ToolTip.Tip="Mở thư mục BlueDrive">
           <StackPanel Spacing="2"><TextBlock Text="📁" HorizontalAlignment="Center" /><TextBlock Text="Mở thư mục" FontSize="11" HorizontalAlignment="Center" /></StackPanel>
         </Button>
-        <Button Command="{Binding OpenWebCommand}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Background="Transparent" ToolTip.Tip="Xem trên web">
+        <Button Command="{Binding OpenWebCommand}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Background="Transparent" Padding="2,5" ToolTip.Tip="Xem trên web">
           <StackPanel Spacing="2"><TextBlock Text="🌐" HorizontalAlignment="Center" /><TextBlock Text="Xem trên web" FontSize="11" HorizontalAlignment="Center" /></StackPanel>
+        </Button>
+        <Button Command="{Binding OpenVaultCommand}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Background="Transparent" Padding="2,5" ToolTip.Tip="Mở Kho cá nhân">
+          <StackPanel Spacing="2"><TextBlock Text="🔒" HorizontalAlignment="Center" /><TextBlock Text="Kho cá nhân" FontSize="11" HorizontalAlignment="Center" /></StackPanel>
         </Button>
         <Button HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Background="Transparent" ToolTip.Tip="Tạm dừng / tiếp tục đồng bộ">
           <StackPanel Spacing="2"><TextBlock Text="⏸" HorizontalAlignment="Center" /><TextBlock Text="Tạm dừng" FontSize="11" HorizontalAlignment="Center" /></StackPanel>

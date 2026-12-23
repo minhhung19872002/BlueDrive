@@ -129,16 +129,27 @@ public sealed class DesktopAuthenticator(Uri server, HttpMessageHandler? handler
     public static string Base64Url(byte[] b) => Convert.ToBase64String(b).TrimEnd('=').Replace('+', '-').Replace('/', '_');
 
     /// <param name="claims">BlueID re-challenge (contract 7.6), passed on by the server to BlueID.</param>
-    public Uri AuthorizeUrl(string redirectUri, PkcePair pkce, string state, string deviceName, string? claims = null) => new(server,
+    /// <param name="twoSteps">Ask for a new sign-in with two steps, whatever BlueID session the browser has.</param>
+    public Uri AuthorizeUrl(string redirectUri, PkcePair pkce, string state, string deviceName, string? claims = null, bool twoSteps = false) => new(server,
         $"/connect/authorize?client_id={ClientId}&redirect_uri={Uri.EscapeDataString(redirectUri)}&code_challenge={pkce.Challenge}" +
         $"&code_challenge_method=S256&state={Uri.EscapeDataString(state)}&device_name={Uri.EscapeDataString(deviceName)}" +
-        (claims is { Length: > 0 } ? $"&claims={Uri.EscapeDataString(claims)}" : ""));
+        (claims is { Length: > 0 } ? $"&claims={Uri.EscapeDataString(claims)}" : "") + (twoSteps ? "&twoSteps=true" : ""));
 
     /// <summary>Full interactive sign-in: opens the browser, waits for the loopback callback, exchanges the code.</summary>
     /// <remarks>The loopback listener is a bare TCP socket on 127.0.0.1 (HttpListener needs a URL ACL on Windows for non-admin users).</remarks>
     /// <param name="claims">The re-challenge of an API that refused a revoked token (<see cref="SignInRequiredException.Claims"/>).</param>
     public async Task<DeviceTokens> SignInAsync(DeviceInfo device, Action<Uri>? openBrowser = null, TimeSpan? timeout = null, CancellationToken ct = default,
-        string? claims = null)
+        string? claims = null) =>
+        await EnrollAsync(await InBrowserAsync(device.Name, "Đã đăng nhập BlueDrive Desktop. Bạn có thể đóng thẻ này.", openBrowser, timeout, claims, false, ct), device, ct);
+
+    /// <summary>
+    /// The person signs in again with two steps (Personal Vault). The tokens are a session of their own; the installation is not enrolled
+    /// again, which would give it a new secret.
+    /// </summary>
+    public Task<DeviceTokens> ConfirmAsync(string deviceName, Action<Uri>? openBrowser = null, TimeSpan? timeout = null, CancellationToken ct = default) =>
+        InBrowserAsync(deviceName, "Đã xác nhận. Bạn có thể đóng thẻ này và quay lại BlueDrive Desktop.", openBrowser, timeout, null, true, ct);
+
+    private async Task<DeviceTokens> InBrowserAsync(string deviceName, string done, Action<Uri>? openBrowser, TimeSpan? timeout, string? claims, bool twoSteps, CancellationToken ct)
     {
         var listener = new TcpListener(IPAddress.Loopback, 0);
         listener.Start();
@@ -151,7 +162,7 @@ public sealed class DesktopAuthenticator(Uri server, HttpMessageHandler? handler
             var pkce = PkcePair.Create();
             var state = Base64Url(RandomNumberGenerator.GetBytes(16));
             // The server's sign-in page, at once: it forwards to BlueID itself (/api/v1/auth/desktop/authorize).
-            var url = AuthorizeUrl(redirect, pkce, state, device.Name, claims);
+            var url = AuthorizeUrl(redirect, pkce, state, deviceName, claims, twoSteps);
             (openBrowser ?? (u => Process.Start(new ProcessStartInfo(u.ToString()) { UseShellExecute = true })))(url);
 
             using var cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
@@ -169,10 +180,10 @@ public sealed class DesktopAuthenticator(Uri server, HttpMessageHandler? handler
                 var query = System.Web.HttpUtility.ParseQueryString(target.Contains('?') ? target[target.IndexOf('?')..] : "");
                 var ok = query["state"] == state && query["code"] is not null;
                 await RespondAsync(stream, "200 OK", ok
-                    ? "Đã đăng nhập BlueDrive Desktop. Bạn có thể đóng thẻ này."
+                    ? done
                     : "Đăng nhập không thành công. Hãy thử lại từ ứng dụng BlueDrive Desktop.", cts.Token);
                 if (!ok) throw new SignInRequiredException(query["error"] == "access_denied" ? "Bạn đã từ chối đăng nhập." : "Phản hồi đăng nhập không hợp lệ.");
-                return await BlueIdExchangeAsync(await BlueIdAsync(ct), query["code"]!, pkce.Verifier, redirect, device, ct);
+                return await BlueIdExchangeAsync(await BlueIdAsync(ct), query["code"]!, pkce.Verifier, redirect, ct);
             }
         }
         finally { listener.Stop(); }
@@ -218,14 +229,17 @@ public sealed class DesktopAuthenticator(Uri server, HttpMessageHandler? handler
         }, ct);
     }
 
-    /// <summary>BlueID: the code for tokens (public client, no secret), then this installation enrolled at BlueDrive.</summary>
-    private async Task<DeviceTokens> BlueIdExchangeAsync(BlueIdDesktopConfig c, string code, string verifier, string redirectUri, DeviceInfo device, CancellationToken ct)
-    {
-        var tokens = await BlueIdTokenAsync(c, new Dictionary<string, string>
+    /// <summary>BlueID: the code for tokens (public client, no secret).</summary>
+    private Task<DeviceTokens> BlueIdExchangeAsync(BlueIdDesktopConfig c, string code, string verifier, string redirectUri, CancellationToken ct) =>
+        BlueIdTokenAsync(c, new Dictionary<string, string>
         {
             ["grant_type"] = "authorization_code", ["code"] = code, ["code_verifier"] = verifier, ["redirect_uri"] = redirectUri,
             ["client_id"] = c.ClientId, ["resource"] = c.Resource,
         }, ct);
+
+    /// <summary>This installation enrolled at BlueDrive with the tokens of a new sign-in.</summary>
+    private async Task<DeviceTokens> EnrollAsync(DeviceTokens tokens, DeviceInfo device, CancellationToken ct)
+    {
         using var enroll = new HttpRequestMessage(HttpMethod.Post, "api/v1/sync/devices/enroll")
         {
             Content = JsonContent.Create(new { name = device.Name, os = device.Os, appVersion = device.AppVersion, machineId = device.MachineId }),

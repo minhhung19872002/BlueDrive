@@ -93,6 +93,18 @@ tiếp tục, **Đồng bộ ngay**), **Cài đặt** (Cài đặt, Trợ giúp,
 **Xóa nhiều tệp cùng lúc**: nếu bạn xóa hơn 100 tệp (hoặc hơn 30% số tệp của một thư mục gốc), BlueDrive tạm dừng việc xóa trên máy chủ và hỏi:
 **Xóa cả trên BlueDrive** hoặc **Khôi phục các tệp**.
 
+### Kho cá nhân
+Bấm **Kho cá nhân** trong bảng BlueDrive hoặc menu của biểu tượng khay. Kho không nằm trong thư mục BlueDrive và không được đồng bộ về máy.
+
+- **Mở kho**: trình duyệt mở ra để bạn đăng nhập lại bằng hai bước, đúng tài khoản của BlueDrive Desktop.
+- **Mở** một tệp: tệp mở bằng ứng dụng quen dùng. Mỗi lần bạn lưu, bản mới được gửi vào kho trong khoảng 15 giây.
+- **Thêm tệp…** hoặc kéo tệp vào cửa sổ. Bản gốc vẫn ở chỗ cũ, tự xoá nếu không muốn giữ.
+- **Khoá**: gửi nốt thay đổi rồi xoá các bản tạm. Kho cũng tự khoá sau 20 phút không dùng và khi thoát BlueDrive. Đóng cửa sổ thì kho chưa khoá, vì bạn có thể còn đang sửa tệp.
+- Tệp đã sửa mà chưa gửi được (mất mạng) vẫn được giữ trên máy và gửi vào lần mở kho sau.
+
+Lưu ý: khi kho đang mở, tệp bạn mở nằm tạm trên máy ở dạng thường. Danh sách "tệp gần đây" của Word, Excel… vẫn có thể ghi tên tệp. Khoá kho khi còn mở tệp trong ứng dụng khác thì
+bản tạm được xoá sau khi ứng dụng đó đóng.
+
 ## 4. Xung đột
 
 Khi một tệp được sửa ở cả máy này và nơi khác (máy khác, trình duyệt) trước khi kịp đồng bộ, BlueDrive giữ **cả hai**: bản trên BlueDrive ở tên

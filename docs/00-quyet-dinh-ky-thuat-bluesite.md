@@ -1641,3 +1641,6 @@ Mã ở `src/BlueDrive.Api/BlueAdmin/`, phép thử `BlueAdminContractTests`.
   hãng. Tách khỏi phần Microsoft 365: phần đó xoay quanh site, danh sách, trang; ba nguồn này chỉ có tệp. Mỗi người chỉ chuyển tệp họ sở hữu, nếu không một tệp chia sẻ cho mười người
   thành mười bản (Dropbox: thư mục chia sẻ đi một lần, cùng người đầu tiên có nó). Quyền chia sẻ không chuyển: người ở nguồn thường không có đủ trong BlueDrive, và chuyển thiếu thì khó biết ai còn mở được. Bản ghi từng tệp giữ dấu của nguồn để chạy
   lại không tải lại. Màn hình ở phần quản trị BlueDrive (`workspace.admin`), không ở BlueSite, vì khách không mua BlueSite cũng cần. Chưa thử với dịch vụ thật.
+- **OD-013 Kho cá nhân trên máy tính (2026-12-23).** Cửa sổ riêng thay vì một thư mục trong Explorer như OneDrive: đưa kho vào thư mục đồng bộ thì mỗi lần khoá phải gỡ tệp giữ chỗ, và một lỗi ở
+  bước đó bị engine hiểu là người dùng xoá tệp (đã từng xảy ra khi gỡ gói MSIX). Kho đăng nhập bằng phiên BlueID riêng, thẻ chỉ ở bộ nhớ; không gọi `enroll` lần nữa vì sẽ đổi bí mật của thiết
+  bị. Bản tạm đã sửa mà chưa gửi được thì không bao giờ bị xoá, trừ lệnh xoá từ xa. Đóng cửa sổ không khoá kho vì tài liệu mở từ kho có thể còn đang sửa.
