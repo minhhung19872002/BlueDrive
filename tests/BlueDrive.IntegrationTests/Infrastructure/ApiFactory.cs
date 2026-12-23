@@ -72,6 +72,7 @@ public class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
             services.AddHttpClient(BlueDrive.Infrastructure.Content.WebhookTransport.ClientName)
                 .ConfigurePrimaryHttpMessageHandler(sp => sp.GetRequiredService<FakeWebhookReceiver>().CreateHandler());
             services.AddHttpClient(BlueDrive.Infrastructure.Content.WikimediaImages.ClientName).ConfigurePrimaryHttpMessageHandler(() => WebImages.CreateHandler());
+            services.AddHttpClient(BlueDrive.Infrastructure.CloudImport.CloudStorage.ClientName).ConfigurePrimaryHttpMessageHandler(() => Clouds.CreateHandler());
             services.AddSingleton<RecordingWebhookQueue>();
             services.AddScoped<BlueDrive.Application.Features.Extensibility.IWebhookQueue>(sp => sp.GetRequiredService<RecordingWebhookQueue>());
             services.AddScoped<BlueDrive.Application.Abstractions.IEmailSender>(sp => sp.GetRequiredService<FakeEmailSender>());
@@ -86,6 +87,9 @@ public class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
 
     /// <summary>Wikimedia Commons for the image picker.</summary>
     public FakeWikimedia WebImages { get; } = new();
+
+    /// <summary>Google Drive, Dropbox and Box for the migration tests.</summary>
+    public FakeClouds Clouds { get; } = new();
 
     /// <summary>Microsoft Graph for the Microsoft 365 migration tests.</summary>
     public FakeGraph Graph { get; } = new();

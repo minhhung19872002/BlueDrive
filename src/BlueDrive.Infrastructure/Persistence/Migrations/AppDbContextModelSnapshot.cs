@@ -921,6 +921,202 @@ namespace BlueDrive.Infrastructure.Persistence.Migrations
                     b.ToTable("change_logs", (string)null);
                 });
 
+            modelBuilder.Entity("BlueDrive.Domain.Entities.CloudConnection", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Account")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("account");
+
+                    b.Property<string>("CheckError")
+                        .HasColumnType("text")
+                        .HasColumnName("check_error");
+
+                    b.Property<DateTime?>("CheckedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("checked_at");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("name");
+
+                    b.Property<string>("ProtectedCredential")
+                        .HasColumnType("text")
+                        .HasColumnName("protected_credential");
+
+                    b.Property<string>("Provider")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("provider");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_cloud_connections");
+
+                    b.ToTable("cloud_connections", (string)null);
+                });
+
+            modelBuilder.Entity("BlueDrive.Domain.Entities.CloudMigration", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("ConnectionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("connection_id");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<string>("Error")
+                        .HasColumnType("text")
+                        .HasColumnName("error");
+
+                    b.Property<DateTime?>("FinishedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("finished_at");
+
+                    b.Property<string>("MappingJson")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("mapping_json");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("name");
+
+                    b.Property<int>("Progress")
+                        .HasColumnType("integer")
+                        .HasColumnName("progress");
+
+                    b.Property<string>("StatsJson")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("stats_json");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("status");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("Id")
+                        .HasName("pk_cloud_migrations");
+
+                    b.HasIndex("ConnectionId")
+                        .HasDatabaseName("ix_cloud_migrations_connection_id");
+
+                    b.HasIndex("CreatedAt")
+                        .HasDatabaseName("ix_cloud_migrations_created_at");
+
+                    b.ToTable("cloud_migrations", (string)null);
+                });
+
+            modelBuilder.Entity("BlueDrive.Domain.Entities.CloudMigrationItem", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("kind");
+
+                    b.Property<Guid>("MigrationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("migration_id");
+
+                    b.Property<string>("Note")
+                        .HasColumnType("text")
+                        .HasColumnName("note");
+
+                    b.Property<string>("Path")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("path");
+
+                    b.Property<long>("Size")
+                        .HasColumnType("bigint")
+                        .HasColumnName("size");
+
+                    b.Property<string>("Source")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("source");
+
+                    b.Property<string>("SourceKey")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("source_key");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("status");
+
+                    b.Property<string>("Tag")
+                        .HasColumnType("text")
+                        .HasColumnName("tag");
+
+                    b.Property<Guid?>("TargetId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("target_id");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("Id")
+                        .HasName("pk_cloud_migration_items");
+
+                    b.HasIndex("MigrationId")
+                        .HasDatabaseName("ix_cloud_migration_items_migration_id");
+
+                    b.HasIndex("TenantId", "MigrationId", "Source", "SourceKey")
+                        .IsUnique()
+                        .HasDatabaseName("ix_cloud_migration_items_migration_id_source_source_key");
+
+                    b.ToTable("cloud_migration_items", (string)null);
+                });
+
             modelBuilder.Entity("BlueDrive.Domain.Entities.Comment", b =>
                 {
                     b.Property<Guid>("Id")
@@ -8714,6 +8910,26 @@ namespace BlueDrive.Infrastructure.Persistence.Migrations
                         .HasConstraintName("fk_catalog_items_catalogs_catalog_id");
 
                     b.Navigation("Catalog");
+                });
+
+            modelBuilder.Entity("BlueDrive.Domain.Entities.CloudMigration", b =>
+                {
+                    b.HasOne("BlueDrive.Domain.Entities.CloudConnection", null)
+                        .WithMany()
+                        .HasForeignKey("ConnectionId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_cloud_migrations_cloud_connections_connection_id");
+                });
+
+            modelBuilder.Entity("BlueDrive.Domain.Entities.CloudMigrationItem", b =>
+                {
+                    b.HasOne("BlueDrive.Domain.Entities.CloudMigration", null)
+                        .WithMany()
+                        .HasForeignKey("MigrationId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_cloud_migration_items_cloud_migrations_migration_id");
                 });
 
             modelBuilder.Entity("BlueDrive.Domain.Entities.ContentTypeLink", b =>

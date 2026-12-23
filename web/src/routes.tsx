@@ -86,6 +86,7 @@ const layoutRoutes: AppRoute[] = [
   { path: 'admin/ediscovery', perm: 'ediscovery.admin', Component: lazy(() => import('@/pages/admin/EdiscoveryPage')) },
   { path: 'admin/ediscovery/:id', perm: 'ediscovery.admin', Component: lazy(() => import('@/pages/admin/EdiscoveryCasePage')) },
   { path: 'admin/labels', perm: 'settings.view', Component: lazy(() => import('@/pages/admin/LabelsPage')) },
+  { path: 'admin/migration', perm: 'workspace.admin', Component: lazy(() => import('@/pages/admin/CloudMigrationPage')) },
   { path: 'admin/space-trash', perm: 'workspace.admin', Component: lazy(() => import('@/pages/admin/SpaceTrashPage')) },
   { path: 'admin/guests', perm: 'user.view', Component: lazy(() => import('@/pages/admin/GuestsPage')) },
   { path: 'admin/users', perm: 'user.view', Component: lazy(() => import('@/pages/admin/users/UsersPage')) },

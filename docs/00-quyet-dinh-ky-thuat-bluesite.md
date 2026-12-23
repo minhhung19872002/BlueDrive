@@ -1637,3 +1637,7 @@ Mã ở `src/BlueDrive.Api/BlueAdmin/`, phép thử `BlueAdminContractTests`.
   không kém nhãn đầu quá 0,04, tối đa 6 nhãn, chọn trên 58 ảnh của Wikimedia Commons: ưu tiên không đoán bừa, nên có ảnh không có nhãn nào. Bảng riêng `picture_labels` thay vì thêm cột
   vào `file_texts` (thêm cột tính sẵn ghi lại cả bảng). Nhãn không đi vào bộ gắn nhãn bảo mật tự động (`AutoLabeler`): máy nhận nhầm thì không được đổi quyền của tệp. Nhãn người dùng đã bỏ
   không quay lại khi có phiên bản mới. Không nhận diện khuôn mặt.
+- **SP-307 Google Workspace, Dropbox, Box (2026-12-23).** Một bộ chuyển chung, mỗi dịch vụ chỉ là một bộ đọc (`ICloudReader`), gọi thẳng REST bằng `HttpClient`, không thêm thư viện của
+  hãng. Tách khỏi phần Microsoft 365: phần đó xoay quanh site, danh sách, trang; ba nguồn này chỉ có tệp. Mỗi người chỉ chuyển tệp họ sở hữu, nếu không một tệp chia sẻ cho mười người
+  thành mười bản (Dropbox: thư mục chia sẻ đi một lần, cùng người đầu tiên có nó). Quyền chia sẻ không chuyển: người ở nguồn thường không có đủ trong BlueDrive, và chuyển thiếu thì khó biết ai còn mở được. Bản ghi từng tệp giữ dấu của nguồn để chạy
+  lại không tải lại. Màn hình ở phần quản trị BlueDrive (`workspace.admin`), không ở BlueSite, vì khách không mua BlueSite cũng cần. Chưa thử với dịch vụ thật.

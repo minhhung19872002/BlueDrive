@@ -86,10 +86,11 @@ Bảng theo dõi: `docs/so-sanh-onedrive.md` và `docs/so-sanh-sharepoint.md`. K
 | SP-307 (một phần) | Chép ổ mạng / máy chủ tệp lên BlueDrive bằng dòng lệnh, giữ ngày sửa | ea650ca |
 | SP-017 | Mẫu site đủ các mục đích như SharePoint: trang chủ, trang con, danh sách dựng sẵn | 466016e |
 | SP-092 | Ô chọn ảnh: ảnh có sẵn, tìm ảnh trên web, tài sản của tổ chức | 9e1bf40 |
-| OD-142, OD-152 | Tự nhận ra vật thể và cảnh trong ảnh, tìm ảnh theo đó | (xem `git log`) |
+| OD-142, OD-152 | Tự nhận ra vật thể và cảnh trong ảnh, tìm ảnh theo đó | 09705e1 |
+| SP-307 (một phần) | Chuyển tệp từ Google Workspace, Dropbox, Box; chưa chuyển quyền, chưa thử với dịch vụ thật | (xem `git log`) |
 
 Tổng còn lại sau đợt này:
-- OneDrive: 185 Có, 8 Một phần, 1 Chưa.
+- OneDrive: 187 Có, 6 Một phần, 1 Chưa.
 - SharePoint: 285 Có, 3 Một phần, 1 Chưa.
 
 ## Đang dở

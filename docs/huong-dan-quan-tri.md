@@ -86,6 +86,10 @@ bluedrive-sync import "\\maychu\KeToan" --to "Phòng Kế toán/Lưu trữ" --re
 - Ngày sửa của tệp được giữ. Vì vậy chính sách lưu giữ tính theo ngày tạo áp dụng ngay cho tệp cũ: kiểm chính sách của nơi đến trước khi chép.
 - **Quyền của thư mục (NTFS) không được chuyển**: đặt quyền ở Space trước khi chép. Tệp tạm, tệp hệ thống và liên kết (symlink) bị bỏ qua.
 
+### Chuyển dữ liệu từ Google Workspace, Dropbox, Box
+*Quản trị > Chuyển dữ liệu*: tạo kết nối, chọn người và ổ chung, **Chạy thử**, rồi **Chuyển**. Chạy lại chỉ lấy tệp mới hoặc đã đổi. BlueDrive chỉ đọc ở nguồn; quyền chia sẻ,
+bình luận và phiên bản cũ không chuyển. Chuẩn bị ở từng dịch vụ và các giới hạn: `docs/chuyen-tu-dam-may-khac.md`. Tính năng chưa được chạy với dịch vụ thật: hãy chuyển một người trước.
+
 ## 7. Nhóm tài nguyên và dung lượng (#57–60)
 - *Quản trị > Nhóm tài nguyên*: danh sách tất cả nhóm, mức sử dụng; đặt hạn mức nhóm; khóa/mở khóa (khóa = chỉ xem, không ghi).
 - *Cấu hình dung lượng cá nhân*: đặt dung lượng cho người dùng cụ thể, cả đơn vị (có/không gồm đơn vị con) hoặc theo vai trò; tích *Đặt làm dung lượng mặc định* để người dùng mới của đơn vị / vai trò đó nhận mức này (vai trò ưu tiên hơn đơn vị, rồi đến mặc định ở *Cấu hình hệ thống*).

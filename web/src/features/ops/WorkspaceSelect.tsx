@@ -10,13 +10,15 @@ interface WorkspaceSelectProps {
   value?: string
   onChange?: (value: string | undefined) => void
   placeholder?: string
+  /** Where no label belongs to it. */
+  'aria-label'?: string
 }
 
 /**
  * Workspace (nhóm tài nguyên) select: administrators search every workspace (GET /workspaces/all),
  * other users pick among their own workspaces.
  */
-export default function WorkspaceSelect({ value, onChange, placeholder }: WorkspaceSelectProps) {
+export default function WorkspaceSelect({ value, onChange, placeholder, 'aria-label': label }: WorkspaceSelectProps) {
   const { t } = useTranslation()
   const can = useCan()
   const isAdmin = can('workspace.admin')
@@ -49,6 +51,7 @@ export default function WorkspaceSelect({ value, onChange, placeholder }: Worksp
       onSearch={setSearch}
       onChange={(v?: string) => onChange?.(v)}
       placeholder={placeholder}
+      aria-label={label}
       options={items.map((w) => ({ value: w.id, label: w.name }))}
       notFoundContent={source.isFetching ? <Spin size="small" /> : t('common.noMatch')}
       style={{ width: '100%' }}

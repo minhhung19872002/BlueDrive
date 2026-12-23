@@ -117,6 +117,9 @@ public partial class AppDbContext : DbContext, IAppDbContext, IDataProtectionKey
     public DbSet<M365Migration> M365Migrations => Set<M365Migration>();
     public DbSet<M365Source> M365Sources => Set<M365Source>();
     public DbSet<M365Item> M365Items => Set<M365Item>();
+    public DbSet<CloudConnection> CloudConnections => Set<CloudConnection>();
+    public DbSet<CloudMigration> CloudMigrations => Set<CloudMigration>();
+    public DbSet<CloudMigrationItem> CloudMigrationItems => Set<CloudMigrationItem>();
     public DbSet<SystemLog> SystemLogs => Set<SystemLog>();
     public DbSet<ChangeJournalEntry> ChangeJournal => Set<ChangeJournalEntry>();
     public DbSet<SuspiciousChange> SuspiciousChanges => Set<SuspiciousChange>();
@@ -514,9 +517,6 @@ public partial class AppDbContext : DbContext, IAppDbContext, IDataProtectionKey
             }
         });
 
-        b.Entity<Comment>().HasIndex(x => new { x.FileId, x.CreatedAt });
-        b.Entity<Notification>().HasIndex(x => new { x.UserId, x.IsRead, x.CreatedAt });
-        b.Entity<SavedSearch>().HasIndex(x => x.UserId);
         b.Entity<PictureLabelSet>(e =>
         {
             e.HasKey(x => x.FileId);
@@ -528,6 +528,9 @@ public partial class AppDbContext : DbContext, IAppDbContext, IDataProtectionKey
             }
         });
 
+        b.Entity<Comment>().HasIndex(x => new { x.FileId, x.CreatedAt });
+        b.Entity<Notification>().HasIndex(x => new { x.UserId, x.IsRead, x.CreatedAt });
+        b.Entity<SavedSearch>().HasIndex(x => x.UserId);
 
         b.Entity<AuditLog>(e =>
         {
@@ -581,6 +584,18 @@ public partial class AppDbContext : DbContext, IAppDbContext, IDataProtectionKey
             e.HasIndex(x => new { x.MigrationId, x.Kind, x.SourceId }).IsUnique();
         });
         b.Entity<M365Item>(e => { e.ToTable("m365_items"); e.HasIndex(x => new { x.MigrationId, x.SourceRowId, x.SourceKey }).IsUnique(); });
+        b.Entity<CloudMigration>(e =>
+        {
+            e.HasOne<CloudConnection>().WithMany().HasForeignKey(x => x.ConnectionId).OnDelete(DeleteBehavior.Restrict);
+            e.Property(x => x.MappingJson).HasColumnType("jsonb");
+            e.Property(x => x.StatsJson).HasColumnType("jsonb");
+            e.HasIndex(x => x.CreatedAt);
+        });
+        b.Entity<CloudMigrationItem>(e =>
+        {
+            e.HasOne<CloudMigration>().WithMany().HasForeignKey(x => x.MigrationId).OnDelete(DeleteBehavior.Cascade);
+            e.HasIndex(x => new { x.MigrationId, x.Source, x.SourceKey }).IsUnique();
+        });
         b.Entity<AdminOperation>(e =>
         {
             e.HasIndex(x => x.RequestId).IsUnique();

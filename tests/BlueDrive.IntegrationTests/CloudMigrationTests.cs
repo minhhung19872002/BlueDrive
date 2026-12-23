@@ -1,0 +1,191 @@
+using System.Net;
+using System.Net.Http.Json;
+using System.Text;
+using System.Text.Json;
+using BlueDrive.Application.Features.CloudImport;
+using BlueDrive.Infrastructure.Persistence;
+using BlueDrive.IntegrationTests.Infrastructure;
+using FluentAssertions;
+using MediatR;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using Node = BlueDrive.IntegrationTests.Infrastructure.FakeClouds.Node;
+
+namespace BlueDrive.IntegrationTests;
+
+/// <summary>SP-307: files from Google Workspace, Dropbox and Box, against the three services in memory.</summary>
+[Collection(ApiCollection.Name)]
+public class CloudMigrationTests(ApiFactory factory)
+{
+    private const string Base = "/api/v1/migrations/cloud";
+    private FakeClouds Clouds => factory.Clouds;
+
+    private static async Task<JsonElement> Ok(HttpResponseMessage r)
+    {
+        var body = await r.Content.ReadAsStringAsync();
+        r.IsSuccessStatusCode.Should().BeTrue(body);
+        return JsonDocument.Parse(body).RootElement;
+    }
+
+    private async Task<Guid> ConnectAsync(HttpClient admin, string provider)
+    {
+        var c = await Ok(await admin.PostAsJsonAsync($"{Base}/connections", new { name = $"Old {provider}", provider, credential = Clouds.Credential(provider) }));
+        c.ToString().Should().NotContain("PRIVATE KEY").And.NotContain(FakeClouds.Secret).And.NotContain(FakeClouds.Refresh);
+        var id = c.GetProperty("id").GetGuid();
+        (await Ok(await admin.PostAsync($"{Base}/connections/{id}/check", null))).GetProperty("checkError").ValueKind.Should().Be(JsonValueKind.Null);
+        return id;
+    }
+
+    /// <summary>The Worker's part, here in the test.</summary>
+    private async Task<JsonElement> RunAsync(HttpClient admin, Guid id, bool dry = false)
+    {
+        await Ok(await admin.PostAsync($"{Base}/{id}/{(dry ? "dry-run" : "run")}", null));
+        (await admin.PostAsync($"{Base}/{id}/run", null)).StatusCode.Should().Be(HttpStatusCode.Conflict, "one run at a time");
+        await using (var scope = factory.Services.CreateAsyncScope()) await scope.ServiceProvider.GetRequiredService<ISender>().Send(new RunCloudMigrationCommand(id, dry));
+        var m = (await Ok(await admin.GetAsync(Base))).EnumerateArray().Single(x => x.GetProperty("id").GetGuid() == id);
+        m.GetProperty("status").GetString().Should().Be(dry ? "dry_run_done" : "completed", m.ToString());
+        return m.GetProperty(dry ? "dryRun" : "lastRun");
+    }
+
+    private static (int Files, int Folders, int Updated, int Unchanged, int Skipped, int Failed) Totals(JsonElement run)
+    {
+        int N(string p) => run.GetProperty("totals").GetProperty(p).GetInt32();
+        return (N("files"), N("folders"), N("updated"), N("unchanged"), N("skipped"), N("failed"));
+    }
+
+    private static async Task<Dictionary<string, JsonElement>> ItemsAsync(HttpClient c, Guid ws, Guid? folder = null) =>
+        (await Ok(await c.GetAsync($"/api/v1/workspaces/{ws}/items?pageSize=200{(folder is { } f ? $"&folderId={f}" : "")}"))).GetProperty("items").EnumerateArray()
+        .ToDictionary(i => i.GetProperty("name").GetString()!);
+
+    private async Task<byte[]> ReadAsync(HttpClient c, JsonElement file)
+    {
+        using (var scope = factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            var id = file.GetProperty("id").GetGuid();
+            var version = await db.Files.Where(f => f.Id == id).Select(f => f.CurrentVersionId ?? f.Versions.First().Id).FirstAsync();
+            await scope.ServiceProvider.GetRequiredService<BlueDrive.Infrastructure.Media.IFileProcessor>().ProcessAsync(id, version, CancellationToken.None);
+        }
+        var url = (await Ok(await c.GetAsync($"/api/v1/files/{file.GetProperty("id").GetGuid()}/download-url"))).GetProperty("url").GetString()!;
+        return await factory.CreateClient().GetByteArrayAsync(url);
+    }
+
+    [Theory, InlineData("google"), InlineData("dropbox"), InlineData("box")]
+    public async Task A_persons_files_move_to_their_drive_and_a_second_run_brings_only_what_changed(string provider)
+    {
+        var admin = await factory.AdminClientAsync();
+        var (lan, _, lanUpn) = await factory.CreateUserClientAsync("bien_tap");
+        var old = $"lan-{Guid.NewGuid():N}@old.test";
+        var n = Guid.NewGuid().ToString("N");
+        var big = Encoding.UTF8.GetBytes(string.Concat(Enumerable.Repeat("Dân số Việt Nam 2021. ", 220_000)));
+        var plan = new Node { Id = $"a{n}", Name = "Kế hoạch", Folder = true };
+        var text = new Node { Id = $"b{n}", Parent = plan.Id, Name = "số liệu.txt", Content = big };
+        var odd = new Node { Id = $"c{n}", Name = "Báo cáo: quý 1?.txt", Content = "một"u8.ToArray() };
+        var tree = new List<Node> { plan, text, odd };
+        if (provider == "google")
+            tree.AddRange([new Node { Id = $"d{n}", Name = "Biên bản", GoogleKind = "document", Content = "PK-docx"u8.ToArray() }, new Node { Id = $"e{n}", Name = "Khảo sát", GoogleKind = "form" },
+                new Node { Id = $"f{n}", Name = "Quá lớn", GoogleKind = "document", Content = new byte[2000] }]);
+        else if (provider == "dropbox") tree.Add(new Node { Id = $"e{n}", Name = "Bảng.gsheet", Blocked = true });
+        else tree.Add(new Node { Id = $"e{n}", Name = "Của người khác", Folder = true, Owner = "minh@old.test" });
+        Clouds.Trees[$"{provider}:{old}"] = tree;
+
+        var connection = await ConnectAsync(admin, provider);
+        var created = await Ok(await admin.PostAsJsonAsync(Base, new { connectionId = connection, name = "Đợt 1", mappings = new[] { new { source = old, targetEmail = (string?)lanUpn }, new { source = "nobody@old.test", targetEmail = (string?)lanUpn } } }));
+        var id = created.GetProperty("id").GetGuid();
+
+        var google = provider == "google";
+        Totals(await RunAsync(admin, id, dry: true)).Should().Be((google ? 4 : 2, 1, 0, 0, 1, 1), "one person is not at the source");
+        var ws = await StorageTests.PersonalWorkspaceAsync(lan);
+        (await ItemsAsync(lan, ws)).Should().BeEmpty("a dry run writes nothing");
+
+        // Throttled twice and cut off half way: the run waits, then goes on from the byte reached.
+        Clouds.Busy = 2;
+        Clouds.Breaks[text.Id] = true;
+        var first = await RunAsync(admin, id);
+        Totals(first).Should().Be((google ? 3 : 2, 1, 0, 0, 1, google ? 2 : 1), first.ToString());
+        Clouds.Ranges.Should().Contain(r => r.StartsWith(text.Id + ":"));
+
+        var top = await ItemsAsync(lan, ws);
+        top.Keys.Should().BeEquivalentTo(google ? ["Kế hoạch", "Báo cáo_ quý 1_.txt", "Biên bản.docx"] : ["Kế hoạch", "Báo cáo_ quý 1_.txt"]);
+        var inside = await ItemsAsync(lan, ws, top["Kế hoạch"].GetProperty("id").GetGuid());
+        (await ReadAsync(lan, inside["số liệu.txt"])).Should().Equal(big);
+        inside["số liệu.txt"].GetProperty("updatedAt").GetDateTime().ToUniversalTime().Should().Be(text.Modified);
+
+        // Unchanged is not downloaded again; what changed is a new version of the same file; what is gone at the source stays.
+        Clouds.Downloads.Clear();
+        text.Content = "mới"u8.ToArray();
+        text.Modified = text.Modified.AddDays(2);
+        tree.Remove(odd);
+        var second = await RunAsync(admin, id);
+        Totals(second).Should().Be((0, 0, 1, google ? 1 : 0, 1, google ? 2 : 1), second.ToString());
+        Clouds.Downloads.Should().Contain(text.Id).And.NotContain($"d{n}");
+        var after = await ItemsAsync(lan, ws, top["Kế hoạch"].GetProperty("id").GetGuid());
+        after.Should().ContainSingle();
+        after["số liệu.txt"].GetProperty("id").GetGuid().Should().Be(inside["số liệu.txt"].GetProperty("id").GetGuid());
+        (await ReadAsync(lan, after["số liệu.txt"])).Should().Equal(text.Content);
+        (await ItemsAsync(lan, ws)).Should().ContainKey("Báo cáo_ quý 1_.txt");
+
+        // The report reads in the language of the one who looks at it.
+        var english = new HttpRequestMessage(HttpMethod.Get, Base);
+        english.Headers.AcceptLanguage.ParseAdd("en");
+        (await Ok(await admin.SendAsync(english))).EnumerateArray().Single(m => m.GetProperty("id").GetGuid() == id).GetProperty("lastRun").GetProperty("sources").EnumerateArray()
+            .SelectMany(s => s.GetProperty("problems").EnumerateArray()).Select(p => p.GetString()).Should().Contain("nobody@old.test does not exist at the source.");
+        (await admin.GetAsync($"{Base}/{id}/report/export")).StatusCode.Should().Be(HttpStatusCode.OK);
+        (await admin.DeleteAsync($"{Base}/connections/{connection}")).StatusCode.Should().Be(HttpStatusCode.Conflict);
+        (await Ok(await admin.DeleteAsync($"{Base}/connections/{connection}/credential"))).GetProperty("hasCredential").GetBoolean().Should().BeFalse();
+        (await admin.PostAsync($"{Base}/connections/{connection}/check", null)).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+    }
+
+    [Theory, InlineData("google"), InlineData("dropbox")]
+    public async Task A_shared_drive_goes_to_a_Space_once(string provider)
+    {
+        var admin = await factory.AdminClientAsync();
+        var (lan, _, lanUpn) = await factory.CreateUserClientAsync("bien_tap");
+        var old = $"lan-{Guid.NewGuid():N}@old.test";
+        var n = Guid.NewGuid().ToString("N");
+        var shared = provider == "google" ? $"D{n}" : Random.Shared.NextInt64(10_000_000, 99_999_999).ToString();
+        Clouds.Shared[$"{provider}:{shared}"] = "Phòng Kế toán";
+        Clouds.Trees[$"{provider}:{shared}"] = [new Node { Id = $"s{n}", Name = "Quỹ.txt", Content = "quỹ"u8.ToArray() }];
+        // At Dropbox the team folder also shows among the person's own.
+        var mine = new List<Node> { new() { Id = $"m{n}", Name = "Riêng.txt", Content = "riêng"u8.ToArray() } };
+        if (provider == "dropbox")
+            mine.AddRange([new Node { Id = $"t{n}", Name = "Phòng Kế toán", Folder = true, SharedId = shared }, new Node { Id = $"s{n}", Parent = $"t{n}", Name = "Quỹ.txt", Content = "quỹ"u8.ToArray() }]);
+        Clouds.Trees[$"{provider}:{old}"] = mine;
+
+        var connection = await ConnectAsync(admin, provider);
+        (await Ok(await admin.GetAsync($"{Base}/connections/{connection}/shared-drives"))).EnumerateArray().Select(d => (d.GetProperty("id").GetString(), d.GetProperty("name").GetString()))
+            .Should().Contain((shared, "Phòng Kế toán"));
+        var space = (await Ok(await admin.PostAsJsonAsync("/api/v1/workspaces", new { name = $"Kế toán {n}", type = "group" }))).GetProperty("id").GetGuid();
+        var personal = await StorageTests.PersonalWorkspaceAsync(lan);
+        (await admin.PostAsJsonAsync(Base, new { connectionId = connection, name = "x", mappings = new[] { new { source = shared, shared = true, targetWorkspaceId = personal } } }))
+            .StatusCode.Should().Be(HttpStatusCode.BadRequest, "a shared drive goes to a Space, not into somebody's Drive");
+        var id = (await Ok(await admin.PostAsJsonAsync(Base, new
+        {
+            connectionId = connection, name = "Đợt 2",
+            mappings = new object[] { new { source = old, targetEmail = lanUpn }, new { source = shared, shared = true, sourceName = "Phòng Kế toán", targetWorkspaceId = space } },
+        }))).GetProperty("id").GetGuid();
+        var run = await RunAsync(admin, id);
+        Totals(run).Should().Be((2, 0, 0, 0, provider == "dropbox" ? 1 : 0, 0), run.ToString());
+        (await ItemsAsync(admin, space)).Keys.Should().Contain("Quỹ.txt");
+        (await ItemsAsync(lan, personal)).Keys.Should().Equal("Riêng.txt");
+    }
+
+    [Fact]
+    public async Task Only_administrators_and_only_a_working_credential()
+    {
+        var (member, _, _) = await factory.CreateUserClientAsync("bien_tap");
+        (await member.GetAsync($"{Base}/connections")).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        (await member.PostAsJsonAsync($"{Base}/connections", new { name = "x", provider = "box", credential = Clouds.Credential("box") })).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+
+        var admin = await factory.AdminClientAsync();
+        (await admin.PostAsJsonAsync($"{Base}/connections", new { name = "x", provider = "google", credential = new { serviceAccountJson = "{\"client_email\":\"a@b\"}", adminEmail = FakeClouds.Admin } }))
+            .StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        var wrong = await Ok(await admin.PostAsJsonAsync($"{Base}/connections", new { name = "x", provider = "box", credential = Clouds.Credential("box") with { ClientSecret = "wrong" } }));
+        var check = await Ok(await admin.PostAsync($"{Base}/connections/{wrong.GetProperty("id").GetGuid()}/check", null));
+        check.GetProperty("checkError").GetString().Should().Be("Không đăng nhập được: Wrong credential");
+        await using (var scope = factory.Services.CreateAsyncScope())
+            (await scope.ServiceProvider.GetRequiredService<AppDbContext>().CloudConnections.AsNoTracking().SingleAsync(c => c.Id == wrong.GetProperty("id").GetGuid())).ProtectedCredential
+                .Should().NotContain("wrong").And.NotContain(FakeClouds.App);
+        (await admin.DeleteAsync($"{Base}/connections/{wrong.GetProperty("id").GetGuid()}")).StatusCode.Should().Be(HttpStatusCode.NoContent);
+    }
+}

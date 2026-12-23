@@ -47,7 +47,7 @@ public sealed partial class ServerTextCatalogueTests
                 }
             }
         }
-        missing.Should().BeEmpty("each Vietnamese message needs its English in src/BlueDrive.Api/Localization/ServerText.en.json");
+        string.Join("\n", missing).Should().BeEmpty("each Vietnamese message needs its English in src/BlueDrive.Api/Localization/ServerText.en.json");
     }
 
     /// <summary>The settings page shows names and groups the server sends.</summary>

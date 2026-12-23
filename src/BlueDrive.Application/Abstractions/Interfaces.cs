@@ -135,6 +135,9 @@ public interface IAppDbContext
     DbSet<M365Migration> M365Migrations { get; }
     DbSet<M365Source> M365Sources { get; }
     DbSet<M365Item> M365Items { get; }
+    DbSet<CloudConnection> CloudConnections { get; }
+    DbSet<CloudMigration> CloudMigrations { get; }
+    DbSet<CloudMigrationItem> CloudMigrationItems { get; }
     DbSet<SystemLog> SystemLogs { get; }
     DbSet<ChangeJournalEntry> ChangeJournal { get; }
     DbSet<SuspiciousChange> SuspiciousChanges { get; }

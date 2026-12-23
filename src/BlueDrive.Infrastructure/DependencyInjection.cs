@@ -111,6 +111,9 @@ public static class DependencyInjection
         services.AddHttpClient(M365.GraphClient.ClientName, c => c.Timeout = TimeSpan.FromMinutes(10))
             .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
         services.AddSingleton<Application.Features.M365.IM365Graph, M365.GraphClient>();
+        services.Configure<CloudImport.CloudMigrationOptions>(config.GetSection(CloudImport.CloudMigrationOptions.Section));
+        services.AddHttpClient(CloudImport.CloudStorage.ClientName, c => c.Timeout = TimeSpan.FromMinutes(10));
+        services.AddSingleton<Application.Features.CloudImport.ICloudStorage, CloudImport.CloudStorage>();
         services.AddSingleton<IOfficeEditorProvider, Office.OnlyOfficeProvider>();
         services.AddSingleton<Application.Features.Office.IFileStorageTemp, Storage.FileStorageTemp>();
         services.AddScoped<Media.PlainCopy>();
@@ -123,13 +126,13 @@ public static class DependencyInjection
         services.Configure<Media.OcrOptions>(config.GetSection(Media.OcrOptions.Section));
         services.AddSingleton<Media.Ocr>();
         services.AddScoped<Jobs.OcrJob>();
-        services.AddScoped<Application.Features.Access.IAutoLabelQueue, Jobs.HangfireAutoLabelQueue>();
-        services.AddScoped<Jobs.AutoLabelRescanJob>();
-        services.AddScoped<Jobs.PermissionProjectionJob>();
         services.AddScoped<Jobs.PictureLabelJob>();
         services.AddSingleton<Media.PictureLabels>();
         services.AddSingleton<Application.Features.Storage.IPictureLabelNames>(sp => sp.GetRequiredService<Media.PictureLabels>());
         services.TryAddSingleton<Media.IPictureVectors, Media.NoPictureVectors>();
+        services.AddScoped<Application.Features.Access.IAutoLabelQueue, Jobs.HangfireAutoLabelQueue>();
+        services.AddScoped<Jobs.AutoLabelRescanJob>();
+        services.AddScoped<Jobs.PermissionProjectionJob>();
         services.AddScoped<Jobs.AclExpiryJob>();
 
         services.AddScoped<Application.Features.Search.IFileSearchService, Search.FileSearchService>();
@@ -139,6 +142,7 @@ public static class DependencyInjection
         services.AddScoped<Application.Features.Monitoring.IReportQueue, Jobs.HangfireReportQueue>();
         services.AddScoped<Application.Features.Users.IAdminOperationQueue, Jobs.HangfireAdminOperationQueue>();
         services.AddScoped<Application.Features.M365.IM365Queue, Jobs.HangfireM365Queue>();
+        services.AddScoped<Application.Features.CloudImport.ICloudMigrationQueue, Jobs.HangfireCloudMigrationQueue>();
         services.AddScoped<Jobs.ReportJobRunner>();
         services.Configure<Operations.BackupOptions>(config.GetSection("Backup"));
         services.AddScoped<Application.Features.Operations.IBackupRunner, Operations.BackupRunner>();

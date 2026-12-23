@@ -282,6 +282,21 @@ public sealed class M365JobRunner(ISender mediator)
     public Task TransferAsync(Guid id, bool dryRun, CancellationToken ct) => mediator.Send(new Application.Features.M365.RunM365TransferCommand(id, dryRun), ct);
 }
 
+public sealed class HangfireCloudMigrationQueue(IBackgroundJobClient client) : Application.Features.CloudImport.ICloudMigrationQueue
+{
+    public void Enqueue(Guid migrationId, bool dryRun)
+        => client.Create<CloudMigrationJobRunner>(j => j.RunAsync(migrationId, dryRun, CancellationToken.None), new Hangfire.States.EnqueuedState(HangfireSetup.QueueMigration));
+}
+
+/// <summary>Files from Google, Dropbox and Box. Not retried here: started again, a run skips what has moved.</summary>
+public sealed class CloudMigrationJobRunner(ISender mediator)
+{
+    [AutomaticRetry(Attempts = 0)]
+    [Queue(HangfireSetup.QueueMigration)]
+    [DisableConcurrentExecution(60 * 60 * 24)]
+    public Task RunAsync(Guid id, bool dryRun, CancellationToken ct) => mediator.Send(new Application.Features.CloudImport.RunCloudMigrationCommand(id, dryRun), ct);
+}
+
 public sealed class ReportJobRunner(ISender mediator)
 {
     [AutomaticRetry(Attempts = 1)]

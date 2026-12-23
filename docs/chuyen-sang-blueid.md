@@ -297,6 +297,11 @@ cho gói; có tài liệu thì đối chiếu lại B2 và các phép thử `Blu
   (ghi rõ trong 7.3), hoặc nói sản phẩm phải dùng kéo (7.4) song song với đẩy để có 5 s. Trong lúc chờ: phần BlueDrive tự lo đã đạt —
   back-channel logout tới ngay, phiên web và kết nối SignalR của web bị ngắt trong ~1 s; thẻ desktop và `/hubs/sync` bị ngắt ngay khi
   sự kiện tới (phép thử tích hợp `BlueIdEventTests`/`BlueIdDesktopTests`).
+- **R16. Trình duyệt trên thiết bị không được quản lý (2026-12-23, cho OD-086 / SP-296)**: SharePoint cho quản trị viên chọn, với thiết bị không được quản lý: truy cập
+  đầy đủ, chỉ xem trên web (không tải, in, đồng bộ) hoặc chặn. BlueDrive tự làm được phần hạn chế, nhưng không biết thiết bị nào được quản lý: hợp đồng BlueID
+  chưa có thông tin này. Xin BlueID: (1) cách tổ chức đánh dấu thiết bị được quản lý và cách trình duyệt chứng minh nó chạy trên thiết bị đó; (2) một claim trong
+  thẻ, có cả ở phiên web, cho biết thiết bị được quản lý hay không, và "không biết" khác với "không"; (3) điều gì xảy ra khi trạng thái đổi giữa phiên (sự kiện
+  hay chờ làm mới thẻ). Chưa có trả lời thì BlueDrive không tự đoán theo tên trình duyệt hay cookie.
 **R10–R13 đã được BlueID trả lời (hợp đồng 1.20, 2026-11-30)**: `docs/11` mục 7 "Tham chiếu gói `BlueID.AspNetCore`" (đảm bảo có phép thử,
 điều không được dựa vào, nhiều máy chủ, mẫu bộ lưu PostgreSQL/Valkey) và chú thích XML trong gói 1.20.0. B2 đã đối chiếu lại: `tenant.deleted`
 do gói ghi thu hồi (R11) nên handler thôi tự ghi; thẻ ứng dụng dùng `BlueIdTokenClient` + `BlueIdDefaults.HttpClient` đã công bố (R12) thay
