@@ -97,6 +97,8 @@ public sealed class LanPeersTests : IAsyncLifetime
         other.Start();
         var watch = System.Diagnostics.Stopwatch.StartNew();
         while (!(a.HasPeers && b.HasPeers) && watch.Elapsed < TimeSpan.FromSeconds(5)) await Task.Delay(100);
+        // On a busy computer the first announcement of a can go out before b listens: b hears the next one, 30 s later.
+        while (a.HasPeers && !b.HasPeers && watch.Elapsed < TimeSpan.FromSeconds(40)) await Task.Delay(100);
         if (!a.HasPeers) return; // this network does not deliver broadcasts back to the same computer (CI containers): nothing to check
         b.HasPeers.Should().BeTrue();
         other.HasPeers.Should().BeFalse("a BlueDrive of another server is not a peer");
