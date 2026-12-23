@@ -568,6 +568,22 @@ public class ShareLinkMember
     public DateTime AddedAt { get; set; }
 }
 
+/// <summary>Someone outside the organisation an "Invited" link works for (OD-067): their address, and the code last sent to it.</summary>
+public class ShareLinkInvite
+{
+    public Guid Id { get; set; } = Guid.CreateVersion7();
+    public Guid LinkId { get; set; }
+    public string EmailHash { get; set; } = "";
+    /// <summary>Encrypted, like the address of a user.</summary>
+    public string Email { get; set; } = "";
+    public DateTime AddedAt { get; set; }
+    public string? CodeHash { get; set; }
+    public DateTime? CodeSentAt { get; set; }
+    /// <summary>Tries of the current code.</summary>
+    public int Attempts { get; set; }
+    public DateTime? VerifiedAt { get; set; }
+}
+
 public class Comment : AuditableEntity
 {
     public Guid FileId { get; set; }

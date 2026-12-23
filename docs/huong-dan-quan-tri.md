@@ -18,6 +18,7 @@ bạ và thẻ đăng nhập. Màn hình quản trị của BlueDrive chỉ xem 
   (BlueSite: **Site.Admin**) — vai trò *Quản trị hệ thống* / *Quản trị site* theo đó tự thêm hoặc gỡ.
 - *Quản trị > Nhóm người dùng*: nhóm và thành viên (kể cả nhóm lồng) từ BlueID; chọn **vai trò BlueDrive** mà mọi thành viên của nhóm có.
 - *Quản trị > Khách bên ngoài*: khách mời BlueID và số quyền đã được cấp; mời, tạm dừng, gỡ khách ở BlueID.
+- Email chưa có trong danh bạ thì người chia sẻ gửi được **liên kết mở bằng mã** (không tạo tài khoản). Cần mức *Khách mới và khách đã có* trở lên và *Khách bên ngoài* đang bật; tên miền cho phép/chặn, nhóm được chia sẻ ra ngoài và hạn quyền của khách cũng áp dụng. Hạ mức hoặc tắt khách thì liên kết đã gửi không mở mới được nữa (trang đang mở còn dùng tối đa 4 giờ; gỡ người hoặc thu hồi liên kết thì tắt ngay). Xem ở *Báo cáo quyền → Chia sẻ ra ngoài*.
 - *Cấu hình hệ thống*, nhóm **Chia sẻ** / **Khách bên ngoài**: `share.external_groups` — chỉ thành viên các nhóm liệt kê (tên nhóm, gồm nhóm lồng)
   được chia sẻ cho khách và dùng liên kết "Bất kỳ ai" (để trống = mọi người; quản trị viên cũng phải ở trong nhóm);
   `guest.access_expire_days` — quyền của khách hết hạn tối đa N ngày sau khi cấp hoặc gia hạn (0 = không bắt buộc). Đổi hai thiết đặt này không

@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { Button, Result, Spin, Typography } from 'antd'
 import { DownloadOutlined, ExportOutlined, LoginOutlined } from '@ant-design/icons'
 import { useMutation, useQuery } from '@tanstack/react-query'
@@ -14,9 +14,28 @@ import MediaPreview from '@/features/drive/viewer/MediaPreview'
 import { needsOfficeViewer } from '@/features/office/officeFiles'
 import PublicOfficeViewer from '@/features/office/PublicOfficeViewer'
 import { useBranding } from '@/hooks/useLookups'
-import type { PublicShareInfo } from '@/types/sharing'
+import type { PublicAccessGrant, PublicShareInfo } from '@/types/sharing'
 import { formatBytes, formatDateTime } from '@/utils/format'
+import CodeGate from './CodeGate'
 import PublicFolderView from './PublicFolderView'
+
+/** The grant of a link opened with a code, kept for this tab so that a reload doesn't ask for another one. */
+function keptGrant(token: string): PublicAccessGrant | null {
+  try {
+    const g = JSON.parse(sessionStorage.getItem(`bd.link.${token}`) ?? 'null') as PublicAccessGrant | null
+    return g && new Date(g.expiresAt).getTime() > Date.now() ? g : null
+  } catch {
+    return null
+  }
+}
+
+function keepGrant(token: string, grant: PublicAccessGrant) {
+  try {
+    sessionStorage.setItem(`bd.link.${token}`, JSON.stringify(grant))
+  } catch {
+    // Without storage a reload asks for a new code.
+  }
+}
 
 function ShareError({ error }: { error: unknown }) {
   const { t } = useTranslation()
@@ -80,23 +99,36 @@ export default function PublicSharePage({ embedded = false }: { embedded?: boole
   const { t } = useTranslation()
   const branding = useBranding()
 
-  const info = useQuery({ queryKey: ['public-share', token], queryFn: () => getPublicShare(token), retry: 0 })
+  const [kept] = useState(() => keptGrant(token))
+  const [proved, setProved] = useState<PublicAccessGrant | null>(null)
+  const info = useQuery({ queryKey: ['public-share', token], queryFn: () => getPublicShare(token, kept?.accessToken), retry: 0 })
   const open = useMutation({ mutationFn: () => openPublicShare(token) })
   const data = info.data
-  const autoOpen = !!data
+  const autoOpen = !!data && !data.needsCode && !kept
 
   useEffect(() => {
     if (autoOpen && open.isIdle) open.mutate()
   }, [autoOpen, open])
 
-  const access = open.data?.accessToken
-  const canDownload = !!open.data?.allowDownload
+  const grant = proved ?? (data && !data.needsCode && kept ? kept : open.data)
+  const access = grant?.accessToken
+  const canDownload = !!grant?.allowDownload
   // The link requires sign-in and there is no BlueDrive session (or it ended): offer the BlueID sign-in, back here afterwards.
   const needsLogin = open.isError && errorStatus(open.error) === 401
 
   let body
   if (info.isLoading) body = <Spin size="large" />
   else if (info.isError) body = <ShareError error={info.error} />
+  else if (data?.needsCode && !proved)
+    body = (
+      <CodeGate
+        token={token}
+        onOpen={(g) => {
+          keepGrant(token, g)
+          setProved(g)
+        }}
+      />
+    )
   else if (data && needsLogin)
     body = (
       <Result

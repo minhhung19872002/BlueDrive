@@ -87,13 +87,13 @@ public sealed class GetOfficeConfigHandler(IAppDbContext db, ICurrentUser me, IR
 public sealed record GetPublicOfficeConfigQuery(string Token, string Access, Guid? FileId) : IRequest<OfficeEditorConfig>;
 
 public sealed class GetPublicOfficeConfigHandler(IAppDbContext db, IPublicLinkTickets linkTickets, IOfficeEditorProvider office, IResourceAuthorizationService auth,
-    ISettingsService settings, ICurrentUser me, IAuditLogger audit, TimeProvider clock)
+    ISettingsService settings, ICurrentUser me, IAuditLogger audit, TimeProvider clock, ISensitiveDataProtector pii)
     : IRequestHandler<GetPublicOfficeConfigQuery, OfficeEditorConfig>
 {
     public async Task<OfficeEditorConfig> Handle(GetPublicOfficeConfigQuery q, CancellationToken ct)
     {
         var link = await PublicLinks.LoadActiveAsync(db, q.Token, clock.GetUtcNow().UtcDateTime, ct);
-        if (linkTickets.Read(q.Access) is not { } t || t.LinkId != link.Id) throw new AppException("Phiên xem liên kết đã hết hạn. Vui lòng mở lại liên kết.", 401);
+        var t = await PublicLinks.TicketAsync(db, linkTickets, link, q.Access, ct);
         var f = await PublicLinks.FileInScopeAsync(db, link, q.FileId, ct);
         if (!office.CanView(f.Extension)) throw new AppException("Định dạng không hỗ trợ xem trực tuyến.");
         var url = $"{office.CallbackBaseUrl}/api/v1/public/s/{q.Token}/content?access={Uri.EscapeDataString(q.Access)}&fileId={f.Id}";
@@ -108,7 +108,9 @@ public sealed class GetPublicOfficeConfigHandler(IAppDbContext db, IPublicLinkTi
             return office.BuildConfig(new OfficeEditorRequest(f.Id, f.CurrentVersionId!.Value, f.Name, f.Extension, url, null, false, download, null, "Khách", true));
         // Signed in: edits under their own account and name (the version is theirs). Otherwise a guest of the link.
         var account = me.UserId is { } sid ? await db.Users.Where(u => u.Id == sid).Select(u => u.FullName).FirstOrDefaultAsync(ct) : null;
-        var name = account ?? "Khách";
+        // Who proved an address is known by it.
+        var invited = t.InviteId is { } inv ? pii.Unprotect(await db.ShareLinkInvites.Where(i => i.Id == inv).Select(i => i.Email).FirstOrDefaultAsync(ct)) : null;
+        var name = account ?? invited ?? "Khách";
         var guestId = account is null ? $"{LinkEditor.Prefix}{link.Id:N}:{Guid.NewGuid():N}" : null;
         // The full editor (toolbars): the embedded type only shows the document.
         var config = office.BuildConfig(new OfficeEditorRequest(f.Id, f.CurrentVersionId!.Value, f.Name, f.Extension, url,

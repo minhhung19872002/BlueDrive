@@ -215,7 +215,8 @@ internal static class GrantRules
 }
 
 public sealed class GrantItemPermissionHandler(IAppDbContext db, ICurrentUser me, IItemPermissionService engine, IPermissionService rbac, AclEditor editor,
-    IUserNotifier notify, IAuditLogger audit, SharingPolicy policy, GuestService guests, ShareEmails emails) : IRequestHandler<GrantItemPermissionCommand, int>
+    IUserNotifier notify, IAuditLogger audit, SharingPolicy policy, GuestService guests, ShareEmails emails,
+    Sharing.LinkInvites invites, ISender mediator, TimeProvider clock) : IRequestHandler<GrantItemPermissionCommand, int>
 {
     public async Task<int> Handle(GrantItemPermissionCommand cmd, CancellationToken ct)
     {
@@ -224,7 +225,10 @@ public sealed class GrantItemPermissionHandler(IAppDbContext db, ICurrentUser me
         var node = await db.Securables.AsNoTracking().FirstAsync(s => s.Id == cmd.ItemId, ct);
         // People by email: people of the tenant, or its BlueID guests (the policy of every tier decides; guests are invited at BlueID).
         var byEmail = new List<(Guid Id, bool IsGuest)>();
-        foreach (var address in (cmd.Emails ?? []).Select(GuestService.Normalize).Distinct())
+        var addresses = (cmd.Emails ?? []).Select(GuestService.Normalize).Distinct().ToList();
+        // Nobody the tenant knows: a link that opens with a code sent to the address (OD-067). Another product's message can't carry one.
+        var outside = cmd.SkipGuestInvitation ? [] : await guests.UnknownAsync(addresses, ct);
+        foreach (var address in addresses.Except(outside))
         {
             var (id, isGuest) = await guests.ResolveAsync(address, cmd.ItemId, ct);
             byEmail.Add((id, isGuest));
@@ -245,7 +249,9 @@ public sealed class GrantItemPermissionHandler(IAppDbContext db, ICurrentUser me
         if (targets.Any(t => t.Kind == PrincipalKind.Guest)) await policy.EnsureMayShareOutsideAsync(uid, ct);
         await policy.EnsureCanShareAsync(uid, cmd.ItemId, targets.Where(t => !(t.Kind == PrincipalKind.User && t.Id == uid))
             .Select(t => (t.Kind == PrincipalKind.Guest ? PrincipalKind.User : t.Kind, t.Id)).ToList(), breaksInheritance: true, ct);
-        var count = 0;
+        if (outside.Count > 0) await InviteAsync(uid, node, level, outside, cmd.ExpiresAt, cmd.Message, ct);
+        if (targets.Count == 0 && outside.Count > 0) return outside.Count;
+        var count = outside.Count;
         foreach (var t in targets)
         {
             if (t.Kind is not (PrincipalKind.User or PrincipalKind.Group or PrincipalKind.OrgUnit or PrincipalKind.OrgUnitTree or PrincipalKind.Guest or PrincipalKind.SpaceGroup))
@@ -289,6 +295,20 @@ public sealed class GrantItemPermissionHandler(IAppDbContext db, ICurrentUser me
         await audit.LogAsync(new AuditEntry(AuditAction.PermissionGranted, Kind(node.Kind), node.Id, node.Name, node.SpaceId ?? node.PersonalDriveId,
             new { targets, level = level.Code, cmd.ExpiresAt, guests = byEmail.Count(x => x.IsGuest) }), ct);
         return count;
+    }
+
+    /// <summary>Adds the addresses to this person's invited link of the same level and end, or makes one.</summary>
+    private async Task InviteAsync(Guid uid, Securable node, PermissionLevel level, List<string> outside, DateTime? expiresAt, string? message, CancellationToken ct)
+    {
+        if (node.Kind is not (SecurableKind.File or SecurableKind.Folder)) throw new AppException("Chỉ chia sẻ được tệp và thư mục cho người ngoài tổ chức.");
+        var now = clock.GetUtcNow().UtcDateTime;
+        var until = await policy.GuestExpiryAsync(expiresAt, ct);
+        var mine = await db.ShareLinks.AsNoTracking().Where(l => l.ResourceId == node.Id && l.Scope == ShareLinkScope.Invited && l.CreatedBy == uid && l.LevelId == level.Id
+            && !l.IsRevoked && l.MaxAccessCount == null && (l.ExpiresAt == null || l.ExpiresAt > now)).ToListAsync(ct);
+        var link = mine.FirstOrDefault(l => l.ExpiresAt is { } a && until is { } b ? (a - b).Duration() < TimeSpan.FromDays(1) : l.ExpiresAt == until);
+        var all = link is null ? outside : (await invites.AddressesAsync(link.Id, ct)).Union(outside).ToList();
+        await mediator.Send(new Sharing.SaveShareLinkCommand(link?.Id, Kind(node.Kind), node.Id, level.Permissions.Has(AccessRight.Download), link?.ExpiresAt ?? expiresAt, null, false,
+            Scope: ShareLinkScope.Invited, LevelId: level.Id, Emails: all, Message: message, MailAgain: outside), ct);
     }
 
     /// <summary>Users behind the chosen principals (flattened memberships), without the sharer.</summary>

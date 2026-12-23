@@ -46,9 +46,11 @@ public sealed class RecordingWebhookQueue : IWebhookQueue
 }
 
 /// <summary>Emails queued for the Worker (<see cref="BlueDrive.Application.Abstractions.IUserEmailQueue"/>), kept for the test to read.</summary>
-public sealed class RecordingUserEmailQueue : BlueDrive.Application.Abstractions.IUserEmailQueue
+public sealed class RecordingUserEmailQueue(FakeEmailSender sender) : BlueDrive.Application.Abstractions.IUserEmailQueue
 {
     public ConcurrentQueue<(Guid UserId, string Subject, string Body)> Queued { get; } = new();
 
     public void Enqueue(Guid userId, string subject, string htmlBody) => Queued.Enqueue((userId, subject, htmlBody));
+
+    public void EnqueueOutside(string address, string subject, string htmlBody) => sender.Sent.Enqueue((address, subject, htmlBody));
 }

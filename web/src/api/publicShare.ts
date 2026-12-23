@@ -16,13 +16,24 @@ publicApi.interceptors.request.use((config) => {
 
 const base = (token: string) => `/public/s/${encodeURIComponent(token)}`
 
-export async function getPublicShare(token: string): Promise<PublicShareInfo> {
-  const { data } = await publicApi.get<PublicShareInfo>(base(token))
+/** `access`: what an earlier opening gave, for a link opened with a code. */
+export async function getPublicShare(token: string, access?: string): Promise<PublicShareInfo> {
+  const { data } = await publicApi.get<PublicShareInfo>(base(token), { params: { access } })
   return data
 }
 
 export async function openPublicShare(token: string): Promise<PublicAccessGrant> {
   const { data } = await publicApi.post<PublicAccessGrant>(`${base(token)}/open`, {})
+  return data
+}
+
+/** A link shared with an email address: asks for a code there (the answer never says whether the address is on the list). */
+export async function sendLinkCode(token: string, email: string): Promise<void> {
+  await publicApi.post(`${base(token)}/code`, { email })
+}
+
+export async function verifyLinkCode(token: string, email: string, code: string): Promise<PublicAccessGrant> {
+  const { data } = await publicApi.post<PublicAccessGrant>(`${base(token)}/verify`, { email, code })
   return data
 }
 

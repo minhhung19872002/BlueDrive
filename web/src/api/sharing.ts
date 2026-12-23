@@ -67,6 +67,16 @@ export async function listShareLinks(resourceType: ResourceType, resourceId: str
   return (await allLinks(resourceType, resourceId)).filter((l) => !l.fileRequest)
 }
 
+/** Links for people outside by email (OD-067); the other lists leave them out. */
+export async function listInvitedLinks(resourceType: ResourceType, resourceId: string): Promise<ShareLink[]> {
+  const { data } = await api.get<ShareLink[]>('/share-links', { params: { resourceType, resourceId, invited: true } })
+  return data
+}
+
+export async function removeLinkInvite(linkId: string, email: string): Promise<void> {
+  await api.delete(`/share-links/${linkId}/invites`, { params: { email } })
+}
+
 export async function listFileRequests(folderId: string): Promise<ShareLink[]> {
   return (await allLinks('folder', folderId)).filter((l) => l.fileRequest)
 }

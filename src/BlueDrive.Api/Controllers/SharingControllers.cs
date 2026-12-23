@@ -81,7 +81,8 @@ public class SharesController : ApiControllerBase
 public class ShareLinksController : ApiControllerBase
 {
     [HttpGet]
-    public Task<IReadOnlyList<ShareLinkDto>> List([FromQuery] ResourceType resourceType, [FromQuery] Guid resourceId) => Mediator.Send(new ListShareLinksQuery(resourceType, resourceId));
+    public Task<IReadOnlyList<ShareLinkDto>> List([FromQuery] ResourceType resourceType, [FromQuery] Guid resourceId, [FromQuery] bool invited = false) =>
+        Mediator.Send(new ListShareLinksQuery(resourceType, resourceId, invited));
 
     [HttpPost]
     public Task<ShareLinkDto> Create(SaveShareLinkCommand cmd) => Mediator.Send(cmd with { Id = null });
@@ -96,6 +97,10 @@ public class ShareLinksController : ApiControllerBase
     /// <summary>Thu hồi liên kết.</summary>
     [HttpDelete("{id:guid}")]
     public async Task<IActionResult> Revoke(Guid id) { await Mediator.Send(new RevokeShareLinkCommand(id)); return NoContent(); }
+
+    /// <summary>Gỡ một người ngoài tổ chức khỏi liên kết theo email; người cuối cùng thì liên kết bị thu hồi.</summary>
+    [HttpDelete("{id:guid}/invites")]
+    public async Task<IActionResult> RemoveInvite(Guid id, [FromQuery] string email) { await Mediator.Send(new RemoveLinkInviteCommand(id, email)); return NoContent(); }
 
     /// <summary>Mã QR của liên kết (PNG).</summary>
     [HttpGet("{id:guid}/qr")]
@@ -119,11 +124,21 @@ public class PublicShareController(IAppDbContext db, IPublicLinkTickets tickets,
     IResourceAuthorizationService auth) : ApiControllerBase
 {
     [HttpGet]
-    public Task<PublicShareInfoDto> Info(string token) => Mediator.Send(new GetPublicShareQuery(token));
+    public Task<PublicShareInfoDto> Info(string token, [FromQuery] string? access = null) => Mediator.Send(new GetPublicShareQuery(token, access));
 
     /// <summary>Mở liên kết (kiểm tra mật khẩu/đăng nhập, tính 1 lượt truy cập).</summary>
     [HttpPost("open")]
     public Task<PublicAccessGrant> Open(string token) => Mediator.Send(new OpenPublicShareCommand(token));
+
+    /// <summary>Liên kết cho người ngoài theo email (OD-067): gửi mã xác minh tới địa chỉ nếu có trong danh sách; trả lời như nhau trong mọi trường hợp.</summary>
+    [HttpPost("code")]
+    public async Task<IActionResult> SendCode(string token, LinkCodeBody body) { await Mediator.Send(new SendLinkCodeCommand(token, body.Email)); return NoContent(); }
+
+    /// <summary>Mở liên kết theo email bằng mã vừa nhận.</summary>
+    [HttpPost("verify")]
+    public Task<PublicAccessGrant> Verify(string token, LinkCodeBody body) => Mediator.Send(new OpenPublicShareCommand(token, body.Email, body.Code));
+
+    public sealed record LinkCodeBody(string Email, string? Code = null);
 
     [HttpGet("items")]
     public Task<PublicFolderListing> Items(string token, [FromQuery] string access, [FromQuery] Guid? folderId) => Mediator.Send(new ListPublicShareItemsQuery(token, access, folderId));
@@ -133,7 +148,7 @@ public class PublicShareController(IAppDbContext db, IPublicLinkTickets tickets,
     public async Task Content(string token, [FromQuery] string access, [FromQuery] Guid? fileId, [FromQuery] bool download = false, [FromQuery] bool embed = false)
     {
         var link = await PublicLinks.LoadActiveAsync(db, token, clock.GetUtcNow().UtcDateTime, HttpContext.RequestAborted);
-        if (tickets.Read(access) is not { } t || t.LinkId != link.Id) throw new AppException("Phiên xem liên kết đã hết hạn. Vui lòng mở lại liên kết.", 401);
+        var t = await PublicLinks.TicketAsync(db, tickets, link, access, HttpContext.RequestAborted);
         var file = await PublicLinks.FileInScopeAsync(db, link, fileId, HttpContext.RequestAborted);
         if (download && !await PublicLinks.CanDownloadAsync(auth, link, t.UserId, ResourceType.File, file.Id, HttpContext.RequestAborted))
             throw new ForbiddenException(link.RequireLogin ? "Bạn chỉ có quyền xem tài liệu này, không được tải xuống." : "Liên kết này không cho phép tải xuống.");
@@ -142,7 +157,7 @@ public class PublicShareController(IAppDbContext db, IPublicLinkTickets tickets,
         var range = Request.Headers.Range.ToString();
         if (download && (string.IsNullOrEmpty(range) || range.StartsWith("bytes=0-")))
             await audit.LogAsync(new AuditEntry(AuditAction.Download, ResourceType.File, file.Id, file.Name, file.WorkspaceId, new { shareLink = link.Id, via = "public_link" }, t.UserId));
-        if (embed && !link.RequireLogin) HttpContext.Items[SecurityHeaders.Embeddable] = true;
+        if (embed && link.Scope == ShareLinkScope.Anyone) HttpContext.Items[SecurityHeaders.Embeddable] = true;
         await ContentStreaming.WriteFileAsync(HttpContext, content, version, file.Name, file.MimeType, !download);
     }
 

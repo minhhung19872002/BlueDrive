@@ -20,7 +20,7 @@ public enum AclSource { Direct, SpaceDefault, Link, Inherited, Emergency }
 public enum AccessRequestStatus { Pending, Approved, Rejected, Expired }
 
 /// <summary>Who a sharing link works for (spec 5.3): people who already have access, anyone signed in, listed people, anyone.</summary>
-public enum ShareLinkScope { Existing, Organization, Specific, Anyone }
+public enum ShareLinkScope { Existing, Organization, Specific, Anyone, Invited }
 
 /// <summary>How far sharing may go outside the organization (spec 5.4), from strictest to widest; the strictest tier wins.</summary>
 public enum ExternalSharing { Off, ExistingGuests, NewAndExistingGuests, Anyone }

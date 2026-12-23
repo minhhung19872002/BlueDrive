@@ -1326,6 +1326,11 @@
     "gone": "This item no longer exists"
   },
   "sharing": {
+    "outside": {
+      "tag": "Outside",
+      "remove": "Stop sharing with {{email}}",
+      "removeConfirm": "Stop sharing with {{email}}?"
+    },
     "embed": {
       "title": "Embed",
       "hint": "Paste this code into a page of your website or blog. Anyone who can see that page sees this item, until the link is revoked or expires.",
@@ -1389,7 +1394,7 @@
       "externalInherit": "Inherit from parent",
       "externalEffective": "In effect: {{level}} (from {{source}}). The strictest level wins.",
       "externalSaved": "External sharing policy saved.",
-      "emailPlaceholder": "Or enter emails (people in your organisation or external guests), separated by commas"
+      "emailPlaceholder": "Or enter emails, separated by commas. People outside your organisation open it with a code"
     },
     "tabLink": "Share via link",
     "noPermission": "Your role doesn't allow sharing items.",
@@ -1775,6 +1780,18 @@
     }
   },
   "publicShare": {
+    "code": {
+      "title": "Confirm it's you",
+      "hint": "This was shared with an email address. Enter yours and we'll send you a code.",
+      "email": "Email",
+      "emailInvalid": "Enter a valid email address.",
+      "send": "Send code",
+      "sent": "If this was shared with {{email}}, a code is on its way. It works for 15 minutes.",
+      "code": "Code",
+      "codeInvalid": "Enter the 8 digits from the email.",
+      "open": "Open",
+      "again": "Use another address or get a new code"
+    },
     "openInBlueDrive": "Open in BlueDrive",
     "goneTitle": "This link is no longer valid",
     "notFoundTitle": "Link not found",

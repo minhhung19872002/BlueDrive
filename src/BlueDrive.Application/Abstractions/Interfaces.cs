@@ -96,6 +96,7 @@ public interface IAppDbContext
     DbSet<SearchQueryLog> SearchQueryLogs { get; }
     DbSet<LibraryRule> LibraryRules { get; }
     DbSet<ShareLinkMember> ShareLinkMembers { get; }
+    DbSet<ShareLinkInvite> ShareLinkInvites { get; }
     DbSet<Shortcut> Shortcuts { get; }
     DbSet<LibrarySettings> LibrarySettings { get; }
     DbSet<SensitivityLabel> SensitivityLabels { get; }
@@ -348,6 +349,9 @@ public interface IUserNotifier
 public interface IUserEmailQueue
 {
     void Enqueue(Guid userId, string subject, string htmlBody);
+
+    /// <summary>To someone who is no user of the tenant; address and text are encrypted in the job (a text may carry a code).</summary>
+    void EnqueueOutside(string address, string subject, string htmlBody);
 }
 
 public interface IEmailSender

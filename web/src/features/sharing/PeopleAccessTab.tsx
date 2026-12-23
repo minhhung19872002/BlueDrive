@@ -38,6 +38,7 @@ import { useApiMutation } from '@/hooks/useApiMutation'
 import { formatDateTime } from '@/utils/format'
 import { splitPrincipal, type PrincipalValue } from './levels'
 import PrincipalSelect from './PrincipalSelect'
+import OutsidePeople from './OutsidePeople'
 import { usePublicLink } from './usePublicLink'
 
 type GeneralMode = 'restricted' | 'organization' | 'anyone'
@@ -92,7 +93,7 @@ export default function PeopleAccessTab({ itemId, onDirtyChange }: { itemId: str
   const [notify, setNotify] = useState(true)
   const [message, setMessage] = useState('')
 
-  const opts = { invalidate: [key, ['shares']] }
+  const opts = { invalidate: [key, ['shares'], ['invited-links', itemId]] }
   const grant = useApiMutation(
     () =>
       grantItemPermission(itemId, {
@@ -271,13 +272,13 @@ export default function PeopleAccessTab({ itemId, onDirtyChange }: { itemId: str
                 </Space>
               }
               description={
-                <Space size={8} wrap>
+                <Space size={8} wrap style={{ maxWidth: '100%' }} styles={{ item: { minWidth: 0, maxWidth: '100%' } }}>
                   {e.detail && <Typography.Text type="secondary">{e.detail}</Typography.Text>}
                   {e.editable ? (
                     <>
                       <Select
                         size="small"
-                        style={{ minWidth: 180 }}
+                        style={{ minWidth: 180, maxWidth: '100%' }}
                         value={shownLevel}
                         options={optionsWith(e.levelId)}
                         disabled={removing || save.isPending}
@@ -327,13 +328,14 @@ export default function PeopleAccessTab({ itemId, onDirtyChange }: { itemId: str
         />
       )}
 
+      {(kind === 'file' || kind === 'folder') && <OutsidePeople resourceType={kind} resourceId={itemId} canRemove={a.canShare} />}
       <Divider titlePlacement="start" styles={{ content: { margin: 0 } }}>
         {t('sharing.people.generalAccess')}
       </Divider>
-      <Space wrap>
+      <Space wrap style={{ maxWidth: '100%' }} styles={{ item: { minWidth: 0, maxWidth: '100%' } }}>
         {mode === 'restricted' ? <LockOutlined /> : <GlobalOutlined />}
         <Select
-          style={{ minWidth: 260 }}
+          style={{ minWidth: 260, maxWidth: '100%' }}
           disabled={!a.canManage}
           loading={general.isPending || publicLink.set.isPending}
           value={mode}
@@ -355,7 +357,7 @@ export default function PeopleAccessTab({ itemId, onDirtyChange }: { itemId: str
         />
         {mode === 'anyone' && (
           <Select
-            style={{ minWidth: 200 }}
+            style={{ minWidth: 200, maxWidth: '100%' }}
             disabled={!publicLink.canChange}
             loading={publicLink.set.isPending}
             value={publicLink.levelId ?? undefined}
@@ -366,7 +368,7 @@ export default function PeopleAccessTab({ itemId, onDirtyChange }: { itemId: str
         )}
         {mode === 'organization' && (
           <Select
-            style={{ minWidth: 200 }}
+            style={{ minWidth: 200, maxWidth: '100%' }}
             disabled={!a.canManage}
             value={a.generalAccessLevelId ?? undefined}
             options={optionsWith(a.generalAccessLevelId)}

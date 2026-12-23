@@ -81,10 +81,11 @@ Bảng theo dõi: `docs/so-sanh-onedrive.md` và `docs/so-sanh-sharepoint.md`. K
 | SP-065 | Phần linh hoạt: đặt khối tự do trên lưới 12 cột | 966bdc2 |
 | OD-197 | Quét tài liệu thành PDF trên app di động | 1ec55be |
 | OD-013 | Kho cá nhân trên web: mở bằng đăng nhập hai bước, tự khoá | 28e0efd |
-| OD-013 | Kho cá nhân trong app di động | (xem `git log`) |
+| OD-013 | Kho cá nhân trong app di động | 91cc87d |
+| OD-067 | Chia sẻ cho email ngoài tổ chức, mở bằng mã gửi qua email | (xem `git log`) |
 
 Tổng còn lại sau đợt này:
-- OneDrive: 184 Có, 9 Một phần, 1 Chưa.
+- OneDrive: 185 Có, 8 Một phần, 1 Chưa.
 - SharePoint: 283 Có, 5 Một phần, 1 Chưa.
 
 ## Đang dở

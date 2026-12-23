@@ -1607,3 +1607,9 @@ Mã ở `src/BlueDrive.Api/BlueAdmin/`, phép thử `BlueAdminContractTests`.
   App di động đăng nhập lại qua cùng luồng BlueID và chỉ nhận thẻ mới khi `sub` trùng người đang dùng app. Rời app 3 phút là khoá riêng phiên đó
   (`/vault/lock?here=true`), bấm khoá thì khoá mọi phiên. Lúc khoá, app xoá dữ liệu đã nạp, đệm ảnh và bản tải tạm; dấu `bd.vaultTraces` để lần mở
   sau dọn nốt nếu app bị tắt khi kho đang mở.
+- **OD-067 chia sẻ cho email lạ (2026-12-23).** Kiểu liên kết riêng `invited` + bảng `share_link_invites`, không tạo người dùng: quyết định "khách = khách
+  BlueID, BlueID là cách đăng nhập duy nhất" giữ nguyên, mã email chỉ mở một liên kết như mật khẩu của liên kết. Người mở là khách vô danh đã chứng minh
+  một địa chỉ, nên đi đường của liên kết "Bất kỳ ai" (`RequireLogin = false`) nhưng nhãn `BlockAnyoneLinks` không chặn. Trang không nói địa chỉ có trong
+  danh sách hay không. Mã 8 số, 15 phút, 5 lần thử, mỗi phút một mã; lần thử được đếm trước khi so mã. Danh sách liên kết mặc định bỏ kiểu này
+  (`invited=true` mới trả) vì mọi màn hình cũ sửa "liên kết mới nhất" và sẽ biến nó thành liên kết khác. Thư của BlueMail (`GrantForMessage`) vẫn từ
+  chối email lạ: thư của sản phẩm đó mang liên kết thường, không mở được bằng mã.

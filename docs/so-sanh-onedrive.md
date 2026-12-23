@@ -22,7 +22,7 @@ Chỉ ghi `Có` khi thấy bằng chứng trong mã; chỗ chưa xác nhận ghi
 |---|---|---|---|---|---|---|
 | 1. Shell / điều hướng | 22 | 2 | 0 | 0 | 3 | 27 |
 | 2. Thao tác tệp | 24 | 0 | 0 | 1 | 2 | 27 |
-| 3. Chia sẻ | 25 | 1 | 0 | 1 | 0 | 27 |
+| 3. Chia sẻ | 26 | 0 | 0 | 1 | 0 | 27 |
 | 4. Quyền và truy cập | 8 | 1 | 0 | 0 | 0 | 9 |
 | 5. Phiên bản và khôi phục | 8 | 0 | 0 | 0 | 0 | 8 |
 | 6. Đồng bộ (Desktop) | 17 | 2 | 0 | 0 | 0 | 19 |
@@ -33,7 +33,7 @@ Chỉ ghi `Có` khi thấy bằng chứng trong mã; chỗ chưa xác nhận ghi
 | 11. Thông báo, email, hoạt động | 10 | 0 | 1 | 0 | 0 | 11 |
 | 12. Liên quan quản trị (người dùng thấy) | 10 | 0 | 0 | 0 | 2 | 12 |
 | 13. Di động và máy tính | 13 | 1 | 0 | 0 | 0 | 14 |
-| **Tổng** | **184** | **9** | **1** | **2** | **8** | **204** |
+| **Tổng** | **185** | **8** | **1** | **2** | **8** | **204** |
 
 ## 1. Shell / điều hướng
 
@@ -115,7 +115,7 @@ Chỉ ghi `Có` khi thấy bằng chứng trong mã; chỗ chưa xác nhận ghi
 | OD-064 | Link password | Cố ý khác | Quyết định 04/11/2026 (`docs/sharing-policies.md` §3, `migration-permissions.md` giả định 2): không mật khẩu, dùng *Người cụ thể*/*Trong đơn vị*; có thêm số lượt mở tối đa | S: Create a shareable link / Change sharing permissions |
 | OD-065 | Mời người cụ thể kèm lời nhắn | Có | `POST /api/v1/shares` (`sharing.message`), người nhận được thông báo | S: Share OneDrive files and folders |
 | OD-066 | Chia sẻ cho nhóm | Có | Nhóm người dùng và đơn vị (gồm đơn vị con), thành viên vào sau cũng có quyền | S: Share OneDrive files and folders |
-| OD-067 | Chia sẻ ra ngoài (khách) | Một phần | Khách phải là khách mời của tổ chức ở BlueID trước (email lạ → báo mời ở BlueID); OneDrive mời thẳng email bất kỳ (mã một lần) | L/sharepoint/external-sharing-overview |
+| OD-067 | Chia sẻ ra ngoài (khách) | Có | Hộp thoại *Chia sẻ* → nhập email bất kỳ: khách BlueID thì cấp quyền như người dùng; email lạ nhận liên kết riêng, mở bằng mã 8 số gửi tới hộp thư, không cần tài khoản (`InvitedLinks.cs`, `CodeGate.tsx`; `InvitedLinkTests`, `invited.layout.ts`); theo chính sách chia sẻ, tên miền và hạn của khách | L/sharepoint/external-sharing-overview |
 | OD-068 | Manage access (ai có quyền, từ đâu) | Có | Danh sách *Trực tiếp / Kế thừa từ … / Thành viên Space*, đổi cấp/hạn/gỡ tại chỗ; API `GET/PUT /api/v1/access/{type}/{id}` | S: Manage access in OneDrive |
 | OD-069 | Stop sharing với một người | Có | `sharing.unshare`; `DELETE /api/v1/shares/{id}` | S: Stop sharing OneDrive files or folders |
 | OD-070 | Xoá liên kết | Có | Nút *thu hồi*; `DELETE /api/v1/share-links/{id}` | S: Stop sharing OneDrive files or folders |

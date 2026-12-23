@@ -516,9 +516,9 @@ public class SharingModelTests(ApiFactory factory)
         entries.Should().Contain(e => e.GetProperty("principalId").GetGuid() == guestPerson.Sub && e.GetProperty("principalKind").GetString() == "guest");
 
         var stranger = $"nguoi-la-{Guid.NewGuid():N}@ngoai.test";
-        var refused = await owner.PostAsJsonAsync($"/api/v1/items/{file}/permissions", new { targets = Array.Empty<object>(), emails = new[] { stranger }, levelId = levels["viewer"], notify = false });
-        refused.StatusCode.Should().Be(HttpStatusCode.BadRequest);
-        (await refused.Content.ReadAsStringAsync()).Should().Contain("BlueID");
+        // Nobody the directory knows: a link opened with a code (InvitedLinkTests), not an account.
+        (await owner.PostAsJsonAsync($"/api/v1/items/{file}/permissions", new { targets = Array.Empty<object>(), emails = new[] { stranger }, levelId = levels["viewer"], notify = false }))
+            .StatusCode.Should().Be(HttpStatusCode.OK);
         using var scope = factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<BlueDrive.Infrastructure.Persistence.AppDbContext>();
         (await db.Users.CountAsync(u => u.Username.Contains(stranger))).Should().Be(0, "no local guest is created any more");

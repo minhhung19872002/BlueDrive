@@ -62,6 +62,7 @@ public partial class AppDbContext : DbContext, IAppDbContext, IDataProtectionKey
     public DbSet<SearchQueryLog> SearchQueryLogs => Set<SearchQueryLog>();
     public DbSet<LibraryRule> LibraryRules => Set<LibraryRule>();
     public DbSet<ShareLinkMember> ShareLinkMembers => Set<ShareLinkMember>();
+    public DbSet<ShareLinkInvite> ShareLinkInvites => Set<ShareLinkInvite>();
     public DbSet<Shortcut> Shortcuts => Set<Shortcut>();
     public DbSet<LibrarySettings> LibrarySettings => Set<LibrarySettings>();
     public DbSet<SensitivityLabel> SensitivityLabels => Set<SensitivityLabel>();
@@ -390,6 +391,13 @@ public partial class AppDbContext : DbContext, IAppDbContext, IDataProtectionKey
         b.Entity<QuickAccessPin>(e => { e.HasIndex(x => new { x.UserId, x.WorkspaceId }).IsUnique(); e.HasIndex(x => x.WorkspaceId); });
         b.Entity<FolderAlert>(e => { e.HasIndex(x => new { x.UserId, x.WorkspaceId, x.FolderId }).IsUnique().AreNullsDistinct(false); e.HasIndex(x => x.WorkspaceId); });
         b.Entity<ShareLinkMember>(e => { e.HasKey(x => new { x.LinkId, x.UserId }); e.HasIndex(x => x.UserId); });
+        b.Entity<ShareLinkInvite>(e =>
+        {
+            e.HasIndex(x => new { x.LinkId, x.EmailHash }).IsUnique();
+            e.Property(x => x.EmailHash).HasMaxLength(128);
+            e.Property(x => x.CodeHash).HasMaxLength(128);
+            e.HasOne<ShareLink>().WithMany().HasForeignKey(x => x.LinkId).OnDelete(DeleteBehavior.Cascade);
+        });
         b.Entity<LibrarySettings>(e =>
         {
             e.ToTable("library_settings");

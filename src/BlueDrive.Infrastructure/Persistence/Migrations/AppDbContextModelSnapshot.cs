@@ -6110,6 +6110,66 @@ namespace BlueDrive.Infrastructure.Persistence.Migrations
                     b.ToTable("share_links", (string)null);
                 });
 
+            modelBuilder.Entity("BlueDrive.Domain.Entities.ShareLinkInvite", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTime>("AddedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("added_at");
+
+                    b.Property<int>("Attempts")
+                        .HasColumnType("integer")
+                        .HasColumnName("attempts");
+
+                    b.Property<string>("CodeHash")
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)")
+                        .HasColumnName("code_hash");
+
+                    b.Property<DateTime?>("CodeSentAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("code_sent_at");
+
+                    b.Property<string>("Email")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("email");
+
+                    b.Property<string>("EmailHash")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)")
+                        .HasColumnName("email_hash");
+
+                    b.Property<Guid>("LinkId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("link_id");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<DateTime?>("VerifiedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("verified_at");
+
+                    b.HasKey("Id")
+                        .HasName("pk_share_link_invites");
+
+                    b.HasIndex("LinkId")
+                        .HasDatabaseName("ix_share_link_invites_link_id");
+
+                    b.HasIndex("TenantId", "LinkId", "EmailHash")
+                        .IsUnique()
+                        .HasDatabaseName("ix_share_link_invites_link_id_email_hash");
+
+                    b.ToTable("share_link_invites", (string)null);
+                });
+
             modelBuilder.Entity("BlueDrive.Domain.Entities.ShareLinkMember", b =>
                 {
                     b.Property<Guid>("LinkId")
@@ -9022,6 +9082,16 @@ namespace BlueDrive.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_saved_for_later_pages_page_id");
+                });
+
+            modelBuilder.Entity("BlueDrive.Domain.Entities.ShareLinkInvite", b =>
+                {
+                    b.HasOne("BlueDrive.Domain.Entities.ShareLink", null)
+                        .WithMany()
+                        .HasForeignKey("LinkId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_share_link_invites_share_links_link_id");
                 });
 
             modelBuilder.Entity("BlueDrive.Domain.Entities.Site", b =>

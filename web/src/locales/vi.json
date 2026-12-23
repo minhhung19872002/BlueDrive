@@ -1286,6 +1286,11 @@
     "gone": "Tư liệu không còn tồn tại"
   },
   "sharing": {
+    "outside": {
+      "tag": "Ngoài tổ chức",
+      "remove": "Ngừng chia sẻ cho {{email}}",
+      "removeConfirm": "Ngừng chia sẻ cho {{email}}?"
+    },
     "embed": {
       "title": "Nhúng",
       "hint": "Dán mã này vào một trang của website hoặc blog. Ai xem được trang đó đều thấy mục này, cho đến khi liên kết bị thu hồi hoặc hết hạn.",
@@ -1349,7 +1354,7 @@
       "externalInherit": "Theo cấp trên",
       "externalEffective": "Đang áp dụng: {{level}} (theo {{source}}). Tầng chặt nhất thắng.",
       "externalSaved": "Đã lưu chính sách chia sẻ ra ngoài.",
-      "emailPlaceholder": "Hoặc nhập email (người trong đơn vị hoặc khách bên ngoài), cách nhau bằng dấu phẩy"
+      "emailPlaceholder": "Hoặc nhập email, cách nhau bằng dấu phẩy. Người ngoài tổ chức mở bằng mã gửi qua email"
     },
     "tabLink": "Chia sẻ qua liên kết",
     "noPermission": "Vai trò của bạn không có quyền chia sẻ tư liệu.",
@@ -1736,6 +1741,18 @@
     }
   },
   "publicShare": {
+    "code": {
+      "title": "Xác nhận là bạn",
+      "hint": "Tư liệu này được chia sẻ cho một địa chỉ email. Nhập email của bạn để nhận mã.",
+      "email": "Email",
+      "emailInvalid": "Nhập một địa chỉ email hợp lệ.",
+      "send": "Gửi mã",
+      "sent": "Nếu tư liệu được chia sẻ cho {{email}}, mã đang được gửi tới đó. Mã dùng được trong 15 phút.",
+      "code": "Mã",
+      "codeInvalid": "Nhập 8 chữ số trong email.",
+      "open": "Mở",
+      "again": "Dùng địa chỉ khác hoặc lấy mã mới"
+    },
     "openInBlueDrive": "Mở trong BlueDrive",
     "goneTitle": "Liên kết không còn hiệu lực",
     "notFoundTitle": "Liên kết không tồn tại",

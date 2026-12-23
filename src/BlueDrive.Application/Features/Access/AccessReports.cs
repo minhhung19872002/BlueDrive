@@ -33,7 +33,7 @@ public sealed record BulkRevokeAnyoneLinksCommand(Guid? WorkspaceId) : IRequest<
 public sealed record BulkRemovePrincipalCommand(Guid UserId) : IRequest<BulkResultDto>;
 
 public sealed class AccessReportHandlers(IAppDbContext db, ICurrentUser me, IPermissionService perms, IItemPermissionService engine, TimeProvider clock,
-    ITableExporter exporter, LinkModel links, AclEditor acl, ISender mediator, IAuditLogger audit)
+    ITableExporter exporter, LinkModel links, AclEditor acl, ISender mediator, IAuditLogger audit, ISensitiveDataProtector pii)
     : IRequestHandler<RunAccessReportQuery, AccessReportDto>, IRequestHandler<ExportAccessReportQuery, ExportedFile>,
       IRequestHandler<BulkRevokeAnyoneLinksCommand, BulkResultDto>, IRequestHandler<BulkRemovePrincipalCommand, BulkResultDto>
 {
@@ -139,7 +139,9 @@ public sealed class AccessReportHandlers(IAppDbContext db, ICurrentUser me, IPer
             {
                 var (_, space) = await ScopeAsync(q.WorkspaceId, Perm.AccessReportView, ct);
                 var guestEntries = await db.AclEntries.AsNoTracking().Where(e => e.PrincipalKind == PrincipalKind.Guest && (e.ExpiresAt == null || e.ExpiresAt > now)).Take(Max).ToListAsync(ct);
-                var anyone = await db.ShareLinks.AsNoTracking().Where(l => l.Scope == ShareLinkScope.Anyone && !l.IsRevoked && (l.ExpiresAt == null || l.ExpiresAt > now)).Take(Max).ToListAsync(ct);
+                var anyone = await db.ShareLinks.AsNoTracking().Where(l => (l.Scope == ShareLinkScope.Anyone || l.Scope == ShareLinkScope.Invited) && !l.IsRevoked && (l.ExpiresAt == null || l.ExpiresAt > now)).Take(Max).ToListAsync(ct);
+                var linkIds = anyone.Where(l => l.Scope == ShareLinkScope.Invited).Select(l => l.Id).ToList();
+                var invited = (await db.ShareLinkInvites.AsNoTracking().Where(i => linkIds.Contains(i.LinkId)).OrderBy(i => i.AddedAt).ToListAsync(ct)).ToLookup(i => i.LinkId, i => pii.Unprotect(i.Email));
                 var nodes = await NodesAsync(guestEntries.Select(e => e.ScopeId).Concat(anyone.Select(l => l.ResourceId)), space, ct);
                 var roots = await RootNamesAsync(nodes.Values, ct);
                 var people = await PrincipalDisplay.ResolveAsync(db, guestEntries.Select(e => e.PrincipalId).Concat(guestEntries.Where(e => e.GrantedBy != null).Select(e => e.GrantedBy!.Value))
@@ -148,7 +150,7 @@ public sealed class AccessReportHandlers(IAppDbContext db, ICurrentUser me, IPer
                 var rows = guestEntries.Where(e => nodes.ContainsKey(e.ScopeId)).Select(e => (n: nodes[e.ScopeId], row: (IReadOnlyList<string?>)
                         [nodes[e.ScopeId].Name, null, $"Khách: {P(e.PrincipalId)}", levels.GetValueOrDefault(e.PermissionLevelId, ""), P(e.GrantedBy), D(e.GrantedAt), D(e.ExpiresAt)]))
                     .Concat(anyone.Where(l => nodes.ContainsKey(l.ResourceId)).Select(l => (n: nodes[l.ResourceId], row: (IReadOnlyList<string?>)
-                        [nodes[l.ResourceId].Name, null, "Liên kết \"Bất kỳ ai\"", l.LevelId is { } lv ? levels.GetValueOrDefault(lv, "") : "", P(l.CreatedBy), D(l.CreatedAt), D(l.ExpiresAt)])))
+                        [nodes[l.ResourceId].Name, null, l.Scope == ShareLinkScope.Invited ? $"Người ngoài: {string.Join(", ", invited[l.Id])}" : "Liên kết \"Bất kỳ ai\"", l.LevelId is { } lv ? levels.GetValueOrDefault(lv, "") : "", P(l.CreatedBy), D(l.CreatedAt), D(l.ExpiresAt)])))
                     .Select(x => new ReportRow(x.n.Id, x.n.Root, [x.row[0], x.n.Root is { } r ? roots.GetValueOrDefault(r) : null, .. x.row.Skip(2)])).ToList();
                 return new AccessReportDto(q.Kind, "Chia sẻ ra ngoài", ["Tư liệu", "Space / Drive", "Chia sẻ cho", "Cấp quyền", "Người chia sẻ", "Lúc", "Hết hạn"], rows,
                     guestEntries.Count >= Max || anyone.Count >= Max, $"{rows.Count} mục chia sẻ cho khách hoặc liên kết ẩn danh.");

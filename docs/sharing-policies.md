@@ -11,7 +11,7 @@ Từ chặt đến rộng:
 |---|---|
 | **Chỉ nội bộ** (`off`) | Chỉ người dùng, nhóm, đơn vị trong hệ thống. |
 | **Chỉ khách đã có** (`existing_guests`) | Thêm khách đã được mời trước đó. |
-| **Khách mới và khách đã có** (`new_and_existing_guests`) | Mời khách mới qua email (đăng nhập bằng mã một lần). |
+| **Khách mới và khách đã có** (`new_and_existing_guests`) | Chia sẻ cho email chưa có trong danh bạ (mở liên kết bằng mã gửi qua email, không tạo tài khoản). |
 | **Bất kỳ ai** (`anyone`) | Thêm liên kết ẩn danh "Bất kỳ ai có liên kết". |
 
 ## 2. Các tầng
@@ -61,6 +61,6 @@ Space **Hợp tác quốc tế** đặt *Khách mới và khách đã có*; thư
 
 - Mời khách vào một tệp trong **Hồ sơ đối tác**: bị chặn — `Nhãn "Hạn chế": Chỉ nội bộ`.
 - Tạo liên kết "Bất kỳ ai" cho tệp ở thư mục khác của Space: bị chặn — `Space "Hợp tác quốc tế": Khách mới và khách đã có`.
-- Mời khách vào tệp ở thư mục khác: được (gửi email mã đăng nhập).
+- Mời khách vào tệp ở thư mục khác: được (gửi email có liên kết mở bằng mã).
 
 Kiểm chứng: `SharingModelTests` (bốn loại liên kết, hạn, số lượt, chặn tải, khách OTP, yêu cầu truy cập, tầng chặt nhất thắng), `AdvancedAdminTests.A_label_restricts_sharing…`.

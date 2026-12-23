@@ -88,6 +88,7 @@ public static class DependencyInjection
         services.AddScoped<IBackgroundJobs, Jobs.HangfireBackgroundJobs>();
         services.AddScoped<IUserEmailQueue, Jobs.HangfireUserEmailQueue>();
         services.AddScoped<Jobs.UserEmailJob>();
+        services.AddScoped<Jobs.OutsideEmailJob>();
         services.AddScoped<Media.IFileProcessor, Media.FileProcessor>();
         services.AddScoped<Jobs.FileProcessingJob>();
         services.AddScoped<Jobs.FileDerivativesJob>();

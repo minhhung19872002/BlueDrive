@@ -1279,6 +1279,14 @@ body {
   min-width: 0;
 }
 
+.bd-code-gate {
+  width: 100%;
+  max-width: 400px;
+  margin: 8vh auto 0;
+  padding: 0 16px;
+  text-align: center;
+}
+
 .bd-public-main {
   display: flex;
   flex: 1;

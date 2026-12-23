@@ -23,7 +23,8 @@ public sealed record LinkPersonDto(Guid Id, string Name);
 /// <param name="Url">Empty for a link made before tokens were stored only as hashes (it still works, its address cannot be shown again).</param>
 public sealed record ShareLinkDto(Guid Id, string Token, string Url, ResourceType ResourceType, Guid ResourceId, bool AllowDownload, bool AllowView,
     DateTime? ExpiresAt, int? MaxAccessCount, int AccessCount, bool IsRevoked, bool RequireLogin, DateTime CreatedAt, string Status, bool AllowEdit,
-    ShareLinkScope Scope, Guid? LevelId, string? LevelName, IReadOnlyList<LinkPersonDto> People, string? CreatedByName, bool FileRequest = false);
+    ShareLinkScope Scope, Guid? LevelId, string? LevelName, IReadOnlyList<LinkPersonDto> People, string? CreatedByName, bool FileRequest = false,
+    IReadOnlyList<string>? Emails = null);
 
 public static class ShareLinkMapping
 {
@@ -40,9 +41,11 @@ public static class ShareLinkMapping
     }
 
     public static async Task<List<ShareLinkDto>> ToDtosAsync(IAppDbContext db, IReadOnlyList<ShareLink> links, ITokenService tokens, string baseUrl, DateTime now,
-        CancellationToken ct)
+        CancellationToken ct, ISensitiveDataProtector? pii = null)
     {
         var ids = links.Select(l => l.Id).ToList();
+        var invites = pii is null || links.All(l => l.Scope != ShareLinkScope.Invited) ? []
+            : await db.ShareLinkInvites.AsNoTracking().Where(i => ids.Contains(i.LinkId)).OrderBy(i => i.AddedAt).Select(i => new { i.LinkId, i.Email }).ToListAsync(ct);
         var people = await db.ShareLinkMembers.AsNoTracking().Where(m => ids.Contains(m.LinkId))
             .Join(db.Users, m => m.UserId, u => u.Id, (m, u) => new { m.LinkId, u.Id, u.FullName }).ToListAsync(ct);
         var listed = links.Where(l => l.Scope == ShareLinkScope.Specific).Select(l => l.Id).ToHashSet();
@@ -56,7 +59,8 @@ public static class ShareLinkMapping
                 l.AllowDownload, l.AllowView, l.ExpiresAt, l.MaxAccessCount, l.AccessCount, l.IsRevoked, l.RequireLogin, l.CreatedAt, StatusOf(l, now), l.AllowEdit,
                 l.Scope, l.LevelId, l.LevelId is { } lv ? levels.GetValueOrDefault(lv) : null,
                 listed.Contains(l.Id) ? people.Where(p => p.LinkId == l.Id).Select(p => new LinkPersonDto(p.Id, p.FullName)).ToList() : [],
-                l.CreatedBy is { } c ? names.GetValueOrDefault(c) : null, l.FileRequest);
+                l.CreatedBy is { } c ? names.GetValueOrDefault(c) : null, l.FileRequest,
+                l.Scope == ShareLinkScope.Invited ? invites.Where(i => i.LinkId == l.Id).Select(i => pii!.Unprotect(i.Email) ?? "").ToList() : null);
         }).ToList();
     }
 
@@ -65,6 +69,7 @@ public static class ShareLinkMapping
         ShareLinkScope.Organization => "Liên kết: mọi người trong tổ chức",
         ShareLinkScope.Specific => "Liên kết: người cụ thể",
         ShareLinkScope.Anyone => "Liên kết: bất kỳ ai",
+        ShareLinkScope.Invited => "Liên kết: người ngoài theo email",
         _ => "Liên kết: người đã có quyền",
     };
 }
@@ -72,11 +77,14 @@ public static class ShareLinkMapping
 /// <summary>
 /// Spec 5.3. <c>Scope</c> null = the earlier form (RequireLogin: people with access; otherwise anyone, AllowEdit as editor).
 /// <c>LevelId</c>: Chỉ xem / Bình luận / Chỉnh sửa / Chỉ xem (không tải); <c>AllowDownload</c> false blocks downloads.
-/// <c>People</c>: who a "Người cụ thể" link works for.
+/// <c>People</c>: who a "Người cụ thể" link works for. <c>Emails</c>: who an "Invited" link works for (people outside, OD-067); the ones new to
+/// the list get an email, and those in <c>MailAgain</c>.
 /// </summary>
 public sealed record SaveShareLinkCommand(Guid? Id, ResourceType ResourceType, Guid ResourceId, bool AllowDownload,
     DateTime? ExpiresAt, int? MaxAccessCount, bool RequireLogin, bool AllowEdit = false,
-    ShareLinkScope? Scope = null, Guid? LevelId = null, IReadOnlyList<Guid>? People = null) : IRequest<ShareLinkDto>;
+    ShareLinkScope? Scope = null, Guid? LevelId = null, IReadOnlyList<Guid>? People = null,
+    IReadOnlyList<string>? Emails = null, string? Message = null,
+    [property: System.Text.Json.Serialization.JsonIgnore] IReadOnlyList<string>? MailAgain = null) : IRequest<ShareLinkDto>;
 
 public sealed class SaveShareLinkValidator : AbstractValidator<SaveShareLinkCommand>
 {
@@ -86,13 +94,16 @@ public sealed class SaveShareLinkValidator : AbstractValidator<SaveShareLinkComm
         RuleFor(x => x.ExpiresAt).Must(d => d is null || d > DateTime.UtcNow).WithMessage("Ngày hết hạn phải ở tương lai.");
         RuleFor(x => x.MaxAccessCount).InclusiveBetween(1, 1_000_000).When(x => x.MaxAccessCount.HasValue).WithMessage("Số lượt truy cập tối đa phải từ 1 trở lên.");
         RuleFor(x => x.People).NotEmpty().When(x => x.Scope == ShareLinkScope.Specific).WithMessage("Vui lòng chọn người được dùng liên kết.");
+        RuleFor(x => x.Emails).NotEmpty().When(x => x.Scope == ShareLinkScope.Invited).WithMessage("Vui lòng nhập email của người nhận.");
+        RuleFor(x => x.Emails!.Count).LessThanOrEqualTo(200).When(x => x.Emails is not null).WithMessage("Tối đa 200 email cho một liên kết.");
+        RuleFor(x => x.Message).MaximumLength(1000);
         RuleFor(x => x.People!.Count).LessThanOrEqualTo(500).When(x => x.People is not null).WithMessage("Tối đa 500 người cho một liên kết.");
     }
 }
 
 public sealed class SaveShareLinkHandler(IAppDbContext db, ICurrentUser me, IResourceAuthorizationService auth, IItemPermissionService engine,
     ITokenService tokens, IConfiguration config, IAuditLogger audit, TimeProvider clock, ISettingsService settings, LinkModel model, IUserNotifier notify,
-    SharingPolicy policy) : IRequestHandler<SaveShareLinkCommand, ShareLinkDto>
+    SharingPolicy policy, LinkInvites invites, GuestService guests, ISensitiveDataProtector pii) : IRequestHandler<SaveShareLinkCommand, ShareLinkDto>
 {
     /// <summary>Levels a link may give.</summary>
     private static readonly Guid[] LinkLevels = [SystemLevels.Viewer, SystemLevels.Commenter, SystemLevels.Editor, SystemLevels.ViewOnly];
@@ -135,7 +146,7 @@ public sealed class SaveShareLinkHandler(IAppDbContext db, ICurrentUser me, IRes
             throw new ForbiddenException("Bạn không có quyền tải xuống nên không thể cho phép tải xuống qua liên kết.");
         if (allowEdit && !link.AllowEdit)
         {
-            if (scope == ShareLinkScope.Anyone && !await settings.GetAsync(SettingKeys.ShareLinkAllowEdit, true, ct))
+            if (scope is ShareLinkScope.Anyone or ShareLinkScope.Invited && !await settings.GetAsync(SettingKeys.ShareLinkAllowEdit, true, ct))
                 throw new ForbiddenException("Quản trị hệ thống đã tắt chỉnh sửa qua liên kết chia sẻ.");
             if (!rights.Has(AccessRight.EditItems))
                 throw new ForbiddenException("Bạn không có quyền chỉnh sửa nên không thể cho phép chỉnh sửa qua liên kết.");
@@ -147,13 +158,20 @@ public sealed class SaveShareLinkHandler(IAppDbContext db, ICurrentUser me, IRes
             throw new AppException("Có người được chọn không tồn tại hoặc đã bị khóa.");
         if (people.Count > 0 && await db.Users.AnyAsync(u => people.Contains(u.Id) && u.IsGuest, ct)) await policy.EnsureMayShareOutsideAsync(uid, ct);
 
+        var emails = scope == ShareLinkScope.Invited ? (cmd.Emails ?? []).Select(GuestService.Normalize).Distinct().ToList() : [];
+        var newEmails = emails.Except(created ? [] : await invites.AddressesAsync(link.Id, ct)).ToList();
+        // People of the organisation and its guests sign in: they are shared with directly, not by code.
+        if (newEmails.Count > 0 && newEmails.Except(await guests.UnknownAsync(newEmails, ct)).FirstOrDefault() is { } member)
+            throw new AppException($"{member} đã có trong danh bạ của tổ chức. Hãy chia sẻ trực tiếp với người này.");
+
         // Spec 5.4: an "anyone" link only where every tier allows it, within its longest life; a link reaching people outside the Space only
         // where members may share outside it (and it gives the item its own permissions).
-        var expiresAt = scope == ShareLinkScope.Anyone ? await policy.EnsureAnyoneLinkAsync(uid, link.ResourceId, cmd.ExpiresAt, ct) : cmd.ExpiresAt;
-        if (scope is ShareLinkScope.Organization or ShareLinkScope.Specific or ShareLinkScope.Anyone)
+        var expiresAt = scope == ShareLinkScope.Anyone ? await policy.EnsureAnyoneLinkAsync(uid, link.ResourceId, cmd.ExpiresAt, ct)
+            : scope == ShareLinkScope.Invited ? await invites.CheckAsync(uid, link.ResourceId, newEmails, cmd.ExpiresAt, ct) : cmd.ExpiresAt;
+        if (scope != ShareLinkScope.Existing)
             await policy.EnsureCanShareAsync(uid, link.ResourceId,
                 scope == ShareLinkScope.Specific ? people.Select(p => (PrincipalKind.User, p)).ToList() : [(PrincipalKind.Everyone, StableGuid.Everyone)],
-                breaksInheritance: scope != ShareLinkScope.Anyone, ct);
+                breaksInheritance: scope is not (ShareLinkScope.Anyone or ShareLinkScope.Invited), ct);
 
         link.Scope = scope;
         link.LevelId = levelId;
@@ -162,21 +180,24 @@ public sealed class SaveShareLinkHandler(IAppDbContext db, ICurrentUser me, IRes
         link.AllowView = true;
         link.ExpiresAt = expiresAt;
         link.MaxAccessCount = cmd.MaxAccessCount;
-        link.RequireLogin = scope != ShareLinkScope.Anyone;
+        link.RequireLogin = scope is not (ShareLinkScope.Anyone or ShareLinkScope.Invited);
         await db.SaveChangesAsync(ct);
+        await invites.SetAsync(link, emails, ct);
         var added = await model.ApplyAsync(link, people, uid, ct);
 
         var now = clock.GetUtcNow().UtcDateTime;
-        var dto = (await ShareLinkMapping.ToDtosAsync(db, [link], tokens, config["App:PublicBaseUrl"] ?? "", now, ct))[0];
-        if (added.Count > 0)
+        var dto = (await ShareLinkMapping.ToDtosAsync(db, [link], tokens, config["App:PublicBaseUrl"] ?? "", now, ct, pii))[0];
+        var mail = newEmails.Union(emails.Intersect(cmd.MailAgain ?? [])).ToList();
+        if (added.Count > 0 || mail.Count > 0)
         {
             var sharer = await db.Users.Where(u => u.Id == uid).Select(u => u.FullName).FirstAsync(ct);
             var name = await db.Securables.Where(s => s.Id == link.ResourceId).Select(s => s.Name).FirstOrDefaultAsync(ct) ?? "";
             foreach (var p in added.Where(p => p != uid))
                 await notify.NotifyUserAsync(p, "share", $"{sharer} đã gửi bạn liên kết tới \"{name}\"", null, dto.Url == "" ? null : $"/s/{dto.Token}", ct);
+            foreach (var to in mail) invites.MailInvitation(to, sharer, name, dto.Url, cmd.Message);
         }
         await audit.LogAsync(new AuditEntry(created ? AuditAction.LinkCreated : AuditAction.Share, link.ResourceType, link.ResourceId, null, null,
-            new { shareLink = link.Id, scope = link.Scope, level = level?.Code, link.AllowDownload, link.ExpiresAt, link.MaxAccessCount, people = people.Count }), ct);
+            new { shareLink = link.Id, scope = link.Scope, level = level?.Code, link.AllowDownload, link.ExpiresAt, link.MaxAccessCount, people = people.Count, emails = emails.Count }), ct);
         return dto;
     }
 }
@@ -258,18 +279,21 @@ public sealed class LinkModel(IAppDbContext db, AclEditor editor, TimeProvider c
     }
 }
 
-public sealed record ListShareLinksQuery(ResourceType ResourceType, Guid ResourceId) : IRequest<IReadOnlyList<ShareLinkDto>>;
+/// <param name="Invited">Only the links for people outside by email; otherwise they are left out: screens edit the newest link they get.</param>
+public sealed record ListShareLinksQuery(ResourceType ResourceType, Guid ResourceId, bool Invited = false) : IRequest<IReadOnlyList<ShareLinkDto>>;
 
-public sealed class ListShareLinksHandler(IAppDbContext db, ICurrentUser me, IResourceAuthorizationService auth, IConfiguration config, TimeProvider clock, ITokenService tokens)
+public sealed class ListShareLinksHandler(IAppDbContext db, ICurrentUser me, IResourceAuthorizationService auth, IConfiguration config, TimeProvider clock, ITokenService tokens,
+    ISensitiveDataProtector pii)
     : IRequestHandler<ListShareLinksQuery, IReadOnlyList<ShareLinkDto>>
 {
     public async Task<IReadOnlyList<ShareLinkDto>> Handle(ListShareLinksQuery q, CancellationToken ct)
     {
         var uid = me.RequireUserId();
         var a = await auth.EnsureAsync(uid, q.ResourceType, q.ResourceId, AccessLevel.View, ct);
-        var links = await db.ShareLinks.AsNoTracking().Where(l => l.ResourceType == q.ResourceType && l.ResourceId == q.ResourceId && (a.CanManage || l.CreatedBy == uid))
+        var links = await db.ShareLinks.AsNoTracking().Where(l => l.ResourceType == q.ResourceType && l.ResourceId == q.ResourceId && (a.CanManage || l.CreatedBy == uid)
+                && (l.Scope == ShareLinkScope.Invited) == q.Invited)
             .OrderByDescending(l => l.CreatedAt).ToListAsync(ct);
-        return await ShareLinkMapping.ToDtosAsync(db, links, tokens, config["App:PublicBaseUrl"] ?? "", clock.GetUtcNow().UtcDateTime, ct);
+        return await ShareLinkMapping.ToDtosAsync(db, links, tokens, config["App:PublicBaseUrl"] ?? "", clock.GetUtcNow().UtcDateTime, ct, pii);
     }
 }
 
@@ -293,12 +317,14 @@ public sealed class RevokeShareLinkHandler(IAppDbContext db, ICurrentUser me, IR
 
 // ---------- Public access (/s/{token}) ----------
 public sealed record PublicShareInfoDto(string Name, ResourceType ResourceType, long SizeBytes, MediaType? MediaType, string? MimeType, string? Extension,
-    bool AllowDownload, bool RequireLogin, DateTime? ExpiresAt, string SharedByName, string? OrganizationName, bool AllowEdit);
+    bool AllowDownload, bool RequireLogin, DateTime? ExpiresAt, string SharedByName, string? OrganizationName, bool AllowEdit,
+    bool NeedsCode);
 
 /// <param name="AllowDownload">This visitor may download the shared item (<see cref="PublicLinks.CanDownloadAsync"/>).</param>
 public sealed record PublicAccessGrant(string AccessToken, DateTime ExpiresAt, bool AllowDownload);
 
-public sealed record PublicLinkTicket(Guid LinkId, Guid? UserId);
+/// <param name="InviteId">An invited link: whose address was proved.</param>
+public sealed record PublicLinkTicket(Guid LinkId, Guid? UserId, Guid? InviteId = null);
 
 public interface IPublicLinkTickets
 {
@@ -356,22 +382,34 @@ public static class PublicLinks
             if (await db.Sites.AnyAsync(s => s.SpaceId == space && (s.LockState == SiteLockState.NoAccess || s.AccessGroupIds.Count > 0), ct))
                 throw new AppException("Site chứa tư liệu này đang giới hạn truy cập.", 403);
             // A label put on after the link was made (by a person or by the content of the file).
-            if (!fileRequest) await EnsureOpenToAnyoneAsync(db, link.ResourceId, ct);
+            if (!fileRequest) await EnsureOpenAsync(db, link, link.ResourceId, ct);
         }
         return link;
     }
 
-    private static bool KeepsAnyoneOut(SensitivityLabel l) => l.BlockExternal || l.BlockAnyoneLinks;
+    /// <summary>The page's ticket, when it is this link's and its visitor is still on the list.</summary>
+    public static async Task<PublicLinkTicket> TicketAsync(IAppDbContext db, IPublicLinkTickets tickets, ShareLink link, string access, CancellationToken ct) =>
+        await FindTicketAsync(db, tickets, link, access, ct) ?? throw new AppException("Phiên xem liên kết đã hết hạn. Vui lòng mở lại liên kết.", 401);
 
-    private static async Task EnsureOpenToAnyoneAsync(IAppDbContext db, Guid itemId, CancellationToken ct)
+    public static async Task<PublicLinkTicket?> FindTicketAsync(IAppDbContext db, IPublicLinkTickets tickets, ShareLink link, string? access, CancellationToken ct)
     {
-        if (await new Access.Labels(db).ForAsync(itemId, ct) is { } l && KeepsAnyoneOut(l.Label))
+        if (string.IsNullOrEmpty(access) || tickets.Read(access) is not { } t || t.LinkId != link.Id) return null;
+        if (link.Scope != ShareLinkScope.Invited) return t;
+        return t.InviteId is { } id && await db.ShareLinkInvites.AnyAsync(i => i.Id == id && i.LinkId == link.Id, ct) ? t : null;
+    }
+
+    /// <summary>A label that keeps out who opens the link without signing in: "anyone" links, or everyone outside.</summary>
+    private static bool KeepsOut(SensitivityLabel l, ShareLink link) => l.BlockExternal || (l.BlockAnyoneLinks && link.Scope != ShareLinkScope.Invited);
+
+    private static async Task EnsureOpenAsync(IAppDbContext db, ShareLink link, Guid itemId, CancellationToken ct)
+    {
+        if (await new Access.Labels(db).ForAsync(itemId, ct) is { } l && KeepsOut(l.Label, link))
             throw new AppException("Nhãn phân loại của tư liệu này không cho mở bằng liên kết công khai.", 403);
     }
 
     /// <summary>What an "Anyone" link to a folder does not show: files and folders below it with such a label of their own.</summary>
     public static async Task<List<Guid>> ClosedLabelsAsync(IAppDbContext db, ShareLink link, CancellationToken ct) =>
-        link.RequireLogin ? [] : [.. (await db.SensitivityLabels.AsNoTracking().Where(l => l.IsActive).ToListAsync(ct)).Where(KeepsAnyoneOut).Select(l => l.Id)];
+        link.RequireLogin ? [] : [.. (await db.SensitivityLabels.AsNoTracking().Where(l => l.IsActive).ToListAsync(ct)).Where(l => KeepsOut(l, link)).Select(l => l.Id)];
 
     /// <summary>
     /// Resolves a file inside the shared scope (the file itself or any file under the shared folder) whose content may be served:
@@ -392,35 +430,38 @@ public static class PublicLinks
                        .FirstOrDefaultAsync(f => f.Id == fileId && !f.IsDeleted && f.ApprovalStatus == ApprovalStatus.Approved && f.Folder != null && f.Folder.Path.StartsWith(root.Path), ct)
                    ?? throw new NotFoundException("Không tìm thấy tệp trong liên kết chia sẻ.");
         }
-        if (!link.RequireLogin && link.ResourceType != ResourceType.File) await EnsureOpenToAnyoneAsync(db, file.Id, ct);
+        if (!link.RequireLogin && link.ResourceType != ResourceType.File) await EnsureOpenAsync(db, link, file.Id, ct);
         await ScanGate.EnsureAsync(db, file, null, null, ct);
         return file;
     }
 }
 
-public sealed record GetPublicShareQuery(string Token) : IRequest<PublicShareInfoDto>;
+/// <param name="Access">What the page kept from an earlier opening: while it still counts, no new code is needed.</param>
+public sealed record GetPublicShareQuery(string Token, string? Access = null) : IRequest<PublicShareInfoDto>;
 
-public sealed class GetPublicShareHandler(IAppDbContext db, TimeProvider clock) : IRequestHandler<GetPublicShareQuery, PublicShareInfoDto>
+public sealed class GetPublicShareHandler(IAppDbContext db, TimeProvider clock, IPublicLinkTickets tickets) : IRequestHandler<GetPublicShareQuery, PublicShareInfoDto>
 {
     public async Task<PublicShareInfoDto> Handle(GetPublicShareQuery q, CancellationToken ct)
     {
         var link = await PublicLinks.LoadActiveAsync(db, q.Token, clock.GetUtcNow().UtcDateTime, ct);
+        var needsCode = link.Scope == ShareLinkScope.Invited && await PublicLinks.FindTicketAsync(db, tickets, link, q.Access, ct) is null;
         var sharer = await db.Users.AsNoTracking().Where(u => u.Id == link.CreatedBy).Select(u => new { u.FullName, Org = u.Organization != null ? u.Organization.Name : null }).FirstOrDefaultAsync(ct);
         if (link.ResourceType == ResourceType.File)
         {
             var f = await db.Files.AsNoTracking().FirstAsync(x => x.Id == link.ResourceId, ct);
-            return new PublicShareInfoDto(f.Name, ResourceType.File, f.SizeBytes, f.MediaType, f.MimeType, f.Extension, link.AllowDownload, link.RequireLogin, link.ExpiresAt, sharer?.FullName ?? "", sharer?.Org, link.AllowEdit);
+            return new PublicShareInfoDto(f.Name, ResourceType.File, f.SizeBytes, f.MediaType, f.MimeType, f.Extension, link.AllowDownload, link.RequireLogin, link.ExpiresAt, sharer?.FullName ?? "", sharer?.Org, link.AllowEdit, needsCode);
         }
         var folder = await db.Folders.AsNoTracking().FirstAsync(x => x.Id == link.ResourceId, ct);
-        return new PublicShareInfoDto(folder.Name, ResourceType.Folder, 0, null, null, null, link.AllowDownload, link.RequireLogin, link.ExpiresAt, sharer?.FullName ?? "", sharer?.Org, link.AllowEdit);
+        return new PublicShareInfoDto(folder.Name, ResourceType.Folder, 0, null, null, null, link.AllowDownload, link.RequireLogin, link.ExpiresAt, sharer?.FullName ?? "", sharer?.Org, link.AllowEdit, needsCode);
     }
 }
 
 /// <summary>Opens a link (login / access check for restricted links), counts one access and logs it.</summary>
-public sealed record OpenPublicShareCommand(string Token) : IRequest<PublicAccessGrant>;
+/// <param name="Email">With <paramref name="Code"/>: an invited link, opened with the code sent to that address.</param>
+public sealed record OpenPublicShareCommand(string Token, string? Email = null, string? Code = null) : IRequest<PublicAccessGrant>;
 
 public sealed class OpenPublicShareHandler(IAppDbContext db, ICurrentUser me, IPublicLinkTickets tickets, IAuditLogger audit, TimeProvider clock,
-    IResourceAuthorizationService auth, LinkModel links)
+    IResourceAuthorizationService auth, LinkModel links, LinkInvites invites)
     : IRequestHandler<OpenPublicShareCommand, PublicAccessGrant>
 {
     public async Task<PublicAccessGrant> Handle(OpenPublicShareCommand cmd, CancellationToken ct)
@@ -435,13 +476,14 @@ public sealed class OpenPublicShareHandler(IAppDbContext db, ICurrentUser me, IP
         // "Hạn chế" (like Google Drive's Restricted): only people who have access to the item open it; the link is just its address.
         if (link.RequireLogin && !await auth.CanAsync(me.RequireUserId(), link.ResourceType, link.ResourceId, AccessLevel.View, ct))
             throw new AppException("Bạn chưa có quyền truy cập tư liệu này. Hãy đề nghị người chia sẻ cấp quyền cho bạn.", 403);
+        Guid? invite = link.Scope == ShareLinkScope.Invited ? await invites.VerifyAsync(link, cmd.Email, cmd.Code, ct) : null;
         // Atomic increment that also enforces the access limit under concurrency.
         var updated = await db.ShareLinks.Where(l => l.Id == link.Id && !l.IsRevoked && (l.MaxAccessCount == null || l.AccessCount < l.MaxAccessCount))
             .ExecuteUpdateAsync(s => s.SetProperty(l => l.AccessCount, l => l.AccessCount + 1), ct);
         if (updated == 0) throw new AppException("Liên kết chia sẻ đã hết số lượt truy cập cho phép.", 410);
-        await audit.LogAsync(new AuditEntry(AuditAction.LinkUsed, link.ResourceType, link.ResourceId, null, null, new { shareLink = link.Id, success = true, count = link.AccessCount + 1 }), ct);
+        await audit.LogAsync(new AuditEntry(AuditAction.LinkUsed, link.ResourceType, link.ResourceId, null, null, new { shareLink = link.Id, success = true, count = link.AccessCount + 1, invite }), ct);
         var download = await PublicLinks.CanDownloadAsync(auth, link, me.UserId, link.ResourceType, link.ResourceId, ct);
-        return new PublicAccessGrant(tickets.Issue(new PublicLinkTicket(link.Id, me.UserId)), now.AddHours(4), download);
+        return new PublicAccessGrant(tickets.Issue(new PublicLinkTicket(link.Id, me.UserId, invite)), now.AddHours(4), download);
     }
 }
 
@@ -454,7 +496,7 @@ public sealed class ListPublicShareItemsHandler(IAppDbContext db, IPublicLinkTic
     public async Task<PublicFolderListing> Handle(ListPublicShareItemsQuery q, CancellationToken ct)
     {
         var link = await PublicLinks.LoadActiveAsync(db, q.Token, clock.GetUtcNow().UtcDateTime, ct);
-        if (tickets.Read(q.Access) is not { } t || t.LinkId != link.Id) throw new AppException("Phiên xem liên kết đã hết hạn. Vui lòng mở lại liên kết.", 401);
+        await PublicLinks.TicketAsync(db, tickets, link, q.Access, ct);
         if (link.ResourceType != ResourceType.Folder) throw new AppException("Liên kết này chia sẻ một tệp, không phải thư mục.");
         var root = await db.Folders.AsNoTracking().FirstAsync(f => f.Id == link.ResourceId, ct);
         var current = q.FolderId is { } fid

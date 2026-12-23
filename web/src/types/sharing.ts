@@ -138,6 +138,8 @@ export interface ShareLink {
   levelName: string | null
   /** "Người cụ thể": the people listed. */
   people: { id: string; name: string }[]
+  /** "invited": the addresses outside the organisation it works for. */
+  emails?: string[] | null
   createdByName: string | null
   /** A file request (OD-051): an anyone link to a folder that only takes uploads; its url is /r/{token}. */
   fileRequest: boolean
@@ -152,7 +154,7 @@ export interface FileRequestInfo {
 }
 
 /** existing: people who already have access; organization: anyone signed in; specific: listed people; anyone: no sign-in. */
-export type ShareLinkScope = 'existing' | 'organization' | 'specific' | 'anyone'
+export type ShareLinkScope = 'existing' | 'organization' | 'specific' | 'anyone' | 'invited'
 
 export interface SaveShareLinkRequest {
   resourceType: ResourceType
@@ -180,6 +182,8 @@ export interface PublicShareInfo {
   sharedByName: string
   organizationName: string | null
   allowEdit: boolean
+  /** Shared with email addresses: opens with a code sent there. */
+  needsCode: boolean
 }
 
 export interface PublicAccessGrant {

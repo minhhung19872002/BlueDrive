@@ -93,7 +93,7 @@ public sealed class ExtendValidator : AbstractValidator<ExtendCommand>
 public sealed record RequestRenewalCommand(Guid EntryId) : IRequest<Guid>;
 
 public sealed class RenewalHandlers(IAppDbContext db, ICurrentUser me, IItemPermissionService engine, AclEditor editor, SharingPolicy policy, LinkModel links,
-    IUserNotifier notify, IAuditLogger audit, ISender mediator, TimeProvider clock)
+    IUserNotifier notify, IAuditLogger audit, ISender mediator, TimeProvider clock, Sharing.LinkInvites invites)
     : IRequestHandler<GetRenewalQuery, RenewalInfoDto>, IRequestHandler<ExtendCommand, RenewalInfoDto>, IRequestHandler<RequestRenewalCommand, Guid>
 {
     public async Task<RenewalInfoDto> Handle(GetRenewalQuery q, CancellationToken ct)
@@ -141,6 +141,7 @@ public sealed class RenewalHandlers(IAppDbContext db, ICurrentUser me, IItemPerm
                     throw new ForbiddenException($"Chính sách chia sẻ ({p.ExternalSource}: {SharingPolicy.Label(p.External)}) không cho phép liên kết cho bất kỳ ai.");
                 if (p.AnyoneLinkMaxDays > 0 && until > now.AddDays(p.AnyoneLinkMaxDays)) until = now.AddDays(p.AnyoneLinkMaxDays);
             }
+            else if (l.Scope == ShareLinkScope.Invited) until = await invites.CheckAsync(uid, l.ResourceId, [], until, ct) ?? until;
             l.ExpiresAt = until;
             l.ReminderSentAt = null;
             await db.SaveChangesAsync(ct);

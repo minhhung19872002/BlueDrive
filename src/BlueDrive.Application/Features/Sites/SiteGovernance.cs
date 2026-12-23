@@ -288,7 +288,7 @@ public sealed class SiteGovernanceHandlers(IAppDbContext db, ICurrentUser me, Si
             case "external":
             {
                 // Links for people outside (specific people / anyone) plus guests granted access, per site.
-                var links = activeLinks.Where(l => l.Scope == ShareLinkScope.Anyone || l.Scope == ShareLinkScope.Specific)
+                var links = activeLinks.Where(l => l.Scope == ShareLinkScope.Anyone || l.Scope == ShareLinkScope.Specific || l.Scope == ShareLinkScope.Invited)
                     .Join(db.Securables, l => l.ResourceId, s => s.Id, (l, s) => s.SpaceId);
                 var guests = db.AclEntries.Where(e => e.PrincipalKind == PrincipalKind.Guest || db.Users.Any(u => u.Id == e.PrincipalId && u.IsGuest))
                     .Join(db.Securables, e => e.ScopeId, s => s.Id, (e, s) => s.SpaceId);
