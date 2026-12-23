@@ -268,6 +268,7 @@ public class SyncTests(ApiFactory factory)
             if (e.GetProperty("workspaceId").GetGuid() == ws) received.TrySetResult(e);
         });
         await hub.StartAsync(); // connected before being a member: not in that workspace's group
+        await hub.InvokeAsync("Resubscribe"); // StartAsync returns before OnConnectedAsync has joined the groups; a call is handled after it
 
         var watch = System.Diagnostics.Stopwatch.StartNew();
         (await owner.PostAsJsonAsync($"/api/v1/workspaces/{ws}/members", new { userIds = new[] { memberId }, role = "editor" })).EnsureSuccessStatusCode();
