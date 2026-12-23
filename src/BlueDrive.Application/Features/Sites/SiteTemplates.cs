@@ -17,90 +17,14 @@ namespace BlueDrive.Application.Features.Sites;
 /// idempotent (what exists is skipped), so applying a template twice does not duplicate anything. Built-in templates are BlueSite's own
 /// designs (not Microsoft's).
 /// </summary>
-public static class BuiltInSiteTemplates
+public static partial class BuiltInSiteTemplates
 {
     public sealed record Definition(string Code, SiteType? Type, string Name, string Description, JsonArray Actions);
 
     public static Guid IdOf(string code) => StableGuid.From(StableGuid.Tenant, "site-template:" + code);
 
-    private static JsonObject A(string verb, object props)
-    {
-        var o = JsonSerializer.SerializeToNode(props, SiteJson.Options)!.AsObject();
-        o["verb"] = verb;
-        return o;
-    }
-
-    private static object N(string en, string vi) => new Dictionary<string, string> { ["en"] = en, ["vi"] = vi };
-
-    public static readonly IReadOnlyList<Definition> All =
-    [
-        new("blank-team", SiteType.Team, "Blank team site", "A team site with only the default libraries.", []),
-        new("blank-communication", SiteType.Communication, "Blank communication site", "A communication site with only the default libraries.", []),
-        new("team-project", SiteType.Team, "Project", "Plan, design, meetings and progress of a project.",
-        [
-            A("createFolder", new { names = N("Plans", "Kế hoạch") }),
-            A("createFolder", new { names = N("Design", "Thiết kế") }),
-            A("createFolder", new { names = N("Progress reports", "Báo cáo tiến độ") }),
-            A("createLibrary", new { names = N("Meeting notes", "Biên bản họp") }),
-            A("addLibraryColumn", new { library = N("Meeting notes", "Biên bản họp"), names = N("Meeting date", "Ngày họp"), type = "date_time" }),
-            A("addLibraryColumn", new { names = N("Status", "Trạng thái"), type = "choice", choices = new[] { "Draft", "In review", "Final" } }),
-            A("createPage", new { titles = N("Project charter", "Điều lệ dự án"), texts = N("Goals, scope, team and milestones of the project.", "Mục tiêu, phạm vi, nhân sự và mốc của dự án."), inNavigation = true }),
-            A("applyTheme", new { theme = "Teal" }),
-            A("addNavigationLink", new { titles = N("Documents", "Tài liệu"), target = "defaultLibrary" }),
-            A("addNavigationLink", new { titles = N("Meeting notes", "Biên bản họp"), target = "library", library = N("Meeting notes", "Biên bản họp") }),
-        ]),
-        new("team-department", SiteType.Team, "Department", "Documents, reports and forms of a department.",
-        [
-            A("createFolder", new { names = N("Incoming", "Văn bản đến") }),
-            A("createFolder", new { names = N("Outgoing", "Văn bản đi") }),
-            A("createFolder", new { names = N("Reports", "Báo cáo") }),
-            A("createLibrary", new { names = N("Forms", "Biểu mẫu") }),
-            A("applyTheme", new { theme = "Ocean" }),
-            A("addNavigationLink", new { titles = N("Documents", "Tài liệu"), target = "defaultLibrary" }),
-            A("addNavigationLink", new { titles = N("Forms", "Biểu mẫu"), target = "library", library = N("Forms", "Biểu mẫu") }),
-        ]),
-        new("team-training", SiteType.Team, "Training", "Courses, materials and recordings of a training programme.",
-        [
-            A("createLibrary", new { names = N("Course materials", "Tài liệu khoá học") }),
-            A("createPage", new { titles = N("Getting started", "Bắt đầu"), texts = N("How the training works and where to begin.", "Cách khoá học vận hành và bắt đầu từ đâu."), inNavigation = true }),
-            A("addLibraryColumn", new { library = N("Course materials", "Tài liệu khoá học"), names = N("Level", "Cấp độ"), type = "choice", choices = new[] { "Beginner", "Intermediate", "Advanced" } }),
-            A("createLibrary", new { names = N("Recordings", "Bản ghi") }),
-            A("applyTheme", new { theme = "Forest" }),
-            A("addNavigationLink", new { titles = N("Course materials", "Tài liệu khoá học"), target = "library", library = N("Course materials", "Tài liệu khoá học") }),
-            A("addNavigationLink", new { titles = N("Recordings", "Bản ghi"), target = "library", library = N("Recordings", "Bản ghi") }),
-        ]),
-        new("comm-internal", SiteType.Communication, "Internal communications", "News and resources for the whole organisation.",
-        [
-            A("setHeader", new { layout = "extended", background = new { kind = "theme", themeColor = "strong" } }),
-            A("setFooter", new { enabled = true, layout = "simple" }),
-            A("createLibrary", new { names = N("Brand resources", "Tài nguyên thương hiệu") }),
-            A("applyTheme", new { theme = "Violet" }),
-            A("addNavigationLink", new { titles = N("Resources", "Tài nguyên"), target = "library", library = N("Brand resources", "Tài nguyên thương hiệu") }),
-            A("addNavigationLink", new { titles = N("Site contents", "Nội dung site"), target = "contents", area = "footer" }),
-        ]),
-        new("comm-event", SiteType.Communication, "Event", "Agenda, speakers and materials of an event.",
-        [
-            A("setHeader", new { layout = "standard", background = new { kind = "theme", themeColor = "soft" } }),
-            A("setFooter", new { enabled = true, layout = "simple" }),
-            A("createLibrary", new { names = N("Event materials", "Tài liệu sự kiện") }),
-            A("createPage", new { titles = N("Agenda", "Chương trình"), texts = N("Sessions, times and rooms.", "Các phiên, giờ và phòng."), inNavigation = true }),
-            A("createPage", new { titles = N("Speakers", "Diễn giả"), texts = N("Who speaks at the event.", "Diễn giả của sự kiện."), inNavigation = true }),
-            A("applyTheme", new { theme = "Sunset" }),
-            A("addNavigationLink", new { titles = N("Materials", "Tài liệu"), target = "library", library = N("Event materials", "Tài liệu sự kiện") }),
-        ]),
-        new("comm-crisis", SiteType.Communication, "Crisis communications", "Official updates and guidance during an incident.",
-        [
-            A("setHeader", new { layout = "compact", background = new { kind = "theme", themeColor = "strong" } }),
-            A("setFooter", new { enabled = true, layout = "simple" }),
-            A("createLibrary", new { names = N("Official guidance", "Hướng dẫn chính thức") }),
-            A("addLibraryColumn", new { library = N("Official guidance", "Hướng dẫn chính thức"), names = N("Effective from", "Hiệu lực từ"), type = "date_time" }),
-            A("applyTheme", new { theme = "Ruby" }),
-            A("addNavigationLink", new { titles = N("Guidance", "Hướng dẫn"), target = "library", library = N("Official guidance", "Hướng dẫn chính thức") }),
-        ]),
-    ];
-
     /// <summary>Verbs the runner knows (an administrator's template is checked against them before it is saved).</summary>
-    public static readonly string[] Verbs = ["createLibrary", "createFolder", "addLibraryColumn", "applyTheme", "setHeader", "setFooter", "setRegional", "addNavigationLink", "createPage", "createList", "joinHubSite"];
+    public static readonly string[] Verbs = ["createLibrary", "createFolder", "addLibraryColumn", "applyTheme", "setHeader", "setFooter", "setRegional", "addNavigationLink", "createPage", "setHomePage", "createList", "addListColumn", "joinHubSite"];
 }
 
 /// <summary>Runs a template's actions on a site, as the system (the site's owner may not be the one applying it: approved requests).</summary>
@@ -124,8 +48,12 @@ public sealed class SiteTemplateRunner(IAppDbContext db, TimeProvider clock, ISe
         return arr;
     }
 
-    public async Task<SiteTemplateApplication> ApplyAsync(Site site, SiteTemplate template, CancellationToken ct)
+    /// <param name="fresh">The site is being created: its home page is still the first one, nobody's work.</param>
+    public async Task<SiteTemplateApplication> ApplyAsync(Site site, SiteTemplate template, CancellationToken ct, bool fresh = false)
     {
+        var before = await db.SiteTemplateApplications.AsNoTracking().Where(r => r.SiteId == site.Id).OrderByDescending(r => r.CreatedAt).ThenByDescending(r => r.Id)
+            .Select(r => new { r.TemplateId, r.Version, r.Status }).FirstOrDefaultAsync(ct);
+        var again = before is { Status: TemplateApplicationStatus.Succeeded } && before.TemplateId == template.Id && before.Version == template.Version;
         var run = new SiteTemplateApplication { SiteId = site.Id, TemplateId = template.Id, Version = template.Version, Status = TemplateApplicationStatus.Running, TenantId = site.TenantId };
         db.SiteTemplateApplications.Add(run);
         await db.SaveChangesAsync(ct);
@@ -135,7 +63,7 @@ public sealed class SiteTemplateRunner(IAppDbContext db, TimeProvider clock, ISe
         foreach (var node in ParseActions(template.Actions).OfType<JsonObject>())
         {
             var verb = node["verb"]!.GetValue<string>();
-            try { log.Add(await RunAsync(site, node, verb, language, ct)); }
+            try { log.Add(verb == "setHomePage" ? await SetHomePageAsync(site, template, node, language, fresh, again, ct) : await RunAsync(site, node, verb, language, ct)); }
             catch (AppException ex)
             {
                 failed = true;
@@ -284,9 +212,19 @@ public sealed class SiteTemplateRunner(IAppDbContext db, TimeProvider clock, ISe
                 var html = Text(a, "texts", language) is { } t ? $"<p>{System.Net.WebUtility.HtmlEncode(t)}</p>" : "";
                 var layout = a["layout"]?.GetValue<string>() == "home" ? PageLayout.Home : PageLayout.Article;
                 var content = Pages.PageContent.Default(layout, title);
-                if (html.Length > 0) content = Pages.PageContent.New(content["titleArea"]?.DeepClone() as JsonObject,
+                if (a["sections"] is JsonArray sections)
+                    content = await new SiteTemplatePages(db, clock, site, language).ContentAsync(sections, content["titleArea"]?.DeepClone() as JsonObject, ct);
+                else if (html.Length > 0) content = Pages.PageContent.New(content["titleArea"]?.DeepClone() as JsonObject,
                     [Pages.PageContent.Section("one", [[Pages.PageContent.WebPart("text", new JsonObject { ["html"] = html })]])]);
                 var page = await store.CreateAsync(site, title, layout, content, language, a["news"]?.GetValue<bool>() == true, ct);
+                if (a["template"]?.GetValue<bool>() == true)
+                {
+                    // A page template ("Lưu làm mẫu"): offered when someone makes a page, never shown as a page itself.
+                    page.IsTemplate = true;
+                    page.IsNews = false;
+                    await db.SaveChangesAsync(ct);
+                    return new Entry(verb, title, "done", null);
+                }
                 await store.PublishNowAsync(page, site.CreatedBy, null, ct);
                 if (a["inNavigation"]?.GetValue<bool>() == true)
                 {
@@ -311,6 +249,26 @@ public sealed class SiteTemplateRunner(IAppDbContext db, TimeProvider clock, ISe
                 await schema.ApplyTemplateAsync(site, list, Lists.ListTemplates.Find(template), ct);
                 if (a["inNavigation"]?.GetValue<bool>() == true) await schema.SetNavigationAsync(site, list, true, ct);
                 return new Entry(verb, title, "done", null);
+            }
+            case "addListColumn":
+            {
+                var name = Required(Text(a, "names", language), "name");
+                var title = Required(Text(a, "list", language), "list");
+                var list = await db.Lists.FirstOrDefaultAsync(l => l.SiteId == site.Id && l.Title == title && l.DeletedAt == null, ct) ?? throw new AppException($"Không tìm thấy danh sách \"{title}\" của mẫu.");
+                var type = Enum.TryParse<ColumnType>((a["type"]?.GetValue<string>() ?? "text").Replace("_", ""), true, out var t) ? t : throw new AppException("Kiểu cột không hợp lệ.");
+                if (type is ColumnType.Lookup or ColumnType.Calculated or ColumnType.Term) throw new AppException("Mẫu site chưa tạo được cột kiểu này.");
+                var key = ColumnValues.KeyOf(name);
+                if (await db.LibraryColumns.AnyAsync(c => c.LibraryId == list.Id && c.Key == key, ct)) return new Entry(verb, name, "skipped", "exists");
+                var choices = (a["choices"] as JsonArray)?.Select(x => x!.GetValue<string>()).ToList() ?? [];
+                if (type is ColumnType.Choice or ColumnType.MultiChoice && choices.Count == 0) throw new AppException("Cột lựa chọn cần ít nhất một lựa chọn.");
+                var last = await db.LibraryColumns.Where(c => c.LibraryId == list.Id).MaxAsync(c => (int?)c.SortOrder, ct) ?? 0;
+                var column = ((Lists.ListSchema)services.GetService(typeof(Lists.ListSchema))!).NewColumn(list, site, key, name, type, last + 1);
+                column.Choices = choices;
+                db.LibraryColumns.Add(column);
+                // Shown in the list's default view, like a column added by hand.
+                if (await db.LibraryViews.FirstOrDefaultAsync(v => v.LibraryId == list.Id && v.OwnerUserId == null && v.IsDefault, ct) is { } view) view.Columns = [.. view.Columns, key];
+                await db.SaveChangesAsync(ct);
+                return new Entry(verb, name, "done", null);
             }
             case "joinHubSite":
             {
@@ -338,6 +296,39 @@ public sealed class SiteTemplateRunner(IAppDbContext db, TimeProvider clock, ISe
             }
         }
         throw new AppException($"Hành động \"{verb}\" không được hỗ trợ.");
+    }
+
+    /// <summary>
+    /// The site's home page as the template designs it. On a site people already use, the page as it was stays as a draft page of the site
+    /// (SharePoint: "existing content will be stored as a duplicate page"); applying the same template again leaves the home page alone.
+    /// </summary>
+    private async Task<Entry> SetHomePageAsync(Site site, SiteTemplate template, JsonObject a, string language, bool fresh, bool again, CancellationToken ct)
+    {
+        const string verb = "setHomePage";
+        var sections = a["sections"] as JsonArray ?? throw new AppException("Hành động thiếu \"sections\".");
+        if (again) return new Entry(verb, null, "skipped", "exists");
+        var content = await new SiteTemplatePages(db, clock, site, language).ContentAsync(sections, null, ct);
+        var store = (Pages.IPageStore)services.GetService(typeof(Pages.IPageStore))!;
+        var actor = ((ICurrentUser)services.GetService(typeof(ICurrentUser))!).UserId ?? site.CreatedBy ?? Guid.Empty;
+        var home = site.HomePageId is { } id ? await db.Pages.FirstOrDefaultAsync(p => p.Id == id && p.DeletedAt == null, ct) : null;
+        if (home is null)
+        {
+            home = await store.CreateAsync(site, language == "vi" ? "Trang chủ" : "Home", PageLayout.Home, content, language, false, ct);
+            await store.PublishNowAsync(home, actor, null, ct);
+            site.HomePageId = home.Id;
+            await db.SaveChangesAsync(ct);
+            return new Entry(verb, home.Title, "done", null);
+        }
+        if (!fresh)
+        {
+            var kept = home.Title + (language == "vi" ? " (trước khi áp mẫu)" : " (before the template)");
+            await store.CopyAsync(home, site, kept.Length > 255 ? kept[^255..] : kept, actor, ct);
+        }
+        await store.AutosaveAsync(home, actor, null, null, content, ct);
+        await store.PublishNowAsync(home, actor, template.Name, ct);
+        // Whoever has the page open for editing starts again from the new content.
+        if (!fresh) await ((Pages.PageLiveSessions)services.GetService(typeof(Pages.PageLiveSessions))!).RestartAsync(home, actor, ct);
+        return new Entry(verb, home.Title, "done", null);
     }
 
     private async Task<Guid?> LibraryFolderAsync(Guid spaceId, string name, CancellationToken ct) =>

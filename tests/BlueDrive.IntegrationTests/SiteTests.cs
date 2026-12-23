@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
+using BlueDrive.Application.Features.Sites;
 using BlueDrive.IntegrationTests.Infrastructure;
 using FluentAssertions;
 using Microsoft.Extensions.DependencyInjection;
@@ -63,11 +64,11 @@ public class SiteTests(ApiFactory factory)
         site.GetProperty("templateCode").GetString().Should().Be("team-project");
         site.GetProperty("theme").GetProperty("name").GetString().Should().Be("Teal");
         site.GetProperty("rights").GetProperty("manage").GetBoolean().Should().BeTrue();
-        site.GetProperty("navigation").EnumerateArray().Select(n => n.GetProperty("title").GetString()).Should().Equal("Điều lệ dự án", "Tài liệu", "Biên bản họp");
+        site.GetProperty("navigation").EnumerateArray().Select(n => n.GetProperty("title").GetString()).Should().Equal("Điều lệ dự án", "Theo dõi dự án", "Theo dõi vấn đề", "Lịch dự án", "Tài liệu", "Biên bản họp");
 
         var runs = (await (await owner.GetAsync($"/api/v1/sites/{siteId}/template-runs")).ReadJsonAsync()).EnumerateArray().ToList();
         runs.Should().ContainSingle();
-        runs[0].GetProperty("status").GetString().Should().Be("succeeded");
+        runs[0].GetProperty("status").GetString().Should().Be("succeeded", runs[0].GetProperty("log").ToString());
         runs[0].GetProperty("log").EnumerateArray().Select(e => e.GetProperty("outcome").GetString()).Should().OnlyContain(o => o == "done");
 
         // Libraries: Documents, Site Assets, the template's "Biên bản họp" with its column; folders in Documents.
@@ -93,6 +94,63 @@ public class SiteTests(ApiFactory factory)
         var rights = await (await member.GetAsync($"/api/v1/items/{pagesLibrary}/effective-permissions")).ReadJsonAsync();
         rights.GetProperty("rights").EnumerateArray().Select(r => r.GetString()).Should().Contain("AddAndCustomizePages");
         (await member.GetAsync($"/api/v1/sites/{siteId}")).StatusCode.Should().Be(HttpStatusCode.OK);
+    }
+
+    /// <summary>SP-017: a template for each purpose SharePoint has one for; each makes its pages, lists, libraries and home page.</summary>
+    [Fact]
+    public async Task Every_built_in_template_makes_a_whole_site()
+    {
+        await EnableSitesAsync(factory);
+        var (owner, _, _) = await factory.CreateUserClientAsync("bien_tap");
+        var templates = (await (await owner.GetAsync("/api/v1/sites/templates")).ReadJsonAsync()).EnumerateArray().Where(t => t.GetProperty("isBuiltIn").GetBoolean()).ToList();
+        templates.Select(t => t.GetProperty("code").GetString()).Should().BeEquivalentTo(BuiltInSiteTemplates.All.Select(t => t.Code));
+        var problems = new List<string>();
+        const string language = "vi"; // English names are checked by the unit test SiteTemplateTests
+        foreach (var t in templates)
+        {
+            var code = t.GetProperty("code").GetString()!;
+            var site = await CreateSiteAsync(owner, $"{code} {language}", type: t.GetProperty("type").GetString()!, template: code, language: language);
+            var id = site.GetProperty("id").GetGuid();
+            var run = (await (await owner.GetAsync($"/api/v1/sites/{id}/template-runs")).ReadJsonAsync()).EnumerateArray().Single();
+            run.GetProperty("log").EnumerateArray().Where(e => e.GetProperty("outcome").GetString() != "done")
+                .Select(e => $"{code} {language}: {e.GetProperty("verb")} {e.GetProperty("target")} — {e.GetProperty("message")}").ToList().ForEach(problems.Add);
+            var home = await (await owner.GetAsync($"/api/v1/pages/{site.GetProperty("homePageId").GetGuid()}")).ReadJsonAsync();
+            var content = home.GetProperty("content").ToString();
+            content.Should().NotContain("\"$", code).And.NotContain("\"vi\"", code);
+            home.GetProperty("summary").GetProperty("status").GetString().Should().Be("published", code);
+        }
+        problems.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task A_template_on_a_site_in_use_keeps_the_old_home_page_and_does_not_replace_it_twice()
+    {
+        await EnableSitesAsync(factory);
+        var (owner, _, _) = await factory.CreateUserClientAsync("bien_tap");
+        var site = await CreateSiteAsync(owner, "Hỗ trợ CNTT", language: "vi");
+        var siteId = site.GetProperty("id").GetGuid();
+        var homeId = site.GetProperty("homePageId").GetGuid();
+        var templateId = BuiltInSiteTemplates.IdOf("team-helpdesk");
+
+        var first = await (await owner.PostAsJsonAsync($"/api/v1/sites/{siteId}/template", new { templateId })).ReadJsonAsync();
+        first.GetProperty("status").GetString().Should().Be("succeeded", first.GetProperty("log").ToString());
+        (await (await owner.GetAsync($"/api/v1/pages/{homeId}")).ReadJsonAsync()).GetProperty("content").ToString().Should().Contain("Chúng tôi giúp gì được cho bạn?");
+        var again = await (await owner.PostAsJsonAsync($"/api/v1/sites/{siteId}/template", new { templateId })).ReadJsonAsync();
+        again.GetProperty("log").EnumerateArray().Single(e => e.GetProperty("verb").GetString() == "setHomePage").GetProperty("outcome").GetString().Should().Be("skipped");
+
+        // The page as it was: one draft of the site; the page template is a template, not a page readers see.
+        await using var scope = factory.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<BlueDrive.Infrastructure.Persistence.AppDbContext>();
+        var pages = await db.Pages.AsNoTracking().Where(p => p.SiteId == siteId && p.DeletedAt == null).ToListAsync();
+        var kept = pages.Should().ContainSingle(p => p.Title == "Trang chủ (trước khi áp mẫu)").Subject;
+        kept.PublishedVersionId.Should().BeNull();
+        kept.Content.Should().Contain("Chào mừng bạn đến với");
+        pages.Should().ContainSingle(p => p.IsTemplate).Which.Title.Should().Be("Trang hỏi đáp");
+        // Columns of a list from the template are in its default view.
+        var store = await CreateSiteAsync(owner, "Cửa hàng 1", template: "team-store", language: "vi");
+        var storeId = store.GetProperty("id").GetGuid();
+        var stock = await db.Lists.AsNoTracking().SingleAsync(l => l.SiteId == storeId && l.Title == "Hàng tồn");
+        (await db.LibraryViews.AsNoTracking().SingleAsync(v => v.LibraryId == stock.Id && v.IsDefault)).Columns.Should().Contain(["ma_hang", "so_luong_ton"]);
     }
 
     [Fact]

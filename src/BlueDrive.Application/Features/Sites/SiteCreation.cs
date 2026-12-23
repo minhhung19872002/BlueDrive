@@ -153,7 +153,7 @@ public sealed class SiteProvisioner(IAppDbContext db, ISettingsService settings,
                 site.HomePageId = home.Id;
                 await db.SaveChangesAsync(ct);
             }
-            if (template is not null) await runner.ApplyAsync(site, template, ct);
+            if (template is not null) await runner.ApplyAsync(site, template, ct, fresh: true);
             if (own is not null) await own.CommitAsync(ct);
             return site;
         }

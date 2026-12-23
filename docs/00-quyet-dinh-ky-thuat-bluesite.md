@@ -1617,3 +1617,13 @@ Mã ở `src/BlueDrive.Api/BlueAdmin/`, phép thử `BlueAdminContractTests`.
   khúc, làm tiếp khi đứt mạng, kiểm SHA-256) thay vì cho máy chủ đọc thẳng ổ mạng của khách. Tải lên nhận `modifiedAt`: ngày của tệp và phiên bản là ngày ở nguồn,
   nhật ký vẫn ghi ngày chép. Người dùng có thể khai ngày cũ tuỳ ý (như OneDrive), nên việc cần ngày thật phải dựa vào nhật ký. Tệp chuyển từ Microsoft 365 trước đây
   hiện ngày chuyển ở cột Ngày sửa, nay giữ ngày gốc; và việc nền (quét, ảnh thu nhỏ) không còn đổi Ngày sửa của tệp (`AuditableInterceptor.OnlyDerived`).
+- **SP-017 mẫu site dựng sẵn (2026-12-23).** Mẫu dựng được cả trang chủ và trang con: hành động `setHomePage`, `createPage` có `sections`, `addListColumn`. Khối trong
+  mẫu gọi thứ mẫu đã tạo theo tên (`$list`, `$page`, `$library`…; `SiteTemplatePages`), nên trang chủ luôn là hành động cuối. Mẫu không gắn tệp được: ai đọc trang
+  cũng đọc được tệp trên trang. Áp lên site đang dùng: trang chủ cũ được giữ thành trang nháp "… (trước khi áp mẫu)" như SharePoint; áp lại đúng mẫu và phiên bản
+  vừa áp thì không đụng trang chủ. Đối chiếu Microsoft → BlueSite: Standard team → `team-standard`; Project management → `team-project`; Event planning →
+  `team-event`; IT help desk → `team-helpdesk`; Crisis communication team → `team-crisis`; Employee onboarding team → `team-onboarding`; Retail management →
+  `team-retail`; Store collaboration → `team-store`; Training course → `team-course`; Training design → `team-training`; Standard communication → `comm-topic`;
+  Organization home → `comm-home`; Department → `comm-department`; Event → `comm-event`; Crisis management → `comm-crisis`; Human resources → `comm-hr`; Leadership
+  connection → `comm-leadership`; Learning central → `comm-learning`; New employee onboarding → `comm-onboarding`; Brand central → `comm-brand`; Showcase →
+  `comm-showcase`; Volunteer center → `comm-volunteer`; Blank → `blank-*`. Riêng của BlueSite: `team-department`, `comm-internal`. Kèm hai lỗi có sẵn được sửa: khối
+  Người kiểu "mô tả" (mặc định) không lưu được vì giới hạn 10 ký tự; ô lớn của khối Hero nhỏ như các ô khác khi các ô là liên kết.

@@ -109,12 +109,84 @@
         "description": "Plans, design, meeting notes and progress of a project."
       },
       "team-department": {
-        "name": "Department",
-        "description": "Documents, reports and forms of a department."
+        "name": "Department team",
+        "description": "Documents, reports and forms a department works on."
       },
       "team-training": {
-        "name": "Training",
-        "description": "Courses, materials and recordings."
+        "name": "Training design",
+        "description": "Courses, materials and recordings a training team prepares."
+      },
+      "team-standard": {
+        "name": "Standard team",
+        "description": "News, documents, links and activity of a team."
+      },
+      "team-course": {
+        "name": "Training course",
+        "description": "One course: schedule, materials and announcements for its learners."
+      },
+      "team-crisis": {
+        "name": "Crisis response team",
+        "description": "Plan, tasks and messages of the team that handles an incident."
+      },
+      "team-onboarding": {
+        "name": "Onboarding team",
+        "description": "How a team welcomes someone new: checklist, training and people."
+      },
+      "team-event": {
+        "name": "Event planning",
+        "description": "Tasks, budget files and messages of a team preparing an event."
+      },
+      "team-helpdesk": {
+        "name": "IT help desk",
+        "description": "Tickets, devices and answers for the people IT supports."
+      },
+      "team-retail": {
+        "name": "Retail management",
+        "description": "News, targets and guidance for the people who run stores."
+      },
+      "team-store": {
+        "name": "Store team",
+        "description": "Tasks, stock and news of the people in one store."
+      },
+      "comm-topic": {
+        "name": "Standard communication",
+        "description": "News, events and documents on a topic, for many readers."
+      },
+      "comm-home": {
+        "name": "Organisation home",
+        "description": "The front door of the organisation: news, events, links and sites."
+      },
+      "comm-department": {
+        "name": "Department",
+        "description": "The public face of a department: people, priorities, news and documents."
+      },
+      "comm-hr": {
+        "name": "Human resources",
+        "description": "Benefits, pay, careers and policies for every employee."
+      },
+      "comm-leadership": {
+        "name": "Leadership connection",
+        "description": "Leaders share where the organisation is going and answer questions."
+      },
+      "comm-learning": {
+        "name": "Learning central",
+        "description": "Courses, events and resources for everyone who wants to learn."
+      },
+      "comm-onboarding": {
+        "name": "New employee onboarding",
+        "description": "Guides newcomers through their first weeks."
+      },
+      "comm-brand": {
+        "name": "Brand central",
+        "description": "Logos, colours, templates and the rules for using them."
+      },
+      "comm-showcase": {
+        "name": "Showcase",
+        "description": "Pictures and stories of a product, a team or an event."
+      },
+      "comm-volunteer": {
+        "name": "Volunteer centre",
+        "description": "Joining, training and upcoming activities for volunteers."
       },
       "comm-internal": {
         "name": "Internal communications",
@@ -294,7 +366,12 @@
         "setHeader": "Set header",
         "setFooter": "Set footer",
         "setRegional": "Set regional settings",
-        "addNavigationLink": "Add navigation link"
+        "addNavigationLink": "Add navigation link",
+        "createPage": "Create page",
+        "setHomePage": "Set up home page",
+        "createList": "Create list",
+        "addListColumn": "Add list column",
+        "joinHubSite": "Join hub"
       }
     },
     "admin": {

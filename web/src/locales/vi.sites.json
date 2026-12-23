@@ -113,8 +113,80 @@
         "description": "Văn bản, báo cáo và biểu mẫu của phòng ban."
       },
       "team-training": {
-        "name": "Đào tạo",
-        "description": "Khoá học, tài liệu và bản ghi."
+        "name": "Thiết kế đào tạo",
+        "description": "Khoá học, tài liệu và bản ghi nhóm đào tạo chuẩn bị."
+      },
+      "team-standard": {
+        "name": "Nhóm làm việc",
+        "description": "Tin tức, tài liệu, liên kết và hoạt động của nhóm."
+      },
+      "team-course": {
+        "name": "Khoá học",
+        "description": "Một khoá học: lịch học, tài liệu và thông báo cho người học."
+      },
+      "team-crisis": {
+        "name": "Nhóm ứng phó sự cố",
+        "description": "Kế hoạch, công việc và thông tin của nhóm xử lý sự cố."
+      },
+      "team-onboarding": {
+        "name": "Đón người mới của nhóm",
+        "description": "Cách nhóm đón người mới: việc cần làm, đào tạo và con người."
+      },
+      "team-event": {
+        "name": "Chuẩn bị sự kiện",
+        "description": "Công việc, ngân sách và truyền thông của nhóm tổ chức sự kiện."
+      },
+      "team-helpdesk": {
+        "name": "Hỗ trợ công nghệ thông tin",
+        "description": "Yêu cầu hỗ trợ, thiết bị và giải đáp cho người dùng."
+      },
+      "team-retail": {
+        "name": "Quản lý chuỗi cửa hàng",
+        "description": "Tin tức, chỉ tiêu và hướng dẫn cho người điều hành cửa hàng."
+      },
+      "team-store": {
+        "name": "Nhóm cửa hàng",
+        "description": "Công việc, hàng tồn và tin tức của một cửa hàng."
+      },
+      "comm-topic": {
+        "name": "Truyền thông theo chủ đề",
+        "description": "Tin tức, sự kiện và tài liệu về một chủ đề, cho nhiều người đọc."
+      },
+      "comm-home": {
+        "name": "Trang chủ tổ chức",
+        "description": "Cửa chính của tổ chức: tin tức, sự kiện, liên kết và các site."
+      },
+      "comm-department": {
+        "name": "Giới thiệu phòng ban",
+        "description": "Bộ mặt của phòng ban: con người, ưu tiên, tin tức và tài liệu."
+      },
+      "comm-hr": {
+        "name": "Nhân sự",
+        "description": "Phúc lợi, lương thưởng, phát triển nghề nghiệp và quy định cho mọi nhân viên."
+      },
+      "comm-leadership": {
+        "name": "Kết nối lãnh đạo",
+        "description": "Lãnh đạo chia sẻ định hướng và trả lời câu hỏi."
+      },
+      "comm-learning": {
+        "name": "Trung tâm học tập",
+        "description": "Khoá học, sự kiện và tài nguyên cho người muốn học."
+      },
+      "comm-onboarding": {
+        "name": "Chào đón nhân viên mới",
+        "description": "Dẫn dắt nhân viên mới qua những tuần đầu."
+      },
+      "comm-brand": {
+        "name": "Trung tâm thương hiệu",
+        "description": "Logo, màu sắc, mẫu và quy tắc sử dụng."
+      },
+      "comm-showcase": {
+        "name": "Trưng bày",
+        "description": "Hình ảnh và câu chuyện về sản phẩm, nhóm hoặc sự kiện."
+      },
+      "comm-volunteer": {
+        "name": "Trung tâm tình nguyện",
+        "description": "Tham gia, hướng dẫn và hoạt động sắp tới cho tình nguyện viên."
       },
       "comm-internal": {
         "name": "Truyền thông nội bộ",
@@ -294,7 +366,12 @@
         "setHeader": "Đặt đầu trang",
         "setFooter": "Đặt chân trang",
         "setRegional": "Đặt cài đặt vùng",
-        "addNavigationLink": "Thêm liên kết điều hướng"
+        "addNavigationLink": "Thêm liên kết điều hướng",
+        "createPage": "Tạo trang",
+        "setHomePage": "Dựng trang chủ",
+        "createList": "Tạo danh sách",
+        "addListColumn": "Thêm cột danh sách",
+        "joinHubSite": "Gắn vào hub"
       }
     },
     "admin": {

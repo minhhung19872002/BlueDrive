@@ -152,6 +152,9 @@ danh sách gần đây (và điều hướng toàn cục của tổ chức, nế
 
 - **Tạo site**: *Tạo site* → chọn **site nhóm** (cùng làm việc: tài liệu, danh sách) hoặc **site truyền thông** (thông tin cho nhiều người đọc), đặt tên,
   địa chỉ, quyền riêng tư, mẫu, **nhãn phân loại** (tệp mới trong site được gắn nhãn này; đổi sau ở *Cài đặt site › Thông tin site*). Tuỳ chính sách, site tạo ngay hoặc gửi yêu cầu chờ quản trị duyệt (*Yêu cầu của tôi*).
+- **Mẫu site**: ở bước chọn mẫu có sẵn 26 mẫu (dự án, phòng ban, hỗ trợ CNTT, sự kiện, nhân sự, đón người mới, thương hiệu…). Mỗi mẫu dựng luôn trang chủ, các trang con,
+  danh sách và thư viện; bạn chỉ cần thay chữ gợi ý và thêm ảnh. Site đang dùng: *Cài đặt site → Mẫu site* → chọn mẫu → *Áp mẫu*; trang chủ cũ được giữ thành trang nháp
+  trong *Trang của site*.
 - **Trang**: *Trang* → *Mới*. Trình soạn có các phần (1–3 cột, toàn chiều rộng) và **khối**: văn bản, ảnh, hero, liên kết nhanh, tin, sự kiện,
   danh sách, thư viện, nhúng, khối tuỳ chỉnh đã duyệt… Lưu bản nháp, **Xuất bản** (hoặc hẹn giờ, hoặc gửi duyệt nếu site bật duyệt trang).
   Trang có phiên bản, so sánh, khôi phục; bản dịch sang ngôn ngữ khác của site; đối tượng (nhóm thấy trang trong khối Tin/Nội dung nổi bật).

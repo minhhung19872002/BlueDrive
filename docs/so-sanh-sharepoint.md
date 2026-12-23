@@ -37,7 +37,7 @@ Sổ đối chiếu chưa thử trên SharePoint thật (Z6) — mọi so sánh 
 | Khu vực | Có | Một phần | Chưa | Cố ý khác | Ngoài phạm vi | Tổng |
 |---|---|---|---|---|---|---|
 | 1. Trang bắt đầu SharePoint (start page / home) | 10 | 0 | 0 | 0 | 2 | 12 |
-| 2. Site | 38 | 1 | 0 | 2 | 2 | 43 |
+| 2. Site | 39 | 0 | 0 | 2 | 2 | 43 |
 | 3. Trang (pages) | 37 | 1 | 0 | 0 | 2 | 40 |
 | 4. Khối nội dung (web parts) | 31 | 1 | 0 | 1 | 10 | 43 |
 | 5. Tin tức (news) | 12 | 0 | 0 | 0 | 2 | 14 |
@@ -50,7 +50,7 @@ Sổ đối chiếu chưa thử trên SharePoint thật (Z6) — mọi so sánh 
 | 12. Quản trị site (phần người dùng chạm tới của SharePoint admin center) | 21 | 1 | 1 | 3 | 1 | 27 |
 | 13. Quy trình duyệt và tự động hoá | 3 | 0 | 0 | 1 | 3 | 7 |
 | 14. Di động và trợ năng | 7 | 1 | 0 | 0 | 1 | 9 |
-| **Tổng** | **283** | **5** | **1** | **10** | **28** | **327** |
+| **Tổng** | **284** | **4** | **1** | **10** | **28** | **327** |
 
 ## 1. Trang bắt đầu SharePoint (start page / home)
 
@@ -77,7 +77,7 @@ Sổ đối chiếu chưa thử trên SharePoint thật (Z6) — mọi so sánh 
 | SP-014 | Site truyền thông (communication site) | Có | S-101 (thêm: site truyền thông cũng chọn được riêng tư) | [C] |
 | SP-015 | Tạo site: tên, địa chỉ, mô tả, quyền riêng tư, ngôn ngữ, chủ, thành viên | Có | S-107; `POST /api/v1/sites`; `SiteRulesTests.Site_addresses_follow_the_rules` | [C] |
 | SP-016 | Kiểm địa chỉ còn trống khi gõ | Có | `GET sites/alias-check`; `SiteTests.Addresses_are_checked_unique_even_when_asked_at_the_same_time` | [C] |
-| SP-017 | Mẫu site dựng sẵn của Microsoft (Department, Project management, Event, Training, Crisis…) | Một phần | S-108: mẫu là thiết kế riêng của BlueSite, chưa đối chiếu từng mẫu (~20) của Microsoft | S: "Apply and customize SharePoint site templates" † |
+| SP-017 | Mẫu site dựng sẵn của Microsoft (Department, Project management, Event, Training, Crisis…) | Có | 26 mẫu, mỗi mục đích Microsoft có mẫu đều có một mẫu (trang chủ, trang con, danh sách, thư viện, mẫu trang), chữ và thiết kế riêng của BlueSite; bảng đối chiếu ở `docs/00-quyet-dinh-ky-thuat-bluesite.md` (SP-017). Không làm hai mẫu cần giấy phép Syntex (Accounts Payable, Contracts Management). `SiteTests.Every_built_in_template_makes_a_whole_site`, `SiteTemplateTests` | S: "Apply and customize SharePoint site templates" (đọc 2026-12-23) |
 | SP-018 | Áp mẫu lên site có sẵn + nhật ký áp mẫu | Có | S-108; `POST sites/{id}/template`, `GET sites/{id}/template-runs` | S: "Apply and customize SharePoint site templates" † |
 | SP-019 | Mẫu site của tổ chức (site design/site script) | Có | S-108, S-1005; `GET/POST/PUT/DELETE sites/templates`; hành động `createList`, `joinHubSite` (`HubTests.A_template_creates_lists_and_joins_a_hub`) | L/sharepoint/dev/declarative-customization/site-design-overview † |
 | SP-020 | Site information (tên, mô tả, quyền riêng tư, hub, logo) | Có | S-102; `PUT sites/{id}`, tab cài đặt `SiteSettingsTabs` | [T] |

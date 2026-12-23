@@ -151,7 +151,7 @@ public static class WebPartRegistry
                 CleanText(p, s, "title", 255);
                 foreach (var it in p["zones"]!.AsArray().OfType<JsonObject>()) CleanText(it, s, "label", 60);
             }),
-        new("people", 1, "people", Obj(("userIds", Arr(Id(), 50, 1), true), ("layout", Str(10, "compact", "descriptive"), true), ("title", Str(255), false)),
+        new("people", 1, "people", Obj(("userIds", Arr(Id(), 50, 1), true), ("layout", Str(20, "compact", "descriptive"), true), ("title", Str(255), false)),
             (p, s, _) => CleanText(p, s, "title", 255)),
         new("orgChart", 1, "people", Obj(("userId", Id(), true), ("showReports", Bool(), false), ("title", Str(255), false)), (p, s, _) => CleanText(p, s, "title", 255)),
         // display "bar"/"pie": the counts per value as a chart (SharePoint's Quick chart over list data), the numbers stay below it.
