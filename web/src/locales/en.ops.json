@@ -565,6 +565,10 @@
         "closed": "Closed"
       }
     },
+    "orgMessages": {
+      "region": "Messages from your organization",
+      "close": "Close: {{title}}"
+    },
     "announcement": {
       "hint": "Announcements shown at the top of the page to all signed-in users: maintenance windows, version upgrades, operational notices.",
       "region": "System announcements",

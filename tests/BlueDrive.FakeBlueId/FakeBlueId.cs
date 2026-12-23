@@ -54,6 +54,10 @@ public sealed class FakeBlueId
     public List<(Guid Sub, string Body)> LegalHoldRequests { get; } = [];
     /// <summary>BlueAdmin's custom app tiles per tenant, as <c>GET /api/launcher/tiles</c> returns them (id, name, url, description, iconUrl).</summary>
     public Dictionary<string, object[]> LauncherTiles { get; } = new(StringComparer.OrdinalIgnoreCase);
+    /// <summary>BlueAdmin's messages per person and language, as <c>GET /api/launcher/messages</c> returns them.</summary>
+    public Dictionary<(string Sub, string Locale), object[]> OrgMessages { get; } = [];
+    /// <summary>What was reported about messages: (sub, message, body).</summary>
+    public List<(string Sub, string Id, string Body)> OrgMessageEvents { get; } = [];
     /// <summary>BlueAdmin does not answer (500).</summary>
     public bool AdminDown { get; set; }
     /// <summary>Token Exchanges BlueDrive made (resource, scope).</summary>
@@ -359,7 +363,8 @@ public sealed class FakeBlueId
                         Json(id.Token((await request.Content!.ReadAsStringAsync(ct)).Split('&').Select(p => p.Split('=', 2))
                             .ToDictionary(p => WebUtility.UrlDecode(p[0]), p => WebUtility.UrlDecode(p.Length > 1 ? p[1] : "")))),
                     _ when request.Method == HttpMethod.Get && path.StartsWith("/directory/v1/", StringComparison.Ordinal) => Directory(request, path),
-                    "/api/launcher/tiles" when request.Method == HttpMethod.Get => Tiles(request),
+                    "/api/launcher/tiles" or "/api/launcher/messages" when request.Method == HttpMethod.Get => await Launcher(request, path, ct),
+                    _ when request.Method == HttpMethod.Post && path.StartsWith("/api/launcher/messages/", StringComparison.Ordinal) => await Launcher(request, path, ct),
                     _ when request.Method == HttpMethod.Put && path.StartsWith("/internal/v1/users/", StringComparison.Ordinal)
                         && path.EndsWith("/legal-hold", StringComparison.Ordinal) => await LegalHold(request, path, ct),
                     _ => new HttpResponseMessage(HttpStatusCode.NotFound),
@@ -388,14 +393,27 @@ public sealed class FakeBlueId
             return new HttpResponseMessage(HttpStatusCode.NotFound);
         }
 
-        /// <summary>BlueAdmin's <c>GET /api/launcher/tiles</c>: only a BlueAdmin token with <c>launcher.read</c>; the tiles of its <c>tid</c>.</summary>
-        private HttpResponseMessage Tiles(HttpRequestMessage request)
+        /// <summary>BlueAdmin's <c>/api/launcher/*</c>: only a BlueAdmin token with <c>launcher.read</c>; tiles of its <c>tid</c>, messages of its <c>sub</c>.</summary>
+        private async Task<HttpResponseMessage> Launcher(HttpRequestMessage request, string path, CancellationToken ct)
         {
             if (request.RequestUri!.Host != new Uri(AdminUrl).Host) return new HttpResponseMessage(HttpStatusCode.NotFound);
             if (id.AdminDown) return new HttpResponseMessage(HttpStatusCode.InternalServerError);
             var claims = id.Validate(request.Headers.Authorization?.Parameter, AdminResource);
             if (claims is null) return new HttpResponseMessage(HttpStatusCode.Unauthorized);
             if (claims.GetValueOrDefault("scp")?.ToString()?.Split(' ').Contains("launcher.read") != true) return new HttpResponseMessage(HttpStatusCode.Forbidden);
+            var sub = claims["sub"].ToString()!;
+            if (path == "/api/launcher/messages")
+            {
+                var query = System.Web.HttpUtility.ParseQueryString(request.RequestUri.Query);
+                if (query["product"] != "DRIVE") return new HttpResponseMessage(HttpStatusCode.BadRequest);
+                lock (id._gate) return Json(JsonSerializer.Serialize(new { items = id.OrgMessages.GetValueOrDefault((sub, query["locale"]!)) ?? [] }));
+            }
+            if (path.StartsWith("/api/launcher/messages/", StringComparison.Ordinal))
+            {
+                var body = await request.Content!.ReadAsStringAsync(ct);
+                lock (id._gate) id.OrgMessageEvents.Add((sub, path.Split('/')[4], body));
+                return new HttpResponseMessage(HttpStatusCode.NoContent);
+            }
             object[] tiles;
             lock (id._gate) tiles = id.LauncherTiles.GetValueOrDefault(claims["tid"].ToString()!) ?? [];
             return Json(JsonSerializer.Serialize(new { items = tiles }));

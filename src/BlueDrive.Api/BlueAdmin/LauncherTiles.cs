@@ -59,7 +59,7 @@ public sealed class LauncherTiles(BlueIdSettings settings, IBlueIdTokenExchange 
     }
 
     /// <summary>The user's BlueDrive access token: the bearer of desktop/mobile calls, or the one kept in the web session.</summary>
-    private static async Task<string?> UserTokenAsync(HttpContext ctx)
+    internal static async Task<string?> UserTokenAsync(HttpContext ctx)
     {
         var header = ctx.Request.Headers.Authorization.ToString();
         if (header.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase)) return header["Bearer ".Length..].Trim();
@@ -85,16 +85,28 @@ public sealed class LauncherTiles(BlueIdSettings settings, IBlueIdTokenExchange 
         return result;
     }
 
-    private static string? Text(JsonElement e, string name) => e.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() : null;
+    internal static string? Text(JsonElement e, string name) => e.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() : null;
 
-    private static bool Https(string? url) => Uri.TryCreate(url, UriKind.Absolute, out var u) && u.Scheme == Uri.UriSchemeHttps;
+    internal static bool Https(string? url) => Uri.TryCreate(url, UriKind.Absolute, out var u) && u.Scheme == Uri.UriSchemeHttps;
 }
 
-/// <summary>The organisation's custom app tiles for the web's app launcher (empty when there are none or BlueAdmin cannot be reached).</summary>
+/// <summary>What BlueAdmin has for the web: the organisation's custom app tiles and its messages (empty when there are none or BlueAdmin cannot be reached).</summary>
 [Microsoft.AspNetCore.Mvc.Route("api/v1/launcher")]
 public sealed class LauncherController : Controllers.ApiControllerBase
 {
     [Microsoft.AspNetCore.Mvc.HttpGet("tiles")]
     public async Task<object> Tiles(CancellationToken ct) =>
         new { items = HttpContext.RequestServices.GetService<LauncherTiles>() is { } tiles ? await tiles.ForAsync(HttpContext, ct) : [] };
+
+    [Microsoft.AspNetCore.Mvc.HttpGet("messages")]
+    public async Task<object> Messages(CancellationToken ct) =>
+        new { items = HttpContext.RequestServices.GetService<OrgMessages>() is { } messages ? await messages.ForAsync(HttpContext, ct) : [] };
+
+    [Microsoft.AspNetCore.Mvc.HttpPost("messages/{id}/events")]
+    public async Task<Microsoft.AspNetCore.Mvc.IActionResult> MessageEvent(string id, OrgMessageEvent body, CancellationToken ct)
+    {
+        if (id.Length > 64 || !OrgMessages.Events.Contains(body.Event)) return BadRequest();
+        if (HttpContext.RequestServices.GetService<OrgMessages>() is { } messages) await messages.ReportAsync(HttpContext, id, body.Event, ct);
+        return NoContent();
+    }
 }

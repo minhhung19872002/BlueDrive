@@ -565,6 +565,10 @@
         "closed": "Đã đóng"
       }
     },
+    "orgMessages": {
+      "region": "Thông điệp của tổ chức",
+      "close": "Đóng: {{title}}"
+    },
     "announcement": {
       "hint": "Thông báo hiển thị trên đầu trang cho mọi người dùng đã đăng nhập: lịch bảo trì, nâng cấp phiên bản, lưu ý vận hành.",
       "region": "Thông báo hệ thống",

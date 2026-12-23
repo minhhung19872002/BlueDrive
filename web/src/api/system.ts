@@ -58,3 +58,25 @@ export async function getLauncherTiles(): Promise<LauncherTile[]> {
   const { data } = await api.get<{ items: LauncherTile[] }>('/launcher/tiles')
   return data.items
 }
+
+/** A short message of the organization, written in BlueAdmin. Plain text. */
+export interface OrgMessage {
+  id: string
+  title: string
+  body: string | null
+  buttonText: string | null
+  buttonUrl: string | null
+  urgent: boolean
+  endAt: string | null
+}
+
+/** The messages for the person signed in; empty when there are none, for guests, or when BlueAdmin cannot be reached. */
+export async function getOrgMessages(): Promise<OrgMessage[]> {
+  const { data } = await api.get<{ items: OrgMessage[] }>('/launcher/messages')
+  return data.items
+}
+
+/** Told to BlueAdmin, which only counts people; a report that fails is dropped. */
+export function reportOrgMessage(id: string, event: 'SHOWN' | 'CLICKED' | 'DISMISSED'): void {
+  void api.post(`/launcher/messages/${encodeURIComponent(id)}/events`, { event }).catch(() => undefined)
+}

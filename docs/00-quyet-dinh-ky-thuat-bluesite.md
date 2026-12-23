@@ -1486,6 +1486,18 @@ Mã ở `src/BlueDrive.Api/BlueAdmin/`, phép thử `BlueAdminContractTests`.
   `StorageTests`, `DashboardTests`: 79/79. Chưa kiểm thật đầu cuối: BlueAdmin chưa có bản chạy thật và `id.bluestar.com.vn` chưa công bố
   `launcher.read` — khi có thì đặt `BLUEADMIN_URL`/`BLUEADMIN_RESOURCE` trên VM.
 
+## BlueAdmin: thông điệp của tổ chức (P-DRIVE-16, 24/12/2026)
+
+- Hợp đồng BlueAdmin 2.6. Máy chủ `GET /api/v1/launcher/messages` → `{ items: [{ id, title, body, buttonText, buttonUrl, urgent, endAt }] }`, luôn 200
+  (khách, chưa cấu hình, lỗi → danh sách rỗng); `POST /api/v1/launcher/messages/{id}/events` `{ event: SHOWN | CLICKED | DISMISSED }` → 204, gửi hỏng thì bỏ.
+  Cùng thẻ `launcher.read` và cùng cấu hình `BLUEADMIN_URL`/`BLUEADMIN_RESOURCE` với ô ứng dụng (P-DRIVE-15).
+- BlueAdmin lọc theo người nên đệm theo người và ngôn ngữ, 5 phút, kể cả khi lỗi. Đóng thì gỡ khỏi bản đệm ngay và nhớ thêm ở trình duyệt, vì nút API
+  khác còn giữ bản cũ hoặc BlueAdmin có thể chưa nhận được. Quá `endAt` thì máy chủ không trả và màn hình tự đọc lại đúng lúc đó.
+- Web hiện ở đầu mọi trang, dưới thông báo của nhà vận hành; chữ thuần, nút mở thẻ mới. `SHOWN` chỉ gửi khi thẻ trình duyệt đang được nhìn, một lần mỗi lượt mở.
+- Giới hạn: như ô ứng dụng, phiên web không làm mới thẻ BlueID. Thẻ hết hạn thì không đọc được thông điệp mới cho tới lần đăng nhập sau, và ở đây không có
+  bản đệm chung của tổ chức để bù. App di động và desktop chưa hiện thông điệp.
+- Phép thử: `OrgMessagesTests` (BlueAdmin giả), `orgMessages.layout.ts`. Chưa thử với BlueAdmin thật: API của họ chưa có ở bản dev (24/12/2026).
+
 ## Tiếng Anh là ngôn ngữ mặc định của mọi màn (14/12/2026)
 
 - Yêu cầu của anh Hung cho mọi app Blue: giao diện mặc định tiếng Anh, tiếng Việt là lựa chọn trong cài đặt (không xoá bản dịch vi).

@@ -63,6 +63,8 @@ const FIXED: [RegExp, unknown][] = [
   [/^\/api\/v1\/auth\/mode$/, { mode: 'blueid' }],
   [/^\/api\/v1\/me\/entitlements$/, { sites: true, siteCreation: 'everyone', canCreateSites: true, canAdministerSites: true }],
   [/^\/api\/v1\/platform$/, { operator: true }],
+  // They would stand on top of every screen; orgMessages.layout.ts shows them.
+  [/^\/api\/v1\/launcher\/messages$/, { items: [] }],
   // The public file request page reads through its own client (publicApi), which the samples do not cover.
   [
     /^\/api\/v1\/public\/s\/[^/]+\/request$/,

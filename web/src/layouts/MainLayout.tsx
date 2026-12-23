@@ -49,6 +49,7 @@ import AppLauncher from '@/components/AppLauncher'
 import { AppBarButton } from '@/features/sites/GlobalNavigation'
 import AlertsMenuLabel from '@/features/ops/AlertsMenuLabel'
 import AnnouncementBanner from '@/features/ops/AnnouncementBanner'
+import OrgMessages from '@/features/ops/OrgMessages'
 import PageLoading from '@/components/PageLoading'
 import StorageUsage from '@/components/StorageUsage'
 import { useMyWorkspaces } from '@/features/drive/hooks'
@@ -418,6 +419,7 @@ export default function MainLayout() {
           <Breadcrumb className="bd-breadcrumb no-print" items={breadcrumbItems} />
           <Content className="bd-content">
             <AnnouncementBanner />
+            {user && !user.isGuest && <OrgMessages />}
             {user?.webOnlyDevice && <Alert className="no-print" type="warning" showIcon banner title={t('auth.webOnlyDevice')} style={{ marginBottom: 12 }} />}
             <Suspense fallback={<PageLoading />}>
               <Outlet />

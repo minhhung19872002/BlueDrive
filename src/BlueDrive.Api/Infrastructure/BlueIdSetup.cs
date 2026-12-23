@@ -81,6 +81,7 @@ public static class BlueIdSetup
         services.AddScoped<IBlueIdEventHandler, BlueDriveEventHandler>();
         services.AddScoped<BlueIdLegalHolds>();
         services.AddScoped<BlueAdmin.LauncherTiles>();
+        services.AddScoped<BlueAdmin.OrgMessages>();
         services.AddHttpClient(BlueAdmin.LauncherTiles.ClientName, c => c.Timeout = TimeSpan.FromSeconds(5));
         services.AddScoped<IBlueIdTenantStatusProvider, BlueDriveTenantStatus>();
         services.AddSingleton<HubConnections>();
