@@ -4,7 +4,7 @@ using BlueDrive.Sync.Core;
 
 namespace BlueDrive.Sync.Agent;
 
-public enum ImportResult { Added, Updated, Unchanged, Skipped, Failed }
+public enum ImportResult { Added, Updated, Unchanged, Skipped, Failed, Access }
 
 /// <summary>One line of the report: a file or folder below the source ("Phòng Kế toán/2024/báo cáo.xlsx").</summary>
 public sealed record ImportLine(string Path, long Size, ImportResult Result, string? Detail);
@@ -21,12 +21,14 @@ public sealed class ImportOptions
     public bool ScanOnly { get; init; }
     public int Parallel { get; init; } = 4;
     public Action<ImportLine>? Progress { get; init; }
+    /// <summary>Carries the permissions of the source over; null: everything has the access of the place it goes to.</summary>
+    public FolderPermissions? Permissions { get; init; }
 }
 
 /// <summary>
 /// SP-307: copies a folder of this computer or of a file server into BlueDrive once, with the dates of the files (no sync relation is left).
 /// Running it again continues: what is there with the same size and date is not sent again, a file changed at the source since becomes a new
-/// version, and a file changed on BlueDrive since is left alone. The source is only read.
+/// version, and a file changed on BlueDrive since is left alone. The source is only read. Permissions are set once, when a folder or file is made.
 /// </summary>
 public sealed class FolderImport(HttpRemoteStore remote, BlueDriveApi api, ImportOptions options)
 {
@@ -41,6 +43,7 @@ public sealed class FolderImport(HttpRemoteStore remote, BlueDriveApi api, Impor
         var top = new DirectoryInfo(source);
         if (!top.Exists) throw new DirectoryNotFoundException($"Không tìm thấy thư mục nguồn {source}.");
         var parts = destination.Split(['/', '\\'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        if (!options.ScanOnly && options.Permissions is { } people) await people.ResolveAsync(ct);
         var root = await RootAsync(parts, ct);
         _policy = await api.PolicyAsync(ct);
         for (string? page = null; ;)
@@ -51,7 +54,7 @@ public sealed class FolderImport(HttpRemoteStore remote, BlueDriveApi api, Impor
         }
 
         using var stop = CancellationTokenSource.CreateLinkedTokenSource(ct);
-        var files = new List<(FileInfo File, string Path, string? Parent)>();
+        var files = new List<(FileInfo File, string Path, string? Parent, SourceAccess? Above)>();
         string? parent = null;
         try
         {
@@ -61,11 +64,18 @@ public sealed class FolderImport(HttpRemoteStore remote, BlueDriveApi api, Impor
                 made = made.Length == 0 ? name : $"{made}/{name}";
                 parent = await FolderAsync(root.RootId, parent, name, made, stop.Token) ?? throw new RemotePermanentException($"Không tạo được thư mục đích \"{made}\".", 0);
             }
-            await WalkAsync(root.RootId, parent, top, "", files, stop.Token);
+            SourceAccess? above = null;
+            if (options.Permissions is { } p)
+            {
+                above = p.Read(top);
+                // Who may enter the place itself is its owner's decision.
+                Add("", 0, ImportResult.Access, $"Quyền của thư mục nguồn không được chuyển, hãy đặt ở nơi đến. {p.Describe(above, [])?.Replace("Thêm: ", "Đang có: ")}");
+            }
+            await WalkAsync(root.RootId, parent, top, "", above, files, stop.Token);
             await System.Threading.Tasks.Parallel.ForEachAsync(files, new ParallelOptions { MaxDegreeOfParallelism = Math.Clamp(options.Parallel, 1, 16), CancellationToken = stop.Token },
                 async (f, t) =>
                 {
-                    await FileAsync(root.RootId, f.Parent, f.File, f.Path, t);
+                    await FileAsync(root.RootId, f.Parent, f.File, f.Path, f.Above, t);
                     // The server is gone (not one bad file): stop instead of failing a hundred thousand files one by one.
                     if (Volatile.Read(ref _lost) >= 10) await stop.CancelAsync();
                 });
@@ -88,7 +98,7 @@ public sealed class FolderImport(HttpRemoteStore remote, BlueDriveApi api, Impor
         return found[0];
     }
 
-    private async Task WalkAsync(string rootId, string? parent, DirectoryInfo dir, string path, List<(FileInfo, string, string?)> files, CancellationToken ct)
+    private async Task WalkAsync(string rootId, string? parent, DirectoryInfo dir, string path, SourceAccess? above, List<(FileInfo, string, string?, SourceAccess?)> files, CancellationToken ct)
     {
         FileSystemInfo[] entries;
         try { entries = [.. dir.EnumerateFileSystemInfos().OrderBy(e => e.Name, StringComparer.OrdinalIgnoreCase)]; }
@@ -104,9 +114,35 @@ public sealed class FolderImport(HttpRemoteStore remote, BlueDriveApi api, Impor
             if (IgnoreRules.IsIgnored(e.Name)) { Add(here, 0, ImportResult.Skipped, "Tệp tạm hoặc tệp hệ thống"); continue; }
             // A link can point anywhere, also back up into the same tree.
             if (e.LinkTarget is not null) { Add(here, 0, ImportResult.Skipped, "Liên kết (symlink/junction)"); continue; }
-            if (e is FileInfo f) { files.Add((f, here, parent)); continue; }
-            if (await FolderAsync(rootId, parent, NameMapper.Nfc(e.Name), here, ct) is { } id) await WalkAsync(rootId, id, (DirectoryInfo)e, here, files, ct);
+            if (e is FileInfo f) { files.Add((f, here, parent, above)); continue; }
+            // A folder with nothing in it yet may be one whose permissions an interrupted run did not get to.
+            var fresh = !_there.TryGetValue(Key(parent, NameMapper.Nfc(e.Name)), out var known) || !_there.Keys.Any(k => k.Parent == known.Id);
+            if (await FolderAsync(rootId, parent, NameMapper.Nfc(e.Name), here, ct) is not { } id) continue;
+            var access = above;
+            if (above is not null)
+                try { access = await AccessAsync(e, id, here, above, fresh, ct); }
+                catch (Exception ex) when (Refused(ex))
+                {
+                    // What is in it must not become readable to more people than before.
+                    Add(here, 0, ImportResult.Failed, $"Không đặt được quyền, nên chưa chép những gì ở trong: {ex.Message}");
+                    continue;
+                }
+            await WalkAsync(rootId, id, (DirectoryInfo)e, here, access, files, ct);
         }
+    }
+
+    private static bool Refused(Exception ex) =>
+        ex is UnauthorizedAccessException or IOException or InvalidOperationException or RemotePermanentException or RemoteTransientException or RemoteNotFoundException;
+
+    /// <summary>The access of an item at the source; given to its copy when that was just made.</summary>
+    private async Task<SourceAccess> AccessAsync(FileSystemInfo item, string id, string path, SourceAccess above, bool fresh, CancellationToken ct)
+    {
+        var permissions = options.Permissions!;
+        var access = permissions.Read(item);
+        if (!fresh || permissions.Describe(access, above) is not { } what) return access;
+        if (!options.ScanOnly) await permissions.ApplyAsync(id, access, above, ct);
+        Add(path, 0, ImportResult.Access, what);
+        return access;
     }
 
     /// <summary>The folder's id, made when missing; null when it can't be (reported, what is in it is left out).</summary>
@@ -132,7 +168,7 @@ public sealed class FolderImport(HttpRemoteStore remote, BlueDriveApi api, Impor
         }
     }
 
-    private async Task FileAsync(string rootId, string? parent, FileInfo f, string path, CancellationToken ct)
+    private async Task FileAsync(string rootId, string? parent, FileInfo f, string path, SourceAccess? above, CancellationToken ct)
     {
         long size = 0;
         try
@@ -147,14 +183,29 @@ public sealed class FolderImport(HttpRemoteStore remote, BlueDriveApi api, Impor
             if (known is not null && known.Size == size && (known.ModifiedAt - modified).Duration() < TimeSpan.FromSeconds(2)) { Add(path, size, ImportResult.Unchanged, null); return; }
 
             await using var stream = new FileStream(f.FullName, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete, 1 << 16, FileOptions.Asynchronous | FileOptions.SequentialScan);
-            if (options.ScanOnly && known is null) { Add(path, size, ImportResult.Added, null); return; }
+            if (options.ScanOnly && known is null)
+            {
+                Add(path, size, ImportResult.Added, null);
+                if (above is not null) await AccessAsync(f, "", path, above, true, ct);
+                return;
+            }
             var hash = await ContentHash.Sha256Async(stream, ct);
             if (known is not null && string.Equals(known.Hash, hash, StringComparison.OrdinalIgnoreCase)) { Add(path, size, ImportResult.Unchanged, null); return; }
             if (known is not null && modified <= known.ModifiedAt) { Add(path, size, ImportResult.Skipped, "Bản trên BlueDrive khác và mới hơn: giữ nguyên bản trên BlueDrive"); return; }
             if (!options.ScanOnly)
             {
                 stream.Position = 0;
-                if (known is null) await remote.UploadNewAsync(rootId, parent, name, stream, hash, modified, ct);
+                if (known is null)
+                {
+                    var made = await remote.UploadNewAsync(rootId, parent, name, stream, hash, modified, ct);
+                    if (above is not null)
+                        try { await AccessAsync(f, made.Id, path, above, true, ct); }
+                        catch (Exception ex) when (Refused(ex))
+                        {
+                            Add(path, size, ImportResult.Failed, $"Đã chép nhưng không đặt được quyền riêng, tệp đang theo quyền của thư mục: {ex.Message}");
+                            return;
+                        }
+                }
                 else await remote.UploadVersionAsync(known.Id, known.Revision, stream, hash, modified, ct);
             }
             Volatile.Write(ref _lost, 0);
@@ -211,6 +262,7 @@ public static class ImportReport
         ImportResult.Updated => scan ? "Sẽ cập nhật" : "Đã cập nhật",
         ImportResult.Unchanged => "Đã có sẵn",
         ImportResult.Skipped => "Bỏ qua",
+        ImportResult.Access => "Quyền riêng",
         _ => "Lỗi",
     };
 

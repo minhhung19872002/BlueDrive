@@ -84,7 +84,19 @@ bluedrive-sync import "\\maychu\KeToan" --to "Phòng Kế toán/Lưu trữ" --re
 - `--scan` nêu trước: loại tệp bị chặn, tệp quá lớn, tệp không đọc được, thiếu dung lượng.
 - Chạy lại cùng lệnh để làm tiếp hoặc chép phần mới: tệp đã có thì không gửi lại, tệp đã sửa ở nguồn thành phiên bản mới, tệp đã sửa trên BlueDrive thì giữ nguyên.
 - Ngày sửa của tệp được giữ. Vì vậy chính sách lưu giữ tính theo ngày tạo áp dụng ngay cho tệp cũ: kiểm chính sách của nơi đến trước khi chép.
-- **Quyền của thư mục (NTFS) không được chuyển**: đặt quyền ở Space trước khi chép. Tệp tạm, tệp hệ thống và liên kết (symlink) bị bỏ qua.
+- **Quyền của thư mục (NTFS)** chỉ được chuyển khi có `--permissions` (xem dưới). Không có thì mọi thứ theo quyền của nơi đến, kể cả thư mục vốn kín ở ổ mạng. Tệp tạm, tệp hệ thống và liên kết (symlink) bị bỏ qua.
+
+#### Giữ quyền của ổ mạng
+```powershell
+bluedrive-sync import "\\maychu\KeToan" --to "Phòng Kế toán/Lưu trữ" --scan --permissions nguoi.csv --report kiem-tra.csv
+# mở nguoi.csv bằng Excel, điền cột thứ hai: email của người, hoặc tên nhóm trong BlueDrive
+bluedrive-sync import "\\maychu\KeToan" --to "Phòng Kế toán/Lưu trữ" --permissions nguoi.csv --report ket-qua.csv
+```
+- Người chạy phải là chủ sở hữu của Space, và máy phải là Windows. Ô để trống nghĩa là tài khoản đó không được cấp quyền; báo cáo nêu tên ở dòng *Quyền riêng*.
+- Chỉ mục có quyền khác thư mục cha mới được đặt quyền. Thư mục mà ai đó ở ngoài không vào được thì ở BlueDrive cũng ngừng kế thừa, chỉ còn chủ Space và những người đã ghép.
+- Quyền của chính thư mục nguồn không được chuyển: đặt thành viên của Space trước. Quyền *từ chối* (Deny) được hiểu là không cấp quyền.
+- Mỗi mục đặt quyền một lần, lúc được tạo. Sửa quyền trong BlueDrive rồi chạy lại thì không bị ghi đè. Không gửi thông báo cho ai.
+- Không đặt được quyền của một thư mục thì những gì ở trong không được chép, để không lộ ra; sửa nguyên nhân rồi chạy lại.
 
 ### Chuyển dữ liệu từ Google Workspace, Dropbox, Box
 *Quản trị > Chuyển dữ liệu*: tạo kết nối, chọn người và ổ chung, **Chạy thử**, rồi **Chuyển**. Chạy lại chỉ lấy tệp mới hoặc đã đổi. BlueDrive chỉ đọc ở nguồn. Quyền của người

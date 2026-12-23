@@ -89,7 +89,8 @@ Bảng theo dõi: `docs/so-sanh-onedrive.md` và `docs/so-sanh-sharepoint.md`. K
 | OD-142, OD-152 | Tự nhận ra vật thể và cảnh trong ảnh, tìm ảnh theo đó | 09705e1 |
 | SP-307 (một phần) | Chuyển tệp từ Google Workspace, Dropbox, Box; chưa thử với dịch vụ thật | c66c3d5 |
 | OD-013 | Kho cá nhân trong app máy tính: mở, sửa, thêm tệp; không để lại gì khi khoá | e4ef76f |
-| SP-307 (một phần) | Google Workspace, Dropbox, Box: giữ quyền của người và nhóm, chuyển phiên bản cũ | (xem `git log`) |
+| SP-307 (một phần) | Google Workspace, Dropbox, Box: giữ quyền của người và nhóm, chuyển phiên bản cũ | ac2ad34 |
+| SP-307 (một phần) | Ổ mạng: giữ quyền NTFS theo bảng ghép tài khoản | (xem `git log`) |
 
 Tổng còn lại sau đợt này:
 - OneDrive: 188 Có, 5 Một phần, 1 Chưa.

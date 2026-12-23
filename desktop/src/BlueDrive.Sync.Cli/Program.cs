@@ -37,7 +37,7 @@ int Help()
                                                                         "Tệp theo yêu cầu" (chỉ tải khi mở); --full: tải hết về máy
           bluedrive-sync run                                            Chạy đồng bộ cho mọi tài khoản (Ctrl+C để dừng)
           bluedrive-sync status                                         Xem các tài khoản và trạng thái gần nhất
-          bluedrive-sync import <thư mục nguồn> --to "<nơi lưu>/<thư mục>" [--scan] [--report <tệp.csv>] [--server <địa chỉ>]
+          bluedrive-sync import <thư mục nguồn> --to "<nơi lưu>/<thư mục>" [--scan] [--permissions <tệp ghép.csv>] [--report <tệp.csv>] [--server <địa chỉ>]
                                                                         Chép một thư mục (ổ mạng, máy chủ tệp) lên BlueDrive, giữ
                                                                         ngày sửa. Chạy lại thì làm tiếp phần còn thiếu.
                                                                         --scan: chỉ kiểm tra, không chép
@@ -157,7 +157,7 @@ async Task<int> ImportAsync(string[] a)
     string? Option(string name) => Array.IndexOf(a, name) is var i and >= 0 && i + 1 < a.Length && !a[i + 1].StartsWith("--") ? a[i + 1] : null;
     if (a.Length == 0 || a[0].StartsWith("--") || Option("--to") is not { } to)
     {
-        Console.Error.WriteLine("Cách dùng: bluedrive-sync import <thư mục nguồn> --to \"<nơi lưu>/<thư mục>\" [--scan] [--report <tệp.csv>] [--server <địa chỉ>]");
+        Console.Error.WriteLine("Cách dùng: bluedrive-sync import <thư mục nguồn> --to \"<nơi lưu>/<thư mục>\" [--scan] [--permissions <tệp ghép.csv>] [--report <tệp.csv>] [--server <địa chỉ>]");
         return 1;
     }
     var accounts = store.Load();
@@ -176,6 +176,17 @@ async Task<int> ImportAsync(string[] a)
         return 1;
     }
     var scan = a.Contains("--scan");
+    var people = Option("--permissions");
+    if (a.Contains("--permissions") && (people is null || !OperatingSystem.IsWindows()))
+    {
+        Console.Error.WriteLine(people is null ? "Hãy ghi tên tệp ghép tài khoản sau --permissions." : "Chỉ chuyển được quyền của thư mục khi chạy trên Windows.");
+        return 1;
+    }
+    if (people is not null && !scan && !File.Exists(people))
+    {
+        Console.Error.WriteLine($"Chưa có {people}. Chạy với --scan trước để tạo tệp này, điền cột thứ hai rồi chạy lại.");
+        return 1;
+    }
     using var stop = new CancellationTokenSource();
     Console.CancelKeyPress += (_, e) =>
     {
@@ -185,9 +196,12 @@ async Task<int> ImportAsync(string[] a)
     var server = new Uri(acc.ServerUrl);
     using var http = BlueDriveHttp.Create(server, store.Tokens(acc.Id), new DesktopAuthenticator(BlueDriveHttp.Normalize(server)));
     var done = 0;
-    var import = new FolderImport(new HttpRemoteStore(http), new BlueDriveApi(http), new ImportOptions
+    var api = new BlueDriveApi(http);
+    var map = people is null ? null : AccountMap.Load(people);
+    var permissions = map is not null && OperatingSystem.IsWindows() ? new FolderPermissions(api, map, NtfsPermissions.Read) : null;
+    var import = new FolderImport(new HttpRemoteStore(http), api, new ImportOptions
     {
-        ScanOnly = scan,
+        ScanOnly = scan, Permissions = permissions,
         Progress = l =>
         {
             done++;
@@ -203,6 +217,12 @@ async Task<int> ImportAsync(string[] a)
         return 1;
     }
     foreach (var kind in Enum.GetValues<ImportResult>()) Console.WriteLine($"{ImportReport.Label(kind, scan)}: {r.Count(kind)} ({r.Bytes(kind) / 1024d / 1024d:N1} MB)");
+    if (scan && permissions is not null)
+    {
+        map!.Add(permissions.Accounts);
+        map.Save(people!);
+        Console.WriteLine($"Tài khoản cần ghép: {Path.GetFullPath(people!)}. Điền email hoặc tên nhóm trong BlueDrive vào cột thứ hai rồi chạy lại không có --scan.");
+    }
     if (Option("--report") is { } report)
     {
         ImportReport.Save(report, r, scan);

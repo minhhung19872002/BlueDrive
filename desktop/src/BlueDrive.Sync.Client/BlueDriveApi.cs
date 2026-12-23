@@ -67,6 +67,21 @@ public sealed class BlueDriveApi(HttpClient http)
     public async Task<IReadOnlyList<Share>> SharesAsync(string type, string itemId, CancellationToken ct = default) =>
         await GetAsync<List<Share>>($"api/v1/shares?resourceType={type}&resourceId={itemId}", ct);
 
+    // The built-in levels "Chỉnh sửa" and "Xem", the same on every server (SystemLevels).
+    private static readonly Guid Editor = new("0193f000-0000-7000-8000-000000000003"), Viewer = new("0193f000-0000-7000-8000-000000000006");
+
+    /// <summary>Access without telling anybody (a copied folder tree would send thousands of notices).</summary>
+    /// <param name="to">"user" or "group" with its id.</param>
+    public async Task GrantAsync(string itemId, IReadOnlyList<(string Type, Guid Id)> to, bool edit, CancellationToken ct = default) =>
+        await SendAsync<JsonElement>(HttpMethod.Post, $"api/v1/items/{itemId}/permissions",
+            new { targets = to.Select(t => new { kind = t.Type, id = t.Id }), levelId = edit ? Editor : Viewer, notify = false }, ct);
+
+    /// <summary>Only those who manage the item keep the access they have from above.</summary>
+    public async Task StopInheritingAsync(string itemId, CancellationToken ct = default)
+    {
+        using var res = await Send(new HttpRequestMessage(HttpMethod.Post, $"api/v1/items/{itemId}/inheritance?copy=false"), ct);
+    }
+
     public async Task RemoveShareAsync(Guid shareId, CancellationToken ct = default)
     {
         using var res = await Send(new HttpRequestMessage(HttpMethod.Delete, $"api/v1/shares/{shareId}"), ct);
