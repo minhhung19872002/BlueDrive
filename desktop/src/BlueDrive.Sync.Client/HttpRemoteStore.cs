@@ -302,24 +302,34 @@ public sealed class HttpRemoteStore : IRemoteStore, IRemoteRangeReader
 
     // ------------------------------------------------------------ uploads
 
-    public async Task<RemoteItem> UploadNewAsync(string rootId, string? parentId, string name, Stream content, string hash, CancellationToken ct)
+    public Task<RemoteItem> UploadNewAsync(string rootId, string? parentId, string name, Stream content, string hash, CancellationToken ct) =>
+        UploadNewAsync(rootId, parentId, name, content, hash, null, ct);
+
+    /// <param name="modifiedAt">Shown as the file's date instead of now (files brought in from a file server).</param>
+    public async Task<RemoteItem> UploadNewAsync(string rootId, string? parentId, string name, Stream content, string hash, DateTime? modifiedAt, CancellationToken ct)
     {
         var ws = WorkspaceFor(rootId, parentId);
         var fields = new Dictionary<string, string> { ["workspaceId"] = ws.ToString(), ["content_hash"] = hash, ["conflict"] = "fail" };
         if (parentId is not null) fields["folderId"] = parentId;
+        if (modifiedAt is { } at) fields["modifiedAt"] = at.ToUniversalTime().ToString("O");
         var fileId = await UploadAsync(name, fields, content, parentId ?? rootId, ct);
         return await GetItemAsync(fileId.ToString(), ct);
     }
 
-    public async Task<RemoteItem> UploadVersionAsync(string itemId, long baseRevision, Stream content, string hash, CancellationToken ct)
+    public Task<RemoteItem> UploadVersionAsync(string itemId, long baseRevision, Stream content, string hash, CancellationToken ct) =>
+        UploadVersionAsync(itemId, baseRevision, content, hash, null, ct);
+
+    public async Task<RemoteItem> UploadVersionAsync(string itemId, long baseRevision, Stream content, string hash, DateTime? modifiedAt, CancellationToken ct)
     {
         if (!_workspaceOf.ContainsKey(itemId) || !_nameOf.ContainsKey(itemId)) await TryGetAsync(itemId, ct);
         var ws = _workspaceOf.TryGetValue(itemId, out var w) ? w : throw new RemoteNotFoundException(itemId);
-        if (await TryDeltaAsync(itemId, baseRevision, content, hash, ct) is { } delta) return delta;
+        // The delta endpoint knows no date.
+        if (modifiedAt is null && await TryDeltaAsync(itemId, baseRevision, content, hash, ct) is { } delta) return delta;
         var fields = new Dictionary<string, string>
         {
             ["workspaceId"] = ws.ToString(), ["targetFileId"] = itemId, ["base_etag"] = $"\"{baseRevision}\"", ["content_hash"] = hash, ["conflict"] = "fail",
         };
+        if (modifiedAt is { } at) fields["modifiedAt"] = at.ToUniversalTime().ToString("O");
         try
         {
             await UploadAsync(_nameOf.GetValueOrDefault(itemId) ?? "file", fields, content, itemId, ct);
@@ -518,6 +528,7 @@ public sealed class HttpRemoteStore : IRemoteStore, IRemoteRangeReader
             folderId = fields.TryGetValue("folderId", out var f) ? Guid.Parse(f) : (Guid?)null,
             targetFileId = target is null ? (Guid?)null : Guid.Parse(target),
             baseETag = fields.GetValueOrDefault("base_etag"), contentHash = fields.GetValueOrDefault("content_hash"), failOnConflict = true,
+            modifiedAt = fields.GetValueOrDefault("modifiedAt"),
         };
         using var complete = new HttpRequestMessage(HttpMethod.Post, $"api/v1/uploads/{tusId}/complete") { Content = JsonContent.Create(body, options: Json) };
         using var cr = await SendAsync(complete, HttpCompletionOption.ResponseContentRead, ct);

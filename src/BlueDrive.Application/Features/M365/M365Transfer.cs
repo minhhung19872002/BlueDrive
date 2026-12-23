@@ -670,6 +670,8 @@ public sealed class RunM365TransferHandler(IAppDbContext db, IM365Graph graph, I
         if (isNew) await libraries.ApplyDefaultsAsync(file, ct);
         if (_libraryColumns.TryGetValue(source.SourceId, out var columns) && columns.Count > 0) await ColumnValuesAsync(source, id, file, columns, problem, ct);
         else await libraries.PruneAsync(file, ct);
+        var created = item.TryGetProperty("createdDateTime", out var cd) && cd.TryGetDateTime(out var born) ? born.ToUniversalTime() : (DateTime?)null;
+        await FileDates.KeepAsync(db, file.Id, added[^1].Id, modified, clock.GetUtcNow().UtcDateTime, isNew, ct, created);
         await quota.AddUsageAsync(workspace, added.Sum(v => v.SizeBytes), ct);
         jobs.EnqueueFileProcessing(file.Id, added[^1].Id);
 

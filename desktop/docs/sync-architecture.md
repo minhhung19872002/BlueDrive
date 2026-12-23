@@ -134,6 +134,7 @@ Dòng lệnh (trước khi có ứng dụng khay ở Sync-Phase 6):
 ```powershell
 bluedrive-sync login https://bluedrive.bluestar.com.vn [--folder D:\BlueDrive]   # đăng nhập bằng trình duyệt
 bluedrive-sync run       # đồng bộ mọi tài khoản, Ctrl+C để dừng
+bluedrive-sync import "\\maychu\KeToan" --to "Phòng Kế toán/Lưu trữ" --scan --report kiem-tra.csv   # chép một lần từ máy chủ tệp
 bluedrive-sync status    # tài khoản, số mục, xung đột, hoạt động gần nhất
 bluedrive-sync logout https://bluedrive.bluestar.com.vn                           # gỡ tài khoản, giữ tệp
 ```

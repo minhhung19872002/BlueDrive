@@ -15,7 +15,9 @@ public sealed record UploadMetadata(
     string? Title, string? Description, IReadOnlyList<string>? Tags, IReadOnlyList<Guid>? CatalogItemIds, string? ChangeNote,
     // Desktop sync: version uploads are based on BaseETag (412 when the server copy changed), ContentHash (SHA-256 hex) is verified
     // once all chunks are assembled, and FailOnConflict answers 409 instead of auto-renaming "Tên (1).ext".
-    string? BaseETag = null, string? ContentHash = null, bool FailOnConflict = false);
+    string? BaseETag = null, string? ContentHash = null, bool FailOnConflict = false,
+    // Files brought in from a file server keep the date they were last changed there (the audit log keeps the day they came).
+    DateTime? ModifiedAt = null);
 
 public sealed record UploadResult(Guid FileId, Guid VersionId, int VersionNo, string Name, ApprovalStatus ApprovalStatus);
 
@@ -75,6 +77,24 @@ public static class UploadRules
     {
         var lower = name.ToLower();
         return db.Files.AnyAsync(f => f.WorkspaceId == workspaceId && f.FolderId == folderId && !f.IsDeleted && f.Name.ToLower() == lower, ct);
+    }
+}
+
+/// <summary>Dates of files that existed somewhere else before (a file server, Microsoft 365).</summary>
+public static class FileDates
+{
+    /// <summary>Written past the change tracker, which stamps every change with the present time. Dates that can't be true are not kept.</summary>
+    public static async Task KeepAsync(IAppDbContext db, Guid fileId, Guid versionId, DateTime modified, DateTime now, bool isNew, CancellationToken ct, DateTime? created = null)
+    {
+        var at = modified.Kind == DateTimeKind.Unspecified ? DateTime.SpecifyKind(modified, DateTimeKind.Utc) : modified.ToUniversalTime();
+        if (at > now || at.Year < 1980) return;
+        await db.FileVersions.Where(v => v.Id == versionId).ExecuteUpdateAsync(s => s.SetProperty(v => v.CreatedAt, at), ct);
+        if (isNew)
+        {
+            var from = created is { Year: >= 1980 } c && c < at ? c : at;
+            await db.Files.Where(f => f.Id == fileId).ExecuteUpdateAsync(s => s.SetProperty(f => f.CreatedAt, from).SetProperty(f => f.UpdatedAt, at), ct);
+        }
+        else await db.Files.Where(f => f.Id == fileId).ExecuteUpdateAsync(s => s.SetProperty(f => f.UpdatedAt, at), ct);
     }
 }
 
@@ -219,6 +239,7 @@ public sealed class CompleteUploadHandler(
             if (needsApproval) await notify.NotifyPermissionAsync(Perm.DocApprove, "approval", $"Tư liệu \"{file.Name}\" chờ phê duyệt", null, "/approvals", ct);
         }
         await RecentTracker.TouchAsync(db, uid, file.Id, "upload", now, ct);
+        if (cmd.Meta.ModifiedAt is { } at) await FileDates.KeepAsync(db, file.Id, version.Id, at, now, isNew: cmd.Meta.TargetFileId is null, ct);
         jobs.EnqueueFileProcessing(file.Id, version.Id);
         return new UploadResult(file.Id, version.Id, version.VersionNo, file.Name, file.ApprovalStatus);
     }

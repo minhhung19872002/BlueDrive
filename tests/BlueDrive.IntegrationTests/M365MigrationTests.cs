@@ -328,6 +328,7 @@ public class M365MigrationTests(BlueIdApiFactory factory)
             versions.Should().HaveCount(3);
             versions[0].CreatedAt.Should().Be(new DateTime(2026, 3, 1, 8, 0, 0, DateTimeKind.Utc), "the oldest version keeps its date");
             versions[0].ChangeNote.Should().Contain("Lan Anh");
+            file.UpdatedAt.Should().Be(versions[^1].CreatedAt, "the list shows the date of the source, not the day it was moved");
             await using (var stream = await content.OpenReadAsync(versions[^1]))
             {
                 var ms = new MemoryStream();

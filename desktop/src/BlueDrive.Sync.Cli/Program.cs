@@ -1,6 +1,7 @@
 using System.Text;
 using BlueDrive.Sync.Agent;
 using BlueDrive.Sync.Client;
+using BlueDrive.Sync.Core;
 using BlueDrive.Sync.Windows;
 
 // bluedrive-sync: BlueDrive Desktop without the tray UI (full sync mode). Used for the Sync-Phase 4 demo and headless deployments.
@@ -14,6 +15,7 @@ try
         "login" => await LoginAsync(args.Skip(1).ToArray()),
         "run" => await RunAsync(),
         "status" => Status(),
+        "import" => await ImportAsync(args.Skip(1).ToArray()),
         "logout" => Logout(args.Skip(1).ToArray()),
         _ => Help(),
     };
@@ -35,10 +37,15 @@ int Help()
                                                                         "Tệp theo yêu cầu" (chỉ tải khi mở); --full: tải hết về máy
           bluedrive-sync run                                            Chạy đồng bộ cho mọi tài khoản (Ctrl+C để dừng)
           bluedrive-sync status                                         Xem các tài khoản và trạng thái gần nhất
+          bluedrive-sync import <thư mục nguồn> --to "<nơi lưu>/<thư mục>" [--scan] [--report <tệp.csv>] [--server <địa chỉ>]
+                                                                        Chép một thư mục (ổ mạng, máy chủ tệp) lên BlueDrive, giữ
+                                                                        ngày sửa. Chạy lại thì làm tiếp phần còn thiếu.
+                                                                        --scan: chỉ kiểm tra, không chép
           bluedrive-sync logout <địa chỉ máy chủ>                       Gỡ tài khoản (tệp trên máy được giữ nguyên)
 
         Ví dụ:
           bluedrive-sync login https://bluedrive.bluestar.com.vn
+          bluedrive-sync import "\\maychu\KeToan" --to "Phòng Kế toán/Lưu trữ" --scan --report kiem-tra.csv
         """);
     return cmd is null or "help" or "--help" or "-h" ? 0 : 1;
 }
@@ -143,6 +150,66 @@ async Task<int> RunAsync()
     Console.WriteLine("Đang dừng…");
     foreach (var a in agents) await a.DisposeAsync();
     return 0;
+}
+
+async Task<int> ImportAsync(string[] a)
+{
+    string? Option(string name) => Array.IndexOf(a, name) is var i and >= 0 && i + 1 < a.Length && !a[i + 1].StartsWith("--") ? a[i + 1] : null;
+    if (a.Length == 0 || a[0].StartsWith("--") || Option("--to") is not { } to)
+    {
+        Console.Error.WriteLine("Cách dùng: bluedrive-sync import <thư mục nguồn> --to \"<nơi lưu>/<thư mục>\" [--scan] [--report <tệp.csv>] [--server <địa chỉ>]");
+        return 1;
+    }
+    var accounts = store.Load();
+    var acc = Option("--server") is { } s && Uri.TryCreate(s, UriKind.Absolute, out var wanted) ? accounts.FirstOrDefault(x => SameServer(x.ServerUrl, wanted))
+        : accounts.Count == 1 ? accounts[0] : null;
+    if (acc is null)
+    {
+        Console.Error.WriteLine(accounts.Count == 0 ? "Chưa có tài khoản nào. Chạy \"bluedrive-sync login <địa chỉ máy chủ>\" trước." : "Hãy ghi rõ địa chỉ máy chủ bằng --server.");
+        return 1;
+    }
+    // The device's tokens are renewed by one process at a time.
+    using var single = new Mutex(true, @"Local\BlueDrive.Desktop.Agent", out var first);
+    if (!first)
+    {
+        Console.Error.WriteLine("BlueDrive Desktop đang chạy trên máy này. Hãy thoát ứng dụng rồi chạy lại.");
+        return 1;
+    }
+    var scan = a.Contains("--scan");
+    using var stop = new CancellationTokenSource();
+    Console.CancelKeyPress += (_, e) =>
+    {
+        e.Cancel = true;
+        stop.Cancel();
+    };
+    var server = new Uri(acc.ServerUrl);
+    using var http = BlueDriveHttp.Create(server, store.Tokens(acc.Id), new DesktopAuthenticator(BlueDriveHttp.Normalize(server)));
+    var done = 0;
+    var import = new FolderImport(new HttpRemoteStore(http), new BlueDriveApi(http), new ImportOptions
+    {
+        ScanOnly = scan,
+        Progress = l =>
+        {
+            done++;
+            if (l.Result == ImportResult.Failed) Console.WriteLine($"Lỗi: {l.Path}: {l.Detail}");
+            else if (done % 100 == 0) Console.WriteLine($"{DateTime.Now:HH:mm:ss} {done} mục, mới nhất: {l.Path}");
+        },
+    });
+    ImportSummary r;
+    try { r = await import.RunAsync(a[0], to, stop.Token); }
+    catch (Exception ex) when (ex is ArgumentException or DirectoryNotFoundException or RemotePermanentException or RemoteTransientException)
+    {
+        Console.Error.WriteLine(ex.Message);
+        return 1;
+    }
+    foreach (var kind in Enum.GetValues<ImportResult>()) Console.WriteLine($"{ImportReport.Label(kind, scan)}: {r.Count(kind)} ({r.Bytes(kind) / 1024d / 1024d:N1} MB)");
+    if (Option("--report") is { } report)
+    {
+        ImportReport.Save(report, r, scan);
+        Console.WriteLine($"Báo cáo: {Path.GetFullPath(report)}");
+    }
+    if (r.Stopped) Console.WriteLine("Đã dừng giữa chừng. Chạy lại cùng lệnh để làm tiếp.");
+    return r.Stopped || r.Count(ImportResult.Failed) > 0 ? 3 : 0;
 }
 
 int Status()

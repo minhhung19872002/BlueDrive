@@ -82,7 +82,8 @@ Bảng theo dõi: `docs/so-sanh-onedrive.md` và `docs/so-sanh-sharepoint.md`. K
 | OD-197 | Quét tài liệu thành PDF trên app di động | 1ec55be |
 | OD-013 | Kho cá nhân trên web: mở bằng đăng nhập hai bước, tự khoá | 28e0efd |
 | OD-013 | Kho cá nhân trong app di động | 91cc87d |
-| OD-067 | Chia sẻ cho email ngoài tổ chức, mở bằng mã gửi qua email | (xem `git log`) |
+| OD-067 | Chia sẻ cho email ngoài tổ chức, mở bằng mã gửi qua email | d825734 |
+| SP-307 (một phần) | Chép ổ mạng / máy chủ tệp lên BlueDrive bằng dòng lệnh, giữ ngày sửa | (xem `git log`) |
 
 Tổng còn lại sau đợt này:
 - OneDrive: 185 Có, 8 Một phần, 1 Chưa.

@@ -1613,3 +1613,7 @@ Mã ở `src/BlueDrive.Api/BlueAdmin/`, phép thử `BlueAdminContractTests`.
   danh sách hay không. Mã 8 số, 15 phút, 5 lần thử, mỗi phút một mã; lần thử được đếm trước khi so mã. Danh sách liên kết mặc định bỏ kiểu này
   (`invited=true` mới trả) vì mọi màn hình cũ sửa "liên kết mới nhất" và sẽ biến nó thành liên kết khác. Thư của BlueMail (`GrantForMessage`) vẫn từ
   chối email lạ: thư của sản phẩm đó mang liên kết thường, không mở được bằng mã.
+- **SP-307 chép từ máy chủ tệp (2026-12-23).** Lệnh `bluedrive-sync import` chạy trên máy đọc được ổ mạng, dùng lại đường tải lên của app đồng bộ (chia
+  khúc, làm tiếp khi đứt mạng, kiểm SHA-256) thay vì cho máy chủ đọc thẳng ổ mạng của khách. Tải lên nhận `modifiedAt`: ngày của tệp và phiên bản là ngày ở nguồn,
+  nhật ký vẫn ghi ngày chép. Người dùng có thể khai ngày cũ tuỳ ý (như OneDrive), nên việc cần ngày thật phải dựa vào nhật ký. Tệp chuyển từ Microsoft 365 trước đây
+  hiện ngày chuyển ở cột Ngày sửa, nay giữ ngày gốc; và việc nền (quét, ảnh thu nhỏ) không còn đổi Ngày sửa của tệp (`AuditableInterceptor.OnlyDerived`).

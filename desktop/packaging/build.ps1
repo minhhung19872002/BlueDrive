@@ -41,6 +41,11 @@ if (Test-Path $publish) { Remove-Item $publish -Recurse -Force }
 dotnet publish $project -f net10.0-windows10.0.22621.0 -c Release -r $Runtime --self-contained true -p:Version=$Version -p:FileVersion=$numeric.0 `
     -p:InformationalVersion=$Version -p:PublishReadyToRun=true -p:DebugType=none -o $publish -v q --nologo
 if ($LASTEXITCODE -ne 0) { throw 'dotnet publish không thành công' }
+# bluedrive-sync.exe beside the app: import from a file server, sync without the tray (shares the runtime already published).
+dotnet publish (Join-Path $root 'desktop/src/BlueDrive.Sync.Cli/BlueDrive.Sync.Cli.csproj') -c Release -r $Runtime --self-contained true -p:Version=$Version `
+    -p:FileVersion=$numeric.0 -p:InformationalVersion=$Version -p:PublishReadyToRun=true -p:DebugType=none -o (Join-Path $work 'cli') -v q --nologo
+if ($LASTEXITCODE -ne 0) { throw 'dotnet publish (bluedrive-sync) không thành công' }
+foreach ($f in Get-ChildItem (Join-Path $work 'cli') -File) { if (-not (Test-Path (Join-Path $publish $f.Name))) { Copy-Item $f.FullName $publish } }
 if ($Server) {
     if ($Server -notmatch '^https?://') { throw "Địa chỉ máy chủ phải bắt đầu bằng https://: $Server" }
     $deploy = [ordered]@{ server = $Server.TrimEnd('/'); withOnlyOffice = $true; channel = $Channel }

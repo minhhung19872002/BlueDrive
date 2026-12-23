@@ -1,6 +1,8 @@
 using BlueDrive.Application.Abstractions;
 using BlueDrive.Domain.Common;
+using BlueDrive.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.ChangeTracking;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 
 namespace BlueDrive.Infrastructure.Persistence;
@@ -31,11 +33,21 @@ public sealed class AuditableInterceptor(ICurrentUser currentUser, TimeProvider 
                 if (entry.Entity.CreatedAt == default) entry.Entity.CreatedAt = now;
                 entry.Entity.CreatedBy ??= currentUser.UserId;
             }
-            else if (entry.State == EntityState.Modified)
+            else if (entry.State == EntityState.Modified && !OnlyDerived(entry))
             {
                 entry.Entity.UpdatedAt = now;
                 entry.Entity.UpdatedBy = currentUser.UserId;
             }
         }
     }
+
+    /// <summary>What the Worker reads out of a file after it was saved (scan, thumbnail, photo details): nobody changed the file.</summary>
+    private static readonly HashSet<string> Derived =
+    [
+        nameof(StoredFile.ScanStatus), nameof(StoredFile.Width), nameof(StoredFile.Height), nameof(StoredFile.DurationSeconds), nameof(StoredFile.TakenAt),
+        nameof(StoredFile.Camera), nameof(StoredFile.Latitude), nameof(StoredFile.Longitude), nameof(StoredFile.ThumbnailKey), nameof(StoredFile.PreviewKey),
+    ];
+
+    private static bool OnlyDerived(EntityEntry<AuditableEntity> entry) =>
+        entry.Entity is StoredFile && entry.Properties.All(p => !p.IsModified || Derived.Contains(p.Metadata.Name));
 }

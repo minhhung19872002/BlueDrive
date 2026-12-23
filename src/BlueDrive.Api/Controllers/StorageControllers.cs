@@ -587,10 +587,11 @@ public class DriveController : ApiControllerBase
     public async Task<UploadResult> Upload(IFormFile file, [FromForm] Guid workspaceId, [FromForm] Guid? folderId, [FromForm] Guid? targetFileId,
         [FromForm] string? title, [FromForm] string? description, [FromForm] string? tags, [FromForm] string? relativePath, [FromForm] string? changeNote,
         [FromServices] Microsoft.Extensions.Options.IOptions<BlueDrive.Infrastructure.Storage.StorageOptions> storage,
-        [FromForm(Name = "base_etag")] string? baseEtag = null, [FromForm(Name = "content_hash")] string? contentHash = null, [FromForm] string? conflict = null)
+        [FromForm(Name = "base_etag")] string? baseEtag = null, [FromForm(Name = "content_hash")] string? contentHash = null, [FromForm] string? conflict = null,
+        [FromForm] DateTime? modifiedAt = null)
     {
         var meta = new UploadMetadata(file.FileName, workspaceId, folderId, relativePath, targetFileId, title, description,
-            tags?.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries), null, changeNote, baseEtag, contentHash, conflict == "fail");
+            tags?.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries), null, changeNote, baseEtag, contentHash, conflict == "fail", modifiedAt);
         await Mediator.Send(new ValidateUploadCommand(meta, file.Length));
         Directory.CreateDirectory(storage.Value.TempDirectory);
         var tmp = Path.Combine(storage.Value.TempDirectory, "mp-" + Guid.NewGuid().ToString("N"));

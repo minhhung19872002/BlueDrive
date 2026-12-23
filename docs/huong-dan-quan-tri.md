@@ -71,6 +71,21 @@ vài giây). Bảng điều khiển quản trị của BlueDrive hiện số **n
 - Chính sách ở **Cấu hình hệ thống → Đồng bộ máy tính**: bật/tắt, chỉ cho phép một số vai trò/đơn vị, kích thước tệp tối đa,
   đuôi tệp không đồng bộ, nhóm bắt buộc chỉ trực tuyến, phiên bản ứng dụng tối thiểu, thời hạn đăng nhập thiết bị.
 
+### Chuyển dữ liệu từ ổ mạng / máy chủ tệp
+Dùng `bluedrive-sync.exe` (cài cùng BlueDrive Desktop) trên một máy Windows đọc được ổ mạng đó. Thoát BlueDrive Desktop trước khi chạy.
+
+```powershell
+bluedrive-sync login https://bluedrive.bluestar.com.vn                                   # một lần, đăng nhập trong trình duyệt
+bluedrive-sync import "\\maychu\KeToan" --to "Phòng Kế toán/Lưu trữ" --scan --report kiem-tra.csv   # chỉ kiểm tra
+bluedrive-sync import "\\maychu\KeToan" --to "Phòng Kế toán/Lưu trữ" --report ket-qua.csv           # chép thật
+```
+
+- `--to`: tên Space (hoặc Drive cá nhân) rồi tới thư mục; thư mục chưa có thì được tạo. Người chạy cần quyền thêm tệp ở đó.
+- `--scan` nêu trước: loại tệp bị chặn, tệp quá lớn, tệp không đọc được, thiếu dung lượng.
+- Chạy lại cùng lệnh để làm tiếp hoặc chép phần mới: tệp đã có thì không gửi lại, tệp đã sửa ở nguồn thành phiên bản mới, tệp đã sửa trên BlueDrive thì giữ nguyên.
+- Ngày sửa của tệp được giữ. Vì vậy chính sách lưu giữ tính theo ngày tạo áp dụng ngay cho tệp cũ: kiểm chính sách của nơi đến trước khi chép.
+- **Quyền của thư mục (NTFS) không được chuyển**: đặt quyền ở Space trước khi chép. Tệp tạm, tệp hệ thống và liên kết (symlink) bị bỏ qua.
+
 ## 7. Nhóm tài nguyên và dung lượng (#57–60)
 - *Quản trị > Nhóm tài nguyên*: danh sách tất cả nhóm, mức sử dụng; đặt hạn mức nhóm; khóa/mở khóa (khóa = chỉ xem, không ghi).
 - *Cấu hình dung lượng cá nhân*: đặt dung lượng cho người dùng cụ thể, cả đơn vị (có/không gồm đơn vị con) hoặc theo vai trò; tích *Đặt làm dung lượng mặc định* để người dùng mới của đơn vị / vai trò đó nhận mức này (vai trò ưu tiên hơn đơn vị, rồi đến mặc định ở *Cấu hình hệ thống*).
