@@ -5,7 +5,7 @@ export type MediaType =
   | 'pdf' | 'infographic' | 'epub' | 'archive' | 'design' | 'other';
 export type ApprovalStatus = 'draft' | 'pending' | 'approved' | 'rejected';
 export type ScanStatus = 'pending' | 'scanning' | 'clean' | 'infected' | 'skipped' | 'too_large' | 'failed';
-export type WorkspaceType = 'personal' | 'group' | 'organization';
+export type WorkspaceType = 'personal' | 'group' | 'organization' | 'vault';
 export type WorkspaceMemberRole = 'owner' | 'manager' | 'editor' | 'uploader' | 'approver' | 'viewer';
 export type ItemType = 'file' | 'folder';
 export type AccessLevel = 'none' | 'view' | 'download' | 'edit' | 'manage';
@@ -164,6 +164,15 @@ export interface DownloadUrl {
   fileName: string;
   mimeType: string;
   sizeBytes: number;
+}
+
+/** Personal Vault (OD-013). */
+export interface Vault {
+  /** Null until the person sets it up. */
+  workspaceId: string | null;
+  open: boolean;
+  /** When it closes by itself, while open in this session. */
+  expiresAt: string | null;
 }
 
 export interface Workspace {

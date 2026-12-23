@@ -10,6 +10,7 @@ import { usePagedList } from '@/hooks/usePagedList';
 import { useRefresh } from '@/hooks/useRefresh';
 import { t } from '@/i18n';
 import { useAuth } from '@/store/auth';
+import { isInVault, useVault } from '@/store/vault';
 import { useColors } from '@/theme';
 import { ItemList } from './ItemList';
 import { Sheet, SheetItem } from './Sheet';
@@ -32,6 +33,10 @@ export function goToCrumb(workspaceId: string, crumb: Breadcrumb) {
     router.dismissTo('/files');
     return;
   }
+  if (!crumb.id && isInVault(workspaceId)) {
+    router.dismissTo('/vault');
+    return;
+  }
   router.dismissTo({ pathname: '/folder/[workspaceId]', params: { workspaceId, folderId: crumb.id ?? '', name: crumb.name } });
 }
 
@@ -47,9 +52,22 @@ export function FolderBrowser({ workspaceId, folderId, inTabs }: { workspaceId: 
 
   const crumbs = info.data?.breadcrumb ?? [];
   const access = info.data?.access;
+  const vault = useVault((s) => s.vault);
 
   const header = (
     <View style={{ backgroundColor: c.surface, borderBottomColor: c.border, borderBottomWidth: StyleSheet.hairlineWidth }}>
+      {inTabs && vault ? (
+        <Pressable accessibilityRole="button" onPress={() => router.push('/vault')} style={[styles.vault, { borderBottomColor: c.border }]}>
+          <Icon name="shield-lock-outline" size={26} color={c.primary} />
+          <View style={{ flex: 1, marginLeft: 12 }}>
+            <Text style={{ color: c.text, fontWeight: '600' }}>{t('vault.title')}</Text>
+            <Text style={{ color: c.textMuted, fontSize: 12 }}>
+              {vault.open ? t('vault.stateOpen') : vault.workspaceId ? t('vault.stateLocked') : t('vault.stateNew')}
+            </Text>
+          </View>
+          <Icon name="chevron-right" size={20} color={c.textMuted} />
+        </Pressable>
+      ) : null}
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.crumbs}>
         {crumbs.map((cr, i) => {
           const last = i === crumbs.length - 1;
@@ -58,7 +76,7 @@ export function FolderBrowser({ workspaceId, folderId, inTabs }: { workspaceId: 
               {i > 0 ? <Icon name="chevron-right" size={16} color={c.textMuted} /> : <Icon name="home-outline" size={16} color={c.textMuted} />}
               <Pressable disabled={last} onPress={() => goToCrumb(workspaceId, cr)} hitSlop={6}>
                 <Text numberOfLines={1} style={[styles.crumb, { color: last ? c.text : c.primary, fontWeight: last ? '700' : '500' }]}>
-                  {cr.name}
+                  {!cr.id && info.data?.workspaceType === 'vault' ? t('vault.title') : cr.name}
                 </Text>
               </Pressable>
             </View>
@@ -120,6 +138,7 @@ export function FolderBrowser({ workspaceId, folderId, inTabs }: { workspaceId: 
 }
 
 const styles = StyleSheet.create({
+  vault: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingVertical: 12, borderBottomWidth: StyleSheet.hairlineWidth },
   crumbs: { paddingHorizontal: 12, paddingTop: 10, paddingBottom: 4, alignItems: 'center' },
   crumbWrap: { flexDirection: 'row', alignItems: 'center' },
   crumb: { fontSize: 14, marginHorizontal: 4, maxWidth: 200 },

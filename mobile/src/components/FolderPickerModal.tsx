@@ -8,6 +8,7 @@ import { driveApi } from '@/api/endpoints';
 import type { ItemRef, Workspace } from '@/api/types';
 import { t } from '@/i18n';
 import { useAuth } from '@/store/auth';
+import { useVault } from '@/store/vault';
 import { useColors } from '@/theme';
 import { collectSubtreeIds, FolderTree } from './FolderTree';
 import { Button, ErrorState, Icon, LoadingView } from './ui';
@@ -50,13 +51,17 @@ function PickerBody({ title, initialWorkspaceId, excludeItems, onClose, onPick }
   const [error, setError] = useState<string | null>(null);
 
   const workspaces = useQuery({ queryKey: ['workspaces', 'all'], queryFn: () => driveApi.workspaces() });
+  const vault = useVault((s) => s.vault);
+  const vaultId = vault?.open ? vault.workspaceId : null;
   const sorted = useMemo(() => {
-    const order = { personal: 0, group: 1, organization: 2 } as const;
-    return [...(workspaces.data ?? [])].filter((w) => !w.isLocked).sort((a, b) => order[a.type] - order[b.type] || a.name.localeCompare(b.name, 'vi'));
-  }, [workspaces.data]);
+    const order = { personal: 0, vault: 1, group: 2, organization: 3 } as const;
+    const places: Pick<Workspace, 'id' | 'type' | 'name' | 'ownerId' | 'isLocked'>[] = [...(workspaces.data ?? [])];
+    if (vaultId) places.push({ id: vaultId, type: 'vault', name: t('vault.title'), ownerId: '', isLocked: false });
+    return places.filter((w) => !w.isLocked).sort((a, b) => order[a.type] - order[b.type] || a.name.localeCompare(b.name, 'vi'));
+  }, [workspaces.data, vaultId]);
   // The item may live in a workspace the user cannot browse (e.g. a colleague's shared file) → default to "Tài liệu của tôi".
   const workspaceId =
-    workspaces.data && chosenWs && !workspaces.data.some((w) => w.id === chosenWs) ? (user?.personalWorkspaceId ?? sorted[0]?.id) : chosenWs;
+    workspaces.data && chosenWs && chosenWs !== vaultId && !workspaces.data.some((w) => w.id === chosenWs) ? (user?.personalWorkspaceId ?? sorted[0]?.id) : chosenWs;
 
   const tree = useQuery({
     queryKey: ['folder-tree', workspaceId],
@@ -109,7 +114,7 @@ function PickerBody({ title, initialWorkspaceId, excludeItems, onClose, onPick }
                 style={[styles.chip, { backgroundColor: active ? c.primary : c.surface, borderColor: active ? c.primary : c.border }]}
               >
                 <Icon
-                  name={w.type === 'personal' ? 'account' : w.type === 'organization' ? 'office-building' : 'account-group'}
+                  name={w.type === 'personal' ? 'account' : w.type === 'vault' ? 'shield-lock-outline' : w.type === 'organization' ? 'office-building' : 'account-group'}
                   size={16}
                   color={active ? c.primaryText : c.textMuted}
                 />

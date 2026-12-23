@@ -80,7 +80,8 @@ Bảng theo dõi: `docs/so-sanh-onedrive.md` và `docs/so-sanh-sharepoint.md`. K
 | OD-039 | Tệp lớn trên app di động: gửi từng phần, tiếp tục khi đứt mạng | 5b0a6dc |
 | SP-065 | Phần linh hoạt: đặt khối tự do trên lưới 12 cột | 966bdc2 |
 | OD-197 | Quét tài liệu thành PDF trên app di động | 1ec55be |
-| OD-013 | Kho cá nhân trên web: mở bằng đăng nhập hai bước, tự khoá | (xem `git log`) |
+| OD-013 | Kho cá nhân trên web: mở bằng đăng nhập hai bước, tự khoá | 28e0efd |
+| OD-013 | Kho cá nhân trong app di động | (xem `git log`) |
 
 Tổng còn lại sau đợt này:
 - OneDrive: 184 Có, 9 Một phần, 1 Chưa.
@@ -95,7 +96,7 @@ Không có. Cây làm việc sạch, không có thay đổi chưa commit.
 1. Rà các dòng "Một phần" dùng hằng ngày còn lại trong hai bảng.
 2. Bỏ qua SP-130 (nhập dữ liệu thủ công cho biểu đồ) vì đã quyết định không làm (S-317).
 3. Các mục "Chưa" còn lại phần lớn là việc lớn, cần chia nhỏ trước khi làm:
-   - Personal Vault.
+   - Personal Vault trong app máy tính.
    - Thông báo đẩy của app di động (cần khoá Firebase).
 4. Bỏ qua OD-106 vì thuộc phần Desktop của phiên khác.
 

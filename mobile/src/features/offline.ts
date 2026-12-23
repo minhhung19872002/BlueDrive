@@ -20,6 +20,9 @@ const CHECK_EVERY_MS = 5 * 60_000;
 /** Android: Intent.FLAG_GRANT_READ_URI_PERMISSION, so the chosen app may read the one file. */
 const GRANT_READ = 1;
 
+/** Files in the Personal Vault are never kept on the phone (OD-013). */
+const mayKeep = (f: FileDetail) => f.access.canDownload && f.workspaceType !== 'vault';
+
 const currentVersion = (f: FileDetail) => f.versions.find((v) => v.isCurrent)?.id;
 
 async function save(f: FileDetail) {
@@ -43,7 +46,7 @@ async function save(f: FileDetail) {
 export async function keepOffline(id: string) {
   try {
     const f = await driveApi.file(id);
-    if (!f.access.canDownload || f.contentBlocked) {
+    if (!mayKeep(f) || f.contentBlocked) {
       toast.error(t('offline.notAllowed'));
       return;
     }
@@ -78,7 +81,7 @@ async function check() {
     let answer: OfflineAnswer;
     try {
       file = await driveApi.file(kept.id);
-      answer = { kind: 'file', versionId: currentVersion(file), canDownload: file.access.canDownload, blocked: file.contentBlocked, deleted: file.isDeleted };
+      answer = { kind: 'file', versionId: currentVersion(file), canDownload: mayKeep(file), blocked: file.contentBlocked, deleted: file.isDeleted };
     } catch (e) {
       answer = { kind: 'error', status: e instanceof ApiError ? e.status : 0, code: e instanceof ApiError ? e.problem?.code : undefined };
       // No connection: the others would fail the same way.

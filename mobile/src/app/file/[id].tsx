@@ -8,10 +8,12 @@ import { driveApi } from '@/api/endpoints';
 import { goToCrumb } from '@/components/FolderBrowser';
 import { FilePreview } from '@/components/preview/FilePreview';
 import { Button, ErrorState, Icon, LoadingView, SectionHeader } from '@/components/ui';
+import { VaultLocked } from '@/components/VaultLocked';
 import { downloadFile } from '@/features/download';
 import { useItemActions } from '@/features/ItemActions';
 import { useRefresh } from '@/hooks/useRefresh';
 import { t } from '@/i18n';
+import { useVaultClosed } from '@/store/vault';
 import { useColors } from '@/theme';
 import { formatBytes, formatDate, formatDuration, mediaTypeLabel, previewKind } from '@/utils/format';
 import { detailToItem } from '@/utils/items';
@@ -36,6 +38,13 @@ export default function FileDetailScreen() {
   const { refreshing, onRefresh } = useRefresh(file.refetch);
   const f = file.data;
 
+  if (useVaultClosed(f?.workspaceType))
+    return (
+      <>
+        <Stack.Screen options={{ title: t('vault.title'), headerRight: undefined }} />
+        <VaultLocked />
+      </>
+    );
   if (file.isLoading) return <LoadingView />;
   if (file.isError || !f) return <ErrorState message={errorMessage(file.error)} onRetry={() => file.refetch()} />;
 

@@ -6,7 +6,10 @@ import { errorMessage } from '@/api/client';
 import { driveApi } from '@/api/endpoints';
 import { FilePreview } from '@/components/preview/FilePreview';
 import { ErrorState, Icon, LoadingView } from '@/components/ui';
+import { VaultLocked } from '@/components/VaultLocked';
 import { useItemActions } from '@/features/ItemActions';
+import { t } from '@/i18n';
+import { useVaultClosed } from '@/store/vault';
 import { useColors } from '@/theme';
 import { detailToItem } from '@/utils/items';
 import { openFileDetail } from '@/utils/navigation';
@@ -19,6 +22,13 @@ export default function ViewerScreen() {
   // recordView=true → the server adds this file to "Gần đây" (#73).
   const file = useQuery({ queryKey: ['file', id, 'view'], queryFn: () => driveApi.file(id, true), staleTime: 0 });
   const f = file.data;
+  if (useVaultClosed(f?.workspaceType))
+    return (
+      <>
+        <Stack.Screen options={{ title: t('vault.title'), headerRight: undefined }} />
+        <VaultLocked />
+      </>
+    );
 
   return (
     <View style={{ flex: 1, backgroundColor: f && (f.mediaType === 'image' || f.mediaType === 'video') ? '#000' : c.background }}>

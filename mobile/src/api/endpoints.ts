@@ -2,7 +2,7 @@ import { t } from '@/i18n';
 import { absoluteUrl, api, ApiError, parseError, USER_AGENT } from './client';
 import type {
   DownloadUrl, DriveItem, FileDetail, FolderInfo, FolderTreeNode, ItemPermissions, ItemRef, OfficeConfig, Paged,
-  PermissionLevel, PersonalDashboard, SearchResult, SharedItem, ShareLink, ShareTarget, UserGroup, UserLookup, UserProfile, Workspace, WorkspaceType,
+  PermissionLevel, PersonalDashboard, SearchResult, SharedItem, ShareLink, ShareTarget, UserGroup, UserLookup, UserProfile, Vault, Workspace, WorkspaceType,
 } from './types';
 
 export const PAGE_SIZE = 30;
@@ -21,6 +21,15 @@ export const feedbackApi = {
   /** The server keeps the sender only with contactAllowed. */
   send: (body: { kind: FeedbackKind; rating: number | null; text: string; area: FeedbackArea; platform: 'android' | 'ios'; appVersion: string; contactAllowed: boolean }) =>
     api<void>('/feedback', { method: 'POST', body, responseType: 'none' }),
+};
+
+// ---------- Personal Vault (OD-013) ----------
+export const vaultApi = {
+  get: () => api<Vault>('/vault'),
+  open: () => api<Vault>('/vault/open', { method: 'POST' }),
+  extend: () => api<Vault>('/vault/extend', { method: 'POST' }),
+  /** `here`: in this session only; otherwise in every session of the person. */
+  lock: (here: boolean) => api<Vault>('/vault/lock', { method: 'POST', query: { here } }),
 };
 
 // ---------- Drive ----------

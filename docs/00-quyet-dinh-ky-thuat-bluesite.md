@@ -1604,3 +1604,6 @@ Mã ở `src/BlueDrive.Api/BlueAdmin/`, phép thử `BlueAdminContractTests`.
   đăng nhập chỉ mở được một lần, nên khoá xong phải đăng nhập lại. Quyết định quyền trong kho không đệm (đệm sống lâu hơn lúc khoá). Web hỏi máy chủ
   khi hết giờ chứ không tự khoá theo đồng hồ máy khách. Địa chỉ ký sẵn (tải, ảnh nhỏ, tệp cho máy chủ soạn thảo) mang `sid` của phiên đã xin nó, nên
   khoá kho là chúng tắt theo. Đang soạn mà kho khoá thì vẫn lưu được (ONLYOFFICE gọi lại bằng chữ ký riêng).
+  App di động đăng nhập lại qua cùng luồng BlueID và chỉ nhận thẻ mới khi `sub` trùng người đang dùng app. Rời app 3 phút là khoá riêng phiên đó
+  (`/vault/lock?here=true`), bấm khoá thì khoá mọi phiên. Lúc khoá, app xoá dữ liệu đã nạp, đệm ảnh và bản tải tạm; dấu `bd.vaultTraces` để lần mở
+  sau dọn nốt nếu app bị tắt khi kho đang mở.

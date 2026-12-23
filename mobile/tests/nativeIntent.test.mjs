@@ -15,7 +15,11 @@ test('what another app shares opens the save screen', () => {
 
 test('the answer of the BlueID sign-in is not a screen of the app', () => {
   // As the server configures it, and as Android's browser hands it over.
-  for (const path of ['vn.bluestar.bluedrive:/oauth?code=abc&state=1', 'vn.bluestar.bluedrive:///oauth?code=abc&state=1']) assert.equal(open(path), '/');
+  for (const path of ['vn.bluestar.bluedrive:/oauth?code=abc&state=1', 'vn.bluestar.bluedrive:///oauth?code=abc&state=1']) {
+    assert.equal(open(path), '/');
+    // While the app runs, the screen that asked stays.
+    assert.equal(redirectSystemPath({ path, initial: false }), null);
+  }
 });
 
 test('other addresses are left alone', () => {

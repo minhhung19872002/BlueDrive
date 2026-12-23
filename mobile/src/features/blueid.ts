@@ -84,7 +84,7 @@ function toTokens(r: AuthSession.TokenResponse, previousRefresh?: string): BlueI
 }
 
 /** The system browser to BlueID, back through the app's scheme, then the code for tokens (no client secret). */
-export async function signInWithBlueId(cfg: BlueIdMobileConfig, demand?: string | null): Promise<BlueIdTokens> {
+export async function signInWithBlueId(cfg: BlueIdMobileConfig, demand?: string | null, twoSteps = false): Promise<BlueIdTokens> {
   const doc = await discovery(cfg.issuer);
   const request = new AuthSession.AuthRequest({
     clientId: cfg.clientId,
@@ -92,7 +92,12 @@ export async function signInWithBlueId(cfg: BlueIdMobileConfig, demand?: string 
     scopes: cfg.scopes.split(' ').filter(Boolean),
     usePKCE: true,
     codeChallengeMethod: AuthSession.CodeChallengeMethod.S256,
-    extraParams: { resource: cfg.resource, claims: claimsRequest(demand) },
+    extraParams: {
+      resource: cfg.resource,
+      claims: claimsRequest(demand),
+      // Personal Vault (OD-013): sign in again now, with two steps (contract 4.2, 5.3.1).
+      ...(twoSteps ? { acr_values: 'urn:blueid:acr:mfa', max_age: '0' } : {}),
+    },
   });
   const result = await request.promptAsync(doc);
   if (result.type === 'cancel' || result.type === 'dismiss') throw new BlueIdSignInError(t('login.blueIdCancelled'));

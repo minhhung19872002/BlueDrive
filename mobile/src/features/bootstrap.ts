@@ -2,6 +2,7 @@ import { ApiError, refreshTokens } from '@/api/client';
 import { authApi } from '@/api/endpoints';
 import type { UserProfile } from '@/api/types';
 import type { BlueIdTokens } from '@/features/blueid';
+import { forgetVault } from '@/features/vault';
 import { useCameraUpload } from '@/store/cameraUpload';
 import { useOffline } from '@/store/offline';
 import { queryClient } from '@/store/query';
@@ -72,5 +73,6 @@ export async function signOut() {
   await useAuth.getState().clearSession();
   useOffline.getState().clear();
   useCameraUpload.getState().clear();
+  await forgetVault();
   queryClient.clear();
 }

@@ -15,9 +15,11 @@ import { ItemActionsProvider } from '@/features/ItemActions';
 import { LockScreen, useAutoLock } from '@/features/LockScreen';
 import { hasIncoming } from '@/features/incoming';
 import { useOfflineChecks } from '@/features/offline';
+import { useVaultWatch } from '@/features/vault';
 import { loadLanguage, t, useLanguage } from '@/i18n';
 import { useAuth } from '@/store/auth';
 import { queryClient } from '@/store/query';
+import { useVault } from '@/store/vault';
 import { useColors } from '@/theme';
 
 SplashScreen.preventAutoHideAsync().catch(() => undefined);
@@ -68,6 +70,7 @@ export default function RootLayout() {
   const signedIn = status === 'signedIn';
   useOfflineChecks(signedIn);
   useCameraRounds(signedIn);
+  useVaultWatch(signedIn);
   // Started without a connection: straight to what can be opened.
   useEffect(() => {
     if (signedIn && startOffline) router.push('/offline');
@@ -83,7 +86,7 @@ export default function RootLayout() {
   };
 
   return (
-    <GestureHandlerRootView style={{ flex: 1 }}>
+    <GestureHandlerRootView style={{ flex: 1 }} onTouchStart={useVault.getState().touch}>
       <SafeAreaProvider>
         <QueryClientProvider client={queryClient}>
           <ThemeProvider value={theme}>
@@ -105,6 +108,7 @@ export default function RootLayout() {
                 <Stack.Protected guard={signedIn}>
                   <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
                   <Stack.Screen name="folder/[workspaceId]" options={{ title: '' }} />
+                  <Stack.Screen name="vault" options={{ title: t('vault.title') }} />
                   <Stack.Screen name="tree/[workspaceId]" options={{ title: t('titles.tree') }} />
                   <Stack.Screen name="file/[id]" options={{ title: t('titles.fileDetail') }} />
                   <Stack.Screen name="viewer/[id]" options={{ title: t('titles.viewer') }} />
