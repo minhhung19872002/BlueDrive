@@ -1748,8 +1748,8 @@
     "steps": {
       "google": {
         "one": "In Google Cloud, turn on the Google Drive API and create a service account with a JSON key.",
-        "two": "In the Google Admin console, go to Security > Access and data control > API controls > Domain-wide delegation. Add the service account's client ID with the scope https://www.googleapis.com/auth/drive.readonly.",
-        "three": "Enter an administrator who is a member of the shared drives to move."
+        "two": "To move people's Drives: in the Google Admin console, go to Security > Access and data control > API controls > Domain-wide delegation. Add the service account's client ID with the scope https://www.googleapis.com/auth/drive.readonly, and enter an administrator who is a member of the shared drives to move.",
+        "three": "Without Google Workspace: share a folder with the service account's email as a viewer and leave the administrator empty. The folder is then listed under shared drives."
       },
       "dropbox": {
         "one": "In the Dropbox App Console, create a scoped app for the team with files.metadata.read, files.content.read, sharing.read, members.read and team_data.member.",

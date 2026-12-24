@@ -106,8 +106,9 @@ public sealed class FakeClouds : IDisposable
                 if (!c._key.VerifyData(Encoding.ASCII.GetBytes($"{parts[0]}.{parts[1]}"), B(parts[2]), HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1)
                     || (string?)claims["aud"] != "https://oauth2.googleapis.com/token" || (string?)claims["scope"] != "https://www.googleapis.com/auth/drive.readonly")
                     return Json(400, new JsonObject { ["error"] = "invalid_scope", ["error_description"] = "Bad assertion" });
-                var sub = (string)claims["sub"]!;
-                if (sub != Admin && !c.Trees.ContainsKey($"google:{sub}")) return Json(400, new JsonObject { ["error"] = "invalid_grant", ["error_description"] = "Invalid email or User ID" });
+                // No delegation: the service account itself.
+                var sub = (string?)claims["sub"] ?? "itself";
+                if (sub != "itself" && sub != Admin && !c.Trees.ContainsKey($"google:{sub}")) return Json(400, new JsonObject { ["error"] = "invalid_grant", ["error_description"] = "Invalid email or User ID" });
                 token = $"google:{sub}";
             }
             else if (host == "api.dropboxapi.com" && form["grant_type"] == "refresh_token" && form["refresh_token"] == Refresh && form["client_id"] == App && form["client_secret"] == Secret) token = "dropbox";
@@ -121,6 +122,15 @@ public sealed class FakeClouds : IDisposable
             if (path == "/drives")
                 return Json(200, new JsonObject { ["drives"] = new JsonArray([.. c.Shared.Where(s => s.Key.StartsWith("google:")).Select(s => new JsonObject { ["id"] = s.Key[7..], ["name"] = s.Value })]) });
             if (path == "/files/root") return Json(200, new JsonObject { ["id"] = $"root-{person}" });
+            if (path == "/files" && person == "itself")
+            {
+                // Folders shared with the service account (trees "google-folder:<id>"), and what is in one folder at a time.
+                var folders = c.Trees.Where(t => t.Key.StartsWith("google-folder:")).ToList();
+                var asked = q["q"] is null ? [] : q["q"]!.StartsWith("sharedWithMe = true and mimeType = 'application/vnd.google-apps.folder'")
+                    ? folders.Select(t => GoogleFile(new Node { Id = t.Key[14..], Name = c.Shared[t.Key], Folder = true }, ""))
+                    : folders.SelectMany(t => t.Value.Where(n => $"'{n.Parent ?? t.Key[14..]}' in parents and trashed = false" == q["q"]).Select(n => GoogleFile(n, t.Key[14..])));
+                return Json(200, new JsonObject { ["files"] = new JsonArray([.. asked]) });
+            }
             if (path == "/files")
             {
                 var shared = q["corpora"] == "drive";
@@ -147,7 +157,7 @@ public sealed class FakeClouds : IDisposable
                         .. GooglePermissions(asked, details: true)]),
                 });
             }
-            var node = c.Trees.Where(t => t.Key.StartsWith("google:")).SelectMany(t => t.Value).First(n => n.Id == parts[1]);
+            var node = c.Trees.Where(t => t.Key.StartsWith(person == "itself" ? "google-folder:" : "google:")).SelectMany(t => t.Value).First(n => n.Id == parts[1]);
             if (parts.Length >= 3 && parts[2] == "revisions")
             {
                 // Two older ones, of which only those kept for ever can be downloaded; the last is the current one.

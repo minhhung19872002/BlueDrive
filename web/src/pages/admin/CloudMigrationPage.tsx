@@ -51,7 +51,7 @@ function ConnectionForm({ editing, onClose }: { editing: CloudConnection | 'new'
         {existing && <Typography.Paragraph type="secondary">{t('cloudMigration.keepCredential')}</Typography.Paragraph>}
         {FIELDS[provider].map((f) => (
           <Form.Item key={`${provider}.${f}`} name={f} label={t(`cloudMigration.fields.${provider === 'dropbox' && f === 'clientId' ? 'appKey' : provider === 'dropbox' && f === 'clientSecret' ? 'appSecret' : f}`)}
-            rules={[{ required: !existing }]}>
+            rules={[{ required: !existing && !(provider === 'google' && f === 'adminEmail') }]}>
             {f === 'serviceAccountJson' ? <Input.TextArea rows={4} autoComplete="off" spellCheck={false} placeholder='{ "type": "service_account", … }' />
               : SECRET.includes(f) ? <Input.Password autoComplete="new-password" /> : <Input autoComplete="off" />}
           </Form.Item>

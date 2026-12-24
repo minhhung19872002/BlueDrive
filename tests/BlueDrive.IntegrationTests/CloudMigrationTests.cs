@@ -70,6 +70,33 @@ public class CloudMigrationTests(ApiFactory factory)
         return await factory.CreateClient().GetByteArrayAsync(url);
     }
 
+    /// <summary>A personal Google account: no Workspace and so no delegation, only a folder shared with the service account.</summary>
+    [Fact]
+    public async Task Without_an_administrator_a_folder_shared_with_the_service_account_moves_to_a_space()
+    {
+        var admin = await factory.AdminClientAsync();
+        var n = Guid.NewGuid().ToString("N");
+        var sub = new Node { Id = $"s{n}", Name = "Sub", Folder = true };
+        Clouds.Trees[$"google-folder:{n}"] = [sub, new Node { Id = $"a{n}", Name = "top.txt", Content = "top"u8.ToArray() }, new Node { Id = $"b{n}", Parent = sub.Id, Name = "deep.txt", Content = "deep"u8.ToArray() },
+            new Node { Id = $"c{n}", Parent = sub.Id, Name = "Notes", GoogleKind = "document", Content = "PK-docx"u8.ToArray() }];
+        Clouds.Shared[$"google-folder:{n}"] = "BlueDrive Test";
+        var c = await Ok(await admin.PostAsJsonAsync($"{Base}/connections", new { name = "Personal", provider = "google", credential = new CloudCredential(Clouds.ServiceAccountJson) }));
+        var connection = c.GetProperty("id").GetGuid();
+        (await Ok(await admin.PostAsync($"{Base}/connections/{connection}/check", null))).GetProperty("checkError").ValueKind.Should().Be(JsonValueKind.Null);
+        (await Ok(await admin.GetAsync($"{Base}/connections/{connection}/shared-drives"))).EnumerateArray().Select(d => (d.GetProperty("id").GetString(), d.GetProperty("name").GetString()))
+            .Should().Contain((n, "BlueDrive Test"));
+        var space = (await Ok(await admin.PostAsJsonAsync("/api/v1/workspaces", new { name = $"G {n}", type = "group" }))).GetProperty("id").GetGuid();
+        var id = (await Ok(await admin.PostAsJsonAsync(Base, new { connectionId = connection, name = "One folder", options = new { sharing = true, versions = 5 },
+            mappings = new[] { new { source = n, shared = true, sourceName = "BlueDrive Test", targetWorkspaceId = space } } }))).GetProperty("id").GetGuid();
+
+        Totals(await RunAsync(admin, id)).Should().Be((3, 1, 0, 0, 0, 0));
+        var top = await ItemsAsync(admin, space);
+        top.Keys.Should().BeEquivalentTo(["Sub", "top.txt"]);
+        (await ReadAsync(admin, top["top.txt"])).Should().Equal("top"u8.ToArray());
+        (await ItemsAsync(admin, space, top["Sub"].GetProperty("id").GetGuid())).Keys.Should().BeEquivalentTo(["deep.txt", "Notes.docx"]);
+        Totals(await RunAsync(admin, id)).Should().Be((0, 0, 0, 3, 0, 0));
+    }
+
     [Theory, InlineData("google"), InlineData("dropbox"), InlineData("box")]
     public async Task A_persons_files_move_to_their_drive_and_a_second_run_brings_only_what_changed(string provider)
     {

@@ -128,7 +128,7 @@ public sealed class CloudMigrationHandlers(IAppDbContext db, ICurrentUser me, IP
                     throw new AppException("Đây không phải tệp khoá JSON của service account Google.");
                 }
                 // Only what is used is stored: the addresses inside the file are never followed.
-                return (new CloudCredential(JsonSerializer.Serialize(new { client_email = account, private_key = key }), Email(c.AdminEmail)), account);
+                return (new CloudCredential(JsonSerializer.Serialize(new { client_email = account, private_key = key }), string.IsNullOrWhiteSpace(c.AdminEmail) ? null : Email(c.AdminEmail)), account);
             case "dropbox":
                 var app = Need(c.ClientId, "App key");
                 return (new CloudCredential(null, Email(c.AdminEmail), app, Need(c.ClientSecret, "App secret"), Need(c.RefreshToken, "Refresh token")), app);

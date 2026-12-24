@@ -10,7 +10,8 @@ namespace BlueDrive.Infrastructure.CloudImport;
 
 /// <summary>
 /// Google Drive API v3, read only: a service account with domain-wide delegation reads each person's files in their name (scope
-/// <c>drive.readonly</c>). Google documents have no file of their own and are exported to Office types.
+/// <c>drive.readonly</c>). Without an administrator there is no delegation: the service account reads as itself, and moves the folders people
+/// shared with its address (a personal Google account has nothing else). Google documents have no file of their own and are exported to Office types.
 /// </summary>
 internal sealed class GoogleReader(CloudHttp http, CloudCredential credential, CloudMigrationOptions options, TimeProvider clock) : ICloudReader
 {
@@ -28,6 +29,10 @@ internal sealed class GoogleReader(CloudHttp http, CloudCredential credential, C
 
     public CloudHashKind Hash => CloudHashKind.Md5;
 
+    /// <summary>Empty: the service account itself.</summary>
+    private string Admin => credential.AdminEmail ?? "";
+    private bool Itself => Admin.Length == 0;
+
     private async Task<HttpRequestMessage> GetAsync(string person, string path, CancellationToken ct)
     {
         var token = await http.TokenAsync(person, options.GoogleTokenUrl, () => new Dictionary<string, string>
@@ -44,22 +49,28 @@ internal sealed class GoogleReader(CloudHttp http, CloudCredential credential, C
         using var key = JsonDocument.Parse(credential.ServiceAccountJson!);
         var now = clock.GetUtcNow().ToUnixTimeSeconds();
         static string Part(object o) => Convert.ToBase64String(JsonSerializer.SerializeToUtf8Bytes(o)).TrimEnd('=').Replace('+', '-').Replace('/', '_');
-        var text = Part(new { alg = "RS256", typ = "JWT" }) + "." +
-                   Part(new { iss = Str(key.RootElement, "client_email"), sub = person, scope = Scope, aud = options.GoogleTokenUrl, iat = now, exp = now + 3600 });
+        var claims = new Dictionary<string, object> { ["iss"] = Str(key.RootElement, "client_email"), ["scope"] = Scope, ["aud"] = options.GoogleTokenUrl, ["iat"] = now, ["exp"] = now + 3600 };
+        if (person.Length > 0) claims["sub"] = person;
+        var text = Part(new { alg = "RS256", typ = "JWT" }) + "." + Part(claims);
         using var rsa = RSA.Create();
         rsa.ImportFromPem(Str(key.RootElement, "private_key"));
         return text + "." + Convert.ToBase64String(rsa.SignData(Encoding.ASCII.GetBytes(text), HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1)).TrimEnd('=').Replace('+', '-').Replace('/', '_');
     }
 
-    public async Task CheckAsync(CancellationToken ct) => await http.JsonAsync(() => GetAsync(credential.AdminEmail!, "/drives?pageSize=1", ct), ct);
+    public async Task CheckAsync(CancellationToken ct) => await http.JsonAsync(() => GetAsync(Admin, Itself ? "/files?pageSize=1&fields=files(id)" : "/drives?pageSize=1", ct), ct);
 
     public async Task<IReadOnlyList<CloudSharedDrive>> SharedDrivesAsync(CancellationToken ct)
     {
         var found = new List<CloudSharedDrive>();
         string? next = null;
+        if (Itself)
+        {
+            await foreach (var f in FilesAsync($"sharedWithMe = true and mimeType = '{Prefix}folder' and trashed = false", ct)) found.Add(new CloudSharedDrive(Str(f, "id"), Str(f, "name")));
+            return found;
+        }
         do
         {
-            var page = await http.JsonAsync(() => GetAsync(credential.AdminEmail!, $"/drives?pageSize=100&useDomainAdminAccess=true{Next(next)}", ct), ct);
+            var page = await http.JsonAsync(() => GetAsync(Admin, $"/drives?pageSize=100&useDomainAdminAccess=true{Next(next)}", ct), ct);
             found.AddRange(Items(page, "drives").Select(d => new CloudSharedDrive(Str(d, "id"), Str(d, "name"))));
             next = Str(page, "nextPageToken");
         } while (next.Length > 0);
@@ -68,8 +79,21 @@ internal sealed class GoogleReader(CloudHttp http, CloudCredential credential, C
 
     private static string Next(string? token) => string.IsNullOrEmpty(token) ? "" : $"&pageToken={Uri.EscapeDataString(token)}";
 
+    /// <summary>What the service account itself sees.</summary>
+    private async IAsyncEnumerable<JsonElement> FilesAsync(string where, [EnumeratorCancellation] CancellationToken ct)
+    {
+        string? next = null;
+        do
+        {
+            var page = await http.JsonAsync(() => GetAsync("", $"/files?corpora=user&q={Uri.EscapeDataString(where)}&spaces=drive&pageSize=1000&fields={Uri.EscapeDataString(Fields)}{Next(next)}", ct), ct);
+            foreach (var f in Items(page, "files")) yield return f;
+            next = Str(page, "nextPageToken");
+        } while (next.Length > 0);
+    }
+
     public async Task<CloudDrive?> PersonAsync(string email, CancellationToken ct)
     {
+        if (Itself) return null;
         try
         {
             var root = await http.JsonAsync(() => GetAsync(email, "/files/root?fields=id", ct), ct);
@@ -81,7 +105,22 @@ internal sealed class GoogleReader(CloudHttp http, CloudCredential credential, C
 
     public async IAsyncEnumerable<CloudEntry> ListAsync(CloudDrive drive, [EnumeratorCancellation] CancellationToken ct)
     {
-        var (person, root) = drive.Shared ? (credential.AdminEmail!, drive.Id) : (drive.Id, drive.Name);
+        if (Itself)
+        {
+            // Google lists what is inside a shared folder only when asked folder by folder.
+            var folders = new Queue<string>([drive.Id]);
+            var seen = new HashSet<string> { drive.Id };
+            while (folders.TryDequeue(out var folder))
+                await foreach (var f in FilesAsync($"'{folder}' in parents and trashed = false", ct))
+                {
+                    var entry = Entry(f, drive.Id, true) with { Sharing = null, AskSharing = false };
+                    if (!seen.Add(entry.Id)) continue;
+                    if (entry.IsFolder) folders.Enqueue(entry.Id);
+                    yield return entry;
+                }
+            yield break;
+        }
+        var (person, root) = drive.Shared ? (Admin, drive.Id) : (drive.Id, drive.Name);
         var where = drive.Shared
             ? $"corpora=drive&driveId={Uri.EscapeDataString(drive.Id)}&includeItemsFromAllDrives=true&supportsAllDrives=true&q={Uri.EscapeDataString("trashed = false")}"
             : $"corpora=user&q={Uri.EscapeDataString("trashed = false and 'me' in owners")}";
@@ -157,7 +196,7 @@ internal sealed class GoogleReader(CloudHttp http, CloudCredential credential, C
         string? next = null;
         do
         {
-            var page = await http.JsonAsync(() => GetAsync(credential.AdminEmail!, $"/files/{id}/permissions?supportsAllDrives=true&pageSize=100&fields={fields}{Next(next)}", ct), ct);
+            var page = await http.JsonAsync(() => GetAsync(Admin, $"/files/{id}/permissions?supportsAllDrives=true&pageSize=100&fields={fields}{Next(next)}", ct), ct);
             all.AddRange(Items(page, "permissions"));
             next = Str(page, "nextPageToken");
         } while (next.Length > 0);
@@ -167,8 +206,9 @@ internal sealed class GoogleReader(CloudHttp http, CloudCredential credential, C
     /// <summary>Google lets only the versions marked "Keep forever" be downloaded, and none of its own documents.</summary>
     public async Task<IReadOnlyList<CloudVersion>> VersionsAsync(CloudDrive drive, CloudEntry file, int max, CancellationToken ct)
     {
-        if (file.ExportAs is not null) return [];
-        var person = drive.Shared ? credential.AdminEmail! : drive.Id;
+        // Somebody who may only view a file does not see its versions.
+        if (file.ExportAs is not null || Itself) return [];
+        var person = drive.Shared ? Admin : drive.Id;
         var all = new List<JsonElement>();
         string? next = null;
         do
@@ -183,7 +223,7 @@ internal sealed class GoogleReader(CloudHttp http, CloudCredential credential, C
 
     public async Task<Stream> OpenAsync(CloudDrive drive, CloudEntry file, long from, CancellationToken ct)
     {
-        var person = drive.Shared ? credential.AdminEmail! : drive.Id;
+        var person = drive.Shared ? Admin : drive.Id;
         var id = Uri.EscapeDataString(file.Id);
         try
         {

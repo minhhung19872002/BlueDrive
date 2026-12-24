@@ -38,6 +38,10 @@ BlueDrive chỉ đọc ở nguồn, không sửa hay xoá gì ở đó.
 
 BlueDrive chỉ giữ `client_email` và `private_key` của tệp JSON.
 
+**Không có Google Workspace** (tài khoản Google cá nhân): làm bước 1, chia sẻ thư mục cần chuyển cho email của service account ở quyền **Người xem**, rồi tạo kết nối và **để
+trống** ô quản trị viên. Thư mục hiện trong danh sách ổ chung và được chuyển vào một Space. BlueDrive chỉ thấy những gì đã chia sẻ cho service account; quyền của người khác và
+phiên bản cũ không chuyển theo cách này.
+
 ### Dropbox (gói cho nhóm)
 1. App Console: tạo ứng dụng *scoped access* cho cả nhóm với `files.metadata.read`, `files.content.read`, `sharing.read`, `members.read`, `team_data.member`.
 2. Quản trị viên của nhóm chấp thuận ứng dụng bằng đường dẫn cấp quyền có `token_access_type=offline`, đổi mã nhận được lấy **refresh token**.

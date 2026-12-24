@@ -1709,8 +1709,8 @@
     "steps": {
       "google": {
         "one": "Trong Google Cloud, bật Google Drive API và tạo service account kèm khoá JSON.",
-        "two": "Trong Google Admin console, mở Security > Access and data control > API controls > Domain-wide delegation. Thêm client ID của service account với phạm vi https://www.googleapis.com/auth/drive.readonly.",
-        "three": "Nhập một quản trị viên là thành viên của các ổ chung cần chuyển."
+        "two": "Để chuyển Drive của từng người: ở Google Admin console vào Security > Access and data control > API controls > Domain-wide delegation, thêm client ID của service account với phạm vi https://www.googleapis.com/auth/drive.readonly, rồi nhập một quản trị viên là thành viên của các ổ chung cần chuyển.",
+        "three": "Không có Google Workspace: chia sẻ thư mục cho email của service account ở quyền xem và để trống ô quản trị viên. Thư mục đó hiện trong danh sách ổ chung."
       },
       "dropbox": {
         "one": "Trong Dropbox App Console, tạo ứng dụng cho cả nhóm với các quyền files.metadata.read, files.content.read, sharing.read, members.read và team_data.member.",

@@ -3,8 +3,8 @@ using System.Security.Cryptography;
 namespace BlueDrive.Application.Features.CloudImport;
 
 /// <summary>What the customer enters for a provider; only its own fields are used.</summary>
-/// <param name="ServiceAccountJson">Google: the key file of a service account with domain-wide delegation.</param>
-/// <param name="AdminEmail">Google and Dropbox: an administrator, to list shared drives and team folders.</param>
+/// <param name="ServiceAccountJson">Google: the key file of a service account.</param>
+/// <param name="AdminEmail">Google and Dropbox: an administrator, to list shared drives and team folders. Google: null without domain-wide delegation, for folders shared with the service account.</param>
 /// <param name="ClientId">Dropbox: app key; Box: client id.</param>
 /// <param name="ClientSecret">Dropbox: app secret; Box: client secret.</param>
 /// <param name="RefreshToken">Dropbox: refresh token of the team app.</param>
