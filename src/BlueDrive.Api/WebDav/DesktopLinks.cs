@@ -143,6 +143,10 @@ public static partial class DesktopLinkAuthentication
         services.GetRequiredService<ITenantSwitch>().Use(found.Tenant);
         var user = await db.Users.AsNoTracking().Where(u => u.Id == found.Link.UserId && u.IsActive).Select(u => new { u.Username }).FirstOrDefaultAsync(ctx.RequestAborted);
         if (user is null) return;
+        // Signed out everywhere since the link was made (password changed, sessions revoked, licence taken), or the tenant suspended.
+        var made = new ClaimsPrincipal(new ClaimsIdentity([new Claim("sub", found.Link.UserId.ToString()), new Claim("tid", found.Tenant.ToString()),
+            new Claim("iat", new DateTimeOffset(DateTime.SpecifyKind(found.Link.CreatedAt, DateTimeKind.Utc)).ToUnixTimeSeconds().ToString(System.Globalization.CultureInfo.InvariantCulture))]));
+        if (await services.GetRequiredService<BlueID.AspNetCore.IBlueIdRevocations>().CheckAsync(made, ctx.RequestAborted) is not null) return;
         ctx.User = new ClaimsPrincipal(new ClaimsIdentity([new Claim("sub", found.Link.UserId.ToString()), new Claim("preferred_username", user.Username)], "desktop-link", "preferred_username", null));
         ctx.Items[Item] = found.Link;
         var until = now + DesktopFiles.Unused;

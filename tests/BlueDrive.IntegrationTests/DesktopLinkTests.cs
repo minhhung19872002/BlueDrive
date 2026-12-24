@@ -112,6 +112,7 @@ public class DesktopLinkTests(ApiFactory factory)
         (await owner.PostAsync($"/api/v1/files/{picture}/desktop-link", null)).StatusCode.Should().Be(HttpStatusCode.BadRequest);
         (await reader.PostAsync($"/api/v1/files/{file}/desktop-link", null)).StatusCode.Should().Be(HttpStatusCode.NotFound);
 
+        var own = (await StorageTests.UploadAsync(reader, await StorageTests.PersonalWorkspaceAsync(reader), null, "rieng.docx", WopiTests.Docx("rieng"))).GetProperty("fileId").GetGuid();
         await ShareAsync(owner, file, readerId, "download");
         var (uri, path) = await LinkAsync(reader, file);
         uri.Should().StartWith("ms-excel:ofv|u|");
@@ -124,6 +125,13 @@ public class DesktopLinkTests(ApiFactory factory)
         var shares = await (await owner.GetAsync($"/api/v1/shares?resourceType=file&resourceId={file}")).ReadJsonAsync();
         foreach (var share in shares.EnumerateArray()) await owner.DeleteAsync($"/api/v1/shares/{share.GetProperty("id").GetGuid()}");
         (await Dav("GET", path)).StatusCode.Should().Be(HttpStatusCode.NotFound, "the right was taken back");
+
+        // Signed out everywhere (password changed) after the link was made, though the account stays active.
+        var (_, theirs) = await LinkAsync(reader, own);
+        (await Dav("GET", theirs)).StatusCode.Should().Be(HttpStatusCode.OK);
+        await factory.Services.GetRequiredService<BlueID.AspNetCore.IBlueIdRevocations>()
+            .RevokeUserAsync(FakeBlueId.TenantA, readerId.ToString(), DateTimeOffset.UtcNow, "password_changed", default);
+        (await Dav("GET", theirs)).StatusCode.Should().Be(HttpStatusCode.NotFound);
 
         var (_, mine) = await LinkAsync(owner, file);
         using (var scope = factory.Services.CreateScope())

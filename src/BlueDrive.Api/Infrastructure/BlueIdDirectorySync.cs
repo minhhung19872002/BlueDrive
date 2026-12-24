@@ -96,9 +96,12 @@ public sealed class BlueIdDirectorySync(IServiceScopeFactory scopes, BlueIdSetti
                     Live(round).Select(Unit).ToList(), Removed(round).Select(r => r.Id).ToList(), round.IsFullSync, ct);
                 break;
             case "users":
-                await apply.GetRequiredService<BlueIdUsers>().ApplyDirectoryAsync(
-                    Live(round).Select(Person).OfType<DirectoryPerson>().ToList(), Removed(round).Select(r => (r.Id, r.Hard)).ToList(), round.IsFullSync,
-                    clock.GetUtcNow(), ct);
+                var at = clock.GetUtcNow();
+                var refused = await apply.GetRequiredService<BlueIdUsers>().ApplyDirectoryAsync(
+                    Live(round).Select(Person).OfType<DirectoryPerson>().ToList(), Removed(round).Select(r => (r.Id, r.Hard)).ToList(), round.IsFullSync, at, ct);
+                // The event that should have said so may have been missed: their web sessions and tokens end here too. Recorded before the
+                // round is saved, so a round that fails half-way does it again.
+                await RevokeAsync(apply.GetRequiredService<IBlueIdRevocations>(), tid, refused, at, ct);
                 break;
             case "groups":
                 var live = Live(round).ToList();
@@ -113,6 +116,11 @@ public sealed class BlueIdDirectorySync(IServiceScopeFactory scopes, BlueIdSetti
         await db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
         log.LogInformation("Danh bạ BlueID {Kind}: {Count} thay đổi{Full}", kind, round.Items.Count, round.IsFullSync ? " (đồng bộ đầy đủ)" : "");
+    }
+
+    public static async Task RevokeAsync(IBlueIdRevocations revocations, string tid, IEnumerable<(Guid Sub, string Reason)> refused, DateTimeOffset at, CancellationToken ct)
+    {
+        foreach (var (sub, reason) in refused) await revocations.RevokeUserAsync(tid, sub.ToString(), at, reason, ct);
     }
 
     /// <summary>One writer of a tenant's directory copy at a time, across API nodes: delta rounds and directory events alike.</summary>
@@ -167,7 +175,7 @@ public sealed class BlueIdDirectorySync(IServiceScopeFactory scopes, BlueIdSetti
 
 /// <summary>Directory events (contract 7.2): applied at once from their payload; what a payload does not carry comes with the next delta round.</summary>
 public sealed class BlueIdDirectoryEvents(IAppDbContext db, BlueIdDirectory directory, BlueIdUsers users, IBlueIdTenants tenants, BlueIdDirectorySync sync,
-    TimeProvider clock)
+    IBlueIdRevocations revocations, TimeProvider clock)
 {
     private static readonly HashSet<string> Types =
         ["org_unit.created", "org_unit.updated", "org_unit.deleted", "group.created", "group.deleted", "group.membership_changed", "group.updated", "user.created", "user.updated"];
@@ -211,7 +219,10 @@ public sealed class BlueIdDirectoryEvents(IAppDbContext db, BlueIdDirectory dire
             case "user.created" or "user.updated" when e.SubjectType == "user":
                 // Name, unit, guest… are read from the directory (the payload lists changed field names only).
                 if (await tenants.Directory(e.TenantId).GetUserAsync(e.SubjectId, ct) is { } u && BlueIdDirectorySync.Person(u) is { } person)
-                    await users.ApplyDirectoryAsync([person], [], false, clock.GetUtcNow(), ct);
+                {
+                    var at = clock.GetUtcNow();
+                    await BlueIdDirectorySync.RevokeAsync(revocations, e.TenantId, await users.ApplyDirectoryAsync([person], [], false, at, ct), at, ct);
+                }
                 break;
         }
     }

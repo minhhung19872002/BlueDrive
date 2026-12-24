@@ -1706,3 +1706,5 @@ Mã ở `src/BlueDrive.Api/BlueAdmin/`, phép thử `BlueAdminContractTests`.
   đổi mật khẩu dùng lại cookie cũ sau 75 phút thì vào được. Nay nhớ 31 ngày (`PgBlueIdRevocations.Retention`, luôn dài hơn `BlueIdSettings.WebSessionLifetime`). Bảng lớn hơn nên mỗi nút chỉ đọc phần mới ghi mỗi
   giây (`recorded_at`, theo đồng hồ của CSDL) và đọc lại cả bảng mỗi 10 phút. Migration thu hồi lại phiên cũ của người đang bị khoá hoặc không có giấy phép. Phiên sửa tệp bằng BlueOffice cũng kết thúc khi
   người đó bị thu hồi, không chỉ khi tài khoản bị khoá.
+  Hai đường khác cùng loại, cũng đã đóng: vòng đồng bộ danh bạ (và sự kiện `user.updated`) thấy một người bị khoá, bị xoá hoặc hết giấy phép thì ghi thu hồi như khi nhận sự kiện, phòng khi sự kiện bị lỡ; liên kết mở
+  tệp bằng ứng dụng Office trên máy ngừng khi người đó bị thu hồi sau lúc tạo liên kết, không chỉ khi tài khoản bị khoá.

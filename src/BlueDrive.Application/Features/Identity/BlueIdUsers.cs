@@ -122,8 +122,9 @@ public sealed class BlueIdUsers(IAppDbContext db, ISettingsService settings, ISe
     /// People from the directory delta (step B3): created before they ever sign in (so groups, units and sharing can name them), name, mail,
     /// unit, guest and active state, and this product's licences when the directory gives them. Roles stay with tokens and events.
     /// A full round (<paramref name="fullSync"/>) lists everyone: a BlueID person not in it is no longer at BlueID.
+    /// Returns who may no longer use BlueDrive because of it, with the reason (contract 7.6): their sign-ins have to end, as after an event.
     /// </summary>
-    public async Task ApplyDirectoryAsync(IReadOnlyCollection<DirectoryPerson> people, IReadOnlyCollection<(Guid Sub, bool Hard)> removed, bool fullSync,
+    public async Task<IReadOnlyList<(Guid Sub, string Reason)>> ApplyDirectoryAsync(IReadOnlyCollection<DirectoryPerson> people, IReadOnlyCollection<(Guid Sub, bool Hard)> removed, bool fullSync,
         DateTimeOffset at, CancellationToken ct)
     {
         var ids = people.Select(p => p.Sub).ToList();
@@ -131,6 +132,7 @@ public sealed class BlueIdUsers(IAppDbContext db, ISettingsService settings, ISe
         var units = (await db.Organizations.Where(o => o.FromBlueId).Select(o => o.Id).ToListAsync(ct)).ToHashSet();
         var roles = await db.Roles.AsNoTracking().Where(r => r.IsSystem).ToDictionaryAsync(r => r.Code, r => r.Id, ct);
         var taken = new HashSet<string>(StringComparer.Ordinal);
+        var refused = new List<(Guid Sub, string Reason)>();
         foreach (var p in people)
         {
             var isNew = !existing.TryGetValue(p.Sub, out var user);
@@ -140,6 +142,7 @@ public sealed class BlueIdUsers(IAppDbContext db, ISettingsService settings, ISe
                 db.Users.Add(user);
                 if (roles.TryGetValue(p.Guest ? Perm.Roles.Guest : Perm.Roles.Editor, out var baseRole)) Grant(user, baseRole, true);
             }
+            var (wasActive, wasLicensed) = (!isNew && user.IsActive, !isNew && Licensed(user.Licenses));
             var upn = (p.Upn ?? p.Mail ?? p.Sub.ToString()).Trim().ToLowerInvariant();
             if (user.Username != upn && !taken.Contains(upn) && !await db.Users.AnyAsync(u => u.Username == upn && u.Id != p.Sub, ct)) user.Username = upn;
             if (string.IsNullOrEmpty(user.Username)) user.Username = p.Sub.ToString();
@@ -166,16 +169,25 @@ public sealed class BlueIdUsers(IAppDbContext db, ISettingsService settings, ISe
                 var ws = await WorkspaceProvisioning.EnsurePersonalWorkspaceAsync(db, settings, user, ct);
                 ws.Name = $"Tài liệu của {user.FullName}";
             }
+            if (wasActive && !user.IsActive) refused.Add((p.Sub, "user_disabled"));
+            else if (wasActive && wasLicensed && !p.Guest && !Licensed(user.Licenses)) refused.Add((p.Sub, "policy"));
             if (isNew) existing[p.Sub] = user;
         }
         var gone = removed.ToDictionary(r => r.Sub, r => r.Hard);
         var listed = ids.ToHashSet();
         var leaving = await db.Users.Where(u => u.FromBlueId && u.IsActive && (gone.Keys.Contains(u.Id) || (fullSync && !listed.Contains(u.Id)))).ToListAsync(ct);
-        foreach (var u in leaving) u.IsActive = false;
+        foreach (var u in leaving)
+        {
+            u.IsActive = false;
+            refused.Add((u.Id, "user_deleted"));
+        }
         await db.SaveChangesAsync(ct);
         perms.Invalidate();
         foreach (var (sub, hard) in gone.Where(g => g.Value)) await MarkDeletedAsync(sub, at, ct);
+        return refused;
     }
+
+    private static bool Licensed(IEnumerable<string> licences) => licences.Any(x => x is BlueIdIdentity.DriveLicense or BlueIdIdentity.SiteLicense);
 
     // ---- BlueID events (docs/chuyen-sang-blueid.md 3.4). Idempotent: BlueID delivers at least once. People never seen here are skipped:
     // their first token creates them with the then current picture.
@@ -222,7 +234,6 @@ public sealed class BlueIdUsers(IAppDbContext db, ISettingsService settings, ISe
         Touch(user, toe);
         await db.SaveChangesAsync(ct);
         perms.Invalidate(sub);
-        static bool Licensed(IEnumerable<string> l) => l.Any(x => x is BlueIdIdentity.DriveLicense or BlueIdIdentity.SiteLicense);
         return Licensed(before) && !Licensed(after);
     }
 

@@ -164,6 +164,35 @@ public class BlueIdDirectoryTests(BlueIdApiFactory factory)
         (await db.Organizations.AsNoTracking().SingleAsync(o => o.Id == unit)).IsActive.Should().BeFalse();
     }
 
+    /// <summary>The event may be missed; the directory round then ends the sign-ins of who was disabled, removed or lost the licence.</summary>
+    [Fact]
+    public async Task Who_the_directory_no_longer_lets_in_is_signed_out_and_the_others_are_not()
+    {
+        var people = Enumerable.Range(0, 4).Select(_ => FakeBlueId.Person.Member()).ToArray();
+        var clients = people.Select(p =>
+        {
+            Directory.PutUser(p);
+            return factory.BearerClient(p, BlueId.AccessToken(p, DateTime.UtcNow.AddSeconds(-5)));
+        }).ToArray();
+        await SyncAsync();
+        foreach (var c in clients) (await c.GetAsync("/api/v1/auth/me")).StatusCode.Should().Be(HttpStatusCode.OK);
+
+        Directory.PutUser(people[0], status: "DISABLED");
+        Directory.PutUser(people[1] with { Licenses = [] });
+        Directory.Remove("users", people[2].Sub);
+        Directory.PutUser(people[3] with { Name = "Đổi Tên" });
+        await SyncAsync();
+
+        var answers = new List<HttpStatusCode>();
+        foreach (var c in clients) answers.Add((await c.GetAsync("/api/v1/auth/me")).StatusCode);
+        answers.Should().Equal(HttpStatusCode.Unauthorized, HttpStatusCode.Unauthorized, HttpStatusCode.Unauthorized, HttpStatusCode.OK);
+
+        // Let in again at BlueID: a new sign-in works.
+        Directory.PutUser(people[0]);
+        await SyncAsync();
+        (await factory.BearerClient(people[0], BlueId.AccessToken(people[0], DateTime.UtcNow.AddSeconds(2))).GetAsync("/api/v1/auth/me")).StatusCode.Should().Be(HttpStatusCode.OK);
+    }
+
     [Fact]
     public async Task Unit_and_person_events_apply_at_once()
     {
