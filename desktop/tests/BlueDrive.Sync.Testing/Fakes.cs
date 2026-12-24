@@ -415,7 +415,7 @@ public sealed class FakeRemoteStore(FakeClock clock) : IRemoteStore
     public string WebCreateFolder(string? parentPath, string name)
     {
         var parent = parentPath is null ? null : FindPath(parentPath);
-        if (parentPath is not null && parent is null) return "";
+        if (parentPath is not null && (parent is null || !_nodes[parent].IsFolder)) return ""; // a file holds nothing, as on the server
         if (Taken(parent, name)) return "";
         var n = new Node { Id = $"R{++_ids}", ParentId = parent, Name = name, IsFolder = true, Modified = clock.Tick() };
         _nodes[n.Id] = n;
@@ -427,7 +427,7 @@ public sealed class FakeRemoteStore(FakeClock clock) : IRemoteStore
     public string WebUpload(string? parentPath, string name, byte[] data)
     {
         var parent = parentPath is null ? null : FindPath(parentPath);
-        if (parentPath is not null && parent is null) return "";
+        if (parentPath is not null && (parent is null || !_nodes[parent].IsFolder)) return ""; // a file holds nothing, as on the server
         var existing = Live.FirstOrDefault(n => n.ParentId == parent && string.Equals(n.Name, name, StringComparison.OrdinalIgnoreCase));
         if (existing is { IsFolder: true }) return "";
         CurrentDevice = null;
