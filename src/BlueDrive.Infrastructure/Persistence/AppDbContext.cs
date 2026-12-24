@@ -193,7 +193,7 @@ public partial class AppDbContext : DbContext, IAppDbContext, IDataProtectionKey
 
         b.Entity<Role>().HasIndex(x => x.Code).IsUnique();
         // BlueID platform tables (read and written with SQL by BlueIdStores in the API).
-        b.Entity<BlueIdRevocation>(e => { e.ToTable("blueid_revocations"); e.HasKey(x => new { x.Kind, x.Key }); e.HasIndex(x => x.Toe); });
+        b.Entity<BlueIdRevocation>(e => { e.ToTable("blueid_revocations"); e.HasKey(x => new { x.Kind, x.Key }); e.HasIndex(x => x.Toe); e.HasIndex(x => x.RecordedAt); e.Property(x => x.RecordedAt).HasDefaultValueSql(Database.IsNpgsql() ? "now()" : "CURRENT_TIMESTAMP"); });
         b.Entity<BlueIdSeenEvent>(e => { e.ToTable("blueid_seen_events"); e.HasKey(x => x.Jti); e.HasIndex(x => x.ReceivedAt); });
         b.Entity<BlueIdSubjectSeq>(e => { e.ToTable("blueid_subject_seqs"); e.HasKey(x => new { x.SubjectType, x.SubjectId }); });
         b.Entity<BlueIdDeltaToken>(e => { e.ToTable("blueid_delta_tokens"); e.HasKey(x => new { x.TenantId, x.Kind }); });

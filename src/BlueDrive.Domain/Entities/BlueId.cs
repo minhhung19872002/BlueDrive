@@ -30,6 +30,8 @@ public class BlueIdRevocation
     public string Key { get; set; } = "";
     public string Reason { get; set; } = "";
     public DateTime Toe { get; set; }
+    /// <summary>When the row was written, by the database's clock: nodes read what is new since they last looked.</summary>
+    public DateTime RecordedAt { get; set; }
 }
 
 /// <summary>A security event already handled (duplicate <c>jti</c> refused for 7 days, contract 7.1).</summary>

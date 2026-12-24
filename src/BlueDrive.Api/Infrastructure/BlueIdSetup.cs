@@ -21,6 +21,8 @@ namespace BlueDrive.Api.Infrastructure;
 /// <summary>Sign-in through BlueID (docs/chuyen-sang-blueid.md, step B1). Configuration section "BlueId"; switched on by Identity:Mode = blueid.</summary>
 public sealed class BlueIdSettings
 {
+    /// <summary>How long a web session (cookie) nobody uses stays valid. Revocations are kept longer (<see cref="PgBlueIdRevocations.Retention"/>).</summary>
+    public static readonly TimeSpan WebSessionLifetime = TimeSpan.FromDays(14);
     /// <summary>Issuer exactly as discovery gives it (trailing "/"), e.g. https://id.blue.test:54443/.</summary>
     public string Issuer { get; set; } = "";
     /// <summary>The BlueDrive resource identifier (aud of its access tokens), e.g. https://api.drive.blue.test.</summary>
@@ -121,7 +123,7 @@ public static class BlueIdSetup
                 o.Cookie.SecurePolicy = CookieSecurePolicy.Always;
                 o.Cookie.SameSite = SameSiteMode.Lax;
                 o.Cookie.Path = "/";
-                o.ExpireTimeSpan = TimeSpan.FromDays(14);
+                o.ExpireTimeSpan = BlueIdSettings.WebSessionLifetime;
                 o.SlidingExpiration = true;
                 // The API answers 401/403 itself; the web goes to /api/v1/auth/signin.
                 o.Events.OnRedirectToLogin = ctx => Problem(ctx.HttpContext, 401, "Phiên đăng nhập không hợp lệ hoặc đã hết hạn. Vui lòng đăng nhập lại.");

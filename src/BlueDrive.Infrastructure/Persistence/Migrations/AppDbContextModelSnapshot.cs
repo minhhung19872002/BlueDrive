@@ -550,12 +550,21 @@ namespace BlueDrive.Infrastructure.Persistence.Migrations
                         .HasColumnType("text")
                         .HasColumnName("reason");
 
+                    b.Property<DateTime>("RecordedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("recorded_at")
+                        .HasDefaultValueSql("now()");
+
                     b.Property<DateTime>("Toe")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("toe");
 
                     b.HasKey("Kind", "Key")
                         .HasName("pk_blueid_revocations");
+
+                    b.HasIndex("RecordedAt")
+                        .HasDatabaseName("ix_blueid_revocations_recorded_at");
 
                     b.HasIndex("Toe")
                         .HasDatabaseName("ix_blueid_revocations_toe");

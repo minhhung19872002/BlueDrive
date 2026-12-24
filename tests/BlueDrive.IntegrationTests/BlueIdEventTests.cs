@@ -67,6 +67,73 @@ public class BlueIdEventTests(BlueIdApiFactory factory)
         (await UserAsync(who.Sub)).IsActive.Should().BeTrue();
     }
 
+    private sealed class Clock(DateTimeOffset now) : TimeProvider
+    {
+        public DateTimeOffset Now { get; set; } = now;
+        public override DateTimeOffset GetUtcNow() => Now;
+    }
+
+    private static System.Security.Claims.ClaimsPrincipal Principal(string sub, string tid, DateTimeOffset issued, string sid = "") =>
+        new(new System.Security.Claims.ClaimsIdentity([new("sub", sub), new("tid", tid), new("sid", sid), new("iat", issued.ToUnixTimeSeconds().ToString())]));
+
+    /// <summary>BlueID BUG-177: a revocation forgotten after 75 minutes let a disabled person back in with the cookie they still had.</summary>
+    [Fact]
+    public async Task A_web_session_from_before_a_revocation_is_refused_for_as_long_as_its_cookie_lives()
+    {
+        var cookie = factory.Services.GetRequiredService<Microsoft.Extensions.Options.IOptionsMonitor<Microsoft.AspNetCore.Authentication.Cookies.CookieAuthenticationOptions>>()
+            .Get(BlueIdSetup.CookieScheme);
+        PgBlueIdRevocations.Retention.Should().BeGreaterThan(cookie.ExpireTimeSpan);
+
+        var data = factory.Services.GetRequiredService<NpgsqlDataSource>();
+        var start = DateTimeOffset.UtcNow;
+        var clock = new Clock(start);
+        string tid = Guid.NewGuid().ToString(), sub = Guid.NewGuid().ToString(), sid = "s" + Guid.NewGuid();
+        var node = new PgBlueIdRevocations(data, clock);
+        await node.RevokeUserAsync(tid, sub, start, "user_disabled", default);
+        await node.RevokeSessionsAsync([sid], start, "sessions_revoked", default);
+        foreach (var later in new[] { TimeSpan.FromHours(2), cookie.ExpireTimeSpan })
+        {
+            clock.Now = start + later;
+            // Another revocation makes the node delete what is past its retention.
+            await node.RevokeUserAsync(tid, Guid.NewGuid().ToString(), clock.Now, "user_disabled", default);
+            foreach (var n in new[] { node, new PgBlueIdRevocations(data, clock) })
+            {
+                (await n.CheckAsync(Principal(sub, tid, start.AddMinutes(-1)), default))!.Reason.Should().Be("user_disabled");
+                (await n.CheckAsync(Principal(Guid.NewGuid().ToString(), tid, start, sid), default))!.Reason.Should().Be("sessions_revoked");
+                (await n.CheckAsync(Principal(sub, tid, start.AddMinutes(1)), default)).Should().BeNull("a sign-in after it is good");
+            }
+        }
+    }
+
+    [Fact]
+    public async Task A_running_node_learns_what_the_others_record_without_reading_the_table_again()
+    {
+        var data = factory.Services.GetRequiredService<NpgsqlDataSource>();
+        var clock = new Clock(DateTimeOffset.UtcNow);
+        PgBlueIdRevocations here = new(data, clock), there = new(data, TimeProvider.System);
+        string tid = Guid.NewGuid().ToString(), sub = Guid.NewGuid().ToString(), other = Guid.NewGuid().ToString(), sid = "s" + Guid.NewGuid();
+        var before = Principal(sub, tid, clock.Now.AddMinutes(-5), sid);
+        async Task<string?> Next(System.Security.Claims.ClaimsPrincipal who)
+        {
+            clock.Now = clock.Now.AddSeconds(2);
+            return (await here.CheckAsync(who, default))?.Reason;
+        }
+
+        (await Next(before)).Should().BeNull();
+        // The event is older than the node's last look: what counts is when it was recorded.
+        await there.RevokeUserAsync(tid, sub, clock.Now.AddMinutes(-4), "user_disabled", default);
+        (await Next(before)).Should().Be("user_disabled");
+        await there.RevokeUserAsync(tid, other, clock.Now, "password_changed", default);
+        (await Next(before)).Should().Be("user_disabled", "what it knew stays");
+        (await Next(Principal(other, tid, clock.Now.AddMinutes(-5)))).Should().Be("password_changed");
+        await there.RevokeSessionsAsync([sid], clock.Now, "sessions_revoked", default);
+        (await Next(before)).Should().Be("sessions_revoked");
+        await there.SuspendTenantAsync(tid, clock.Now, default);
+        (await Next(before)).Should().Be("tenant_suspended");
+        await there.ResumeTenantAsync(tid, default);
+        (await Next(before)).Should().Be("sessions_revoked");
+    }
+
     [Fact]
     public async Task An_event_is_handled_once_and_older_sequence_numbers_are_ignored()
     {

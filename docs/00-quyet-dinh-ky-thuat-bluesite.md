@@ -1702,3 +1702,7 @@ Mã ở `src/BlueDrive.Api/BlueAdmin/`, phép thử `BlueAdminContractTests`.
   so byte. Word, Excel, PowerPoint thật mở rồi lưu lại tệp mẫu thì công cụ không báo khác; làm hỏng tệp ở từng mục thì báo. Chạy tay, không nằm trong CI. Bật BlueOffice ở bản thật chỉ khi phép so này sạch.
   Phiên BlueOffice chạy nhân lưu tệp ngoài trình duyệt (24/12): mở rồi lưu docx, xlsx, pptx không mất gì. Tệp ODF thì có mất (ods: ảnh, thang màu, dòng tiêu đề khi in; odp: liên kết, slide ẩn, nhóm hình; odt: kiểu
   đoạn) → trước khi bật công tắc phải quyết định cho odt/ods/odp chỉ mở xem ở BlueOffice hay chờ sửa.
+- **Thu hồi sống lâu hơn cookie (2026-12-25, BlueID BUG-177, hợp đồng 1.69 mục 7.5).** Trước đây thu hồi chỉ được nhớ 75 phút (đủ cho thẻ truy cập), trong khi cookie web sống 14 ngày: người bị khoá, bị thu phiên hoặc
+  đổi mật khẩu dùng lại cookie cũ sau 75 phút thì vào được. Nay nhớ 31 ngày (`PgBlueIdRevocations.Retention`, luôn dài hơn `BlueIdSettings.WebSessionLifetime`). Bảng lớn hơn nên mỗi nút chỉ đọc phần mới ghi mỗi
+  giây (`recorded_at`, theo đồng hồ của CSDL) và đọc lại cả bảng mỗi 10 phút. Migration thu hồi lại phiên cũ của người đang bị khoá hoặc không có giấy phép. Phiên sửa tệp bằng BlueOffice cũng kết thúc khi
+  người đó bị thu hồi, không chỉ khi tài khoản bị khoá.

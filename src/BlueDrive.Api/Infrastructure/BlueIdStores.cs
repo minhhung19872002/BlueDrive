@@ -6,18 +6,23 @@ namespace BlueDrive.Api.Infrastructure;
 
 /// <summary>
 /// BlueID revocations shared by every API node (docs/chuyen-sang-blueid.md 3.4; the stack has no Valkey): rows of
-/// <c>blueid_revocations</c>. Every request checks its token, so each node keeps the (small) table in memory and reloads it at most once a
-/// second — a revocation recorded on another node takes effect here within about a second, well inside BlueID's 5 s target.
-/// Person and session revocations are kept <see cref="Retention"/> (contract 7.5: at least the longest access token lifetime, 60 minutes);
-/// a suspended or deleted tenant stays until <c>tenant.resumed</c>. The rules of BlueID docs/11 7 "IBlueIdRevocations" (1.20): a person's
+/// <c>blueid_revocations</c>. Every request checks its token, so each node keeps the table in memory and reads what was recorded since at most
+/// once a second — a revocation recorded on another node takes effect here within about a second, well inside BlueID's 5 s target.
+/// Person and session revocations are kept <see cref="Retention"/> (contract 7.5, 1.69: longer than a web session nobody uses stays
+/// valid, <see cref="BlueIdSettings.WebSessionLifetime"/>, or a revoked person could come back with the old cookie); a suspended or deleted tenant stays until <c>tenant.resumed</c>. The rules of BlueID docs/11 7 "IBlueIdRevocations" (1.20): a person's
 /// tokens issued at or before <c>toe</c>, every token of a session, every token of a tenant; never weakened by an older event.
 /// </summary>
 public sealed class PgBlueIdRevocations(NpgsqlDataSource dataSource, TimeProvider clock) : IBlueIdRevocations
 {
-    public static readonly TimeSpan Retention = TimeSpan.FromMinutes(75);
+    public static readonly TimeSpan Retention = TimeSpan.FromDays(31);
 
     private static readonly TimeSpan ReloadEvery = TimeSpan.FromSeconds(1);
-    private sealed record Snapshot(Dictionary<string, Revocation> Users, Dictionary<string, Revocation> Sessions, Dictionary<string, Revocation> Tenants, DateTimeOffset LoadedAt);
+    /// <summary>The whole table again now and then: what is past its retention leaves the memory.</summary>
+    private static readonly TimeSpan ReloadAllEvery = TimeSpan.FromMinutes(10);
+    /// <param name="LoadedAt">By the application's clock.</param>
+    /// <param name="ReadAt">By the database's clock, which also writes <c>recorded_at</c>.</param>
+    private sealed record Snapshot(Dictionary<string, Revocation> Users, Dictionary<string, Revocation> Sessions, Dictionary<string, Revocation> Tenants,
+        DateTimeOffset LoadedAt, DateTimeOffset AllLoadedAt, DateTime ReadAt);
 
     private volatile Snapshot? _snapshot;
     private readonly SemaphoreSlim _reload = new(1, 1);
@@ -26,8 +31,8 @@ public sealed class PgBlueIdRevocations(NpgsqlDataSource dataSource, TimeProvide
     {
         // A later revocation of the same person wins; an older one arriving late changes nothing.
         await ExecAsync("""
-            INSERT INTO blueid_revocations (kind, key, reason, toe) VALUES ('user', @key, @reason, @toe)
-            ON CONFLICT (kind, key) DO UPDATE SET reason = EXCLUDED.reason, toe = EXCLUDED.toe WHERE blueid_revocations.toe <= EXCLUDED.toe
+            INSERT INTO blueid_revocations (kind, key, reason, toe, recorded_at) VALUES ('user', @key, @reason, @toe, now())
+            ON CONFLICT (kind, key) DO UPDATE SET reason = EXCLUDED.reason, toe = EXCLUDED.toe, recorded_at = EXCLUDED.recorded_at WHERE blueid_revocations.toe <= EXCLUDED.toe
             """, ct, ("key", sub), ("reason", reason), ("toe", toe.UtcDateTime));
         // The phones signed in before it get no more notifications (OD-172).
         if (Guid.TryParse(sub, out var person))
@@ -40,8 +45,8 @@ public sealed class PgBlueIdRevocations(NpgsqlDataSource dataSource, TimeProvide
         foreach (var sid in sids.Where(s => !string.IsNullOrEmpty(s)).Distinct(StringComparer.Ordinal))
         {
             await ExecAsync("""
-                INSERT INTO blueid_revocations (kind, key, reason, toe) VALUES ('session', @key, @reason, @toe)
-                ON CONFLICT (kind, key) DO UPDATE SET reason = EXCLUDED.reason, toe = EXCLUDED.toe WHERE blueid_revocations.toe <= EXCLUDED.toe
+                INSERT INTO blueid_revocations (kind, key, reason, toe, recorded_at) VALUES ('session', @key, @reason, @toe, now())
+                ON CONFLICT (kind, key) DO UPDATE SET reason = EXCLUDED.reason, toe = EXCLUDED.toe, recorded_at = EXCLUDED.recorded_at WHERE blueid_revocations.toe <= EXCLUDED.toe
                 """, ct, ("key", sid), ("reason", reason), ("toe", toe.UtcDateTime));
             await ExecAsync("DELETE FROM push_devices WHERE session_id = @key", ct, ("key", sid));
         }
@@ -49,8 +54,8 @@ public sealed class PgBlueIdRevocations(NpgsqlDataSource dataSource, TimeProvide
     }
 
     public Task SuspendTenantAsync(string tid, DateTimeOffset toe, CancellationToken ct) => ExecAsync("""
-        INSERT INTO blueid_revocations (kind, key, reason, toe) VALUES ('tenant', @key, 'tenant_suspended', @toe)
-        ON CONFLICT (kind, key) DO UPDATE SET toe = EXCLUDED.toe WHERE blueid_revocations.toe <= EXCLUDED.toe
+        INSERT INTO blueid_revocations (kind, key, reason, toe, recorded_at) VALUES ('tenant', @key, 'tenant_suspended', @toe, now())
+        ON CONFLICT (kind, key) DO UPDATE SET toe = EXCLUDED.toe, recorded_at = EXCLUDED.recorded_at WHERE blueid_revocations.toe <= EXCLUDED.toe
         """, ct, ("key", tid), ("toe", toe.UtcDateTime));
 
     public Task ResumeTenantAsync(string tid, CancellationToken ct) =>
@@ -78,7 +83,7 @@ public sealed class PgBlueIdRevocations(NpgsqlDataSource dataSource, TimeProvide
         try
         {
             if (_snapshot is { } fresh && clock.GetUtcNow() - fresh.LoadedAt < ReloadEvery) return fresh;
-            return _snapshot = await LoadAsync(ct);
+            return _snapshot = await LoadAsync(_snapshot, ct);
         }
         finally
         {
@@ -86,21 +91,39 @@ public sealed class PgBlueIdRevocations(NpgsqlDataSource dataSource, TimeProvide
         }
     }
 
-    private async Task<Snapshot> LoadAsync(CancellationToken ct)
+    private async Task<Snapshot> LoadAsync(Snapshot? last, CancellationToken ct)
     {
         var now = clock.GetUtcNow();
-        var users = new Dictionary<string, Revocation>(StringComparer.Ordinal);
-        var sessions = new Dictionary<string, Revocation>(StringComparer.Ordinal);
+        if (last is not null && now - last.AllLoadedAt >= ReloadAllEvery) last = null;
+        // The tenants whole every time (few, and one that is resumed goes away); people and sessions only what is new. The ten seconds
+        // before the last read again: a row may become visible after a later one.
+        await using var cmd = dataSource.CreateCommand(last is null
+            ? "SELECT now(); SELECT kind, key, reason, toe FROM blueid_revocations WHERE kind = 'tenant' OR toe >= @since"
+            : "SELECT now(); SELECT kind, key, reason, toe FROM blueid_revocations WHERE kind = 'tenant' OR recorded_at >= @since");
+        cmd.Parameters.AddWithValue("since", last is null ? (now - Retention).UtcDateTime : last.ReadAt.AddSeconds(-10));
+        // Requests read the last snapshot meanwhile: its dictionaries are copied before the first change.
+        Dictionary<string, Revocation> users = last?.Users ?? new(StringComparer.Ordinal), sessions = last?.Sessions ?? new(StringComparer.Ordinal);
         var tenants = new Dictionary<string, Revocation>(StringComparer.Ordinal);
-        await using var cmd = dataSource.CreateCommand("SELECT kind, key, reason, toe FROM blueid_revocations WHERE kind = 'tenant' OR toe >= @since");
-        cmd.Parameters.AddWithValue("since", (now - Retention).UtcDateTime);
         await using var r = await cmd.ExecuteReaderAsync(ct);
+        await r.ReadAsync(ct);
+        var readAt = r.GetDateTime(0);
+        await r.NextResultAsync(ct);
         while (await r.ReadAsync(ct))
         {
+            var (kind, key) = (r.GetString(0), r.GetString(1));
             var rev = new Revocation(r.GetString(2), new DateTimeOffset(DateTime.SpecifyKind(r.GetDateTime(3), DateTimeKind.Utc)));
-            (r.GetString(0) switch { "user" => users, "session" => sessions, _ => tenants })[r.GetString(1)] = rev;
+            if (kind == "user") Put(ref users, last?.Users, key, rev);
+            else if (kind == "session") Put(ref sessions, last?.Sessions, key, rev);
+            else tenants[key] = rev;
         }
-        return new Snapshot(users, sessions, tenants, now);
+        return new Snapshot(users, sessions, tenants, now, last?.AllLoadedAt ?? now, readAt);
+
+        static void Put(ref Dictionary<string, Revocation> into, Dictionary<string, Revocation>? shared, string key, Revocation rev)
+        {
+            if (into.TryGetValue(key, out var known) && known.Toe == rev.Toe && known.Reason == rev.Reason) return;
+            if (ReferenceEquals(into, shared)) into = new(into, StringComparer.Ordinal);
+            into[key] = rev;
+        }
     }
 
     private async Task ExecAsync(string sql, CancellationToken ct, params (string Name, object Value)[] args)

@@ -253,6 +253,15 @@ public class WopiTests(ApiFactory factory)
         (await owner.DeleteAsync($"/api/v1/items/{file}/permissions/{entry}")).EnsureSuccessStatusCode();
         (await Wopi(HttpMethod.Get, file.ToString(), token)).StatusCode.Should().Be(HttpStatusCode.NotFound);
 
+        // Signed out everywhere by BlueID (password changed) while the editor is open: it ends too, though the account stays active.
+        (await Wopi(HttpMethod.Get, file.ToString(), ownerToken)).StatusCode.Should().Be(HttpStatusCode.OK);
+        var ownerJwt = new JsonWebToken(ownerToken);
+        await factory.Services.GetRequiredService<BlueID.AspNetCore.IBlueIdRevocations>()
+            .RevokeUserAsync(ownerJwt.GetClaim("tid").Value, ownerJwt.Subject, DateTimeOffset.UtcNow, "password_changed", default);
+        (await Wopi(HttpMethod.Get, file.ToString(), ownerToken)).StatusCode.Should().Be(HttpStatusCode.NotFound);
+        (owner, _, _) = await factory.CreateUserClientAsync("bien_tap");
+        ws = await StorageTests.PersonalWorkspaceAsync(owner);
+
         // A type BlueOffice does not open.
         var png = (await StorageTests.UploadAsync(owner, ws, null, "anh.png", StorageTests.Png)).GetProperty("fileId").GetGuid();
         var refused = await owner.PostAsync($"/api/v1/files/{png}/office", null);

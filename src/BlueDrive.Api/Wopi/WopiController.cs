@@ -111,7 +111,7 @@ public sealed class WopiLaunchController(WopiOptions options, WopiKeys keys, Wop
 [Route("api/v1/wopi/files/{id:guid}"), AllowAnonymous]
 public sealed class WopiFilesController(WopiOptions options, WopiTokens tokens, WopiDiscovery discovery, IAppDbContext db, IItemPermissionService engine,
     IFileContentService content, ISender mediator, Microsoft.Extensions.Options.IOptions<BlueDrive.Infrastructure.Storage.StorageOptions> storage, TimeProvider clock,
-    IVaultGate vault, WopiAccess access, IResourceAuthorizationService auth) : ControllerBase
+    IVaultGate vault, WopiAccess access, IResourceAuthorizationService auth, BlueID.AspNetCore.IBlueIdRevocations revocations) : ControllerBase
 {
     private const string LockHeader = "X-WOPI-Lock";
     /// <summary>The lock reported while people edit the file in ONLYOFFICE, which takes no WOPI lock.</summary>
@@ -266,7 +266,8 @@ public sealed class WopiFilesController(WopiOptions options, WopiTokens tokens, 
         HttpContext.User = new ClaimsPrincipal(new ClaimsIdentity(
             [new Claim("sub", uid.ToString()), new Claim("tid", who.FindFirst("tid")?.Value ?? ""), new Claim("preferred_username", who.FindFirst("name")?.Value ?? "")],
             "wopi", "preferred_username", null));
-        if (!await db.Users.AnyAsync(u => u.Id == uid && u.IsActive, ct)) return (NotFound(), null);
+        // Disabled, or signed out everywhere since the file was opened (password changed, sessions revoked, licence taken).
+        if (!await db.Users.AnyAsync(u => u.Id == uid && u.IsActive, ct) || await revocations.CheckAsync(new ClaimsPrincipal(who), ct) is not null) return (NotFound(), null);
         vault.OpenForRequest(uid); // the token was given for this file while they could open it, and must be able to save it
         var (rights, locked) = await engine.GetWithLockAsync(uid, id, ct);
         if (!rights.Has(AccessRight.ViewItems)) return (NotFound(), null);
