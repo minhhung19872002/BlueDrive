@@ -1713,3 +1713,4 @@ Mã ở `src/BlueDrive.Api/BlueAdmin/`, phép thử `BlueAdminContractTests`.
   Để tự lành khi lại lỡ sự kiện: mỗi vòng đồng bộ danh bạ đọc trạng thái các tổ chức ở BlueID (`/internal/v1/tenants`) và làm theo SUSPENDED / ACTIVE / TRIAL. Tổ chức **vắng mặt** trong danh sách thì giữ nguyên (có thể chỉ là chưa có gói; danh
   sách rỗng do lỗi không được khoá tất cả).
   Địa chỉ có chữ ký (`/api/v1/content/…`, sống 1–24 giờ) ghi lúc cấp và trả 410 khi người được cấp bị thu hồi sau đó (đổi mật khẩu, thu phiên, khoá, tổ chức tạm ngưng).
+  Liên kết bắt đăng nhập kiểm quyền của chính người mở ở mỗi lời gọi, với từng tệp và thư mục (trước đó chỉ kiểm mục gốc lúc mở: mục con có quyền riêng vẫn hiện, quyền đã gỡ còn dùng được 4 giờ); vé của nó hết hiệu lực khi phiên bị thu hồi. Bản nháp chỉ hiện với người được xem nháp; liên kết công khai chỉ xem hiện bản đã xuất bản.

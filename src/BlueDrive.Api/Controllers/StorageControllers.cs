@@ -696,10 +696,7 @@ public class ContentController(IContentTicketService tickets, IFileContentServic
     /// <summary>Whether the person was signed out (password changed, session ended, account disabled, organisation suspended) after the address was given.</summary>
     private async Task<bool> RevokedAsync(ContentTicket ticket)
     {
-        if (ticket.IssuedAt is not { } issued) return false;
-        List<Claim> claims = [new("sub", ticket.UserId.ToString()), new("tid", db.TenantId.ToString()), new("iat", issued.ToString(System.Globalization.CultureInfo.InvariantCulture))];
-        if (ticket.SessionId is { } session) claims.Add(new("sid", session));
-        return await revocations.CheckAsync(new ClaimsPrincipal(new ClaimsIdentity(claims)), HttpContext.RequestAborted) is not null;
+        return ticket.IssuedAt is { } issued && await revocations.RevokedSinceAsync(db.TenantId, ticket.UserId, issued, ticket.SessionId, HttpContext.RequestAborted);
     }
 
     [HttpGet("{token}")]

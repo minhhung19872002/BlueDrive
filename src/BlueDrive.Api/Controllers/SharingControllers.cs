@@ -121,8 +121,15 @@ public class ShareLinksController : ApiControllerBase
 [AllowAnonymous]
 [EnableRateLimiting(SecuritySetup.PublicRateLimit)]
 public class PublicShareController(IAppDbContext db, IPublicLinkTickets tickets, IFileContentService content, IAuditLogger audit, TimeProvider clock,
-    IResourceAuthorizationService auth) : ApiControllerBase
+    IResourceAuthorizationService auth, Application.Features.Access.IItemPermissionService engine, BlueID.AspNetCore.IBlueIdRevocations revocations) : ApiControllerBase
 {
+    /// <summary>A restricted link is opened as the signed-in person: signed out since (password changed, session ended), they open it again.</summary>
+    private async Task EnsureNotRevokedAsync(string access)
+    {
+        if (tickets.Read(access) is { UserId: { } uid, IssuedAt: { } issued } && await revocations.RevokedSinceAsync(db.TenantId, uid, issued, null, HttpContext.RequestAborted))
+            throw new AppException("Phiên xem liên kết đã hết hạn. Vui lòng mở lại liên kết.", 401);
+    }
+
     [HttpGet]
     public Task<PublicShareInfoDto> Info(string token, [FromQuery] string? access = null) => Mediator.Send(new GetPublicShareQuery(token, access));
 
@@ -141,7 +148,11 @@ public class PublicShareController(IAppDbContext db, IPublicLinkTickets tickets,
     public sealed record LinkCodeBody(string Email, string? Code = null);
 
     [HttpGet("items")]
-    public Task<PublicFolderListing> Items(string token, [FromQuery] string access, [FromQuery] Guid? folderId) => Mediator.Send(new ListPublicShareItemsQuery(token, access, folderId));
+    public async Task<PublicFolderListing> Items(string token, [FromQuery] string access, [FromQuery] Guid? folderId)
+    {
+        await EnsureNotRevokedAsync(access);
+        return await Mediator.Send(new ListPublicShareItemsQuery(token, access, folderId));
+    }
 
     /// <summary>Nội dung tệp (Range). download=true chỉ khi liên kết cho phép tải xuống. embed=true: trang nhúng /embed/{token} ở site khác (OD-052).</summary>
     [HttpGet("content")]
@@ -149,10 +160,12 @@ public class PublicShareController(IAppDbContext db, IPublicLinkTickets tickets,
     {
         var link = await PublicLinks.LoadActiveAsync(db, token, clock.GetUtcNow().UtcDateTime, HttpContext.RequestAborted);
         var t = await PublicLinks.TicketAsync(db, tickets, link, access, HttpContext.RequestAborted);
-        var file = await PublicLinks.FileInScopeAsync(db, link, fileId, HttpContext.RequestAborted);
+        if (link.RequireLogin) await EnsureNotRevokedAsync(access);
+        var file = await PublicLinks.FileInScopeAsync(db, auth, link, t.UserId, fileId, HttpContext.RequestAborted);
         if (download && !await PublicLinks.CanDownloadAsync(auth, link, t.UserId, ResourceType.File, file.Id, HttpContext.RequestAborted))
             throw new ForbiddenException(link.RequireLogin ? "Bạn chỉ có quyền xem tài liệu này, không được tải xuống." : "Liên kết này không cho phép tải xuống.");
-        var version = await db.FileVersions.AsNoTracking().FirstAsync(v => v.Id == file.CurrentVersionId);
+        var versionId = await PublicLinks.VersionAsync(engine, link, t.UserId, file, HttpContext.RequestAborted);
+        var version = await db.FileVersions.AsNoTracking().FirstAsync(v => v.Id == versionId);
         // Count downloads (not every Range chunk of a video): only full/first-range requests are logged.
         var range = Request.Headers.Range.ToString();
         if (download && (string.IsNullOrEmpty(range) || range.StartsWith("bytes=0-")))

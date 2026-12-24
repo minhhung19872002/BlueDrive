@@ -325,7 +325,8 @@ public sealed record PublicShareInfoDto(string Name, ResourceType ResourceType, 
 public sealed record PublicAccessGrant(string AccessToken, DateTime ExpiresAt, bool AllowDownload);
 
 /// <param name="InviteId">An invited link: whose address was proved.</param>
-public sealed record PublicLinkTicket(Guid LinkId, Guid? UserId, Guid? InviteId = null);
+/// <param name="IssuedAt">Unix seconds: a restricted link's ticket ends when the visitor's sign-ins from before a later moment are revoked.</param>
+public sealed record PublicLinkTicket(Guid LinkId, Guid? UserId, Guid? InviteId = null, long? IssuedAt = null);
 
 public interface IPublicLinkTickets
 {
@@ -414,9 +415,10 @@ public static class PublicLinks
 
     /// <summary>
     /// Resolves a file inside the shared scope (the file itself or any file under the shared folder) whose content may be served:
-    /// quarantined or not-yet-scanned files are refused with 423 (a link visitor is never the uploader).
+    /// quarantined or not-yet-scanned files are refused with 423 (a link visitor is never the uploader). A restricted link shows only what
+    /// the visitor may see now: a file below the shared folder can have permissions of its own, and theirs can have been taken away since.
     /// </summary>
-    public static async Task<StoredFile> FileInScopeAsync(IAppDbContext db, ShareLink link, Guid? fileId, CancellationToken ct)
+    public static async Task<StoredFile> FileInScopeAsync(IAppDbContext db, IResourceAuthorizationService auth, ShareLink link, Guid? visitor, Guid? fileId, CancellationToken ct)
     {
         StoredFile file;
         if (link.ResourceType == ResourceType.File)
@@ -431,10 +433,22 @@ public static class PublicLinks
                        .FirstOrDefaultAsync(f => f.Id == fileId && !f.IsDeleted && f.ApprovalStatus == ApprovalStatus.Approved && f.Folder != null && f.Folder.Path.StartsWith(root.Path), ct)
                    ?? throw new NotFoundException("Không tìm thấy tệp trong liên kết chia sẻ.");
         }
+        if (link.RequireLogin && !(visitor is { } uid && await auth.CanAsync(uid, ResourceType.File, file.Id, AccessLevel.View, ct)))
+            throw new NotFoundException("Không tìm thấy tệp trong liên kết chia sẻ.");
         if (!link.RequireLogin && link.ResourceType != ResourceType.File) await EnsureOpenAsync(db, link, file.Id, ct);
         await ScanGate.EnsureAsync(db, file, null, null, ct);
         return file;
     }
+
+    /// <summary>
+    /// The version a link shows (spec 1.4): on a restricted link drafts only to who may see them; on the others the published version,
+    /// unless the link is for editing (which starts from the current one) or nothing is published yet.
+    /// </summary>
+    public static async Task<Guid> VersionAsync(Access.IItemPermissionService engine, ShareLink link, Guid? visitor, StoredFile file, CancellationToken ct) =>
+        (link.RequireLogin
+            ? Libraries.Libraries.VersionFor(file, visitor is { } uid ? await engine.GetEffectiveAsync(uid, file.Id, ct) : Domain.Permissions.AccessRight.None)
+            : link.AllowEdit ? file.CurrentVersionId : file.PublishedVersionId ?? file.CurrentVersionId)
+        ?? throw new NotFoundException("Không tìm thấy tệp trong liên kết chia sẻ.");
 }
 
 /// <param name="Access">What the page kept from an earlier opening: while it still counts, no new code is needed.</param>
@@ -484,7 +498,7 @@ public sealed class OpenPublicShareHandler(IAppDbContext db, ICurrentUser me, IP
         if (updated == 0) throw new AppException("Liên kết chia sẻ đã hết số lượt truy cập cho phép.", 410);
         await audit.LogAsync(new AuditEntry(AuditAction.LinkUsed, link.ResourceType, link.ResourceId, null, null, new { shareLink = link.Id, success = true, count = link.AccessCount + 1, invite }), ct);
         var download = await PublicLinks.CanDownloadAsync(auth, link, me.UserId, link.ResourceType, link.ResourceId, ct);
-        return new PublicAccessGrant(tickets.Issue(new PublicLinkTicket(link.Id, me.UserId, invite)), now.AddHours(4), download);
+        return new PublicAccessGrant(tickets.Issue(new PublicLinkTicket(link.Id, me.UserId, invite, clock.GetUtcNow().ToUnixTimeSeconds())), now.AddHours(4), download);
     }
 }
 
@@ -492,12 +506,12 @@ public sealed record ListPublicShareItemsQuery(string Token, string Access, Guid
 
 public sealed record PublicFolderListing(string FolderName, IReadOnlyList<BreadcrumbItem> Breadcrumb, IReadOnlyList<DriveItemDto> Items);
 
-public sealed class ListPublicShareItemsHandler(IAppDbContext db, IPublicLinkTickets tickets, TimeProvider clock) : IRequestHandler<ListPublicShareItemsQuery, PublicFolderListing>
+public sealed class ListPublicShareItemsHandler(IAppDbContext db, IPublicLinkTickets tickets, TimeProvider clock, IResourceAuthorizationService auth, Access.AccessFilter filter) : IRequestHandler<ListPublicShareItemsQuery, PublicFolderListing>
 {
     public async Task<PublicFolderListing> Handle(ListPublicShareItemsQuery q, CancellationToken ct)
     {
         var link = await PublicLinks.LoadActiveAsync(db, q.Token, clock.GetUtcNow().UtcDateTime, ct);
-        await PublicLinks.TicketAsync(db, tickets, link, q.Access, ct);
+        var visitor = (await PublicLinks.TicketAsync(db, tickets, link, q.Access, ct)).UserId;
         if (link.ResourceType != ResourceType.Folder) throw new AppException("Liên kết này chia sẻ một tệp, không phải thư mục.");
         var root = await db.Folders.AsNoTracking().FirstAsync(f => f.Id == link.ResourceId, ct);
         var current = q.FolderId is { } fid
@@ -506,12 +520,21 @@ public sealed class ListPublicShareItemsHandler(IAppDbContext db, IPublicLinkTic
         var closed = await PublicLinks.ClosedLabelsAsync(db, link, ct);
         if (current.Id != root.Id && closed.Count > 0 && await new Access.Labels(db).ForAsync(current.Id, ct) is { } label && closed.Contains(label.Label.Id))
             throw new NotFoundException("Không tìm thấy thư mục.");
+        var folders = db.Folders.AsNoTracking().Where(f => f.ParentId == current.Id && !f.IsDeleted && (f.LabelId == null || !closed.Contains(f.LabelId.Value)));
+        var files = db.Files.AsNoTracking().Where(f => f.FolderId == current.Id && !f.IsDeleted && f.ApprovalStatus == ApprovalStatus.Approved && (f.LabelId == null || !closed.Contains(f.LabelId.Value)));
+        if (link.RequireLogin)
+        {
+            // Restricted: the visitor's own rights, on this folder and on each item in it.
+            if (visitor is not { } uid || !await auth.CanAsync(uid, ResourceType.Folder, current.Id, AccessLevel.View, ct)) throw new NotFoundException("Không tìm thấy thư mục.");
+            var viewer = await filter.ForAsync(uid, ct);
+            (folders, files) = (filter.Folders(folders, viewer), filter.Files(files, viewer));
+        }
         var ids = LegacyResourceAuthorizationService.PathIds(current.Path).TakeWhile(id => id != root.Id).Append(root.Id).Reverse().ToList();
         var names = await db.Folders.AsNoTracking().Where(f => ids.Contains(f.Id)).ToDictionaryAsync(f => f.Id, f => f.Name, ct);
         var crumbs = ids.Select(id => new BreadcrumbItem(id, names[id])).ToList();
         var anon = Guid.Empty;
-        var items = await DriveProjection.Folders(db, db.Folders.AsNoTracking().Where(f => f.ParentId == current.Id && !f.IsDeleted && (f.LabelId == null || !closed.Contains(f.LabelId.Value))).OrderBy(f => f.Name), anon).ToListAsync(ct);
-        items.AddRange(await DriveProjection.Files(db, db.Files.AsNoTracking().Where(f => f.FolderId == current.Id && !f.IsDeleted && f.ApprovalStatus == ApprovalStatus.Approved && (f.LabelId == null || !closed.Contains(f.LabelId.Value))).OrderBy(f => f.Name), anon).ToListAsync(ct));
+        var items = await DriveProjection.Folders(db, folders.OrderBy(f => f.Name), anon).ToListAsync(ct);
+        items.AddRange(await DriveProjection.Files(db, files.OrderBy(f => f.Name), anon).ToListAsync(ct));
         // Do not leak internal identities on the public page.
         return new PublicFolderListing(current.Name, crumbs, items.Select(i => i with { CreatedBy = null, CreatedByName = null, WorkspaceName = null }).ToList());
     }

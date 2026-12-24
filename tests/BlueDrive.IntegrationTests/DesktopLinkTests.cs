@@ -130,12 +130,18 @@ public class DesktopLinkTests(ApiFactory factory)
         // download ends with it too.
         var signed = (await (await reader.GetAsync($"/api/v1/files/{own}/download-url")).ReadJsonAsync()).GetProperty("url").GetString()!;
         (await Dav("GET", signed)).StatusCode.Should().Be(HttpStatusCode.OK);
+        // So does the page of a link that asks to sign in.
+        var link = (await (await reader.PostAsJsonAsync("/api/v1/share-links", new { resourceType = "file", resourceId = own, requireLogin = true })).ReadJsonAsync()).GetProperty("token").GetString();
+        var opened = (await (await reader.PostAsJsonAsync($"/api/v1/public/s/{link}/open", new { })).ReadJsonAsync()).GetProperty("accessToken").GetString()!;
+        var page = $"/api/v1/public/s/{link}/content?access={Uri.EscapeDataString(opened)}";
+        (await Dav("GET", page)).StatusCode.Should().Be(HttpStatusCode.OK);
         var (_, theirs) = await LinkAsync(reader, own);
         (await Dav("GET", theirs)).StatusCode.Should().Be(HttpStatusCode.OK);
         await factory.Services.GetRequiredService<BlueID.AspNetCore.IBlueIdRevocations>()
             .RevokeUserAsync(FakeBlueId.TenantA, readerId.ToString(), DateTimeOffset.UtcNow, "password_changed", default);
         (await Dav("GET", theirs)).StatusCode.Should().Be(HttpStatusCode.NotFound);
         (await Dav("GET", signed)).StatusCode.Should().Be(HttpStatusCode.Gone);
+        (await Dav("GET", page)).StatusCode.Should().Be(HttpStatusCode.Unauthorized);
 
         var (_, mine) = await LinkAsync(owner, file);
         using (var scope = factory.Services.CreateScope())

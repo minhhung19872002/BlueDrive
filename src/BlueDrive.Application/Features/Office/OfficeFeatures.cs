@@ -91,25 +91,26 @@ public sealed class GetOfficeConfigHandler(IAppDbContext db, ICurrentUser me, IR
 public sealed record GetPublicOfficeConfigQuery(string Token, string Access, Guid? FileId) : IRequest<OfficeEditorConfig>;
 
 public sealed class GetPublicOfficeConfigHandler(IAppDbContext db, IPublicLinkTickets linkTickets, IOfficeEditorProvider office, IResourceAuthorizationService auth,
-    ISettingsService settings, ICurrentUser me, IAuditLogger audit, TimeProvider clock, ISensitiveDataProtector pii)
+    ISettingsService settings, ICurrentUser me, IAuditLogger audit, TimeProvider clock, ISensitiveDataProtector pii, Access.IItemPermissionService engine)
     : IRequestHandler<GetPublicOfficeConfigQuery, OfficeEditorConfig>
 {
     public async Task<OfficeEditorConfig> Handle(GetPublicOfficeConfigQuery q, CancellationToken ct)
     {
         var link = await PublicLinks.LoadActiveAsync(db, q.Token, clock.GetUtcNow().UtcDateTime, ct);
         var t = await PublicLinks.TicketAsync(db, linkTickets, link, q.Access, ct);
-        var f = await PublicLinks.FileInScopeAsync(db, link, q.FileId, ct);
+        var f = await PublicLinks.FileInScopeAsync(db, auth, link, t.UserId, q.FileId, ct);
+        var versionId = await PublicLinks.VersionAsync(engine, link, t.UserId, f, ct);
         if (!office.CanView(f.Extension)) throw new AppException("Định dạng không hỗ trợ xem trực tuyến.");
         var url = $"{office.CallbackBaseUrl}/api/v1/public/s/{q.Token}/content?access={Uri.EscapeDataString(q.Access)}&fileId={f.Id}";
         var download = await PublicLinks.CanDownloadAsync(auth, link, t.UserId, ResourceType.File, f.Id, ct);
         // Restricted link: the visitor's own rights (they are signed in and may see the item). "Anyone with the link" as editor: the
         // link creator's right to edit, unless the administrator turned link editing off.
-        var edit = office.CanEdit(f.Extension) && !await DesktopLocks.AnyAsync(db, f.Id, clock.GetUtcNow().UtcDateTime, ct) && (link.RequireLogin
+        var edit = office.CanEdit(f.Extension) && versionId == f.CurrentVersionId && !await DesktopLocks.AnyAsync(db, f.Id, clock.GetUtcNow().UtcDateTime, ct) && (link.RequireLogin
             ? me.UserId is { } visitor && (await auth.GetAccessAsync(visitor, ResourceType.File, f.Id, ct)).CanEdit
             : link.AllowEdit && link.CreatedBy is { } owner && await settings.GetAsync(SettingKeys.ShareLinkAllowEdit, true, ct)
               && (await auth.GetAccessAsync(owner, ResourceType.File, f.Id, ct)).CanEdit);
         if (!edit)
-            return office.BuildConfig(new OfficeEditorRequest(f.Id, f.CurrentVersionId!.Value, f.Name, f.Extension, url, null, false, download, null, "Khách", true));
+            return office.BuildConfig(new OfficeEditorRequest(f.Id, versionId, f.Name, f.Extension, url, null, false, download, null, "Khách", true));
         // Signed in: edits under their own account and name (the version is theirs). Otherwise a guest of the link.
         var account = me.UserId is { } sid ? await db.Users.Where(u => u.Id == sid).Select(u => u.FullName).FirstOrDefaultAsync(ct) : null;
         // Who proved an address is known by it.
@@ -117,7 +118,7 @@ public sealed class GetPublicOfficeConfigHandler(IAppDbContext db, IPublicLinkTi
         var name = account ?? invited ?? "Khách";
         var guestId = account is null ? $"{LinkEditor.Prefix}{link.Id:N}:{Guid.NewGuid():N}" : null;
         // The full editor (toolbars): the embedded type only shows the document.
-        var config = office.BuildConfig(new OfficeEditorRequest(f.Id, f.CurrentVersionId!.Value, f.Name, f.Extension, url,
+        var config = office.BuildConfig(new OfficeEditorRequest(f.Id, versionId, f.Name, f.Extension, url,
             $"{office.CallbackBaseUrl}/api/office/callback/{f.Id}", true, download, account is null ? null : me.UserId, name, false, GuestId: guestId));
         await audit.LogAsync(new AuditEntry(AuditAction.View, ResourceType.File, f.Id, f.Name, f.WorkspaceId,
             new { office = config.Mode, shareLink = link.Id, editor = name, guest = account is null }, me.UserId, null), ct);

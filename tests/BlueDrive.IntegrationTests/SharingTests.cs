@@ -254,6 +254,20 @@ public class SharingTests(ApiFactory factory)
         var fid = inner.GetProperty("items")[0].GetProperty("id").GetGuid();
         (await other.GetAsync($"/api/v1/public/s/{token}/content?access={access}&fileId={fid}&download=true")).StatusCode.Should().Be(HttpStatusCode.OK);
         (await other.GetAsync($"/api/v1/public/s/{token}/content?access={access}&fileId={Guid.NewGuid()}")).StatusCode.Should().Be(HttpStatusCode.NotFound);
+
+        // What is below the folder with permissions of its own is not shown through the folder's link: neither listed nor read.
+        async Task<int> Count(string at = "") => (await (await other.GetAsync($"/api/v1/public/s/{token}/items?access={access}{at}")).ReadJsonAsync()).GetProperty("items").GetArrayLength();
+        async Task<HttpStatusCode> Read(Guid id) => (await other.GetAsync($"/api/v1/public/s/{token}/content?access={access}&fileId={id}")).StatusCode;
+        var secret = (await StorageTests.UploadAsync(owner, ws, sub, "luong.png", StorageTests.Png)).GetProperty("fileId").GetGuid();
+        (await Count($"&folderId={sub}")).Should().Be(2);
+        (await Read(secret)).Should().Be(HttpStatusCode.OK);
+        (await owner.PostAsync($"/api/v1/items/{secret}/inheritance?copy=false", null)).IsSuccessStatusCode.Should().BeTrue();
+        (await Count($"&folderId={sub}")).Should().Be(1);
+        (await Read(secret)).Should().Be(HttpStatusCode.NotFound);
+        (await owner.PostAsync($"/api/v1/items/{sub}/inheritance?copy=false", null)).IsSuccessStatusCode.Should().BeTrue();
+        (await Count()).Should().Be(0);
+        (await other.GetAsync($"/api/v1/public/s/{token}/items?access={access}&folderId={sub}")).StatusCode.Should().Be(HttpStatusCode.NotFound);
+        (await Read(fid)).Should().Be(HttpStatusCode.NotFound, "the page opened earlier does not outlive the permission");
     }
 
     [Fact]
