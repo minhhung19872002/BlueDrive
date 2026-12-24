@@ -63,6 +63,19 @@ public class OperationsTests(ApiFactory factory)
         var checks = status.GetProperty("checks").EnumerateArray().ToDictionary(c => c.GetProperty("name").GetString()!, c => c.GetProperty("status").GetString());
         checks["Cơ sở dữ liệu PostgreSQL"].Should().Be("Healthy");
         checks["Kho lưu trữ tệp"].Should().Be("Healthy");
+
+        // BlueID: fine right after a round, a warning once the rounds fail (nobody noticed for weeks in December 2026).
+        async Task<(string? Status, string? Detail)> BlueIdAsync()
+        {
+            var c = (await (await admin.GetAsync("/api/v1/system/status")).ReadJsonAsync()).GetProperty("checks").EnumerateArray().Single(x => x.GetProperty("name").GetString() == "Đồng bộ với BlueID");
+            return (c.GetProperty("status").GetString(), c.GetProperty("detail").GetString());
+        }
+        await factory.Services.GetRequiredService<BlueDrive.Api.Infrastructure.BlueIdDirectorySync>().RunOnceAsync(default);
+        (await BlueIdAsync()).Status.Should().Be("Healthy");
+        using (var scope = factory.Services.CreateScope())
+            await scope.ServiceProvider.GetRequiredService<BlueDrive.Infrastructure.Persistence.AppDbContext>().BlueIdDeltaTokens
+                .ExecuteUpdateAsync(s => s.SetProperty(t => t.UpdatedAt, DateTime.UtcNow.AddHours(-5).AddMinutes(-1)));
+        (await BlueIdAsync()).Should().Be(("Unhealthy", "Danh bạ của tổ chức không đồng bộ được từ 5 giờ trước"));
         status.GetProperty("diskFreeBytes").GetInt64().Should().BeGreaterThan(0);
     }
 

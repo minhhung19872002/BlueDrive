@@ -17,7 +17,7 @@ using Microsoft.Extensions.Options;
 
 namespace BlueDrive.Infrastructure.Operations;
 
-/// <summary>Internal status page: database, storage, ONLYOFFICE, ClamAV, disk, last backup, job queues.</summary>
+/// <summary>Internal status page: database, storage, ONLYOFFICE, ClamAV, BlueID, disk, last backup, job queues.</summary>
 public sealed class SystemStatusService(AppDbContext db, JobStorage jobs, IFileStorage storage, IDiskInfo disk, IHttpClientFactory http, IOptions<OnlyOfficeOptions> office,
     IOptions<ClamAvOptions> clam, ISender mediator) : ISystemStatusService
 {
@@ -43,6 +43,8 @@ public sealed class SystemStatusService(AppDbContext db, JobStorage jobs, IFileS
             checks.Add(await TimeAsync("ClamAV (quét mã độc)", async () => await new nClam.ClamClient(clam.Value.Host, clam.Value.Port).PingAsync(ct) ? "Hoạt động" : throw new InvalidOperationException("Không phản hồi")));
         else checks.Add(new ServiceCheck("ClamAV (quét mã độc)", "Disabled", "Chưa bật (CLAMAV_ENABLED=false)", null));
 
+        checks.Add(await BlueIdAsync(ct));
+
         int queued = 0, failed = 0, servers = 0;
         try
         {
@@ -60,6 +62,23 @@ public sealed class SystemStatusService(AppDbContext db, JobStorage jobs, IFileS
         var parts = info.Split('+', 2);
         return new SystemStatusDto(parts[0], parts.Length > 1 ? parts[1] : Environment.GetEnvironmentVariable("GIT_SHA") ?? "dev", DateTime.UtcNow, checks,
             disk.FreeBytes(), disk.TotalBytes(), last, queued, failed, servers);
+    }
+
+    /// <summary>
+    /// The organisation's directory is read every quarter of an hour: older than an hour means BlueID refuses or cannot be reached. The
+    /// events are only counted: none at all in a week in which people changed is how a refused event shows.
+    /// </summary>
+    private async Task<ServiceCheck> BlueIdAsync(CancellationToken ct)
+    {
+        const string name = "Đồng bộ với BlueID";
+        var tenant = db.CurrentTenantId.ToString();
+        var last = await db.BlueIdDeltaTokens.AsNoTracking().Where(t => t.TenantId == tenant && t.Kind == "users").Select(t => (DateTime?)t.UpdatedAt).FirstOrDefaultAsync(ct);
+        if (last is not { } at) return new ServiceCheck(name, "Unhealthy", "Danh bạ của tổ chức chưa đồng bộ được lần nào", null);
+        var minutes = (int)Math.Max(0, (DateTime.UtcNow - at).TotalMinutes);
+        if (minutes > 60) return new ServiceCheck(name, "Unhealthy", $"Danh bạ của tổ chức không đồng bộ được từ {minutes / 60} giờ trước", null);
+        var since = DateTime.UtcNow.AddDays(-7);
+        var events = await db.BlueIdSeenEvents.AsNoTracking().CountAsync(e => e.ReceivedAt >= since, ct);
+        return new ServiceCheck(name, "Healthy", $"Danh bạ đồng bộ {minutes} phút trước, nhận {events} sự kiện trong 7 ngày", null);
     }
 
     private static async Task<ServiceCheck> TimeAsync(string name, Func<Task<string>> probe)
