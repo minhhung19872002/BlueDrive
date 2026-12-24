@@ -1698,3 +1698,5 @@ Mã ở `src/BlueDrive.Api/BlueAdmin/`, phép thử `BlueAdminContractTests`.
 - **Hạn token WOPI (2026-12-24).** `Wopi:TokenMinutes` (mặc định 600) chỉ để thử việc xin thẻ mới; bản thật không đặt.
 - **BlueAdmin thử đầu cuối trên dev (2026-12-24).** P-DRIVE-15 và P-DRIVE-16 chạy với BlueAdmin dev và thẻ thật của BlueID dev: ô ứng dụng và thông điệp trả 200, ba sự kiện (hiện, bấm, đóng) trả 204, đóng rồi
   không hiện lại. Bản thật còn chờ cấu hình `BLUEADMIN_URL`, `BLUEADMIN_RESOURCE`.
+- **Thử "không mất gì" của BlueOffice (2026-12-24).** `tests/office-roundtrip/roundtrip.py make <thư mục>` tạo tệp mẫu docx, xlsx, pptx; `compare <trước> <sau>` so nội dung và định dạng như người đọc thấy, không
+  so byte. Word, Excel, PowerPoint thật mở rồi lưu lại tệp mẫu thì công cụ không báo khác; làm hỏng tệp ở từng mục thì báo. Chạy tay, không nằm trong CI. Bật BlueOffice ở bản thật chỉ khi phép so này sạch.
