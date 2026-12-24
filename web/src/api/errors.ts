@@ -10,6 +10,8 @@ export interface ProblemDetails {
   detail?: string
   errors?: Record<string, string[] | string> | string[]
   traceId?: string
+  /** Stable code of the error (server: ErrorCodes). */
+  code?: string
 }
 
 const HANDLED_STATUSES = [400, 401, 403, 404, 409, 413, 422, 429, 500, 503]

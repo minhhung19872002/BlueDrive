@@ -13,6 +13,7 @@ const PrintAlertsPage = lazy(() => import('@/pages/print/PrintAlertsPage'))
 const NotFoundPage = lazy(() => import('@/pages/NotFoundPage'))
 const PickerPage = lazy(() => import('@/pages/picker/PickerPage'))
 const PickerSession = lazy(() => import('@/pages/picker/PickerSession'))
+const SignInFailedPage = lazy(() => import('@/pages/auth/SignInFailedPage'))
 const SignedInPage = lazy(() => import('@/pages/auth/SignedInPage'))
 const BlueOfficePage = lazy(() => import('@/pages/drive/BlueOfficePage'))
 const PublicSharePage = lazy(() => import('@/pages/public/PublicSharePage'))
@@ -123,8 +124,8 @@ export default function AppRoutes() {
   return (
     <Suspense fallback={<PageLoading />}>
       <Routes>
-        {/* Sign-in is BlueID's: old links to the former sign-in page land on the home page (which signs in first). */}
-        <Route path="/login" element={<Navigate to="/" replace />} />
+        {/* Where the server sends a sign-in that failed (?error=code). */}
+        <Route path="/login" element={<SignInFailedPage />} />
         {/* Public share links: anonymous, outside the authenticated layout. */}
         <Route path="/s/:token" element={<PublicSharePage />} />
         <Route path="/embed/:token" element={<PublicSharePage embedded />} />

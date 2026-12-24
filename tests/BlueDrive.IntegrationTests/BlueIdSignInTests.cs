@@ -68,6 +68,19 @@ public class BlueIdSignInTests(BlueIdApiFactory factory)
     }
 
     [Fact]
+    public async Task Signing_in_on_the_web_without_a_licence_ends_on_a_page_that_says_so()
+    {
+        using var browser = factory.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false, BaseAddress = new Uri("https://localhost") });
+        var authorize = (await browser.GetAsync("/api/v1/auth/signin")).Headers.Location!;
+        var query = System.Web.HttpUtility.ParseQueryString(authorize.Query);
+        var callback = await browser.PostAsync(new Uri(query["redirect_uri"]!).AbsolutePath, new FormUrlEncodedContent(new Dictionary<string, string>
+            { ["code"] = BlueId.Authorize(authorize, FakeBlueId.Person.Member(licenses: [])), ["state"] = query["state"]! }));
+        callback.StatusCode.Should().Be(HttpStatusCode.Redirect, await callback.Content.ReadAsStringAsync());
+        callback.Headers.Location!.OriginalString.Should().Be("/login?error=not_licensed");
+        (await browser.GetAsync("/api/v1/auth/me")).StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+    }
+
+    [Fact]
     public async Task BlueSite_follows_the_site_standard_licence()
     {
         var driveOnly = FakeBlueId.Person.Member();

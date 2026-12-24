@@ -133,6 +133,13 @@
     "webOnlyDevice": "This device isn't managed by your organization. You can view and edit in the browser, but not download, print or sync.",
     "networkTitle": "You can't open this from here",
     "networkRetry": "Try again",
+    "otherAccount": "Use another account",
+    "notLicensedTitle": "Your account doesn't have a BlueDrive license",
+    "notLicensedDescription": "You signed in, but your organization hasn't given this account BlueDrive. Ask your administrator to assign the license in BlueID, then try again.",
+    "noOrganizationTitle": "Your account doesn't belong to an organization",
+    "noOrganizationDescription": "BlueDrive is used through an organization. Sign in with your work account.",
+    "signInFailedTitle": "You couldn't be signed in",
+    "signInFailedDescription": "The sign-in was canceled or didn't finish. Please try again.",
     "forbiddenDescription": "You don't have access to this feature. Contact your administrator if you need access."
   },
   "errors": {

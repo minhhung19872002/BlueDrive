@@ -199,10 +199,10 @@ public static class BlueIdSetup
                     var who = Identity(ctx.Principal);
                     if (who is null || Tenancy.FromBlueId(who.TenantId) is not { } tenant)
                     {
-                        ctx.Fail("Tài khoản không thuộc tổ chức nào.");
+                        ctx.Fail(new SignInRefusedException("no_organization"));
                         return;
                     }
-                    if (!who.MayUseProduct) { ctx.Fail("Tài khoản chưa được cấp giấy phép BlueDrive / BlueSite."); return; }
+                    if (!who.MayUseProduct) { ctx.Fail(new SignInRefusedException(ErrorCodes.NotLicensed)); return; }
                     // Every tenant with a BlueDrive licence is served (step B8c). The sign-in is not the request's user yet: its tenant is set
                     // for this scope before the tenant is provisioned and the person copied.
                     var services = ctx.HttpContext.RequestServices;
@@ -222,7 +222,8 @@ public static class BlueIdSetup
                         ctx.Response.Redirect(back.Split('?')[0]);
                         return Task.CompletedTask;
                     }
-                    ctx.Response.Redirect("/login?error=" + Uri.EscapeDataString(ctx.Failure?.Message ?? "signin_failed"));
+                    // A code, not a text: the page shows its own words for it, and does not start the sign-in again by itself.
+                    ctx.Response.Redirect("/login?error=" + (ctx.Failure is SignInRefusedException refused ? refused.Code : "signin_failed"));
                     return Task.CompletedTask;
                 };
             });
@@ -590,3 +591,8 @@ public sealed class BlueIdClientKey(RSA key, string keyId)
     });
 }
 
+/// <summary>BlueID signed the person in, BlueDrive does not let them in; <see cref="Code"/> goes to the web's sign-in page.</summary>
+internal sealed class SignInRefusedException(string code) : Exception("Sign-in refused: " + code)
+{
+    public string Code => code;
+}
