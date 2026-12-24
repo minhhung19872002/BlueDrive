@@ -1708,3 +1708,5 @@ Mã ở `src/BlueDrive.Api/BlueAdmin/`, phép thử `BlueAdminContractTests`.
   người đó bị thu hồi, không chỉ khi tài khoản bị khoá.
   Hai đường khác cùng loại, cũng đã đóng: vòng đồng bộ danh bạ (và sự kiện `user.updated`) thấy một người bị khoá, bị xoá hoặc hết giấy phép thì ghi thu hồi như khi nhận sự kiện, phòng khi sự kiện bị lỡ; liên kết mở
   tệp bằng ứng dụng Office trên máy ngừng khi người đó bị thu hồi sau lúc tạo liên kết, không chỉ khi tài khoản bị khoá.
+  **Sự kiện BlueID chưa từng vào được bản thật (phát hiện 2026-12-25):** `BLUEID_EVENT_BEARER_TOKEN` không đặt thì compose truyền chuỗi rỗng, gói hiểu là "phải có bearer" và trả 400 cho cả 73 sự kiện từ 06/12 (BlueID không gửi lại lỗi
+  400). Chuỗi rỗng giờ là không có bearer (SET vẫn được kiểm chữ ký, `iss`, `aud`); phép thử tích hợp chạy với đúng giá trị rỗng như compose.

@@ -100,7 +100,8 @@ public static class BlueIdSetup
             o.ClientId = settings.ClientId;
             o.PrivateKeyPem = pem;
             o.KeyId = settings.KeyId;
-            o.EventBearerToken = settings.EventBearerToken;
+            // docker-compose passes an unset variable as "": that is no bearer, not one BlueID would have to send.
+            o.EventBearerToken = string.IsNullOrWhiteSpace(settings.EventBearerToken) ? null : settings.EventBearerToken;
         });
         services.AddOptions<BlueIdOptions>().Configure<BlueIdBackchannel>((o, h) => o.BackchannelHandler = h.Handler);
         services.AddScoped<IProductEntitlements, LicenseEntitlements>();
