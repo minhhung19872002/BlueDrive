@@ -112,6 +112,7 @@ export const en: typeof vi = {
     trash: 'Trash',
     recent: 'Recent',
     seeAll: 'See all',
+    closeMessage: 'Close: {title}',
     noRecent: 'No recently opened files.',
   },
   browser: {

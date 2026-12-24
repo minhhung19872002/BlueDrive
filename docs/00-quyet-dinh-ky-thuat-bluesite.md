@@ -1495,8 +1495,9 @@ Mã ở `src/BlueDrive.Api/BlueAdmin/`, phép thử `BlueAdminContractTests`.
   khác còn giữ bản cũ hoặc BlueAdmin có thể chưa nhận được. Quá `endAt` thì máy chủ không trả và màn hình tự đọc lại đúng lúc đó.
 - Web hiện ở đầu mọi trang, dưới thông báo của nhà vận hành; chữ thuần, nút mở thẻ mới. `SHOWN` chỉ gửi khi thẻ trình duyệt đang được nhìn, một lần mỗi lượt mở.
 - Giới hạn: như ô ứng dụng, phiên web không làm mới thẻ BlueID. Thẻ hết hạn thì không đọc được thông điệp mới cho tới lần đăng nhập sau, và ở đây không có
-  bản đệm chung của tổ chức để bù. App di động và desktop chưa hiện thông điệp.
-- Phép thử: `OrgMessagesTests` (BlueAdmin giả), `orgMessages.layout.ts`. Chưa thử với BlueAdmin thật: API của họ chưa có ở bản dev (24/12/2026).
+  bản đệm chung của tổ chức để bù. Ứng dụng desktop chưa hiện thông điệp.
+- App di động hiện ở đầu Trang chủ (`components/OrgMessages.tsx`), tính là đã xem khi Trang chủ đang mở, app ở trước và không khoá. App tự làm mới thẻ nên không có giới hạn trên.
+- Phép thử: `OrgMessagesTests` (BlueAdmin giả), `orgMessages.layout.ts`, `orgMessagePlan.test.mjs`. Chưa thử với BlueAdmin thật: API của họ chưa có ở bản dev (24/12/2026).
 
 ## Tiếng Anh là ngôn ngữ mặc định của mọi màn (14/12/2026)
 

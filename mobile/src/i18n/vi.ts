@@ -110,6 +110,7 @@ export const vi = {
     trash: 'Thùng rác',
     recent: 'Gần đây',
     seeAll: 'Xem tất cả',
+    closeMessage: 'Đóng: {title}',
     noRecent: 'Chưa có tài liệu nào được mở gần đây.',
   },
   browser: {

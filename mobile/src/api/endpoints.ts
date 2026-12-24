@@ -1,4 +1,5 @@
 import { t } from '@/i18n';
+import type { OrgMessage } from '@/utils/orgMessagePlan';
 import { absoluteUrl, api, ApiError, parseError, USER_AGENT } from './client';
 import type {
   AppNotification, DownloadUrl, DriveItem, FileDetail, FolderInfo, FolderTreeNode, ItemPermissions, ItemRef, OfficeConfig, Paged,
@@ -29,6 +30,14 @@ export const notificationApi = {
   unreadCount: () => api<{ count: number }>('/notifications/unread-count'),
   /** No ids: all of them. */
   markRead: (ids: string[]) => api<{ updated: number }>('/notifications/mark-read', { method: 'POST', body: ids }),
+};
+
+// ---------- Messages of the organization (P-DRIVE-16) ----------
+export const orgMessageApi = {
+  list: async () => (await api<{ items: OrgMessage[] }>('/launcher/messages')).items,
+  /** BlueAdmin only counts people; a report that fails is dropped. */
+  report: (id: string, event: 'SHOWN' | 'CLICKED' | 'DISMISSED') =>
+    void api<void>(`/launcher/messages/${encodeURIComponent(id)}/events`, { method: 'POST', body: { event }, responseType: 'none' }).catch(() => undefined),
 };
 
 // ---------- Push notifications (OD-172) ----------

@@ -5,6 +5,7 @@ import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'r
 import { errorMessage } from '@/api/client';
 import { driveApi } from '@/api/endpoints';
 import { ItemRow } from '@/components/ItemRow';
+import { OrgMessages } from '@/components/OrgMessages';
 import { Card, EmptyState, ErrorState, Icon, ProgressBar, SectionHeader, type IconName } from '@/components/ui';
 import { useItemActions } from '@/features/ItemActions';
 import { useRefresh } from '@/hooks/useRefresh';
@@ -49,6 +50,8 @@ export default function HomeScreen() {
     >
       <Text style={[styles.greeting, { color: c.text }]}>{t('home.greeting', { name: user?.fullName ?? '' })}</Text>
       {user?.organizationName ? <Text style={{ color: c.textMuted, paddingHorizontal: 16 }}>{user.organizationName}</Text> : null}
+
+      <OrgMessages />
 
       <Card style={{ margin: 16 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 10 }}>
