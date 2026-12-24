@@ -55,6 +55,8 @@ cài, nhờ quản trị BlueID đăng ký sản phẩm BlueDrive và gửi lạ
 Địa chỉ quay về cần đăng ký ở BlueID: `<PUBLIC_BASE_URL>/signin-oidc`, `/signout-callback-oidc`, nhận sự kiện tại `/blueid/events`;
 client công khai `bluedrive-desktop` (loopback `http://127.0.0.1/oauth/callback`) và `bluedrive-mobile` (`vn.bluestar.bluedrive:/oauth`).
 
+BlueDrive từng không nhận được sự kiện của BlueID (sai cấu hình, ngừng lâu): đặt `BLUEID_POLL_EVENTS=true` trong `deploy/.env` rồi `docker compose up -d` để lấy lại các sự kiện chưa giao được trong 10 ngày gần nhất.
+
 Máy chủ đã có reverse proxy khác chiếm cổng 80/443: cài BlueDrive ở cổng khác rồi cho proxy đó chuyển tiếp tới container `bluedrive-reverse-proxy-1:80` (nối proxy vào mạng `bluedrive_default`):
 ```bash
 HTTP_PORT=8098 HTTPS_PORT=8448 PUBLIC_BASE_URL=https://drive.example.gov.vn ./scripts/install.sh

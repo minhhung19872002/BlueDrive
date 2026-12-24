@@ -28,6 +28,8 @@ x-dotnet-env: &dotnet-env
   BlueId__KeyId: ${BLUEID_KEY_ID:-bluedrive-1}
   BlueId__TenantId: ${BLUEID_PLATFORM_TENANT_ID:?Thiếu BLUEID_PLATFORM_TENANT_ID trong .env}
   BlueId__EventBearerToken: ${BLUEID_EVENT_BEARER_TOKEN:-}
+  # true: also fetch the events BlueID could not deliver (kept 10 days), e.g. after a wrong setting or a long stop.
+  BlueId__PollEvents: ${BLUEID_POLL_EVENTS:-false}
   BlueId__AdminResource: ${BLUEADMIN_RESOURCE:-}
   BlueId__AdminUrl: ${BLUEADMIN_URL:-}
   Seed__Demo: ${SEED_DEMO:-false}

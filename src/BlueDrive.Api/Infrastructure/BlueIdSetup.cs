@@ -39,6 +39,8 @@ public sealed class BlueIdSettings
     public string? DevHosts { get; set; }
     /// <summary>Bearer token BlueID sends with pushed events, when the resource is configured with one.</summary>
     public string? EventBearerToken { get; set; }
+    /// <summary>Also fetch events BlueID could not deliver (contract 7.4: 10 days back), next to receiving them.</summary>
+    public bool PollEvents { get; set; }
     /// <summary>Step B3: minutes between two directory delta rounds (0 = only at start-up and when an event asks for one).</summary>
     public int DirectorySyncMinutes { get; set; } = 15;
     /// <summary>Step B4: the public client of BlueDrive Desktop at BlueID (product clients file, <c>"type": "public"</c>).</summary>
@@ -102,6 +104,7 @@ public static class BlueIdSetup
             o.KeyId = settings.KeyId;
             // docker-compose passes an unset variable as "": that is no bearer, not one BlueID would have to send.
             o.EventBearerToken = string.IsNullOrWhiteSpace(settings.EventBearerToken) ? null : settings.EventBearerToken;
+            o.PollEvents = settings.PollEvents;
         });
         services.AddOptions<BlueIdOptions>().Configure<BlueIdBackchannel>((o, h) => o.BackchannelHandler = h.Handler);
         services.AddScoped<IProductEntitlements, LicenseEntitlements>();

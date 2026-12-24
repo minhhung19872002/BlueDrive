@@ -291,6 +291,17 @@ public sealed class FakeBlueId
         return result.IsValid ? new Dictionary<string, object>(result.Claims) : null;
     }
 
+    /// <summary>Events waiting to be fetched (<c>POST /events/v1/poll</c>, contract 7.4): jti → SET, gone once acknowledged.</summary>
+    public System.Collections.Concurrent.ConcurrentDictionary<string, string> Undelivered { get; } = new();
+
+    private string Poll(string body)
+    {
+        using var asked = JsonDocument.Parse(body);
+        if (asked.RootElement.TryGetProperty("ack", out var ack) && ack.ValueKind == JsonValueKind.Array)
+            foreach (var jti in ack.EnumerateArray()) Undelivered.TryRemove(jti.GetString()!, out _);
+        return JsonSerializer.Serialize(new { sets = Undelivered.ToDictionary(), moreAvailable = false });
+    }
+
     private string ServedTenants() => JsonSerializer.Serialize(new
     {
         data = new
@@ -383,6 +394,9 @@ public sealed class FakeBlueId
                     _ when request.Method == HttpMethod.Post && path.StartsWith("/api/launcher/messages/", StringComparison.Ordinal) => await Launcher(request, path, ct),
                     _ when request.Method == HttpMethod.Put && path.StartsWith("/internal/v1/users/", StringComparison.Ordinal)
                         && path.EndsWith("/legal-hold", StringComparison.Ordinal) => await LegalHold(request, path, ct),
+                    "/events/v1/poll" when request.Method == HttpMethod.Post => id.KnownClientToken(request.Headers.Authorization?.Parameter, "events.poll")
+                        ? Json(id.Poll(await request.Content!.ReadAsStringAsync(ct)))
+                        : new HttpResponseMessage(HttpStatusCode.Unauthorized),
                     "/internal/v1/tenants" when request.Method == HttpMethod.Get => id.KnownClientToken(request.Headers.Authorization?.Parameter, "internal.tenants.read")
                         ? Json(id.ServedTenants())
                         : new HttpResponseMessage(HttpStatusCode.Unauthorized),

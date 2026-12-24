@@ -6,6 +6,7 @@ using BlueDrive.Api.Infrastructure;
 using BlueDrive.IntegrationTests.Infrastructure;
 using BlueID.AspNetCore;
 using FluentAssertions;
+using Microsoft.AspNetCore.Hosting;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.IdentityModel.Tokens;
 using Npgsql;
@@ -53,6 +54,23 @@ public class BlueIdPackageContractTests(BlueIdApiFactory factory)
         var store = factory.Services.GetRequiredService<IBlueIdEventStore>();
         (await store.SeenAsync(jti, default)).Should().BeTrue();
         (await store.LastSeqAsync("user", sub, default)).Should().Be(7);
+    }
+
+    /// <summary>docs/05 7.4, <c>BlueId:PollEvents</c>: what BlueID could not deliver is fetched, handled like a push and acknowledged.</summary>
+    [Fact]
+    public async Task Events_that_could_not_be_delivered_are_fetched_when_polling_is_on()
+    {
+        var person = FakeBlueId.Person.Member();
+        var client = factory.BearerClient(person);
+        (await client.GetAsync("/api/v1/auth/me")).StatusCode.Should().Be(HttpStatusCode.OK);
+        var jti = Guid.NewGuid().ToString();
+        BlueId.Undelivered[jti] = BlueId.SecurityEvent("user.disabled", "user", person.Sub.ToString(), 1, toe: DateTimeOffset.UtcNow.AddSeconds(5), jti: jti);
+        await using var polling = factory.WithWebHostBuilder(b => b.UseSetting("BlueId:PollEvents", "true"));
+        using var started = polling.CreateClient();
+        for (var i = 0; i < 100 && !BlueId.Undelivered.IsEmpty; i++) await Task.Delay(100);
+        BlueId.Undelivered.Should().BeEmpty("the event was handled and acknowledged");
+        await Task.Delay(1100); // the other node reads the revocations every second
+        (await client.GetAsync("/api/v1/auth/me")).StatusCode.Should().Be(HttpStatusCode.Unauthorized);
     }
 
     /// <summary>docs/11: duplicate <c>jti</c> and an older <c>bid_seq</c> of the subject are dropped (202, no handler call).</summary>
