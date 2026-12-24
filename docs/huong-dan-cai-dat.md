@@ -62,6 +62,10 @@ echo 'TRUSTED_PROXIES=172.16.0.0/12' >> deploy/.env && (cd deploy && docker comp
 ```
 
 > **QUAN TRỌNG**: sao lưu tệp `deploy/.env` ra nơi an toàn (két, ổ mã hóa). Mất `STORAGE_MASTER_KEY` thì **không thể giải mã** tệp đã lưu và các bản sao lưu.
+>
+> **Đổi khóa chủ** (khóa bị lộ, hoặc định kỳ): sao lưu trước, rồi chạy `scripts/rotate-master-key.sh` (Linux) hoặc `scripts/rotate-master-key.ps1` (Windows). **Đừng sửa tay** `STORAGE_MASTER_KEY`: tệp đã lưu sẽ không mở được.
+> Script dừng api và worker, bọc lại các khóa dữ liệu trong CSDL bằng khóa mới (tệp không phải mã lại), ghi khóa mới vào `.env` rồi khởi động lại; lỗi giữa chừng thì dữ liệu giữ nguyên theo khóa cũ, chạy lại là tiếp tục được.
+> Bản sao lưu làm trước khi đổi vẫn cần khóa cũ (`deploy/.env.before-key-rotation-…`), và ai có cả khóa cũ lẫn bản sao lưu cũ vẫn đọc được: sao lưu đầy đủ mới, rồi xóa các bản cũ cùng tệp khóa cũ.
 
 ## 3. Cài đặt thủ công
 

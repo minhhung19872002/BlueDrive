@@ -19,6 +19,7 @@ mobile/ios/
 
 ## Runtime / secrets
 deploy/.env
+deploy/.env.*
 .env
 !deploy/.env.example
 logs/

@@ -73,15 +73,29 @@ public sealed class SystemStatusService(AppDbContext db, JobStorage jobs, IFileS
 /// <summary>Encrypts Data Protection key XML at rest with the storage master key (AES-256-GCM).</summary>
 public sealed class MasterKeyXmlEncryptor(byte[] masterKey) : IXmlEncryptor
 {
+    public const string Element = "encryptedKey", Algorithm = "AES-256-GCM";
+
     public EncryptedXmlInfo Encrypt(XElement plaintextElement)
     {
         var plain = System.Text.Encoding.UTF8.GetBytes(plaintextElement.ToString(SaveOptions.DisableFormatting));
+        return new EncryptedXmlInfo(new XElement(Element, new XAttribute("alg", Algorithm), Seal(masterKey, plain)), typeof(MasterKeyXmlDecryptor));
+    }
+
+    internal static string Seal(byte[] key, byte[] plain)
+    {
         var nonce = RandomNumberGenerator.GetBytes(12);
         var cipher = new byte[plain.Length];
         var tag = new byte[16];
-        using (var gcm = new AesGcm(masterKey, 16)) gcm.Encrypt(nonce, plain, cipher, tag);
-        var el = new XElement("encryptedKey", new XAttribute("alg", "AES-256-GCM"), Convert.ToBase64String([.. nonce, .. tag, .. cipher]));
-        return new EncryptedXmlInfo(el, typeof(MasterKeyXmlDecryptor));
+        using (var gcm = new AesGcm(key, 16)) gcm.Encrypt(nonce, plain, cipher, tag);
+        return Convert.ToBase64String([.. nonce, .. tag, .. cipher]);
+    }
+
+    internal static byte[] Open(byte[] key, string sealedValue)
+    {
+        var raw = Convert.FromBase64String(sealedValue);
+        var plain = new byte[raw.Length - 28];
+        using (var gcm = new AesGcm(key, 16)) gcm.Decrypt(raw.AsSpan(0, 12), raw.AsSpan(28), raw.AsSpan(12, 16), plain);
+        return plain;
     }
 }
 
@@ -91,9 +105,6 @@ public sealed class MasterKeyXmlDecryptor(IServiceProvider services) : IXmlDecry
     {
         var key = Storage.FileContentService.LoadMasterKey(((IOptions<Storage.StorageOptions>)services.GetService(typeof(IOptions<Storage.StorageOptions>))!).Value)
                   ?? throw new CryptographicException("Thiếu khóa chủ để giải mã khóa Data Protection.");
-        var raw = Convert.FromBase64String(encryptedElement.Value);
-        var plain = new byte[raw.Length - 28];
-        using (var gcm = new AesGcm(key, 16)) gcm.Decrypt(raw.AsSpan(0, 12), raw.AsSpan(28), raw.AsSpan(12, 16), plain);
-        return XElement.Parse(System.Text.Encoding.UTF8.GetString(plain));
+        return XElement.Parse(System.Text.Encoding.UTF8.GetString(MasterKeyXmlEncryptor.Open(key, encryptedElement.Value)));
     }
 }
