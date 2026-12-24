@@ -1700,3 +1700,5 @@ Mã ở `src/BlueDrive.Api/BlueAdmin/`, phép thử `BlueAdminContractTests`.
   không hiện lại. Bản thật còn chờ cấu hình `BLUEADMIN_URL`, `BLUEADMIN_RESOURCE`.
 - **Thử "không mất gì" của BlueOffice (2026-12-24).** `tests/office-roundtrip/roundtrip.py make <thư mục>` tạo tệp mẫu docx, xlsx, pptx; `compare <trước> <sau>` so nội dung và định dạng như người đọc thấy, không
   so byte. Word, Excel, PowerPoint thật mở rồi lưu lại tệp mẫu thì công cụ không báo khác; làm hỏng tệp ở từng mục thì báo. Chạy tay, không nằm trong CI. Bật BlueOffice ở bản thật chỉ khi phép so này sạch.
+  Phiên BlueOffice chạy nhân lưu tệp ngoài trình duyệt (24/12): mở rồi lưu docx, xlsx, pptx không mất gì. Tệp ODF thì có mất (ods: ảnh, thang màu, dòng tiêu đề khi in; odp: liên kết, slide ẩn, nhóm hình; odt: kiểu
+  đoạn) → trước khi bật công tắc phải quyết định cho odt/ods/odp chỉ mở xem ở BlueOffice hay chờ sửa.

@@ -197,7 +197,10 @@ def make_pptx(path):
     data.categories = ['Q1', 'Q2', 'Q3']
     data.add_series('Kế hoạch', (1.5, 2.5, 3.5))
     data.add_series('Thực tế', (1.2, 2.8, 3.1))
-    s.shapes.add_chart(XL_CHART_TYPE.COLUMN_CLUSTERED, Cm(2), Cm(2), Cm(18), Cm(12), data)
+    chart = s.shapes.add_chart(XL_CHART_TYPE.COLUMN_CLUSTERED, Cm(2), Cm(2), Cm(18), Cm(12), data).chart
+    # python-pptx writes negative axis ids, which the schema does not allow.
+    for e in chart._chartSpace.iter('{*}axId', '{*}crossAx'):
+        e.set('val', e.get('val').lstrip('-'))
     s.background.fill.solid()
     s.background.fill.fore_color.rgb = RGBColor(0xEA, 0xF2, 0xFA)
     s.element.append(parse_xml('<p:transition xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main" spd="slow"><p:fade/></p:transition>'))
@@ -257,7 +260,7 @@ def read_docx(path):
         get = lambda n: getattr(f, n) if getattr(f, n) is not None else styled(para.style, lambda s: getattr(s.paragraph_format, n))
         length = lambda n: f'{n}={get(n).pt:.0f}pt' if get(n) else ''
         spacing = get('line_spacing')
-        yield f'{at} [{para.style.name}] {get("alignment") or "LEFT"} {kind(para)} {length("space_after")} {length("left_indent")} ' \
+        yield f'{at} [{para.style.name if para.style is not None else "no style"}] {get("alignment") or "LEFT"} {kind(para)} {length("space_after")} {length("left_indent")} ' \
               f'line={spacing if spacing is None or isinstance(spacing, float) else spacing.pt} tabs={[round(t.position.pt) for t in f.tab_stops]}'
         pieces = []
         for r in para._p.iter(W + 'r'):
