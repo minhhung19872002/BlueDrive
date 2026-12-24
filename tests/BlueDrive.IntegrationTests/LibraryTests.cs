@@ -65,6 +65,17 @@ public class LibraryTests(ApiFactory factory)
         var draftId = (await VersionsAsync(owner, file)).First().GetProperty("id").GetGuid();
         (await reader.GetAsync($"/api/v1/files/{file}/download-url?versionId={draftId}")).StatusCode.Should().Be(HttpStatusCode.NotFound);
 
+        // Through a link too: the owner sees the draft on a restricted one, the reader and anyone on a public one the published version.
+        async Task<int> ThroughLink(HttpClient visitor, bool requireLogin)
+        {
+            var link = (await (await owner.PostAsJsonAsync("/api/v1/share-links", new { resourceType = "file", resourceId = file, requireLogin })).ReadJsonAsync()).GetProperty("token").GetString();
+            var access = (await (await visitor.PostAsJsonAsync($"/api/v1/public/s/{link}/open", new { })).ReadJsonAsync()).GetProperty("accessToken").GetString()!;
+            return (await visitor.GetByteArrayAsync($"/api/v1/public/s/{link}/content?access={Uri.EscapeDataString(access)}")).Length - StorageTests.Png.Length;
+        }
+        (await ThroughLink(owner, requireLogin: true)).Should().Be(20);
+        (await ThroughLink(reader, requireLogin: true)).Should().Be(10);
+        (await ThroughLink(factory.CreateClient(), requireLogin: false)).Should().Be(10);
+
         // At most 2 minor versions after a major one: 1.1, 1.2, 1.3 → 1.2 and 1.3 stay.
         await StorageTests.UploadAsync(owner, ws, null, "du-thao.png", Png(30), target: file);
         await StorageTests.UploadAsync(owner, ws, null, "du-thao.png", Png(40), target: file);
