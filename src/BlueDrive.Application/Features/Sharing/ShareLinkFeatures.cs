@@ -389,6 +389,18 @@ public static class PublicLinks
         return link;
     }
 
+    /// <summary>
+    /// The sharing policy as it is now (organisation, Space, folders above, the item): turned down after the link was made, links for people
+    /// who don't sign in stop, as in SharePoint; allowed again, they work again.
+    /// </summary>
+    public static async Task EnsurePolicyAsync(Access.SharingPolicy policy, ShareLink link, Guid itemId, CancellationToken ct)
+    {
+        if (link.RequireLogin) return;
+        var needed = link.Scope == ShareLinkScope.Invited ? ExternalSharing.NewAndExistingGuests : ExternalSharing.Anyone;
+        if ((await policy.EffectiveAsync(itemId, ct)).External < needed)
+            throw new AppException("Chính sách chia sẻ hiện không cho mở tư liệu này bằng liên kết.", 403);
+    }
+
     /// <summary>The page's ticket, when it is this link's and its visitor is still on the list.</summary>
     public static async Task<PublicLinkTicket> TicketAsync(IAppDbContext db, IPublicLinkTickets tickets, ShareLink link, string access, CancellationToken ct) =>
         await FindTicketAsync(db, tickets, link, access, ct) ?? throw new AppException("Phiên xem liên kết đã hết hạn. Vui lòng mở lại liên kết.", 401);
@@ -418,7 +430,7 @@ public static class PublicLinks
     /// quarantined or not-yet-scanned files are refused with 423 (a link visitor is never the uploader). A restricted link shows only what
     /// the visitor may see now: a file below the shared folder can have permissions of its own, and theirs can have been taken away since.
     /// </summary>
-    public static async Task<StoredFile> FileInScopeAsync(IAppDbContext db, IResourceAuthorizationService auth, ShareLink link, Guid? visitor, Guid? fileId, CancellationToken ct)
+    public static async Task<StoredFile> FileInScopeAsync(IAppDbContext db, IResourceAuthorizationService auth, Access.SharingPolicy policy, ShareLink link, Guid? visitor, Guid? fileId, CancellationToken ct)
     {
         StoredFile file;
         if (link.ResourceType == ResourceType.File)
@@ -436,6 +448,7 @@ public static class PublicLinks
         if (link.RequireLogin && !(visitor is { } uid && await auth.CanAsync(uid, ResourceType.File, file.Id, AccessLevel.View, ct)))
             throw new NotFoundException("Không tìm thấy tệp trong liên kết chia sẻ.");
         if (!link.RequireLogin && link.ResourceType != ResourceType.File) await EnsureOpenAsync(db, link, file.Id, ct);
+        await EnsurePolicyAsync(policy, link, file.Id, ct);
         await ScanGate.EnsureAsync(db, file, null, null, ct);
         return file;
     }
@@ -454,11 +467,13 @@ public static class PublicLinks
 /// <param name="Access">What the page kept from an earlier opening: while it still counts, no new code is needed.</param>
 public sealed record GetPublicShareQuery(string Token, string? Access = null) : IRequest<PublicShareInfoDto>;
 
-public sealed class GetPublicShareHandler(IAppDbContext db, TimeProvider clock, IPublicLinkTickets tickets) : IRequestHandler<GetPublicShareQuery, PublicShareInfoDto>
+public sealed class GetPublicShareHandler(IAppDbContext db, TimeProvider clock, IPublicLinkTickets tickets, Access.SharingPolicy policy) : IRequestHandler<GetPublicShareQuery, PublicShareInfoDto>
 {
     public async Task<PublicShareInfoDto> Handle(GetPublicShareQuery q, CancellationToken ct)
     {
         var link = await PublicLinks.LoadActiveAsync(db, q.Token, clock.GetUtcNow().UtcDateTime, ct);
+        // An invited link says nothing here: whether a code is sent answers the same for everyone.
+        if (link.Scope != ShareLinkScope.Invited) await PublicLinks.EnsurePolicyAsync(policy, link, link.ResourceId, ct);
         var needsCode = link.Scope == ShareLinkScope.Invited && await PublicLinks.FindTicketAsync(db, tickets, link, q.Access, ct) is null;
         var sharer = await db.Users.AsNoTracking().Where(u => u.Id == link.CreatedBy).Select(u => new { u.FullName, Org = u.Organization != null ? u.Organization.Name : null }).FirstOrDefaultAsync(ct);
         if (link.ResourceType == ResourceType.File)
@@ -476,7 +491,7 @@ public sealed class GetPublicShareHandler(IAppDbContext db, TimeProvider clock, 
 public sealed record OpenPublicShareCommand(string Token, string? Email = null, string? Code = null) : IRequest<PublicAccessGrant>;
 
 public sealed class OpenPublicShareHandler(IAppDbContext db, ICurrentUser me, IPublicLinkTickets tickets, IAuditLogger audit, TimeProvider clock,
-    IResourceAuthorizationService auth, LinkModel links, LinkInvites invites)
+    IResourceAuthorizationService auth, LinkModel links, LinkInvites invites, Access.SharingPolicy policy)
     : IRequestHandler<OpenPublicShareCommand, PublicAccessGrant>
 {
     public async Task<PublicAccessGrant> Handle(OpenPublicShareCommand cmd, CancellationToken ct)
@@ -491,6 +506,7 @@ public sealed class OpenPublicShareHandler(IAppDbContext db, ICurrentUser me, IP
         // "Hạn chế" (like Google Drive's Restricted): only people who have access to the item open it; the link is just its address.
         if (link.RequireLogin && !await auth.CanAsync(me.RequireUserId(), link.ResourceType, link.ResourceId, AccessLevel.View, ct))
             throw new AppException("Bạn chưa có quyền truy cập tư liệu này. Hãy đề nghị người chia sẻ cấp quyền cho bạn.", 403);
+        if (link.Scope != ShareLinkScope.Invited) await PublicLinks.EnsurePolicyAsync(policy, link, link.ResourceId, ct);
         Guid? invite = link.Scope == ShareLinkScope.Invited ? await invites.VerifyAsync(link, cmd.Email, cmd.Code, ct) : null;
         // Atomic increment that also enforces the access limit under concurrency.
         var updated = await db.ShareLinks.Where(l => l.Id == link.Id && !l.IsRevoked && (l.MaxAccessCount == null || l.AccessCount < l.MaxAccessCount))
@@ -506,7 +522,8 @@ public sealed record ListPublicShareItemsQuery(string Token, string Access, Guid
 
 public sealed record PublicFolderListing(string FolderName, IReadOnlyList<BreadcrumbItem> Breadcrumb, IReadOnlyList<DriveItemDto> Items);
 
-public sealed class ListPublicShareItemsHandler(IAppDbContext db, IPublicLinkTickets tickets, TimeProvider clock, IResourceAuthorizationService auth, Access.AccessFilter filter) : IRequestHandler<ListPublicShareItemsQuery, PublicFolderListing>
+public sealed class ListPublicShareItemsHandler(IAppDbContext db, IPublicLinkTickets tickets, TimeProvider clock, IResourceAuthorizationService auth, Access.AccessFilter filter,
+    Access.SharingPolicy policy) : IRequestHandler<ListPublicShareItemsQuery, PublicFolderListing>
 {
     public async Task<PublicFolderListing> Handle(ListPublicShareItemsQuery q, CancellationToken ct)
     {
@@ -528,6 +545,14 @@ public sealed class ListPublicShareItemsHandler(IAppDbContext db, IPublicLinkTic
             if (visitor is not { } uid || !await auth.CanAsync(uid, ResourceType.Folder, current.Id, AccessLevel.View, ct)) throw new NotFoundException("Không tìm thấy thư mục.");
             var viewer = await filter.ForAsync(uid, ct);
             (folders, files) = (filter.Folders(folders, viewer), filter.Files(files, viewer));
+        }
+        else
+        {
+            // Below the shared folder an item can have a stricter policy of its own.
+            await PublicLinks.EnsurePolicyAsync(policy, link, current.Id, ct);
+            var invited = link.Scope == ShareLinkScope.Invited;
+            folders = folders.Where(f => f.ExternalSharing == null || f.ExternalSharing == ExternalSharing.Anyone || (invited && f.ExternalSharing == ExternalSharing.NewAndExistingGuests));
+            files = files.Where(f => f.ExternalSharing == null || f.ExternalSharing == ExternalSharing.Anyone || (invited && f.ExternalSharing == ExternalSharing.NewAndExistingGuests));
         }
         var ids = LegacyResourceAuthorizationService.PathIds(current.Path).TakeWhile(id => id != root.Id).Append(root.Id).Reverse().ToList();
         var names = await db.Folders.AsNoTracking().Where(f => ids.Contains(f.Id)).ToDictionaryAsync(f => f.Id, f => f.Name, ct);

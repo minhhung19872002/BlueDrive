@@ -121,7 +121,8 @@ public class ShareLinksController : ApiControllerBase
 [AllowAnonymous]
 [EnableRateLimiting(SecuritySetup.PublicRateLimit)]
 public class PublicShareController(IAppDbContext db, IPublicLinkTickets tickets, IFileContentService content, IAuditLogger audit, TimeProvider clock,
-    IResourceAuthorizationService auth, Application.Features.Access.IItemPermissionService engine, BlueID.AspNetCore.IBlueIdRevocations revocations) : ApiControllerBase
+    IResourceAuthorizationService auth, Application.Features.Access.IItemPermissionService engine, BlueID.AspNetCore.IBlueIdRevocations revocations,
+    Application.Features.Access.SharingPolicy policy) : ApiControllerBase
 {
     /// <summary>A restricted link is opened as the signed-in person: signed out since (password changed, session ended), they open it again.</summary>
     private async Task EnsureNotRevokedAsync(string access)
@@ -161,7 +162,7 @@ public class PublicShareController(IAppDbContext db, IPublicLinkTickets tickets,
         var link = await PublicLinks.LoadActiveAsync(db, token, clock.GetUtcNow().UtcDateTime, HttpContext.RequestAborted);
         var t = await PublicLinks.TicketAsync(db, tickets, link, access, HttpContext.RequestAborted);
         if (link.RequireLogin) await EnsureNotRevokedAsync(access);
-        var file = await PublicLinks.FileInScopeAsync(db, auth, link, t.UserId, fileId, HttpContext.RequestAborted);
+        var file = await PublicLinks.FileInScopeAsync(db, auth, policy, link, t.UserId, fileId, HttpContext.RequestAborted);
         if (download && !await PublicLinks.CanDownloadAsync(auth, link, t.UserId, ResourceType.File, file.Id, HttpContext.RequestAborted))
             throw new ForbiddenException(link.RequireLogin ? "Bạn chỉ có quyền xem tài liệu này, không được tải xuống." : "Liên kết này không cho phép tải xuống.");
         var versionId = await PublicLinks.VersionAsync(engine, link, t.UserId, file, HttpContext.RequestAborted);

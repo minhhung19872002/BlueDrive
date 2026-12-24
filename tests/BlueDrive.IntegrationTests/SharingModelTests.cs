@@ -321,6 +321,27 @@ public class SharingModelTests(ApiFactory factory)
         link.GetProperty("expiresAt").GetDateTime().Should().BeCloseTo(DateTime.UtcNow.AddDays(30), TimeSpan.FromMinutes(5));
         (await owner.PostAsJsonAsync("/api/v1/share-links", Anyone(DateTime.UtcNow.AddDays(60)))).StatusCode.Should().Be(HttpStatusCode.BadRequest);
 
+        // The links made so far follow the policy: the file's own, and one to a folder holding a file that is stricter.
+        var outer = (await (await owner.PostAsJsonAsync("/api/v1/folders", new { workspaceId = ws, name = "Ngoài" })).ReadJsonAsync()).GetProperty("id").GetGuid();
+        var inside = (await StorageTests.UploadAsync(owner, ws, outer, "rieng.png", StorageTests.Png)).GetProperty("fileId").GetGuid();
+        var onFolder = await (await owner.PostAsJsonAsync("/api/v1/share-links", new { resourceType = "folder", resourceId = outer, scope = "anyone", levelId = levels["viewer"], allowDownload = true })).ReadJsonAsync();
+        var anon = factory.CreateClient();
+        async Task<string> Opened(JsonElement l)
+        {
+            var address = $"/api/v1/public/s/{l.GetProperty("token").GetString()}";
+            var access = (await (await anon.PostAsJsonAsync($"{address}/open", new { })).ReadJsonAsync()).GetProperty("accessToken").GetString()!;
+            return $"{address}/{{0}}?access={Uri.EscapeDataString(access)}";
+        }
+        async Task<HttpStatusCode> Status(string address) => (await anon.GetAsync(address)).StatusCode;
+        var (filePage, folderPage) = (await Opened(link), await Opened(onFolder));
+        var (content, items) = (string.Format(filePage, "content"), string.Format(folderPage, "items"));
+        var below = string.Format(folderPage, "content") + $"&fileId={inside}";
+        (await Status(content)).Should().Be(HttpStatusCode.OK);
+        (await Status(below)).Should().Be(HttpStatusCode.OK);
+        (await owner.PutAsJsonAsync($"/api/v1/items/{inside}/external-sharing", new { external = "off" })).StatusCode.Should().Be(HttpStatusCode.NoContent);
+        (await Status(below)).Should().Be(HttpStatusCode.Forbidden);
+        (await (await anon.GetAsync(items)).ReadJsonAsync()).GetProperty("items").GetArrayLength().Should().Be(0);
+
         // The folder says "Chỉ nội bộ": no anyone link below it, and the policy says why.
         (await owner.PutAsJsonAsync($"/api/v1/items/{folder}/external-sharing", new { external = "off" })).StatusCode.Should().Be(HttpStatusCode.NoContent);
         var p = await (await owner.GetAsync($"/api/v1/items/{file}/sharing-policy")).ReadJsonAsync();
@@ -328,8 +349,11 @@ public class SharingModelTests(ApiFactory factory)
         p.GetProperty("externalSource").GetString().Should().Be("Thư mục \"Nội bộ\"");
         p.GetProperty("anyoneLinksAllowed").GetBoolean().Should().BeFalse();
         (await owner.PostAsJsonAsync("/api/v1/share-links", Anyone())).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        (await Status(content)).Should().Be(HttpStatusCode.Forbidden, "a link made earlier stops too, also in a page already open");
+        (await anon.PostAsJsonAsync($"/api/v1/public/s/{link.GetProperty("token").GetString()}/open", new { })).StatusCode.Should().Be(HttpStatusCode.Forbidden);
         (await member.PutAsJsonAsync($"/api/v1/items/{folder}/external-sharing", new { external = "anyone" })).StatusCode.Should().Be(HttpStatusCode.Forbidden);
         (await owner.PutAsJsonAsync($"/api/v1/items/{folder}/external-sharing", new { external = (string?)null })).StatusCode.Should().Be(HttpStatusCode.NoContent);
+        (await Status(content)).Should().Be(HttpStatusCode.OK, "allowed again");
 
         // The Space: stricter outside sharing, members share only with members, only its owners decide access requests.
         (await member.PutAsJsonAsync($"/api/v1/workspaces/{ws}/sharing-policy", new { external = "off", membersShareOutside = false, allowItemSharing = true, accessRequestDeciders = "space_owners" }))

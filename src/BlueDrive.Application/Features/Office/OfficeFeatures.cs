@@ -91,14 +91,15 @@ public sealed class GetOfficeConfigHandler(IAppDbContext db, ICurrentUser me, IR
 public sealed record GetPublicOfficeConfigQuery(string Token, string Access, Guid? FileId) : IRequest<OfficeEditorConfig>;
 
 public sealed class GetPublicOfficeConfigHandler(IAppDbContext db, IPublicLinkTickets linkTickets, IOfficeEditorProvider office, IResourceAuthorizationService auth,
-    ISettingsService settings, ICurrentUser me, IAuditLogger audit, TimeProvider clock, ISensitiveDataProtector pii, Access.IItemPermissionService engine)
+    ISettingsService settings, ICurrentUser me, IAuditLogger audit, TimeProvider clock, ISensitiveDataProtector pii, Access.IItemPermissionService engine,
+    Access.SharingPolicy policy)
     : IRequestHandler<GetPublicOfficeConfigQuery, OfficeEditorConfig>
 {
     public async Task<OfficeEditorConfig> Handle(GetPublicOfficeConfigQuery q, CancellationToken ct)
     {
         var link = await PublicLinks.LoadActiveAsync(db, q.Token, clock.GetUtcNow().UtcDateTime, ct);
         var t = await PublicLinks.TicketAsync(db, linkTickets, link, q.Access, ct);
-        var f = await PublicLinks.FileInScopeAsync(db, auth, link, t.UserId, q.FileId, ct);
+        var f = await PublicLinks.FileInScopeAsync(db, auth, policy, link, t.UserId, q.FileId, ct);
         var versionId = await PublicLinks.VersionAsync(engine, link, t.UserId, f, ct);
         if (!office.CanView(f.Extension)) throw new AppException("Định dạng không hỗ trợ xem trực tuyến.");
         var url = $"{office.CallbackBaseUrl}/api/v1/public/s/{q.Token}/content?access={Uri.EscapeDataString(q.Access)}&fileId={f.Id}";

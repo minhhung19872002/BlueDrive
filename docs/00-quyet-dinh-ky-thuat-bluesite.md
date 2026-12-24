@@ -1714,3 +1714,4 @@ Mã ở `src/BlueDrive.Api/BlueAdmin/`, phép thử `BlueAdminContractTests`.
   sách rỗng do lỗi không được khoá tất cả).
   Địa chỉ có chữ ký (`/api/v1/content/…`, sống 1–24 giờ) ghi lúc cấp và trả 410 khi người được cấp bị thu hồi sau đó (đổi mật khẩu, thu phiên, khoá, tổ chức tạm ngưng).
   Liên kết bắt đăng nhập kiểm quyền của chính người mở ở mỗi lời gọi, với từng tệp và thư mục (trước đó chỉ kiểm mục gốc lúc mở: mục con có quyền riêng vẫn hiện, quyền đã gỡ còn dùng được 4 giờ); vé của nó hết hiệu lực khi phiên bị thu hồi. Bản nháp chỉ hiện với người được xem nháp; liên kết công khai chỉ xem hiện bản đã xuất bản.
+  Siết chính sách chia sẻ (hệ thống, Space, thư mục, mục) dừng cả liên kết ẩn danh và liên kết theo email đã tạo, không chỉ chặn liên kết mới; nới lại thì chúng dùng được như trước (như SharePoint).

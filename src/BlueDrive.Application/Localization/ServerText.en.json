@@ -654,6 +654,7 @@
  "Liên kết \"{0}\" không hợp lệ.": "The link \"{0}\" isn't valid.",
  "Liên kết \"{0}\" không hợp lệ: dùng địa chỉ http(s), mailto hoặc đường dẫn bắt đầu bằng /.": "The link \"{0}\" isn't valid: use an http(s) or mailto address, or a path starting with /.",
  "Liên kết chia sẻ không tồn tại.": "The share link doesn't exist.",
+ "Chính sách chia sẻ hiện không cho mở tư liệu này bằng liên kết.": "The sharing policy doesn't allow opening this item by link at the moment.",
  "Liên kết chia sẻ đã bị thu hồi.": "The share link has been revoked.",
  "Liên kết chia sẻ đã hết hạn.": "The share link has expired.",
  "Liên kết chia sẻ đã hết số lượt truy cập cho phép.": "The share link has reached its maximum number of accesses.",
