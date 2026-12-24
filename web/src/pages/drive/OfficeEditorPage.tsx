@@ -88,6 +88,11 @@ export default function OfficeEditorPage() {
             {t('collab.office.switchToEdit')}
           </Button>
         )}
+        {config.data?.lockedInBlueOffice && (
+          <Typography.Text type="secondary" ellipsis title={t('blueOffice.editing')}>
+            {t('blueOffice.editing')}
+          </Typography.Text>
+        )}
         {config.data?.lockedBy && (
           <Typography.Text type="secondary" ellipsis title={t('desktopOffice.lockedBy', { name: config.data.lockedBy })}>
             {t('desktopOffice.lockedBy', { name: config.data.lockedBy })}

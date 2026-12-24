@@ -4,6 +4,7 @@ import { FileExcelOutlined, FilePptOutlined, FileTextOutlined, FileWordOutlined 
 import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { listBlueOfficeExtensions } from '@/api/office'
+import { editorUrl } from './officeFiles'
 import type { NewMenuExtension } from '@/features/drive/explorer/types'
 import { useAuthStore } from '@/stores/auth'
 import { useDriveUi } from '@/stores/driveUi'
@@ -25,6 +26,20 @@ const KEY_PREFIX = 'office:'
 export function useBlueOfficeCreates(enabled = true): ReadonlySet<string> {
   const q = useQuery({ queryKey: ['blueoffice', 'extensions'], queryFn: listBlueOfficeExtensions, staleTime: 60 * 60 * 1000, enabled })
   return useMemo(() => new Set(q.data?.create ?? []), [q.data])
+}
+
+/** Address of the editor that opens a file: BlueOffice where the organisation chose it and it opens the type, else the built-in one. */
+export function useEditorUrl(): (file: { id: string; extension?: string | null; watermark?: boolean }, forceView?: boolean) => string {
+  const q = useQuery({ queryKey: ['blueoffice', 'extensions'], queryFn: listBlueOfficeExtensions, staleTime: 60 * 60 * 1000 })
+  return useCallback(
+    (file, forceView = false) => {
+      const ext = (file.extension ?? '').toLowerCase().replace(/^\./, '')
+      // BlueOffice does not open watermarked files.
+      if (q.data?.preferred && q.data.open.includes(ext) && !file.watermark) return `/files/${file.id}/office${forceView ? '?action=view' : ''}`
+      return editorUrl(file.id, forceView)
+    },
+    [q.data],
+  )
 }
 
 /** Menu label of a kind: BlueOffice's name when it creates the kind, else the built-in editor's. */

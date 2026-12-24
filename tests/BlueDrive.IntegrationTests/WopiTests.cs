@@ -138,7 +138,26 @@ public class WopiTests(ApiFactory factory)
         (await Override(file, token, "UNLOCK", "C")).StatusCode.Should().Be(HttpStatusCode.OK);
         LockOf(await Override(file, token, "GET_LOCK")).Should().BeEmpty();
         (await Override(file, token, "REFRESH_LOCK", "C")).StatusCode.Should().Be(HttpStatusCode.Conflict);
-        (await Override(file, token, "PUT_RELATIVE")).StatusCode.Should().Be(HttpStatusCode.NotImplemented);
+        (await Override(file, token, "DELETE")).StatusCode.Should().Be(HttpStatusCode.NotImplemented);
+
+        // PUT_RELATIVE: a conflict copy next to the file, under a free name; an exact name that is taken is never overwritten.
+        info.GetProperty("UserCanNotWriteRelative").GetBoolean().Should().BeFalse();
+        var copy = Docx("ban sao"); // once: a zip carries the time it was made
+        Task<HttpResponseMessage> Copy(string header, string utf7) => Wopi(HttpMethod.Post, file.ToString(), token,
+            r => { r.Headers.Add("X-WOPI-Override", "PUT_RELATIVE"); r.Headers.Add(header, utf7); }, new ByteArrayContent(copy));
+        var copied = await (await Copy("X-WOPI-SuggestedTarget", "B+AOE-o c+AOE-o.docx")).ReadJsonAsync();
+        copied.GetProperty("Name").GetString().Should().Be("Báo cáo.docx");
+        var copyUrl = new Uri(copied.GetProperty("Url").GetString()!);
+        var copyId = Guid.Parse(copyUrl.Segments[^1]);
+        copyId.Should().NotBe(file);
+        var copyToken = System.Web.HttpUtility.ParseQueryString(copyUrl.Query)["access_token"]!;
+        (await (await Wopi(HttpMethod.Get, $"{copyId}/contents", copyToken)).Content.ReadAsByteArrayAsync()).Should().Equal(copy);
+        (await (await Copy("X-WOPI-SuggestedTarget", "B+AOE-o c+AOE-o.docx")).ReadJsonAsync()).GetProperty("Name").GetString().Should().NotBe("Báo cáo.docx");
+        var taken = await Copy("X-WOPI-RelativeTarget", "B+AOE-o c+AOE-o.docx");
+        taken.StatusCode.Should().Be(HttpStatusCode.Conflict);
+        BlueDrive.Api.Wopi.WopiUtf7.Decode(taken.Headers.GetValues("X-WOPI-ValidRelativeTarget").Single()).Should().StartWith("Báo cáo ").And.EndWith(".docx");
+        (await Copy("X-WOPI-SuggestedTarget", "virus.exe")).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await owner.PostAsJsonAsync("/api/v1/items/delete", new { items = new[] { new { type = "file", id = copyId } } })).EnsureSuccessStatusCode();
 
         // RENAME_FILE: the stem in UTF-7, the extension kept; under someone else's lock 409; an empty name 400 with a message.
         info.GetProperty("SupportsRename").GetBoolean().Should().BeTrue();
@@ -208,15 +227,15 @@ public class WopiTests(ApiFactory factory)
         var levels = (await (await owner.GetAsync("/api/v1/permission-levels")).ReadJsonAsync()).EnumerateArray()
             .ToDictionary(l => l.GetProperty("code").GetString()!, l => l.GetProperty("id").GetGuid());
         (await owner.PostAsJsonAsync($"/api/v1/items/{file}/permissions",
-            new { targets = new[] { new { kind = "user", id = viewerId } }, levelId = levels["view_only"], notify = false })).EnsureSuccessStatusCode();
+            new { targets = new[] { new { kind = "user", id = viewerId } }, levelId = levels["viewer"], notify = false })).EnsureSuccessStatusCode();
 
         var launch = await (await viewer.PostAsync($"/api/v1/files/{file}/office", null)).ReadJsonAsync();
         launch.GetProperty("action").GetString().Should().Be("view");
         var token = launch.GetProperty("accessToken").GetString()!;
         var info = await (await Wopi(HttpMethod.Get, file.ToString(), token)).ReadJsonAsync();
         info.GetProperty("UserCanWrite").GetBoolean().Should().BeFalse();
-        info.GetProperty("DisableExport").GetBoolean().Should().BeTrue("view only, no download");
-        info.GetProperty("DisablePrint").GetBoolean().Should().BeTrue();
+        info.GetProperty("DisableExport").GetBoolean().Should().BeFalse();
+        info.GetProperty("UserCanNotWriteRelative").GetBoolean().Should().BeTrue();
         (await Override(file, token, "LOCK", "V")).StatusCode.Should().Be(HttpStatusCode.Forbidden);
         // The owner's editor holds the lock; the viewer reads it but cannot release, refresh or replace it.
         var ownerToken = (await (await owner.PostAsync($"/api/v1/files/{file}/office", null)).ReadJsonAsync()).GetProperty("accessToken").GetString()!;
@@ -238,6 +257,81 @@ public class WopiTests(ApiFactory factory)
         var refused = await owner.PostAsync($"/api/v1/files/{png}/office", null);
         refused.StatusCode.Should().Be(HttpStatusCode.NotFound);
         JsonDocument.Parse(await refused.Content.ReadAsStringAsync()).RootElement.GetProperty("code").GetString().Should().Be("office_not_supported");
+    }
+
+    /// <summary>"View only" is shown with a watermark and without copying, which BlueOffice cannot do: the built-in editor keeps such files.</summary>
+    [Fact]
+    public async Task A_watermarked_file_does_not_open_in_BlueOffice()
+    {
+        var (owner, _, _) = await factory.CreateUserClientAsync("bien_tap");
+        var (viewer, viewerId, _) = await factory.CreateUserClientAsync("chi_xem");
+        var ws = await StorageTests.PersonalWorkspaceAsync(owner);
+        var file = (await StorageTests.UploadAsync(owner, ws, null, "mat.docx", Docx("mat"))).GetProperty("fileId").GetGuid();
+        var level = (await (await owner.GetAsync("/api/v1/permission-levels")).ReadJsonAsync()).EnumerateArray()
+            .Single(l => l.GetProperty("code").GetString() == "view_only").GetProperty("id").GetGuid();
+        (await owner.PostAsJsonAsync($"/api/v1/items/{file}/permissions",
+            new { targets = new[] { new { kind = "user", id = viewerId } }, levelId = level, notify = false })).EnsureSuccessStatusCode();
+        var refused = await viewer.PostAsync($"/api/v1/files/{file}/office", null);
+        refused.StatusCode.Should().Be(HttpStatusCode.NotFound);
+        JsonDocument.Parse(await refused.Content.ReadAsStringAsync()).RootElement.GetProperty("code").GetString().Should().Be("office_not_supported");
+        (await viewer.GetAsync($"/api/v1/office/config/{file}")).StatusCode.Should().Be(HttpStatusCode.OK);
+    }
+
+    /// <summary>ONLYOFFICE takes no WOPI lock: BlueDrive keeps the two editors from saving over one another.</summary>
+    [Fact]
+    public async Task BlueOffice_and_ONLYOFFICE_do_not_edit_the_same_file_at_once()
+    {
+        var (owner, ownerId, _) = await factory.CreateUserClientAsync("bien_tap");
+        var ws = await StorageTests.PersonalWorkspaceAsync(owner);
+        var file = (await StorageTests.UploadAsync(owner, ws, null, "chung.docx", Docx("goc"))).GetProperty("fileId").GetGuid();
+        using var anon = factory.CreateClient();
+        async Task<int> Callback(int status, string? url = null) => (await (await anon.PostAsJsonAsync($"/api/office/callback/{file}",
+            new { token = CollaborationTests.SignForDocumentServer(new { key = "k", status, url, users = new[] { ownerId.ToString() } }) })).ReadJsonAsync()).GetProperty("error").GetInt32();
+        async Task<JsonElement> Launch() => await (await owner.PostAsync($"/api/v1/files/{file}/office", null)).ReadJsonAsync();
+        async Task<JsonElement> Builtin() => await (await owner.GetAsync($"/api/v1/office/config/{file}")).ReadJsonAsync();
+
+        // Being edited in ONLYOFFICE: BlueOffice reads.
+        (await Callback(1)).Should().Be(0);
+        var launch = await Launch();
+        launch.GetProperty("action").GetString().Should().Be("view");
+        var token = launch.GetProperty("accessToken").GetString()!;
+        async Task<JsonElement> Info() => await (await Wopi(HttpMethod.Get, file.ToString(), token)).ReadJsonAsync();
+        (await Info()).GetProperty("UserCanWrite").GetBoolean().Should().BeFalse();
+        (await Info()).GetProperty("ReadOnly").GetBoolean().Should().BeTrue();
+        var refused = await Override(file, token, "LOCK", "A");
+        refused.StatusCode.Should().Be(HttpStatusCode.Conflict);
+        LockOf(refused).Should().Be("onlyoffice");
+
+        // Closed there, but the save did not come through: still theirs. ONLYOFFICE calls again and the version is stored.
+        (await Callback(2, "http://public.test/office/api/v1/content/none")).Should().Be(1);
+        (await Info()).GetProperty("UserCanWrite").GetBoolean().Should().BeFalse();
+        var before = (await Info()).GetProperty("Version").GetString();
+        var edited = (await StorageTests.UploadAsync(owner, ws, null, "ban-sua.docx", Docx("sua o onlyoffice"))).GetProperty("fileId").GetGuid();
+        var url = (await (await owner.GetAsync($"/api/v1/files/{edited}/download-url")).ReadJsonAsync()).GetProperty("url").GetString();
+        (await Callback(2, $"http://public.test/office{url}")).Should().Be(0);
+        var info = await Info();
+        info.GetProperty("UserCanWrite").GetBoolean().Should().BeTrue();
+        info.GetProperty("Version").GetString().Should().NotBe(before, "a room that began earlier sees a conflict instead of overwriting");
+
+        // Being edited in BlueOffice: ONLYOFFICE reads, and edits again once the lock is gone.
+        (await Override(file, token, "LOCK", "A")).StatusCode.Should().Be(HttpStatusCode.OK);
+        var builtin = await Builtin();
+        builtin.GetProperty("mode").GetString().Should().Be("view");
+        builtin.GetProperty("lockedInBlueOffice").GetBoolean().Should().BeTrue();
+        (await Launch()).GetProperty("action").GetString().Should().Be("edit", "others join in BlueOffice");
+        (await Override(file, token, "UNLOCK", "A")).StatusCode.Should().Be(HttpStatusCode.OK);
+        (await Builtin()).GetProperty("mode").GetString().Should().Be("edit");
+    }
+
+    [Fact]
+    public async Task The_organisation_chooses_which_editor_opens_Office_files()
+    {
+        var admin = await factory.AdminClientAsync();
+        async Task<bool> Preferred() => (await (await admin.GetAsync("/api/v1/wopi/extensions")).ReadJsonAsync()).GetProperty("preferred").GetBoolean();
+        (await Preferred()).Should().BeFalse("the built-in editor until the organisation says otherwise");
+        (await admin.PutAsJsonAsync("/api/v1/settings", new Dictionary<string, object> { ["office.open_in_blueoffice"] = true })).EnsureSuccessStatusCode();
+        try { (await Preferred()).Should().BeTrue(); }
+        finally { (await admin.PutAsJsonAsync("/api/v1/settings", new Dictionary<string, object> { ["office.open_in_blueoffice"] = false })).EnsureSuccessStatusCode(); }
     }
 
     [Fact]

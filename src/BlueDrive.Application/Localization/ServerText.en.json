@@ -146,6 +146,8 @@
  "BlueID từ chối giữ pháp lý cho {0}: {1} {2}": "BlueID refused the legal hold for {0}: {1} {2}",
  "BlueOffice chưa được cấu hình.": "BlueOffice hasn't been configured.",
  "BlueOffice không mở được loại tệp này.": "BlueOffice can't open this file type.",
+ "Tệp này chỉ mở được bằng trình soạn có sẵn.": "This file only opens in the built-in editor.",
+ "Mở tệp Word, Excel, PowerPoint bằng BlueOffice thay cho trình soạn có sẵn (khi hệ thống đã nối với BlueOffice)": "Open Word, Excel and PowerPoint files in BlueOffice instead of the built-in editor (when BlueOffice is connected)",
  "BlueOffice đang không phản hồi, vui lòng thử lại sau.": "BlueOffice isn't responding. Please try again later.",
  "Báo cáo chưa sẵn sàng.": "The report isn't ready yet.",
  "Báo cáo này dành cho quản trị hoặc Quản lý Space (chọn Space của mình).": "This report is for administrators or Space managers (select your Space).",

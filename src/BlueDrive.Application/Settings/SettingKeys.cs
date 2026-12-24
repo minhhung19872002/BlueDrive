@@ -43,6 +43,8 @@ public static class SettingKeys
     public const string SyncJournalRetentionDays = "sync.journal_retention_days";
     public const string SyncPollSeconds = "sync.poll_seconds";
     public const string ShareLinkAllowEdit = "share.link_allow_edit";
+    /// <summary>Office files open in BlueOffice rather than ONLYOFFICE, where BlueOffice is set up and opens the type.</summary>
+    public const string OfficeOpenInBlueOffice = "office.open_in_blueoffice";
     public const string ShareShowFileViewers = "share.show_file_viewers";
     public const string ShareExternal = "share.external";
     public const string ShareAnyoneLinkMaxDays = "share.anyone_link_max_days";
@@ -141,6 +143,7 @@ public static class SettingKeys
         new(GuestAccessExpireDays, 0, "Khách bên ngoài", "Quyền của khách tự hết hạn sau số ngày kể từ lúc cấp hoặc gia hạn (0 = không bắt buộc)", "number"),
         new(ShareShowFileViewers, true, "Chia sẻ", "Người sửa được tệp xem tên người đã mở tệp (tệp trong site còn theo cài đặt ghi tên người xem của BlueSite)", "boolean"),
         new(ShareLinkAllowEdit, true, "Chia sẻ", "Cho phép liên kết chia sẻ cho người không đăng nhập chỉnh sửa tài liệu (Word, Excel, PowerPoint)", "boolean"),
+        new(OfficeOpenInBlueOffice, false, "Lưu trữ", "Mở tệp Word, Excel, PowerPoint bằng BlueOffice thay cho trình soạn có sẵn (khi hệ thống đã nối với BlueOffice)", "boolean"),
         new(DownloadUnusualPerHour, 200, "Giám sát", "Ngưỡng tải xuống bất thường (tệp/giờ)", "number"),
         new(AlertEmailAdmins, true, "Giám sát", "Gửi email cảnh báo cho quản trị viên", "boolean"),
         new(BackupCron, "0 2 * * *", "Sao lưu", "Lịch sao lưu tự động (cron)", "cron"),

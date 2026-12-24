@@ -2064,6 +2064,7 @@
   "blueOffice": {
     "open": "Open in BlueOffice",
     "failed": "BlueOffice could not open this file",
+    "editing": "Open for editing in BlueOffice, so it is read-only here",
     "menu_docx": "BlueDoc document (.docx)",
     "menu_xlsx": "BlueSheet spreadsheet (.xlsx)",
     "menu_pptx": "BlueSlide presentation (.pptx)",

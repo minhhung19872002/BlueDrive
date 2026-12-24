@@ -35,6 +35,7 @@ public static class ApiSetup
         services.AddSingleton<BlueDrive.Api.Wopi.WopiKeys>();
         services.AddSingleton<BlueDrive.Api.Wopi.WopiTokens>();
         services.AddSingleton<BlueDrive.Api.Wopi.WopiDiscovery>();
+        services.AddScoped<BlueDrive.Api.Wopi.WopiAccess>();
         services.AddHttpClient(BlueDrive.Api.Wopi.WopiDiscovery.ClientName, c => c.Timeout = TimeSpan.FromSeconds(20));
         services.AddSignalR();
         services.AddHostedService<BlueDrive.Api.Realtime.RealtimeRelay>();

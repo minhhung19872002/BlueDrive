@@ -16,6 +16,8 @@ export interface OfficeEditorConfig {
   watermark?: boolean
   /** OD-130: who has the file open in Word, Excel or PowerPoint on a computer; it opens read-only here meanwhile. */
   lockedBy?: string | null
+  /** Read-only because people edit the file in BlueOffice. */
+  lockedInBlueOffice?: boolean
 }
 
 export interface CreateDocumentRequest {

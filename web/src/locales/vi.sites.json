@@ -2064,6 +2064,7 @@
   "blueOffice": {
     "open": "Mở bằng BlueOffice",
     "failed": "BlueOffice không mở được tệp này",
+    "editing": "Đang được sửa trong BlueOffice, ở đây chỉ xem",
     "menu_docx": "Tài liệu BlueDoc (.docx)",
     "menu_xlsx": "Bảng tính BlueSheet (.xlsx)",
     "menu_pptx": "Bản trình chiếu BlueSlide (.pptx)",

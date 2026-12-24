@@ -44,6 +44,7 @@ PICKER = {
 BLUE_OFFICE = {
     "open": ("Open in BlueOffice", "Mở bằng BlueOffice"),
     "failed": ("BlueOffice could not open this file", "BlueOffice không mở được tệp này"),
+    "editing": ("Open for editing in BlueOffice, so it is read-only here", "Đang được sửa trong BlueOffice, ở đây chỉ xem"),
     # "New" entries when BlueOffice creates the type (Blue naming: no Microsoft product names as labels).
     "menu_docx": ("BlueDoc document (.docx)", "Tài liệu BlueDoc (.docx)"),
     "menu_xlsx": ("BlueSheet spreadsheet (.xlsx)", "Bảng tính BlueSheet (.xlsx)"),

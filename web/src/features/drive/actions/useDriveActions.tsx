@@ -35,6 +35,7 @@ import { showApiError } from '@/api/errors'
 import { addTemplate } from '@/api/libraries'
 import { qk } from '@/api/queryKeys'
 import { desktopAppOf, editorUrl, isOfficeEditable, isOfficeFile, needsOfficeViewer } from '@/features/office/officeFiles'
+import { useEditorUrl } from '@/features/office/useOfficeNewMenu'
 import AccessDialog, { type AccessTarget } from '@/features/sharing/AccessDialog'
 import FileRequestModal from '@/features/sharing/FileRequestModal'
 import ShareDialog, { type ShareTarget } from '@/features/sharing/ShareDialog'
@@ -154,6 +155,7 @@ export function useDriveActions(options: DriveActionsOptions = {}) {
     { successMessage: t('drive.renamed'), invalidate: [qk.drive], onSuccess: () => setRenaming(null) },
   )
 
+  const officeUrl = useEditorUrl()
   const open = useCallback(
     (item: DriveItem) => {
       // A shortcut whose target one may not open: "Bạn cần quyền truy cập"; a target gone: say so.
@@ -168,10 +170,10 @@ export function useDriveActions(options: DriveActionsOptions = {}) {
       // "Mở bằng trình soạn thảo" still edits them.
       // Inside ONLYOFFICE Desktop Editors: the document opens as an editor tab of the desktop app.
       else if (needsOfficeViewer(item.extension) && ooOpenDocument(editorUrl(item.id), item.extension)) return
-      else if (needsOfficeViewer(item.extension)) navigate(editorUrl(item.id))
+      else if (needsOfficeViewer(item.extension)) navigate(officeUrl(item))
       else setViewerId(item.id)
     },
-    [navigate, onOpenFolder, personalWorkspaceId, t],
+    [navigate, officeUrl, onOpenFolder, personalWorkspaceId, t],
   )
 
   const saveAsTemplate = useApiMutation(
@@ -421,7 +423,7 @@ export function useDriveActions(options: DriveActionsOptions = {}) {
           return open(single)
         case 'openEditor':
         case 'openEditorView':
-          return navigate(editorUrl(single.id, action === 'openEditorView'))
+          return navigate(officeUrl(single, action === 'openEditorView'))
         case 'openDesktop':
           return void openInDesktopApp(single.id, desktopAppOf(single.extension) ?? 'Office')
         case 'download':
@@ -456,7 +458,7 @@ export function useDriveActions(options: DriveActionsOptions = {}) {
           return remove(items)
       }
     },
-    [addShortcut, copyLink, copyTo, details, download, info, manageAccess, moveTo, navigate, open, pin, remove, removeShortcuts, saveAsTemplate, setStar, share],
+    [addShortcut, copyLink, copyTo, details, download, info, manageAccess, moveTo, navigate, open, pin, remove, removeShortcuts, saveAsTemplate, setStar, share, officeUrl],
   )
 
   const dialogs: ReactNode = (

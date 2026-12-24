@@ -52,6 +52,19 @@ public static class WopiUtf7
 {
     private const string Alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
 
+    public static string Encode(string value)
+    {
+        var sb = new System.Text.StringBuilder(value.Length);
+        for (var i = 0; i < value.Length;)
+        {
+            if (char.IsAsciiLetterOrDigit(value[i]) || " '(),-./:?_".Contains(value[i])) { sb.Append(value[i++]); continue; }
+            var start = i;
+            while (i < value.Length && !char.IsAsciiLetterOrDigit(value[i]) && !" '(),-./:?_".Contains(value[i])) i++;
+            sb.Append('+').Append(Convert.ToBase64String(Encoding.BigEndianUnicode.GetBytes(value[start..i])).TrimEnd('=')).Append('-');
+        }
+        return sb.ToString();
+    }
+
     public static string Decode(string value)
     {
         var sb = new System.Text.StringBuilder(value.Length);

@@ -22,7 +22,8 @@ import { getDownloadUrl, getFile, setFavorite, startDownload } from '@/api/drive
 import { getErrorMessage, showApiError } from '@/api/errors'
 import { listBlueOfficeExtensions } from '@/api/office'
 import { qk } from '@/api/queryKeys'
-import { desktopAppOf, editorUrl, isOfficeEditable, isOfficeFile } from '@/features/office/officeFiles'
+import { desktopAppOf, isOfficeEditable, isOfficeFile } from '@/features/office/officeFiles'
+import { useEditorUrl } from '@/features/office/useOfficeNewMenu'
 import { openInDesktopApp } from '@/features/office/openInDesktop'
 import AccessDialog, { type AccessTarget } from '@/features/sharing/AccessDialog'
 import ShareDialog from '@/features/sharing/ShareDialog'
@@ -158,10 +159,11 @@ export default function FileViewer({ fileId, onClose, prevId, nextId, onNavigate
   const desktopApp = inVault ? null : desktopAppOf(f?.extension)
   const office = !!f && isOfficeFile(f.extension) && !f.contentBlocked
   const officeEditable = office && isOfficeEditable(f.extension) && f.access.canEdit && !f.access.workspaceLocked
-  const openEditor = () => f && navigate(editorUrl(f.id, !officeEditable))
+  const officeUrl = useEditorUrl()
+  const openEditor = () => f && navigate(officeUrl(f, !officeEditable))
   // BlueOffice through WOPI, when the installation has it and it opens this type.
   const blueOfficeTypes = useQuery({ queryKey: ['blueoffice', 'extensions'], queryFn: listBlueOfficeExtensions, staleTime: 60 * 60 * 1000 })
-  const blueOffice = !!f && !f.contentBlocked && (blueOfficeTypes.data?.open ?? []).includes((f.extension ?? '').toLowerCase().replace(/^\./, ''))
+  const blueOffice = !!f && !f.contentBlocked && !f.watermark && !(office && blueOfficeTypes.data?.preferred) && (blueOfficeTypes.data?.open ?? []).includes((f.extension ?? '').toLowerCase().replace(/^\./, ''))
   const officeLabel = officeEditable ? t('collab.office.openInEditor') : t('collab.office.openInViewer')
 
   const side = (

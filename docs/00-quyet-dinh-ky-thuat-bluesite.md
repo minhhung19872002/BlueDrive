@@ -1678,3 +1678,14 @@ Mã ở `src/BlueDrive.Api/BlueAdmin/`, phép thử `BlueAdminContractTests`.
   người vốn có quyền ở đó.
 - **Dựng lại mô hình quyền (2026-12-24).** `scope_grants` của mọi gốc được đọc và lưu một lượt. Trước đó mỗi Space / kho cá nhân một lần `SaveChanges`, mỗi lần EF quét lại mọi dòng đang theo dõi, nên
   thời gian tăng theo bình phương: thêm 300 nhóm mất 138 giây, nay 5 giây (máy dev). Việc này giữ khoá phép chiếu, nên trong lúc đó mọi thay đổi thành viên phải chờ. Phép thử đếm số lần lưu, không đo giờ.
+- **Chỉ tiếng Anh và tiếng Việt (OD-021, SP-326, 2026-12-24).** Quyết định của chủ sản phẩm: không thêm ngôn ngữ giao diện. Tiếng Anh là mặc định ở mọi nơi. Câu hỏi quyền của điện thoại, tên cơ quan, đơn
+  vị và danh mục của máy chủ mới cài là tiếng Anh; máy chủ đang chạy giữ dữ liệu đã có.
+- **Không mua ONLYOFFICE bản di động (OD-193, 2026-12-24).** Quyết định của chủ sản phẩm: dùng BlueOffice. ONLYOFFICE miễn phí trên web giữ nguyên cho tới khi BlueOffice mở, sửa, lưu và mở lại tệp mẫu không mất gì.
+- **SP-307 tài khoản Google cá nhân (2026-12-24).** Uỷ quyền toàn miền chỉ có ở Google Workspace. Không nhập quản trị viên thì service account đọc với tư cách chính nó, và thư mục được chia sẻ cho nó hiện như ổ
+  chung. Quyền và phiên bản cũ không chuyển theo cách này. Phép thử với Google thật chỉ chạy khi có `GOOGLE_LIVE_KEY`, `GOOGLE_LIVE_FOLDER`; khoá nằm ngoài kho.
+- **BlueOffice, hợp đồng WOPI 1.2 (2026-12-24).** Công tắc `office.open_in_blueoffice` (Cài đặt, nhóm Lưu trữ, mặc định tắt): bật thì tệp Office mở bằng BlueOffice ở những loại nó mở được; tệp có
+  watermark, hoặc BlueOffice không phản hồi, thì dùng trình soạn có sẵn. Một tệp chỉ sửa ở một trình soạn: đang sửa ở ONLYOFFICE thì khoá WOPI bị từ chối (409, `onlyoffice`) cho tới khi ONLYOFFICE
+  lưu xong; đang có khoá WOPI thì ONLYOFFICE mở chỉ xem. `PUT_RELATIVE` tạo bản sao cạnh tệp và không ghi đè tên đã có (thay cho 501 trước đây). Thẻ sắp hết hạn: BlueOffice gửi `App_TokenExpiring`,
+  trang chứa xin thẻ mới và gửi `Host_AccessToken` (hạn là mili giây từ 1970 UTC). Bật công tắc ở bản thật chỉ sau khi thử tệp mẫu không mất gì và chủ sản phẩm đồng ý.
+- **Đăng nhập bị từ chối (2026-12-24).** Tài khoản không có giấy phép từng bị đưa vòng vô hạn giữa BlueDrive và BlueID, vì `/login?error=…` chuyển về trang chủ rồi đăng nhập lại. Nay máy chủ gửi **mã**
+  (`not_licensed`, `no_organization`, `signin_failed`), trang `/login` hiện lý do và không tự đăng nhập lại; chữ trên URL không bao giờ được hiện.

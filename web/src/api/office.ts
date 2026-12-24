@@ -47,6 +47,8 @@ export const createDesktopLink = (fileId: string) => api.post<DesktopLink>(`/fil
 export interface BlueOfficeExtensions {
   open: string[]
   create: string[]
+  /** The organisation opens these types in BlueOffice instead of the built-in editor. */
+  preferred: boolean
 }
 
 export const listBlueOfficeExtensions = () => api.get<BlueOfficeExtensions>('/wopi/extensions').then((r) => r.data)

@@ -4,10 +4,12 @@ import { CloseOutlined } from '@ant-design/icons'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import VaultWatch from '@/features/drive/vault/VaultWatch'
 import { useTranslation } from 'react-i18next'
-import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
-import { getErrorMessage } from '@/api/errors'
+import { Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom'
+import { isAxiosError } from 'axios'
+import { getErrorMessage, type ProblemDetails } from '@/api/errors'
 import { getFile } from '@/api/drive'
 import { launchBlueOffice } from '@/api/office'
+import { editorUrl } from '@/features/office/officeFiles'
 import ShareDialog from '@/features/sharing/ShareDialog'
 
 /** A WOPI PostMessage message (strings on the wire: { MessageId, SendTime, Values }). */
@@ -66,10 +68,20 @@ export default function BlueOfficePage() {
       else if (m.MessageId === 'UI_FileVersions') navigate(`/files/${id}?tab=versions`)
       // Renamed in the editor (RENAME_FILE): the file's name and its folder list are stale.
       else if (m.MessageId === 'File_Rename') void queryClient.invalidateQueries()
+      // The access token ends soon (a document open all day): a new one, without loading the page again. Not given: the editor says so.
+      else if (m.MessageId === 'App_TokenExpiring')
+        launchBlueOffice(id, params.get('action') === 'view' ? 'view' : undefined)
+          .then((next) =>
+            frame.current?.contentWindow?.postMessage(
+              JSON.stringify({ MessageId: 'Host_AccessToken', SendTime: Date.now(), Values: { AccessToken: next.accessToken, AccessTokenTtl: next.accessTokenTtl } }),
+              editorOrigin,
+            ),
+          )
+          .catch(() => undefined)
     }
     window.addEventListener('message', onMessage)
     return () => window.removeEventListener('message', onMessage)
-  }, [editorOrigin, id, navigate, queryClient])
+  }, [editorOrigin, id, navigate, params, queryClient])
 
   /** The editor may talk to the host from now on (sent each time the frame loads a page). */
   const ready = () => {
@@ -77,6 +89,10 @@ export default function BlueOfficePage() {
     frame.current?.contentWindow?.postMessage(JSON.stringify({ MessageId: 'Host_PostmessageReady', SendTime: Date.now(), Values: {} }), editorOrigin)
   }
 
+  // Not a file for BlueOffice (its type, a watermark), or BlueOffice is down: the built-in editor.
+  const code = isAxiosError<ProblemDetails>(launch.error) ? launch.error.response?.data?.code : undefined
+  if (code === 'office_not_supported' || code === 'office_unavailable' || code === 'office_not_configured')
+    return <Navigate to={editorUrl(id, params.get('action') === 'view')} replace />
   if (launch.isError) {
     return <Result status="warning" title={t('blueOffice.failed')} subTitle={getErrorMessage(launch.error)} extra={<Button onClick={close}>{t('common.close')}</Button>} />
   }

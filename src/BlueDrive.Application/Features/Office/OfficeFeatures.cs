@@ -46,14 +46,17 @@ public sealed class GetOfficeConfigHandler(IAppDbContext db, ICurrentUser me, IR
         var mayChange = true;
         try { await libraries.EnsureMayChangeContentAsync(f, uid, ct); }
         catch (AppException) { mayChange = false; }
-        // OD-130: open in Word, Excel or PowerPoint on somebody's computer — read-only here until they close it.
-        var holder = await DesktopLocks.HolderAsync(db, f.Id, clock.GetUtcNow().UtcDateTime, ct);
-        if (holder is not null) mayChange = false;
+        // OD-130: open in Word, Excel or PowerPoint on somebody's computer, or in BlueOffice — read-only here until they close it: two
+        // editors that do not know each other would save over one another.
+        var now = clock.GetUtcNow().UtcDateTime;
+        var holder = await DesktopLocks.HolderAsync(db, f.Id, now, ct);
+        var held = await DesktopLocks.AnyAsync(db, f.Id, now, ct);
+        if (held) mayChange = false;
         var full = await quota.IsFullAsync(f.WorkspaceId, ct); // spec 8.2: no new versions when full
         var canEdit = !q.ForceView && access.CanEdit && office.CanEdit(f.Extension) && mayChange && versionId == f.CurrentVersionId && !full;
         // Comments are saved into the document (a new version), so they change it: who was given "Bình luận" (or more) on the document
         // itself, or whose role may change documents. Only being a member of the group (capped by a "Chỉ xem" role) views.
-        var canComment = !q.ForceView && !canEdit && rights.Has(Domain.Permissions.AccessRight.Comment) && versionId == f.CurrentVersionId && !full && holder is null
+        var canComment = !q.ForceView && !canEdit && rights.Has(Domain.Permissions.AccessRight.Comment) && versionId == f.CurrentVersionId && !full && !held
                          && (await perms.HasAsync(uid, Perm.DocEdit, ct)
                              || (await engine.ExplainAsync(uid, f.Id, ct)).Sources.Any(s => s.Origin != Domain.Enums.AclSource.SpaceDefault
                                                                                           && s.Rights.Has(Domain.Permissions.AccessRight.Comment)));
@@ -71,6 +74,7 @@ public sealed class GetOfficeConfigHandler(IAppDbContext db, ICurrentUser me, IR
         {
             Watermark = watermark,
             LockedBy = holder is { } h ? await db.Users.Where(u => u.Id == h).Select(u => u.FullName).FirstOrDefaultAsync(ct) : null,
+            LockedInBlueOffice = held && holder is null,
         };
         await RecentTracker.TouchAsync(db, uid, f.Id, canEdit ? "edit" : "view", clock.GetUtcNow().UtcDateTime, ct);
         await audit.LogAsync(new AuditEntry(AuditAction.View, ResourceType.File, f.Id, f.Name, f.WorkspaceId, new { office = config.Mode }), ct);
@@ -100,7 +104,7 @@ public sealed class GetPublicOfficeConfigHandler(IAppDbContext db, IPublicLinkTi
         var download = await PublicLinks.CanDownloadAsync(auth, link, t.UserId, ResourceType.File, f.Id, ct);
         // Restricted link: the visitor's own rights (they are signed in and may see the item). "Anyone with the link" as editor: the
         // link creator's right to edit, unless the administrator turned link editing off.
-        var edit = office.CanEdit(f.Extension) && await DesktopLocks.HolderAsync(db, f.Id, clock.GetUtcNow().UtcDateTime, ct) is null && (link.RequireLogin
+        var edit = office.CanEdit(f.Extension) && !await DesktopLocks.AnyAsync(db, f.Id, clock.GetUtcNow().UtcDateTime, ct) && (link.RequireLogin
             ? me.UserId is { } visitor && (await auth.GetAccessAsync(visitor, ResourceType.File, f.Id, ct)).CanEdit
             : link.AllowEdit && link.CreatedBy is { } owner && await settings.GetAsync(SettingKeys.ShareLinkAllowEdit, true, ct)
               && (await auth.GetAccessAsync(owner, ResourceType.File, f.Id, ct)).CanEdit);
@@ -184,7 +188,15 @@ public sealed class OfficeCallbackHandler(IAppDbContext db, IOfficeEditorProvide
     {
         var cb = office.ParseCallback(cmd.Body, cmd.AuthorizationHeader);
         if (cb is null) return 1;
-        editing.OnCallback(cmd.FileId, cb.Status, cb.Users);
+        // Closed with changes (2): still theirs until those are stored, so that no other editor starts from the older version.
+        if (cb.Status != 2) editing.OnCallback(cmd.FileId, cb.Status, cb.Users);
+        var error = await SaveAsync(cmd, cb, ct);
+        if (cb.Status == 2 && error == 0) editing.OnCallback(cmd.FileId, cb.Status, cb.Users);
+        return error;
+    }
+
+    private async Task<int> SaveAsync(OfficeCallbackCommand cmd, OfficeCallback cb, CancellationToken ct)
+    {
         if (cb.Status is not (2 or 6) || string.IsNullOrEmpty(cb.DownloadUrl)) return 0;
         var file = await db.Files.FirstOrDefaultAsync(f => f.Id == cmd.FileId && !f.IsDeleted, ct);
         if (file is null) return 1;

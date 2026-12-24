@@ -16,7 +16,7 @@ namespace BlueDrive.IntegrationTests;
 [Collection(ApiCollection.Name)]
 public class CollaborationTests(ApiFactory factory)
 {
-    private static string SignForDocumentServer(object payload)
+    internal static string SignForDocumentServer(object payload)
         => new JsonWebTokenHandler().CreateToken(System.Text.Json.JsonSerializer.Serialize(payload),
             new SigningCredentials(new SymmetricSecurityKey(Encoding.UTF8.GetBytes(ApiFactory.OnlyOfficeSecret)), SecurityAlgorithms.HmacSha256));
 

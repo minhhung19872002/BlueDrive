@@ -19,6 +19,10 @@ public static class DesktopLocks
         value?.StartsWith(Prefix, StringComparison.Ordinal) == true && value.Split(':') is [_, var id, var user]
         && Guid.TryParse(id, out var l) && Guid.TryParse(user, out var u) ? (l, u) : null;
 
+    /// <summary>A desktop program or BlueOffice has the file open for editing now.</summary>
+    public static Task<bool> AnyAsync(IAppDbContext db, Guid fileId, DateTime now, CancellationToken ct) =>
+        db.WopiLocks.AsNoTracking().AnyAsync(l => l.FileId == fileId && l.ExpiresAt > now, ct);
+
     /// <summary>Who has the file open for editing in a desktop program now; null when nobody.</summary>
     public static async Task<Guid?> HolderAsync(IAppDbContext db, Guid fileId, DateTime now, CancellationToken ct) =>
         Read(await db.WopiLocks.AsNoTracking().Where(l => l.FileId == fileId && l.ExpiresAt > now && l.Lock.StartsWith(Prefix)).Select(l => l.Lock).FirstOrDefaultAsync(ct))?.User;
