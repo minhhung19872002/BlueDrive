@@ -39,9 +39,9 @@ public sealed class ConditionsMonitor : IDisposable
     /// <summary>Current reason to pause, or null.</summary>
     public static string? Reason(AppSettings s, bool metered, bool onBattery, int batteryPercent)
     {
-        if (s.PauseOnMetered && metered) return "Đã tạm dừng: đang dùng mạng tính phí (có thể đổi trong Cài đặt → Mạng).";
+        if (s.PauseOnMetered && metered) return Tr("Đã tạm dừng: đang dùng mạng tính phí (có thể đổi trong Cài đặt → Mạng).");
         if (s.PauseOnLowBattery && onBattery && batteryPercent < LowBatteryPercent)
-            return $"Đã tạm dừng: pin dưới {LowBatteryPercent}% và không cắm sạc (có thể đổi trong Cài đặt → Mạng).";
+            return Tr($"Đã tạm dừng: pin dưới {LowBatteryPercent}% và không cắm sạc (có thể đổi trong Cài đặt → Mạng).");
         return null;
     }
 

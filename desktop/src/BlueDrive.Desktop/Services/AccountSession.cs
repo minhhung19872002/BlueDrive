@@ -78,17 +78,17 @@ public sealed class AccountSession : IAsyncDisposable, IBackupAccount
             if (s.State != AgentState.Syncing) Transfer = null;
             var conflicts = Conflicts().Count;
             if (lastConflicts >= 0 && conflicts > lastConflicts)
-                Notify?.Invoke("Có xung đột mới", "Một tệp đã bị sửa ở cả máy này và nơi khác. BlueDrive đã giữ cả hai bản — mở BlueDrive để chọn bản giữ lại.");
+                Notify?.Invoke(Tr("Có xung đột mới"), Tr("Một tệp đã bị sửa ở cả máy này và nơi khác. BlueDrive đã giữ cả hai bản — mở BlueDrive để chọn bản giữ lại."));
             lastConflicts = conflicts;
             if (s.State != lastState && s.State is AgentState.NeedsSignIn or AgentState.Revoked or AgentState.UpdateRequired or AgentState.Error)
                 Notify?.Invoke(StateTitle(s.State), s.Message);
             // Out of space (413): the changes stay on this computer and go up once space is freed (spec 6.5).
-            var full = s.Problems.FirstOrDefault(p => p.Contains("Không đủ dung lượng", StringComparison.Ordinal));
+            var full = s.Problems.FirstOrDefault(p => OutOfSpace.Any(t => p.Contains(t, StringComparison.Ordinal)));
             if (full is not null && !quotaWarned)
-                Notify?.Invoke("Hết dung lượng BlueDrive", "Một số tệp chưa tải lên được vì hết dung lượng. Thay đổi vẫn được giữ trên máy và sẽ tự tải lên khi có chỗ trống.");
+                Notify?.Invoke(Tr("Hết dung lượng BlueDrive"), Tr("Một số tệp chưa tải lên được vì hết dung lượng. Thay đổi vẫn được giữ trên máy và sẽ tự tải lên khi có chỗ trống."));
             quotaWarned = full is not null;
             if (s.State == AgentState.Idle && QuotaPercent >= 95 && lastState == AgentState.Syncing)
-                Notify?.Invoke("Sắp hết dung lượng", $"Bạn đã dùng {QuotaPercent}% dung lượng BlueDrive.");
+                Notify?.Invoke(Tr("Sắp hết dung lượng"), Tr($"Bạn đã dùng {QuotaPercent}% dung lượng BlueDrive."));
             lastState = s.State;
             Changed?.Invoke(this);
         };
@@ -160,8 +160,10 @@ public sealed class AccountSession : IAsyncDisposable, IBackupAccount
     }
 
     private Dictionary<string, string> _explorerStates = new(StringComparer.OrdinalIgnoreCase);
-    private const string ErrorPrefix = "Lỗi đồng bộ — ";
-    private const string ConflictText = "Có xung đột — mở BlueDrive để chọn bản giữ lại";
+    /// <summary>How the server's refusals for lack of space start (ServerText.en.json), in both of its languages.</summary>
+    private static readonly string[] OutOfSpace = ["Not enough storage", "Không đủ dung lượng"];
+    private static string ErrorPrefix => Tr("Lỗi đồng bộ — ");
+    private static string ConflictText => Tr("Có xung đột — mở BlueDrive để chọn bản giữ lại");
 
     /// <summary>
     /// Explorer shows BlueDrive's own state next to the sync status (spec 7.2): "Đang được … chỉnh sửa trực tuyến" for documents being
@@ -173,7 +175,7 @@ public sealed class AccountSession : IAsyncDisposable, IBackupAccount
         var wanted = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         foreach (var (id, e) in Editing)
             if (Read(db => LocalIndex.AbsPathOf(db, Config.SyncFolder, id), null) is { } path)
-                wanted[path] = $"Đang được {string.Join(", ", e.Editors.Take(3))} chỉnh sửa trực tuyến";
+                wanted[path] = Tr($"Đang được {string.Join(", ", e.Editors.Take(3))} chỉnh sửa trực tuyến");
         foreach (var c in Conflicts()) wanted[Agent.LocalPathOf(c.RootId, c.ConflictPath)] = ConflictText;
         // Refused by the server (format not allowed, out of space, no right…): the file says why instead of looking like it is still syncing.
         foreach (var p in Agent.Status.Problems)
@@ -245,7 +247,7 @@ public sealed class AccountSession : IAsyncDisposable, IBackupAccount
                 .Where(n => n.Type == "share" && DateTime.SpecifyKind(n.CreatedAt, DateTimeKind.Utc) > _sharesSince).OrderBy(n => n.CreatedAt).ToList();
             if (fresh.Count == 0) return;
             _sharesSince = DateTime.SpecifyKind(fresh[^1].CreatedAt, DateTimeKind.Utc);
-            foreach (var n in fresh.TakeLast(3)) Notify?.Invoke("Chia sẻ mới cho bạn", n.Title);
+            foreach (var n in fresh.TakeLast(3)) Notify?.Invoke(Tr("Chia sẻ mới cho bạn"), n.Title);
         }
         catch (Exception ex) when (ex is RemoteTransientException or RemotePermanentException or RemoteNotFoundException or SignInRequiredException) { }
         finally { Interlocked.Exchange(ref _checkingShares, 0); }
@@ -253,9 +255,9 @@ public sealed class AccountSession : IAsyncDisposable, IBackupAccount
 
     public static string StateTitle(AgentState s) => s switch
     {
-        AgentState.NeedsSignIn or AgentState.Revoked => "Cần đăng nhập lại",
-        AgentState.UpdateRequired => "Cần cập nhật BlueDrive",
-        AgentState.Error => "BlueDrive gặp lỗi",
+        AgentState.NeedsSignIn or AgentState.Revoked => Tr("Cần đăng nhập lại"),
+        AgentState.UpdateRequired => Tr("Cần cập nhật BlueDrive"),
+        AgentState.Error => Tr("BlueDrive gặp lỗi"),
         _ => "BlueDrive",
     };
 

@@ -16,10 +16,10 @@ public partial class VaultWindow : Window
         DataContext = vm;
         InitializeComponent();
         vm.PickFiles = async () =>
-            [.. (await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions { Title = "Thêm vào Kho cá nhân", AllowMultiple = true })).Select(f => f.TryGetLocalPath()).OfType<string>()];
-        vm.SaveAs = async name => (await StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions { Title = "Lưu bản sao", SuggestedFileName = name }))?.TryGetLocalPath();
-        vm.AskFolderName = () => Dialogs.AskAsync(this, "Thư mục mới", "Tên thư mục", "Tạo");
-        vm.ConfirmDelete = name => Dialogs.ConfirmAsync(this, "Xóa khỏi Kho cá nhân", $"Chuyển \"{name}\" vào thùng rác? Mục này chỉ thấy được trong thùng rác khi kho đang mở.", "Xóa");
+            [.. (await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions { Title = Tr("Thêm vào Kho cá nhân"), AllowMultiple = true })).Select(f => f.TryGetLocalPath()).OfType<string>()];
+        vm.SaveAs = async name => (await StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions { Title = Tr("Lưu bản sao"), SuggestedFileName = name }))?.TryGetLocalPath();
+        vm.AskFolderName = () => Dialogs.AskAsync(this, Tr("Thư mục mới"), Tr("Tên thư mục"), Tr("Tạo"));
+        vm.ConfirmDelete = name => Dialogs.ConfirmAsync(this, Tr("Xóa khỏi Kho cá nhân"), Tr($"Chuyển \"{name}\" vào thùng rác? Mục này chỉ thấy được trong thùng rác khi kho đang mở."), Tr("Xóa"));
         AddHandler(DragDrop.DropEvent, (_, e) =>
             _ = vm.AddFilesAsync([.. (e.DataTransfer.TryGetFiles() ?? []).Select(f => f.TryGetLocalPath()).OfType<string>().Where(File.Exists)]));
         List.DoubleTapped += (_, e) =>

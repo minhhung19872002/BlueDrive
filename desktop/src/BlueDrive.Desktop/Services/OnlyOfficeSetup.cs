@@ -47,7 +47,7 @@ public static class OnlyOfficeSetup
 
     /// <summary>
     /// Downloads (or takes <paramref name="localInstaller"/>), verifies and installs ONLYOFFICE, then the provider for <paramref name="server"/>.
-    /// Returns DesktopEditors.exe. Throws <see cref="InvalidOperationException"/> with a Vietnamese message on failure.
+    /// Returns DesktopEditors.exe. Throws <see cref="InvalidOperationException"/> with a message for the user on failure.
     /// </summary>
     public static async Task<string> InstallAsync(string server, IProgress<string>? progress = null, string? localInstaller = null,
         HttpClient? http = null, CancellationToken ct = default)
@@ -59,10 +59,10 @@ public static class OnlyOfficeSetup
         {
             var url = InstallerUrl(RuntimeInformation.OSArchitecture);
             installer = Path.Combine(temp, Path.GetFileName(url));
-            progress?.Report("Đang tải ONLYOFFICE Desktop Editors…");
+            progress?.Report(Tr("Đang tải ONLYOFFICE Desktop Editors…"));
             using var client = http is null ? new HttpClient { Timeout = TimeSpan.FromMinutes(30) } : null;
             using var res = await (http ?? client!).GetAsync(url, HttpCompletionOption.ResponseHeadersRead, ct);
-            if (!res.IsSuccessStatusCode) throw new InvalidOperationException($"Không tải được bộ cài ONLYOFFICE ({(int)res.StatusCode}).");
+            if (!res.IsSuccessStatusCode) throw new InvalidOperationException(Tr($"Không tải được bộ cài ONLYOFFICE ({(int)res.StatusCode})."));
             var total = res.Content.Headers.ContentLength;
             await using (var src = await res.Content.ReadAsStreamAsync(ct))
             await using (var dst = File.Create(installer))
@@ -77,16 +77,16 @@ public static class OnlyOfficeSetup
                     if (total > 0 && done - lastReport > total / 50)
                     {
                         lastReport = done;
-                        progress?.Report($"Đang tải ONLYOFFICE Desktop Editors… {done * 100 / total}%");
+                        progress?.Report(Tr($"Đang tải ONLYOFFICE Desktop Editors… {done * 100 / total}%"));
                     }
                 }
             }
         }
-        progress?.Report("Đang kiểm tra chữ ký số của bộ cài…");
+        progress?.Report(Tr("Đang kiểm tra chữ ký số của bộ cài…"));
         if (!File.Exists(installer) || !IsSignedBy(installer))
-            throw new InvalidOperationException("Bộ cài ONLYOFFICE không có chữ ký số hợp lệ của Ascensio System SIA nên không được cài.");
+            throw new InvalidOperationException(Tr("Bộ cài ONLYOFFICE không có chữ ký số hợp lệ của Ascensio System SIA nên không được cài."));
 
-        progress?.Report("Đang cài ONLYOFFICE Desktop Editors…");
+        progress?.Report(Tr("Đang cài ONLYOFFICE Desktop Editors…"));
         var staging = OnlyOfficeService.StageProvider(server);
         var target = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "ONLYOFFICE", "DesktopEditors", "providers", OnlyOfficeService.ProviderFolder);
         // One elevation for both steps: the installer (per machine) and the provider in its Program Files folder.
@@ -96,7 +96,7 @@ public static class OnlyOfficeSetup
             using var p = Process.Start(new ProcessStartInfo("cmd.exe", cmd) { UseShellExecute = true, Verb = "runas", WindowStyle = ProcessWindowStyle.Hidden })!;
             await p.WaitForExitAsync(ct);
         }
-        catch (System.ComponentModel.Win32Exception) { throw new InvalidOperationException("Cần quyền quản trị để cài ONLYOFFICE Desktop Editors."); }
+        catch (System.ComponentModel.Win32Exception) { throw new AdministratorDeclinedException(Tr("Cần quyền quản trị để cài ONLYOFFICE Desktop Editors.")); }
         finally
         {
             try { Directory.Delete(Path.GetDirectoryName(staging)!, recursive: true); }
@@ -107,7 +107,7 @@ public static class OnlyOfficeSetup
                 catch (IOException) { }
             }
         }
-        var exe = OnlyOfficeService.FindEditors() ?? throw new InvalidOperationException("Cài ONLYOFFICE Desktop Editors không thành công.");
+        var exe = OnlyOfficeService.FindEditors() ?? throw new InvalidOperationException(Tr("Cài ONLYOFFICE Desktop Editors không thành công."));
         if (OnlyOfficeService.State(exe, server) != ProviderState.Ready) OnlyOfficeService.InstallProvider(exe, server);
         Log.Information("Đã cài ONLYOFFICE Desktop Editors {Version}", VersionOf(exe));
         return exe;
@@ -184,3 +184,6 @@ public static class OnlyOfficeSetup
     [DllImport("wintrust.dll", ExactSpelling = true, CharSet = CharSet.Unicode)]
     private static extern int WinVerifyTrust(IntPtr hwnd, ref Guid pgActionID, ref WinTrustData pWVTData);
 }
+
+/// <summary>The person said no to the administrator prompt.</summary>
+public sealed class AdministratorDeclinedException(string message) : InvalidOperationException(message);

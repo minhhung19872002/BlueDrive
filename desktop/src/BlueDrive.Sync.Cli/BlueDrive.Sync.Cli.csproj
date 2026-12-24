@@ -11,4 +11,8 @@
     <ProjectReference Include="..\BlueDrive.Sync.Agent\BlueDrive.Sync.Agent.csproj" />
     <ProjectReference Include="..\BlueDrive.Sync.Windows\BlueDrive.Sync.Windows.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <!-- Tr("…"): texts of the app in its language (DesktopText). -->
+    <Using Include="BlueDrive.Sync.Core.DesktopText" Static="true" />
+  </ItemGroup>
 </Project>

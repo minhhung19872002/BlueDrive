@@ -9,6 +9,9 @@
     <Description>BlueDrive Desktop UI tests: view models and headless rendering of every window (Windows only).</Description>
   </PropertyGroup>
   <ItemGroup>
+    <Compile Include="../TestLanguage.cs" Link="TestLanguage.cs" />
+  </ItemGroup>
+  <ItemGroup>
     <PackageReference Include="Avalonia.Headless.XUnit" Version="12.2.1" />
     <PackageReference Include="FluentAssertions" Version="7.2.2" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.14.2" />

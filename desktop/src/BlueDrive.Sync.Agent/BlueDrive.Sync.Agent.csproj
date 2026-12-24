@@ -16,4 +16,8 @@
   <ItemGroup>
     <PackageReference Include="System.Security.Cryptography.ProtectedData" Version="10.0.15" />
   </ItemGroup>
+  <ItemGroup>
+    <!-- Tr("…"): texts of the app in its language (DesktopText). -->
+    <Using Include="BlueDrive.Sync.Core.DesktopText" Static="true" />
+  </ItemGroup>
 </Project>

@@ -24,11 +24,11 @@ public static class Uninstaller
         var settings = AppSettings.Load(baseDir);
         var accounts = store.Load();
         var backup = new FolderBackup(() => settings, () => settings.Save(baseDir), knownFolders ?? new WindowsKnownFolders());
-        var backedUp = settings.FolderBackups.Count == 0 ? "" : $"\n\nTrong đó có {string.Join(", ", settings.FolderBackups.Select(b => FolderBackup.Name(b.Folder)))} của máy này đang được sao lưu.";
+        var backedUp = settings.FolderBackups.Count == 0 ? "" : Tr($"\n\nTrong đó có {string.Join(", ", settings.FolderBackups.Select(b => FolderBackup.Name(b.Folder)))} của máy này đang được sao lưu.");
         var deleteFiles = accounts.Count > 0 && !ask(
-            "Giữ lại các tệp đã tải về trong thư mục BlueDrive trên máy này?\n\n" +
+            Tr("Giữ lại các tệp đã tải về trong thư mục BlueDrive trên máy này?\n\n") +
             string.Join("\n", accounts.Select(a => "• " + a.SyncFolder)) + backedUp +
-            "\n\nCó: giữ lại (mặc định). Không: xóa thư mục khỏi máy (tệp vẫn còn trên BlueDrive).", true);
+            Tr("\n\nCó: giữ lại (mặc định). Không: xóa thư mục khỏi máy (tệp vẫn còn trên BlueDrive)."), true);
 
         foreach (var acc in accounts)
         {
@@ -43,12 +43,12 @@ public static class Uninstaller
         foreach (var file in Directory.Exists(baseDir) ? Directory.EnumerateFiles(baseDir) : []) TryRun(() => File.Delete(file), file);
         if (registry)
         {
-            TryRun(ExplorerMenu.Unregister, "menu chuột phải");
-            TryRun(() => OfficeDoubleClick.Unregister(baseDir), "nhấp đúp tệp Office");
+            TryRun(ExplorerMenu.Unregister, Tr("menu chuột phải"));
+            TryRun(() => OfficeDoubleClick.Unregister(baseDir), Tr("nhấp đúp tệp Office"));
 #if WINDOWS
-            TryRun(StatusUiServer.Unregister, "Status UI của Explorer");
+            TryRun(StatusUiServer.Unregister, Tr("Status UI của Explorer"));
 #endif
-            TryRun(() => StartupRegistration.Set(false), "khởi động cùng Windows");
+            TryRun(() => StartupRegistration.Set(false), Tr("khởi động cùng Windows"));
             editorsExe ??= OnlyOfficeService.FindEditors();
         }
 
@@ -56,7 +56,7 @@ public static class Uninstaller
         if (editorsExe is not null)
         {
             if (settings.OnlyOfficeInstalledByBlueDrive
-                && ask("BlueDrive đã cài ONLYOFFICE Desktop Editors để cùng soạn thảo. Gỡ luôn ONLYOFFICE Desktop Editors?\n\nKhông: giữ lại (mặc định).", false))
+                && ask(Tr("BlueDrive đã cài ONLYOFFICE Desktop Editors để cùng soạn thảo. Gỡ luôn ONLYOFFICE Desktop Editors?\n\nKhông: giữ lại (mặc định)."), false))
                 ooRemoved = OnlyOfficeSetup.Uninstall(editorsExe);
             providerRemoved = OnlyOfficeService.RemoveProvider(editorsExe, allowElevation: true);
         }
@@ -101,7 +101,7 @@ public static class Uninstaller
         if (!OperatingSystem.IsWindows()) return defaultAnswer;
         const uint MB_YESNO = 0x4, MB_ICONQUESTION = 0x20, MB_TOPMOST = 0x40000, MB_SETFOREGROUND = 0x10000, MB_DEFBUTTON2 = 0x100;
         var flags = MB_YESNO | MB_ICONQUESTION | MB_TOPMOST | MB_SETFOREGROUND | (defaultAnswer ? 0 : MB_DEFBUTTON2);
-        var r = MessageBoxTimeoutW(IntPtr.Zero, question + $"\n\n(Tự chọn mặc định sau {seconds} giây.)", "Gỡ cài đặt BlueDrive", flags, 0, (uint)seconds * 1000);
+        var r = MessageBoxTimeoutW(IntPtr.Zero, question + Tr($"\n\n(Tự chọn mặc định sau {seconds} giây.)"), Tr("Gỡ cài đặt BlueDrive"), flags, 0, (uint)seconds * 1000);
         return r switch { 6 => true, 7 => false, _ => defaultAnswer }; // IDYES, IDNO, 32000 = timed out
     };
 

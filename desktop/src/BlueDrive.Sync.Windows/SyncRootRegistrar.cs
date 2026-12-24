@@ -57,7 +57,7 @@ public static class SyncRootRegistrar
             };
             if (info.RecycleBin is not null) root.RecycleBinUri = info.RecycleBin;
             // Custom state shown by Explorer next to the sync status (spec 7.2): "Đang được … chỉnh sửa", "Có xung đột", "Lỗi đồng bộ".
-            root.StorageProviderItemPropertyDefinitions.Add(new StorageProviderItemPropertyDefinition { Id = ItemStatus.PropertyId, DisplayNameResource = "Trạng thái BlueDrive" });
+            root.StorageProviderItemPropertyDefinitions.Add(new StorageProviderItemPropertyDefinition { Id = ItemStatus.PropertyId, DisplayNameResource = Tr("Trạng thái BlueDrive") });
             StorageProviderSyncRootManager.Register(root);
             // Windows accepts the call but ignores some folders (e.g. under %TEMP%): check it really took.
             if (StorageProviderSyncRootManager.GetSyncRootInformationForFolder(folder)?.Id == root.Id)
@@ -99,7 +99,7 @@ public static class SyncRootRegistrar
                 InSync = CF_INSYNC_POLICY.CF_INSYNC_POLICY_TRACK_ALL,
                 HardLink = CF_HARDLINK_POLICY.CF_HARDLINK_POLICY_NONE,
             };
-            CloudNative.Check(PInvoke.CfRegisterSyncRoot(Path.GetFullPath(info.Path), reg, policies, CF_REGISTER_FLAGS.CF_REGISTER_FLAG_UPDATE), "Đăng ký thư mục đồng bộ");
+            CloudNative.Check(PInvoke.CfRegisterSyncRoot(Path.GetFullPath(info.Path), reg, policies, CF_REGISTER_FLAGS.CF_REGISTER_FLAG_UPDATE), Tr("Đăng ký thư mục đồng bộ"));
         }
     }
 

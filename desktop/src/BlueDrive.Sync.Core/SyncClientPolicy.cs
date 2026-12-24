@@ -34,11 +34,11 @@ public sealed record SyncClientPolicy
         var ext = ExtensionOf(name);
         if (AllowedUploadExtensions.Count > 0 && !AllowedUploadExtensions.Contains(ext))
             return ext.Length == 0
-                ? "Tệp không có phần mở rộng, máy chủ không cho phép tải lên. Tệp vẫn giữ trên máy."
-                : $"Định dạng .{ext} chưa được phép tải lên BlueDrive. Tệp vẫn giữ trên máy.";
+                ? Tr("Tệp không có phần mở rộng, máy chủ không cho phép tải lên. Tệp vẫn giữ trên máy.")
+                : Tr($"Định dạng .{ext} chưa được phép tải lên BlueDrive. Tệp vẫn giữ trên máy.");
         var limit = new[] { MaxFileSizeBytes, UploadMaxSizeBytes }.Where(l => l > 0).DefaultIfEmpty(0).Min();
         if (limit > 0 && size > limit)
-            return $"Tệp lớn hơn giới hạn đồng bộ ({FormatSize(limit)}), không tải lên. Tệp vẫn giữ trên máy.";
+            return Tr($"Tệp lớn hơn giới hạn đồng bộ ({FormatSize(limit)}), không tải lên. Tệp vẫn giữ trên máy.");
         return null;
     }
 
@@ -46,23 +46,24 @@ public sealed record SyncClientPolicy
     public string? DownloadRefusal(string name, long size)
     {
         var ext = ExtensionOf(name);
-        if (ext.Length > 0 && BlockedDownloadExtensions.Contains(ext)) return $"Tệp .{ext} không được đồng bộ xuống máy theo chính sách. Mở trên web để xem.";
+        if (ext.Length > 0 && BlockedDownloadExtensions.Contains(ext)) return Tr($"Tệp .{ext} không được đồng bộ xuống máy theo chính sách. Mở trên web để xem.");
         if (MaxFileSizeBytes > 0 && size > MaxFileSizeBytes)
-            return $"Tệp lớn hơn giới hạn đồng bộ ({FormatSize(MaxFileSizeBytes)}), không tải xuống máy. Mở trên web để xem.";
+            return Tr($"Tệp lớn hơn giới hạn đồng bộ ({FormatSize(MaxFileSizeBytes)}), không tải xuống máy. Mở trên web để xem.");
         return null;
     }
 
     public static string FormatSize(long bytes) => bytes >= 1L << 30
-        ? $"{bytes / (double)(1L << 30):0.#} GB"
-        : $"{bytes / (double)(1L << 20):0.#} MB";
+        ? string.Create(DesktopText.Culture, $"{bytes / (double)(1L << 30):0.#} GB")
+        : string.Create(DesktopText.Culture, $"{bytes / (double)(1L << 20):0.#} MB");
 
     // ---------------------------------------------------------------- "Mở trên web" links
 
     /// <summary>Suffix of the link files written for view-only files; such names are never synced (<see cref="IgnoreRules"/>).</summary>
-    public const string LinkSuffix = " - Mở trên web.url";
+    public static string LinkSuffix => Tr(" - Mở trên web.url");
+    private static readonly IReadOnlyList<string> LinkSuffixes = DesktopText.Both(" - Mở trên web.url");
 
     public static bool IsLinkName(string name) =>
-        NameMapper.Nfc(name).EndsWith(LinkSuffix, StringComparison.OrdinalIgnoreCase);
+        LinkSuffixes.Any(s => NameMapper.Nfc(name).EndsWith(s, StringComparison.OrdinalIgnoreCase));
 
     public static string LinkName(string localName) => localName + LinkSuffix;
 

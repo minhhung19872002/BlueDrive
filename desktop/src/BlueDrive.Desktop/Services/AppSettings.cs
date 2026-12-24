@@ -14,6 +14,8 @@ public sealed class AppSettings
     public bool StartWithWindows { get; set; } = true;
     public bool Notifications { get; set; } = true;
     public ThemeChoice Theme { get; set; } = ThemeChoice.System;
+    /// <summary>"en" / "vi"; null = the language of the computer (<see cref="DesktopText"/>). Read when the app starts.</summary>
+    public string? Language { get; set; }
     /// <summary>KB/s, 0 = không giới hạn.</summary>
     public int UploadLimitKBps { get; set; }
     public int DownloadLimitKBps { get; set; }
@@ -152,7 +154,7 @@ public static class StartupRegistration
         </plist>
         """;
 
-    public static string LinuxDesktopEntry(string exe) => $"""
+    public static string LinuxDesktopEntry(string exe) => Tr($"""
         [Desktop Entry]
         Type=Application
         Name=BlueDrive
@@ -160,7 +162,7 @@ public static class StartupRegistration
         Exec="{exe}" --background
         Icon=bluedrive
         X-GNOME-Autostart-enabled=true
-        """;
+        """);
 
     public static bool IsSet()
     {

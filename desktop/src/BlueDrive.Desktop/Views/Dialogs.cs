@@ -15,7 +15,7 @@ public static class Dialogs
             ShowInTaskbar = false,
         };
         var okButton = new Button { Content = ok, Classes = { "accent" } };
-        var cancel = new Button { Content = "Hủy" };
+        var cancel = new Button { Content = Tr("Hủy") };
         okButton.Click += (_, _) =>
         {
             result = true;
@@ -48,7 +48,7 @@ public static class Dialogs
         var box = new TextBox { MaxLength = 200 };
         Avalonia.Automation.AutomationProperties.SetName(box, label);
         var okButton = new Button { Content = ok, Classes = { "accent" }, IsDefault = true };
-        var cancel = new Button { Content = "Hủy", IsCancel = true };
+        var cancel = new Button { Content = Tr("Hủy"), IsCancel = true };
         okButton.Click += (_, _) =>
         {
             result = box.Text;

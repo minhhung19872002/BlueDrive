@@ -39,7 +39,7 @@ public sealed class CloudFilesPlatform : IOnDemandPlatform
         Placeholders = new CloudPlaceholders(ctx.SyncFolder);
         _provider = new CloudProvider(ctx.SyncFolder, ctx.Content, CanModify);
         _provider.FileClosed += OnClosed;
-        _provider.HydrationFailed += (p, m) => Problem?.Invoke(p, $"Không tải được tệp: {m}");
+        _provider.HydrationFailed += (p, m) => Problem?.Invoke(p, Tr($"Không tải được tệp: {m}"));
     }
 
     public async Task StartAsync(CancellationToken ct)
@@ -109,7 +109,7 @@ public sealed class CloudFilesPlatform : IOnDemandPlatform
                 if (OnlineOnly(rel))
                 {
                     CloudPlaceholders.Pin(full, false);
-                    Problem?.Invoke(rel, "Không gian này chỉ xem trực tuyến theo chính sách, không thể giữ tệp trên máy.");
+                    Problem?.Invoke(rel, Tr("Không gian này chỉ xem trực tuyến theo chính sách, không thể giữ tệp trên máy."));
                 }
                 else if (CloudPlaceholders.IsDehydrated(full)) CloudPlaceholders.Hydrate(full);
             }

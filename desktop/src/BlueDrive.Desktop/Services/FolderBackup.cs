@@ -48,15 +48,16 @@ public sealed class FolderBackup(Func<AppSettings> settings, Action save, IKnown
     private readonly Func<IEnumerable<string>> _otherClouds = otherClouds ?? OneDriveFolders;
 
     /// <summary>Left in the old folder when a backup stops, so the files are found again.</summary>
-    public const string PointerName = "Tệp của bạn ở BlueDrive.url";
+    public static string PointerName => Tr("Tệp của bạn ở BlueDrive.url");
+    private static readonly IReadOnlyList<string> PointerNames = DesktopText.Both("Tệp của bạn ở BlueDrive.url");
 
     public bool Available => shell.Available;
 
     public static string Name(BackupFolder f) => f switch
     {
-        BackupFolder.Desktop => "Màn hình nền",
-        BackupFolder.Documents => "Tài liệu",
-        _ => "Ảnh",
+        BackupFolder.Desktop => Tr("Màn hình nền"),
+        BackupFolder.Documents => Tr("Tài liệu"),
+        _ => Tr("Ảnh"),
     };
 
     public FolderBackupState? Of(BackupFolder folder) => settings().FolderBackups.FirstOrDefault(b => b.Folder == folder);
@@ -69,18 +70,18 @@ public sealed class FolderBackup(Func<AppSettings> settings, Action save, IKnown
     /// <summary>Why the folder cannot be backed up now, or null.</summary>
     public string? Problem(BackupFolder folder, IBackupAccount account)
     {
-        if (!shell.Available) return "Chỉ dùng được trên Windows.";
-        if (Of(folder) is not null) return "Thư mục này đã được sao lưu.";
-        if (shell.Get(folder) is not { Length: > 0 } source) return "Windows không cho biết vị trí thư mục này.";
-        if (source.StartsWith(@"\\", StringComparison.Ordinal)) return $"Thư mục này nằm trên máy chủ của đơn vị ({source}).";
+        if (!shell.Available) return Tr("Chỉ dùng được trên Windows.");
+        if (Of(folder) is not null) return Tr("Thư mục này đã được sao lưu.");
+        if (shell.Get(folder) is not { Length: > 0 } source) return Tr("Windows không cho biết vị trí thư mục này.");
+        if (source.StartsWith(@"\\", StringComparison.Ordinal)) return Tr($"Thư mục này nằm trên máy chủ của đơn vị ({source}).");
         if (_otherClouds().Any(c => Same(source, c) || Inside(source, c)))
-            return "OneDrive đang sao lưu thư mục này. Hãy dừng sao lưu trong OneDrive trước.";
-        if (Same(source, account.SyncFolder) || Inside(source, account.SyncFolder)) return "Thư mục này đã nằm trong BlueDrive.";
-        if (Inside(account.SyncFolder, source)) return "Thư mục BlueDrive đang nằm trong thư mục này. Hãy đổi vị trí thư mục BlueDrive trước.";
-        if (account.PersonalFolder is not { } personal || !Directory.Exists(personal)) return "\"Tài liệu của tôi\" chưa được đồng bộ về máy này.";
-        if (account.IsExcluded(folder.ToString())) return $"Thư mục \"{folder}\" trên BlueDrive đang bỏ đồng bộ ở máy này. Hãy chọn lại nó trong mục Đồng bộ trước.";
+            return Tr("OneDrive đang sao lưu thư mục này. Hãy dừng sao lưu trong OneDrive trước.");
+        if (Same(source, account.SyncFolder) || Inside(source, account.SyncFolder)) return Tr("Thư mục này đã nằm trong BlueDrive.");
+        if (Inside(account.SyncFolder, source)) return Tr("Thư mục BlueDrive đang nằm trong thư mục này. Hãy đổi vị trí thư mục BlueDrive trước.");
+        if (account.PersonalFolder is not { } personal || !Directory.Exists(personal)) return Tr("\"Tài liệu của tôi\" chưa được đồng bộ về máy này.");
+        if (account.IsExcluded(folder.ToString())) return Tr($"Thư mục \"{folder}\" trên BlueDrive đang bỏ đồng bộ ở máy này. Hãy chọn lại nó trong mục Đồng bộ trước.");
         if (account.FreeBytes is { } free && SizeOf(source) is var size && size > free)
-            return $"Không đủ dung lượng BlueDrive: thư mục này {Formatting.Bytes(size)}, còn trống {Formatting.Bytes(Math.Max(0, free))}.";
+            return Tr($"Không đủ dung lượng BlueDrive: thư mục này {Formatting.Bytes(size)}, còn trống {Formatting.Bytes(Math.Max(0, free))}.");
         return null;
     }
 
@@ -240,7 +241,7 @@ public sealed class FolderBackup(Func<AppSettings> settings, Action save, IKnown
                 if (entry.Name.Equals("desktop.ini", StringComparison.OrdinalIgnoreCase)) continue;
                 var link = entry.Attributes.HasFlag(FileAttributes.ReparsePoint);
                 if (link && entry is DirectoryInfo && entry.Attributes.HasFlag(FileAttributes.System)) continue;
-                if (from == state.Original && entry.Name == PointerName)
+                if (from == state.Original && PointerNames.Contains(entry.Name))
                 {
                     Try(entry.Delete);
                     continue;

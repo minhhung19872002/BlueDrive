@@ -90,12 +90,12 @@ public sealed class DesktopAuthenticator(Uri server, HttpMessageHandler? handler
             using var res = await SendAsync(() => _http.GetAsync("api/v1/auth/desktop", ct));
             // A server from before BlueID: it signed people in itself, which this version no longer does.
             if (res.StatusCode == HttpStatusCode.NotFound)
-                throw new SignInRequiredException("Máy chủ BlueDrive này chưa đăng nhập qua BlueID. Hãy cập nhật máy chủ hoặc dùng bản BlueDrive Desktop cũ hơn.");
-            if (!res.IsSuccessStatusCode) throw new Core.RemoteTransientException($"Máy chủ trả lỗi {(int)res.StatusCode} khi hỏi cách đăng nhập.");
+                throw new SignInRequiredException(Tr("Máy chủ BlueDrive này chưa đăng nhập qua BlueID. Hãy cập nhật máy chủ hoặc dùng bản BlueDrive Desktop cũ hơn."));
+            if (!res.IsSuccessStatusCode) throw new Core.RemoteTransientException(Tr($"Máy chủ trả lỗi {(int)res.StatusCode} khi hỏi cách đăng nhập."));
             var cfg = JsonDocument.Parse(await res.Content.ReadAsStringAsync(ct)).RootElement;
             var issuer = cfg.GetProperty("issuer").GetString()!;
             using var discovery = await SendAsync(() => BlueIdClient().GetAsync(new Uri(new Uri(issuer.EndsWith('/') ? issuer : issuer + "/"), ".well-known/openid-configuration"), ct));
-            if (!discovery.IsSuccessStatusCode) throw new Core.RemoteTransientException($"BlueID trả lỗi {(int)discovery.StatusCode} khi đọc cấu hình đăng nhập.");
+            if (!discovery.IsSuccessStatusCode) throw new Core.RemoteTransientException(Tr($"BlueID trả lỗi {(int)discovery.StatusCode} khi đọc cấu hình đăng nhập."));
             var meta = JsonDocument.Parse(await discovery.Content.ReadAsStringAsync(ct)).RootElement;
             _blueId = new BlueIdDesktopConfig(issuer, cfg.GetProperty("clientId").GetString()!, cfg.GetProperty("resource").GetString()!,
                 cfg.GetProperty("scopes").GetString()!, cfg.TryGetProperty("redirectPath", out var p) ? p.GetString()! : "/oauth/callback",
@@ -113,7 +113,7 @@ public sealed class DesktopAuthenticator(Uri server, HttpMessageHandler? handler
     private static async Task<HttpResponseMessage> SendAsync(Func<Task<HttpResponseMessage>> send)
     {
         try { return await send(); }
-        catch (HttpRequestException ex) { throw new Core.RemoteTransientException("Không kết nối được máy chủ đăng nhập.", ex); }
+        catch (HttpRequestException ex) { throw new Core.RemoteTransientException(Tr("Không kết nối được máy chủ đăng nhập."), ex); }
     }
 
 
@@ -140,14 +140,14 @@ public sealed class DesktopAuthenticator(Uri server, HttpMessageHandler? handler
     /// <param name="claims">The re-challenge of an API that refused a revoked token (<see cref="SignInRequiredException.Claims"/>).</param>
     public async Task<DeviceTokens> SignInAsync(DeviceInfo device, Action<Uri>? openBrowser = null, TimeSpan? timeout = null, CancellationToken ct = default,
         string? claims = null) =>
-        await EnrollAsync(await InBrowserAsync(device.Name, "Đã đăng nhập BlueDrive Desktop. Bạn có thể đóng thẻ này.", openBrowser, timeout, claims, false, ct), device, ct);
+        await EnrollAsync(await InBrowserAsync(device.Name, Tr("Đã đăng nhập BlueDrive Desktop. Bạn có thể đóng thẻ này."), openBrowser, timeout, claims, false, ct), device, ct);
 
     /// <summary>
     /// The person signs in again with two steps (Personal Vault). The tokens are a session of their own; the installation is not enrolled
     /// again, which would give it a new secret.
     /// </summary>
     public Task<DeviceTokens> ConfirmAsync(string deviceName, Action<Uri>? openBrowser = null, TimeSpan? timeout = null, CancellationToken ct = default) =>
-        InBrowserAsync(deviceName, "Đã xác nhận. Bạn có thể đóng thẻ này và quay lại BlueDrive Desktop.", openBrowser, timeout, null, true, ct);
+        InBrowserAsync(deviceName, Tr("Đã xác nhận. Bạn có thể đóng thẻ này và quay lại BlueDrive Desktop."), openBrowser, timeout, null, true, ct);
 
     private async Task<DeviceTokens> InBrowserAsync(string deviceName, string done, Action<Uri>? openBrowser, TimeSpan? timeout, string? claims, bool twoSteps, CancellationToken ct)
     {
@@ -181,8 +181,8 @@ public sealed class DesktopAuthenticator(Uri server, HttpMessageHandler? handler
                 var ok = query["state"] == state && query["code"] is not null;
                 await RespondAsync(stream, "200 OK", ok
                     ? done
-                    : "Đăng nhập không thành công. Hãy thử lại từ ứng dụng BlueDrive Desktop.", cts.Token);
-                if (!ok) throw new SignInRequiredException(query["error"] == "access_denied" ? "Bạn đã từ chối đăng nhập." : "Phản hồi đăng nhập không hợp lệ.");
+                    : Tr("Đăng nhập không thành công. Hãy thử lại từ ứng dụng BlueDrive Desktop."), cts.Token);
+                if (!ok) throw new SignInRequiredException(query["error"] == "access_denied" ? Tr("Bạn đã từ chối đăng nhập.") : Tr("Phản hồi đăng nhập không hợp lệ."));
                 return await BlueIdExchangeAsync(await BlueIdAsync(ct), query["code"]!, pkce.Verifier, redirect, ct);
             }
         }
@@ -248,8 +248,8 @@ public sealed class DesktopAuthenticator(Uri server, HttpMessageHandler? handler
         using var res = await SendAsync(() => _http.SendAsync(enroll, ct));
         var text = await res.Content.ReadAsStringAsync(ct);
         if (res.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden)
-            throw new SignInRequiredException(Detail(text) ?? "Tài khoản này không dùng được BlueDrive Desktop.");
-        if (!res.IsSuccessStatusCode) throw new Core.RemoteTransientException($"Máy chủ trả lỗi {(int)res.StatusCode} khi đăng ký thiết bị.");
+            throw new SignInRequiredException(Detail(text) ?? Tr("Tài khoản này không dùng được BlueDrive Desktop."));
+        if (!res.IsSuccessStatusCode) throw new Core.RemoteTransientException(Tr($"Máy chủ trả lỗi {(int)res.StatusCode} khi đăng ký thiết bị."));
         var dev = JsonDocument.Parse(text).RootElement;
         return tokens with { DeviceId = dev.GetProperty("deviceId").GetGuid(), DeviceSecret = dev.GetProperty("deviceSecret").GetString() };
     }
@@ -264,9 +264,9 @@ public sealed class DesktopAuthenticator(Uri server, HttpMessageHandler? handler
             string? description = null;
             try { description = JsonDocument.Parse(text).RootElement.TryGetProperty("error_description", out var d) ? d.GetString() : null; }
             catch (JsonException) { }
-            throw new SignInRequiredException(description ?? "Cần đăng nhập lại.");
+            throw new SignInRequiredException(description ?? Tr("Cần đăng nhập lại."));
         }
-        if (!res.IsSuccessStatusCode) throw new Core.RemoteTransientException($"BlueID trả lỗi {(int)res.StatusCode} khi đăng nhập.");
+        if (!res.IsSuccessStatusCode) throw new Core.RemoteTransientException(Tr($"BlueID trả lỗi {(int)res.StatusCode} khi đăng nhập."));
         var t = JsonDocument.Parse(text).RootElement;
         var expiresIn = t.TryGetProperty("expires_in", out var e) && e.TryGetInt32(out var s) ? s : 300;
         return new DeviceTokens(t.GetProperty("access_token").GetString()!, t.TryGetProperty("refresh_token", out var r) ? r.GetString() ?? "" : "", expiresIn, Guid.Empty, null)
@@ -291,7 +291,7 @@ public sealed class DeviceAuthHandler(ITokenStore store, DesktopAuthenticator au
 
     protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
     {
-        var tokens = store.Load() ?? throw new SignInRequiredException("Chưa đăng nhập BlueDrive Desktop.");
+        var tokens = store.Load() ?? throw new SignInRequiredException(Tr("Chưa đăng nhập BlueDrive Desktop."));
         if (tokens.AccessExpiresAt <= DateTime.UtcNow) tokens = await RefreshAsync(tokens, ct);
         Stamp(request, tokens);
         var res = await base.SendAsync(request, ct);
@@ -307,7 +307,7 @@ public sealed class DeviceAuthHandler(ITokenStore store, DesktopAuthenticator au
         if (again.StatusCode == HttpStatusCode.Unauthorized && again.Headers.WwwAuthenticate.ToString() is var challenge && challenge.Contains("insufficient_claims"))
         {
             again.Dispose();
-            throw new SignInRequiredException("Phiên đăng nhập đã bị thu hồi. Vui lòng đăng nhập lại.",
+            throw new SignInRequiredException(Tr("Phiên đăng nhập đã bị thu hồi. Vui lòng đăng nhập lại."),
                 System.Text.RegularExpressions.Regex.Match(challenge, "claims=\"([^\"]+)\"").Groups[1].Value is { Length: > 0 } claims ? claims : null);
         }
         return again;
@@ -316,9 +316,9 @@ public sealed class DeviceAuthHandler(ITokenStore store, DesktopAuthenticator au
     private static void Stamp(HttpRequestMessage request, DeviceTokens tokens)
     {
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", tokens.AccessToken);
-        // The app is Vietnamese: messages, notifications and version notes of the server too (English is its default).
+        // Messages, notifications and version notes of the server in the language of the app.
         request.Headers.AcceptLanguage.Clear();
-        request.Headers.AcceptLanguage.ParseAdd("vi");
+        request.Headers.AcceptLanguage.ParseAdd(Language);
         request.Headers.Remove(DeviceHeader);
         if (tokens.DeviceId != Guid.Empty) request.Headers.TryAddWithoutValidation(DeviceHeader, tokens.DeviceId.ToString());
     }
@@ -329,7 +329,7 @@ public sealed class DeviceAuthHandler(ITokenStore store, DesktopAuthenticator au
         if (res.StatusCode != HttpStatusCode.Forbidden || !res.Headers.TryGetValues("X-BlueDrive-Device-Status", out var v) || !v.Contains("revoked")) return;
         res.Dispose();
         store.Clear();
-        throw new SignInRequiredException("Thiết bị này đã bị thu hồi quyền truy cập. Vui lòng đăng nhập lại.");
+        throw new SignInRequiredException(Tr("Thiết bị này đã bị thu hồi quyền truy cập. Vui lòng đăng nhập lại."));
     }
 
     public string? CurrentAccessToken() => store.Load()?.AccessToken;

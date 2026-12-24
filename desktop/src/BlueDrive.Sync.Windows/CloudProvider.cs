@@ -54,7 +54,7 @@ internal sealed class CloudProvider : IDisposable
         {
             var hr = PInvoke.CfConnectSyncRoot(path, _table, (void*)GCHandle.ToIntPtr(_self),
                 CF_CONNECT_FLAGS.CF_CONNECT_FLAG_REQUIRE_PROCESS_INFO | CF_CONNECT_FLAGS.CF_CONNECT_FLAG_REQUIRE_FULL_FILE_PATH, &key);
-            CloudNative.Check(hr, "Kết nối thư mục đồng bộ với Windows");
+            CloudNative.Check(hr, Tr("Kết nối thư mục đồng bộ với Windows"));
         }
         _key = key;
         _connected = true;
@@ -114,7 +114,7 @@ internal sealed class CloudProvider : IDisposable
         var end = Math.Min(r.FileSize, r.Offset + r.Length);
         try
         {
-            if (r.ItemId.Length == 0) throw new IOException("Tệp giữ chỗ không có mã tệp BlueDrive.");
+            if (r.ItemId.Length == 0) throw new IOException(Tr("Tệp giữ chỗ không có mã tệp BlueDrive."));
             await _content.ReadRangeAsync(r.ItemId, r.Offset, end - r.Offset, (data, ct) =>
             {
                 var span = data.Span;
@@ -165,7 +165,7 @@ internal sealed class CloudProvider : IDisposable
             param.TransferData.Buffer = buf;
             param.TransferData.Offset = offset;
             param.TransferData.Length = length;
-            CloudNative.Check(PInvoke.CfExecute(op, ref param), "Chuyển dữ liệu tệp");
+            CloudNative.Check(PInvoke.CfExecute(op, ref param), Tr("Chuyển dữ liệu tệp"));
         }
     }
 

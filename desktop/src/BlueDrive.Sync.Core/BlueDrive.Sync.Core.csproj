@@ -17,4 +17,9 @@
     <!-- Sync-Phase 12: the server's content-defined chunking (delta uploads must cut identical boundaries on both sides). -->
     <Compile Include="../../../src/BlueDrive.Application/Features/Sync/FastCdc.cs" Link="FastCdc.cs" />
   </ItemGroup>
+  <ItemGroup>
+    <!-- Tr("…"): texts of the app in its language (DesktopText). -->
+    <Using Include="BlueDrive.Sync.Core.DesktopText" Static="true" />
+    <EmbeddedResource Include="Localization/DesktopText.en.json" WithCulture="false" LogicalName="DesktopText.en.json" />
+  </ItemGroup>
 </Project>

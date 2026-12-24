@@ -16,7 +16,7 @@ public partial class VaultViewModel : ObservableObject
         public bool IsFolder => Item.Type == "folder";
         public string Glyph => IsFolder ? "📁" : "📄";
         public string Name => Item.Name;
-        public string Detail => (IsFolder ? "Thư mục" : Formatting.Bytes(Item.SizeBytes)) + $" · {(Item.UpdatedAt ?? Item.CreatedAt).ToLocalTime():dd/MM/yyyy HH:mm}";
+        public string Detail => (IsFolder ? Tr("Thư mục") : Formatting.Bytes(Item.SizeBytes)) + $" · {Formatting.When(Item.UpdatedAt ?? Item.CreatedAt)}";
     }
 
     private readonly PersonalVault _vault;
@@ -37,7 +37,7 @@ public partial class VaultViewModel : ObservableObject
     [ObservableProperty] private bool _signingIn;
     [ObservableProperty] private bool _isEmpty;
     [ObservableProperty] private bool _inFolder;
-    [ObservableProperty] private string _location = "Kho cá nhân";
+    [ObservableProperty] private string _location = Tr("Kho cá nhân");
     [ObservableProperty] private string? _message;
 
     /// <summary>Given by the window.</summary>
@@ -71,7 +71,7 @@ public partial class VaultViewModel : ObservableObject
     private void ShowLocation()
     {
         InFolder = _path.Count > 0;
-        Location = string.Join(" › ", _path.Select(p => p.Name).Prepend("Kho cá nhân"));
+        Location = string.Join(" › ", _path.Select(p => p.Name).Prepend(Tr("Kho cá nhân")));
     }
 
     private async Task RunAsync(Func<Task> work)
@@ -80,7 +80,7 @@ public partial class VaultViewModel : ObservableObject
         Busy = true;
         Message = null;
         try { await work(); }
-        catch (RemoteNameConflictException) { Message = "Đã có mục cùng tên ở đây. Hãy đổi tên rồi thử lại."; }
+        catch (RemoteNameConflictException) { Message = Tr("Đã có mục cùng tên ở đây. Hãy đổi tên rồi thử lại."); }
         catch (OperationCanceledException) { }
         catch (Exception ex) when (ex is RemoteTransientException or RemotePermanentException or RemoteNotFoundException or SignInRequiredException or IOException
                                        or UnauthorizedAccessException) { Message = ex.Message; }
@@ -149,7 +149,7 @@ public partial class VaultViewModel : ObservableObject
             foreach (var p in paths) await _vault.AddAsync(p, Folder);
         }
         finally { if (_vault.IsOpen) await ReadAsync(); }
-        Message = "Đã thêm vào Kho cá nhân. Bản gốc vẫn còn ở chỗ cũ: hãy tự xoá nếu không muốn giữ.";
+        Message = Tr("Đã thêm vào Kho cá nhân. Bản gốc vẫn còn ở chỗ cũ: hãy tự xoá nếu không muốn giữ.");
     });
 
     [RelayCommand]
@@ -170,7 +170,7 @@ public partial class VaultViewModel : ObservableObject
         await RunAsync(async () =>
         {
             await _vault.SaveCopyAsync(row.Item, path);
-            Message = "Đã lưu bản sao. Bản này nằm ngoài Kho cá nhân nên không được khoá.";
+            Message = Tr("Đã lưu bản sao. Bản này nằm ngoài Kho cá nhân nên không được khoá.");
         });
     }
 

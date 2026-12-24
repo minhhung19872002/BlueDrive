@@ -40,7 +40,7 @@ public sealed class WindowsKnownFolders : IKnownFolders
     public void Set(BackupFolder folder, string path)
     {
         var result = SHSetKnownFolderPath(Id(folder), 0, IntPtr.Zero, path);
-        if (result != 0) throw new IOException($"Windows không đổi được vị trí thư mục (0x{result:X8}).", Marshal.GetExceptionForHR(result));
+        if (result != 0) throw new IOException(Tr($"Windows không đổi được vị trí thư mục (0x{result:X8})."), Marshal.GetExceptionForHR(result));
     }
 
     [DllImport("shell32.dll")]

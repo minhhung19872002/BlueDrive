@@ -52,17 +52,17 @@ public sealed class PersonalVault : IAsyncDisposable
     public string? Problem { get; private set; }
 
     private (BlueDriveApi Api, HttpRemoteStore Store, Guid Vault) Need() =>
-        _api is { } api && _store is { } store && WorkspaceId is { } id ? (api, store, id) : throw new RemotePermanentException("Kho cá nhân đang khoá.", 403);
+        _api is { } api && _store is { } store && WorkspaceId is { } id ? (api, store, id) : throw new RemotePermanentException(Tr("Kho cá nhân đang khoá."), 403);
 
     /// <summary>Signs in again with two steps in the browser, then opens the vault.</summary>
     public async Task UnlockAsync(Action<Uri>? openBrowser = null, CancellationToken ct = default)
     {
         if (IsOpen) return;
-        var mine = _account.Load() ?? throw new SignInRequiredException("Chưa đăng nhập BlueDrive Desktop.");
+        var mine = _account.Load() ?? throw new SignInRequiredException(Tr("Chưa đăng nhập BlueDrive Desktop."));
         var auth = new DesktopAuthenticator(_server, _handler);
         var tokens = await auth.ConfirmAsync(Environment.MachineName, openBrowser, TimeSpan.FromMinutes(10), ct);
         if (Subject(tokens.AccessToken) is not { } who || who != Subject(mine.AccessToken))
-            throw new RemotePermanentException("Bạn vừa đăng nhập bằng tài khoản khác. Hãy dùng đúng tài khoản của BlueDrive Desktop.", 403);
+            throw new RemotePermanentException(Tr("Bạn vừa đăng nhập bằng tài khoản khác. Hãy dùng đúng tài khoản của BlueDrive Desktop."), 403);
         var memory = new MemoryTokenStore();
         memory.Save(tokens with { DeviceId = mine.DeviceId });
         var http = BlueDriveHttp.Create(_server, memory, auth, _handler);
@@ -73,7 +73,7 @@ public sealed class PersonalVault : IAsyncDisposable
             try { state = await api.OpenVaultAsync(ct); }
             catch (RemotePermanentException ex) when (ex.Code == "vault_sign_in")
             {
-                throw new RemotePermanentException("Lần đăng nhập vừa rồi chưa có xác thực hai bước nên chưa mở được Kho cá nhân. Hãy bật xác thực hai bước ở BlueID rồi thử lại.", 403);
+                throw new RemotePermanentException(Tr("Lần đăng nhập vừa rồi chưa có xác thực hai bước nên chưa mở được Kho cá nhân. Hãy bật xác thực hai bước ở BlueID rồi thử lại."), 403);
             }
             await _gate.WaitAsync(ct);
             try
@@ -146,7 +146,7 @@ public sealed class PersonalVault : IAsyncDisposable
         {
             // Closed from another device, or by itself: everything in it answers "not there".
             await TickAsync();
-            if (!IsOpen) throw new RemotePermanentException("Kho cá nhân đã khoá. Hãy mở lại.", 403);
+            if (!IsOpen) throw new RemotePermanentException(Tr("Kho cá nhân đã khoá. Hãy mở lại."), 403);
             throw;
         }
     }
@@ -247,7 +247,7 @@ public sealed class PersonalVault : IAsyncDisposable
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or RemoteTransientException or RemotePermanentException or RemoteNotFoundException
                                            or RemoteNameConflictException or RemotePreconditionFailedException)
             {
-                problem = $"Chưa lưu được \"{Path.GetFileName(path)}\" vào Kho cá nhân: {ex.Message} Bản đã sửa vẫn còn trên máy và sẽ được gửi lại.";
+                problem = Tr($"Chưa lưu được \"{Path.GetFileName(path)}\" vào Kho cá nhân: {ex.Message} Bản đã sửa vẫn còn trên máy và sẽ được gửi lại.");
                 Log.Warning("Kho cá nhân: chưa gửi được một tệp đã sửa ({Error})", ex.GetType().Name);
             }
         }

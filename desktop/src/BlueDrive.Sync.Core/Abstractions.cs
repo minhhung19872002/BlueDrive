@@ -136,17 +136,17 @@ public class RemotePermanentException(string message, int status, string? code =
     public string? Code { get; } = code;
 }
 
-public sealed class RemotePreconditionFailedException(RemoteItem? current) : Exception("Tài liệu đã thay đổi trên máy chủ.")
+public sealed class RemotePreconditionFailedException(RemoteItem? current) : Exception(Tr("Tài liệu đã thay đổi trên máy chủ."))
 {
     public RemoteItem? Current { get; } = current;
 }
 
-public sealed class RemoteNameConflictException(string name) : Exception($"Đã có \"{name}\" trên máy chủ.");
+public sealed class RemoteNameConflictException(string name) : Exception(Tr($"Đã có \"{name}\" trên máy chủ."));
 
 /// <summary>404: <see cref="Id"/> is the item that is really missing (the target itself, or the destination folder).</summary>
-public sealed class RemoteNotFoundException(string id) : Exception($"Không tìm thấy {id} trên máy chủ.")
+public sealed class RemoteNotFoundException(string id) : Exception(Tr($"Không tìm thấy {id} trên máy chủ."))
 {
     public string Id { get; } = id;
 }
 
-public sealed class RemoteCursorExpiredException() : Exception("Mốc đồng bộ đã quá cũ.");
+public sealed class RemoteCursorExpiredException() : Exception(Tr("Mốc đồng bộ đã quá cũ."));

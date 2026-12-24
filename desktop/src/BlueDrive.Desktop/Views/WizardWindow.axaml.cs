@@ -19,7 +19,7 @@ public partial class WizardWindow : Window
         Closed += (_, _) => vm.Abandon();
         this.FindControl<Button>("BrowseButton")!.Click += async (_, _) =>
         {
-            var picked = await StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions { Title = "Chọn vị trí thư mục BlueDrive", AllowMultiple = false });
+            var picked = await StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions { Title = Tr("Chọn vị trí thư mục BlueDrive"), AllowMultiple = false });
             if (picked.FirstOrDefault()?.TryGetLocalPath() is { } path) vm.Folder = Path.Combine(path, "BlueDrive");
         };
     }

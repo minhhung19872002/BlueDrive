@@ -24,7 +24,7 @@ public static class CloudNative
 
     internal static void Check(HRESULT hr, string what)
     {
-        if (hr.Failed) throw new IOException($"{what} thất bại (0x{(uint)hr.Value:X8}).", hr.Value);
+        if (hr.Failed) throw new IOException(Tr($"{what} thất bại (0x{(uint)hr.Value:X8})."), hr.Value);
     }
 
     /// <summary>
@@ -36,7 +36,7 @@ public static class CloudNative
         var h = PInvoke.CreateFile(Agent.PhysicalFileSystem.LongPath(path), (uint)(FILE_ACCESS_RIGHTS.WRITE_DAC | FILE_ACCESS_RIGHTS.FILE_READ_ATTRIBUTES),
             FILE_SHARE_MODE.FILE_SHARE_READ | FILE_SHARE_MODE.FILE_SHARE_WRITE | FILE_SHARE_MODE.FILE_SHARE_DELETE, null, FILE_CREATION_DISPOSITION.OPEN_EXISTING,
             FILE_FLAGS_AND_ATTRIBUTES.FILE_FLAG_BACKUP_SEMANTICS, null);
-        if (h.IsInvalid) throw new IOException($"Không mở được {path} (mã lỗi {Marshal.GetLastPInvokeError()}).", Marshal.GetHRForLastWin32Error());
+        if (h.IsInvalid) throw new IOException(Tr($"Không mở được {path} (mã lỗi {Marshal.GetLastPInvokeError()})."), Marshal.GetHRForLastWin32Error());
         return h;
     }
 

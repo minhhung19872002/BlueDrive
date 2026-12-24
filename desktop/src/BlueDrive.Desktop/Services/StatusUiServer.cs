@@ -229,7 +229,7 @@ public sealed partial class StatusUiServer : IDisposable
                 },
                 ProviderStateLabel = snap.Label,
                 ProviderStateIcon = Icon,
-                ProviderPrimaryCommand = new Command("Mở BlueDrive", "Xem hoạt động gần đây, xung đột và cài đặt", Icon, _openApp),
+                ProviderPrimaryCommand = new Command(Tr("Mở BlueDrive"), Tr("Xem hoạt động gần đây, xung đột và cài đặt"), Icon, _openApp),
             };
             if (snap.QuotaTotal > 0)
                 ui.QuotaUI = new StorageProviderQuotaUI
@@ -242,14 +242,14 @@ public sealed partial class StatusUiServer : IDisposable
                 ui.MoreInfoUI = new StorageProviderMoreInfoUI
                 {
                     Message = snap.Detail,
-                    Command = new Command("Xem chi tiết", "Mở BlueDrive để xử lý", Icon, _openApp),
+                    Command = new Command(Tr("Xem chi tiết"), Tr("Mở BlueDrive để xử lý"), Icon, _openApp),
                 };
             else if (snap.Detail.Length > 0)
                 ui.SyncStatusCommand = new Command(snap.Label, snap.Detail, Icon, _openApp);
             if (session is not null)
                 ui.ProviderSecondaryCommands = new List<IStorageProviderUICommand>
                 {
-                    new Command("Xem trên web", "Mở BlueDrive trên trình duyệt", WebIcon,
+                    new Command(Tr("Xem trên web"), Tr("Mở BlueDrive trên trình duyệt"), WebIcon,
                         () => Process.Start(new ProcessStartInfo(session.Config.ServerUrl) { UseShellExecute = true })?.Dispose()),
                 };
             return ui;

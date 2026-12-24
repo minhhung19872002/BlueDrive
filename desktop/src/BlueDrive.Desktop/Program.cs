@@ -2,6 +2,7 @@ using System.IO.Pipes;
 using System.Text;
 using Avalonia;
 using BlueDrive.Desktop.Services;
+using BlueDrive.Sync.Core;
 using Serilog;
 using Velopack;
 
@@ -20,6 +21,7 @@ internal static class Program
     public static int Main(string[] args)
     {
         var home = Environment.GetEnvironmentVariable("BLUEDRIVE_HOME") ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "BlueDrive");
+        DesktopText.Use(AppSettings.Load(home).Language);
         // Velopack install / update / uninstall hooks run and exit here, before the single-instance check.
         var velopack = VelopackApp.Build()
             .OnFirstRun(_ => FirstRun = true)

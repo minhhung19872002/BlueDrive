@@ -9,7 +9,7 @@ namespace BlueDrive.Desktop.ViewModels;
 
 public sealed record PrincipalChoice(string Type, Guid Id, string Name, string Detail)
 {
-    public string Label => Type == "group" ? $"Nhóm: {Name}" : string.IsNullOrEmpty(Detail) ? Name : $"{Name} — {Detail}";
+    public string Label => Type == "group" ? Tr($"Nhóm: {Name}") : string.IsNullOrEmpty(Detail) ? Name : $"{Name} — {Detail}";
 }
 
 public sealed record ShareRow(Guid Id, string Name, string Level, string? Inherited)
@@ -30,14 +30,14 @@ public partial class ShareViewModel : ObservableObject
         _api = api;
         _itemId = itemId;
         _type = isFolder ? "folder" : "file";
-        Title = $"Chia sẻ \"{name}\"";
+        Title = Tr($"Chia sẻ \"{name}\"");
         _ = LoadSharesAsync();
     }
 
     public string Title { get; }
-    public string[] LevelLabels { get; } = ["Chỉ xem", "Xem và tải xuống", "Chỉnh sửa"];
+    public string[] LevelLabels { get; } = [Tr("Chỉ xem"), Tr("Xem và tải xuống"), Tr("Chỉnh sửa")];
     private static readonly string[] Levels = ["view", "download", "edit"];
-    public static string LevelText(string level) => level switch { "view" => "Chỉ xem", "download" => "Xem và tải xuống", "edit" => "Chỉnh sửa", "manage" => "Quản lý", _ => level };
+    public static string LevelText(string level) => level switch { "view" => Tr("Chỉ xem"), "download" => Tr("Xem và tải xuống"), "edit" => Tr("Chỉnh sửa"), "manage" => Tr("Quản lý"), _ => level };
 
     public ObservableCollection<PrincipalChoice> Results { get; } = [];
     public ObservableCollection<ShareRow> Shares { get; } = [];
@@ -90,7 +90,7 @@ public partial class ShareViewModel : ObservableObject
             var shares = await _api.SharesAsync(_type, _itemId);
             Shares.Clear();
             foreach (var s in shares)
-                Shares.Add(new ShareRow(s.Id, s.SharedWithName, LevelText(s.AccessLevel), s.InheritedFromName is { } f ? $"Kế thừa từ \"{f}\"" : null));
+                Shares.Add(new ShareRow(s.Id, s.SharedWithName, LevelText(s.AccessLevel), s.InheritedFromName is { } f ? Tr($"Kế thừa từ \"{f}\"") : null));
         }
         catch (Exception ex) when (ex is RemoteTransientException or RemotePermanentException) { Message = ex.Message; }
     }
@@ -98,12 +98,12 @@ public partial class ShareViewModel : ObservableObject
     [RelayCommand]
     private async Task InviteAsync()
     {
-        if (Selected is null) { Message = "Hãy tìm và chọn người hoặc nhóm."; return; }
+        if (Selected is null) { Message = Tr("Hãy tìm và chọn người hoặc nhóm."); return; }
         Busy = true;
         try
         {
             await _api.ShareAsync(_type, _itemId, Selected.Type, Selected.Id, Levels[Math.Clamp(LevelIndex, 0, 2)], Note);
-            Message = $"Đã chia sẻ với {Selected.Name} ({LevelLabels[LevelIndex].ToLowerInvariant()}).";
+            Message = Tr($"Đã chia sẻ với {Selected.Name} ({LevelLabels[LevelIndex].ToLowerInvariant()}).");
             Query = "";
             Note = "";
             await LoadSharesAsync();
@@ -120,7 +120,7 @@ public partial class ShareViewModel : ObservableObject
         {
             await _api.RemoveShareAsync(row.Id);
             Shares.Remove(row);
-            Message = $"Đã hủy chia sẻ với {row.Name}.";
+            Message = Tr($"Đã hủy chia sẻ với {row.Name}.");
         }
         catch (Exception ex) when (ex is RemoteTransientException or RemotePermanentException) { Message = ex.Message; }
     }
@@ -134,7 +134,7 @@ public partial class ShareViewModel : ObservableObject
             var link = await _api.CreateLinkAsync(_itemId, AllowDownload, Expires?.UtcDateTime, RequireLogin);
             LinkUrl = link.Url;
             if (CopyToClipboard is not null) await CopyToClipboard(link.Url);
-            Message = "Đã tạo liên kết và sao chép vào bộ nhớ tạm" + (link.RequireLogin ? " (người nhận phải đăng nhập và có quyền)." : ".");
+            Message = Tr("Đã tạo liên kết và sao chép vào bộ nhớ tạm") + (link.RequireLogin ? Tr(" (người nhận phải đăng nhập và có quyền).") : ".");
         }
         catch (Exception ex) when (ex is RemoteTransientException or RemotePermanentException) { Message = ex.Message; }
         finally { Busy = false; }
@@ -151,12 +151,12 @@ public partial class VersionsViewModel : ObservableObject
     {
         _session = session;
         _fileId = fileId;
-        Title = $"Lịch sử phiên bản — {name}";
+        Title = Tr($"Lịch sử phiên bản — {name}");
         FileName = name;
         _ = LoadAsync();
     }
 
-    public sealed record Row(Guid Id, string Label, string Detail, bool IsCurrent)
+    public sealed record Row(Guid Id, int Number, string Label, string Detail, bool IsCurrent)
     {
         public bool CanRestore => !IsCurrent;
     }
@@ -177,8 +177,8 @@ public partial class VersionsViewModel : ObservableObject
             var list = await _session.Agent.Api.VersionsAsync(_fileId);
             Versions.Clear();
             foreach (var v in list.OrderByDescending(v => v.VersionNo))
-                Versions.Add(new Row(v.Id, $"Phiên bản {v.VersionNo}{(v.IsCurrent ? " (hiện tại)" : "")}",
-                    $"{v.CreatedAt.ToLocalTime():dd/MM/yyyy HH:mm} · {v.CreatedByName} · {Formatting.Bytes(v.SizeBytes)}{(string.IsNullOrEmpty(v.ChangeNote) ? "" : " · " + v.ChangeNote)}",
+                Versions.Add(new Row(v.Id, v.VersionNo, Tr($"Phiên bản {v.VersionNo}{(v.IsCurrent ? Tr(" (hiện tại)") : "")}"),
+                    $"{Formatting.When(v.CreatedAt)} · {v.CreatedByName} · {Formatting.Bytes(v.SizeBytes)}{(string.IsNullOrEmpty(v.ChangeNote) ? "" : " · " + v.ChangeNote)}",
                     v.IsCurrent));
         }
         catch (Exception ex) when (ex is RemoteTransientException or RemotePermanentException or RemoteNotFoundException) { Message = ex.Message; }
@@ -193,7 +193,7 @@ public partial class VersionsViewModel : ObservableObject
         {
             await _session.Agent.Api.RestoreVersionAsync(_fileId, row.Id);
             _session.Agent.SyncNow();
-            Message = $"Đã khôi phục {row.Label.ToLowerInvariant()} thành phiên bản hiện tại; tệp trên máy sẽ được cập nhật.";
+            Message = Tr($"Đã khôi phục {row.Label.ToLowerInvariant()} thành phiên bản hiện tại; tệp trên máy sẽ được cập nhật.");
             await LoadAsync();
         }
         catch (Exception ex) when (ex is RemoteTransientException or RemotePermanentException) { Message = ex.Message; }
@@ -205,13 +205,13 @@ public partial class VersionsViewModel : ObservableObject
     {
         if (row is null || SaveAs is null) return;
         var (stem, ext) = NameMapper.Split(FileName);
-        var target = await SaveAs($"{stem} (phiên bản {row.Label.Split(' ')[2]}){ext}");
+        var target = await SaveAs(Tr($"{stem} (phiên bản {row.Number}){ext}"));
         if (target is null) return;
         Busy = true;
         try
         {
             await using (var f = File.Create(target)) await _session.Agent.Api.DownloadVersionAsync(_fileId, row.Id, f);
-            Message = $"Đã lưu: {target}";
+            Message = Tr($"Đã lưu: {target}");
         }
         catch (Exception ex) when (ex is RemoteTransientException or RemotePermanentException or IOException) { Message = ex.Message; }
         finally { Busy = false; }

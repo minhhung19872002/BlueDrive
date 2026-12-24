@@ -14,7 +14,7 @@ public partial class VersionsWindow : Window
         InitializeComponent();
         vm.SaveAs = async name =>
         {
-            var file = await StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions { Title = "Lưu bản sao phiên bản", SuggestedFileName = name });
+            var file = await StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions { Title = Tr("Lưu bản sao phiên bản"), SuggestedFileName = name });
             return file?.TryGetLocalPath();
         };
     }

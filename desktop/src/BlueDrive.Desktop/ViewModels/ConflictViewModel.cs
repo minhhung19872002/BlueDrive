@@ -23,8 +23,8 @@ public partial class ConflictViewModel : ObservableObject
         FileName = NameMapper.NameOf(conflict.Path);
         var original = session.Agent.LocalPathOf(conflict.RootId, conflict.Path);
         var copy = session.Agent.LocalPathOf(conflict.RootId, conflict.ConflictPath);
-        Server = Describe("Bản trên BlueDrive", original, "Phiên bản hiện tại trên máy chủ");
-        Local = Describe("Bản trên máy này", copy, WhoFromName(NameMapper.NameOf(conflict.ConflictPath)));
+        Server = Describe(Tr("Bản trên BlueDrive"), original, Tr("Phiên bản hiện tại trên máy chủ"));
+        Local = Describe(Tr("Bản trên máy này"), copy, WhoFromName(NameMapper.NameOf(conflict.ConflictPath)));
         CanChoose = conflict.Kind == "content" && File.Exists(copy);
     }
 
@@ -39,16 +39,18 @@ public partial class ConflictViewModel : ObservableObject
     /// <summary>"Tên (Bản xung đột - Họ tên - Máy - yyyy-MM-dd HHmm).ext" → "Họ tên · Máy".</summary>
     internal static string WhoFromName(string conflictName)
     {
-        var start = conflictName.IndexOf("(Bản xung đột - ", StringComparison.Ordinal);
+        var marker = NameMapper.ConflictMarkers.FirstOrDefault(m => conflictName.Contains(m, StringComparison.Ordinal));
+        if (marker is null) return "";
+        var start = conflictName.IndexOf(marker, StringComparison.Ordinal);
         var end = conflictName.LastIndexOf(')');
-        if (start < 0 || end <= start) return "";
-        var parts = conflictName[(start + "(Bản xung đột - ".Length)..end].Split(" - ");
-        return parts.Length >= 2 ? $"Sửa bởi {parts[0]} trên máy {parts[1]}" : "";
+        if (end <= start) return "";
+        var parts = conflictName[(start + marker.Length)..end].Split(" - ");
+        return parts.Length >= 2 ? Tr($"Sửa bởi {parts[0]} trên máy {parts[1]}") : "";
     }
 
     private static VersionInfo Describe(string title, string path, string who)
     {
-        if (!File.Exists(path)) return new VersionInfo(title, path, "Không còn tệp", "", who, null, null);
+        if (!File.Exists(path)) return new VersionInfo(title, path, Tr("Không còn tệp"), "", who, null, null);
         var info = new FileInfo(path);
         string? text = null;
         Bitmap? image = null;
@@ -68,7 +70,7 @@ public partial class ConflictViewModel : ObservableObject
             }
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException) { }
-        return new VersionInfo(title, path, Formatting.Bytes(info.Length), info.LastWriteTime.ToString("dd/MM/yyyy HH:mm"), who, text, image);
+        return new VersionInfo(title, path, Formatting.Bytes(info.Length), Formatting.When(info.LastWriteTimeUtc), who, text, image);
     }
 
     [RelayCommand]
@@ -89,7 +91,7 @@ public partial class ConflictViewModel : ObservableObject
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            Message = $"Chưa xử lý được (tệp đang mở?): {ex.Message}";
+            Message = Tr($"Chưa xử lý được (tệp đang mở?): {ex.Message}");
         }
     }
 

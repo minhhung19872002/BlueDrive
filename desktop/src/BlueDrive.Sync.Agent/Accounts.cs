@@ -97,11 +97,11 @@ public sealed class ProtectedFileTokenStore(string path) : ITokenStore
 
     private static byte[] Protect(byte[] data) => OperatingSystem.IsWindows()
         ? ProtectedData.Protect(data, Entropy, DataProtectionScope.CurrentUser)
-        : throw new PlatformNotSupportedException("Lưu thông tin đăng nhập trên hệ điều hành này dùng Keychain (macOS, Sync-Phase 10).");
+        : throw new PlatformNotSupportedException(Tr("Lưu thông tin đăng nhập trên hệ điều hành này dùng Keychain (macOS, Sync-Phase 10)."));
 
     private static byte[] Unprotect(byte[] data) => OperatingSystem.IsWindows()
         ? ProtectedData.Unprotect(data, Entropy, DataProtectionScope.CurrentUser)
-        : throw new PlatformNotSupportedException("Lưu thông tin đăng nhập trên hệ điều hành này dùng Keychain (macOS, Sync-Phase 10).");
+        : throw new PlatformNotSupportedException(Tr("Lưu thông tin đăng nhập trên hệ điều hành này dùng Keychain (macOS, Sync-Phase 10)."));
 
 }
 

@@ -41,7 +41,7 @@ public sealed class FolderImport(HttpRemoteStore remote, BlueDriveApi api, Impor
     public async Task<ImportSummary> RunAsync(string source, string destination, CancellationToken ct)
     {
         var top = new DirectoryInfo(source);
-        if (!top.Exists) throw new DirectoryNotFoundException($"Không tìm thấy thư mục nguồn {source}.");
+        if (!top.Exists) throw new DirectoryNotFoundException(Tr($"Không tìm thấy thư mục nguồn {source}."));
         var parts = destination.Split(['/', '\\'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
         if (!options.ScanOnly && options.Permissions is { } people) await people.ResolveAsync(ct);
         var root = await RootAsync(parts, ct);
@@ -62,14 +62,14 @@ public sealed class FolderImport(HttpRemoteStore remote, BlueDriveApi api, Impor
             foreach (var name in parts.Skip(1))
             {
                 made = made.Length == 0 ? name : $"{made}/{name}";
-                parent = await FolderAsync(root.RootId, parent, name, made, stop.Token) ?? throw new RemotePermanentException($"Không tạo được thư mục đích \"{made}\".", 0);
+                parent = await FolderAsync(root.RootId, parent, name, made, stop.Token) ?? throw new RemotePermanentException(Tr($"Không tạo được thư mục đích \"{made}\"."), 0);
             }
             SourceAccess? above = null;
             if (options.Permissions is { } p)
             {
                 above = p.Read(top);
                 // Who may enter the place itself is its owner's decision.
-                Add("", 0, ImportResult.Access, $"Quyền của thư mục nguồn không được chuyển, hãy đặt ở nơi đến. {p.Describe(above, [])?.Replace("Thêm: ", "Đang có: ")}");
+                Add("", 0, ImportResult.Access, Tr($"Quyền của thư mục nguồn không được chuyển, hãy đặt ở nơi đến. {p.Describe(above, [])?.Replace(Tr("Thêm: "), Tr("Đang có: "))}"));
             }
             await WalkAsync(root.RootId, parent, top, "", above, files, stop.Token);
             await System.Threading.Tasks.Parallel.ForEachAsync(files, new ParallelOptions { MaxDegreeOfParallelism = Math.Clamp(options.Parallel, 1, 16), CancellationToken = stop.Token },
@@ -82,7 +82,7 @@ public sealed class FolderImport(HttpRemoteStore remote, BlueDriveApi api, Impor
         }
         catch (OperationCanceledException) when (stop.IsCancellationRequested) { return Summary(true); }
         if (options.ScanOnly && root.QuotaBytes > 0 && _lines.Where(l => l.Result == ImportResult.Added).Sum(l => l.Size) is var need && need > root.QuotaBytes - root.UsedBytes)
-            Add("", need, ImportResult.Failed, $"Không đủ dung lượng: cần {Mb(need)}, \"{root.Name}\" còn {Mb(Math.Max(0, root.QuotaBytes - root.UsedBytes))}.");
+            Add("", need, ImportResult.Failed, Tr($"Không đủ dung lượng: cần {Mb(need)}, \"{root.Name}\" còn {Mb(Math.Max(0, root.QuotaBytes - root.UsedBytes))}."));
         return Summary(false);
     }
 
@@ -90,11 +90,11 @@ public sealed class FolderImport(HttpRemoteStore remote, BlueDriveApi api, Impor
     {
         var roots = await remote.RootsAsync(ct);
         var names = string.Join(", ", roots.Where(r => r.CanUpload && r.WorkspaceId is not null).Select(r => $"\"{r.Name}\""));
-        if (parts.Length == 0) throw new ArgumentException($"Hãy ghi nơi đến. Các nơi bạn thêm tệp được: {names}.");
+        if (parts.Length == 0) throw new ArgumentException(Tr($"Hãy ghi nơi đến. Các nơi bạn thêm tệp được: {names}."));
         var found = roots.Where(r => r.WorkspaceId is not null && string.Equals(NameMapper.Nfc(r.Name), NameMapper.Nfc(parts[0]), StringComparison.OrdinalIgnoreCase)).ToList();
-        if (found.Count == 0) throw new ArgumentException($"Không có nơi lưu nào tên \"{parts[0]}\". Các nơi bạn thêm tệp được: {names}.");
-        if (found.Count > 1) throw new ArgumentException($"Có {found.Count} nơi lưu cùng tên \"{parts[0]}\". Hãy đổi tên một nơi rồi chạy lại.");
-        if (found[0].Locked) throw new ArgumentException($"\"{found[0].Name}\" đang bị khóa, không thêm tệp được.");
+        if (found.Count == 0) throw new ArgumentException(Tr($"Không có nơi lưu nào tên \"{parts[0]}\". Các nơi bạn thêm tệp được: {names}."));
+        if (found.Count > 1) throw new ArgumentException(Tr($"Có {found.Count} nơi lưu cùng tên \"{parts[0]}\". Hãy đổi tên một nơi rồi chạy lại."));
+        if (found[0].Locked) throw new ArgumentException(Tr($"\"{found[0].Name}\" đang bị khóa, không thêm tệp được."));
         return found[0];
     }
 
@@ -104,16 +104,16 @@ public sealed class FolderImport(HttpRemoteStore remote, BlueDriveApi api, Impor
         try { entries = [.. dir.EnumerateFileSystemInfos().OrderBy(e => e.Name, StringComparer.OrdinalIgnoreCase)]; }
         catch (Exception ex) when (ex is UnauthorizedAccessException or IOException)
         {
-            Add(path, 0, ImportResult.Failed, $"Không đọc được thư mục: {ex.Message}");
+            Add(path, 0, ImportResult.Failed, Tr($"Không đọc được thư mục: {ex.Message}"));
             return;
         }
         foreach (var e in entries)
         {
             ct.ThrowIfCancellationRequested();
             var here = path.Length == 0 ? NameMapper.Nfc(e.Name) : $"{path}/{NameMapper.Nfc(e.Name)}";
-            if (IgnoreRules.IsIgnored(e.Name)) { Add(here, 0, ImportResult.Skipped, "Tệp tạm hoặc tệp hệ thống"); continue; }
+            if (IgnoreRules.IsIgnored(e.Name)) { Add(here, 0, ImportResult.Skipped, Tr("Tệp tạm hoặc tệp hệ thống")); continue; }
             // A link can point anywhere, also back up into the same tree.
-            if (e.LinkTarget is not null) { Add(here, 0, ImportResult.Skipped, "Liên kết (symlink/junction)"); continue; }
+            if (e.LinkTarget is not null) { Add(here, 0, ImportResult.Skipped, Tr("Liên kết (symlink/junction)")); continue; }
             if (e is FileInfo f) { files.Add((f, here, parent, above)); continue; }
             // A folder with nothing in it yet may be one whose permissions an interrupted run did not get to.
             var fresh = !_there.TryGetValue(Key(parent, NameMapper.Nfc(e.Name)), out var known) || !_there.Keys.Any(k => k.Parent == known.Id);
@@ -124,7 +124,7 @@ public sealed class FolderImport(HttpRemoteStore remote, BlueDriveApi api, Impor
                 catch (Exception ex) when (Refused(ex))
                 {
                     // What is in it must not become readable to more people than before.
-                    Add(here, 0, ImportResult.Failed, $"Không đặt được quyền, nên chưa chép những gì ở trong: {ex.Message}");
+                    Add(here, 0, ImportResult.Failed, Tr($"Không đặt được quyền, nên chưa chép những gì ở trong: {ex.Message}"));
                     continue;
                 }
             await WalkAsync(rootId, id, (DirectoryInfo)e, here, access, files, ct);
@@ -151,7 +151,7 @@ public sealed class FolderImport(HttpRemoteStore remote, BlueDriveApi api, Impor
         if (_there.TryGetValue(Key(parent, name), out var known))
         {
             if (known.IsFolder) return known.Id;
-            Add(path, 0, ImportResult.Failed, "Trên BlueDrive đã có một tệp cùng tên với thư mục này");
+            Add(path, 0, ImportResult.Failed, Tr("Trên BlueDrive đã có một tệp cùng tên với thư mục này"));
             return null;
         }
         if (options.ScanOnly) return "new:" + path;
@@ -163,7 +163,7 @@ public sealed class FolderImport(HttpRemoteStore remote, BlueDriveApi api, Impor
         }
         catch (Exception ex) when (ex is RemotePermanentException or RemoteTransientException or RemoteNameConflictException or RemoteNotFoundException)
         {
-            Add(path, 0, ImportResult.Failed, $"Không tạo được thư mục: {ex.Message}");
+            Add(path, 0, ImportResult.Failed, Tr($"Không tạo được thư mục: {ex.Message}"));
             return null;
         }
     }
@@ -178,7 +178,7 @@ public sealed class FolderImport(HttpRemoteStore remote, BlueDriveApi api, Impor
             if (Refusal(f, size) is { } why) { Add(path, size, ImportResult.Failed, why); return; }
             var name = NameMapper.Nfc(f.Name);
             _there.TryGetValue(Key(parent, name), out var known);
-            if (known?.IsFolder == true) { Add(path, size, ImportResult.Failed, "Trên BlueDrive đã có một thư mục cùng tên với tệp này"); return; }
+            if (known?.IsFolder == true) { Add(path, size, ImportResult.Failed, Tr("Trên BlueDrive đã có một thư mục cùng tên với tệp này")); return; }
             // File systems and the database keep fractions of a second differently.
             if (known is not null && known.Size == size && (known.ModifiedAt - modified).Duration() < TimeSpan.FromSeconds(2)) { Add(path, size, ImportResult.Unchanged, null); return; }
 
@@ -191,7 +191,7 @@ public sealed class FolderImport(HttpRemoteStore remote, BlueDriveApi api, Impor
             }
             var hash = await ContentHash.Sha256Async(stream, ct);
             if (known is not null && string.Equals(known.Hash, hash, StringComparison.OrdinalIgnoreCase)) { Add(path, size, ImportResult.Unchanged, null); return; }
-            if (known is not null && modified <= known.ModifiedAt) { Add(path, size, ImportResult.Skipped, "Bản trên BlueDrive khác và mới hơn: giữ nguyên bản trên BlueDrive"); return; }
+            if (known is not null && modified <= known.ModifiedAt) { Add(path, size, ImportResult.Skipped, Tr("Bản trên BlueDrive khác và mới hơn: giữ nguyên bản trên BlueDrive")); return; }
             if (!options.ScanOnly)
             {
                 stream.Position = 0;
@@ -202,7 +202,7 @@ public sealed class FolderImport(HttpRemoteStore remote, BlueDriveApi api, Impor
                         try { await AccessAsync(f, made.Id, path, above, true, ct); }
                         catch (Exception ex) when (Refused(ex))
                         {
-                            Add(path, size, ImportResult.Failed, $"Đã chép nhưng không đặt được quyền riêng, tệp đang theo quyền của thư mục: {ex.Message}");
+                            Add(path, size, ImportResult.Failed, Tr($"Đã chép nhưng không đặt được quyền riêng, tệp đang theo quyền của thư mục: {ex.Message}"));
                             return;
                         }
                 }
@@ -216,7 +216,7 @@ public sealed class FolderImport(HttpRemoteStore remote, BlueDriveApi api, Impor
             Interlocked.Increment(ref _lost);
             Add(path, size, ImportResult.Failed, ex.Message);
         }
-        catch (Exception ex) when (ex is UnauthorizedAccessException or IOException) { Add(path, size, ImportResult.Failed, $"Không đọc được tệp: {ex.Message}"); }
+        catch (Exception ex) when (ex is UnauthorizedAccessException or IOException) { Add(path, size, ImportResult.Failed, Tr($"Không đọc được tệp: {ex.Message}")); }
         catch (Exception ex) when (ex is RemotePermanentException or RemoteNameConflictException or RemoteNotFoundException or RemotePreconditionFailedException)
         {
             Add(path, size, ImportResult.Failed, ex.Message);
@@ -228,14 +228,14 @@ public sealed class FolderImport(HttpRemoteStore remote, BlueDriveApi api, Impor
     {
         var ext = f.Extension.TrimStart('.');
         bool Has(IEnumerable<string>? list) => list?.Any(x => string.Equals(x.TrimStart('.'), ext, StringComparison.OrdinalIgnoreCase)) == true;
-        if (Has(_policy.BlockedExtensions)) return $"Loại tệp .{ext} bị chặn";
-        if (_policy.UploadAllowedExtensions is { Count: > 0 } allowed && !Has(allowed)) return ext.Length == 0 ? "Tệp không có phần mở rộng, chưa được phép tải lên" : $"Loại tệp .{ext} chưa được phép tải lên";
-        return _policy.UploadMaxSizeBytes > 0 && size > _policy.UploadMaxSizeBytes ? $"Lớn hơn mức cho phép ({Mb(_policy.UploadMaxSizeBytes)})" : null;
+        if (Has(_policy.BlockedExtensions)) return Tr($"Loại tệp .{ext} bị chặn");
+        if (_policy.UploadAllowedExtensions is { Count: > 0 } allowed && !Has(allowed)) return ext.Length == 0 ? Tr("Tệp không có phần mở rộng, chưa được phép tải lên") : Tr($"Loại tệp .{ext} chưa được phép tải lên");
+        return _policy.UploadMaxSizeBytes > 0 && size > _policy.UploadMaxSizeBytes ? Tr($"Lớn hơn mức cho phép ({Mb(_policy.UploadMaxSizeBytes)})") : null;
     }
 
     private static (string, string) Key(string? parent, string name) => (parent ?? "", NameMapper.Nfc(name).ToLowerInvariant());
 
-    private static string Mb(long bytes) => $"{bytes / 1024d / 1024d:N1} MB";
+    private static string Mb(long bytes) => string.Create(DesktopText.Culture, $"{bytes / 1024d / 1024d:N1} MB");
 
     private void Add(string path, long size, ImportResult result, string? detail)
     {
@@ -258,18 +258,18 @@ public static class ImportReport
 {
     public static string Label(ImportResult r, bool scan) => r switch
     {
-        ImportResult.Added => scan ? "Sẽ thêm" : "Đã thêm",
-        ImportResult.Updated => scan ? "Sẽ cập nhật" : "Đã cập nhật",
-        ImportResult.Unchanged => "Đã có sẵn",
-        ImportResult.Skipped => "Bỏ qua",
-        ImportResult.Access => "Quyền riêng",
-        _ => "Lỗi",
+        ImportResult.Added => scan ? Tr("Sẽ thêm") : Tr("Đã thêm"),
+        ImportResult.Updated => scan ? Tr("Sẽ cập nhật") : Tr("Đã cập nhật bản mới"),
+        ImportResult.Unchanged => Tr("Đã có sẵn"),
+        ImportResult.Skipped => Tr("Đã bỏ qua"),
+        ImportResult.Access => Tr("Quyền riêng"),
+        _ => Tr("Lỗi"),
     };
 
     public static void Save(string file, ImportSummary summary, bool scan)
     {
         using var w = new StreamWriter(file, false, new UTF8Encoding(true));
-        w.WriteLine("Đường dẫn,Kích thước (byte),Kết quả,Chi tiết");
+        w.WriteLine(Tr("Đường dẫn,Kích thước (byte),Kết quả,Chi tiết"));
         foreach (var l in summary.Lines) w.WriteLine($"{Cell(l.Path)},{l.Size},{Cell(Label(l.Result, scan))},{Cell(l.Detail ?? "")}");
     }
 

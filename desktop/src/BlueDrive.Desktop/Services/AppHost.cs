@@ -154,7 +154,7 @@ public sealed class AppHost : IAsyncDisposable
             var files = Directory.EnumerateFiles(s.Config.SyncFolder, "*", SearchOption.AllDirectories).Where(CloudFiles.IsDehydrated).ToList();
             for (var i = 0; i < files.Count; i++)
             {
-                progress?.Report($"Đang tải về máy {i + 1}/{files.Count}: {Path.GetFileName(files[i])}");
+                progress?.Report(Tr($"Đang tải về máy {i + 1}/{files.Count}: {Path.GetFileName(files[i])}"));
                 await Task.Run(() => CloudFiles.Hydrate(files[i]));
             }
         }
@@ -177,14 +177,14 @@ public sealed class AppHost : IAsyncDisposable
     {
         string to;
         try { to = Path.GetFullPath(target).TrimEnd(Path.DirectorySeparatorChar); }
-        catch (Exception ex) when (ex is ArgumentException or NotSupportedException or PathTooLongException) { return "Đường dẫn không hợp lệ."; }
+        catch (Exception ex) when (ex is ArgumentException or NotSupportedException or PathTooLongException) { return Tr("Đường dẫn không hợp lệ."); }
         var from = Path.GetFullPath(s.Config.SyncFolder).TrimEnd(Path.DirectorySeparatorChar);
-        if (string.Equals(to, from, StringComparison.OrdinalIgnoreCase)) return "Đây đã là thư mục BlueDrive của tài khoản này.";
-        if (Path.GetPathRoot(to) == to + Path.DirectorySeparatorChar || Path.GetPathRoot(to) == to) return "Không dùng trực tiếp thư mục gốc của ổ đĩa.";
-        if (Inside(to, from) || Inside(from, to)) return "Không thể chuyển thư mục vào bên trong chính nó (hoặc ngược lại).";
+        if (string.Equals(to, from, StringComparison.OrdinalIgnoreCase)) return Tr("Đây đã là thư mục BlueDrive của tài khoản này.");
+        if (Path.GetPathRoot(to) == to + Path.DirectorySeparatorChar || Path.GetPathRoot(to) == to) return Tr("Không dùng trực tiếp thư mục gốc của ổ đĩa.");
+        if (Inside(to, from) || Inside(from, to)) return Tr("Không thể chuyển thư mục vào bên trong chính nó (hoặc ngược lại).");
         if (Store.Load().Any(a => a.Id != s.Config.Id && (Inside(to, a.SyncFolder) || Inside(a.SyncFolder, to))))
-            return "Thư mục này đang được một tài khoản BlueDrive khác dùng.";
-        if (Directory.Exists(to) && Directory.EnumerateFileSystemEntries(to).Any()) return "Hãy chọn một thư mục trống (hoặc chưa có).";
+            return Tr("Thư mục này đang được một tài khoản BlueDrive khác dùng.");
+        if (Directory.Exists(to) && Directory.EnumerateFileSystemEntries(to).Any()) return Tr("Hãy chọn một thư mục trống (hoặc chưa có).");
         return null;
 
         static bool Inside(string path, string folder) =>
@@ -203,7 +203,7 @@ public sealed class AppHost : IAsyncDisposable
         if (MoveProblem(s, target) is { } problem) throw new IOException(problem);
         var from = Path.GetFullPath(s.Config.SyncFolder);
         var to = Path.GetFullPath(target);
-        progress?.Report("Đang dừng đồng bộ…");
+        progress?.Report(Tr("Đang dừng đồng bộ…"));
         Sessions.Remove(s);
         await s.DisposeAsync();
         Backup.Suspend(s.Config.Id);
@@ -218,7 +218,7 @@ public sealed class AppHost : IAsyncDisposable
             }
             CloudFiles.Unregister(from, s.Config.Id, AppVersion);
         }
-        progress?.Report("Đang chuyển tệp sang vị trí mới…");
+        progress?.Report(Tr("Đang chuyển tệp sang vị trí mới…"));
         try
         {
             await Task.Run(() =>
@@ -241,7 +241,7 @@ public sealed class AppHost : IAsyncDisposable
                 Backup.Resume(s.Config.Id, from, from);
                 await StartSessionAsync(s.Config);
             }
-            throw new IOException($"Không chuyển được thư mục: {ex.Message} Đồng bộ tiếp tục ở vị trí cũ.", ex);
+            throw new IOException(Tr($"Không chuyển được thư mục: {ex.Message} Đồng bộ tiếp tục ở vị trí cũ."), ex);
         }
         var acc = s.Config with { SyncFolder = to, OnDemand = onDemand && OnDemandSupport.IsSupported(to) };
         Store.Save(acc);
@@ -265,7 +265,7 @@ public sealed class AppHost : IAsyncDisposable
         for (var i = 0; i < files.Count; i++)
         {
             var target = Path.Combine(to, Path.GetRelativePath(from, files[i]));
-            progress?.Report($"Đang chép {i + 1}/{files.Count}: {Path.GetFileName(files[i])}");
+            progress?.Report(Tr($"Đang chép {i + 1}/{files.Count}: {Path.GetFileName(files[i])}"));
             File.Copy(files[i], target);
             var attributes = File.GetAttributes(files[i]);
             File.SetAttributes(target, attributes & ~FileAttributes.ReadOnly); // view-only files are read-only: the time first

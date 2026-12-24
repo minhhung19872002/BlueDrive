@@ -1,17 +1,17 @@
 <Window xmlns="https://github.com/avaloniaui"
-        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:v="using:BlueDrive.Desktop.Views"
         xmlns:vm="using:BlueDrive.Desktop.ViewModels"
         x:Class="BlueDrive.Desktop.Views.SettingsWindow"
         x:DataType="vm:SettingsViewModel"
         x:Name="Root"
-        Title="Cài đặt BlueDrive" Width="760" Height="560" MinWidth="620" MinHeight="460" WindowStartupLocation="CenterScreen"
+        Title="{v:Tr 'Cài đặt BlueDrive'}" Width="760" Height="560" MinWidth="620" MinHeight="460" WindowStartupLocation="CenterScreen"
         Icon="/Assets/bluedrive.ico">
   <DockPanel>
     <ProgressBar DockPanel.Dock="Top" IsIndeterminate="True" IsVisible="{Binding Busy}" Height="3" />
     <TabControl TabStripPlacement="Left" Padding="16">
-      <TabItem Header="Tài khoản">
+      <TabItem Header="{v:Tr 'Tài khoản'}">
         <DockPanel>
-          <Button DockPanel.Dock="Bottom" Content="Thêm tài khoản" Command="{Binding AddAccountCommand}" HorizontalAlignment="Left" Margin="0,12,0,0" />
+          <Button DockPanel.Dock="Bottom" Content="{v:Tr 'Thêm tài khoản'}" Command="{Binding AddAccountCommand}" HorizontalAlignment="Left" Margin="0,12,0,0" />
           <ScrollViewer>
             <ItemsControl ItemsSource="{Binding Accounts}">
               <ItemsControl.ItemTemplate>
@@ -21,11 +21,11 @@
                       <StackPanel Spacing="3">
                         <TextBlock Text="{Binding Name}" Classes="h2" />
                         <TextBlock Text="{Binding Server}" Classes="muted" />
-                        <TextBlock><Run Text="Thư mục: " /><Run Text="{Binding Folder}" /></TextBlock>
-                        <TextBlock><Run Text="Chế độ: " /><Run Text="{Binding Mode}" /></TextBlock>
+                        <TextBlock><Run Text="{v:Tr 'Thư mục: '}" /><Run Text="{Binding Folder}" /></TextBlock>
+                        <TextBlock><Run Text="{v:Tr 'Chế độ: '}" /><Run Text="{Binding Mode}" /></TextBlock>
                         <TextBlock Text="{Binding Quota}" Classes="muted" />
                       </StackPanel>
-                      <Button Grid.Column="1" VerticalAlignment="Top" Content="Hủy liên kết máy này"
+                      <Button Grid.Column="1" VerticalAlignment="Top" Content="{v:Tr 'Hủy liên kết máy này'}"
                               Command="{Binding #Root.((vm:SettingsViewModel)DataContext).UnlinkCommand}" CommandParameter="{Binding}" />
                     </Grid>
                   </Border>
@@ -35,7 +35,7 @@
           </ScrollViewer>
         </DockPanel>
       </TabItem>
-      <TabItem Header="Đồng bộ">
+      <TabItem Header="{v:Tr 'Đồng bộ'}">
         <ScrollViewer>
           <StackPanel Spacing="12">
             <ComboBox ItemsSource="{Binding Accounts}" SelectedItem="{Binding SelectedAccount}" MinWidth="280">
@@ -43,15 +43,15 @@
                 <DataTemplate x:DataType="vm:AccountRow"><TextBlock Text="{Binding Name}" /></DataTemplate>
               </ComboBox.ItemTemplate>
             </ComboBox>
-            <TextBlock Text="Thư mục BlueDrive" Classes="h2" />
+            <TextBlock Text="{v:Tr 'Thư mục BlueDrive'}" Classes="h2" />
             <Grid ColumnDefinitions="*,Auto">
               <TextBlock Text="{Binding Folder}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
               <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6">
-                <Button Content="Mở" Command="{Binding OpenFolderCommand}" />
-                <Button Content="Đổi vị trí…" Command="{Binding MoveFolderCommand}" IsEnabled="{Binding !Busy}" />
+                <Button Content="{v:Tr 'Mở'}" Command="{Binding OpenFolderCommand}" />
+                <Button Content="{v:Tr 'Đổi vị trí…'}" Command="{Binding MoveFolderCommand}" IsEnabled="{Binding !Busy}" />
               </StackPanel>
             </Grid>
-            <TextBlock Text="Chọn thư mục hiện trên máy này" Classes="h2" Margin="0,8,0,0" />
+            <TextBlock Text="{v:Tr 'Chọn thư mục hiện trên máy này'}" Classes="h2" Margin="0,8,0,0" />
             <TreeView ItemsSource="{Binding RootToggles}" MaxHeight="260">
               <TreeView.ItemTemplate>
                 <TreeDataTemplate x:DataType="vm:RootToggle" ItemsSource="{Binding Children}">
@@ -59,31 +59,31 @@
                 </TreeDataTemplate>
               </TreeView.ItemTemplate>
             </TreeView>
-            <TextBlock Text="Tệp theo yêu cầu" Classes="h2" Margin="0,8,0,0" />
-            <ToggleSwitch IsChecked="{Binding OnDemand}" IsEnabled="{Binding OnDemandAvailable}" OnContent="Bật — chỉ tải tệp khi mở" OffContent="Tắt — tải mọi tệp về máy" />
+            <TextBlock Text="{v:Tr 'Tệp theo yêu cầu'}" Classes="h2" Margin="0,8,0,0" />
+            <ToggleSwitch IsChecked="{Binding OnDemand}" IsEnabled="{Binding OnDemandAvailable}" OnContent="{v:Tr 'Bật — chỉ tải tệp khi mở'}" OffContent="{v:Tr 'Tắt — tải mọi tệp về máy'}" />
             <StackPanel Orientation="Horizontal" Spacing="8">
-              <TextBlock Text="Giải phóng dung lượng cho tệp không dùng:" VerticalAlignment="Center" />
+              <TextBlock Text="{v:Tr 'Giải phóng dung lượng cho tệp không dùng:'}" VerticalAlignment="Center" />
               <ComboBox ItemsSource="{Binding FreeUpLabels}" SelectedIndex="{Binding FreeUpIndex}" MinWidth="160" />
             </StackPanel>
             <StackPanel Spacing="4" IsVisible="{Binding DoubleClickAvailable}">
-              <TextBlock Text="Khi nhấp đúp tệp Office trong BlueDrive" Classes="h2" Margin="0,8,0,0" />
+              <TextBlock Text="{v:Tr 'Khi nhấp đúp tệp Office trong BlueDrive'}" Classes="h2" Margin="0,8,0,0" />
               <ComboBox ItemsSource="{Binding DoubleClickLabels}" SelectedIndex="{Binding DoubleClickIndex}" MinWidth="320" />
               <TextBlock Classes="muted" FontSize="12" TextWrapping="Wrap"
-                         Text="Chế độ cùng soạn mở tài liệu trong ONLYOFFICE Desktop Editors (hoặc trình duyệt) để cùng sửa với người khác; khi mất mạng tệp trên máy được mở bằng ứng dụng mặc định. Áp dụng cho mọi thư mục BlueDrive." />
+                         Text="{v:Tr 'Chế độ cùng soạn mở tài liệu trong ONLYOFFICE Desktop Editors (hoặc trình duyệt) để cùng sửa với người khác; khi mất mạng tệp trên máy được mở bằng ứng dụng mặc định. Áp dụng cho mọi thư mục BlueDrive.'}" />
             </StackPanel>
-            <TextBlock Text="Không đồng bộ các tệp/thư mục" Classes="h2" Margin="0,8,0,0" />
+            <TextBlock Text="{v:Tr 'Không đồng bộ các tệp/thư mục'}" Classes="h2" Margin="0,8,0,0" />
             <TextBlock Text="{Binding IgnoreList}" TextWrapping="Wrap" Classes="muted" />
             <TextBlock Text="{Binding SyncMessage}" TextWrapping="Wrap" Foreground="#0b5394" />
-            <Button Content="Lưu" Command="{Binding SaveCommand}" Classes="accent" HorizontalAlignment="Left" />
+            <Button Content="{v:Tr 'Lưu'}" Command="{Binding SaveCommand}" Classes="accent" HorizontalAlignment="Left" />
           </StackPanel>
         </ScrollViewer>
       </TabItem>
-      <TabItem Header="Sao lưu" IsVisible="{Binding BackupAvailable}">
+      <TabItem Header="{v:Tr 'Sao lưu'}" IsVisible="{Binding BackupAvailable}">
         <ScrollViewer>
           <StackPanel Spacing="12">
-            <TextBlock Text="Sao lưu thư mục máy tính" Classes="h2" />
+            <TextBlock Text="{v:Tr 'Sao lưu thư mục máy tính'}" Classes="h2" />
             <TextBlock TextWrapping="Wrap"
-                       Text="Giữ các thư mục hay dùng của Windows trong BlueDrive: tệp được bảo vệ khi máy hỏng hoặc mất, và mở được trên web, điện thoại, máy khác." />
+                       Text="{v:Tr 'Giữ các thư mục hay dùng của Windows trong BlueDrive: tệp được bảo vệ khi máy hỏng hoặc mất, và mở được trên web, điện thoại, máy khác.'}" />
             <ItemsControl ItemsSource="{Binding Backups}">
               <ItemsControl.ItemTemplate>
                 <DataTemplate x:DataType="vm:BackupRow">
@@ -93,65 +93,69 @@
                         <TextBlock Text="{Binding Name}" FontWeight="SemiBold" />
                         <TextBlock Text="{Binding Detail}" Classes="muted" FontSize="12" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Detail}" />
                       </StackPanel>
-                      <ToggleSwitch Grid.Column="1" IsChecked="{Binding On}" OnContent="Đang sao lưu" OffContent="Không sao lưu" AutomationProperties.Name="{Binding Name}"
+                      <ToggleSwitch Grid.Column="1" IsChecked="{Binding On}" OnContent="{v:Tr 'Đang sao lưu'}" OffContent="{v:Tr 'Không sao lưu'}" AutomationProperties.Name="{Binding Name}"
                                     IsEnabled="{Binding #Root.((vm:SettingsViewModel)DataContext).Busy, Converter={x:Static BoolConverters.Not}}" />
                     </Grid>
                   </Border>
                 </DataTemplate>
               </ItemsControl.ItemTemplate>
             </ItemsControl>
-            <TextBlock Classes="muted" FontSize="12" Text="Do đơn vị quản lý (chính sách): không bật thêm được." IsVisible="{Binding BackupBlocked}" />
+            <TextBlock Classes="muted" FontSize="12" Text="{v:Tr 'Do đơn vị quản lý (chính sách): không bật thêm được.'}" IsVisible="{Binding BackupBlocked}" />
             <TextBlock Text="{Binding BackupMessage}" TextWrapping="Wrap" Foreground="#0b5394" />
           </StackPanel>
         </ScrollViewer>
       </TabItem>
-      <TabItem Header="Mạng">
+      <TabItem Header="{v:Tr 'Mạng'}">
         <StackPanel Spacing="12">
-          <TextBlock Text="Giới hạn băng thông (KB/giây, 0 = không giới hạn)" Classes="h2" />
+          <TextBlock Text="{v:Tr 'Giới hạn băng thông (KB/giây, 0 = không giới hạn)'}" Classes="h2" />
           <StackPanel Orientation="Horizontal" Spacing="8">
-            <TextBlock Text="Tải lên:" Width="80" VerticalAlignment="Center" />
+            <TextBlock Text="{v:Tr 'Tải lên:'}" Width="80" VerticalAlignment="Center" />
             <NumericUpDown Value="{Binding UploadLimit}" Minimum="0" Maximum="1000000" Increment="100" FormatString="0" Width="180" />
           </StackPanel>
           <StackPanel Orientation="Horizontal" Spacing="8">
-            <TextBlock Text="Tải xuống:" Width="80" VerticalAlignment="Center" />
+            <TextBlock Text="{v:Tr 'Tải xuống:'}" Width="80" VerticalAlignment="Center" />
             <NumericUpDown Value="{Binding DownloadLimit}" Minimum="0" Maximum="1000000" Increment="100" FormatString="0" Width="180" />
           </StackPanel>
           <StackPanel Orientation="Horizontal" Spacing="8">
-            <TextBlock Text="Số luồng tải song song:" VerticalAlignment="Center" />
+            <TextBlock Text="{v:Tr 'Số luồng tải song song:'}" VerticalAlignment="Center" />
             <NumericUpDown Value="{Binding ParallelTransfers}" Minimum="1" Maximum="8" Increment="1" FormatString="0" Width="120" />
           </StackPanel>
-          <TextBlock Classes="muted" FontSize="12" TextWrapping="Wrap" Text="Số tệp được tải xuống cùng lúc (chế độ đồng bộ đầy đủ); áp dụng ở lần khởi động sau." />
-          <TextBlock Text="Đồng bộ trong mạng LAN" Classes="h2" Margin="0,8,0,0" />
+          <TextBlock Classes="muted" FontSize="12" TextWrapping="Wrap" Text="{v:Tr 'Số tệp được tải xuống cùng lúc (chế độ đồng bộ đầy đủ); áp dụng ở lần khởi động sau.'}" />
+          <TextBlock Text="{v:Tr 'Đồng bộ trong mạng LAN'}" Classes="h2" Margin="0,8,0,0" />
           <CheckBox IsChecked="{Binding LanSync}" IsEnabled="{Binding LanSyncEditable}"
-                    Content="Lấy tệp từ máy BlueDrive khác cùng mạng thay vì tải từ máy chủ (và cho máy khác lấy tệp từ máy này)" />
+                    Content="{v:Tr 'Lấy tệp từ máy BlueDrive khác cùng mạng thay vì tải từ máy chủ (và cho máy khác lấy tệp từ máy này)'}" />
           <TextBlock Classes="muted" FontSize="12" TextWrapping="Wrap"
-                     Text="Máy chủ vẫn kiểm tra quyền từng lần lấy tệp; nội dung được mã hóa và kiểm tra mã băm, lỗi thì tải từ máy chủ. Chỉ gửi bản đã đồng bộ, không gửi bản đang sửa. Windows có thể hỏi cho phép BlueDrive qua tường lửa (mạng riêng). Áp dụng ở lần khởi động sau." />
-          <TextBlock Classes="muted" FontSize="12" Text="Do đơn vị quản lý (chính sách)." IsVisible="{Binding LanSyncLocked}" />
+                     Text="{v:Tr 'Máy chủ vẫn kiểm tra quyền từng lần lấy tệp; nội dung được mã hóa và kiểm tra mã băm, lỗi thì tải từ máy chủ. Chỉ gửi bản đã đồng bộ, không gửi bản đang sửa. Windows có thể hỏi cho phép BlueDrive qua tường lửa (mạng riêng). Áp dụng ở lần khởi động sau.'}" />
+          <TextBlock Classes="muted" FontSize="12" Text="{v:Tr 'Do đơn vị quản lý (chính sách).'}" IsVisible="{Binding LanSyncLocked}" />
           <TextBlock Text="Proxy" Classes="h2" Margin="0,8,0,0" />
           <ComboBox ItemsSource="{Binding ProxyLabels}" SelectedIndex="{Binding ProxyIndex}" MinWidth="260" />
-          <TextBox Text="{Binding ProxyAddress}" PlaceholderText="http://proxy.donvi.gov.vn:8080" IsVisible="{Binding ManualProxy}" />
-          <TextBlock Text="Tiết kiệm" Classes="h2" Margin="0,8,0,0" />
-          <CheckBox IsChecked="{Binding PauseOnMetered}" Content="Tạm dừng đồng bộ khi dùng mạng tính phí (điểm phát di động, gói dữ liệu)" />
-          <CheckBox IsChecked="{Binding PauseOnLowBattery}" Content="Tạm dừng đồng bộ khi máy chạy pin dưới 20%" />
-          <Button Content="Lưu" Command="{Binding SaveCommand}" Classes="accent" HorizontalAlignment="Left" />
+          <TextBox Text="{Binding ProxyAddress}" PlaceholderText="http://proxy.example.com:8080" IsVisible="{Binding ManualProxy}" />
+          <TextBlock Text="{v:Tr 'Tiết kiệm'}" Classes="h2" Margin="0,8,0,0" />
+          <CheckBox IsChecked="{Binding PauseOnMetered}" Content="{v:Tr 'Tạm dừng đồng bộ khi dùng mạng tính phí (điểm phát di động, gói dữ liệu)'}" />
+          <CheckBox IsChecked="{Binding PauseOnLowBattery}" Content="{v:Tr 'Tạm dừng đồng bộ khi máy chạy pin dưới 20%'}" />
+          <Button Content="{v:Tr 'Lưu'}" Command="{Binding SaveCommand}" Classes="accent" HorizontalAlignment="Left" />
         </StackPanel>
       </TabItem>
-      <TabItem Header="Chung">
+      <TabItem Header="{v:Tr 'Chung'}">
         <StackPanel Spacing="12">
-          <CheckBox IsChecked="{Binding StartWithWindows}" Content="Khởi động BlueDrive cùng Windows" />
-          <CheckBox IsChecked="{Binding Notifications}" Content="Hiện thông báo" />
+          <CheckBox IsChecked="{Binding StartWithWindows}" Content="{v:Tr 'Khởi động BlueDrive cùng Windows'}" />
+          <CheckBox IsChecked="{Binding Notifications}" Content="{v:Tr 'Hiện thông báo'}" />
           <StackPanel Orientation="Horizontal" Spacing="8">
-            <TextBlock Text="Giao diện:" VerticalAlignment="Center" />
+            <TextBlock Text="{v:Tr 'Giao diện:'}" VerticalAlignment="Center" />
             <ComboBox ItemsSource="{Binding ThemeLabels}" SelectedIndex="{Binding ThemeIndex}" MinWidth="180" />
           </StackPanel>
-          <TextBlock Text="Ngôn ngữ: Tiếng Việt" Classes="muted" />
-          <Button Content="Lưu" Command="{Binding SaveCommand}" Classes="accent" HorizontalAlignment="Left" />
+          <StackPanel Orientation="Horizontal" Spacing="8">
+            <TextBlock Text="{v:Tr 'Ngôn ngữ:'}" VerticalAlignment="Center" />
+            <ComboBox ItemsSource="{Binding LanguageLabels}" SelectedIndex="{Binding LanguageIndex}" MinWidth="180" />
+          </StackPanel>
+          <Button Content="{v:Tr 'Lưu'}" Command="{Binding SaveCommand}" Classes="accent" HorizontalAlignment="Left" />
+          <TextBlock Text="{Binding SaveMessage}" TextWrapping="Wrap" Foreground="#0b5394" />
         </StackPanel>
       </TabItem>
-      <TabItem Header="Vấn đề">
+      <TabItem Header="{v:Tr 'Vấn đề'}">
         <DockPanel>
-          <Button DockPanel.Dock="Top" Content="Làm mới" Command="{Binding RefreshProblemsCommand}" HorizontalAlignment="Right" Margin="0,0,0,8" />
-          <TextBlock DockPanel.Dock="Top" Text="Không có vấn đề nào." Classes="muted" IsVisible="{Binding !Problems.Count}" />
+          <Button DockPanel.Dock="Top" Content="{v:Tr 'Làm mới'}" Command="{Binding RefreshProblemsCommand}" HorizontalAlignment="Right" Margin="0,0,0,8" />
+          <TextBlock DockPanel.Dock="Top" Text="{v:Tr 'Không có vấn đề nào.'}" Classes="muted" IsVisible="{Binding !Problems.Count}" />
           <ScrollViewer>
             <ItemsControl ItemsSource="{Binding Problems}">
               <ItemsControl.ItemTemplate>
@@ -161,15 +165,15 @@
                       <TextBlock Text="{Binding Title}" FontWeight="SemiBold" />
                       <TextBlock Text="{Binding Detail}" TextWrapping="Wrap" Classes="muted" />
                       <StackPanel Orientation="Horizontal" Spacing="8">
-                        <Button Content="Xử lý xung đột…" IsVisible="{Binding IsConflict}" Classes="accent"
+                        <Button Content="{v:Tr 'Xử lý xung đột…'}" IsVisible="{Binding IsConflict}" Classes="accent"
                                 Command="{Binding #Root.((vm:SettingsViewModel)DataContext).ResolveProblemCommand}" CommandParameter="{Binding}" />
-                        <Button Content="Giữ cả hai" IsVisible="{Binding IsConflict}"
+                        <Button Content="{v:Tr 'Giữ cả hai'}" IsVisible="{Binding IsConflict}"
                                 Command="{Binding #Root.((vm:SettingsViewModel)DataContext).IgnoreCommand}" CommandParameter="{Binding}" />
-                        <Button Content="Thử lại" IsVisible="{Binding IsError}"
+                        <Button Content="{v:Tr 'Thử lại'}" IsVisible="{Binding IsError}"
                                 Command="{Binding #Root.((vm:SettingsViewModel)DataContext).RetryCommand}" CommandParameter="{Binding}" />
-                        <Button Content="Bỏ qua" IsVisible="{Binding IsError}" ToolTip.Tip="Ẩn vấn đề này cho đến khi nó thay đổi"
+                        <Button Content="{v:Tr 'Bỏ qua'}" IsVisible="{Binding IsError}" ToolTip.Tip="{v:Tr 'Ẩn vấn đề này cho đến khi nó thay đổi'}"
                                 Command="{Binding #Root.((vm:SettingsViewModel)DataContext).IgnoreCommand}" CommandParameter="{Binding}" />
-                        <Button Content="Mở vị trí"
+                        <Button Content="{v:Tr 'Mở vị trí'}"
                                 Command="{Binding #Root.((vm:SettingsViewModel)DataContext).OpenLocationCommand}" CommandParameter="{Binding}" />
                       </StackPanel>
                     </StackPanel>
@@ -180,35 +184,35 @@
           </ScrollViewer>
         </DockPanel>
       </TabItem>
-      <TabItem Header="Giới thiệu">
+      <TabItem Header="{v:Tr 'Giới thiệu'}">
         <StackPanel Spacing="12">
           <Image Source="/Assets/bluedrive-256.png" Width="64" Height="64" HorizontalAlignment="Left" />
           <TextBlock Text="{Binding Version}" Classes="h2" />
-          <TextBlock TextWrapping="Wrap" Text="Hệ thống lưu trữ sản phẩm truyền thông dân số — ứng dụng đồng bộ tư liệu xuống máy tính." />
-          <Button Content="Xuất gói chẩn đoán…" Command="{Binding ExportDiagnosticsCommand}" HorizontalAlignment="Left" />
-          <TextBlock Classes="muted" TextWrapping="Wrap" Text="Gói chẩn đoán gồm nhật ký và thông tin hệ thống để gửi bộ phận hỗ trợ; không chứa mật khẩu, mã đăng nhập hay nội dung tệp." />
-          <TextBlock Text="Gửi yêu cầu hỗ trợ" Classes="h2" Margin="0,12,0,0" />
-          <TextBox Text="{Binding SupportTitle}" PlaceholderText="Tiêu đề (ví dụ: Không đồng bộ được thư mục Báo cáo)" MaxLength="200" />
-          <TextBox Text="{Binding SupportContent}" PlaceholderText="Mô tả vấn đề" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="80" MaxLength="4000" />
-          <CheckBox IsChecked="{Binding SupportUrgent}" Content="Khẩn cấp" />
+          <TextBlock TextWrapping="Wrap" Text="{v:Tr 'Đồng bộ tư liệu BlueDrive xuống máy tính.'}" />
+          <Button Content="{v:Tr 'Xuất gói chẩn đoán…'}" Command="{Binding ExportDiagnosticsCommand}" HorizontalAlignment="Left" />
+          <TextBlock Classes="muted" TextWrapping="Wrap" Text="{v:Tr 'Gói chẩn đoán gồm nhật ký và thông tin hệ thống để gửi bộ phận hỗ trợ; không chứa mật khẩu, mã đăng nhập hay nội dung tệp.'}" />
+          <TextBlock Text="{v:Tr 'Gửi yêu cầu hỗ trợ'}" Classes="h2" Margin="0,12,0,0" />
+          <TextBox Text="{Binding SupportTitle}" PlaceholderText="{v:Tr 'Tiêu đề (ví dụ: Không đồng bộ được thư mục Báo cáo)'}" MaxLength="200" />
+          <TextBox Text="{Binding SupportContent}" PlaceholderText="{v:Tr 'Mô tả vấn đề'}" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="80" MaxLength="4000" />
+          <CheckBox IsChecked="{Binding SupportUrgent}" Content="{v:Tr 'Khẩn cấp'}" />
           <StackPanel Orientation="Horizontal" Spacing="8">
-            <Button Content="Gửi yêu cầu" Command="{Binding SendSupportCommand}" Classes="accent" />
-            <Button Content="Mở trang hỗ trợ trên web" Command="{Binding SupportCommand}" />
+            <Button Content="{v:Tr 'Gửi yêu cầu'}" Command="{Binding SendSupportCommand}" Classes="accent" />
+            <Button Content="{v:Tr 'Mở trang hỗ trợ trên web'}" Command="{Binding SupportCommand}" />
           </StackPanel>
           <TextBlock Text="{Binding SupportMessage}" TextWrapping="Wrap" IsVisible="{Binding SupportMessage, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
-          <TextBlock Text="Cập nhật" Classes="h2" Margin="0,12,0,0" />
+          <TextBlock Text="{v:Tr 'Cập nhật'}" Classes="h2" Margin="0,12,0,0" />
           <TextBlock Text="{Binding UpdateStatus}" TextWrapping="Wrap" />
           <StackPanel Orientation="Horizontal" Spacing="8" IsVisible="{Binding UpdatesAvailable}">
-            <Button Content="Kiểm tra bản cập nhật" Command="{Binding CheckUpdateCommand}" />
-            <Button Content="Khởi động lại để cập nhật" Command="{Binding RestartToUpdateCommand}" IsVisible="{Binding CanRestartToUpdate}" Classes="accent" />
+            <Button Content="{v:Tr 'Kiểm tra bản cập nhật'}" Command="{Binding CheckUpdateCommand}" />
+            <Button Content="{v:Tr 'Khởi động lại để cập nhật'}" Command="{Binding RestartToUpdateCommand}" IsVisible="{Binding CanRestartToUpdate}" Classes="accent" />
           </StackPanel>
-          <CheckBox IsChecked="{Binding BetaChannel}" IsVisible="{Binding UpdatesAvailable}" Content="Nhận bản thử nghiệm (beta) trước khi phát hành chính thức" />
-          <TextBlock Text="Cùng soạn thảo bằng ONLYOFFICE" Classes="h2" Margin="0,12,0,0" />
+          <CheckBox IsChecked="{Binding BetaChannel}" IsVisible="{Binding UpdatesAvailable}" Content="{v:Tr 'Nhận bản thử nghiệm (beta) trước khi phát hành chính thức'}" />
+          <TextBlock Text="{v:Tr 'Cùng soạn thảo bằng ONLYOFFICE'}" Classes="h2" Margin="0,12,0,0" />
           <TextBlock Text="{Binding OnlyOfficeStatus}" TextWrapping="Wrap" />
-          <Button Content="Cài BlueDrive vào ONLYOFFICE" Command="{Binding InstallProviderCommand}" IsVisible="{Binding CanInstallProvider}" HorizontalAlignment="Left" />
-          <Button Content="Cài / cập nhật ONLYOFFICE Desktop Editors" Command="{Binding InstallOnlyOfficeCommand}" IsVisible="{Binding CanInstallOnlyOffice}" HorizontalAlignment="Left" />
+          <Button Content="{v:Tr 'Cài BlueDrive vào ONLYOFFICE'}" Command="{Binding InstallProviderCommand}" IsVisible="{Binding CanInstallProvider}" HorizontalAlignment="Left" />
+          <Button Content="{v:Tr 'Cài / cập nhật ONLYOFFICE Desktop Editors'}" Command="{Binding InstallOnlyOfficeCommand}" IsVisible="{Binding CanInstallOnlyOffice}" HorizontalAlignment="Left" />
           <TextBlock Classes="muted" FontSize="12" TextWrapping="Wrap"
-                     Text="ONLYOFFICE Desktop Editors © Ascensio System SIA, phần mềm nguồn mở theo giấy phép GNU AGPL v3 (https://www.onlyoffice.com, mã nguồn: https://github.com/ONLYOFFICE/DesktopEditors). BlueDrive chỉ cài bộ cài gốc không chỉnh sửa và thêm cấu hình kết nối &quot;bluedrive&quot;." />
+                     Text="{v:Tr 'ONLYOFFICE Desktop Editors © Ascensio System SIA, phần mềm nguồn mở theo giấy phép GNU AGPL v3 (https://www.onlyoffice.com, mã nguồn: https://github.com/ONLYOFFICE/DesktopEditors). BlueDrive chỉ cài bộ cài gốc không chỉnh sửa và thêm cấu hình kết nối &quot;bluedrive&quot;.'}" />
           <TextBlock Text="{Binding AboutMessage}" TextWrapping="Wrap" Foreground="#0b5394" />
         </StackPanel>
       </TabItem>

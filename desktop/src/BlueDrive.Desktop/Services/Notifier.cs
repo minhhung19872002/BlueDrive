@@ -27,7 +27,7 @@ public static class Notifier
 #if WINDOWS
         new ToastContentBuilder().AddText(title).AddText(text)
             .AddButton(new ToastButton().SetContent(button).AddArgument("action", action).AddArgument("value", value))
-            .AddButton(new ToastButtonDismiss("Bỏ qua")).Show();
+            .AddButton(new ToastButtonDismiss(Tr("Đóng"))).Show();
 #else
         Show(title, text);
 #endif

@@ -67,7 +67,7 @@ public sealed class Updater(Func<string?> server, Func<string> channel, Func<boo
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            LastError = "Không kiểm tra được bản cập nhật. Sẽ thử lại sau.";
+            LastError = Tr("Không kiểm tra được bản cập nhật. Sẽ thử lại sau.");
             Log.Warning(ex, "Kiểm tra cập nhật");
             return false;
         }

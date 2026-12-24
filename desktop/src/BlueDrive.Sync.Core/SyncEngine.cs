@@ -6,7 +6,7 @@ namespace BlueDrive.Sync.Core;
 public sealed class SyncEngineOptions
 {
     /// <summary>Shown in conflict copy names ("Bản xung đột - &lt;Họ tên&gt; - &lt;Tên máy&gt; - …").</summary>
-    public string UserDisplayName { get; init; } = "Người dùng";
+    public string UserDisplayName { get; init; } = Tr("Người dùng");
     public string DeviceName { get; init; } = Environment.MachineName;
     /// <summary>Safe mass delete (spec 6.3): ask before deleting more than this many files on the server…</summary>
     public int MassDeleteCount { get; init; } = 100;
@@ -211,7 +211,7 @@ public sealed class SyncEngine(
             }
             if (orphans.Count > 0)
             {
-                if (Diagnostics) state.Log("Gỡ mục mồ côi", root.RootId, string.Join(",", orphans));
+                if (Diagnostics) state.Log(Tr("Gỡ mục mồ côi"), root.RootId, string.Join(",", orphans));
                 state.DeleteRemote(orphans);
             }
             var viewOnly = ViewOnly(root.RootId);
@@ -249,7 +249,7 @@ public sealed class SyncEngine(
 
     private async Task ApplyChangeAsync(RemoteChange c, HashSet<string> revoked, CancellationToken ct)
     {
-        if (Diagnostics) state.Log("Thay đổi", $"{c.Seq}:{c.Kind}:{c.ItemId}", c.Item is { } it ? $"parent={it.ParentId} name={it.Name}" : null);
+        if (Diagnostics) state.Log(Tr("Thay đổi"), $"{c.Seq}:{c.Kind}:{c.ItemId}", c.Item is { } it ? $"parent={it.ParentId} name={it.Name}" : null);
         var roots = state.Roots().Where(r => r.Enabled).ToList();
         var owner = roots.FirstOrDefault(r => state.RemoteTree(r.RootId).ContainsKey(c.ItemId));
         switch (c.Kind)
@@ -360,7 +360,7 @@ public sealed class SyncEngine(
                     try
                     {
                         fs.Move(NameMapper.Combine(at.Root.LocalPath, at.Entry.Path), NameMapper.Combine(from.LocalPath, oldPath));
-                        Log("Hoàn tác", NameMapper.Combine(at.Root.LocalPath, at.Entry.Path), $"Không chuyển được sang đây ({ex.Message}), trả về {NameMapper.Combine(from.LocalPath, oldPath)}");
+                        Log(Tr("Hoàn tác"), NameMapper.Combine(at.Root.LocalPath, at.Entry.Path), Tr($"Không chuyển được sang đây ({ex.Message}), trả về {NameMapper.Combine(from.LocalPath, oldPath)}"));
                     }
                     catch (Exception io) when (io is IOException or UnauthorizedAccessException) { } // open: the rounds handle it
                     continue;
@@ -383,7 +383,7 @@ public sealed class SyncEngine(
                 state.SaveItem(b);
                 items[from.RootId].RemoveAll(moving.Contains);
                 items[at.Root.RootId].AddRange(moving);
-                Log("Đổi tên/di chuyển", NameMapper.Combine(at.Root.LocalPath, at.Entry.Path), $"Từ {NameMapper.Combine(from.LocalPath, oldPath)}");
+                Log(Tr("Đổi tên/di chuyển"), NameMapper.Combine(at.Root.LocalPath, at.Entry.Path), Tr($"Từ {NameMapper.Combine(from.LocalPath, oldPath)}"));
             }
         }
     }
@@ -405,7 +405,7 @@ public sealed class SyncEngine(
     private void RemoveSubtree(string rootId, string id)
     {
         var ids = Subtree(state.RemoteTree(rootId), id).ToList();
-        if (Diagnostics) state.Log("Gỡ khỏi cây", id, string.Join(",", ids));
+        if (Diagnostics) state.Log(Tr("Gỡ khỏi cây"), id, string.Join(",", ids));
         state.DeleteRemote(ids);
     }
 
@@ -679,13 +679,13 @@ public sealed class SyncEngine(
         var plan = Plan(c);
         if (c.Busy.Count > 0)
         {
-            plan = plan.Select(p => p.LocalEntry is { } l && c.Busy.Contains(l.Path) ? p with { Decision = new(SyncAction.None, "Tệp đang được mở.") } : p).ToList();
-            foreach (var path in c.Busy) errors.Add($"{path}: Tệp đang được mở hoặc bị khóa, sẽ đồng bộ khi tệp được đóng.");
+            plan = plan.Select(p => p.LocalEntry is { } l && c.Busy.Contains(l.Path) ? p with { Decision = new(SyncAction.None, Tr("Tệp đang được mở.")) } : p).ToList();
+            foreach (var path in c.Busy) errors.Add(Tr($"{path}: Tệp đang được mở hoặc bị khóa, sẽ đồng bộ khi tệp được đóng."));
         }
 
         if (state.GetAccount(RestoreKey) is not null)
             plan = plan.Select(p => p.Decision.Has(SyncAction.DeleteRemote)
-                ? p with { Decision = new(SyncAction.RestoreLocal, "Windows đã gỡ tệp giữ chỗ khi mất đăng ký thư mục: tải lại.") } : p).ToList();
+                ? p with { Decision = new(SyncAction.RestoreLocal, Tr("Windows đã gỡ tệp giữ chỗ khi mất đăng ký thư mục: tải lại.")) } : p).ToList();
 
         // Safe mass delete: pause server deletions and ask the user.
         var deletes = plan.Where(p => p.Decision.Has(SyncAction.DeleteRemote) && p.Base is { IsFolder: false }).ToList();
@@ -696,7 +696,7 @@ public sealed class SyncEngine(
         {
             if (root.MassDeleteDecision == "restore")
             {
-                plan = plan.Select(p => p.Decision.Has(SyncAction.DeleteRemote) ? p with { Decision = new(SyncAction.RestoreLocal, "Người dùng chọn khôi phục các tệp đã xóa.") } : p).ToList();
+                plan = plan.Select(p => p.Decision.Has(SyncAction.DeleteRemote) ? p with { Decision = new(SyncAction.RestoreLocal, Tr("Người dùng chọn khôi phục các tệp đã xóa.")) } : p).ToList();
                 state.SetMassDelete(rootId, 0, null);
             }
             else
@@ -715,7 +715,7 @@ public sealed class SyncEngine(
         var settled = SettledDeletes(rootId, plan, root.MassDeleteDecision == "confirm");
         var ops = 0;
         var stuckMoves = new List<Step>();
-        Plan($"-- vòng {rootId}: {plan.Count} mục, {plan.Count(p => p.Decision.Actions != SyncAction.None)} cần xử lý");
+        Plan(Tr($"-- vòng {rootId}: {plan.Count} mục, {plan.Count(p => p.Decision.Actions != SyncAction.None)} cần xử lý"));
         foreach (var step in Order(plan))
         {
             ct.ThrowIfCancellationRequested();
@@ -750,16 +750,16 @@ public sealed class SyncEngine(
                 {
                     // Something inside is open (a share taken back while a file is being edited): moved aside once it is closed.
                     state.FailOperation(opId, "retry");
-                    const string why = "Tệp đang được mở hoặc bị khóa, sẽ đồng bộ khi tệp được đóng.";
+                    var why = Tr("Tệp đang được mở hoặc bị khóa, sẽ đồng bộ khi tệp được đóng.");
                     errors.Add($"{step.Path}: {why}");
-                    state.Log("Chờ", step.Path, why);
+                    state.Log(Tr("Chờ"), step.Path, why);
                 }
             }
             catch (RemotePermanentException ex)
             {
                 state.FailOperation(opId, "failed");
                 errors.Add($"{step.Path}: {ex.Message}");
-                state.Log("Lỗi", step.Path, ex.Message);
+                state.Log(Tr("Lỗi"), step.Path, ex.Message);
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
@@ -767,10 +767,10 @@ public sealed class SyncEngine(
                 // any point (as after a crash), and the next pass plans again from fresh scans.
                 state.FailOperation(opId, "retry");
                 var why = ex is UnauthorizedAccessException || IsSharingViolation(ex)
-                    ? "Tệp đang được mở hoặc bị khóa, sẽ đồng bộ khi tệp được đóng."
+                    ? Tr("Tệp đang được mở hoặc bị khóa, sẽ đồng bộ khi tệp được đóng.")
                     : ex.Message;
                 errors.Add($"{step.Path}: {why}");
-                state.Log("Chờ", step.Path, why);
+                state.Log(Tr("Chờ"), step.Path, why);
             }
             catch (RemoteNotFoundException ex)
             {
@@ -792,7 +792,7 @@ public sealed class SyncEngine(
                     state.UpsertRemote(rootId, cur);
                     ops++;
                 }
-                else errors.Add($"{step.Path}: máy chủ từ chối thay đổi (412), sẽ thử lại ở lần đồng bộ sau.");
+                else errors.Add(Tr($"{step.Path}: máy chủ từ chối thay đổi (412), sẽ thử lại ở lần đồng bộ sau."));
             }
         }
         // Deadlock between a local move and a server move (e.g. each side moved a folder into the other): the server wins,
@@ -807,7 +807,7 @@ public sealed class SyncEngine(
                 var parent = NameMapper.ParentOf(target);
                 if (parent is not null && fs.Stat(Abs(c, parent)) is not { IsFolder: true }) continue;
                 fs.Move(Abs(c, l.Path), Abs(c, target));
-                Log("Hoàn tác", l.Path, $"Đổi tên/di chuyển trên máy xung đột với máy chủ, trả về {target}");
+                Log(Tr("Hoàn tác"), l.Path, Tr($"Đổi tên/di chuyển trên máy xung đột với máy chủ, trả về {target}"));
                 ops++;
                 break; // one at a time, then re-plan
             }
@@ -877,7 +877,7 @@ public sealed class SyncEngine(
     }
 
     private static bool IsExcludedPath(string path) =>
-        path.Split('/').Any(seg => IgnoreRules.IsIgnored(seg)) || path == IgnoreRules.NotSyncedFolder || path.StartsWith(IgnoreRules.NotSyncedFolder + "/", StringComparison.Ordinal);
+        path.Split('/').Any(seg => IgnoreRules.IsIgnored(seg)) || IgnoreRules.IsNotSyncedFolder(path.Split('/')[0]);
 
     private static string Rel(string rootDir, string path) =>
         string.IsNullOrEmpty(rootDir) ? path : path.StartsWith(rootDir + "/", StringComparison.Ordinal) ? path[(rootDir.Length + 1)..] : path;
@@ -1256,7 +1256,7 @@ public sealed class SyncEngine(
                 .Concat(c.Tree.Values.Where(t => t.ParentId == parentId).Select(t => LocalName(c, t))).ToHashSet(StringComparer.OrdinalIgnoreCase);
             var free = NameMapper.NextFree(name, siblings.Contains);
             fs.Move(Abs(c, l.Path), Abs(c, NameMapper.Combine(NameMapper.ParentOf(l.Path), free)));
-            Log("Đổi tên", l.Path, $"Trùng tên trên máy chủ, đổi thành \"{free}\"");
+            Log(Tr("Đổi tên"), l.Path, Tr($"Trùng tên trên máy chủ, đổi thành \"{free}\""));
             return true;
         }
         state.UpsertRemote(c.RootId, r);
@@ -1267,7 +1267,7 @@ public sealed class SyncEngine(
         Record(b, r, name, after is not null && after.FileId == l.FileId && after.Size == l.Size && after.MTime == l.MTime ? l : l with { MTime = DateTime.MinValue });
         c.Base.Add(b);
         c.BaseByRemote[r.Id] = b;
-        Log("Đã tải lên", l.Path);
+        Log(Tr("Đã tải lên"), l.Path);
         return true;
     }
 
@@ -1284,7 +1284,7 @@ public sealed class SyncEngine(
         c.Tree[r.Id] = r;
         // If the file changed during the upload, keep the old stats: the next pass uploads again.
         Record(b, r, b.Name, SameAsScan(c, l) ? l : null, location: false);
-        Log("Đã tải lên", l.Path, "Phiên bản mới");
+        Log(Tr("Đã tải lên"), l.Path, Tr("Phiên bản mới"));
         return true;
     }
 
@@ -1379,7 +1379,7 @@ public sealed class SyncEngine(
         {
             await using var hashing = new HashingStream(dest);
             await remote.DownloadAsync(r.Id, hashing, ct);
-            if (r.Hash is not null && hashing.Hash() != r.Hash) throw new RemoteTransientException("Nội dung tải xuống không khớp mã băm, sẽ thử lại.");
+            if (r.Hash is not null && hashing.Hash() != r.Hash) throw new RemoteTransientException(Tr("Nội dung tải xuống không khớp mã băm, sẽ thử lại."));
         }, r.ModifiedAt, ct);
         return true;
     }
@@ -1397,7 +1397,7 @@ public sealed class SyncEngine(
             var siblings = c.Local.Where(x => NameMapper.ParentOf(x.Path) == parent).Select(x => NameMapper.NameOf(x.Path)).ToHashSet(StringComparer.OrdinalIgnoreCase);
             var free = NameMapper.NextFree(NameMapper.NameOf(path), n => siblings.Contains(n) || fs.Stat(Abs(c, NameMapper.Combine(parent, n))) is not null);
             fs.Move(Abs(c, path), Abs(c, NameMapper.Combine(parent, free)));
-            Log("Đổi tên", path, $"Nhường tên cho mục trên máy chủ, đổi thành \"{free}\" ({(existing.IsFolder ? "thư mục" : "tệp")})");
+            Log(Tr("Đổi tên"), path, Tr($"Nhường tên cho mục trên máy chủ, đổi thành \"{free}\" ({(existing.IsFolder ? Tr("thư mục") : Tr("tệp"))})"));
             return true;
         }
         if (r.IsFolder) fs.CreateDirectory(Abs(c, path));
@@ -1405,7 +1405,7 @@ public sealed class SyncEngine(
         var b = c.BaseByRemote.GetValueOrDefault(r.Id) ?? new BaseItem { RootId = c.RootId };
         Record(b, r, NameMapper.NameOf(path), fs.Stat(Abs(c, path)));
         if (!c.BaseByRemote.ContainsKey(r.Id)) { c.Base.Add(b); c.BaseByRemote[r.Id] = b; }
-        Log(r.IsFolder ? "Đã tạo thư mục" : _placeholders.OnDemand ? "Đã thêm (tải khi mở)" : "Đã tải xuống", path);
+        Log(r.IsFolder ? Tr("Đã tạo thư mục") : _placeholders.OnDemand ? Tr("Đã thêm (tải khi mở)") : Tr("Đã tải xuống"), path);
         return true;
     }
 
@@ -1421,7 +1421,7 @@ public sealed class SyncEngine(
         throw new IOException(OpenFileWaits);
     }
 
-    internal const string OpenFileWaits = "Có phiên bản mới trên BlueDrive trong lúc tệp đang mở: sẽ cập nhật khi tệp được đóng (nếu bạn đã lưu, cả hai bản đều được giữ).";
+    internal static string OpenFileWaits => Tr("Có phiên bản mới trên BlueDrive trong lúc tệp đang mở: sẽ cập nhật khi tệp được đóng (nếu bạn đã lưu, cả hai bản đều được giữ).");
 
     private async Task<bool> DownloadOverAsync(Ctx c, Step s, CancellationToken ct)
     {
@@ -1433,7 +1433,7 @@ public sealed class SyncEngine(
         if (_placeholders.OnDemand) await _placeholders.UpdatePlaceholderAsync(Abs(c, path), r, ct);
         else await WriteRemoteAsync(c, r, path, ct);
         Record(b, r, b.Name, fs.Stat(Abs(c, path)), location: false);
-        Log(_placeholders.OnDemand ? "Có phiên bản mới" : "Đã tải xuống", path, "Phiên bản mới");
+        Log(_placeholders.OnDemand ? Tr("Có phiên bản mới") : Tr("Đã tải xuống"), path, Tr("Phiên bản mới"));
         return true;
     }
 
@@ -1444,14 +1444,14 @@ public sealed class SyncEngine(
         var path = RemotePath(c, s.Remote.Id);
         if (path is null || fs.Stat(Abs(c, path)) is not null) { Forget(c, b); return true; }
         Forget(c, b);
-        Log("Khôi phục", path, s.Decision.Reason);
+        Log(Tr("Khôi phục"), path, s.Decision.Reason);
         return await CreateLocalAsync(c, s.Remote, path, ct);
     }
 
     private async Task<bool> ReuploadAsync(Ctx c, Step s, CancellationToken ct)
     {
         Forget(c, s.Base!);
-        Log("Tải lên lại", s.Path, s.Decision.Reason);
+        Log(Tr("Tải lên lại"), s.Path, s.Decision.Reason);
         return await UploadNewAsync(c, s.LocalEntry!, ct) || true;
     }
 
@@ -1462,7 +1462,7 @@ public sealed class SyncEngine(
         {
             if (s.Remote is null) return false;
             Record(b, s.Remote, NameMapper.NameOf(s.LocalEntry.Path), s.LocalEntry, location);
-            Log("Đã khớp", s.LocalEntry.Path, "Nội dung giống máy chủ");
+            Log(Tr("Đã khớp"), s.LocalEntry.Path, Tr("Nội dung giống máy chủ"));
             return true;
         }
         // Linked by a case-insensitive path: take the server's spelling so both sides end up identical.
@@ -1476,7 +1476,7 @@ public sealed class SyncEngine(
         }
         var nb = new BaseItem { RootId = c.RootId };
         Record(nb, s.Remote!, serverName, local);
-        Log("Đã khớp", local.Path, "Có sẵn ở cả hai phía");
+        Log(Tr("Đã khớp"), local.Path, Tr("Có sẵn ở cả hai phía"));
         c.Base.Add(nb);
         c.BaseByRemote[nb.RemoteId] = nb;
         return true;
@@ -1503,7 +1503,7 @@ public sealed class SyncEngine(
             var free = NameMapper.NextFree(localName, n => fs.Stat(Abs(c, NameMapper.Combine(parent, n))) is not null
                 || c.Tree.Values.Any(t => t.ParentId == parentId && t.Id != b.RemoteId && string.Equals(LocalName(c, t), n, StringComparison.OrdinalIgnoreCase)));
             fs.Move(Abs(c, l.Path), Abs(c, NameMapper.Combine(parent, free)));
-            Log("Đổi tên", l.Path, $"Trùng tên trên máy chủ, đổi thành \"{free}\"");
+            Log(Tr("Đổi tên"), l.Path, Tr($"Trùng tên trên máy chủ, đổi thành \"{free}\""));
             return true;
         }
         catch (RemotePermanentException ex)
@@ -1515,7 +1515,7 @@ public sealed class SyncEngine(
             if (backParent is not null && fs.Stat(Abs(c, backParent)) is not { IsFolder: true }) throw;
             if (backParent is not null && NameMapper.IsUnder(Abs(c, backParent), Abs(c, l.Path))) throw;
             fs.Move(Abs(c, l.Path), Abs(c, back));
-            Log("Hoàn tác", l.Path, $"Máy chủ từ chối ({ex.Message}), trả về {back}");
+            Log(Tr("Hoàn tác"), l.Path, Tr($"Máy chủ từ chối ({ex.Message}), trả về {back}"));
             return true;
         }
         state.UpsertRemote(c.RootId, r);
@@ -1528,7 +1528,7 @@ public sealed class SyncEngine(
         b.RemoteRevision = s.Remote is { } known && known.Hash != b.Hash ? b.RemoteRevision : r.Revision;
         b.LastSyncedAt = clock.UtcNow; // Windows clears "in sync" on a rename: marked again at the end of the pass
         state.SaveItem(b);
-        Log("Đổi tên/di chuyển", l.Path);
+        Log(Tr("Đổi tên/di chuyển"), l.Path);
         return true;
     }
 
@@ -1549,7 +1549,7 @@ public sealed class SyncEngine(
         b.RemoteRevision = r.Revision;
         b.LastSyncedAt = clock.UtcNow; // Windows clears "in sync" on a rename: marked again at the end of the pass
         state.SaveItem(b);
-        Log("Đổi tên/di chuyển", to, $"Từ {from}");
+        Log(Tr("Đổi tên/di chuyển"), to, Tr($"Từ {from}"));
         return true;
     }
 
@@ -1587,7 +1587,7 @@ public sealed class SyncEngine(
             fs.Move(Abs(c, target), Abs(c, NameMapper.Combine(parent, free)));
             occupant.Base!.Name = free;
             state.SaveItem(occupant.Base);
-            Log("Đổi tên", target, $"Tạm đổi thành \"{free}\" để nhường chỗ cho mục khác trên máy chủ, sẽ chuyển về vị trí mới ở vòng sau");
+            Log(Tr("Đổi tên"), target, Tr($"Tạm đổi thành \"{free}\" để nhường chỗ cho mục khác trên máy chủ, sẽ chuyển về vị trí mới ở vòng sau"));
             return true;
         }
         return false;
@@ -1603,7 +1603,7 @@ public sealed class SyncEngine(
         RemoveSubtree(c.RootId, b.RemoteId);
         foreach (var id in Subtree(c.Tree, b.RemoteId).ToList()) c.Tree.Remove(id);
         Forget(c, b);
-        Log("Đã xóa trên BlueDrive", path);
+        Log(Tr("Đã xóa trên BlueDrive"), path);
         return true;
     }
 
@@ -1625,7 +1625,7 @@ public sealed class SyncEngine(
         else if (!LocalUnchanged(c, b, l.Path)) return false; // edited meanwhile: next round re-uploads it
         fs.Delete(Abs(c, l.Path));
         Forget(c, b);
-        Log("Đã xóa trên máy", l.Path, s.Decision.Reason);
+        Log(Tr("Đã xóa trên máy"), l.Path, s.Decision.Reason);
         return true;
     }
 
@@ -1643,7 +1643,7 @@ public sealed class SyncEngine(
         // Keep the local edit under the conflict name (uploaded as a new file next round), take the server copy under the original name.
         fs.Move(Abs(c, l.Path), Abs(c, conflictPath));
         state.AddConflict(c.RootId, l.Path, conflictPath, "content");
-        Log("Xung đột", l.Path, $"Bản trên máy được lưu thành \"{name}\"");
+        Log(Tr("Xung đột"), l.Path, Tr($"Bản trên máy được lưu thành \"{name}\""));
         if (s.Base is { } b)
         {
             var path = RemotePath(c, r.Id) ?? l.Path;
@@ -1673,7 +1673,7 @@ public sealed class SyncEngine(
         target = NameMapper.Combine(targetParent, free);
         fs.Move(Abs(c, l.Path), Abs(c, target));
         state.AddConflict(c.RootId, l.Path, target, "not_allowed");
-        Log("Không đồng bộ được", l.Path, $"{reason} Đã chuyển vào: {target}");
+        Log(Tr("Không đồng bộ được"), l.Path, Tr($"{reason} Đã chuyển vào: {target}"));
     }
 
     private async Task<bool> QuarantineAsync(Ctx c, Step s, CancellationToken ct)
@@ -1698,7 +1698,7 @@ public sealed class SyncEngine(
             fs.Move(Abs(c, l.Path), Abs(c, target));
             Forget(c, b);
         }
-        Log("Không đồng bộ được", l.Path, $"{s.Decision.Reason} Bản trên máy: {target}");
+        Log(Tr("Không đồng bộ được"), l.Path, Tr($"{s.Decision.Reason} Bản trên máy: {target}"));
         return true;
     }
 }

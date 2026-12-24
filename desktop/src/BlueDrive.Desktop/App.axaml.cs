@@ -52,7 +52,7 @@ public partial class App : Application
                 {
                     updateAnnounced = v;
                     if (_host.Settings.Notifications)
-                        ShowToast("Có bản cập nhật BlueDrive", $"Phiên bản {v} đã sẵn sàng: chọn \"Khởi động lại để cập nhật\" ở biểu tượng BlueDrive, hoặc bản mới tự cài khi thoát.");
+                        ShowToast(Tr("Có bản cập nhật BlueDrive"), Tr($"Phiên bản {v} đã sẵn sàng: chọn \"Khởi động lại để cập nhật\" ở biểu tượng BlueDrive, hoặc bản mới tự cài khi thoát."));
                 }
             });
             ApplyTheme(_host.Settings.Theme);
@@ -61,9 +61,9 @@ public partial class App : Application
             {
                 try
                 {
-                    Notifier.ShowWithAction("Tài liệu đang được cùng soạn trực tuyến",
-                        $"\"{Path.GetFileName(path)}\" đang được {string.Join(", ", editors.Take(3))} chỉnh sửa. Thay đổi của bạn trên bản ở máy có thể tạo bản xung đột. Mở chế độ cùng soạn?",
-                        "Mở chế độ cùng soạn", "coedit", path);
+                    Notifier.ShowWithAction(Tr("Tài liệu đang được cùng soạn trực tuyến"),
+                        Tr($"\"{Path.GetFileName(path)}\" đang được {string.Join(", ", editors.Take(3))} chỉnh sửa. Thay đổi của bạn trên bản ở máy có thể tạo bản xung đột. Mở chế độ cùng soạn?"),
+                        Tr("Mở chế độ cùng soạn"), "coedit", path);
                 }
                 catch (Exception ex) when (ex is InvalidOperationException or System.Runtime.InteropServices.COMException or UnauthorizedAccessException
                                                or System.ComponentModel.Win32Exception) { Log.Warning(ex, "Không hiện được thông báo"); }
@@ -126,7 +126,7 @@ public partial class App : Application
         }
         if (session is null)
         {
-            ShowToast("BlueDrive", "Mục này không nằm trong thư mục BlueDrive.");
+            ShowToast("BlueDrive", Tr("Mục này không nằm trong thư mục BlueDrive."));
             return;
         }
         if (cmd.Action == "resolve")
@@ -134,13 +134,13 @@ public partial class App : Application
             var name = Path.GetFileName(cmd.Path);
             var conflict = session.Conflicts().FirstOrDefault(c => string.Equals(Sync.Core.NameMapper.NameOf(c.ConflictPath), name, StringComparison.OrdinalIgnoreCase)
                                                                   || string.Equals(Sync.Core.NameMapper.NameOf(c.Path), name, StringComparison.OrdinalIgnoreCase));
-            if (conflict is null) ShowToast("BlueDrive", "Tệp này không có xung đột cần xử lý.");
+            if (conflict is null) ShowToast("BlueDrive", Tr("Tệp này không có xung đột cần xử lý."));
             else ShowConflict(session, conflict);
             return;
         }
         if (session.FindItem(cmd.Path) is not { } hit)
         {
-            ShowToast("BlueDrive", "Mục này chưa được đồng bộ lên BlueDrive. Hãy thử lại sau ít phút.");
+            ShowToast("BlueDrive", Tr("Mục này chưa được đồng bộ lên BlueDrive. Hãy thử lại sau ít phút."));
             return;
         }
         try
@@ -160,7 +160,7 @@ public partial class App : Application
                     if (exe is not null) OnlyOfficeService.Open(exe, editor.Url);
                     else
                     {
-                        if (cmd.Action == "coedit") ShowToast("Chưa có ONLYOFFICE Desktop Editors", "Tài liệu được mở để cùng soạn thảo trên trình duyệt.");
+                        if (cmd.Action == "coedit") ShowToast(Tr("Chưa có ONLYOFFICE Desktop Editors"), Tr("Tài liệu được mở để cùng soạn thảo trên trình duyệt."));
                         FlyoutViewModel.OpenPath(editor.BrowserUrl);
                     }
                     break;
@@ -172,7 +172,7 @@ public partial class App : Application
                     {
                         _flyout ??= new FlyoutWindow(new FlyoutViewModel(_host, this));
                         if (_flyout.Clipboard is { } clip) await clip.SetTextAsync(url);
-                        ShowToast("Đã sao chép liên kết", $"Liên kết tới \"{hit.Item.Name}\" đã ở trong bộ nhớ tạm. Người nhận cần có quyền truy cập.");
+                        ShowToast(Tr("Đã sao chép liên kết"), Tr($"Liên kết tới \"{hit.Item.Name}\" đã ở trong bộ nhớ tạm. Người nhận cần có quyền truy cập."));
                     }
                     break;
             }
@@ -225,14 +225,14 @@ public partial class App : Application
             if (OnlyOfficeService.FindEditors() is { } exe)
             {
                 if (OnlyOfficeSetup.IsOutdated(exe))
-                    ShowToast("Nên cập nhật ONLYOFFICE Desktop Editors", $"Phiên bản trên máy ({OnlyOfficeSetup.VersionOf(exe)}) cũ hơn {OnlyOfficeSetup.MinimumVersion}. Mở Cài đặt → Giới thiệu để cập nhật.");
+                    ShowToast(Tr("Nên cập nhật ONLYOFFICE Desktop Editors"), Tr($"Phiên bản trên máy ({OnlyOfficeSetup.VersionOf(exe)}) cũ hơn {OnlyOfficeSetup.MinimumVersion}. Mở Cài đặt → Giới thiệu để cập nhật."));
             }
             else
             {
-                ShowToast("Đang cài ONLYOFFICE Desktop Editors", "Để cùng soạn thảo tài liệu Word, Excel, PowerPoint trực tiếp từ máy tính.");
+                ShowToast(Tr("Đang cài ONLYOFFICE Desktop Editors"), Tr("Để cùng soạn thảo tài liệu Word, Excel, PowerPoint trực tiếp từ máy tính."));
                 await OnlyOfficeSetup.InstallAsync(server, localInstaller: Deployment.Arg(Environment.GetCommandLineArgs(), "onlyoffice-installer"), ct: _stop.Token);
                 settings.OnlyOfficeInstalledByBlueDrive = true;
-                ShowToast("Đã cài ONLYOFFICE Desktop Editors", "Chuột phải tệp Office trong thư mục BlueDrive → BlueDrive → Cùng soạn thảo bằng ONLYOFFICE.");
+                ShowToast(Tr("Đã cài ONLYOFFICE Desktop Editors"), Tr("Chuột phải tệp Office trong thư mục BlueDrive → BlueDrive → Cùng soạn thảo bằng ONLYOFFICE."));
             }
             settings.OnlyOfficeSetupDone = true;
             _host.SaveSettings(settings);
@@ -240,12 +240,12 @@ public partial class App : Application
         catch (Exception ex) when (ex is InvalidOperationException or HttpRequestException or IOException or UnauthorizedAccessException or TaskCanceledException)
         {
             Log.Warning(ex, "Cài ONLYOFFICE Desktop Editors");
-            if (ex is InvalidOperationException { Message: var m } && m.Contains("quyền quản trị"))
+            if (ex is AdministratorDeclinedException)
             {
                 settings.OnlyOfficeSetupDone = true; // declined: not asked again at every start
                 _host.SaveSettings(settings);
             }
-            if (!_stop.IsCancellationRequested) ShowToast("Chưa cài được ONLYOFFICE Desktop Editors", ex is InvalidOperationException ? ex.Message : "Không tải được bộ cài. Sẽ thử lại lần khởi động sau.");
+            if (!_stop.IsCancellationRequested) ShowToast(Tr("Chưa cài được ONLYOFFICE Desktop Editors"), ex is InvalidOperationException ? ex.Message : Tr("Không tải được bộ cài. Sẽ thử lại lần khởi động sau."));
         }
         finally { Interlocked.Exchange(ref _ooSetup, 0); }
     }
@@ -259,11 +259,11 @@ public partial class App : Application
         {
             var state = OnlyOfficeService.State(exe, server);
             if (state is ProviderState.Missing or ProviderState.Outdated && !OnlyOfficeService.InstallProvider(exe, server, allowElevation: false))
-                ShowToast("Cần cài lại BlueDrive cho ONLYOFFICE", "Mở Cài đặt → Giới thiệu → \"Cài BlueDrive vào ONLYOFFICE\" để cùng soạn thảo trong ONLYOFFICE Desktop Editors.");
+                ShowToast(Tr("Cần cài lại BlueDrive cho ONLYOFFICE"), Tr("Mở Cài đặt → Giới thiệu → \"Cài BlueDrive vào ONLYOFFICE\" để cùng soạn thảo trong ONLYOFFICE Desktop Editors."));
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            ShowToast("Cần cài lại BlueDrive cho ONLYOFFICE", "Mở Cài đặt → Giới thiệu → \"Cài BlueDrive vào ONLYOFFICE\".");
+            ShowToast(Tr("Cần cài lại BlueDrive cho ONLYOFFICE"), Tr("Mở Cài đặt → Giới thiệu → \"Cài BlueDrive vào ONLYOFFICE\"."));
             Log.Warning(ex, "Provider ONLYOFFICE");
         }
     }
@@ -298,15 +298,15 @@ public partial class App : Application
         var menu = new NativeMenu();
         if (Updater.PendingVersion is { } v)
         {
-            menu.Add(Item($"Khởi động lại để cập nhật lên {v}", () => _ = RestartToUpdateAsync()));
+            menu.Add(Item(Tr($"Khởi động lại để cập nhật lên {v}"), () => _ = RestartToUpdateAsync()));
             menu.Add(new NativeMenuItemSeparator());
         }
-        menu.Add(Item("Mở BlueDrive", ShowFlyout));
-        menu.Add(Item("Mở thư mục BlueDrive", () => FlyoutViewModel.OpenPath(_host.Sessions.FirstOrDefault()?.Config.SyncFolder)));
-        menu.Add(Item("Kho cá nhân", () => ShowVault(_host.Sessions.FirstOrDefault())));
+        menu.Add(Item(Tr("Mở BlueDrive"), ShowFlyout));
+        menu.Add(Item(Tr("Mở thư mục BlueDrive"), () => FlyoutViewModel.OpenPath(_host.Sessions.FirstOrDefault()?.Config.SyncFolder)));
+        menu.Add(Item(Tr("Kho cá nhân"), () => ShowVault(_host.Sessions.FirstOrDefault())));
         menu.Add(new NativeMenuItemSeparator());
-        menu.Add(Item("Cài đặt", ShowSettings));
-        menu.Add(Item("Thoát BlueDrive", () => _ = QuitAsync()));
+        menu.Add(Item(Tr("Cài đặt"), ShowSettings));
+        menu.Add(Item(Tr("Thoát BlueDrive"), () => _ = QuitAsync()));
         _tray.Menu = menu;
     }
 
@@ -468,13 +468,13 @@ public static class TrayState
 {
     public static (string Icon, string Text) Of(IReadOnlyList<AgentStatus> states, int conflicts)
     {
-        if (states.Count == 0) return ("signin", "Chưa đăng nhập");
-        if (states.Any(s => s.State is AgentState.NeedsSignIn or AgentState.Revoked)) return ("signin", "Cần đăng nhập lại");
-        if (states.Any(s => s.State is AgentState.Error or AgentState.UpdateRequired || s.PendingMassDelete > 0)) return ("error", "Cần bạn xử lý");
-        if (states.Any(s => s.State == AgentState.Offline)) return ("offline", "Ngoại tuyến – thay đổi sẽ được đồng bộ khi có mạng");
-        if (states.Any(s => s.State is AgentState.Syncing or AgentState.Starting)) return ("sync", "Đang đồng bộ…");
-        if (states.All(s => s.State == AgentState.Paused)) return ("pause", "Đã tạm dừng");
-        if (conflicts > 0 || states.Any(s => s.Problems.Count > 0)) return ("error", "Đã cập nhật, có mục chưa đồng bộ được");
-        return ("ok", "Đã cập nhật");
+        if (states.Count == 0) return ("signin", Tr("Chưa đăng nhập"));
+        if (states.Any(s => s.State is AgentState.NeedsSignIn or AgentState.Revoked)) return ("signin", Tr("Cần đăng nhập lại"));
+        if (states.Any(s => s.State is AgentState.Error or AgentState.UpdateRequired || s.PendingMassDelete > 0)) return ("error", Tr("Cần bạn xử lý"));
+        if (states.Any(s => s.State == AgentState.Offline)) return ("offline", Tr("Ngoại tuyến – thay đổi sẽ được đồng bộ khi có mạng"));
+        if (states.Any(s => s.State is AgentState.Syncing or AgentState.Starting)) return ("sync", Tr("Đang đồng bộ…"));
+        if (states.All(s => s.State == AgentState.Paused)) return ("pause", Tr("Đã tạm dừng"));
+        if (conflicts > 0 || states.Any(s => s.Problems.Count > 0)) return ("error", Tr("Đã cập nhật, có mục chưa đồng bộ được"));
+        return ("ok", Tr("Đã cập nhật"));
     }
 }

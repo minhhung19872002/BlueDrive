@@ -24,7 +24,7 @@ public sealed class KeychainTokenStore(string account) : ITokenStore
         var status = SecKeychainFindGenericPassword(IntPtr.Zero, (uint)ServiceBytes.Length, ServiceBytes, (uint)_account.Length, _account,
             out var length, out var data, out var item);
         if (status == ErrSecItemNotFound) return null;
-        Check(status, "đọc");
+        Check(status, Tr("đọc"));
         try
         {
             var bytes = new byte[length];
@@ -61,14 +61,14 @@ public sealed class KeychainTokenStore(string account) : ITokenStore
         var status = SecKeychainFindGenericPassword(IntPtr.Zero, (uint)ServiceBytes.Length, ServiceBytes, (uint)_account.Length, _account,
             out _, IntPtr.Zero, out var item);
         if (status == ErrSecItemNotFound) return;
-        Check(status, "xóa");
-        try { Check(SecKeychainItemDelete(item), "xóa"); }
+        Check(status, Tr("xóa"));
+        try { Check(SecKeychainItemDelete(item), Tr("xóa")); }
         finally { CFRelease(item); }
     }
 
     private static void Check(int status, string what)
     {
-        if (status != 0) throw new IOException($"Không {what} được thông tin đăng nhập trong Keychain (mã {status}).");
+        if (status != 0) throw new IOException(Tr($"Không {what} được thông tin đăng nhập trong Keychain (mã {status})."));
     }
 
     [DllImport(Security)]

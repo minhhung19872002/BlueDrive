@@ -185,7 +185,7 @@ public sealed class LanPeers : IAsyncDisposable
             idle.CancelAfter(TimeSpan.FromSeconds(30));
             await net.ReadExactlyAsync(header, idle.Token);
             var len = BinaryPrimitives.ReadInt32BigEndian(header.AsSpan(12));
-            if (len < 0 || len > FrameBytes) throw new InvalidDataException("Khung dữ liệu LAN không hợp lệ.");
+            if (len < 0 || len > FrameBytes) throw new InvalidDataException(Tr("Khung dữ liệu LAN không hợp lệ."));
             var cipher = new byte[len];
             await net.ReadExactlyAsync(cipher, idle.Token);
             await net.ReadExactlyAsync(tag, idle.Token);
@@ -300,7 +300,7 @@ public sealed class LanPeers : IAsyncDisposable
             if (one[0] == (byte)'\n') return Encoding.UTF8.GetString(bytes.ToArray());
             bytes.Add(one[0]);
         }
-        throw new InvalidDataException("Yêu cầu LAN không hợp lệ.");
+        throw new InvalidDataException(Tr("Yêu cầu LAN không hợp lệ."));
     }
 
     public async ValueTask DisposeAsync()

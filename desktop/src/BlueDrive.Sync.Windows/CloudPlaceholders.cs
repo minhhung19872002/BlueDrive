@@ -39,8 +39,8 @@ public sealed class CloudPlaceholders(string root) : IPlaceholderProvider
                         | (item.IsFolder ? CF_PLACEHOLDER_CREATE_FLAGS.CF_PLACEHOLDER_CREATE_FLAG_DISABLE_ON_DEMAND_POPULATION : 0),
             };
             CloudNative.Check(PInvoke.CfCreatePlaceholders(dir, new ReadOnlySpan<CF_PLACEHOLDER_CREATE_INFO>(&info, 1), CF_CREATE_FLAGS.CF_CREATE_FLAG_NONE, out _),
-                $"Tạo tệp giữ chỗ \"{name}\"");
-            CloudNative.Check(info.Result, $"Tạo tệp giữ chỗ \"{name}\"");
+                Tr($"Tạo tệp giữ chỗ \"{name}\""));
+            CloudNative.Check(info.Result, Tr($"Tạo tệp giữ chỗ \"{name}\""));
         }
     }
 
@@ -79,7 +79,7 @@ public sealed class CloudPlaceholders(string root) : IPlaceholderProvider
                 File.Delete(abs);
                 Create(abs, item);
             }
-            else CloudNative.Check(hr, $"Cập nhật tệp giữ chỗ \"{path}\"");
+            else CloudNative.Check(hr, Tr($"Cập nhật tệp giữ chỗ \"{path}\""));
         }
         if (pinned) Pin(abs, true);
         return Task.CompletedTask;
@@ -98,7 +98,7 @@ public sealed class CloudPlaceholders(string root) : IPlaceholderProvider
             if (Directory.Exists(abs)) flags |= CF_CONVERT_FLAGS.CF_CONVERT_FLAG_ALWAYS_FULL;
             hr = PInvoke.CfConvertToPlaceholder(h, identity, flags);
         }
-        CloudNative.Check(hr, $"Đánh dấu đã đồng bộ \"{path}\"");
+        CloudNative.Check(hr, Tr($"Đánh dấu đã đồng bộ \"{path}\""));
         return Task.CompletedTask;
     }
 
@@ -154,7 +154,7 @@ public sealed class CloudPlaceholders(string root) : IPlaceholderProvider
     {
         using var h = CloudNative.OpenForPlaceholder(abs);
         CloudNative.Check(PInvoke.CfSetPinState(h, keep ? CF_PIN_STATE.CF_PIN_STATE_PINNED : CF_PIN_STATE.CF_PIN_STATE_UNSPECIFIED,
-            Directory.Exists(abs) ? CF_SET_PIN_FLAGS.CF_SET_PIN_FLAG_RECURSE : CF_SET_PIN_FLAGS.CF_SET_PIN_FLAG_NONE), "Đổi trạng thái giữ trên thiết bị");
+            Directory.Exists(abs) ? CF_SET_PIN_FLAGS.CF_SET_PIN_FLAG_RECURSE : CF_SET_PIN_FLAGS.CF_SET_PIN_FLAG_NONE), Tr("Đổi trạng thái giữ trên thiết bị"));
         if (keep && File.Exists(abs)) _ = Task.Run(() => Hydrate(abs));
     }
 
@@ -162,7 +162,7 @@ public sealed class CloudPlaceholders(string root) : IPlaceholderProvider
     public static void Hydrate(string abs)
     {
         using var h = new FileStream(abs, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete).SafeFileHandle;
-        CloudNative.Check(PInvoke.CfHydratePlaceholder(h, 0, -1, CF_HYDRATE_FLAGS.CF_HYDRATE_FLAG_NONE), "Tải tệp xuống máy");
+        CloudNative.Check(PInvoke.CfHydratePlaceholder(h, 0, -1, CF_HYDRATE_FLAGS.CF_HYDRATE_FLAG_NONE), Tr("Tải tệp xuống máy"));
     }
 
     /// <summary>"Giải phóng dung lượng": keeps the placeholder, drops the content (only for files already on the server).</summary>
@@ -177,7 +177,7 @@ public sealed class CloudPlaceholders(string root) : IPlaceholderProvider
             try
             {
                 using var h = CloudNative.OpenForPlaceholder(abs);
-                CloudNative.Check(PInvoke.CfDehydratePlaceholder(h, 0, -1, CF_DEHYDRATE_FLAGS.CF_DEHYDRATE_FLAG_NONE), "Giải phóng dung lượng");
+                CloudNative.Check(PInvoke.CfDehydratePlaceholder(h, 0, -1, CF_DEHYDRATE_FLAGS.CF_DEHYDRATE_FLAG_NONE), Tr("Giải phóng dung lượng"));
                 return;
             }
             catch (IOException) when (attempt < 4) { Thread.Sleep(250 * attempt); }

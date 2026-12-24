@@ -1,10 +1,10 @@
 <Window xmlns="https://github.com/avaloniaui"
-        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:v="using:BlueDrive.Desktop.Views"
         xmlns:vm="using:BlueDrive.Desktop.ViewModels"
         x:Class="BlueDrive.Desktop.Views.VaultWindow"
         x:DataType="vm:VaultViewModel"
         x:Name="Root"
-        Title="Kho cá nhân" Width="720" Height="540" MinWidth="480" MinHeight="360" WindowStartupLocation="CenterScreen" Icon="/Assets/bluedrive.ico"
+        Title="{v:Tr 'Kho cá nhân'}" Width="720" Height="540" MinWidth="480" MinHeight="360" WindowStartupLocation="CenterScreen" Icon="/Assets/bluedrive.ico"
         DragDrop.AllowDrop="True">
   <DockPanel Margin="20">
     <StackPanel DockPanel.Dock="Bottom" Spacing="6" Margin="0,12,0,0">
@@ -14,28 +14,28 @@
     <Panel>
       <StackPanel IsVisible="{Binding !IsOpen}" VerticalAlignment="Center" HorizontalAlignment="Center" MaxWidth="440" Spacing="12">
         <TextBlock Text="🔒" FontSize="40" HorizontalAlignment="Center" />
-        <TextBlock Text="Kho cá nhân đang khoá" Classes="h1" HorizontalAlignment="Center" />
-        <TextBlock Text="Nơi giữ giấy tờ quan trọng của riêng bạn. Để mở, đăng nhập lại bằng hai bước trong trình duyệt. Kho tự khoá sau 20 phút không dùng."
+        <TextBlock Text="{v:Tr 'Kho cá nhân đang khoá'}" Classes="h1" HorizontalAlignment="Center" />
+        <TextBlock Text="{v:Tr 'Nơi giữ giấy tờ quan trọng của riêng bạn. Để mở, đăng nhập lại bằng hai bước trong trình duyệt. Kho tự khoá sau 20 phút không dùng.'}"
                    Classes="muted" TextWrapping="Wrap" TextAlignment="Center" />
-        <Button Content="Mở kho" Command="{Binding UnlockCommand}" IsVisible="{Binding !SigningIn}" Classes="accent" HorizontalAlignment="Center" />
+        <Button Content="{v:Tr 'Mở kho'}" Command="{Binding UnlockCommand}" IsVisible="{Binding !SigningIn}" Classes="accent" HorizontalAlignment="Center" />
         <StackPanel IsVisible="{Binding SigningIn}" Spacing="8">
-          <TextBlock Text="Đang chờ bạn đăng nhập trong trình duyệt…" HorizontalAlignment="Center" />
-          <Button Content="Hủy" Command="{Binding CancelSignInCommand}" HorizontalAlignment="Center" />
+          <TextBlock Text="{v:Tr 'Đang chờ bạn đăng nhập trong trình duyệt…'}" HorizontalAlignment="Center" />
+          <Button Content="{v:Tr 'Hủy'}" Command="{Binding CancelSignInCommand}" HorizontalAlignment="Center" />
         </StackPanel>
       </StackPanel>
       <DockPanel IsVisible="{Binding IsOpen}">
         <Grid DockPanel.Dock="Top" ColumnDefinitions="Auto,*,Auto" Margin="0,0,0,12">
-          <Button Content="↑" Command="{Binding UpCommand}" IsVisible="{Binding InFolder}" ToolTip.Tip="Lên thư mục trên" AutomationProperties.Name="Lên thư mục trên" Margin="0,0,8,0" />
+          <Button Content="↑" Command="{Binding UpCommand}" IsVisible="{Binding InFolder}" ToolTip.Tip="{v:Tr 'Lên thư mục trên'}" AutomationProperties.Name="{v:Tr 'Lên thư mục trên'}" Margin="0,0,8,0" />
           <TextBlock Grid.Column="1" Text="{Binding Location}" Classes="h2" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
           <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8">
-            <Button Content="Thêm tệp…" Command="{Binding AddCommand}" Classes="accent" />
-            <Button Content="Thư mục mới" Command="{Binding NewFolderCommand}" />
-            <Button Content="Làm mới" Command="{Binding RefreshCommand}" />
-            <Button Content="Khoá" Command="{Binding LockCommand}" />
+            <Button Content="{v:Tr 'Thêm tệp…'}" Command="{Binding AddCommand}" Classes="accent" />
+            <Button Content="{v:Tr 'Thư mục mới'}" Command="{Binding NewFolderCommand}" />
+            <Button Content="{v:Tr 'Làm mới'}" Command="{Binding RefreshCommand}" />
+            <Button Content="{v:Tr 'Khoá'}" Command="{Binding LockCommand}" />
           </StackPanel>
         </Grid>
         <Panel>
-          <TextBlock Text="Chưa có gì ở đây. Kéo tệp vào cửa sổ này hoặc bấm Thêm tệp." Classes="muted" IsVisible="{Binding IsEmpty}"
+          <TextBlock Text="{v:Tr 'Chưa có gì ở đây. Kéo tệp vào cửa sổ này hoặc bấm Thêm tệp.'}" Classes="muted" IsVisible="{Binding IsEmpty}"
                      HorizontalAlignment="Center" VerticalAlignment="Center" TextWrapping="Wrap" />
           <ListBox x:Name="List" ItemsSource="{Binding Items}" Background="Transparent">
             <ListBox.ItemTemplate>
@@ -47,10 +47,10 @@
                     <TextBlock Text="{Binding Detail}" Classes="muted" FontSize="12" />
                   </StackPanel>
                   <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-                    <Button Content="Mở" Command="{Binding #Root.((vm:VaultViewModel)DataContext).OpenCommand}" CommandParameter="{Binding}" />
-                    <Button Content="Lưu bản sao…" IsVisible="{Binding !IsFolder}"
+                    <Button Content="{v:Tr 'Mở'}" Command="{Binding #Root.((vm:VaultViewModel)DataContext).OpenCommand}" CommandParameter="{Binding}" />
+                    <Button Content="{v:Tr 'Lưu bản sao…'}" IsVisible="{Binding !IsFolder}"
                             Command="{Binding #Root.((vm:VaultViewModel)DataContext).SaveCopyCommand}" CommandParameter="{Binding}" />
-                    <Button Content="Xóa" Command="{Binding #Root.((vm:VaultViewModel)DataContext).DeleteCommand}" CommandParameter="{Binding}" />
+                    <Button Content="{v:Tr 'Xóa'}" Command="{Binding #Root.((vm:VaultViewModel)DataContext).DeleteCommand}" CommandParameter="{Binding}" />
                   </StackPanel>
                 </Grid>
               </DataTemplate>

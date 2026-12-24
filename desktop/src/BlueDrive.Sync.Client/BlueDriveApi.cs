@@ -101,7 +101,7 @@ public sealed class BlueDriveApi(HttpClient http)
     private async Task DownloadAsync(string url, Stream destination, CancellationToken ct)
     {
         using var res = await Send(new HttpRequestMessage(HttpMethod.Get, url), ct);
-        var location = res.Headers.Location ?? throw new RemoteTransientException("Máy chủ không trả về địa chỉ tải xuống.");
+        var location = res.Headers.Location ?? throw new RemoteTransientException(Tr("Máy chủ không trả về địa chỉ tải xuống."));
         using var content = await Send(new HttpRequestMessage(HttpMethod.Get, location.IsAbsoluteUri ? location : new Uri(http.BaseAddress!, location)), ct);
         await (await content.Content.ReadAsStreamAsync(ct)).CopyToAsync(destination, ct);
     }
@@ -168,7 +168,7 @@ public sealed class BlueDriveApi(HttpClient http)
     {
         HttpResponseMessage res;
         try { res = await http.SendAsync(req, HttpCompletionOption.ResponseHeadersRead, ct); }
-        catch (HttpRequestException ex) { throw new RemoteTransientException("Không kết nối được máy chủ BlueDrive.", ex); }
+        catch (HttpRequestException ex) { throw new RemoteTransientException(Tr("Không kết nối được máy chủ BlueDrive."), ex); }
         finally { req.Dispose(); }
         if (res.IsSuccessStatusCode || (int)res.StatusCode is >= 300 and < 400) return res;
         var text = await res.Content.ReadAsStringAsync(ct);
@@ -187,10 +187,10 @@ public sealed class BlueDriveApi(HttpClient http)
         catch (JsonException) { }
         throw status switch
         {
-            401 => new SignInRequiredException(detail ?? "Cần đăng nhập lại."),
+            401 => new SignInRequiredException(detail ?? Tr("Cần đăng nhập lại.")),
             404 => new RemoteNotFoundException(req.RequestUri?.ToString() ?? ""),
-            >= 500 or 408 or 429 => new RemoteTransientException(detail ?? $"Máy chủ tạm thời lỗi ({status})."),
-            _ => new RemotePermanentException(detail ?? $"Máy chủ từ chối thao tác ({status}).", status, code),
+            >= 500 or 408 or 429 => new RemoteTransientException(detail ?? Tr($"Máy chủ tạm thời lỗi ({status}).")),
+            _ => new RemotePermanentException(detail ?? Tr($"Máy chủ từ chối thao tác ({status})."), status, code),
         };
     }
 }

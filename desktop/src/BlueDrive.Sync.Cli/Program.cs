@@ -22,13 +22,13 @@ try
 }
 catch (SignInRequiredException ex)
 {
-    Console.Error.WriteLine($"Cần đăng nhập lại: {ex.Message}");
+    Console.Error.WriteLine(Tr($"Cần đăng nhập lại: {ex.Message}"));
     return 2;
 }
 
 int Help()
 {
-    Console.WriteLine("""
+    Console.WriteLine(Tr("""
         BlueDrive Desktop - đồng bộ tư liệu xuống máy tính (chế độ đồng bộ đầy đủ)
 
         Cách dùng:
@@ -48,7 +48,7 @@ int Help()
         Ví dụ:
           bluedrive-sync login https://bluedrive.bluestar.com.vn
           bluedrive-sync import "\\maychu\KeToan" --to "Phòng Kế toán/Lưu trữ" --scan --report kiem-tra.csv
-        """);
+        """));
     return cmd is null or "help" or "--help" or "-h" ? 0 : 1;
 }
 
@@ -56,17 +56,17 @@ async Task<int> LoginAsync(string[] a)
 {
     if (a.Length == 0 || !Uri.TryCreate(a[0], UriKind.Absolute, out var server) || server.Scheme is not ("https" or "http"))
     {
-        Console.Error.WriteLine("Hãy nhập địa chỉ máy chủ BlueDrive, ví dụ: https://bluedrive.bluestar.com.vn");
+        Console.Error.WriteLine(Tr("Hãy nhập địa chỉ máy chủ BlueDrive, ví dụ: https://bluedrive.bluestar.com.vn"));
         return 1;
     }
     if (server.Scheme == "http" && !server.IsLoopback)
     {
-        Console.Error.WriteLine("Máy chủ phải dùng HTTPS (chỉ máy chủ thử nghiệm trên máy này mới được dùng HTTP).");
+        Console.Error.WriteLine(Tr("Máy chủ phải dùng HTTPS (chỉ máy chủ thử nghiệm trên máy này mới được dùng HTTP)."));
         return 1;
     }
     var folderArg = Array.IndexOf(a, "--folder") is var i and >= 0 && i + 1 < a.Length ? a[i + 1] : null;
     var auth = new DesktopAuthenticator(BlueDriveHttp.Normalize(server));
-    Console.WriteLine("Đang mở trình duyệt để đăng nhập BlueDrive… (đóng thẻ trình duyệt sau khi đăng nhập xong)");
+    Console.WriteLine(Tr("Đang mở trình duyệt để đăng nhập BlueDrive… (đóng thẻ trình duyệt sau khi đăng nhập xong)"));
     var tokens = await auth.SignInAsync(DeviceInfo.Current(Version()), u => OpenBrowser(u, Console.Out));
 
     var id = Guid.NewGuid();
@@ -81,7 +81,7 @@ async Task<int> LoginAsync(string[] a)
         store.Tokens(id).Clear();
         store.Tokens(old.Id).Save(tokens);
         store.Save(old with { DeviceId = tokens.DeviceId });
-        Console.WriteLine($"Đã đăng nhập lại {me.FullName} ({me.Username}). Thư mục: {old.SyncFolder}");
+        Console.WriteLine(Tr($"Đã đăng nhập lại {me.FullName} ({me.Username}). Thư mục: {old.SyncFolder}"));
         return 0;
     }
     var home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
@@ -89,16 +89,16 @@ async Task<int> LoginAsync(string[] a)
     if (existing.Any(x => string.Equals(Path.GetFullPath(x.SyncFolder), folder, StringComparison.OrdinalIgnoreCase)))
     {
         store.Tokens(id).Clear();
-        Console.Error.WriteLine($"Thư mục {folder} đã được một tài khoản khác dùng. Hãy chọn thư mục khác bằng --folder.");
+        Console.Error.WriteLine(Tr($"Thư mục {folder} đã được một tài khoản khác dùng. Hãy chọn thư mục khác bằng --folder."));
         return 1;
     }
     var onDemand = !a.Contains("--full") && SupportsOnDemand(folder);
     store.Save(new AccountConfig(id, BlueDriveHttp.Normalize(server).ToString(), folder, me.Username, me.FullName, tokens.DeviceId) { OnDemand = onDemand });
-    Console.WriteLine($"Đã đăng nhập {me.FullName} ({me.Username}). Tư liệu sẽ được đồng bộ vào: {folder}");
+    Console.WriteLine(Tr($"Đã đăng nhập {me.FullName} ({me.Username}). Tư liệu sẽ được đồng bộ vào: {folder}"));
     Console.WriteLine(onDemand
-        ? "Chế độ: Tệp theo yêu cầu — tệp hiện đủ trong Explorer, chỉ tải về khi mở (chuột phải → \"Luôn giữ trên thiết bị\" để tải sẵn)."
-        : "Chế độ: Đồng bộ đầy đủ — mọi tệp được tải về máy.");
-    Console.WriteLine("Chạy \"bluedrive-sync run\" để bắt đầu đồng bộ.");
+        ? Tr("Chế độ: Tệp theo yêu cầu — tệp hiện đủ trong Explorer, chỉ tải về khi mở (chuột phải → \"Luôn giữ trên thiết bị\" để tải sẵn).")
+        : Tr("Chế độ: Đồng bộ đầy đủ — mọi tệp được tải về máy."));
+    Console.WriteLine(Tr("Chạy \"bluedrive-sync run\" để bắt đầu đồng bộ."));
     return 0;
 }
 
@@ -107,13 +107,13 @@ async Task<int> RunAsync()
     var accounts = store.Load();
     if (accounts.Count == 0)
     {
-        Console.Error.WriteLine("Chưa có tài khoản nào. Chạy \"bluedrive-sync login <địa chỉ máy chủ>\" trước.");
+        Console.Error.WriteLine(Tr("Chưa có tài khoản nào. Chạy \"bluedrive-sync login <địa chỉ máy chủ>\" trước."));
         return 1;
     }
     using var single = new Mutex(true, @"Local\BlueDrive.Desktop.Agent", out var first);
     if (!first)
     {
-        Console.Error.WriteLine("BlueDrive Desktop đang chạy trên máy này.");
+        Console.Error.WriteLine(Tr("BlueDrive Desktop đang chạy trên máy này."));
         return 1;
     }
     using var stop = new CancellationTokenSource();
@@ -144,12 +144,12 @@ async Task<int> RunAsync()
         agent.Activity += (action, path) => Print(acc, $"{action}: {path}");
         await agent.StartAsync(stop.Token);
         agents.Add(agent);
-        Print(acc, $"Đang đồng bộ {acc.SyncFolder}");
+        Print(acc, Tr($"Đang đồng bộ {acc.SyncFolder}"));
     }
-    Console.WriteLine("Nhấn Ctrl+C để dừng.");
+    Console.WriteLine(Tr("Nhấn Ctrl+C để dừng."));
     try { await Task.Delay(Timeout.Infinite, stop.Token); }
     catch (OperationCanceledException) { }
-    Console.WriteLine("Đang dừng…");
+    Console.WriteLine(Tr("Đang dừng…"));
     foreach (var a in agents) await a.DisposeAsync();
     return 0;
 }
@@ -159,7 +159,7 @@ async Task<int> ImportAsync(string[] a)
     string? Option(string name) => Array.IndexOf(a, name) is var i and >= 0 && i + 1 < a.Length && !a[i + 1].StartsWith("--") ? a[i + 1] : null;
     if (a.Length == 0 || a[0].StartsWith("--") || Option("--to") is not { } to)
     {
-        Console.Error.WriteLine("Cách dùng: bluedrive-sync import <thư mục nguồn> --to \"<nơi lưu>/<thư mục>\" [--scan] [--permissions <tệp ghép.csv>] [--report <tệp.csv>] [--server <địa chỉ>]");
+        Console.Error.WriteLine(Tr("Cách dùng: bluedrive-sync import <thư mục nguồn> --to \"<nơi lưu>/<thư mục>\" [--scan] [--permissions <tệp ghép.csv>] [--report <tệp.csv>] [--server <địa chỉ>]"));
         return 1;
     }
     var accounts = store.Load();
@@ -167,26 +167,26 @@ async Task<int> ImportAsync(string[] a)
         : accounts.Count == 1 ? accounts[0] : null;
     if (acc is null)
     {
-        Console.Error.WriteLine(accounts.Count == 0 ? "Chưa có tài khoản nào. Chạy \"bluedrive-sync login <địa chỉ máy chủ>\" trước." : "Hãy ghi rõ địa chỉ máy chủ bằng --server.");
+        Console.Error.WriteLine(accounts.Count == 0 ? Tr("Chưa có tài khoản nào. Chạy \"bluedrive-sync login <địa chỉ máy chủ>\" trước.") : Tr("Hãy ghi rõ địa chỉ máy chủ bằng --server."));
         return 1;
     }
     // The device's tokens are renewed by one process at a time.
     using var single = new Mutex(true, @"Local\BlueDrive.Desktop.Agent", out var first);
     if (!first)
     {
-        Console.Error.WriteLine("BlueDrive Desktop đang chạy trên máy này. Hãy thoát ứng dụng rồi chạy lại.");
+        Console.Error.WriteLine(Tr("BlueDrive Desktop đang chạy trên máy này. Hãy thoát ứng dụng rồi chạy lại."));
         return 1;
     }
     var scan = a.Contains("--scan");
     var people = Option("--permissions");
     if (a.Contains("--permissions") && (people is null || !OperatingSystem.IsWindows()))
     {
-        Console.Error.WriteLine(people is null ? "Hãy ghi tên tệp ghép tài khoản sau --permissions." : "Chỉ chuyển được quyền của thư mục khi chạy trên Windows.");
+        Console.Error.WriteLine(people is null ? Tr("Hãy ghi tên tệp ghép tài khoản sau --permissions.") : Tr("Chỉ chuyển được quyền của thư mục khi chạy trên Windows."));
         return 1;
     }
     if (people is not null && !scan && !File.Exists(people))
     {
-        Console.Error.WriteLine($"Chưa có {people}. Chạy với --scan trước để tạo tệp này, điền cột thứ hai rồi chạy lại.");
+        Console.Error.WriteLine(Tr($"Chưa có {people}. Chạy với --scan trước để tạo tệp này, điền cột thứ hai rồi chạy lại."));
         return 1;
     }
     using var stop = new CancellationTokenSource();
@@ -207,8 +207,8 @@ async Task<int> ImportAsync(string[] a)
         Progress = l =>
         {
             done++;
-            if (l.Result == ImportResult.Failed) Console.WriteLine($"Lỗi: {l.Path}: {l.Detail}");
-            else if (done % 100 == 0) Console.WriteLine($"{DateTime.Now:HH:mm:ss} {done} mục, mới nhất: {l.Path}");
+            if (l.Result == ImportResult.Failed) Console.WriteLine(Tr($"Lỗi: {l.Path}: {l.Detail}"));
+            else if (done % 100 == 0) Console.WriteLine(Tr($"{DateTime.Now:HH:mm:ss} {done} mục, mới nhất: {l.Path}"));
         },
     });
     ImportSummary r;
@@ -223,14 +223,14 @@ async Task<int> ImportAsync(string[] a)
     {
         map!.Add(permissions.Accounts);
         map.Save(people!);
-        Console.WriteLine($"Tài khoản cần ghép: {Path.GetFullPath(people!)}. Điền email hoặc tên nhóm trong BlueDrive vào cột thứ hai rồi chạy lại không có --scan.");
+        Console.WriteLine(Tr($"Tài khoản cần ghép: {Path.GetFullPath(people!)}. Điền email hoặc tên nhóm trong BlueDrive vào cột thứ hai rồi chạy lại không có --scan."));
     }
     if (Option("--report") is { } report)
     {
         ImportReport.Save(report, r, scan);
-        Console.WriteLine($"Báo cáo: {Path.GetFullPath(report)}");
+        Console.WriteLine(Tr($"Báo cáo: {Path.GetFullPath(report)}"));
     }
-    if (r.Stopped) Console.WriteLine("Đã dừng giữa chừng. Chạy lại cùng lệnh để làm tiếp.");
+    if (r.Stopped) Console.WriteLine(Tr("Đã dừng giữa chừng. Chạy lại cùng lệnh để làm tiếp."));
     return r.Stopped || r.Count(ImportResult.Failed) > 0 ? 3 : 0;
 }
 
@@ -239,19 +239,19 @@ int Status()
     var accounts = store.Load();
     if (accounts.Count == 0)
     {
-        Console.WriteLine("Chưa có tài khoản nào.");
+        Console.WriteLine(Tr("Chưa có tài khoản nào."));
         return 0;
     }
     foreach (var acc in accounts)
     {
         Console.WriteLine($"{acc.DisplayName} ({acc.Username}) — {acc.ServerUrl}");
-        Console.WriteLine($"  Thư mục: {acc.SyncFolder}{(acc.Paused ? " (tạm dừng)" : "")}");
-        Console.WriteLine($"  Đăng nhập: {(store.Tokens(acc.Id).Load() is null ? "cần đăng nhập lại" : "còn hiệu lực")}");
+        Console.WriteLine(Tr($"  Thư mục: {acc.SyncFolder}{(acc.Paused ? Tr(" (tạm dừng)") : "")}"));
+        Console.WriteLine(Tr($"  Đăng nhập: {(store.Tokens(acc.Id).Load() is null ? Tr("cần đăng nhập lại") : Tr("còn hiệu lực"))}"));
         if (!File.Exists(store.StateDbPath(acc.Id))) continue;
         using var db = new BlueDrive.Sync.Core.SyncStateDb(store.StateDbPath(acc.Id));
         var items = db.Roots().Sum(r => db.Items(r.RootId).Count);
-        Console.WriteLine($"  Đã đồng bộ: {items} mục trong {db.Roots().Count(r => r.Enabled)} thư mục gốc; xung đột chưa xử lý: {db.Conflicts().Count}");
-        foreach (var e in db.Activity(5)) Console.WriteLine($"    {e.At.ToLocalTime():dd/MM HH:mm} {e.Action}: {e.Path}");
+        Console.WriteLine(Tr($"  Đã đồng bộ: {items} mục trong {db.Roots().Count(r => r.Enabled)} thư mục gốc; xung đột chưa xử lý: {db.Conflicts().Count}"));
+        foreach (var e in db.Activity(5)) Console.WriteLine(Tr($"    {e.At.ToLocalTime():dd/MM HH:mm} {e.Action}: {e.Path}"));
     }
     return 0;
 }
@@ -263,13 +263,13 @@ int Logout(string[] a)
         : accounts.Count == 1 ? accounts[0] : null;
     if (acc is null)
     {
-        Console.Error.WriteLine("Không tìm thấy tài khoản. Hãy ghi rõ địa chỉ máy chủ.");
+        Console.Error.WriteLine(Tr("Không tìm thấy tài khoản. Hãy ghi rõ địa chỉ máy chủ."));
         return 1;
     }
     if (acc.OnDemand && OperatingSystem.IsWindows())
         SyncRootRegistrar.Unregister(new SyncRootInfo(acc.SyncFolder, acc.Id, "", Version(), "", null));
     store.Remove(acc.Id);
-    Console.WriteLine($"Đã gỡ tài khoản {acc.Username}. Các tệp trong {acc.SyncFolder} được giữ nguyên trên máy.");
+    Console.WriteLine(Tr($"Đã gỡ tài khoản {acc.Username}. Các tệp trong {acc.SyncFolder} được giữ nguyên trên máy."));
     return 0;
 }
 
@@ -296,5 +296,5 @@ static void OpenBrowser(Uri url, TextWriter output)
 {
     try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(url.ToString()) { UseShellExecute = true }); }
     catch (System.ComponentModel.Win32Exception) { }
-    output.WriteLine($"Nếu trình duyệt không tự mở, hãy mở địa chỉ sau: {url}");
+    output.WriteLine(Tr($"Nếu trình duyệt không tự mở, hãy mở địa chỉ sau: {url}"));
 }

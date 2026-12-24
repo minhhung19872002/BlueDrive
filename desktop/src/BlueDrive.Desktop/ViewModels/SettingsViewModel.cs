@@ -93,6 +93,7 @@ public partial class SettingsViewModel : ObservableObject
         _pauseOnLowBattery = s.PauseOnLowBattery;
         _notifications = s.Notifications;
         _themeIndex = (int)s.Theme;
+        _languageIndex = Math.Max(0, Array.IndexOf(Languages, s.Language));
         _betaChannel = s.UpdateChannel == "beta";
         _freeUpIndex = Array.IndexOf(FreeUpDays, s.FreeUpAfterDays) is var i and >= 0 ? i : 0;
         _doubleClickIndex = s.CoEditOnDoubleClick ? 1 : 0;
@@ -108,13 +109,14 @@ public partial class SettingsViewModel : ObservableObject
     public ObservableCollection<RootToggle> RootToggles { get; } = [];
     public ObservableCollection<ProblemItem> Problems { get; } = [];
     public string Version { get; }
-    public string IgnoreList { get; } = "~$*, *.tmp, ~*.tmp, .~lock.*#, Thumbs.db, desktop.ini, .DS_Store, *.partial, *.crdownload, *.part, $RECYCLE.BIN, "
-                                        + "System Volume Information, liên kết tượng trưng / junction, tệp vừa ẩn vừa hệ thống";
+    public string IgnoreList { get; } = Tr("~$*, *.tmp, ~*.tmp, .~lock.*#, Thumbs.db, desktop.ini, .DS_Store, *.partial, *.crdownload, *.part, $RECYCLE.BIN, "
+                                        + "System Volume Information, liên kết tượng trưng / junction, tệp vừa ẩn vừa hệ thống");
 
     public static readonly int[] FreeUpDays = [0, 1, 7, 14, 30, 60];
-    public string[] FreeUpLabels { get; } = ["Không bao giờ", "Sau 1 ngày", "Sau 7 ngày", "Sau 14 ngày", "Sau 30 ngày", "Sau 60 ngày"];
-    public string[] ThemeLabels { get; } = ["Theo hệ thống", "Sáng", "Tối"];
-    public string[] ProxyLabels { get; } = ["Theo cài đặt của Windows", "Không dùng proxy", "Tự nhập"];
+    public string[] FreeUpLabels { get; } = [Tr("Không bao giờ"), Tr("Sau 1 ngày"), Tr("Sau 7 ngày"), Tr("Sau 14 ngày"), Tr("Sau 30 ngày"), Tr("Sau 60 ngày")];
+    public string[] ThemeLabels { get; } = [Tr("Theo hệ thống"), Tr("Sáng"), Tr("Tối")];
+    public string[] LanguageLabels { get; } = [Tr("Theo hệ thống"), "English", "Tiếng Việt"];
+    public string[] ProxyLabels { get; } = [Tr("Theo cài đặt của Windows"), Tr("Không dùng proxy"), Tr("Tự nhập")];
 
     [ObservableProperty] private AccountRow? _selectedAccount;
     [ObservableProperty] private bool _onDemand;
@@ -131,6 +133,9 @@ public partial class SettingsViewModel : ObservableObject
     [ObservableProperty] private bool _pauseOnLowBattery;
     [ObservableProperty] private bool _notifications;
     [ObservableProperty] private int _themeIndex;
+    /// <summary>0 = the language of the computer, then <see cref="Languages"/>.</summary>
+    [ObservableProperty] private int _languageIndex;
+    private static readonly string?[] Languages = [null, "en", "vi"];
     [ObservableProperty] private int _freeUpIndex;
     /// <summary>"Khi nhấp đúp file Office trong BlueDrive" (spec 13A): 0 = ứng dụng mặc định, 1 = luôn mở chế độ cùng soạn khi có mạng.</summary>
     [ObservableProperty] private int _doubleClickIndex;
@@ -138,9 +143,11 @@ public partial class SettingsViewModel : ObservableObject
     /// <summary>Set by the organisation's policy: shown but not changeable.</summary>
     public bool LanSyncLocked { get; } = Deployment.Current([]).LanSync is not null;
     public bool LanSyncEditable => !LanSyncLocked;
-    public string[] DoubleClickLabels { get; } = ["Mở bằng ứng dụng mặc định", "Luôn mở chế độ cùng soạn (khi có mạng)"];
+    public string[] DoubleClickLabels { get; } = [Tr("Mở bằng ứng dụng mặc định"), Tr("Luôn mở chế độ cùng soạn (khi có mạng)")];
     public bool DoubleClickAvailable => OperatingSystem.IsWindows();
     [ObservableProperty] private string? _aboutMessage;
+    /// <summary>Under the Save button of the General tab.</summary>
+    [ObservableProperty] private string? _saveMessage;
     [ObservableProperty] private bool _busy;
 
     public bool ManualProxy => ProxyIndex == (int)ProxyChoice.Manual;
@@ -155,7 +162,7 @@ public partial class SettingsViewModel : ObservableObject
         {
             var quota = s.Personal is { QuotaBytes: > 0 } p ? $"{Formatting.Bytes(p.UsedBytes)} / {Formatting.Bytes(p.QuotaBytes)}" : "";
             Accounts.Add(new AccountRow(s, $"{s.Config.DisplayName} ({s.Config.Username})", s.Config.ServerUrl, s.Config.SyncFolder, quota,
-                s.Config.OnDemand ? "Tệp theo yêu cầu" : "Đồng bộ đầy đủ"));
+                s.Config.OnDemand ? Tr("Tệp theo yêu cầu") : Tr("Đồng bộ đầy đủ")));
         }
         SelectedAccount = Accounts.FirstOrDefault(a => a.Session.Config.Id == selectedId) ?? Accounts.FirstOrDefault();
         LoadProblems();
@@ -175,7 +182,7 @@ public partial class SettingsViewModel : ObservableObject
         var excluded = s.Agent.ExcludedRoots;
         foreach (var r in s.Agent.Roots)
         {
-            var t = new RootToggle(this, r.RootId, r.Kind == "personal" ? "Tài liệu của tôi" : r.Name, !excluded.Contains(r.RootId));
+            var t = new RootToggle(this, r.RootId, r.Kind == "personal" ? Tr("Tài liệu của tôi") : r.Name, !excluded.Contains(r.RootId));
             if (!excluded.Contains(r.RootId)) AddFolders(s, r.RootId, null, t.Children, s.ExcludedFoldersOf(r.RootId), s.FoldersOf(r.RootId).ToLookup(f => f.ParentId));
             t.Loaded();
             RootToggles.Add(t);
@@ -205,12 +212,12 @@ public partial class SettingsViewModel : ObservableObject
         try
         {
             if (on) await StartBackupAsync(row);
-            else if (Confirm is null || await Confirm("Dừng sao lưu", $"Từ giờ \"{row.Name}\" trở về thư mục cũ trên máy này. Các tệp đã sao lưu vẫn ở trong BlueDrive, "
-                         + "không tự chuyển về; trong thư mục cũ có một lối tắt tới chúng.", "Dừng sao lưu"))
+            else if (Confirm is null || await Confirm(Tr("Dừng sao lưu"), Tr($"Từ giờ \"{row.Name}\" trở về thư mục cũ trên máy này. Các tệp đã sao lưu vẫn ở trong BlueDrive, "
+                         + $"không tự chuyển về; trong thư mục cũ có một lối tắt tới chúng."), Tr("Dừng sao lưu")))
             {
                 Busy = true;
                 await Task.Run(() => _host.Backup.Stop(row.Folder));
-                BackupMessage = $"Đã dừng sao lưu \"{row.Name}\".";
+                BackupMessage = Tr($"Đã dừng sao lưu \"{row.Name}\".");
             }
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { BackupMessage = ex.Message; }
@@ -225,12 +232,12 @@ public partial class SettingsViewModel : ObservableObject
     {
         if (BackupBlocked)
         {
-            BackupMessage = "Đơn vị không cho phép sao lưu thư mục máy tính (chính sách).";
+            BackupMessage = Tr("Đơn vị không cho phép sao lưu thư mục máy tính (chính sách).");
             return;
         }
         if (SelectedAccount?.Session is not { } session)
         {
-            BackupMessage = "Chưa có tài khoản BlueDrive nào trên máy này.";
+            BackupMessage = Tr("Chưa có tài khoản BlueDrive nào trên máy này.");
             return;
         }
         Busy = true;
@@ -239,14 +246,14 @@ public partial class SettingsViewModel : ObservableObject
             BackupMessage = problem;
             return;
         }
-        if (Confirm is not null && !await Confirm($"Sao lưu \"{row.Name}\"", $"Các tệp trong:\n{_host.Backup.Where(row.Folder)}\n\nđược chuyển vào \"Tài liệu của tôi\\{row.Folder}\" "
-                + "của BlueDrive và đồng bộ lên máy chủ. Windows và các ứng dụng dùng thư mục mới này; bạn vẫn mở như trước.", "Sao lưu")) return;
-        BackupMessage = $"Đang chuyển tệp của \"{row.Name}\"…";
+        if (Confirm is not null && !await Confirm(Tr($"Sao lưu \"{row.Name}\""), Tr($"Các tệp trong:\n{_host.Backup.Where(row.Folder)}\n\nđược chuyển vào \"Tài liệu của tôi\\{row.Folder}\" "
+                + $"của BlueDrive và đồng bộ lên máy chủ. Windows và các ứng dụng dùng thư mục mới này; bạn vẫn mở như trước."), Tr("Sao lưu"))) return;
+        BackupMessage = Tr($"Đang chuyển tệp của \"{row.Name}\"…");
         var r = await Task.Run(() => _host.Backup.Start(row.Folder, session));
         session.Agent.SyncNow();
-        BackupMessage = $"Đang sao lưu \"{row.Name}\"."
-                        + (r.Left == 0 ? "" : $" {r.Left} mục đang mở nên còn ở thư mục cũ, sẽ được chuyển sau.")
-                        + (r.Outlook == 0 ? "" : $" {r.Outlook} tệp dữ liệu Outlook (.pst) được giữ ở thư mục cũ để hộp thư vẫn mở được.");
+        BackupMessage = Tr($"Đang sao lưu \"{row.Name}\".")
+                        + (r.Left == 0 ? "" : Tr($" {r.Left} mục đang mở nên còn ở thư mục cũ, sẽ được chuyển sau."))
+                        + (r.Outlook == 0 ? "" : Tr($" {r.Outlook} tệp dữ liệu Outlook (.pst) được giữ ở thư mục cũ để hộp thư vẫn mở được."));
     }
 
     /// <summary>A folder Windows uses as its Desktop, Documents or Pictures cannot leave this computer.</summary>
@@ -258,7 +265,7 @@ public partial class SettingsViewModel : ObservableObject
             : backups.FirstOrDefault(b => ((IBackupAccount)s).PathOf(t.Id) is { } path
                                           && (b.Target + Path.DirectorySeparatorChar).StartsWith(path + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase));
         if (blocking is null) return false;
-        SyncMessage = $"\"{t.Name}\" chứa thư mục \"{FolderBackup.Name(blocking.Folder)}\" đang được sao lưu. Hãy dừng sao lưu trước khi bỏ đồng bộ.";
+        SyncMessage = Tr($"\"{t.Name}\" chứa thư mục \"{FolderBackup.Name(blocking.Folder)}\" đang được sao lưu. Hãy dừng sao lưu trước khi bỏ đồng bộ.");
         t.Reset(true);
         return true;
     }
@@ -276,12 +283,12 @@ public partial class SettingsViewModel : ObservableObject
         Busy = true;
         try
         {
-            SyncMessage = onDemand ? "Đang bật tệp theo yêu cầu…" : "Đang tải mọi tệp về máy trước khi tắt tệp theo yêu cầu…";
+            SyncMessage = onDemand ? Tr("Đang bật tệp theo yêu cầu…") : Tr("Đang tải mọi tệp về máy trước khi tắt tệp theo yêu cầu…");
             await _host.SetOnDemandAsync(s, onDemand, new Progress<string>(m => SyncMessage = m));
-            SyncMessage = onDemand ? "Đã bật tệp theo yêu cầu." : "Đã chuyển sang đồng bộ đầy đủ.";
+            SyncMessage = onDemand ? Tr("Đã bật tệp theo yêu cầu.") : Tr("Đã chuyển sang đồng bộ đầy đủ.");
             Refresh();
         }
-        catch (IOException ex) { SyncMessage = $"Không đổi được chế độ: {ex.Message}"; }
+        catch (IOException ex) { SyncMessage = Tr($"Không đổi được chế độ: {ex.Message}"); }
         finally { Busy = false; }
     }
 
@@ -301,8 +308,8 @@ public partial class SettingsViewModel : ObservableObject
     {
         if (SelectedAccount is null || t.RootId is null) return;
         if (!include && HoldsBackup(t)) return;
-        if (!include && Confirm is not null && !await Confirm("Bỏ đồng bộ thư mục",
-                $"Thư mục \"{t.Name}\" và mọi thứ bên trong sẽ được gỡ khỏi máy này (vào Thùng rác) sau khi các thay đổi đã lên BlueDrive. Tư liệu trên BlueDrive không bị ảnh hưởng.", "Bỏ đồng bộ"))
+        if (!include && Confirm is not null && !await Confirm(Tr("Bỏ đồng bộ thư mục"),
+                Tr($"Thư mục \"{t.Name}\" và mọi thứ bên trong sẽ được gỡ khỏi máy này (vào Thùng rác) sau khi các thay đổi đã lên BlueDrive. Tư liệu trên BlueDrive không bị ảnh hưởng."), Tr("Bỏ đồng bộ")))
         {
             t.Reset(true);
             return;
@@ -312,8 +319,8 @@ public partial class SettingsViewModel : ObservableObject
         {
             var ok = await SelectedAccount.Session.Agent.SetFolderIncludedAsync(t.RootId, t.Id, include);
             SyncMessage = ok
-                ? include ? $"Thư mục \"{t.Name}\" sẽ được tải về máy." : $"Đã bỏ thư mục \"{t.Name}\" khỏi máy này."
-                : $"\"{t.Name}\" còn thay đổi chưa lên BlueDrive, chưa thể bỏ đồng bộ. Hãy thử lại sau.";
+                ? include ? Tr($"Thư mục \"{t.Name}\" sẽ được tải về máy.") : Tr($"Đã bỏ thư mục \"{t.Name}\" khỏi máy này.")
+                : Tr($"\"{t.Name}\" còn thay đổi chưa lên BlueDrive, chưa thể bỏ đồng bộ. Hãy thử lại sau.");
             if (!ok) t.Reset(true);
             else if (!include) t.Children.Clear();
         }
@@ -324,8 +331,8 @@ public partial class SettingsViewModel : ObservableObject
     {
         if (SelectedAccount is null) return;
         if (!include && HoldsBackup(t)) return;
-        if (!include && Confirm is not null && !await Confirm("Bỏ đồng bộ thư mục",
-                $"\"{t.Name}\" sẽ được gỡ khỏi máy này (vào Thùng rác) sau khi mọi thay đổi đã lên BlueDrive. Tư liệu trên BlueDrive không bị ảnh hưởng.", "Bỏ đồng bộ"))
+        if (!include && Confirm is not null && !await Confirm(Tr("Bỏ đồng bộ thư mục"),
+                Tr($"\"{t.Name}\" sẽ được gỡ khỏi máy này (vào Thùng rác) sau khi mọi thay đổi đã lên BlueDrive. Tư liệu trên BlueDrive không bị ảnh hưởng."), Tr("Bỏ đồng bộ")))
         {
             t.Reset(true);
             return;
@@ -335,8 +342,8 @@ public partial class SettingsViewModel : ObservableObject
         {
             var ok = await SelectedAccount.Session.Agent.SetRootIncludedAsync(t.Id, include);
             SyncMessage = ok
-                ? include ? $"Đã thêm \"{t.Name}\" vào đồng bộ." : $"Đã bỏ \"{t.Name}\" khỏi máy này."
-                : $"\"{t.Name}\" còn thay đổi chưa lên BlueDrive, chưa thể bỏ đồng bộ. Hãy thử lại sau.";
+                ? include ? Tr($"Đã thêm \"{t.Name}\" vào đồng bộ.") : Tr($"Đã bỏ \"{t.Name}\" khỏi máy này.")
+                : Tr($"\"{t.Name}\" còn thay đổi chưa lên BlueDrive, chưa thể bỏ đồng bộ. Hãy thử lại sau.");
             if (!ok) t.Reset(true);
         }
         finally { Busy = false; }
@@ -350,9 +357,9 @@ public partial class SettingsViewModel : ObservableObject
             foreach (var c in s.Conflicts())
                 Problems.Add(new ProblemItem(s, NameMapper.NameOf(c.Path), c.Kind switch
                 {
-                    "content" => $"Đã sửa ở cả hai nơi — bản trên máy được lưu thành \"{NameMapper.NameOf(c.ConflictPath)}\"",
-                    "read_only" => "Bạn chỉ có quyền xem: bản sửa được chuyển vào \"_Không đồng bộ được\"",
-                    _ => "Không còn quyền truy cập: thay đổi được chuyển vào \"_Không đồng bộ được\"",
+                    "content" => Tr($"Đã sửa ở cả hai nơi — bản trên máy được lưu thành \"{NameMapper.NameOf(c.ConflictPath)}\""),
+                    "read_only" => Tr($"Bạn chỉ có quyền xem: bản sửa được chuyển vào \"{IgnoreRules.NotSyncedFolder}\""),
+                    _ => Tr($"Không còn quyền truy cập: thay đổi được chuyển vào \"{IgnoreRules.NotSyncedFolder}\""),
                 }, s.Agent.LocalPathOf(c.RootId, c.Path), c));
             foreach (var p in s.Agent.Status.Problems)
             {
@@ -372,8 +379,8 @@ public partial class SettingsViewModel : ObservableObject
     private async Task UnlinkAsync(AccountRow? row)
     {
         if (row is null) return;
-        if (Confirm is not null && !await Confirm("Hủy liên kết máy này",
-                $"Ngừng đồng bộ {row.Name} trên máy này. Tệp đã tải về máy được giữ nguyên; tệp chỉ có trên mạng (chưa tải) được gỡ khỏi máy và vẫn còn trên BlueDrive.", "Hủy liên kết"))
+        if (Confirm is not null && !await Confirm(Tr("Hủy liên kết máy này"),
+                Tr($"Ngừng đồng bộ {row.Name} trên máy này. Tệp đã tải về máy được giữ nguyên; tệp chỉ có trên mạng (chưa tải) được gỡ khỏi máy và vẫn còn trên BlueDrive."), Tr("Hủy liên kết")))
             return;
         await _host.RemoveAccountAsync(row.Session, deleteFiles: false);
         Refresh();
@@ -387,7 +394,7 @@ public partial class SettingsViewModel : ObservableObject
     private async Task MoveFolderAsync()
     {
         if (SelectedAccount is not { } row || PickFolder is null) return;
-        var parent = await PickFolder("Chọn nơi đặt thư mục BlueDrive");
+        var parent = await PickFolder(Tr("Chọn nơi đặt thư mục BlueDrive"));
         if (parent is null) return;
         var target = Path.Combine(parent, Path.GetFileName(row.Session.Config.SyncFolder.TrimEnd(Path.DirectorySeparatorChar)));
         if (_host.MoveProblem(row.Session, target) is { } problem)
@@ -395,14 +402,14 @@ public partial class SettingsViewModel : ObservableObject
             SyncMessage = problem;
             return;
         }
-        if (Confirm is not null && !await Confirm("Đổi vị trí thư mục BlueDrive",
-                $"Chuyển thư mục BlueDrive sang:\n{target}\n\nĐồng bộ tạm dừng trong lúc chuyển. Tệp chỉ có trên mạng không cần chép (vẫn còn trên BlueDrive).",
-                "Chuyển")) return;
+        if (Confirm is not null && !await Confirm(Tr("Đổi vị trí thư mục BlueDrive"),
+                Tr($"Chuyển thư mục BlueDrive sang:\n{target}\n\nĐồng bộ tạm dừng trong lúc chuyển. Tệp chỉ có trên mạng không cần chép (vẫn còn trên BlueDrive)."),
+                Tr("Chuyển"))) return;
         Busy = true;
         try
         {
             await _host.MoveSyncFolderAsync(row.Session, target, new Progress<string>(m => SyncMessage = m));
-            SyncMessage = $"Đã chuyển thư mục BlueDrive sang {target}.";
+            SyncMessage = Tr($"Đã chuyển thư mục BlueDrive sang {target}.");
             Refresh();
         }
         catch (IOException ex) { SyncMessage = ex.Message; }
@@ -455,23 +462,28 @@ public partial class SettingsViewModel : ObservableObject
         s.FreeUpAfterDays = FreeUpDays[Math.Clamp(FreeUpIndex, 0, FreeUpDays.Length - 1)];
         s.CoEditOnDoubleClick = DoubleClickAvailable && DoubleClickIndex == 1;
         if (!LanSyncLocked) s.LanSync = LanSync;
+        var language = Languages[Math.Clamp(LanguageIndex, 0, Languages.Length - 1)];
+        var restart = language != s.Language;
+        s.Language = language;
         _host.SaveSettings(s);
         App.ApplyTheme(s.Theme);
-        SyncMessage = AboutMessage = "Đã lưu cài đặt.";
+        SyncMessage = AboutMessage = SaveMessage = restart
+            ? Tr("Đã lưu cài đặt. Thoát rồi mở lại BlueDrive để dùng ngôn ngữ mới.")
+            : Tr("Đã lưu cài đặt.");
     }
 
     [RelayCommand]
     private async Task ExportDiagnosticsAsync()
     {
-        var target = SaveFile is null ? null : await SaveFile($"BlueDrive-chan-doan-{DateTime.Now:yyyyMMdd-HHmm}.zip");
+        var target = SaveFile is null ? null : await SaveFile($"BlueDrive-diagnostics-{DateTime.Now:yyyyMMdd-HHmm}.zip");
         if (target is null) return;
         Busy = true;
         try
         {
             await Task.Run(() => Diagnostics.Export(_host.Store, _host.LogsDir, target, _host.AppVersion));
-            AboutMessage = $"Đã xuất gói chẩn đoán: {target}";
+            AboutMessage = Tr($"Đã xuất gói chẩn đoán: {target}");
         }
-        catch (IOException ex) { AboutMessage = $"Không xuất được: {ex.Message}"; }
+        catch (IOException ex) { AboutMessage = Tr($"Không xuất được: {ex.Message}"); }
         finally { Busy = false; }
     }
 
@@ -484,16 +496,16 @@ public partial class SettingsViewModel : ObservableObject
         var server = _host.Sessions.FirstOrDefault()?.Config.ServerUrl;
         var state = server is null ? ProviderState.NotInstalled : OnlyOfficeService.State(exe, server);
         OnlyOfficeStatus = exe is null
-            ? "Chưa cài ONLYOFFICE Desktop Editors — \"Cùng soạn thảo\" sẽ mở trên trình duyệt. Bộ cài BlueDrive Desktop có tùy chọn cài kèm."
+            ? Tr("Chưa cài ONLYOFFICE Desktop Editors — \"Cùng soạn thảo\" sẽ mở trên trình duyệt. Bộ cài BlueDrive Desktop có tùy chọn cài kèm.")
             : state switch
             {
-                ProviderState.Ready => "ONLYOFFICE Desktop Editors đã kết nối với BlueDrive: chuột phải tệp Office → \"Cùng soạn thảo bằng ONLYOFFICE\".",
-                _ => "Đã có ONLYOFFICE Desktop Editors nhưng chưa cài BlueDrive vào đó (hoặc bị gỡ khi ONLYOFFICE cập nhật).",
+                ProviderState.Ready => Tr("ONLYOFFICE Desktop Editors đã kết nối với BlueDrive: chuột phải tệp Office → \"Cùng soạn thảo bằng ONLYOFFICE\"."),
+                _ => Tr("Đã có ONLYOFFICE Desktop Editors nhưng chưa cài BlueDrive vào đó (hoặc bị gỡ khi ONLYOFFICE cập nhật)."),
             };
         CanInstallProvider = exe is not null && server is not null && state != ProviderState.Ready;
         CanInstallOnlyOffice = OperatingSystem.IsWindows() && server is not null && (exe is null || OnlyOfficeSetup.IsOutdated(exe));
         if (exe is not null && OnlyOfficeSetup.IsOutdated(exe))
-            OnlyOfficeStatus += $" Phiên bản {OnlyOfficeSetup.VersionOf(exe)} đã cũ (cần từ {OnlyOfficeSetup.MinimumVersion}), nên cập nhật.";
+            OnlyOfficeStatus += Tr($" Phiên bản {OnlyOfficeSetup.VersionOf(exe)} đã cũ (cần từ {OnlyOfficeSetup.MinimumVersion}), nên cập nhật.");
     }
 
     [ObservableProperty] private bool _canInstallOnlyOffice;
@@ -514,11 +526,11 @@ public partial class SettingsViewModel : ObservableObject
             if (!wasInstalled) s.OnlyOfficeInstalledByBlueDrive = true;
             s.OnlyOfficeSetupDone = true;
             _host.SaveSettings(s);
-            AboutMessage = "Đã cài ONLYOFFICE Desktop Editors và kết nối với BlueDrive.";
+            AboutMessage = Tr("Đã cài ONLYOFFICE Desktop Editors và kết nối với BlueDrive.");
         }
         catch (Exception ex) when (ex is InvalidOperationException or HttpRequestException or IOException or TaskCanceledException)
         {
-            AboutMessage = ex is InvalidOperationException ? ex.Message : $"Không tải được bộ cài ONLYOFFICE: {ex.Message}";
+            AboutMessage = ex is InvalidOperationException ? ex.Message : Tr($"Không tải được bộ cài ONLYOFFICE: {ex.Message}");
         }
         finally
         {
@@ -539,9 +551,9 @@ public partial class SettingsViewModel : ObservableObject
         var u = _app?.Updater;
         CanRestartToUpdate = u?.PendingVersion is not null;
         UpdateStatus = !Updater.IsInstalled
-            ? "Bản đang chạy không được cài bằng bộ cài BlueDrive nên không tự cập nhật."
-            : u?.PendingVersion is { } v ? $"Đã tải phiên bản {v}. Khởi động lại BlueDrive để cập nhật (hoặc bản mới tự cài khi thoát)."
-            : u?.LastError ?? (u?.LastCheck is { } t ? $"Đang dùng phiên bản mới nhất (kiểm tra lúc {t:HH:mm dd/MM/yyyy})." : "BlueDrive tự kiểm tra bản cập nhật khi khởi động và mỗi 6 giờ.");
+            ? Tr("Bản đang chạy không được cài bằng bộ cài BlueDrive nên không tự cập nhật.")
+            : u?.PendingVersion is { } v ? Tr($"Đã tải phiên bản {v}. Khởi động lại BlueDrive để cập nhật (hoặc bản mới tự cài khi thoát).")
+            : u?.LastError ?? (u?.LastCheck is { } t ? Tr($"Đang dùng phiên bản mới nhất (kiểm tra lúc {t:HH:mm dd/MM/yyyy}).") : Tr("BlueDrive tự kiểm tra bản cập nhật khi khởi động và mỗi 6 giờ."));
     }
 
     [RelayCommand]
@@ -549,7 +561,7 @@ public partial class SettingsViewModel : ObservableObject
     {
         if (_app is null) return;
         Busy = true;
-        UpdateStatus = "Đang kiểm tra bản cập nhật…";
+        UpdateStatus = Tr("Đang kiểm tra bản cập nhật…");
         try
         {
             var s = _host.Settings;
@@ -584,7 +596,7 @@ public partial class SettingsViewModel : ObservableObject
         try
         {
             var ok = await Task.Run(() => OnlyOfficeService.InstallProvider(exe, server));
-            AboutMessage = ok ? "Đã cài BlueDrive vào ONLYOFFICE Desktop Editors. Mở lại ONLYOFFICE để thấy BlueDrive trong \"Đám mây\"." : "Chưa cài được (cần quyền quản trị).";
+            AboutMessage = ok ? Tr("Đã cài BlueDrive vào ONLYOFFICE Desktop Editors. Mở lại ONLYOFFICE để thấy BlueDrive trong \"Đám mây\".") : Tr("Chưa cài được (cần quyền quản trị).");
         }
         catch (IOException ex) { AboutMessage = ex.Message; }
         finally
@@ -605,30 +617,30 @@ public partial class SettingsViewModel : ObservableObject
     {
         if (string.IsNullOrWhiteSpace(SupportTitle) || string.IsNullOrWhiteSpace(SupportContent))
         {
-            SupportMessage = "Vui lòng nhập tiêu đề và mô tả vấn đề.";
+            SupportMessage = Tr("Vui lòng nhập tiêu đề và mô tả vấn đề.");
             return;
         }
         var session = SelectedAccount?.Session ?? _host.Sessions.FirstOrDefault();
         if (session is null)
         {
-            SupportMessage = "Chưa có tài khoản BlueDrive nào trên máy này.";
+            SupportMessage = Tr("Chưa có tài khoản BlueDrive nào trên máy này.");
             return;
         }
         var problems = session.Agent.Status.Problems;
-        var content = $"{SupportContent.Trim()}\n\n---\nBlueDrive Desktop {_host.AppVersion} trên máy {Environment.MachineName} ({Environment.OSVersion.VersionString})."
-                      + (problems.Count == 0 ? "" : $"\nVấn đề đang có ({problems.Count}):\n" + string.Join("\n", problems.Take(20)));
+        var content = Tr($"{SupportContent.Trim()}\n\n---\nBlueDrive Desktop {_host.AppVersion} trên máy {Environment.MachineName} ({Environment.OSVersion.VersionString}).")
+                      + (problems.Count == 0 ? "" : Tr($"\nVấn đề đang có ({problems.Count}):\n") + string.Join("\n", problems.Take(20)));
         Busy = true;
         try
         {
             var ticket = await session.Agent.Api.CreateTicketAsync(SupportTitle.Trim(), content, SupportUrgent);
-            SupportMessage = $"Đã gửi yêu cầu hỗ trợ {ticket.Code}. Bạn theo dõi kết quả xử lý trên web (Hỗ trợ).";
+            SupportMessage = Tr($"Đã gửi yêu cầu hỗ trợ {ticket.Code}. Bạn theo dõi kết quả xử lý trên web (Hỗ trợ).");
             SupportTitle = "";
             SupportContent = "";
             SupportUrgent = false;
         }
         catch (Exception ex) when (ex is RemotePermanentException or RemoteTransientException or SignInRequiredException or HttpRequestException)
         {
-            SupportMessage = $"Chưa gửi được: {ex.Message} Bạn có thể gửi trên web bằng nút \"Mở trang hỗ trợ trên web\".";
+            SupportMessage = Tr($"Chưa gửi được: {ex.Message} Bạn có thể gửi trên web bằng nút \"Mở trang hỗ trợ trên web\".");
         }
         finally { Busy = false; }
     }

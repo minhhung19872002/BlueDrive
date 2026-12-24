@@ -15,19 +15,22 @@ internal sealed partial class RootCommand : IExplorerCommand
 {
     public static readonly Guid Clsid = new("5B1E0D1E-3C6D-4E7F-8B0B-B1DE0D1E0002");
 
-    internal sealed record Item(string Title, string Arg, bool FilesOnly, Func<string, bool>? Applies = null);
+    internal sealed record Item(string English, string Vietnamese, string Arg, bool FilesOnly, Func<string, bool>? Applies = null);
 
     internal static readonly string[] OfficeExtensions = [".docx", ".xlsx", ".pptx", ".odt", ".ods", ".odp", ".pdf", ".doc", ".xls", ".ppt", ".rtf", ".csv"];
 
+    /// <summary>How the note in the name of a conflict copy starts, in both languages (NameMapper.ConflictMarkers).</summary>
+    private static readonly string[] ConflictMarkers = ["(Conflict copy -", "(Bản xung đột -"];
+
     internal static readonly Item[] Items =
     [
-        new("Chia sẻ…", "--share", false),
-        new("Sao chép liên kết BlueDrive", "--link", false),
-        new("Xem trên web", "--web", false),
-        new("Lịch sử phiên bản…", "--versions", true),
-        new("Giải quyết xung đột…", "--resolve", true, p => Path.GetFileName(p).Contains("(Bản xung đột -", StringComparison.Ordinal)),
-        new("Cùng soạn thảo bằng ONLYOFFICE", "--coedit", true, p => OfficeExtensions.Contains(Path.GetExtension(p).ToLowerInvariant())),
-        new("Cùng soạn thảo trên trình duyệt", "--coedit-web", true, p => OfficeExtensions.Contains(Path.GetExtension(p).ToLowerInvariant())),
+        new("Share…", "Chia sẻ…", "--share", false),
+        new("Copy BlueDrive link", "Sao chép liên kết BlueDrive", "--link", false),
+        new("View online", "Xem trên web", "--web", false),
+        new("Version history…", "Lịch sử phiên bản…", "--versions", true),
+        new("Resolve conflict…", "Giải quyết xung đột…", "--resolve", true, p => ConflictMarkers.Any(m => Path.GetFileName(p).Contains(m, StringComparison.Ordinal))),
+        new("Co-edit in ONLYOFFICE", "Cùng soạn thảo bằng ONLYOFFICE", "--coedit", true, p => OfficeExtensions.Contains(Path.GetExtension(p).ToLowerInvariant())),
+        new("Co-edit in the browser", "Cùng soạn thảo trên trình duyệt", "--coedit-web", true, p => OfficeExtensions.Contains(Path.GetExtension(p).ToLowerInvariant())),
     ];
 
     public int GetTitle(IShellItemArray? items, out nint name) => Native.Str("BlueDrive", out name);
@@ -55,7 +58,7 @@ internal sealed partial class RootCommand : IExplorerCommand
 [GeneratedComClass]
 internal sealed partial class SubCommand(RootCommand.Item item) : IExplorerCommand
 {
-    public int GetTitle(IShellItemArray? items, out nint name) => Native.Str(item.Title, out name);
+    public int GetTitle(IShellItemArray? items, out nint name) => Native.Str(Language.Vietnamese ? item.Vietnamese : item.English, out name);
     public int GetIcon(IShellItemArray? items, out nint icon) { icon = 0; return Native.E_NOTIMPL; }
     public int GetToolTip(IShellItemArray? items, out nint tip) { tip = 0; return Native.E_NOTIMPL; }
     public int GetCanonicalName(out Guid guid) { guid = Guid.Empty; return 0; }
@@ -107,6 +110,37 @@ internal sealed partial class CommandEnum(IExplorerCommand[] commands) : IEnumEx
     public int Skip(uint celt) { _next = (int)Math.Min(commands.Length, _next + celt); return 0; }
     public int Reset() { _next = 0; return 0; }
     public int Clone(out IEnumExplorerCommand? e) { e = new CommandEnum(commands) { _next = _next }; return 0; }
+}
+
+/// <summary>As in the app (DesktopText): the language chosen in Settings, else the one Windows is shown in.</summary>
+internal static partial class Language
+{
+    private static bool _vietnamese;
+    private static DateTime _read = DateTime.MinValue;
+
+    public static bool Vietnamese
+    {
+        get
+        {
+            if (DateTime.UtcNow - _read <= TimeSpan.FromSeconds(10)) return _vietnamese;
+            _read = DateTime.UtcNow;
+            return _vietnamese = (Chosen() ?? ((GetUserDefaultUILanguage() & 0x3FF) == 0x2A ? "vi" : "en")) == "vi"; // LANG_VIETNAMESE
+        }
+    }
+
+    private static string? Chosen()
+    {
+        try
+        {
+            var file = System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "BlueDrive", "settings.json");
+            if (!File.Exists(file)) return null;
+            using var doc = JsonDocument.Parse(File.ReadAllText(file));
+            return doc.RootElement.TryGetProperty("Language", out var l) ? l.GetString() : null;
+        }
+        catch (Exception ex) when (ex is IOException or JsonException or UnauthorizedAccessException or InvalidOperationException) { return null; }
+    }
+
+    [LibraryImport("kernel32.dll")] private static partial ushort GetUserDefaultUILanguage();
 }
 
 /// <summary>The BlueDrive folders of this user (accounts.json of BlueDrive Desktop), re-read every 10 seconds.</summary>

@@ -97,6 +97,7 @@ Bảng theo dõi: `docs/so-sanh-onedrive.md` và `docs/so-sanh-sharepoint.md`. K
 | SP-307 (một phần) | Ổ mạng: giữ quyền NTFS theo bảng ghép tài khoản | e1977b7 |
 | SP-307 (một phần) | Tài khoản Google cá nhân: thư mục chia sẻ cho service account; đã chạy với Google thật | 4d07dc5 |
 | OD-021, SP-326 | Đóng: chỉ tiếng Anh và tiếng Việt; câu hỏi quyền trên điện thoại và dữ liệu mặc định bằng tiếng Anh | 9eb6def |
+| OD-021 | Ứng dụng máy tính bằng tiếng Anh, chọn được ngôn ngữ trong Cài đặt | (commit này) |
 | OD-193 | Đóng: không mua ONLYOFFICE di động, dùng BlueOffice | |
 
 Tổng còn lại sau đợt này:

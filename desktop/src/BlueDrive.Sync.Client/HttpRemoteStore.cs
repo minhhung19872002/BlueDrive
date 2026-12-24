@@ -114,7 +114,15 @@ public sealed class HttpRemoteStore : IRemoteStore, IRemoteRangeReader
     // ------------------------------------------------------------ listing
 
     public Task<IReadOnlyList<RootDto>> RootsAsync(CancellationToken ct) =>
-        Idempotent(async t => (IReadOnlyList<RootDto>)(await GetJsonAsync<List<RootDto>>("api/v1/sync/roots", t))!, ct);
+        Idempotent(async t => (IReadOnlyList<RootDto>)(await GetJsonAsync<List<RootDto>>("api/v1/sync/roots", t))!.Select(Named).ToList(), ct);
+
+    /// <summary>The two roots that are not a workspace someone named: called as in the language of the app.</summary>
+    private static RootDto Named(RootDto r) => r.Kind switch
+    {
+        "personal" => r with { Name = Tr("Tài liệu của tôi") },
+        "shared" => r with { Name = Tr("Được chia sẻ với tôi") },
+        _ => r,
+    };
 
     public sealed record WipeCommand(DateTime RequestedAt, string Signature);
     public sealed record DeviceStatusInfo(Guid DeviceId, string Status, bool UpdateRequired, string MinClientVersion, WipeCommand? Wipe);
@@ -199,7 +207,7 @@ public sealed class HttpRemoteStore : IRemoteStore, IRemoteRangeReader
             if (written > 0 && res.StatusCode != HttpStatusCode.PartialContent)
             {
                 // Server ignored the range: start over.
-                if (!destination.CanSeek) throw new RemoteTransientException("Không tải tiếp được tệp.");
+                if (!destination.CanSeek) throw new RemoteTransientException(Tr("Không tải tiếp được tệp."));
                 destination.SetLength(0);
                 written = 0;
             }
@@ -219,7 +227,7 @@ public sealed class HttpRemoteStore : IRemoteStore, IRemoteRangeReader
             }
             catch (Exception ex) when (ex is IOException or HttpRequestException && !t.IsCancellationRequested)
             {
-                throw new RemoteTransientException("Mất kết nối khi tải xuống.", ex);
+                throw new RemoteTransientException(Tr("Mất kết nối khi tải xuống."), ex);
             }
             return null;
         }, ct);
@@ -264,7 +272,7 @@ public sealed class HttpRemoteStore : IRemoteStore, IRemoteRangeReader
                 while (skip > 0)
                 {
                     var r = await body.ReadAsync(junk.AsMemory(0, (int)Math.Min(junk.Length, skip)), t);
-                    if (r == 0) throw new RemoteTransientException("Máy chủ trả thiếu dữ liệu.");
+                    if (r == 0) throw new RemoteTransientException(Tr("Máy chủ trả thiếu dữ liệu."));
                     skip -= r;
                 }
             }
@@ -282,9 +290,9 @@ public sealed class HttpRemoteStore : IRemoteStore, IRemoteRangeReader
             }
             catch (Exception ex) when (ex is IOException or HttpRequestException && !t.IsCancellationRequested)
             {
-                throw new RemoteTransientException("Mất kết nối khi tải xuống.", ex);
+                throw new RemoteTransientException(Tr("Mất kết nối khi tải xuống."), ex);
             }
-            if (done < length) throw new RemoteTransientException("Kết nối bị ngắt giữa chừng, đang tải tiếp.");
+            if (done < length) throw new RemoteTransientException(Tr("Kết nối bị ngắt giữa chừng, đang tải tiếp."));
             return null;
         }, ct);
     }
@@ -297,7 +305,7 @@ public sealed class HttpRemoteStore : IRemoteStore, IRemoteRangeReader
         if ((int)res.StatusCode is >= 300 and < 400 && res.Headers.Location is { } loc)
             return loc.IsAbsoluteUri ? loc : new Uri(_http.BaseAddress!, loc);
         await EnsureAsync(res, itemId, ct);
-        throw new RemoteTransientException("Máy chủ không trả về địa chỉ tải xuống.");
+        throw new RemoteTransientException(Tr("Máy chủ không trả về địa chỉ tải xuống."));
     }
 
     // ------------------------------------------------------------ uploads
@@ -428,7 +436,7 @@ public sealed class HttpRemoteStore : IRemoteStore, IRemoteRangeReader
                 if (left == 0) { _part++; _inPart = 0; continue; }
                 source.Position = origin + p.Offset + _inPart;
                 var n = source.Read(buffer[..Math.Min(buffer.Length, left)]);
-                if (n == 0) throw new IOException("Tệp thay đổi trong lúc tải lên.");
+                if (n == 0) throw new IOException(Tr("Tệp thay đổi trong lúc tải lên."));
                 _inPart += n;
                 _position += n;
                 return n;
@@ -465,7 +473,7 @@ public sealed class HttpRemoteStore : IRemoteStore, IRemoteRangeReader
     /// <summary>tus 1.0 (creation): POST /tus → PATCH chunks; after a network error HEAD tells the offset to resume from.</summary>
     private async Task<Guid> TusAsync(string name, Dictionary<string, string> fields, Stream content, long length, string subject, CancellationToken ct)
     {
-        if (length < 0) throw new ArgumentException("Nội dung tải lên phải có độ dài xác định.", nameof(content));
+        if (length < 0) throw new ArgumentException(Tr("Nội dung tải lên phải có độ dài xác định."), nameof(content));
         var start = content.Position;
         var meta = new Dictionary<string, string>(fields) { ["filename"] = name.Length > 0 ? name : "file" };
         if (fields.TryGetValue("folderId", out var parent)) meta["parent_id"] = parent;
@@ -496,7 +504,7 @@ public sealed class HttpRemoteStore : IRemoteStore, IRemoteRangeReader
             create.Content = new ByteArrayContent([]);
             using var res = await SendAsync(create, HttpCompletionOption.ResponseContentRead, ct);
             await EnsureAsync(res, subject, ct, name);
-            var loc = res.Headers.Location ?? throw new RemoteTransientException("Máy chủ không tạo được phiên tải lên.");
+            var loc = res.Headers.Location ?? throw new RemoteTransientException(Tr("Máy chủ không tạo được phiên tải lên."));
             location = loc.IsAbsoluteUri ? loc : new Uri(_http.BaseAddress!, loc);
             _opt.Resume?.Set(resumeKey, location.ToString());
         }
@@ -517,7 +525,7 @@ public sealed class HttpRemoteStore : IRemoteStore, IRemoteRangeReader
                     if (hr.Headers.TryGetValues("Upload-Offset", out var o)) offset = long.Parse(o.First());
                 }
                 if (offset >= length) return offset;
-                if (!content.CanSeek) throw new RemotePermanentException("Không tải tiếp được tệp.", 0);
+                if (!content.CanSeek) throw new RemotePermanentException(Tr("Không tải tiếp được tệp."), 0);
                 content.Position = start + offset;
                 var n = await content.ReadAtLeastAsync(buffer.AsMemory(0, (int)Math.Min(buffer.Length, length - offset)), 1, false, t);
                 await _opt.UploadLimit.WaitAsync(n, t);
@@ -598,7 +606,7 @@ public sealed class HttpRemoteStore : IRemoteStore, IRemoteRangeReader
     }
 
     private RemotePermanentException SharerFolderFixed(string id) =>
-        new($"\"{_nameOf.GetValueOrDefault(id)}\" là thư mục của người chia sẻ trong \"Được chia sẻ với tôi\": không đổi tên, di chuyển hay xóa được.", 403);
+        new(Tr($"\"{_nameOf.GetValueOrDefault(id)}\" là thư mục của người chia sẻ trong \"Được chia sẻ với tôi\": không đổi tên, di chuyển hay xóa được."), 403);
 
     private async Task<BatchResultDto> BatchOneAsync(object op, string subject, string? name, CancellationToken ct)
     {
@@ -625,10 +633,10 @@ public sealed class HttpRemoteStore : IRemoteStore, IRemoteRangeReader
     {
         if (parentId is not null && _virtual.ContainsKey(parentId))
             throw new RemotePermanentException(
-                $"Không thể tạo hoặc chuyển mục vào thẳng \"{_nameOf.GetValueOrDefault(parentId)}\" (thư mục của người chia sẻ); hãy đặt vào một thư mục được chia sẻ có quyền sửa.", 403);
+                Tr($"Không thể tạo hoặc chuyển mục vào thẳng \"{_nameOf.GetValueOrDefault(parentId)}\" (thư mục của người chia sẻ); hãy đặt vào một thư mục được chia sẻ có quyền sửa."), 403);
         if (parentId is not null && _workspaceOf.TryGetValue(parentId, out var ws)) return ws;
         if (rootId.StartsWith("ws:", StringComparison.Ordinal) && Guid.TryParse(rootId[3..], out ws)) return ws;
-        if (parentId is null) throw new RemotePermanentException("Không thể tạo mục ở cấp cao nhất của \"Được chia sẻ với tôi\".", 403);
+        if (parentId is null) throw new RemotePermanentException(Tr("Không thể tạo mục ở cấp cao nhất của \"Được chia sẻ với tôi\"."), 403);
         throw new RemoteNotFoundException(parentId);
     }
 
@@ -657,14 +665,14 @@ public sealed class HttpRemoteStore : IRemoteStore, IRemoteRangeReader
     private async Task<HttpResponseMessage> SendAsync(HttpRequestMessage req, HttpCompletionOption completion, CancellationToken ct)
     {
         try { return await _http.SendAsync(req, completion, ct); }
-        catch (HttpRequestException ex) { throw new RemoteTransientException("Không kết nối được máy chủ BlueDrive.", ex); }
-        catch (TaskCanceledException ex) when (!ct.IsCancellationRequested) { throw new RemoteTransientException("Máy chủ BlueDrive không phản hồi.", ex); }
+        catch (HttpRequestException ex) { throw new RemoteTransientException(Tr("Không kết nối được máy chủ BlueDrive."), ex); }
+        catch (TaskCanceledException ex) when (!ct.IsCancellationRequested) { throw new RemoteTransientException(Tr("Máy chủ BlueDrive không phản hồi."), ex); }
     }
 
     private async Task<T> Idempotent<T>(Func<CancellationToken, Task<T>> action, CancellationToken ct)
     {
         try { return await _idempotent.ExecuteAsync(async t => await action(t), ct); }
-        catch (BrokenCircuitException ex) { throw new RemoteTransientException("Máy chủ BlueDrive đang gặp sự cố, sẽ thử lại sau.", ex); }
+        catch (BrokenCircuitException ex) { throw new RemoteTransientException(Tr("Máy chủ BlueDrive đang gặp sự cố, sẽ thử lại sau."), ex); }
     }
 
     private async Task EnsureAsync(HttpResponseMessage res, string subject, CancellationToken ct, string? name = null)
@@ -693,8 +701,8 @@ public sealed class HttpRemoteStore : IRemoteStore, IRemoteRangeReader
         412 => new RemotePreconditionFailedException(current),
         404 => new RemoteNotFoundException(subject),
         410 => new RemoteCursorExpiredException(),
-        401 => new SignInRequiredException(detail ?? "Cần đăng nhập lại."),
-        408 or 429 or >= 500 or 0 => new RemoteTransientException(detail ?? $"Máy chủ tạm thời lỗi ({status})."),
-        _ => new RemotePermanentException(detail ?? $"Máy chủ từ chối thao tác ({status}).", status),
+        401 => new SignInRequiredException(detail ?? Tr("Cần đăng nhập lại.")),
+        408 or 429 or >= 500 or 0 => new RemoteTransientException(detail ?? Tr($"Máy chủ tạm thời lỗi ({status}).")),
+        _ => new RemotePermanentException(detail ?? Tr($"Máy chủ từ chối thao tác ({status})."), status),
     };
 }

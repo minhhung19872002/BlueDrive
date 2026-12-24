@@ -42,7 +42,8 @@ cat > "$pkg/usr/share/applications/bluedrive.desktop" <<DESKTOP
 [Desktop Entry]
 Type=Application
 Name=BlueDrive
-Comment=Đồng bộ tư liệu BlueDrive xuống máy tính
+Comment=Keeps your BlueDrive files on this computer in sync
+Comment[vi]=Đồng bộ tư liệu BlueDrive xuống máy tính
 Exec=/opt/bluedrive/BlueDrive %U
 Icon=bluedrive
 Categories=Network;FileTransfer;
@@ -58,8 +59,8 @@ Maintainer: BLUESTAR <support@bluestar.com.vn>
 Depends: libc6, libicu74 | libicu72 | libicu70 | libicu67, libfontconfig1, libx11-6
 Recommends: libnotify-bin
 Description: BlueDrive Desktop
- Đồng bộ tư liệu BlueDrive (hệ thống lưu trữ sản phẩm truyền thông dân số) xuống máy tính:
- thư mục BlueDrive, biểu tượng khay hệ thống, chia sẻ, phiên bản, xử lý xung đột.
+ BlueDrive folder on this computer kept in sync with the server, with a tray icon,
+ sharing, version history and conflict handling.
 CONTROL
 find "$pkg" -type d -exec chmod 755 {} +
 deb="$out/bluedrive${suffix}_${debver}_amd64.deb"

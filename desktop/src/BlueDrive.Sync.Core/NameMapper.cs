@@ -51,11 +51,14 @@ public static class NameMapper
     /// <summary>True when the name can be created as is on Windows.</summary>
     public static bool IsValidLocal(string name) => name.Length > 0 && ToLocal(name) == Nfc(name);
 
+    /// <summary>How the note in a conflict copy's name starts, in every language: "(Bản xung đột - ".</summary>
+    public static readonly IReadOnlyList<string> ConflictMarkers = DesktopText.Both("(Bản xung đột - ");
+
     /// <summary>"Báo cáo (Bản xung đột - Nguyễn Văn A - PC-KE-TOAN - 2026-11-03 1405).docx" (spec 6.3).</summary>
     public static string ConflictName(string name, string userName, string deviceName, DateTime localTime)
     {
         var (stem, ext) = Split(name);
-        return $"{stem} (Bản xung đột - {userName} - {deviceName} - {localTime.ToString("yyyy-MM-dd HHmm", CultureInfo.InvariantCulture)}){ext}";
+        return Tr($"{stem} (Bản xung đột - {userName} - {deviceName} - {localTime.ToString("yyyy-MM-dd HHmm", CultureInfo.InvariantCulture)}){ext}");
     }
 
     /// <summary>"Tên (1).ext", "Tên (2).ext"… — the first name not taken (case-insensitive, like Windows and the server).</summary>
@@ -74,7 +77,7 @@ public static class NameMapper
     public static string CaseCollisionName(string name)
     {
         var (stem, ext) = Split(name);
-        return $"{stem} (trùng tên chữ hoa-thường){ext}";
+        return Tr($"{stem} (trùng tên chữ hoa-thường){ext}");
     }
 
     public static (string Stem, string Ext) Split(string name)
@@ -101,7 +104,11 @@ public static class NameMapper
 public static class IgnoreRules
 {
     public const string TempSuffix = ".bluedrive-tmp";
-    public const string NotSyncedFolder = "_Không đồng bộ được";
+    /// <summary>Top folder for what cannot be synced, in the app's language; the other language's one (made before a change) stays recognised.</summary>
+    public static string NotSyncedFolder => Tr("_Không đồng bộ được");
+    public static readonly IReadOnlyList<string> NotSyncedFolders = DesktopText.Both("_Không đồng bộ được");
+
+    public static bool IsNotSyncedFolder(string name) => NotSyncedFolders.Contains(name, StringComparer.OrdinalIgnoreCase);
 
     public static bool IsIgnored(string name)
     {

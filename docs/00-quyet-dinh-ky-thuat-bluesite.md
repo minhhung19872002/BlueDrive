@@ -1689,3 +1689,7 @@ Mã ở `src/BlueDrive.Api/BlueAdmin/`, phép thử `BlueAdminContractTests`.
   trang chứa xin thẻ mới và gửi `Host_AccessToken` (hạn là mili giây từ 1970 UTC). Bật công tắc ở bản thật chỉ sau khi thử tệp mẫu không mất gì và chủ sản phẩm đồng ý.
 - **Đăng nhập bị từ chối (2026-12-24).** Tài khoản không có giấy phép từng bị đưa vòng vô hạn giữa BlueDrive và BlueID, vì `/login?error=…` chuyển về trang chủ rồi đăng nhập lại. Nay máy chủ gửi **mã**
   (`not_licensed`, `no_organization`, `signin_failed`), trang `/login` hiện lý do và không tự đăng nhập lại; chữ trên URL không bao giờ được hiện.
+- **Ứng dụng máy tính bằng tiếng Anh (OD-021, 2026-12-24).** Chuỗi viết tiếng Việt trong mã và bọc `Tr(…)` (`BlueDrive.Sync.Core/DesktopText.cs`), cửa sổ dùng `{v:Tr '…'}`; bản tiếng Anh ở
+  `Localization/DesktopText.en.json`, khoá là câu tiếng Việt (câu có giá trị: mẫu `{0}`; `{0|file|files}` là số ít/số nhiều). Mặc định theo ngôn ngữ Windows (tiếng Việt thì tiếng Việt, còn lại tiếng Anh),
+  đổi ở Cài đặt → Chung, có hiệu lực khi mở lại ứng dụng. Tên ghi ra đĩa (bản xung đột, `_Không đồng bộ được`, thư mục `Nhóm`, liên kết "Mở trên web") theo ngôn ngữ nhưng luôn nhận ra tên của ngôn ngữ kia;
+  thư mục gốc đã tạo giữ tên cũ. Nhật ký (log) giữ tiếng Việt. Menu Explorer là thư viện riêng nên có hai bản chữ ngay trong mã.

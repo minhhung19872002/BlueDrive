@@ -31,7 +31,7 @@ public static class CloudFiles
         p.Problem += problem;
         return p;
 #else
-        throw new PlatformNotSupportedException("Tệp theo yêu cầu chỉ có trên Windows.");
+        throw new PlatformNotSupportedException(Tr("Tệp theo yêu cầu chỉ có trên Windows."));
 #endif
     }
 

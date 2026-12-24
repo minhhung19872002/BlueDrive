@@ -12,11 +12,11 @@ public partial class RootChoice(string id, string name, string kind, bool online
     public string Id { get; } = id;
     public string Name { get; } = name;
     public string Kind { get; } = kind;
-    public string Note { get; } = onlineOnly ? "Chỉ xem trực tuyến theo chính sách" : kind switch
+    public string Note { get; } = onlineOnly ? Tr("Chỉ xem trực tuyến theo chính sách") : kind switch
     {
-        "personal" => "Tài liệu cá nhân của bạn",
-        "shared" => "Tài liệu người khác chia sẻ với bạn",
-        _ => "Không gian nhóm / đơn vị",
+        "personal" => Tr("Tài liệu cá nhân của bạn"),
+        "shared" => Tr("Tài liệu người khác chia sẻ với bạn"),
+        _ => Tr("Không gian nhóm / đơn vị"),
     };
     [ObservableProperty] private bool _selected = true;
 }
@@ -68,16 +68,16 @@ public partial class WizardViewModel : ObservableObject
 
     public string Title => Step switch
     {
-        0 => "Chào mừng đến với BlueDrive",
-        1 => "Đăng nhập",
-        2 => "Thư mục BlueDrive trên máy này",
-        3 => "Chọn nội dung đồng bộ",
-        4 => "Tùy chọn",
-        _ => "BlueDrive đã sẵn sàng",
+        0 => Tr("Chào mừng đến với BlueDrive"),
+        1 => Tr("Đăng nhập"),
+        2 => Tr("Thư mục BlueDrive trên máy này"),
+        3 => Tr("Chọn nội dung đồng bộ"),
+        4 => Tr("Tùy chọn"),
+        _ => Tr("BlueDrive đã sẵn sàng"),
     };
 
     public bool CanBack => Step is > 0 and < Steps - 1;
-    public string NextText => Step switch { 4 => "Hoàn tất", Steps - 1 => "Đóng", _ => "Tiếp" };
+    public string NextText => Step switch { 4 => Tr("Hoàn tất"), Steps - 1 => Tr("Đóng"), _ => Tr("Tiếp") };
 
     private Uri? ServerUri =>
         Uri.TryCreate(Server.Trim().Contains("://") ? Server.Trim() : "https://" + Server.Trim(), UriKind.Absolute, out var u) && u.Scheme is "https" or "http"
@@ -102,21 +102,21 @@ public partial class WizardViewModel : ObservableObject
             switch (Step)
             {
                 case 0:
-                    if (ServerUri is not { } u) { Error = "Địa chỉ máy chủ không hợp lệ, ví dụ: https://bluedrive.bluestar.com.vn"; return; }
-                    if (u.Scheme == "http" && !u.IsLoopback) { Error = "Máy chủ phải dùng HTTPS."; return; }
+                    if (ServerUri is not { } u) { Error = Tr("Địa chỉ máy chủ không hợp lệ, ví dụ: https://bluedrive.bluestar.com.vn"); return; }
+                    if (u.Scheme == "http" && !u.IsLoopback) { Error = Tr("Máy chủ phải dùng HTTPS."); return; }
                     using (var probe = new HttpClient { Timeout = TimeSpan.FromSeconds(15) })
                     {
                         try { (await probe.GetAsync(new Uri(u, "api/health"))).EnsureSuccessStatusCode(); }
                         catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
                         {
-                            Error = "Không kết nối được máy chủ BlueDrive. Kiểm tra địa chỉ và kết nối mạng.";
+                            Error = Tr("Không kết nối được máy chủ BlueDrive. Kiểm tra địa chỉ và kết nối mạng.");
                             return;
                         }
                     }
                     Step = 1;
                     break;
                 case 1:
-                    if (_tokens is null) { Error = "Hãy đăng nhập trước."; return; }
+                    if (_tokens is null) { Error = Tr("Hãy đăng nhập trước."); return; }
                     PrepareFolder();
                     Step = 2;
                     break;
@@ -127,7 +127,7 @@ public partial class WizardViewModel : ObservableObject
                     Step = 3;
                     break;
                 case 3:
-                    if (!Roots.Any(r => r.Selected)) { Error = "Chọn ít nhất một mục để đồng bộ."; return; }
+                    if (!Roots.Any(r => r.Selected)) { Error = Tr("Chọn ít nhất một mục để đồng bộ."); return; }
                     Step = 4;
                     break;
                 case 4:
@@ -166,17 +166,17 @@ public partial class WizardViewModel : ObservableObject
             _me = await new HttpRemoteStore(http).MeAsync(CancellationToken.None);
             if (_host.Sessions.Any(s => string.Equals(s.Config.ServerUrl, server.ToString(), StringComparison.OrdinalIgnoreCase) && s.Config.Username == _me.Username))
             {
-                Error = $"Tài khoản {_me.Username} đã được thêm trên máy này.";
+                Error = Tr($"Tài khoản {_me.Username} đã được thêm trên máy này.");
                 _tokens = null;
                 return;
             }
-            SignedIn = $"Đã đăng nhập: {_me.FullName} ({_me.Username})";
+            SignedIn = Tr($"Đã đăng nhập: {_me.FullName} ({_me.Username})");
         }
         catch (OperationCanceledException) when (attempt != _signIn) { } // replaced by a newer attempt: it reports
-        catch (OperationCanceledException) { Error = "Đã hủy đăng nhập."; }
-        catch (TimeoutException) { Error = "Hết thời gian chờ đăng nhập. Hãy thử lại."; }
+        catch (OperationCanceledException) { Error = Tr("Đã hủy đăng nhập."); }
+        catch (TimeoutException) { Error = Tr("Hết thời gian chờ đăng nhập. Hãy thử lại."); }
         catch (SignInRequiredException ex) { Error = ex.Message; }
-        catch (Exception ex) when (ex is Sync.Core.RemoteTransientException or HttpRequestException) { Error = "Không kết nối được máy chủ BlueDrive."; }
+        catch (Exception ex) when (ex is Sync.Core.RemoteTransientException or HttpRequestException) { Error = Tr("Không kết nối được máy chủ BlueDrive."); }
         finally
         {
             if (attempt == _signIn) Busy = false;
@@ -209,16 +209,16 @@ public partial class WizardViewModel : ObservableObject
     public void CheckFolder()
     {
         FolderOk = false;
-        if (string.IsNullOrWhiteSpace(Folder)) { FolderInfo = "Chọn thư mục."; return; }
+        if (string.IsNullOrWhiteSpace(Folder)) { FolderInfo = Tr("Chọn thư mục."); return; }
         string full;
         try { full = Path.GetFullPath(Folder); }
-        catch (Exception ex) when (ex is ArgumentException or NotSupportedException or PathTooLongException) { FolderInfo = "Đường dẫn không hợp lệ."; return; }
+        catch (Exception ex) when (ex is ArgumentException or NotSupportedException or PathTooLongException) { FolderInfo = Tr("Đường dẫn không hợp lệ."); return; }
         if (_host.Store.Load().Any(a => IsSameOrInside(full, a.SyncFolder) || IsSameOrInside(a.SyncFolder, full)))
         {
-            FolderInfo = "Thư mục này đang được một tài khoản BlueDrive khác dùng.";
+            FolderInfo = Tr("Thư mục này đang được một tài khoản BlueDrive khác dùng.");
             return;
         }
-        if (Path.GetPathRoot(full) == full) { FolderInfo = "Không dùng trực tiếp thư mục gốc của ổ đĩa."; return; }
+        if (Path.GetPathRoot(full) == full) { FolderInfo = Tr("Không dùng trực tiếp thư mục gốc của ổ đĩa."); return; }
         try
         {
             Directory.CreateDirectory(full);
@@ -228,16 +228,16 @@ public partial class WizardViewModel : ObservableObject
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            FolderInfo = "Không ghi được vào thư mục này. Hãy chọn thư mục khác.";
+            FolderInfo = Tr("Không ghi được vào thư mục này. Hãy chọn thư mục khác.");
             return;
         }
         var drive = new DriveInfo(Path.GetPathRoot(full)!);
         OnDemandAvailable = OnDemandSupport.IsSupported(full);
         if (!OnDemandAvailable) OnDemand = false;
         var existing = Directory.EnumerateFileSystemEntries(full).Any();
-        FolderInfo = $"Ổ {drive.Name} ({drive.DriveFormat}) còn trống {Formatting.Bytes(drive.AvailableFreeSpace)}."
-                     + (existing ? " Thư mục đã có dữ liệu: tệp trùng với BlueDrive sẽ được liên kết, khác nhau thì giữ cả hai, không ghi đè." : "")
-                     + (OnDemandAvailable ? "" : " Ổ này không hỗ trợ tệp theo yêu cầu: mọi tệp sẽ được tải về máy.");
+        FolderInfo = Tr($"Ổ {drive.Name} ({drive.DriveFormat}) còn trống {Formatting.Bytes(drive.AvailableFreeSpace)}.")
+                     + (existing ? Tr(" Thư mục đã có dữ liệu: tệp trùng với BlueDrive sẽ được liên kết, khác nhau thì giữ cả hai, không ghi đè.") : "")
+                     + (OnDemandAvailable ? "" : Tr(" Ổ này không hỗ trợ tệp theo yêu cầu: mọi tệp sẽ được tải về máy."));
         FolderOk = true;
     }
 
@@ -256,7 +256,7 @@ public partial class WizardViewModel : ObservableObject
         var roots = await new HttpRemoteStore(http).RootsAsync(CancellationToken.None);
         Roots.Clear();
         foreach (var r in roots)
-            Roots.Add(new RootChoice(r.RootId, r.Kind == "personal" ? "Tài liệu của tôi" : r.Name, r.Kind, r.OnlineOnly && !OnDemand) { Selected = !r.OnlineOnly || OnDemand });
+            Roots.Add(new RootChoice(r.RootId, r.Kind == "personal" ? Tr("Tài liệu của tôi") : r.Name, r.Kind, r.OnlineOnly && !OnDemand) { Selected = !r.OnlineOnly || OnDemand });
     }
 
     private async Task FinishAsync()

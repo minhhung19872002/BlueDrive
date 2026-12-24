@@ -75,7 +75,7 @@ public static class OfficeDoubleClick
             Save(baseDir, changes); // recorded before each change: a crash halfway still lets Unregister undo it
             shell.SetValue("", Order(effective));
             using var verb = shell.CreateSubKey(Verb);
-            verb.SetValue("MUIVerb", "Mở bằng BlueDrive (cùng soạn khi có mạng)");
+            verb.SetValue("MUIVerb", Tr("Mở bằng BlueDrive (cùng soạn khi có mạng)"));
             verb.SetValue("AppliesTo", applies);
             verb.SetValue("Icon", $"\"{exe}\",0");
             using var cmd = verb.CreateSubKey("command");

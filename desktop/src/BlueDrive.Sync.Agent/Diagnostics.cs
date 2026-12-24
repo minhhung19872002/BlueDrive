@@ -26,32 +26,32 @@ public static partial class Diagnostics
         if (File.Exists(destination)) File.Delete(destination);
         using var zip = ZipFile.Open(destination, ZipArchiveMode.Create);
 
-        Add(zip, "he-thong.txt", $"""
+        Add(zip, "he-thong.txt", Tr($"""
             BlueDrive Desktop {appVersion}
             Hệ điều hành: {RuntimeInformation.OSDescription} ({RuntimeInformation.OSArchitecture})
             .NET: {RuntimeInformation.FrameworkDescription}
             Thời điểm xuất: {DateTime.Now:yyyy-MM-dd HH:mm:ss zzz}
             Múi giờ: {TimeZoneInfo.Local.DisplayName}
-            """);
+            """));
 
         var sb = new StringBuilder();
         foreach (var acc in store.Load())
         {
-            sb.AppendLine($"Tài khoản: {acc.Username} ({acc.DisplayName}) — {acc.ServerUrl}");
-            sb.AppendLine($"  Thư mục: {acc.SyncFolder}; chế độ: {(acc.OnDemand ? "tệp theo yêu cầu" : "đồng bộ đầy đủ")}; tạm dừng: {acc.Paused}");
-            sb.AppendLine($"  Đăng nhập: {(store.Tokens(acc.Id).Load() is null ? "cần đăng nhập lại" : "còn hiệu lực")}; thiết bị: {acc.DeviceId}");
+            sb.AppendLine(Tr($"Tài khoản: {acc.Username} ({acc.DisplayName}) — {acc.ServerUrl}"));
+            sb.AppendLine(Tr($"  Thư mục: {acc.SyncFolder}; chế độ: {(acc.OnDemand ? Tr("tệp theo yêu cầu") : Tr("đồng bộ đầy đủ"))}; tạm dừng: {acc.Paused}"));
+            sb.AppendLine(Tr($"  Đăng nhập: {(store.Tokens(acc.Id).Load() is null ? Tr("cần đăng nhập lại") : Tr("còn hiệu lực"))}; thiết bị: {acc.DeviceId}"));
             var dbPath = store.StateDbPath(acc.Id);
             if (!File.Exists(dbPath)) continue;
             try
             {
                 using var db = new SyncStateDb(dbPath);
                 foreach (var r in db.Roots())
-                    sb.AppendLine($"  Gốc {r.RootId} → \"{r.LocalPath}\" bật={r.Enabled} cursor={r.Cursor} mục={db.Items(r.RootId).Count} chờ-xóa-hàng-loạt={r.PendingMassDelete}");
-                foreach (var c in db.Conflicts()) sb.AppendLine($"  Xung đột [{c.Kind}] {c.Path} → {c.ConflictPath} ({c.CreatedAt:u})");
-                sb.AppendLine("  Hoạt động gần đây:");
+                    sb.AppendLine(Tr($"  Gốc {r.RootId} → \"{r.LocalPath}\" bật={r.Enabled} cursor={r.Cursor} mục={db.Items(r.RootId).Count} chờ-xóa-hàng-loạt={r.PendingMassDelete}"));
+                foreach (var c in db.Conflicts()) sb.AppendLine(Tr($"  Xung đột [{c.Kind}] {c.Path} → {c.ConflictPath} ({c.CreatedAt:u})"));
+                sb.AppendLine(Tr("  Hoạt động gần đây:"));
                 foreach (var a in db.Activity(200)) sb.AppendLine($"    {a.At:u} {a.Action}: {a.Path} {a.Detail}");
             }
-            catch (Exception ex) when (ex is IOException or Microsoft.Data.Sqlite.SqliteException) { sb.AppendLine($"  Không đọc được trạng thái: {ex.Message}"); }
+            catch (Exception ex) when (ex is IOException or Microsoft.Data.Sqlite.SqliteException) { sb.AppendLine(Tr($"  Không đọc được trạng thái: {ex.Message}")); }
         }
         Add(zip, "tai-khoan-va-trang-thai.txt", Redact(sb.ToString()));
 

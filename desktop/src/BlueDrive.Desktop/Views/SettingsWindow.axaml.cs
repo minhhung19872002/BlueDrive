@@ -20,8 +20,8 @@ public partial class SettingsWindow : Window
         {
             var file = await StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
             {
-                Title = "Lưu gói chẩn đoán", SuggestedFileName = name, DefaultExtension = "zip",
-                FileTypeChoices = [new FilePickerFileType("Tệp nén ZIP") { Patterns = ["*.zip"] }],
+                Title = Tr("Lưu gói chẩn đoán"), SuggestedFileName = name, DefaultExtension = "zip",
+                FileTypeChoices = [new FilePickerFileType(Tr("Tệp nén ZIP")) { Patterns = ["*.zip"] }],
             });
             return file?.TryGetLocalPath();
         };

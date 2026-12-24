@@ -84,7 +84,7 @@ public static class NtfsPermissions
 public sealed class AccountMap
 {
     private readonly SortedDictionary<string, string> _rows = new(StringComparer.OrdinalIgnoreCase);
-    private const string Header = "Tài khoản ở máy chủ tệp,Email hoặc tên nhóm trong BlueDrive";
+    private static string Header => Tr("Tài khoản ở máy chủ tệp,Email hoặc tên nhóm trong BlueDrive");
 
     public static AccountMap Load(string file)
     {
@@ -163,7 +163,7 @@ public sealed class FolderPermissions(BlueDriveApi api, AccountMap map, Func<Fil
             if (groups.Count == 1) _found[target] = ("group", groups[0].Id);
             else missing.Add(target);
         }
-        if (missing.Count > 0) throw new ArgumentException($"Không tìm thấy trong BlueDrive: {string.Join(", ", missing)}. Hãy sửa tệp ghép tài khoản rồi chạy lại.");
+        if (missing.Count > 0) throw new ArgumentException(Tr($"Không tìm thấy trong BlueDrive: {string.Join(", ", missing)}. Hãy sửa tệp ghép tài khoản rồi chạy lại."));
     }
 
     /// <summary>What to do with an item, in words for the report; null when it has what the folder above has.</summary>
@@ -172,11 +172,11 @@ public sealed class FolderPermissions(BlueDriveApi api, AccountMap map, Func<Fil
         if (access.Same(above)) return null;
         var closed = !access.Extends(above);
         var changed = access.Where(a => closed || !above.TryGetValue(a.Key, out var r) || r != a.Value).OrderBy(a => a.Key, StringComparer.OrdinalIgnoreCase).ToList();
-        static string Role(SourceRole r) => r switch { SourceRole.Edit => "sửa", SourceRole.Read => "xem", _ => "bị từ chối" };
-        var text = closed ? "Chỉ những người này: " : "Thêm: ";
-        text += changed.Count == 0 ? "không ai" : string.Join(", ", changed.Select(a => $"{a.Key} ({Role(a.Value)})"));
+        static string Role(SourceRole r) => r switch { SourceRole.Edit => Tr("sửa"), SourceRole.Read => "xem", _ => Tr("bị từ chối") };
+        var text = closed ? Tr("Chỉ những người này: ") : Tr("Thêm: ");
+        text += changed.Count == 0 ? Tr("không ai") : string.Join(", ", changed.Select(a => $"{a.Key} ({Role(a.Value)})"));
         var unknown = changed.Where(a => a.Value != SourceRole.Denied && map[a.Key] is null).Select(a => a.Key).ToList();
-        return unknown.Count == 0 ? text : $"{text}. Chưa ghép: {string.Join(", ", unknown)}";
+        return unknown.Count == 0 ? text : Tr($"{text}. Chưa ghép: {string.Join(", ", unknown)}");
     }
 
     public async Task ApplyAsync(string itemId, SourceAccess access, SourceAccess above, CancellationToken ct)

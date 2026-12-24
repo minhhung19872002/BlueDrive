@@ -44,7 +44,7 @@ public class PhysicalFileSystem(string root, bool useRecycleBin = true) : ILocal
                     var abs = Path.Combine(dir.FullName, c.Name);
                     if (c.Link)
                     {
-                        Skipped?.Invoke(Rel(abs), "Liên kết tượng trưng / junction không được đồng bộ.");
+                        Skipped?.Invoke(Rel(abs), Tr("Liên kết tượng trưng / junction không được đồng bộ."));
                         continue;
                     }
                     if (c.Attributes.HasFlag(FileAttributes.Hidden) && c.Attributes.HasFlag(FileAttributes.System)) continue;
@@ -58,7 +58,7 @@ public class PhysicalFileSystem(string root, bool useRecycleBin = true) : ILocal
             try { children = dir.EnumerateFileSystemInfos("*", options).ToList(); }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
-                Skipped?.Invoke(Rel(dir.FullName), "Không đọc được thư mục: " + ex.Message);
+                Skipped?.Invoke(Rel(dir.FullName), Tr("Không đọc được thư mục: ") + ex.Message);
                 continue;
             }
             foreach (var info in children)
@@ -80,7 +80,7 @@ public class PhysicalFileSystem(string root, bool useRecycleBin = true) : ILocal
         // Symbolic links / junctions only: Files On-Demand placeholders are reparse points too, and are synced.
         if (a.HasFlag(FileAttributes.ReparsePoint) && info.LinkTarget is not null)
         {
-            Skipped?.Invoke(Rel(info.FullName), "Liên kết tượng trưng / junction không được đồng bộ.");
+            Skipped?.Invoke(Rel(info.FullName), Tr("Liên kết tượng trưng / junction không được đồng bộ."));
             return false;
         }
         return !(a.HasFlag(FileAttributes.Hidden) && a.HasFlag(FileAttributes.System));
@@ -142,8 +142,8 @@ public class PhysicalFileSystem(string root, bool useRecycleBin = true) : ILocal
     {
         var abs = Abs(path);
         var dir = Path.GetDirectoryName(abs)!;
-        if (!Directory.Exists(dir)) throw new DirectoryNotFoundException($"Thiếu thư mục cha: {NameMapper.ParentOf(path)}");
-        if (Directory.Exists(abs)) throw new IOException($"Là thư mục: {path}");
+        if (!Directory.Exists(dir)) throw new DirectoryNotFoundException(Tr($"Thiếu thư mục cha: {NameMapper.ParentOf(path)}"));
+        if (Directory.Exists(abs)) throw new IOException(Tr($"Là thư mục: {path}"));
         var tmp = Path.Combine(dir, $".{Guid.NewGuid():N}{IgnoreRules.TempSuffix}");
         try
         {
@@ -167,7 +167,7 @@ public class PhysicalFileSystem(string root, bool useRecycleBin = true) : ILocal
     public void CreateDirectory(string path)
     {
         var abs = Abs(path);
-        if (File.Exists(abs)) throw new IOException($"Là tệp: {path}");
+        if (File.Exists(abs)) throw new IOException(Tr($"Là tệp: {path}"));
         Directory.CreateDirectory(abs);
     }
 
@@ -176,11 +176,11 @@ public class PhysicalFileSystem(string root, bool useRecycleBin = true) : ILocal
         var src = Abs(from);
         var dst = Abs(to);
         var parent = Path.GetDirectoryName(dst)!;
-        if (!Directory.Exists(parent)) throw new DirectoryNotFoundException($"Thiếu thư mục cha: {NameMapper.ParentOf(to)}");
+        if (!Directory.Exists(parent)) throw new DirectoryNotFoundException(Tr($"Thiếu thư mục cha: {NameMapper.ParentOf(to)}"));
         var caseOnly = string.Equals(src, dst, StringComparison.OrdinalIgnoreCase);
         if (Directory.Exists(src))
         {
-            if (NameMapper.IsUnder(to, from)) throw new IOException("Không thể chuyển thư mục vào chính nó.");
+            if (NameMapper.IsUnder(to, from)) throw new IOException(Tr("Không thể chuyển thư mục vào chính nó."));
             if (caseOnly)
             {
                 // Case-only rename of a folder: go through a temporary name.
@@ -307,15 +307,15 @@ public class PhysicalFileSystem(string root, bool useRecycleBin = true) : ILocal
 
     internal static string FileId(string abs, bool isFolder)
     {
-        if (!OperatingSystem.IsWindows()) return UnixNative.FileId(abs) ?? throw new IOException($"Không đọc được mã tệp của {abs}.");
+        if (!OperatingSystem.IsWindows()) return UnixNative.FileId(abs) ?? throw new IOException(Tr($"Không đọc được mã tệp của {abs}."));
         using var h = Native.CreateFileW(LongPath(abs), 0, FileShare.ReadWrite | FileShare.Delete, IntPtr.Zero, FileMode.Open,
             Native.FILE_FLAG_BACKUP_SEMANTICS | Native.FILE_FLAG_OPEN_REPARSE_POINT, IntPtr.Zero);
-        if (h.IsInvalid) throw new IOException($"Không mở được {abs} (mã lỗi {Marshal.GetLastPInvokeError()}).");
+        if (h.IsInvalid) throw new IOException(Tr($"Không mở được {abs} (mã lỗi {Marshal.GetLastPInvokeError()})."));
         if (Native.GetFileInformationByHandleEx(h, Native.FileIdInfo, out var info, (uint)Marshal.SizeOf<Native.FILE_ID_INFO>()))
             return $"{info.VolumeSerialNumber:x}:{Convert.ToHexStringLower(info.FileId)}";
         if (Native.GetFileInformationByHandle(h, out var basic))
             return $"{basic.VolumeSerialNumber:x}:{((ulong)basic.FileIndexHigh << 32) | basic.FileIndexLow:x}";
-        throw new IOException($"Không đọc được mã tệp của {abs} (mã lỗi {Marshal.GetLastPInvokeError()}).");
+        throw new IOException(Tr($"Không đọc được mã tệp của {abs} (mã lỗi {Marshal.GetLastPInvokeError()})."));
     }
 
     private static class Native

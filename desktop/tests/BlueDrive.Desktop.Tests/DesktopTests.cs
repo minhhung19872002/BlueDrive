@@ -7,9 +7,12 @@ using BlueDrive.Desktop.Services;
 using BlueDrive.Desktop.ViewModels;
 using BlueDrive.Desktop.Views;
 using BlueDrive.Sync.Agent;
+using BlueDrive.Sync.Core;
 using FluentAssertions;
 
 [assembly: AvaloniaTestApplication(typeof(BlueDrive.Desktop.Tests.TestApp))]
+// The language of the app belongs to the whole process.
+[assembly: CollectionBehavior(DisableTestParallelization = true)]
 
 namespace BlueDrive.Desktop.Tests;
 
@@ -299,6 +302,49 @@ public sealed class DesktopTests : IDisposable
         w.GetVisualDescendants().OfType<TabItem>().Select(t => t.Header).Should().Equal("Mời người", "Liên kết");
         w.Title.Should().Be("Chia sẻ \"báo cáo.docx\"");
         w.Close();
+    }
+
+    [AvaloniaFact]
+    public void Every_window_is_in_English_when_the_app_is()
+    {
+        DesktopText.Use("en");
+        try
+        {
+            var host = new AppHost(_home);
+            using var http = new HttpClient { BaseAddress = new Uri("http://127.0.0.1:9/") };
+            var settings = new SettingsWindow(new SettingsViewModel(host, null));
+            foreach (var w in new Window[]
+                     {
+                         new WizardWindow(new WizardViewModel(host, null)), new FlyoutWindow(new FlyoutViewModel(host, null)), settings,
+                         new ShareWindow(new ShareViewModel(new Sync.Client.BlueDriveApi(http), Guid.NewGuid().ToString(), false, "report.docx")),
+                     })
+            {
+                w.Show();
+                var tabs = w.GetVisualDescendants().OfType<TabControl>().FirstOrDefault();
+                for (var i = 0; i < Math.Max(1, tabs?.ItemCount ?? 0); i++)
+                {
+                    if (tabs is not null) tabs.SelectedIndex = i;
+                    Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+                    var texts = w.GetVisualDescendants().OfType<TextBlock>().Select(t => t.Text).Append(w.Title).OfType<string>().ToList();
+                    texts.Should().NotBeEmpty();
+                    texts.Where(t => t.Any(c => c is >= 'Ạ' and <= 'ỹ' or 'đ' or 'Đ' or 'ư' or 'ơ')).Should().BeEmpty();
+                }
+                if (w == settings)
+                    tabs!.Items.OfType<TabItem>().Select(t => t.Header).Should().Equal("Account", "Sync", "Back up", "Network", "General", "Problems", "About");
+                w.Close();
+            }
+        }
+        finally { DesktopText.Use("vi"); }
+    }
+
+    [AvaloniaFact]
+    public void The_language_chosen_in_the_settings_is_kept()
+    {
+        new SettingsViewModel(new AppHost(_home), null).LanguageIndex.Should().Be(0, "the language of the computer is the default");
+        new AppSettings { Language = "en" }.Save(_home);
+        AppSettings.Load(_home).Language.Should().Be("en");
+        var vm = new SettingsViewModel(new AppHost(_home), null);
+        vm.LanguageLabels[vm.LanguageIndex].Should().Be("English");
     }
 
     [AvaloniaFact]

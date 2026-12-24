@@ -20,4 +20,8 @@
       <PrivateAssets>all</PrivateAssets>
     </PackageReference>
   </ItemGroup>
+  <ItemGroup>
+    <!-- Tr("…"): texts of the app in its language (DesktopText). -->
+    <Using Include="BlueDrive.Sync.Core.DesktopText" Static="true" />
+  </ItemGroup>
 </Project>

@@ -119,7 +119,7 @@ public sealed class FileProviderBridge : IAsyncDisposable
                 if (await PullChangesAsync(ct)) Signal?.Invoke();
             }
             catch (OperationCanceledException) when (ct.IsCancellationRequested) { return; }
-            catch (Exception ex) when (ex is RemoteTransientException or HttpRequestException or IOException) { Problem?.Invoke("Không kết nối được máy chủ BlueDrive."); }
+            catch (Exception ex) when (ex is RemoteTransientException or HttpRequestException or IOException) { Problem?.Invoke(Tr("Không kết nối được máy chủ BlueDrive.")); }
         }
     }
 
@@ -228,11 +228,11 @@ public sealed class FileProviderBridge : IAsyncDisposable
     {
         if (container.StartsWith(RootPrefix, StringComparison.Ordinal) && _rootFolders.TryGetValue(container[RootPrefix.Length..], out var r))
         {
-            if (!r.CanUpload) throw new BridgeException("not_allowed", "Bạn không có quyền thêm tệp vào đây.");
+            if (!r.CanUpload) throw new BridgeException("not_allowed", Tr("Bạn không có quyền thêm tệp vào đây."));
             return (r.RootId, null);
         }
         if (_items.TryGetValue(container, out var v) && v.Item.IsFolder) return (v.RootId, v.Item.Id);
-        throw new BridgeException("no_such_item", "Không tìm thấy thư mục.");
+        throw new BridgeException("no_such_item", Tr("Không tìm thấy thư mục."));
     }
 
     // ------------------------------------------------------------------------------------------------ protocol
@@ -270,7 +270,7 @@ public sealed class FileProviderBridge : IAsyncDisposable
         JsonNode? id = null;
         try
         {
-            var req = JsonNode.Parse(line)?.AsObject() ?? throw new BridgeException("bad_request", "Yêu cầu không hợp lệ.");
+            var req = JsonNode.Parse(line)?.AsObject() ?? throw new BridgeException("bad_request", Tr("Yêu cầu không hợp lệ."));
             id = req["id"]?.DeepClone();
             var result = await DispatchAsync(req, ct);
             return new JsonObject { ["id"] = id, ["ok"] = true, ["result"] = result }.ToJsonString(Json);
@@ -280,20 +280,20 @@ public sealed class FileProviderBridge : IAsyncDisposable
             var (code, message) = ex switch
             {
                 BridgeException b => (b.Code, b.Message),
-                RemoteNotFoundException => ("no_such_item", "Mục không còn trên máy chủ."),
-                RemoteNameConflictException => ("name_conflict", "Đã có mục cùng tên."),
-                RemotePreconditionFailedException => ("version_conflict", "Mục đã đổi trên máy chủ."),
-                RemoteCursorExpiredException => ("anchor_expired", "Cần liệt kê lại."),
-                RemoteTransientException or HttpRequestException or IOException => ("server_unreachable", "Không kết nối được máy chủ BlueDrive."),
+                RemoteNotFoundException => ("no_such_item", Tr("Mục không còn trên máy chủ.")),
+                RemoteNameConflictException => ("name_conflict", Tr("Đã có mục cùng tên.")),
+                RemotePreconditionFailedException => ("version_conflict", Tr("Mục đã đổi trên máy chủ.")),
+                RemoteCursorExpiredException => ("anchor_expired", Tr("Cần liệt kê lại.")),
+                RemoteTransientException or HttpRequestException or IOException => ("server_unreachable", Tr("Không kết nối được máy chủ BlueDrive.")),
                 RemotePermanentException p => ("not_allowed", p.Message),
-                JsonException => ("bad_request", "Yêu cầu không hợp lệ."),
+                JsonException => ("bad_request", Tr("Yêu cầu không hợp lệ.")),
                 _ => ("failed", ex.Message),
             };
             return new JsonObject { ["id"] = id, ["ok"] = false, ["error"] = new JsonObject { ["code"] = code, ["message"] = message } }.ToJsonString(Json);
         }
     }
 
-    private static string Str(JsonObject req, string key) => req[key]?.GetValue<string>() ?? throw new BridgeException("bad_request", $"Thiếu {key}.");
+    private static string Str(JsonObject req, string key) => req[key]?.GetValue<string>() ?? throw new BridgeException("bad_request", Tr($"Thiếu {key}."));
 
     private async Task<JsonNode?> DispatchAsync(JsonObject req, CancellationToken ct)
     {
@@ -304,14 +304,14 @@ public sealed class FileProviderBridge : IAsyncDisposable
                 {
                     var id = Str(req, "item");
                     if (id == RootContainer) return new JsonObject { ["id"] = RootContainer, ["parent"] = RootContainer, ["name"] = "BlueDrive", ["folder"] = true, ["canEdit"] = false };
-                    return Find(id) ?? throw new BridgeException("no_such_item", "Không tìm thấy mục.");
+                    return Find(id) ?? throw new BridgeException("no_such_item", Tr("Không tìm thấy mục."));
                 }
             case "list":
                 lock (_gate)
                 {
                     var parent = Str(req, "parent");
                     if (parent == RootContainer) return new JsonArray(_rootFolders.Values.OrderBy(r => r.Name).Select(r => (JsonNode)RootJson(r)).ToArray());
-                    if (Find(parent) is null) throw new BridgeException("no_such_item", "Không tìm thấy thư mục.");
+                    if (Find(parent) is null) throw new BridgeException("no_such_item", Tr("Không tìm thấy thư mục."));
                     return new JsonArray(_items.Values.Where(v => (v.Item.ParentId ?? RootPrefix + v.RootId) == parent)
                         .Select(v => (JsonNode)ItemJson(v.Item, v.RootId)).ToArray());
                 }
@@ -339,7 +339,7 @@ public sealed class FileProviderBridge : IAsyncDisposable
                 await DeleteAsync(Str(req, "item"), req["revision"]?.GetValue<long>() ?? 0, ct);
                 return null;
             default:
-                throw new BridgeException("bad_request", "Thao tác không hỗ trợ.");
+                throw new BridgeException("bad_request", Tr("Thao tác không hỗ trợ."));
         }
     }
 
@@ -350,7 +350,7 @@ public sealed class FileProviderBridge : IAsyncDisposable
             var parts = since.Split(':');
             if (parts.Length != 2 || !int.TryParse(parts[0], out var gen) || !long.TryParse(parts[1], out var seq) || gen != _generation
                 || (seq < _logSeq && (_log.Count == 0 || _log[0].Seq > seq + 1)))
-                throw new BridgeException("anchor_expired", "Cần liệt kê lại.");
+                throw new BridgeException("anchor_expired", Tr("Cần liệt kê lại."));
             var touched = _log.Where(l => l.Seq > seq).GroupBy(l => l.Id).Select(g => g.Last()).ToList();
             var updated = new JsonArray();
             var deleted = new JsonArray();
@@ -368,10 +368,10 @@ public sealed class FileProviderBridge : IAsyncDisposable
         RemoteItem item;
         lock (_gate)
         {
-            if (!_items.TryGetValue(id, out var v) || v.Item.IsFolder) throw new BridgeException("no_such_item", "Không tìm thấy tệp.");
+            if (!_items.TryGetValue(id, out var v) || v.Item.IsFolder) throw new BridgeException("no_such_item", Tr("Không tìm thấy tệp."));
             item = v.Item;
         }
-        if (!item.CanDownload) throw new BridgeException("not_allowed", "Tệp chỉ xem: mở trên web.");
+        if (!item.CanDownload) throw new BridgeException("not_allowed", Tr("Tệp chỉ xem: mở trên web."));
         var tmp = path + ".bluedrive-part";
         await using (var f = new FileStream(tmp, FileMode.Create, FileAccess.Write, FileShare.None))
             await _remote.DownloadAsync(id, f, ct);
@@ -395,7 +395,7 @@ public sealed class FileProviderBridge : IAsyncDisposable
         if (folder) item = await _remote.CreateFolderAsync(place.RootId, place.ParentId, name, ct);
         else
         {
-            if (path is null) throw new BridgeException("bad_request", "Thiếu nội dung tệp.");
+            if (path is null) throw new BridgeException("bad_request", Tr("Thiếu nội dung tệp."));
             var (data, hash) = await ReadAsync(path, ct);
             await using (data) item = await _remote.UploadNewAsync(place.RootId, place.ParentId, name, data, hash, ct);
         }
@@ -411,9 +411,9 @@ public sealed class FileProviderBridge : IAsyncDisposable
         (RemoteItem Item, string RootId) current;
         lock (_gate)
         {
-            if (!_items.TryGetValue(id, out current)) throw new BridgeException("no_such_item", "Không tìm thấy mục.");
+            if (!_items.TryGetValue(id, out current)) throw new BridgeException("no_such_item", Tr("Không tìm thấy mục."));
         }
-        if (!current.Item.CanEdit) throw new BridgeException("not_allowed", "Bạn chỉ có quyền xem mục này.");
+        if (!current.Item.CanEdit) throw new BridgeException("not_allowed", Tr("Bạn chỉ có quyền xem mục này."));
         var item = current.Item;
         var rev = revision > 0 ? revision : item.Revision;
         if (path is not null && !item.IsFolder)

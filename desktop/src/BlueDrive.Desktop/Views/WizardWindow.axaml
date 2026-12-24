@@ -1,9 +1,9 @@
 <Window xmlns="https://github.com/avaloniaui"
-        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:v="using:BlueDrive.Desktop.Views"
         xmlns:vm="using:BlueDrive.Desktop.ViewModels"
         x:Class="BlueDrive.Desktop.Views.WizardWindow"
         x:DataType="vm:WizardViewModel"
-        Title="Thiết lập BlueDrive" Width="620" Height="520" CanResize="False" WindowStartupLocation="CenterScreen"
+        Title="{v:Tr 'Thiết lập BlueDrive'}" Width="620" Height="520" CanResize="False" WindowStartupLocation="CenterScreen"
         Icon="/Assets/bluedrive.ico">
   <DockPanel Margin="28,24">
     <StackPanel DockPanel.Dock="Top" Spacing="6">
@@ -12,43 +12,43 @@
     </StackPanel>
     <Grid DockPanel.Dock="Bottom" ColumnDefinitions="*,Auto,Auto" Margin="0,16,0,0">
       <TextBlock Text="{Binding Error}" Foreground="#b42318" TextWrapping="Wrap" VerticalAlignment="Center" />
-      <Button Grid.Column="1" Content="Quay lại" Command="{Binding BackCommand}" IsVisible="{Binding CanBack}" Margin="8,0" />
+      <Button Grid.Column="1" Content="{v:Tr 'Quay lại'}" Command="{Binding BackCommand}" IsVisible="{Binding CanBack}" Margin="8,0" />
       <Button Grid.Column="2" Content="{Binding NextText}" Command="{Binding NextCommand}" Classes="accent" MinWidth="110" HorizontalContentAlignment="Center" />
     </Grid>
     <ProgressBar DockPanel.Dock="Bottom" IsIndeterminate="True" IsVisible="{Binding Busy}" Margin="0,12,0,0" />
     <Panel Margin="0,18,0,0">
       <!-- 0: server -->
       <StackPanel Spacing="10" IsVisible="{Binding Step, Converter={x:Static vm:StepIs.Instance}, ConverterParameter=0}">
-        <TextBlock TextWrapping="Wrap" Text="BlueDrive đưa tư liệu trên hệ thống lưu trữ xuống thư mục trên máy tính: làm việc như tệp thường, thay đổi tự đồng bộ hai chiều." />
-        <TextBlock Text="Địa chỉ máy chủ BlueDrive" Margin="0,8,0,0" />
+        <TextBlock TextWrapping="Wrap" Text="{v:Tr 'BlueDrive đưa tư liệu trên hệ thống lưu trữ xuống thư mục trên máy tính: làm việc như tệp thường, thay đổi tự đồng bộ hai chiều.'}" />
+        <TextBlock Text="{v:Tr 'Địa chỉ máy chủ BlueDrive'}" Margin="0,8,0,0" />
         <TextBox Text="{Binding Server}" PlaceholderText="https://bluedrive.bluestar.com.vn" IsReadOnly="{Binding ServerLocked}" />
-        <TextBlock Classes="muted" TextWrapping="Wrap" Text="Địa chỉ do đơn vị cung cấp, giống địa chỉ bạn dùng để mở BlueDrive trên trình duyệt." />
+        <TextBlock Classes="muted" TextWrapping="Wrap" Text="{v:Tr 'Địa chỉ do đơn vị cung cấp, giống địa chỉ bạn dùng để mở BlueDrive trên trình duyệt.'}" />
       </StackPanel>
       <!-- 1: sign in -->
       <StackPanel Spacing="12" IsVisible="{Binding Step, Converter={x:Static vm:StepIs.Instance}, ConverterParameter=1}">
-        <TextBlock TextWrapping="Wrap" Text="Bấm nút dưới đây: trình duyệt sẽ mở trang đăng nhập BlueDrive. Sau khi đăng nhập và cho phép, quay lại cửa sổ này." />
-        <Button Content="Đăng nhập bằng trình duyệt" Command="{Binding SignInCommand}" Classes="accent" />
+        <TextBlock TextWrapping="Wrap" Text="{v:Tr 'Bấm nút dưới đây: trình duyệt sẽ mở trang đăng nhập BlueDrive. Sau khi đăng nhập và cho phép, quay lại cửa sổ này.'}" />
+        <Button Content="{v:Tr 'Đăng nhập bằng trình duyệt'}" Command="{Binding SignInCommand}" Classes="accent" />
         <TextBlock Text="{Binding SignedIn}" Foreground="#067647" FontWeight="SemiBold" />
-        <TextBlock Classes="muted" TextWrapping="Wrap" Text="Ứng dụng không bao giờ hỏi mật khẩu của bạn; thông tin đăng nhập được mã hóa và chỉ lưu trên máy này." />
+        <TextBlock Classes="muted" TextWrapping="Wrap" Text="{v:Tr 'Ứng dụng không bao giờ hỏi mật khẩu của bạn; thông tin đăng nhập được mã hóa và chỉ lưu trên máy này.'}" />
       </StackPanel>
       <!-- 2: folder -->
       <StackPanel Spacing="10" IsVisible="{Binding Step, Converter={x:Static vm:StepIs.Instance}, ConverterParameter=2}">
-        <TextBlock Text="Tư liệu sẽ được đồng bộ vào thư mục:" />
+        <TextBlock Text="{v:Tr 'Tư liệu sẽ được đồng bộ vào thư mục:'}" />
         <Grid ColumnDefinitions="*,Auto">
           <TextBox Text="{Binding Folder}" />
-          <Button Grid.Column="1" Content="Chọn…" Margin="8,0,0,0" x:Name="BrowseButton" />
+          <Button Grid.Column="1" Content="{v:Tr 'Chọn…'}" Margin="8,0,0,0" x:Name="BrowseButton" />
         </Grid>
         <TextBlock Text="{Binding FolderInfo}" TextWrapping="Wrap" Classes="muted" />
         <CheckBox IsChecked="{Binding OnDemand}" IsEnabled="{Binding OnDemandAvailable}">
           <StackPanel>
-            <TextBlock Text="Tệp theo yêu cầu (khuyên dùng)" FontWeight="SemiBold" />
-            <TextBlock Classes="muted" TextWrapping="Wrap" Text="Mọi tệp hiện đầy đủ trong Explorer nhưng chỉ tải về khi mở, tiết kiệm dung lượng ổ đĩa. Bỏ chọn để tải tất cả về máy." />
+            <TextBlock Text="{v:Tr 'Tệp theo yêu cầu (khuyên dùng)'}" FontWeight="SemiBold" />
+            <TextBlock Classes="muted" TextWrapping="Wrap" Text="{v:Tr 'Mọi tệp hiện đầy đủ trong Explorer nhưng chỉ tải về khi mở, tiết kiệm dung lượng ổ đĩa. Bỏ chọn để tải tất cả về máy.'}" />
           </StackPanel>
         </CheckBox>
       </StackPanel>
       <!-- 3: what to sync -->
       <DockPanel IsVisible="{Binding Step, Converter={x:Static vm:StepIs.Instance}, ConverterParameter=3}">
-        <TextBlock DockPanel.Dock="Top" TextWrapping="Wrap" Text="Chọn các thư mục sẽ hiện trên máy này. Có thể đổi lại trong Cài đặt." Margin="0,0,0,8" />
+        <TextBlock DockPanel.Dock="Top" TextWrapping="Wrap" Text="{v:Tr 'Chọn các thư mục sẽ hiện trên máy này. Có thể đổi lại trong Cài đặt.'}" Margin="0,0,0,8" />
         <ScrollViewer>
           <ItemsControl ItemsSource="{Binding Roots}">
             <ItemsControl.ItemTemplate>
@@ -66,16 +66,16 @@
       </DockPanel>
       <!-- 4: options -->
       <StackPanel Spacing="12" IsVisible="{Binding Step, Converter={x:Static vm:StepIs.Instance}, ConverterParameter=4}">
-        <CheckBox IsChecked="{Binding StartWithWindows}" Content="Khởi động BlueDrive cùng Windows" />
-        <CheckBox IsChecked="{Binding Notifications}" Content="Hiện thông báo (xung đột, lỗi cần xử lý, sắp hết dung lượng)" />
-        <CheckBox IsChecked="{Binding InstallOnlyOffice}" IsVisible="{Binding OnlyOfficeOffered}" Content="Cài ONLYOFFICE Desktop Editors để cùng soạn thảo tài liệu" />
+        <CheckBox IsChecked="{Binding StartWithWindows}" Content="{v:Tr 'Khởi động BlueDrive cùng Windows'}" />
+        <CheckBox IsChecked="{Binding Notifications}" Content="{v:Tr 'Hiện thông báo (xung đột, lỗi cần xử lý, sắp hết dung lượng)'}" />
+        <CheckBox IsChecked="{Binding InstallOnlyOffice}" IsVisible="{Binding OnlyOfficeOffered}" Content="{v:Tr 'Cài ONLYOFFICE Desktop Editors để cùng soạn thảo tài liệu'}" />
         <TextBlock IsVisible="{Binding OnlyOfficeOffered}" Margin="28,-6,0,0" TextWrapping="Wrap" Opacity="0.7" FontSize="12"
-                   Text="Tải bộ cài chính thức từ onlyoffice.com (khoảng 300 MB, phần mềm nguồn mở AGPL v3 của Ascensio System SIA), cần quyền quản trị." />
+                   Text="{v:Tr 'Tải bộ cài chính thức từ onlyoffice.com (khoảng 300 MB, phần mềm nguồn mở AGPL v3 của Ascensio System SIA), cần quyền quản trị.'}" />
       </StackPanel>
       <!-- 5: done -->
       <StackPanel Spacing="12" IsVisible="{Binding Step, Converter={x:Static vm:StepIs.Instance}, ConverterParameter=5}">
-        <TextBlock TextWrapping="Wrap" Text="Thư mục BlueDrive đã có trong Explorer. Biểu tượng BlueDrive ở khay hệ thống (góc phải thanh tác vụ) cho biết tình trạng đồng bộ." />
-        <Button Content="Mở thư mục BlueDrive" Command="{Binding OpenFolderCommand}" Classes="accent" />
+        <TextBlock TextWrapping="Wrap" Text="{v:Tr 'Thư mục BlueDrive đã có trong Explorer. Biểu tượng BlueDrive ở khay hệ thống (góc phải thanh tác vụ) cho biết tình trạng đồng bộ.'}" />
+        <Button Content="{v:Tr 'Mở thư mục BlueDrive'}" Command="{Binding OpenFolderCommand}" Classes="accent" />
       </StackPanel>
     </Panel>
   </DockPanel>

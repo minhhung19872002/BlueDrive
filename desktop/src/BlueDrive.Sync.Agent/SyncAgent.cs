@@ -15,7 +15,7 @@ public sealed class AgentOptions
     public required string SyncFolder { get; init; }
     public required string StateDbPath { get; init; }
     public required ITokenStore Tokens { get; init; }
-    public string UserDisplayName { get; init; } = "Người dùng";
+    public string UserDisplayName { get; init; } = Tr("Người dùng");
     /// <summary>"Tên đơn vị": the folder's name in Explorer's navigation pane ("BlueDrive - …"); the user's name when unknown.</summary>
     public string? Organization { get; init; }
     public string DeviceName { get; init; } = Environment.MachineName;
@@ -83,7 +83,7 @@ public sealed class SyncAgent : IAsyncDisposable
     private DateTime? _pausedUntil;
     private const string ExcludedRootsKey = "excluded_roots";
 
-    public AgentStatus Status { get; private set; } = new(AgentState.Starting, "Đang khởi động…", null, 0, []);
+    public AgentStatus Status { get; private set; } = new(AgentState.Starting, Tr("Đang khởi động…"), null, 0, []);
     public event Action<AgentStatus>? StatusChanged;
     /// <summary>The server announced changes (only raised with <see cref="AgentOptions.RemoteOnly"/>: the File Provider bridge reads them).</summary>
     public event Action? RemoteChanged;
@@ -154,7 +154,7 @@ public sealed class SyncAgent : IAsyncDisposable
             _platform.FileClosed += _ => RequestLocal();
         }
         _fs = _platform?.FileSystem ?? new PhysicalFileSystem(o.SyncFolder, o.UseRecycleBin);
-        _fs.Skipped += (path, why) => Activity?.Invoke("Bỏ qua", $"{path}: {why}");
+        _fs.Skipped += (path, why) => Activity?.Invoke(Tr("Đã bỏ qua"), $"{path}: {why}");
         _engine = new SyncEngine(_db, _remote, _fs, SystemClock.Instance,
             new SyncEngineOptions
             {
@@ -250,8 +250,8 @@ public sealed class SyncAgent : IAsyncDisposable
         }
         _pausedUntil = duration == Timeout.InfiniteTimeSpan ? DateTime.MaxValue : DateTime.UtcNow + duration.Value;
         SetStatus(AgentState.Paused, _pausedUntil == DateTime.MaxValue
-            ? "Đã tạm dừng đồng bộ."
-            : $"Đã tạm dừng đồng bộ đến {_pausedUntil.Value.ToLocalTime():HH:mm dd/MM}.");
+            ? Tr("Đã tạm dừng đồng bộ.")
+            : Tr($"Đã tạm dừng đồng bộ đến {_pausedUntil.Value.ToLocalTime():HH:mm dd/MM}."));
         if (_pausedUntil != DateTime.MaxValue) lock (_gate) _retryDue = _pausedUntil;
     }
 
@@ -389,7 +389,7 @@ public sealed class SyncAgent : IAsyncDisposable
             {
                 Problems = left,
                 Message = Status.State == AgentState.Idle && Status.PendingMassDelete == 0
-                    ? left.Count > 0 ? $"Đã đồng bộ, {left.Count} mục chưa đồng bộ được." : "Đã đồng bộ."
+                    ? left.Count > 0 ? Tr($"Đã đồng bộ, {left.Count} mục chưa đồng bộ được.") : Tr("Đã đồng bộ.")
                     : Status.Message,
             };
         }
@@ -431,11 +431,11 @@ public sealed class SyncAgent : IAsyncDisposable
             else if (choice == ConflictChoice.KeepServer) _fs.Delete(copy);
         }
         _db.ResolveConflict(conflict.Id);
-        _db.Log("Đã xử lý xung đột", conflict.Path, choice switch
+        _db.Log(Tr("Đã xử lý xung đột"), conflict.Path, choice switch
         {
-            ConflictChoice.KeepLocal => "Giữ bản trên máy",
-            ConflictChoice.KeepServer => "Giữ bản trên BlueDrive",
-            _ => "Giữ cả hai",
+            ConflictChoice.KeepLocal => Tr("Giữ bản trên máy"),
+            ConflictChoice.KeepServer => Tr("Giữ bản trên BlueDrive"),
+            _ => Tr("Giữ cả hai"),
         });
     }
 
@@ -510,7 +510,7 @@ public sealed class SyncAgent : IAsyncDisposable
             if (_pausedUntil is not null)
             {
                 _pausedUntil = null; // the pause ran out
-                SetStatus(AgentState.Starting, "Tiếp tục đồng bộ…");
+                SetStatus(AgentState.Starting, Tr("Tiếp tục đồng bộ…"));
             }
             if (Status.State is AgentState.NeedsSignIn or AgentState.Revoked or AgentState.Wiped or AgentState.UpdateRequired) continue;
             try
@@ -523,11 +523,11 @@ public sealed class SyncAgent : IAsyncDisposable
             catch (OperationCanceledException) when (ct.IsCancellationRequested) { return; }
             catch (SignInRequiredException ex)
             {
-                SetStatus(AgentState.NeedsSignIn, $"Cần đăng nhập lại. {ex.Message}");
+                SetStatus(AgentState.NeedsSignIn, Tr($"Cần đăng nhập lại. {ex.Message}"));
             }
             catch (RemoteTransientException ex)
             {
-                RetryLater(AgentState.Offline, $"Không kết nối được máy chủ BlueDrive. {ex.Message}");
+                RetryLater(AgentState.Offline, Tr($"Không kết nối được máy chủ BlueDrive. {ex.Message}"));
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or RemotePermanentException)
             {
@@ -542,7 +542,7 @@ public sealed class SyncAgent : IAsyncDisposable
         _backoff = _backoff == TimeSpan.Zero ? TimeSpan.FromSeconds(1) : TimeSpan.FromTicks(Math.Min(_o.MaxBackoff.Ticks, _backoff.Ticks * 2));
         var delay = _backoff * (0.8 + Random.Shared.NextDouble() * 0.4);
         lock (_gate) _retryDue = DateTime.UtcNow + delay;
-        SetStatus(state, $"{message} Thử lại sau {Math.Ceiling(delay.TotalSeconds)} giây.");
+        SetStatus(state, Tr($"{message} Thử lại sau {Math.Ceiling(delay.TotalSeconds)} giây."));
     }
 
     // ---------------------------------------------------------------- one pass
@@ -552,7 +552,7 @@ public sealed class SyncAgent : IAsyncDisposable
         if (!await DeviceCheckAsync(ct)) return;
         if (!Directory.Exists(_fs.Root))
         {
-            SetStatus(AgentState.Error, $"Không tìm thấy thư mục đồng bộ \"{_fs.Root}\" (đã bị xóa, đổi tên hoặc ổ đĩa đã rút ra). Đồng bộ tạm dừng, không có gì bị xóa trên BlueDrive.");
+            SetStatus(AgentState.Error, Tr($"Không tìm thấy thư mục đồng bộ \"{_fs.Root}\" (đã bị xóa, đổi tên hoặc ổ đĩa đã rút ra). Đồng bộ tạm dừng, không có gì bị xóa trên BlueDrive."));
             return;
         }
         _watcher ??= NewWatcher();
@@ -562,19 +562,19 @@ public sealed class SyncAgent : IAsyncDisposable
         foreach (var r in _db.Roots().Where(r => r.Enabled))
             if (!Directory.Exists(_fs.Abs(r.LocalPath)) && _db.Items(r.RootId).Count > 0)
             {
-                SetStatus(AgentState.Error, $"Thư mục \"{r.LocalPath}\" không còn trong thư mục BlueDrive. Đồng bộ tạm dừng để không xóa dữ liệu trên máy chủ; hãy khôi phục thư mục (Thùng rác) rồi đồng bộ lại.");
+                SetStatus(AgentState.Error, Tr($"Thư mục \"{r.LocalPath}\" không còn trong thư mục BlueDrive. Đồng bộ tạm dừng để không xóa dữ liệu trên máy chủ; hãy khôi phục thư mục (Thùng rác) rồi đồng bộ lại."));
                 return;
             }
 
-        SetStatus(AgentState.Syncing, "Đang đồng bộ…");
+        SetStatus(AgentState.Syncing, Tr("Đang đồng bộ…"));
         var result = await _engine.SyncAsync(ct);
         Memory.TrimAfter(result.Operations);
         if (result.DeletesDeferred) RequestLocal(); // the deletions go up (or the mass delete question comes) once they have settled
         if (result.WaitingForOpenFiles) lock (_gate) _retryDue = DateTime.UtcNow + _o.OpenFileRetry; // closing an unchanged file raises no event
         var problems = ShownProblems(result.Errors);
         var msg = result.MassDeletePending > 0
-            ? $"Bạn vừa xóa {result.MassDeletePending} tệp. Xóa cả trên BlueDrive?"
-            : problems.Count > 0 ? $"Đã đồng bộ, {problems.Count} mục chưa đồng bộ được." : "Đã đồng bộ.";
+            ? Tr($"Bạn vừa xóa {result.MassDeletePending} tệp. Xóa cả trên BlueDrive?")
+            : problems.Count > 0 ? Tr($"Đã đồng bộ, {problems.Count} mục chưa đồng bộ được.") : Tr("Đã đồng bộ.");
         Status = new AgentStatus(AgentState.Idle, msg, DateTime.UtcNow, result.MassDeletePending, problems);
         StatusChanged?.Invoke(Status);
     }
@@ -636,16 +636,16 @@ public sealed class SyncAgent : IAsyncDisposable
         foreach (var leaf in Directory.EnumerateFileSystemEntries(dir).Select(Path.GetFileName).OfType<string>())
         {
             var name = container is null ? leaf : container + "/" + leaf;
-            if (allowed.Contains(leaf) || name == IgnoreRules.NotSyncedFolder || IgnoreRules.IsIgnored(leaf) || _fs.Stat(name) is not { } e) continue;
+            if (allowed.Contains(leaf) || IgnoreRules.IsNotSyncedFolder(name) || IgnoreRules.IsIgnored(leaf) || _fs.Stat(name) is not { } e) continue;
             _fs.CreateDirectory(IgnoreRules.NotSyncedFolder);
             var free = NameMapper.NextFree(leaf, n => _fs.Stat(NameMapper.Combine(IgnoreRules.NotSyncedFolder, n)) is not null);
             try
             {
                 _fs.Move(e.Path, NameMapper.Combine(IgnoreRules.NotSyncedFolder, free));
-                _db.Log("Không đồng bộ được", e.Path, container is null
-                    ? $"Không thể đặt tệp/thư mục trực tiếp ở cấp ngoài cùng của thư mục BlueDrive. Đã chuyển vào {IgnoreRules.NotSyncedFolder}."
-                    : $"Không thể đặt tệp/thư mục trực tiếp trong \"{container}\" (chỉ chứa thư mục các nhóm). Đã chuyển vào {IgnoreRules.NotSyncedFolder}.");
-                Activity?.Invoke("Không đồng bộ được", e.Path);
+                _db.Log(Tr("Không đồng bộ được"), e.Path, container is null
+                    ? Tr($"Không thể đặt tệp/thư mục trực tiếp ở cấp ngoài cùng của thư mục BlueDrive. Đã chuyển vào {IgnoreRules.NotSyncedFolder}.")
+                    : Tr($"Không thể đặt tệp/thư mục trực tiếp trong \"{container}\" (chỉ chứa thư mục các nhóm). Đã chuyển vào {IgnoreRules.NotSyncedFolder}."));
+                Activity?.Invoke(Tr("Không đồng bộ được"), e.Path);
             }
             // Open in another program (a folder with an open file cannot be moved: access denied): next pass, without failing this one.
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
@@ -653,7 +653,12 @@ public sealed class SyncAgent : IAsyncDisposable
     }
 
     /// <summary>Folder holding one folder per workspace (spec 7.2).</summary>
-    public const string GroupsFolder = "Nhóm";
+    public static string GroupsFolder => Tr("Nhóm");
+    private static readonly IReadOnlyList<string> GroupsFolders = DesktopText.Both("Nhóm");
+
+    /// <summary>One container for the groups, also when the language was changed after the first of them was synced.</summary>
+    public static string GroupsFolderOf(IReadOnlyCollection<string> rootFolders) =>
+        GroupsFolders.FirstOrDefault(g => rootFolders.Any(f => f.StartsWith(g + "/", StringComparison.OrdinalIgnoreCase))) ?? GroupsFolder;
 
     /// <summary>Folders for the roots: "Tài liệu của tôi", "Nhóm\&lt;tên nhóm&gt;" per workspace, "Được chia sẻ với tôi". A root keeps its folder once chosen.</summary>
     private async Task RefreshRootsAsync(CancellationToken ct)
@@ -662,6 +667,7 @@ public sealed class SyncAgent : IAsyncDisposable
         Roots = roots;
         var excluded = ExcludedRoots;
         var known = _db.Roots().ToDictionary(r => r.RootId);
+        var groups = GroupsFolderOf(known.Values.Select(r => r.LocalPath).ToList());
         var used = new HashSet<string>(known.Values.Select(r => r.LocalPath), StringComparer.OrdinalIgnoreCase);
         foreach (var r in roots)
         {
@@ -676,9 +682,9 @@ public sealed class SyncAgent : IAsyncDisposable
             else
             {
                 // Spec 7.2: workspaces under "Nhóm\<tên nhóm>" (roots that already have a folder keep it: nothing is moved on the disk).
-                var prefix = r.Kind == "workspace" ? GroupsFolder + "/" : "";
+                var prefix = r.Kind == "workspace" ? groups + "/" : "";
                 folder = prefix + NameMapper.NextFree(NameMapper.ToLocal(r.Name),
-                    n => used.Contains(prefix + n) || (prefix.Length == 0 && n == GroupsFolder) || IgnoreRules.IsIgnored(n) || n == IgnoreRules.NotSyncedFolder);
+                    n => used.Contains(prefix + n) || (prefix.Length == 0 && GroupsFolders.Contains(n, StringComparer.OrdinalIgnoreCase)) || IgnoreRules.IsIgnored(n) || IgnoreRules.IsNotSyncedFolder(n));
                 used.Add(folder);
                 _db.UpsertRoot(r.RootId, folder, enabled);
             }
@@ -699,10 +705,10 @@ public sealed class SyncAgent : IAsyncDisposable
     {
         try
         {
-            if (await DeviceCheckAsync(_stop.Token)) SetStatus(AgentState.Idle, "Tệp theo yêu cầu: mở BlueDrive trong Finder.");
+            if (await DeviceCheckAsync(_stop.Token)) SetStatus(AgentState.Idle, Tr("Tệp theo yêu cầu: mở BlueDrive trong Finder."));
         }
-        catch (Exception ex) when (ex is RemoteTransientException or HttpRequestException or IOException) { SetStatus(AgentState.Offline, "Không kết nối được máy chủ BlueDrive."); }
-        catch (SignInRequiredException) { SetStatus(AgentState.NeedsSignIn, "Cần đăng nhập lại BlueDrive."); }
+        catch (Exception ex) when (ex is RemoteTransientException or HttpRequestException or IOException) { SetStatus(AgentState.Offline, Tr("Không kết nối được máy chủ BlueDrive.")); }
+        catch (SignInRequiredException) { SetStatus(AgentState.NeedsSignIn, Tr("Cần đăng nhập lại BlueDrive.")); }
         catch (OperationCanceledException) { }
     }
 
@@ -712,7 +718,7 @@ public sealed class SyncAgent : IAsyncDisposable
         if (d.Status == "revoked" || d.Status == "wiped")
         {
             _o.Tokens.Clear();
-            SetStatus(AgentState.Revoked, "Máy tính này đã bị thu hồi quyền đồng bộ. Dữ liệu trên máy được giữ nguyên; hãy đăng nhập lại nếu được cấp lại quyền.");
+            SetStatus(AgentState.Revoked, Tr("Máy tính này đã bị thu hồi quyền đồng bộ. Dữ liệu trên máy được giữ nguyên; hãy đăng nhập lại nếu được cấp lại quyền."));
             return false;
         }
         if (d.Wipe is { } wipe)
@@ -722,11 +728,11 @@ public sealed class SyncAgent : IAsyncDisposable
                 await WipeAsync(ct);
                 return false;
             }
-            Activity?.Invoke("Cảnh báo", "Lệnh xóa dữ liệu từ xa có chữ ký không hợp lệ đã bị bỏ qua.");
+            Activity?.Invoke(Tr("Cảnh báo"), Tr("Lệnh xóa dữ liệu từ xa có chữ ký không hợp lệ đã bị bỏ qua."));
         }
         if (d.UpdateRequired)
         {
-            SetStatus(AgentState.UpdateRequired, $"Cần cập nhật BlueDrive Desktop lên phiên bản {d.MinClientVersion} trở lên để tiếp tục đồng bộ.");
+            SetStatus(AgentState.UpdateRequired, Tr($"Cần cập nhật BlueDrive Desktop lên phiên bản {d.MinClientVersion} trở lên để tiếp tục đồng bộ."));
             return false;
         }
         return true;
@@ -756,12 +762,11 @@ public sealed class SyncAgent : IAsyncDisposable
                 var dir = _fs.Abs(r.LocalPath);
                 if (Directory.Exists(dir)) Directory.Delete(dir, recursive: true);
             }
-        var notSynced = _fs.Abs(IgnoreRules.NotSyncedFolder);
-        if (Directory.Exists(notSynced)) Directory.Delete(notSynced, recursive: true);
+        foreach (var notSynced in IgnoreRules.NotSyncedFolders.Select(_fs.Abs).Where(Directory.Exists)) Directory.Delete(notSynced, recursive: true);
         _db.ClearAll();
         await _remote.ConfirmWipedAsync(ct);
         _o.Tokens.Clear();
-        SetStatus(AgentState.Wiped, "Dữ liệu BlueDrive trên máy tính này đã được xóa theo yêu cầu của quản trị viên.");
+        SetStatus(AgentState.Wiped, Tr("Dữ liệu BlueDrive trên máy tính này đã được xóa theo yêu cầu của quản trị viên."));
     }
 
     private void SetStatus(AgentState state, string message)
