@@ -159,7 +159,7 @@
     "search": {
       "description": "Search by name, title, description, tags and text inside documents (Word, Excel, PowerPoint, PDF, text), with or without accents; combine with filters for content type, catalog, organisation unit, date and size.",
       "keyword": "Keywords",
-      "keywordPlaceholder": "e.g. population 2025, media campaign...",
+      "keywordPlaceholder": "e.g. budget 2026, contract...",
       "scope": "Scope",
       "scopeAll": "Everywhere (content I can view)",
       "mediaTypes": "Content type",

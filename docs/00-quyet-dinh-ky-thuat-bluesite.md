@@ -1696,3 +1696,5 @@ Mã ở `src/BlueDrive.Api/BlueAdmin/`, phép thử `BlueAdminContractTests`.
 - **OD-172 với Firebase thật (2026-12-24).** Lấy token (`getDevicePushTokenAsync`) cũng gọi trình nghe token, nên bản trước đăng ký lặp vô hạn (khoảng 6 lần mỗi giây); máy chủ giả không lộ lỗi này. Nay trình nghe
   dùng token nó nhận được và mỗi token chỉ gửi một lần (`mobile/src/utils/pushRegistration.ts`). `PushLiveTests` gửi thật, chỉ chạy khi có `FCM_LIVE_KEY`, `FCM_LIVE_TOKEN_FILE`; khoá nằm ngoài kho.
 - **Hạn token WOPI (2026-12-24).** `Wopi:TokenMinutes` (mặc định 600) chỉ để thử việc xin thẻ mới; bản thật không đặt.
+- **BlueAdmin thử đầu cuối trên dev (2026-12-24).** P-DRIVE-15 và P-DRIVE-16 chạy với BlueAdmin dev và thẻ thật của BlueID dev: ô ứng dụng và thông điệp trả 200, ba sự kiện (hiện, bấm, đóng) trả 204, đóng rồi
+  không hiện lại. Bản thật còn chờ cấu hình `BLUEADMIN_URL`, `BLUEADMIN_RESOURCE`.

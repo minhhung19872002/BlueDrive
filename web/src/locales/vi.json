@@ -121,7 +121,7 @@
   },
   "home": {
     "welcome": "Xin chào, {{name}}!",
-    "welcomeDescription": "Chào mừng bạn đến với BlueDrive. Lưu trữ, chia sẻ và khai thác sản phẩm truyền thông dân số mọi lúc, mọi nơi.",
+    "welcomeDescription": "Chào mừng bạn đến với BlueDrive. Lưu trữ, chia sẻ và làm việc với tệp của bạn mọi lúc, mọi nơi.",
     "quickLinks": "Truy cập nhanh",
     "storageCard": "Dung lượng của bạn"
   },
@@ -628,7 +628,7 @@
     "title": "Tiêu đề",
     "tags": "Thẻ (tags)",
     "tagsHint": "Nhập thẻ rồi nhấn Enter hoặc dấu phẩy.",
-    "tagsPlaceholder": "Ví dụ: dân số, sức khỏe sinh sản",
+    "tagsPlaceholder": "Ví dụ: ngân sách, hợp đồng",
     "catalogs": "Danh mục",
     "catalogsPlaceholder": "Chọn mục danh mục (loại sản phẩm, chủ đề, chiến dịch...)",
     "noCatalogs": "Chưa có danh mục dùng chung",

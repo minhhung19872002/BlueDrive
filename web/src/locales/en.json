@@ -121,7 +121,7 @@
   },
   "home": {
     "welcome": "Hello, {{name}}!",
-    "welcomeDescription": "Welcome to BlueDrive. Store, share and use population communication products anytime, anywhere.",
+    "welcomeDescription": "Welcome to BlueDrive. Store, share and work on your files anytime, anywhere.",
     "quickLinks": "Quick access",
     "storageCard": "Your storage"
   },
@@ -635,7 +635,7 @@
     "title": "Title",
     "tags": "Tags",
     "tagsHint": "Type a tag and press Enter or a comma.",
-    "tagsPlaceholder": "E.g. population, reproductive health",
+    "tagsPlaceholder": "E.g. budget, contract",
     "catalogs": "Catalogues",
     "catalogsPlaceholder": "Choose catalogue items (product type, topic, campaign...)",
     "noCatalogs": "No shared catalogues yet",

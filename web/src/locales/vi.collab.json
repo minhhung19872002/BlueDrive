@@ -159,7 +159,7 @@
     "search": {
       "description": "Tìm có dấu hoặc không dấu theo tên, tiêu đề, mô tả, thẻ và nội dung bên trong tài liệu (Word, Excel, PowerPoint, PDF, văn bản); kết hợp bộ lọc loại tư liệu, danh mục, đơn vị, thời gian, dung lượng.",
       "keyword": "Từ khóa",
-      "keywordPlaceholder": "VD: dan so 2025, chiến dịch truyền thông...",
+      "keywordPlaceholder": "VD: ngan sach 2026, hợp đồng...",
       "scope": "Phạm vi",
       "scopeAll": "Toàn hệ thống (tư liệu tôi được xem)",
       "mediaTypes": "Loại tư liệu",
