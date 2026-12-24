@@ -126,12 +126,16 @@ public class DesktopLinkTests(ApiFactory factory)
         foreach (var share in shares.EnumerateArray()) await owner.DeleteAsync($"/api/v1/shares/{share.GetProperty("id").GetGuid()}");
         (await Dav("GET", path)).StatusCode.Should().Be(HttpStatusCode.NotFound, "the right was taken back");
 
-        // Signed out everywhere (password changed) after the link was made, though the account stays active.
+        // Signed out everywhere (password changed) after the link was made, though the account stays active. The signed address of a
+        // download ends with it too.
+        var signed = (await (await reader.GetAsync($"/api/v1/files/{own}/download-url")).ReadJsonAsync()).GetProperty("url").GetString()!;
+        (await Dav("GET", signed)).StatusCode.Should().Be(HttpStatusCode.OK);
         var (_, theirs) = await LinkAsync(reader, own);
         (await Dav("GET", theirs)).StatusCode.Should().Be(HttpStatusCode.OK);
         await factory.Services.GetRequiredService<BlueID.AspNetCore.IBlueIdRevocations>()
             .RevokeUserAsync(FakeBlueId.TenantA, readerId.ToString(), DateTimeOffset.UtcNow, "password_changed", default);
         (await Dav("GET", theirs)).StatusCode.Should().Be(HttpStatusCode.NotFound);
+        (await Dav("GET", signed)).StatusCode.Should().Be(HttpStatusCode.Gone);
 
         var (_, mine) = await LinkAsync(owner, file);
         using (var scope = factory.Services.CreateScope())

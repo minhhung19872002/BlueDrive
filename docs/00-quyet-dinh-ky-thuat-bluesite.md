@@ -1712,3 +1712,4 @@ Mã ở `src/BlueDrive.Api/BlueAdmin/`, phép thử `BlueAdminContractTests`.
   400). Chuỗi rỗng giờ là không có bearer (SET vẫn được kiểm chữ ký, `iss`, `aud`); phép thử tích hợp chạy với đúng giá trị rỗng như compose.
   Để tự lành khi lại lỡ sự kiện: mỗi vòng đồng bộ danh bạ đọc trạng thái các tổ chức ở BlueID (`/internal/v1/tenants`) và làm theo SUSPENDED / ACTIVE / TRIAL. Tổ chức **vắng mặt** trong danh sách thì giữ nguyên (có thể chỉ là chưa có gói; danh
   sách rỗng do lỗi không được khoá tất cả).
+  Địa chỉ có chữ ký (`/api/v1/content/…`, sống 1–24 giờ) ghi lúc cấp và trả 410 khi người được cấp bị thu hồi sau đó (đổi mật khẩu, thu phiên, khoá, tổ chức tạm ngưng).

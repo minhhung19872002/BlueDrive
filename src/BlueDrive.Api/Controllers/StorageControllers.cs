@@ -691,13 +691,22 @@ public class UploadsController : ApiControllerBase
 [Route("api/v1/content")]
 [AllowAnonymous]
 public class ContentController(IContentTicketService tickets, IFileContentService content, IResourceAuthorizationService auth, IAppDbContext db,
-    Application.Features.Access.IVaultGate vault) : ApiControllerBase
+    Application.Features.Access.IVaultGate vault, BlueID.AspNetCore.IBlueIdRevocations revocations) : ApiControllerBase
 {
+    /// <summary>Whether the person was signed out (password changed, session ended, account disabled, organisation suspended) after the address was given.</summary>
+    private async Task<bool> RevokedAsync(ContentTicket ticket)
+    {
+        if (ticket.IssuedAt is not { } issued) return false;
+        List<Claim> claims = [new("sub", ticket.UserId.ToString()), new("tid", db.TenantId.ToString()), new("iat", issued.ToString(System.Globalization.CultureInfo.InvariantCulture))];
+        if (ticket.SessionId is { } session) claims.Add(new("sid", session));
+        return await revocations.CheckAsync(new ClaimsPrincipal(new ClaimsIdentity(claims)), HttpContext.RequestAborted) is not null;
+    }
+
     [HttpGet("{token}")]
     public async Task Get(string token)
     {
         var ticket = tickets.Read(token);
-        if (ticket is null)
+        if (ticket is null || await RevokedAsync(ticket))
         {
             Response.StatusCode = 410;
             await Response.WriteAsJsonAsync(ProblemFactory.Create(410, "Liên kết đã hết hạn hoặc không hợp lệ. Vui lòng mở lại tài liệu."));
