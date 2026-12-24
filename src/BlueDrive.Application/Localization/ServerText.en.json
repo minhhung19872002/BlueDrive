@@ -1386,5 +1386,9 @@
   "Một phiên bản cũ của {0} khác nguồn nên không được chuyển.": "An older version of {0} differs from the source and was not moved.",
   "Không chuyển hết phiên bản cũ của {0}: {1}": "Not all older versions of {0} were moved: {1}",
   "Không chuyển được quyền chia sẻ của {0}: {1}": "The sharing of {0} was not moved: {1}",
-  "Số phiên bản cũ từ 0 đến 50.": "The number of older versions must be from 0 to 50."
+  "Số phiên bản cũ từ 0 đến 50.": "The number of older versions must be from 0 to 50.",
+  "Thiếu khóa chủ hiện tại (STORAGE_MASTER_KEY).": "The current master key is missing (STORAGE_MASTER_KEY).",
+  "Thiếu khóa chủ mới.": "The new master key is missing.",
+  "Khóa chủ mới trùng khóa hiện tại.": "The new master key is the same as the current one.",
+  "Không mở được khóa ở {0} bằng khóa chủ hiện tại lẫn khóa mới. Không có gì thay đổi.": "Neither the current nor the new master key opens the key at {0}. Nothing was changed."
 }
