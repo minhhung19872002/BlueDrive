@@ -15,6 +15,8 @@ public static class ApiSetup
 {
     public static IServiceCollection AddApiServices(this IServiceCollection services, IConfiguration config, IWebHostEnvironment env)
     {
+        // The session cookie holds the BlueID tokens and grows with a person's groups: the limit of the reverse proxy (deploy/Caddyfile), not 32 KB.
+        services.Configure<Microsoft.AspNetCore.Server.Kestrel.Core.KestrelServerOptions>(o => o.Limits.MaxRequestHeadersTotalSize = 64 * 1024);
         services.AddHttpContextAccessor();
         services.AddScoped<HttpCurrentUser>();
         services.AddScoped<ICurrentUser>(sp => sp.GetRequiredService<HttpCurrentUser>());

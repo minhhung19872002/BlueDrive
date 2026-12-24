@@ -4,6 +4,8 @@
 	email {$ACME_EMAIL:admin@localhost}
 	servers {
 		protocols h1 h2
+		# The session cookie holds the BlueID tokens: Caddy 2.11.6+ refuses requests with more than about 16 KB of headers (431).
+		max_header_size {$MAX_HEADER_SIZE:64KiB}
 		# Behind another TLS-terminating proxy (TRUSTED_PROXIES=its subnet): keep its X-Forwarded-Proto/For.
 		trusted_proxies static {$TRUSTED_PROXIES:127.0.0.1/32}
 	}
