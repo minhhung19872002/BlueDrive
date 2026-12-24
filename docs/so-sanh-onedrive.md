@@ -20,7 +20,7 @@ Chỉ ghi `Có` khi thấy bằng chứng trong mã; chỗ chưa xác nhận ghi
 
 | Khu vực | Có | Một phần | Chưa | Cố ý khác | Ngoài phạm vi | Tổng |
 |---|---|---|---|---|---|---|
-| 1. Shell / điều hướng | 23 | 1 | 0 | 0 | 3 | 27 |
+| 1. Shell / điều hướng | 23 | 0 | 0 | 1 | 3 | 27 |
 | 2. Thao tác tệp | 24 | 0 | 0 | 1 | 2 | 27 |
 | 3. Chia sẻ | 26 | 0 | 0 | 1 | 0 | 27 |
 | 4. Quyền và truy cập | 9 | 0 | 0 | 0 | 0 | 9 |
@@ -32,8 +32,8 @@ Chỉ ghi `Có` khi thấy bằng chứng trong mã; chỗ chưa xác nhận ghi
 | 10. Yêu thích, lối tắt, thư viện dùng chung | 6 | 0 | 0 | 0 | 0 | 6 |
 | 11. Thông báo, email, hoạt động | 10 | 1 | 0 | 0 | 0 | 11 |
 | 12. Liên quan quản trị (người dùng thấy) | 10 | 0 | 0 | 0 | 2 | 12 |
-| 13. Di động và máy tính | 13 | 1 | 0 | 0 | 0 | 14 |
-| **Tổng** | **189** | **5** | **0** | **2** | **8** | **204** |
+| 13. Di động và máy tính | 13 | 0 | 0 | 1 | 0 | 14 |
+| **Tổng** | **189** | **3** | **0** | **4** | **8** | **204** |
 
 ## 1. Shell / điều hướng
 
@@ -59,7 +59,7 @@ Chỉ ghi `Có` khi thấy bằng chứng trong mã; chỗ chưa xác nhận ghi
 | OD-018 | Notifications (chuông) | Có | `components/NotificationBell.tsx`, thời gian thực qua SignalR (`DbNotificationPublisher`), *Đánh dấu tất cả đã đọc* | S: Find your way around OneDrive for work or school |
 | OD-019 | Help & feedback | Có | Nút *?* trên thanh đầu (điện thoại: menu tài khoản): bài hướng dẫn ngắn, bài về màn đang mở đứng đầu, tìm có dấu hay không dấu, *Mở màn này*, gửi yêu cầu hỗ trợ (`/support`) và góp ý (`FeedbackModal`); tên nút trong bài lấy từ tệp ngôn ngữ (`features/help/`, `help.layout.ts`) | S: OneDrive help & learning |
 | OD-020 | Dark mode (web) | Có | Menu tài khoản › *Giao diện*: Theo hệ thống (mặc định) / Sáng / Tối, nhớ theo trình duyệt (`stores/appearance.ts`); AntD `darkAlgorithm` + biến `--bd-*` cho CSS riêng; phép đo bố cục đo cả hai chế độ | S: Dark mode in OneDrive |
-| OD-021 | Ngôn ngữ giao diện | Một phần | Menu tài khoản → Language (`MainLayout` `rememberLanguage`), API theo `Accept-Language` (`ServerText.en.json`, `NotificationText.en.json`, `LabelText.en.json`; phép thử `LabelLanguageTests`, `language.layout.ts`); chỉ 2 ngôn ngữ en/vi (OneDrive ~100) | S: Change the language OneDrive uses |
+| OD-021 | Ngôn ngữ giao diện | Cố ý khác | Menu tài khoản → Language (`MainLayout` `rememberLanguage`), API theo `Accept-Language` (`ServerText.en.json`, `NotificationText.en.json`, `LabelText.en.json`; phép thử `LabelLanguageTests`, `language.layout.ts`); chỉ có tiếng Anh và tiếng Việt, không thêm ngôn ngữ (quyết định 2026-12-24; OneDrive ~100) | S: Change the language OneDrive uses |
 | OD-022 | Keyboard shortcuts | Có | `FileExplorer`: Del, F2, Enter, Esc, Ctrl+A, Ctrl+C/X/V, Alt+↑ (lên thư mục cha); `?` mở bảng phím tắt (`ShortcutHelp`) | S: Keyboard shortcuts in OneDrive |
 | OD-023 | Ô tìm kiếm chung trên đầu trang | Có | `header.searchPlaceholder` → `/search` | S: Find your way around OneDrive for work or school |
 | OD-024 | Accessibility (trình đọc màn hình, bàn phím) | Có | `a11y/iconNames.ts`, E2E `screenReaderTree`; quy ước trong CLAUDE.md | S: Accessibility support for OneDrive |
@@ -291,7 +291,7 @@ Chỉ ghi `Có` khi thấy bằng chứng trong mã; chỗ chưa xác nhận ghi
 |---|---|---|---|---|
 | OD-191 | App Android/iOS | Có | `mobile/` (Expo SDK 58): Trang chủ, Tệp, Được chia sẻ, Nhóm, Gần đây, Quan trọng, Tìm kiếm | S: Use OneDrive on Android / iOS |
 | OD-192 | Xem tệp trên di động | Có | `mobile/src/app/viewer/[id].tsx` — ảnh, video, âm thanh, PDF, Office | S: Use OneDrive on Android / iOS |
-| OD-193 | Sửa Office trên di động | Một phần | Chỉ xem Office; không có trình soạn trong app | S: Use OneDrive on Android / iOS |
+| OD-193 | Sửa Office trên di động | Cố ý khác | App xem được Office, không sửa. Không mua giấy phép di động của ONLYOFFICE (quyết định 2026-12-24); việc sửa sẽ đi qua BlueOffice khi hai bên nối xong | S: Use OneDrive on Android / iOS |
 | OD-194 | Tải lên từ di động (tệp, thư viện ảnh) | Có | `AddMenu.tsx` (`expo-document-picker`, `expo-image-picker`), tạo thư mục | S: Upload files and photos to OneDrive |
 | OD-195 | Chụp ảnh/quay video rồi tải lên | Có | `upload.camera` (`launchCameraAsync`) | S: Upload files and photos to OneDrive |
 | OD-196 | Camera upload tự động (sao lưu ảnh) | Có | *Thêm → Tự động tải ảnh*: ảnh và video máy chụp vào `Camera roll/năm/tháng` của Drive của tôi, từ bây giờ hoặc cả ảnh đã có, chỉ Wi-Fi (mặc định) hoặc cả dữ liệu di động; tên có giờ chụp nên cài lại app không tải trùng; chạy khi mở app và ở nền theo lịch của hệ điều hành (`mobile/tests/cameraPlan.test.mjs`, `StorageTests.The_phone_uploads_photos…`) | S: Automatically save photos and videos with OneDrive |

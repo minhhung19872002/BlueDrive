@@ -13,6 +13,16 @@ using Node = BlueDrive.IntegrationTests.Infrastructure.FakeClouds.Node;
 
 namespace BlueDrive.IntegrationTests;
 
+/// <summary>Runs only where a key for a real Google account is given.</summary>
+public sealed class GoogleLiveFactAttribute : FactAttribute
+{
+    public static string? Key => Environment.GetEnvironmentVariable("GOOGLE_LIVE_KEY") is { Length: > 0 } k ? k : null;
+    public GoogleLiveFactAttribute()
+    {
+        if (Key is null) Skip = "GOOGLE_LIVE_KEY and GOOGLE_LIVE_FOLDER are not set.";
+    }
+}
+
 /// <summary>SP-307: files from Google Workspace, Dropbox and Box, against the three services in memory.</summary>
 [Collection(ApiCollection.Name)]
 public class CloudMigrationTests(ApiFactory factory)
@@ -95,6 +105,42 @@ public class CloudMigrationTests(ApiFactory factory)
         (await ReadAsync(admin, top["top.txt"])).Should().Equal("top"u8.ToArray());
         (await ItemsAsync(admin, space, top["Sub"].GetProperty("id").GetGuid())).Keys.Should().BeEquivalentTo(["deep.txt", "Notes.docx"]);
         Totals(await RunAsync(admin, id)).Should().Be((0, 0, 0, 3, 0, 0));
+    }
+
+    /// <summary>
+    /// The same against Google itself, by hand: GOOGLE_LIVE_KEY is a service account's key file, GOOGLE_LIVE_FOLDER the local copy of the one folder
+    /// shared with it (same name). Run alone, since the other tests need the services in memory.
+    /// </summary>
+    [GoogleLiveFact]
+    public async Task A_folder_of_a_real_Google_account_arrives_byte_for_byte()
+    {
+        var local = Environment.GetEnvironmentVariable("GOOGLE_LIVE_FOLDER")!;
+        var name = Path.GetFileName(local);
+        var admin = await factory.AdminClientAsync();
+        var c = await Ok(await admin.PostAsJsonAsync($"{Base}/connections", new { name = "Google", provider = "google", credential = new CloudCredential(await File.ReadAllTextAsync(GoogleLiveFactAttribute.Key!)) }));
+        var connection = c.GetProperty("id").GetGuid();
+        var check = await Ok(await admin.PostAsync($"{Base}/connections/{connection}/check", null));
+        check.GetProperty("checkError").ValueKind.Should().Be(JsonValueKind.Null, check.ToString());
+        var drive = (await Ok(await admin.GetAsync($"{Base}/connections/{connection}/shared-drives"))).EnumerateArray().Should().ContainSingle("only the test folder is shared").Subject;
+        drive.GetProperty("name").GetString().Should().Be(name);
+        var space = (await Ok(await admin.PostAsJsonAsync("/api/v1/workspaces", new { name = $"G {Guid.NewGuid():N}", type = "group" }))).GetProperty("id").GetGuid();
+        var id = (await Ok(await admin.PostAsJsonAsync(Base, new { connectionId = connection, name = "Live", options = new { sharing = true, versions = 5 },
+            mappings = new[] { new { source = drive.GetProperty("id").GetString(), shared = true, sourceName = name, targetWorkspaceId = space } } }))).GetProperty("id").GetGuid();
+        var files = Directory.GetFiles(local, "*", SearchOption.AllDirectories).Length;
+        var folders = Directory.GetDirectories(local, "*", SearchOption.AllDirectories).Length;
+
+        var first = await RunAsync(admin, id);
+        Totals(first).Should().Be((files, folders, 0, 0, 0, 0), first.ToString());
+        await SameAsync(local, null);
+        Totals(await RunAsync(admin, id)).Should().Be((0, 0, 0, files, 0, 0));
+
+        async Task SameAsync(string dir, Guid? folder)
+        {
+            var items = await ItemsAsync(admin, space, folder);
+            items.Keys.Should().BeEquivalentTo(Directory.GetFileSystemEntries(dir).Select(Path.GetFileName));
+            foreach (var f in Directory.GetFiles(dir)) (await ReadAsync(admin, items[Path.GetFileName(f)])).Should().Equal(await File.ReadAllBytesAsync(f));
+            foreach (var d in Directory.GetDirectories(dir)) await SameAsync(d, items[Path.GetFileName(d)].GetProperty("id").GetGuid());
+        }
     }
 
     [Theory, InlineData("google"), InlineData("dropbox"), InlineData("box")]

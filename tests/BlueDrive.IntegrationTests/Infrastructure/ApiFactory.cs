@@ -72,7 +72,7 @@ public class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
             services.AddHttpClient(BlueDrive.Infrastructure.Content.WebhookTransport.ClientName)
                 .ConfigurePrimaryHttpMessageHandler(sp => sp.GetRequiredService<FakeWebhookReceiver>().CreateHandler());
             services.AddHttpClient(BlueDrive.Infrastructure.Content.WikimediaImages.ClientName).ConfigurePrimaryHttpMessageHandler(() => WebImages.CreateHandler());
-            services.AddHttpClient(BlueDrive.Infrastructure.CloudImport.CloudStorage.ClientName).ConfigurePrimaryHttpMessageHandler(() => Clouds.CreateHandler());
+            services.AddHttpClient(BlueDrive.Infrastructure.CloudImport.CloudStorage.ClientName).ConfigurePrimaryHttpMessageHandler(() => GoogleLiveFactAttribute.Key is null ? Clouds.CreateHandler() : new SocketsHttpHandler());
             services.AddSingleton<RecordingWebhookQueue>();
             services.AddScoped<BlueDrive.Application.Features.Extensibility.IWebhookQueue>(sp => sp.GetRequiredService<RecordingWebhookQueue>());
             services.AddScoped<BlueDrive.Application.Abstractions.IEmailSender>(sp => sp.GetRequiredService<FakeEmailSender>());
