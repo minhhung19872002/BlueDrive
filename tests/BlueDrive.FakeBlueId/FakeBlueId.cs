@@ -50,6 +50,9 @@ public sealed class FakeBlueId
     /// <summary>The directory of the served tenant (<see cref="TenantA"/>).</summary>
     public FakeBlueIdDirectory Directory { get; } = new();
 
+    /// <summary>What <c>GET /internal/v1/tenants</c> lists: tenant id → status (nothing unless a test says so).</summary>
+    public System.Collections.Concurrent.ConcurrentDictionary<string, string> TenantStates { get; } = new();
+
     /// <summary>What BlueDrive asked of BlueID's internal API: <c>PUT /internal/v1/users/{sub}/legal-hold</c> (sub, body).</summary>
     public List<(Guid Sub, string Body)> LegalHoldRequests { get; } = [];
     /// <summary>BlueAdmin's custom app tiles per tenant, as <c>GET /api/launcher/tiles</c> returns them (id, name, url, description, iconUrl).</summary>
@@ -288,6 +291,19 @@ public sealed class FakeBlueId
         return result.IsValid ? new Dictionary<string, object>(result.Claims) : null;
     }
 
+    private string ServedTenants() => JsonSerializer.Serialize(new
+    {
+        data = new
+        {
+            items = TenantStates.Select(t => new
+            {
+                id = t.Key, name = "T", status = t.Value, defaultLocale = "vi", defaultTimeZone = "Asia/Ho_Chi_Minh", dataRegion = "vn",
+                subscriptions = new[] { new { sku = "drive.standard", seats = 10, validFrom = "2026-01-01T00:00:00Z", validTo = (string?)null, trial = false, limits = new { } } },
+            }),
+            nextCursor = (string?)null,
+        },
+    });
+
     private bool KnownClientToken(string? bearer, string scope)
     {
         lock (_gate) return ClientTokens.Any(t => t.Token == bearer && t.Scope.Split(' ').Contains(scope));
@@ -367,6 +383,9 @@ public sealed class FakeBlueId
                     _ when request.Method == HttpMethod.Post && path.StartsWith("/api/launcher/messages/", StringComparison.Ordinal) => await Launcher(request, path, ct),
                     _ when request.Method == HttpMethod.Put && path.StartsWith("/internal/v1/users/", StringComparison.Ordinal)
                         && path.EndsWith("/legal-hold", StringComparison.Ordinal) => await LegalHold(request, path, ct),
+                    "/internal/v1/tenants" when request.Method == HttpMethod.Get => id.KnownClientToken(request.Headers.Authorization?.Parameter, "internal.tenants.read")
+                        ? Json(id.ServedTenants())
+                        : new HttpResponseMessage(HttpStatusCode.Unauthorized),
                     _ => new HttpResponseMessage(HttpStatusCode.NotFound),
                 };
             }

@@ -193,6 +193,34 @@ public class BlueIdDirectoryTests(BlueIdApiFactory factory)
         (await factory.BearerClient(people[0], BlueId.AccessToken(people[0], DateTime.UtcNow.AddSeconds(2))).GetAsync("/api/v1/auth/me")).StatusCode.Should().Be(HttpStatusCode.OK);
     }
 
+    /// <summary>tenant.suspended / tenant.resumed may be missed too: the round follows the state BlueID lists, and only a state it names.</summary>
+    [Fact]
+    public async Task A_missed_suspension_or_resumption_is_made_good_by_the_round()
+    {
+        var client = factory.BearerClient(FakeBlueId.Person.Member());
+        async Task<HttpStatusCode> MeAsync() => (await client.GetAsync("/api/v1/auth/me")).StatusCode;
+        (await MeAsync()).Should().Be(HttpStatusCode.OK);
+        try
+        {
+            BlueId.TenantStates[FakeBlueId.TenantA] = "SUSPENDED";
+            await SyncAsync();
+            (await MeAsync()).Should().Be(HttpStatusCode.Unauthorized);
+
+            BlueId.TenantStates.Clear();
+            await SyncAsync();
+            (await MeAsync()).Should().Be(HttpStatusCode.Unauthorized, "a tenant that is not listed keeps its state");
+        }
+        finally
+        {
+            BlueId.TenantStates[FakeBlueId.TenantA] = "ACTIVE";
+            await SyncAsync();
+            BlueId.TenantStates.Clear();
+        }
+        (await MeAsync()).Should().Be(HttpStatusCode.OK);
+        await SyncAsync();
+        (await MeAsync()).Should().Be(HttpStatusCode.OK, "an empty list locks nobody out");
+    }
+
     [Fact]
     public async Task Unit_and_person_events_apply_at_once()
     {

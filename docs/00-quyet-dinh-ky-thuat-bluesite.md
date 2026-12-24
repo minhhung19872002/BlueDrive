@@ -1710,3 +1710,5 @@ Mã ở `src/BlueDrive.Api/BlueAdmin/`, phép thử `BlueAdminContractTests`.
   tệp bằng ứng dụng Office trên máy ngừng khi người đó bị thu hồi sau lúc tạo liên kết, không chỉ khi tài khoản bị khoá.
   **Sự kiện BlueID chưa từng vào được bản thật (phát hiện 2026-12-25):** `BLUEID_EVENT_BEARER_TOKEN` không đặt thì compose truyền chuỗi rỗng, gói hiểu là "phải có bearer" và trả 400 cho cả 73 sự kiện từ 06/12 (BlueID không gửi lại lỗi
   400). Chuỗi rỗng giờ là không có bearer (SET vẫn được kiểm chữ ký, `iss`, `aud`); phép thử tích hợp chạy với đúng giá trị rỗng như compose.
+  Để tự lành khi lại lỡ sự kiện: mỗi vòng đồng bộ danh bạ đọc trạng thái các tổ chức ở BlueID (`/internal/v1/tenants`) và làm theo SUSPENDED / ACTIVE / TRIAL. Tổ chức **vắng mặt** trong danh sách thì giữ nguyên (có thể chỉ là chưa có gói; danh
+  sách rỗng do lỗi không được khoá tất cả).

@@ -2,6 +2,7 @@ using System.Text.Json;
 using BlueDrive.Application.Abstractions;
 using BlueDrive.Application.Features.Identity;
 using BlueDrive.Domain.Entities;
+using BlueDrive.Domain.Enums;
 using BlueID.AspNetCore;
 using Microsoft.EntityFrameworkCore;
 
@@ -15,7 +16,7 @@ namespace BlueDrive.Api.Infrastructure;
 /// at once (<see cref="BlueIdDirectoryEvents"/>); the delta is what makes the copy right in the end (docs/11 7: "Trạng thái đúng luôn đọc
 /// lại được ở /directory/v1").
 /// </summary>
-public sealed class BlueIdDirectorySync(IServiceScopeFactory scopes, BlueIdSettings settings, IBlueIdTenants tenants, ITenantStore served, TimeProvider clock,
+public sealed class BlueIdDirectorySync(IServiceScopeFactory scopes, BlueIdSettings settings, IBlueIdTenants tenants, ITenantStore served, IBlueIdRevocations revocations, HubConnections hubs, TimeProvider clock,
     ILogger<BlueIdDirectorySync> log) : BackgroundService
 {
     public static readonly string[] Kinds = ["orgUnits", "users", "groups"];
@@ -29,6 +30,14 @@ public sealed class BlueIdDirectorySync(IServiceScopeFactory scopes, BlueIdSetti
 
     public async Task RunOnceAsync(CancellationToken ct)
     {
+        try
+        {
+            await TenantStatesAsync(ct);
+        }
+        catch (Exception e) when (e is not OperationCanceledException)
+        {
+            log.LogWarning(e, "Không đọc được trạng thái các tổ chức ở BlueID, thử lại ở lần sau");
+        }
         // The default tenant is the built-in sign-in's, not a BlueID tenant.
         foreach (var tenant in (await served.ProvisionedAsync(ct)).Where(t => t != Tenancy.DefaultTenantId))
         {
@@ -43,6 +52,40 @@ public sealed class BlueIdDirectorySync(IServiceScopeFactory scopes, BlueIdSetti
                 log.LogWarning(e, "Đồng bộ danh bạ BlueID của tenant {Tid} lỗi, thử lại ở lần sau", tenant);
             }
         }
+    }
+
+    /// <summary>
+    /// A missed tenant.suspended / tenant.resumed made good (contract 1.70, 13.43). Only what BlueID says outright counts: a tenant missing
+    /// from the list may just have no subscription, and an empty answer must not lock everyone out.
+    /// </summary>
+    private async Task TenantStatesAsync(CancellationToken ct)
+    {
+        // Ours first: an event that arrives while the list is read is newer than the list.
+        var ours = (await served.ListAsync(ct)).ToDictionary(t => t.Id, t => t.Status);
+        var at = clock.GetUtcNow();
+        string? cursor = null;
+        do
+        {
+            var page = await tenants.ListAsync(cursor, ct);
+            foreach (var t in page.Items)
+            {
+                if (Tenancy.FromBlueId(t.Id) is not { } id || !ours.TryGetValue(id, out var known)) continue;
+                if (known == TenantStatus.Active && t.Status == "SUSPENDED")
+                {
+                    await revocations.SuspendTenantAsync(id.ToString(), at, ct);
+                    await served.SetStatusAsync(id, TenantStatus.Suspended, ct);
+                    await hubs.CloseRevokedAsync(revocations, ct);
+                }
+                else if (known == TenantStatus.Suspended && (t.Status is "ACTIVE" or "TRIAL"))
+                {
+                    await revocations.ResumeTenantAsync(id.ToString(), ct);
+                    await served.SetStatusAsync(id, TenantStatus.Active, ct);
+                }
+                else continue;
+                log.LogWarning("Trạng thái của tổ chức {Tid} ở BlueID là {Status}: đã lỡ sự kiện, vừa làm theo", id, t.Status);
+            }
+            cursor = page.NextCursor;
+        } while (cursor is not null);
     }
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
