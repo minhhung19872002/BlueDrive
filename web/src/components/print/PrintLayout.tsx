@@ -23,7 +23,7 @@ interface PrintLayoutProps {
  * then the content. Opens the print dialog once `ready` becomes true.
  */
 export default function PrintLayout({ title, filterText, ready, loading, error, children }: PrintLayoutProps) {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const branding = useBranding()
   const user = useAuthStore((s) => s.user)
   const [printedAt] = useState(() => dayjs().format('DD/MM/YYYY HH:mm'))
@@ -39,6 +39,8 @@ export default function PrintLayout({ title, filterText, ready, loading, error, 
   }, [ready])
 
   const orgName = branding.data?.orgName || t('common.appName')
+  // The motto stands over Vietnamese documents only, as in the PDFs of the server.
+  const national = i18n.language.startsWith('vi') && branding.data?.showNationalHeader !== 'false'
 
   return (
     <div className="bd-print-page">
@@ -62,11 +64,11 @@ export default function PrintLayout({ title, filterText, ready, loading, error, 
                 <div className="bd-print-org">{orgName.toUpperCase()}</div>
                 <div className="bd-print-underline" />
               </td>
-              <td>
+              {national && <td>
                 <div className="bd-print-nation">{t('print.nation')}</div>
                 <div className="bd-print-motto">{t('print.motto')}</div>
                 <div className="bd-print-underline" />
-              </td>
+              </td>}
             </tr>
           </tbody>
         </table>

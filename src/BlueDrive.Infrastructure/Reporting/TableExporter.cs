@@ -34,8 +34,8 @@ public sealed class TableExporter(ISettingsService settings, TimeProvider clock)
             var header = new PdfHeader(
                 // The motto stands over Vietnamese documents only.
                 RequestLanguage.Vietnamese && await settings.GetAsync(SettingKeys.ReportShowNationalHeader, true, ct),
-                await settings.GetAsync(SettingKeys.ReportGoverningBody, "CỤC DÂN SỐ - BỘ Y TẾ", ct),
-                await settings.GetAsync(SettingKeys.BrandingOrgName, "Trung tâm Thông tin, Chuyển đổi số và Dịch vụ dân số", ct));
+                await settings.GetAsync(SettingKeys.ReportGoverningBody, "", ct),
+                await settings.GetAsync(SettingKeys.BrandingOrgName, "", ct));
             return new ExportedFile(BuildPdf(data, now, header), "application/pdf", baseName + ".pdf");
         }
         return new ExportedFile(BuildExcel(data, now), "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", baseName + ".xlsx");
@@ -100,8 +100,8 @@ public sealed class TableExporter(ISettingsService settings, TimeProvider clock)
                 {
                     r.RelativeItem().AlignCenter().Column(c =>
                     {
-                        c.Item().AlignCenter().Text(h.GoverningBody).FontSize(10);
-                        c.Item().AlignCenter().Text(h.OrgName.ToUpperInvariant()).Bold().FontSize(10);
+                        if (h.GoverningBody.Length > 0) c.Item().AlignCenter().Text(h.GoverningBody).FontSize(10);
+                        if (h.OrgName.Length > 0) c.Item().AlignCenter().Text(h.OrgName.ToUpperInvariant()).Bold().FontSize(10);
                     });
                     if (h.ShowNational)
                         r.RelativeItem().AlignCenter().Column(c =>

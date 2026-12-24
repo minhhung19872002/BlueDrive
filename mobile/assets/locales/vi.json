@@ -1,0 +1,9 @@
+{
+  "ios": {
+    "NSCameraUsageDescription": "BlueDrive cần quyền truy cập máy ảnh để chụp ảnh, quay video và tải lên kho lưu trữ.",
+    "NSMicrophoneUsageDescription": "BlueDrive cần quyền truy cập micrô để ghi âm khi quay video tải lên kho lưu trữ.",
+    "NSPhotoLibraryUsageDescription": "BlueDrive cần quyền truy cập thư viện ảnh để chọn ảnh, video tải lên và tự động tải ảnh mới lên BlueDrive khi bạn bật tính năng này.",
+    "NSPhotoLibraryAddUsageDescription": "BlueDrive cần quyền lưu ảnh, video đã tải xuống vào thư viện ảnh của bạn.",
+    "NSFaceIDUsageDescription": "BlueDrive dùng Face ID để mở khóa ứng dụng nhanh và an toàn."
+  }
+}

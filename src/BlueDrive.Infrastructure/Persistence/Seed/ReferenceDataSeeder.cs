@@ -90,12 +90,12 @@ public sealed class ReferenceDataSeeder(
     {
         (string Code, string Name, string[] Items)[] catalogs =
         [
-            ("loai_san_pham", "Loại sản phẩm truyền thông", ["Hình ảnh", "Video", "Âm thanh", "Tài liệu", "Infographic", "Ấn phẩm điện tử"]),
-            ("chu_de", "Chủ đề", ["Dân số và phát triển", "Kế hoạch hóa gia đình", "Chăm sóc sức khỏe sinh sản", "Mất cân bằng giới tính khi sinh", "Già hóa dân số", "Nâng cao chất lượng dân số"]),
-            ("chien_dich", "Chiến dịch truyền thông", ["Ngày Dân số Việt Nam 26/12", "Ngày Dân số Thế giới 11/7", "Tháng hành động quốc gia về dân số"]),
-            ("doi_tuong", "Đối tượng truyền thông", ["Vị thành niên, thanh niên", "Cặp vợ chồng trong độ tuổi sinh đẻ", "Người cao tuổi", "Cán bộ dân số"]),
-            ("nguon", "Nguồn tư liệu", ["Tự sản xuất", "Đơn vị phối hợp", "Sưu tầm"]),
-            ("nam", "Năm phát hành", [.. Enumerable.Range(DateTime.UtcNow.Year - 5, 7).Select(y => y.ToString())]),
+            ("loai_san_pham", "Content type", ["Image", "Video", "Audio", "Document", "Infographic", "Publication"]),
+            ("chu_de", "Topic", ["News", "Products and services", "People", "Finance", "Training"]),
+            ("chien_dich", "Campaign", ["Internal communication", "Product launch", "Event"]),
+            ("doi_tuong", "Audience", ["Everyone", "Employees", "Customers", "Partners"]),
+            ("nguon", "Source", ["Made in-house", "Partner", "Collected"]),
+            ("nam", "Year of release", [.. Enumerable.Range(DateTime.UtcNow.Year - 5, 7).Select(y => y.ToString())]),
         ];
         var order = 0;
         foreach (var (code, name, items) in catalogs)
@@ -117,25 +117,12 @@ public sealed class ReferenceDataSeeder(
         root = new Organization
         {
             Code = "TTTT",
-            Name = config["App:OrganizationName"] ?? "Trung tâm Thông tin, Chuyển đổi số và Dịch vụ dân số",
+            Name = config["App:OrganizationName"] is { Length: > 0 } name ? name : "Organization",
             Type = OrganizationType.DonVi,
             SortOrder = 1,
         };
         root.Path = $"/{root.Id}/";
         db.Organizations.Add(root);
-        (string Code, string Name)[] departments =
-        [
-            ("TTTT-HCTH", "Phòng Hành chính - Tổng hợp"),
-            ("TTTT-TT", "Phòng Truyền thông"),
-            ("TTTT-CDS", "Phòng Chuyển đổi số"),
-            ("TTTT-DV", "Phòng Dịch vụ dân số"),
-        ];
-        for (var i = 0; i < departments.Length; i++)
-        {
-            var d = new Organization { Code = departments[i].Code, Name = departments[i].Name, Type = OrganizationType.PhongBan, ParentId = root.Id, SortOrder = i + 1 };
-            d.Path = $"{root.Path}{d.Id}/";
-            db.Organizations.Add(d);
-        }
         await db.SaveChangesAsync(ct);
         return root;
     }

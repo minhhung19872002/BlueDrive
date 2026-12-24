@@ -1,0 +1,9 @@
+{
+  "ios": {
+    "NSCameraUsageDescription": "BlueDrive uses the camera to take photos and videos and upload them to your storage.",
+    "NSMicrophoneUsageDescription": "BlueDrive uses the microphone to record sound with the videos you upload to your storage.",
+    "NSPhotoLibraryUsageDescription": "BlueDrive uses your photo library so you can choose photos and videos to upload, and to upload new photos automatically when you turn that on.",
+    "NSPhotoLibraryAddUsageDescription": "BlueDrive saves the photos and videos you download to your photo library.",
+    "NSFaceIDUsageDescription": "BlueDrive uses Face ID to unlock the app quickly and safely."
+  }
+}

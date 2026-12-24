@@ -32,5 +32,6 @@ export interface Branding {
   appName?: string
   orgName?: string
   logoUrl?: string
+  showNationalHeader?: string
 }
 

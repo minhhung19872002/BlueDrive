@@ -63,8 +63,8 @@ public sealed class LabelTextCatalogueTests
         // Names and texts that are stored, in the language of the organisation: files, folders, Drives (DriveNames), applications, announcements.
         "Không tên", "Tài liệu của {0}", "Dữ liệu từ {0}", "Ứng dụng BlueID (Site.Read.All / Site.ReadWrite.All / Lists.ReadWrite.All)", "Ứng dụng ",
         "Phần web", "Chuyển từ SharePoint: {0}", "Cập nhật hệ thống phiên bản {0}", "Đề nghị gia hạn quyền (hết hạn {0}).",
-        // The motto, over Vietnamese reports only; the time zone; the organisation until it sets its name.
-        "CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM", "Độc lập - Tự do - Hạnh phúc", "Giờ Việt Nam", "Trung tâm Thông tin, Chuyển đổi số và Dịch vụ dân số", "CỤC DÂN SỐ - BỘ Y TẾ",
+        // The motto, over Vietnamese reports only; the time zone.
+        "CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM", "Độc lập - Tự do - Hạnh phúc", "Giờ Việt Nam",
     ];
 
     [Fact]

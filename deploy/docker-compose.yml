@@ -17,7 +17,7 @@ x-dotnet-env: &dotnet-env
   Push__ApnsKeyFile: ${PUSH_APNS_KEY_FILE:-}
   Push__ApnsKeyId: ${PUSH_APNS_KEY_ID:-}
   Push__ApnsTeamId: ${PUSH_APNS_TEAM_ID:-}
-  App__OrganizationName: ${ORGANIZATION_NAME:-Trung tâm Thông tin, Chuyển đổi số và Dịch vụ dân số}
+  App__OrganizationName: ${ORGANIZATION_NAME:-}
   # Key derivation of share links and signed addresses (not a sign-in: people sign in through BlueID).
   Jwt__Secret: ${JWT_SECRET:?Thiếu JWT_SECRET trong .env}
   # BlueID: the only sign-in (docs/chuyen-sang-blueid.md). The client key file is mounted read-only below.

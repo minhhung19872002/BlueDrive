@@ -6,6 +6,10 @@
     "version": "1.0.0",
     "orientation": "default",
     "icon": "./assets/icon.png",
+    "locales": {
+      "en": "./assets/locales/en.json",
+      "vi": "./assets/locales/vi.json"
+    },
     "userInterfaceStyle": "automatic",
     "backgroundColor": "#0b5394",
     "ios": {
@@ -13,11 +17,12 @@
       "buildNumber": "1",
       "supportsTablet": true,
       "infoPlist": {
-        "NSCameraUsageDescription": "BlueDrive cần quyền truy cập máy ảnh để chụp ảnh, quay video và tải lên kho lưu trữ.",
-        "NSMicrophoneUsageDescription": "BlueDrive cần quyền truy cập micrô để ghi âm khi quay video tải lên kho lưu trữ.",
-        "NSPhotoLibraryUsageDescription": "BlueDrive cần quyền truy cập thư viện ảnh để chọn ảnh, video tải lên và tự động tải ảnh mới lên BlueDrive khi bạn bật tính năng này.",
-        "NSPhotoLibraryAddUsageDescription": "BlueDrive cần quyền lưu ảnh, video đã tải xuống vào thư viện ảnh của bạn.",
-        "NSFaceIDUsageDescription": "BlueDrive dùng Face ID để mở khóa ứng dụng nhanh và an toàn.",
+        "CFBundleAllowMixedLocalizations": true,
+        "NSCameraUsageDescription": "BlueDrive uses the camera to take photos and videos and upload them to your storage.",
+        "NSMicrophoneUsageDescription": "BlueDrive uses the microphone to record sound with the videos you upload to your storage.",
+        "NSPhotoLibraryUsageDescription": "BlueDrive uses your photo library so you can choose photos and videos to upload, and to upload new photos automatically when you turn that on.",
+        "NSPhotoLibraryAddUsageDescription": "BlueDrive saves the photos and videos you download to your photo library.",
+        "NSFaceIDUsageDescription": "BlueDrive uses Face ID to unlock the app quickly and safely.",
         "NSAppTransportSecurity": {
           "NSAllowsArbitraryLoads": true
         },
@@ -81,7 +86,7 @@
       [
         "expo-audio",
         {
-          "microphonePermission": "BlueDrive cần quyền truy cập micrô để ghi âm khi quay video tải lên kho lưu trữ."
+          "microphonePermission": "BlueDrive uses the microphone to record sound with the videos you upload to your storage."
         }
       ],
       "expo-image",
@@ -97,23 +102,23 @@
       [
         "expo-image-picker",
         {
-          "photosPermission": "BlueDrive cần quyền truy cập thư viện ảnh để chọn ảnh, video tải lên kho lưu trữ.",
-          "cameraPermission": "BlueDrive cần quyền truy cập máy ảnh để chụp ảnh, quay video và tải lên kho lưu trữ.",
-          "microphonePermission": "BlueDrive cần quyền truy cập micrô để ghi âm khi quay video tải lên kho lưu trữ."
+          "photosPermission": "BlueDrive uses your photo library so you can choose photos and videos to upload, and to upload new photos automatically when you turn that on.",
+          "cameraPermission": "BlueDrive uses the camera to take photos and videos and upload them to your storage.",
+          "microphonePermission": "BlueDrive uses the microphone to record sound with the videos you upload to your storage."
         }
       ],
       [
         "expo-media-library",
         {
-          "photosPermission": "BlueDrive cần quyền truy cập thư viện ảnh để lưu ảnh, video đã tải xuống và tự động tải ảnh mới lên BlueDrive khi bạn bật tính năng này.",
-          "savePhotosPermission": "BlueDrive cần quyền lưu ảnh, video đã tải xuống vào thư viện ảnh của bạn.",
+          "photosPermission": "BlueDrive uses your photo library so you can choose photos and videos to upload, and to upload new photos automatically when you turn that on.",
+          "savePhotosPermission": "BlueDrive saves the photos and videos you download to your photo library.",
           "isAccessMediaLocationEnabled": false
         }
       ],
       [
         "expo-local-authentication",
         {
-          "faceIDPermission": "BlueDrive dùng Face ID để mở khóa ứng dụng nhanh và an toàn."
+          "faceIDPermission": "BlueDrive uses Face ID to unlock the app quickly and safely."
         }
       ],
       [

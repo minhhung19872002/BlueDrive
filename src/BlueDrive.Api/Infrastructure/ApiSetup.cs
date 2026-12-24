@@ -57,13 +57,13 @@ public static class ApiSetup
             {
                 Title = "BlueDrive API",
                 Version = "v1",
-                Description = "API hệ thống phần mềm lưu trữ sản phẩm truyền thông dân số (BlueDrive).",
+                Description = "Storage, sharing and sites of BlueDrive and BlueSite.",
             });
             var xml = Path.Combine(AppContext.BaseDirectory, $"{Assembly.GetExecutingAssembly().GetName().Name}.xml");
             if (File.Exists(xml)) o.IncludeXmlComments(xml);
             o.AddSecurityDefinition("Bearer", new OpenApiSecurityScheme
             {
-                Description = "Nhập access token JWT (không cần tiền tố 'Bearer ').",
+                Description = "A JWT access token (without the 'Bearer ' prefix).",
                 Name = "Authorization",
                 In = ParameterLocation.Header,
                 Type = SecuritySchemeType.Http,
@@ -147,7 +147,7 @@ public static class ApiSetup
         {
             o.RoutePrefix = "api/swagger";
             o.SwaggerEndpoint("/api/swagger/v1/swagger.json", "BlueDrive API v1");
-            o.DocumentTitle = "BlueDrive API - Tài liệu";
+            o.DocumentTitle = "BlueDrive API - Reference";
         });
 
         // tus PATCH chunks may exceed Kestrel's default 30 MB body limit.
