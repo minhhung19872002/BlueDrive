@@ -167,6 +167,38 @@ public class PushTests(BlueIdApiFactory factory) : IDisposable
     }
 }
 
+/// <summary>Runs only where a Firebase key and the token of a real phone are given.</summary>
+public sealed class FcmLiveFactAttribute : FactAttribute
+{
+    public static string? Key => Environment.GetEnvironmentVariable("FCM_LIVE_KEY") is { Length: > 0 } k ? k : null;
+    public FcmLiveFactAttribute()
+    {
+        if (Key is null) Skip = "FCM_LIVE_KEY and FCM_LIVE_TOKEN_FILE are not set.";
+    }
+}
+
+/// <summary>
+/// Firebase itself, by hand: FCM_LIVE_KEY is the service account's key file, FCM_LIVE_TOKEN_FILE holds the token of a phone (or emulator with
+/// Google Play) signed in to the app. The phone shows the notification; FCM_LIVE_LINK is where tapping it leads.
+/// </summary>
+public class PushLiveTests
+{
+    private sealed class RealClients : IHttpClientFactory
+    {
+        public HttpClient CreateClient(string name) => new();
+    }
+
+    [FcmLiveFact]
+    public async Task Firebase_takes_a_message_for_a_real_phone()
+    {
+        var sender = new PushSender(new RealClients(), Options.Create(new PushOptions { FcmKeyFile = FcmLiveFactAttribute.Key! }), TimeProvider.System, NullLogger<PushSender>.Instance);
+        var phone = new PushDevice { Platform = PushDevice.Android };
+        var token = (await File.ReadAllTextAsync(Environment.GetEnvironmentVariable("FCM_LIVE_TOKEN_FILE")!)).Trim();
+        var message = new PushMessage(Guid.NewGuid(), "share", "BlueDrive test", "Báo cáo quý 4.docx was shared with you", Environment.GetEnvironmentVariable("FCM_LIVE_LINK"), 3);
+        (await sender.SendAsync(phone, token, message, default)).Should().Be(PushOutcome.Sent);
+    }
+}
+
 /// <summary>Google's sign-in and FCM, Apple's APNs: record what they are sent; <see cref="Answers"/> by token of the phone, else success.</summary>
 public sealed class FakePush : IDisposable
 {

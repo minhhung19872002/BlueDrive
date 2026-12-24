@@ -17,6 +17,7 @@ Bảng theo dõi: `docs/so-sanh-onedrive.md` và `docs/so-sanh-sharepoint.md`. K
 | OD-178 | Thông báo và email khi xoá nhiều tệp | 660cec9 |
 | OD-168 | Màn Thông báo trong app di động; thông báo và email đọc được bằng tiếng Anh | 805093f, 89641f6 |
 | OD-172 | Thông báo đẩy tới app di động (mã và phép thử với máy chủ giả; chờ khoá Firebase/Apple) | 3d322d8 |
+| OD-172 | Android với Firebase thật; sửa ứng dụng đăng ký lặp vô hạn | (commit này) |
 | OD-021 | Nhãn máy chủ gửi (cấp quyền, nguồn quyền, ghi chú phiên bản), báo cáo và tệp xuất đọc được bằng tiếng Anh; đổi ngôn ngữ thì dữ liệu đổi theo ngay (vẫn "Một phần": hai ngôn ngữ) | 582a8ba |
 | OD-086, SP-296 | Thiết bị không phải của tổ chức: chỉ web hoặc chặn, cho cả tổ chức và từng site | `00ae03c` |
 | OD-170 | Thông báo và email khi người khác sửa tệp của mình | da8a547 |
@@ -97,7 +98,7 @@ Bảng theo dõi: `docs/so-sanh-onedrive.md` và `docs/so-sanh-sharepoint.md`. K
 | SP-307 (một phần) | Ổ mạng: giữ quyền NTFS theo bảng ghép tài khoản | e1977b7 |
 | SP-307 (một phần) | Tài khoản Google cá nhân: thư mục chia sẻ cho service account; đã chạy với Google thật | 4d07dc5 |
 | OD-021, SP-326 | Đóng: chỉ tiếng Anh và tiếng Việt; câu hỏi quyền trên điện thoại và dữ liệu mặc định bằng tiếng Anh | 9eb6def |
-| OD-021 | Ứng dụng máy tính bằng tiếng Anh, chọn được ngôn ngữ trong Cài đặt | (commit này) |
+| OD-021 | Ứng dụng máy tính bằng tiếng Anh, chọn được ngôn ngữ trong Cài đặt | fcbfbe0 |
 | OD-193 | Đóng: không mua ONLYOFFICE di động, dùng BlueOffice | |
 
 Tổng còn lại sau đợt này:

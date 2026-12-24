@@ -6,6 +6,7 @@ using BlueDrive.IntegrationTests.Infrastructure;
 using FluentAssertions;
 using Microsoft.IdentityModel.JsonWebTokens;
 using Microsoft.IdentityModel.Tokens;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace BlueDrive.IntegrationTests;
@@ -321,6 +322,21 @@ public class WopiTests(ApiFactory factory)
         (await Launch()).GetProperty("action").GetString().Should().Be("edit", "others join in BlueOffice");
         (await Override(file, token, "UNLOCK", "A")).StatusCode.Should().Be(HttpStatusCode.OK);
         (await Builtin()).GetProperty("mode").GetString().Should().Be("edit");
+    }
+
+    [Theory]
+    [InlineData(null, 600)]
+    [InlineData("16", 16)]
+    [InlineData("0", 600)]
+    public void A_token_lasts_ten_hours_unless_configured(string? minutes, int expected)
+    {
+        var config = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?> { ["Wopi:TokenMinutes"] = minutes }).Build();
+        var options = BlueDrive.Api.Wopi.WopiOptions.From(config);
+        var keys = factory.Services.GetRequiredService<BlueDrive.Api.Wopi.WopiKeys>();
+        var (token, expires) = new BlueDrive.Api.Wopi.WopiTokens(options, keys, TimeProvider.System).Issue(Guid.NewGuid(), "A", "t", Guid.NewGuid());
+        var jwt = new JsonWebToken(token);
+        (jwt.ValidTo - jwt.IssuedAt).Should().Be(TimeSpan.FromMinutes(expected));
+        jwt.ValidTo.Should().BeCloseTo(expires, TimeSpan.FromSeconds(1), "the page is told the same end");
     }
 
     [Fact]

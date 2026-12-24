@@ -24,8 +24,8 @@ public sealed class WopiOptions
     public string WebBaseUrl { get; init; } = "";
     /// <summary>Contract 5: a lock lasts 30 minutes unless refreshed.</summary>
     public static readonly TimeSpan LockDuration = TimeSpan.FromMinutes(30);
-    /// <summary>Microsoft recommends access tokens of 10 hours.</summary>
-    public static readonly TimeSpan TokenLifetime = TimeSpan.FromHours(10);
+    /// <summary><c>Wopi:TokenMinutes</c>. Microsoft recommends access tokens of 10 hours; a short one is for trying the renewal (contract 8a).</summary>
+    public TimeSpan TokenLifetime { get; init; } = TimeSpan.FromHours(10);
     public const string Audience = "blueoffice";
 
     public bool Enabled => !string.IsNullOrWhiteSpace(DiscoveryUrl);
@@ -40,6 +40,7 @@ public sealed class WopiOptions
             Issuer = (config["Wopi:Issuer"] ?? web).TrimEnd('/'),
             FilesBaseUrl = (config["Wopi:FilesBaseUrl"] ?? web + "/api/v1/wopi/files").TrimEnd('/'),
             WebBaseUrl = web,
+            TokenLifetime = TimeSpan.FromMinutes(config.GetValue<int?>("Wopi:TokenMinutes") is > 0 and var minutes ? minutes : 600),
         };
     }
 }
@@ -124,7 +125,7 @@ public sealed class WopiTokens(WopiOptions options, WopiKeys keys, TimeProvider 
     public (string Token, DateTime ExpiresAt) Issue(Guid userId, string name, string tenant, Guid fileId)
     {
         var now = clock.GetUtcNow().UtcDateTime;
-        var expires = now + WopiOptions.TokenLifetime;
+        var expires = now + options.TokenLifetime;
         var token = new JsonWebTokenHandler().CreateToken(new SecurityTokenDescriptor
         {
             Issuer = options.Issuer,

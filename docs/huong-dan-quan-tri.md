@@ -131,6 +131,9 @@ lại. Liên kết cho bất kỳ ai không bị giới hạn. Lỡ tự khoá: 
 - **Nhận dạng chữ trong ảnh và PDF quét**: Worker đọc từng ảnh một (khoảng 1–4 giây mỗi ảnh hoặc trang, ưu tiên thấp nhất), nên sau khi nâng cấp, kho có nhiều ảnh cần vài giờ tới vài ngày mới tìm được hết theo chữ. Tắt: `OCR_ENABLED=false` trong `deploy/.env`.
 - **Nhận ra vật thể và cảnh trong ảnh**: Worker xem ảnh thu nhỏ của từng ảnh (khoảng 1 giây mỗi ảnh, chung hàng đợi ưu tiên thấp với nhận dạng chữ, chạy 5 phút một lần), ảnh cũ cũng được xem dần sau khi nâng cấp. Mô hình nằm sẵn trong image Worker, chạy trên CPU và chiếm khoảng 230 MB RAM khi làm việc; ảnh không gửi ra ngoài. Tắt: `PICTURE_LABELS_ENABLED=false` trong `deploy/.env` (nhãn đã có vẫn còn).
 - **ClamAV**: tệp lớn hơn `CLAMAV_MAX_SCAN_MB` (mặc định 200 MB) không được quét, hiển thị "Bỏ qua quét (tệp quá lớn)" và tải được kèm cảnh báo. Tăng giới hạn thì clamd cần thêm RAM (khoảng 2–3 lần kích thước tệp). Khi ClamAV lỗi liên tục, tệp chuyển sang "Không quét được" sau 3 lần thử và hệ thống tạo cảnh báo *Không quét được mã độc*.
+- **Trình soạn BlueOffice.** Khi máy chủ đã nối BlueOffice (`WOPI_DISCOVERY_URL`, xem hướng dẫn cài đặt), Cài đặt → nhóm Lưu trữ có công tắc mở tệp Office bằng BlueOffice, **mặc định tắt**.
+  Bật thì những loại tệp BlueOffice mở được sẽ mở bằng nó; tệp có watermark, và mọi tệp khi BlueOffice không trả lời, vẫn dùng ONLYOFFICE. Một tệp chỉ sửa ở một trình soạn: người mở bằng trình soạn
+  kia chỉ xem được cho tới khi bên đang sửa đóng tệp.
 
 ### 8b. Thông báo đẩy tới ứng dụng điện thoại
 

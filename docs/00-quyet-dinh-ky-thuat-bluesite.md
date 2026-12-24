@@ -1693,3 +1693,6 @@ Mã ở `src/BlueDrive.Api/BlueAdmin/`, phép thử `BlueAdminContractTests`.
   `Localization/DesktopText.en.json`, khoá là câu tiếng Việt (câu có giá trị: mẫu `{0}`; `{0|file|files}` là số ít/số nhiều). Mặc định theo ngôn ngữ Windows (tiếng Việt thì tiếng Việt, còn lại tiếng Anh),
   đổi ở Cài đặt → Chung, có hiệu lực khi mở lại ứng dụng. Tên ghi ra đĩa (bản xung đột, `_Không đồng bộ được`, thư mục `Nhóm`, liên kết "Mở trên web") theo ngôn ngữ nhưng luôn nhận ra tên của ngôn ngữ kia;
   thư mục gốc đã tạo giữ tên cũ. Nhật ký (log) giữ tiếng Việt. Menu Explorer là thư viện riêng nên có hai bản chữ ngay trong mã.
+- **OD-172 với Firebase thật (2026-12-24).** Lấy token (`getDevicePushTokenAsync`) cũng gọi trình nghe token, nên bản trước đăng ký lặp vô hạn (khoảng 6 lần mỗi giây); máy chủ giả không lộ lỗi này. Nay trình nghe
+  dùng token nó nhận được và mỗi token chỉ gửi một lần (`mobile/src/utils/pushRegistration.ts`). `PushLiveTests` gửi thật, chỉ chạy khi có `FCM_LIVE_KEY`, `FCM_LIVE_TOKEN_FILE`; khoá nằm ngoài kho.
+- **Hạn token WOPI (2026-12-24).** `Wopi:TokenMinutes` (mặc định 600) chỉ để thử việc xin thẻ mới; bản thật không đặt.
