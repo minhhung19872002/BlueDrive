@@ -30,12 +30,24 @@ export class BlueIdSignInError extends Error {}
 
 /** The server's BlueID configuration, or null when the server still signs people in itself (404). */
 export async function fetchBlueIdConfig(serverUrl: string): Promise<BlueIdMobileConfig | null> {
-  const res = await fetch(`${serverUrl}/api/v1/auth/mobile`, { headers: { Accept: 'application/json' } });
-  if (res.status === 404) return null;
-  if (!res.ok) throw new BlueIdSignInError(`${t('common.error')} (HTTP ${res.status})`);
-  return (await res.json()) as BlueIdMobileConfig;
+  // A mistyped address may never answer: the system waits over two minutes, with the address field locked meanwhile.
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), SERVER_TIMEOUT);
+  try {
+    const res = await fetch(`${serverUrl}/api/v1/auth/mobile`, { headers: { Accept: 'application/json' }, signal: controller.signal });
+    if (res.status === 404) return null;
+    if (!res.ok) throw new BlueIdSignInError(`${t('common.error')} (HTTP ${res.status})`);
+    // Another site at that address answers with a page of its own.
+    const cfg = (await res.json().catch(() => null)) as Partial<BlueIdMobileConfig> | null;
+    return cfg?.issuer && cfg.clientId && cfg.redirectUri ? (cfg as BlueIdMobileConfig) : null;
+  } catch (e) {
+    throw e instanceof BlueIdSignInError ? e : new BlueIdSignInError(t('common.networkError'));
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
+const SERVER_TIMEOUT = 15_000;
 const discoveries = new Map<string, Promise<AuthSession.DiscoveryDocument>>();
 
 function discovery(issuer: string): Promise<AuthSession.DiscoveryDocument> {
@@ -85,7 +97,9 @@ function toTokens(r: AuthSession.TokenResponse, previousRefresh?: string): BlueI
 
 /** The system browser to BlueID, back through the app's scheme, then the code for tokens (no client secret). */
 export async function signInWithBlueId(cfg: BlueIdMobileConfig, demand?: string | null, twoSteps = false): Promise<BlueIdTokens> {
-  const doc = await discovery(cfg.issuer);
+  const doc = await discovery(cfg.issuer).catch(() => {
+    throw new BlueIdSignInError(t('login.blueIdFailed'));
+  });
   const request = new AuthSession.AuthRequest({
     clientId: cfg.clientId,
     redirectUri: cfg.redirectUri,
@@ -116,7 +130,8 @@ export async function signInWithBlueId(cfg: BlueIdMobileConfig, demand?: string 
     );
     return toTokens(tokens);
   } catch (e) {
-    throw new BlueIdSignInError(e instanceof Error && e.message ? e.message : t('login.blueIdFailed'));
+    // BlueID's own words when it refused; a connection that broke says nothing a person can use.
+    throw new BlueIdSignInError(e instanceof AuthSession.TokenError && e.message ? e.message : t('login.blueIdFailed'));
   }
 }
 

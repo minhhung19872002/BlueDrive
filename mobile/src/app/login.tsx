@@ -12,6 +12,12 @@ import { useColors } from '@/theme';
 
 /** Đăng nhập: địa chỉ máy chủ (được ghi nhớ), rồi đăng nhập ở BlueID (bước B5; BlueDrive không còn đăng nhập riêng). */
 export default function LoginScreen() {
+  // The router mounts this screen before the saved session is read: wait, or the form starts without the saved address.
+  const ready = useAuth((s) => s.status !== 'loading');
+  return ready ? <LoginForm /> : null;
+}
+
+function LoginForm() {
   const c = useColors();
   const savedServer = useAuth((s) => s.serverUrl);
   // First launch: the server baked in at build time (scripts/build-apk.ps1 -DefaultServer), if any.

@@ -1,8 +1,9 @@
 import { Directory, File, Paths, UploadType } from 'expo-file-system';
+import { Alert } from 'react-native';
 
 import { ApiError, getValidAccessToken, refreshTokens, serverUrl, USER_AGENT, type ProblemDetails } from '@/api/client';
 import type { UploadResult } from '@/api/types';
-import { t } from '@/i18n';
+import { t, useLanguage } from '@/i18n';
 import { invalidateData } from '@/store/query';
 import { toast } from '@/store/toast';
 import { newTransferId, useTransfers } from '@/store/transfers';
@@ -73,7 +74,7 @@ export async function uploadOne(
         fieldName: 'file',
         mimeType: src.mimeType || 'application/octet-stream',
         parameters,
-        headers: { Authorization: `Bearer ${token}`, 'User-Agent': USER_AGENT, Accept: 'application/json' },
+        headers: { Authorization: `Bearer ${token}`, 'User-Agent': USER_AGENT, Accept: 'application/json', 'Accept-Language': useLanguage.getState().lang },
         signal: controller.signal,
         onProgress: ({ bytesSent, totalBytes }) => {
           const p = totalBytes > 0 ? Math.min(1, bytesSent / totalBytes) : -1;
@@ -111,6 +112,7 @@ let busy = false;
 export async function uploadFiles(sources: UploadSource[], workspaceId: string, folderId: string | null): Promise<UploadSource[]> {
   if (sources.length === 0) return [];
   const failed: UploadSource[] = [];
+  const problems: string[] = [];
   const transferId = newTransferId();
   useTransfers.getState().start({ id: transferId, kind: 'upload', name: '', progress: 0, label: '' });
   busy = true;
@@ -130,7 +132,7 @@ export async function uploadFiles(sources: UploadSource[], workspaceId: string, 
         }
         failed.push(src);
         const name = src.name || defaultName(src);
-        toast.error(t('upload.failed', { name, error: e instanceof Error ? e.message : String(e) }));
+        problems.push(t('upload.failed', { name, error: e instanceof Error ? e.message : String(e) }));
       }
     }
   } finally {
@@ -139,6 +141,12 @@ export async function uploadFiles(sources: UploadSource[], workspaceId: string, 
     if (ok > 0) {
       toast.success(t('upload.done', { count: ok }));
       await invalidateData();
+    }
+    // A dialog, not a toast: a large file is refused minutes after it was picked, and the message about the others would cover it.
+    if (problems.length > 0) {
+      const shown = problems.slice(0, 5);
+      if (problems.length > shown.length) shown.push(t('upload.failedMore', { count: problems.length - shown.length }));
+      Alert.alert(t('upload.failedTitle', { count: problems.length }), shown.join('\n\n'));
     }
   }
   return failed;
