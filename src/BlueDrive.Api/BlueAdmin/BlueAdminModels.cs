@@ -30,6 +30,7 @@ public sealed record UserRef(string Id, string? DisplayName, string? UserPrincip
 [Route("blueadmin/v1")]
 [Produces("application/json")]
 [BlueAdminErrors]
+[ServiceFilter<BlueAdminLinks>]
 public abstract class BlueAdminControllerBase : ControllerBase
 {
     protected BlueAdminCaller Caller => BlueAdminCaller.Of(HttpContext);

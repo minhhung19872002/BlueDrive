@@ -177,6 +177,25 @@ public class SiteAddressTests(BlueIdApiFactory factory)
     }
 
     [Fact]
+    public async Task BlueAdmin_links_to_the_callers_organisation()
+    {
+        await NamesAsync();
+        async Task<Dictionary<string, string?>> LinksAsync(string tenant)
+        {
+            using var client = factory.CreateClient();
+            client.DefaultRequestHeaders.Authorization = new("Bearer", factory.BlueId.AccessToken(
+                FakeBlueId.Person.Member(roles: ["Drive.Admin", "Site.Admin"], tenant: tenant), scope: "openid drive.admin"));
+            var body = await (await client.GetAsync("/blueadmin/v1/links")).ReadJsonAsync();
+            return body.GetProperty("data").GetProperty("items").EnumerateArray()
+                .ToDictionary(i => i.GetProperty("key").GetString()!, i => i.TryGetProperty("url", out var url) ? url.GetString() : null);
+        }
+        var links = await LinksAsync(FakeBlueId.TenantA);
+        links["site_admin"].Should().Be(A + "/sites/admin/sites");
+        links["admin_center"].Should().NotContain("bluesite").And.EndWith("/admin/dashboard");
+        (await LinksAsync(FakeBlueId.TenantB))["site_admin"].Should().Be(B + "/sites/admin/sites");
+    }
+
+    [Fact]
     public async Task Names_come_from_BlueID()
     {
         await NamesAsync();

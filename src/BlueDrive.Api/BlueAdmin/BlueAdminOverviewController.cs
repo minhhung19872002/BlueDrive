@@ -5,6 +5,7 @@ using BlueDrive.Domain.Enums;
 using BlueDrive.Infrastructure.Office;
 using Hangfire;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.Filters;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Options;
@@ -111,12 +112,22 @@ public sealed class BlueAdminOverviewController(IAppDbContext db, ISettingsServi
     private string T(string key) => BlueAdminText.Get(key, Lang);
 }
 
-/// <summary>Absolute addresses of BlueDrive's web pages (<c>App:PublicBaseUrl</c>), for deep links.</summary>
-public sealed class BlueAdminLinks(IConfiguration config)
+/// <summary>
+/// Absolute addresses of web pages, for deep links: BlueDrive's (<c>App:PublicBaseUrl</c>), and for BlueSite's screens the organisation's own
+/// address when it has one. One per request; as a filter it reads that address before the action runs.
+/// </summary>
+public sealed class BlueAdminLinks(IConfiguration config, ISiteAddresses addresses, IAppDbContext db) : IAsyncActionFilter
 {
     private readonly string _base = (config["App:PublicBaseUrl"] ?? "http://localhost").TrimEnd('/');
+    private string? _sites;
 
-    public string Web(string path) => _base + path;
+    public string Web(string path) => (path.StartsWith("/sites/", StringComparison.Ordinal) ? _sites ?? _base : _base) + path;
+
+    public async Task OnActionExecutionAsync(ActionExecutingContext context, ActionExecutionDelegate next)
+    {
+        _sites = await addresses.UrlAsync(db.TenantId, context.HttpContext.RequestAborted);
+        await next();
+    }
 }
 
 /// <summary>
