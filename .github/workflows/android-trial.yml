@@ -1,0 +1,33 @@
+# Android trial APK, by hand: proves the native build works and gives an APK to try on an emulator or a phone.
+#   Signed with React Native's public debug key and built without google-services.json (no push notifications):
+#   never publish it. Releases are built by scripts/build-apk.ps1 and signed by scripts/sign-apk.ps1, whose key stays off GitHub.
+name: Android trial APK
+
+on:
+  workflow_dispatch:
+    inputs:
+      abis:
+        description: 'ABI (x86_64: máy ảo; arm64-v8a: điện thoại)'
+        default: x86_64
+        type: choice
+        options: [x86_64, arm64-v8a]
+
+permissions:
+  contents: read
+
+jobs:
+  apk:
+    name: Trial APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - name: Build
+        shell: pwsh
+        run: ./scripts/build-apk.ps1 -Abis ${{ inputs.abis }}
+      - uses: actions/upload-artifact@v7
+        with:
+          name: bluedrive-trial-${{ inputs.abis }}
+          path: mobile/build-output/*.apk
+          retention-days: 3
+          if-no-files-found: error
