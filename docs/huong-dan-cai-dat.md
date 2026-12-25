@@ -102,6 +102,20 @@ Sinh khóa chủ: Linux `head -c 32 /dev/urandom | base64`; PowerShell `[Convert
 | Email (SMTP) | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_FROM` |
 | Dữ liệu mẫu | `scripts/seed.ps1` (`SEED_DEMO=true`): mỗi tổ chức BlueID có ≥ 3 người được cấp `drive.standard` nhận 2 Space, tệp mẫu các loại, một site BlueSite sau vòng đồng bộ danh bạ kế tiếp; không tạo tài khoản nào |
 
+### 5a. BlueSite ở địa chỉ riêng của từng tổ chức (tuỳ chọn, mặc định tắt)
+
+Mỗi tổ chức có `https://<tên ngắn>.bluesite.example.com`; `https://bluesite.example.com` đăng nhập rồi đưa người dùng tới địa chỉ của tổ chức họ.
+Tên ngắn đặt ở BlueID (hợp đồng 1.80), BlueDrive tự lấy theo. Làm theo thứ tự, mỗi bước chưa đổi gì với người đang dùng cho tới bước 4:
+
+1. **DNS**: bản ghi `bluesite.example.com` và `*.bluesite.example.com` trỏ về máy chủ.
+2. **BlueID**: thêm vào ứng dụng BlueDrive địa chỉ nhận đăng nhập `https://bluesite.example.com/signin-oidc` và địa chỉ sau đăng xuất
+   `https://bluesite.example.com/signout-callback-oidc`. Chỉ hai địa chỉ này, không cần địa chỉ của từng tổ chức.
+3. **Chứng chỉ và proxy**: theo `deploy/examples/bluesite.caddy`. Sao lưu cấu hình, `caddy validate`, rồi `caddy reload`.
+4. `BLUESITE_URL=https://bluesite.example.com` trong `.env`, rồi `docker compose up -d`.
+
+Sau khi bật: mở `https://<tên>.bluesite.example.com` và đăng nhập; người của tổ chức khác phải bị từ chối; tên không có thật phải báo không tìm thấy.
+Link `…/sites/…` cũ của BlueDrive vẫn mở được. Muốn tắt: để trống `BLUESITE_URL`, `docker compose up -d`; dữ liệu không đổi.
+
 ## 6. Kiểm tra sau cài đặt
 
 ```bash

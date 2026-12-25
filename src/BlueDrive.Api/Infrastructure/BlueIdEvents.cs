@@ -23,7 +23,7 @@ namespace BlueDrive.Api.Infrastructure;
 /// API nodes at once, ends the same ("at least once", no distributed lock in the package).
 /// </summary>
 public sealed class BlueDriveEventHandler(IServiceScopeFactory scopes, IBlueIdRevocations revocations, HubConnections hubs, ITenantStore tenants,
-    ILogger<BlueDriveEventHandler> log) : IBlueIdEventHandler
+    ISiteAddresses addresses, ILogger<BlueDriveEventHandler> log) : IBlueIdEventHandler
 {
     public async Task HandleAsync(BlueIdEvent e, CancellationToken ct)
     {
@@ -35,6 +35,15 @@ public sealed class BlueDriveEventHandler(IServiceScopeFactory scopes, IBlueIdRe
                 await tenants.SetStatusAsync(suspendedOrResumed, e.Type == "tenant.suspended" ? TenantStatus.Suspended : TenantStatus.Active, ct);
                 await hubs.CloseRevokedAsync(revocations, ct);
                 return;
+            case "tenant.slug_changed" when tenantId is { } renamed:
+                // The organisation's name in BlueSite's addresses (contract 1.80, 13.53).
+                if (!await addresses.FollowAsync(renamed, Text(e.Payload, "slug"), Text(e.Payload, "previousSlug") is { } previous ? [previous] : [], ct))
+                    log.LogWarning("Tên ngắn mới của tổ chức {Tid} đang thuộc tổ chức khác ở đây: giữ tên cũ", renamed);
+                return;
+            case "tenant.subscription_changed":
+                // Perhaps a new organisation: the round reads its name, so its BlueSite address works from the start.
+                await using (var scope = scopes.CreateAsyncScope()) scope.ServiceProvider.GetRequiredService<BlueIdDirectorySync>().RequestRun();
+                break;
             case "tenant.deleted":
                 // Every token of the tenant is refused for good (recorded by the package, docs/11 7); its data, files and key go in a
                 // background job (step B8d) — once: a duplicate event finds the tenant already deleted.
@@ -101,6 +110,9 @@ public sealed class BlueDriveEventHandler(IServiceScopeFactory scopes, IBlueIdRe
                 break;
         }
     }
+
+    private static string? Text(JsonElement payload, string name) =>
+        payload.ValueKind == JsonValueKind.Object && payload.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() : null;
 
     private static bool Bool(JsonElement payload, string name) =>
         payload.ValueKind == JsonValueKind.Object && payload.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.True;

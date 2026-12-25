@@ -29,8 +29,18 @@ public static partial class AnonymousTenantResolution
     /// <summary>After authentication: only BlueID installations serve several tenants.</summary>
     public static void UseAnonymousTenantResolution(this IApplicationBuilder app) => app.Use(async (ctx, next) =>
     {
-        if (ctx.User.Identity?.IsAuthenticated != true && await TenantOfAsync(ctx) is { } tenant)
-            ctx.RequestServices.GetRequiredService<ITenantSwitch>().Use(tenant);
+        if (ctx.User.Identity?.IsAuthenticated != true)
+        {
+            var named = await TenantOfAsync(ctx);
+            // At an organisation's BlueSite address: that organisation, and nothing of another one's.
+            var site = ctx.SiteHost().Kind == SiteHostKind.Site ? ctx.SiteHost().TenantId : null;
+            if (site is not null && named is not null && named != site)
+            {
+                await SiteHosts.RefuseAsync(ctx, 404, "Không tìm thấy trang.");
+                return;
+            }
+            if ((named ?? site) is { } tenant) ctx.RequestServices.GetRequiredService<ITenantSwitch>().Use(tenant);
+        }
         await next();
     });
 

@@ -24,6 +24,8 @@ public static class ErrorCodes
     public const string DiskFull = "disk_full";
     public const string NotLicensed = "not_licensed";
     public const string ProductNotLicensed = "product_not_licensed";
+    /// <summary>The address is one organisation's BlueSite, the signed-in person belongs to another.</summary>
+    public const string WrongTenant = "wrong_tenant";
     public const string InsufficientScope = "insufficient_scope";
     /// <summary>A site locked "no access" (S-113); <c>redirectUrl</c> when the organisation sends such visits elsewhere.</summary>
     public const string SiteLocked = "site_locked";

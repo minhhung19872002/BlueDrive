@@ -38,6 +38,11 @@ export default function TenantsPage() {
       dataIndex: 'status',
       render: (status: TenantStatus) => <Tag color={STATUS_COLORS[status]}>{t(STATUS_KEYS[status])}</Tag>,
     },
+    {
+      title: t('platform.siteName'),
+      dataIndex: 'sitesUrl',
+      render: (url?: string | null) => (url ? <Typography.Link href={url} target="_blank" rel="noreferrer">{url.replace('https://', '')}</Typography.Link> : '—'),
+    },
     { title: t('platform.created'), dataIndex: 'createdAt', render: (v: string) => formatDateTime(v) },
     {
       title: t('platform.provisioned'),

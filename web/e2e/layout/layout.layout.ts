@@ -3,6 +3,7 @@ import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
 import { measureLayout, type LayoutProblem } from './measure'
 import { IDS, mockApi, unknownPaths } from './mockApi'
+import { VIEWPORTS } from './viewports'
 
 /**
  * Responsive layout: every screen at phone, tablet, laptop and desktop sizes, light and dark, must not scroll sideways,
@@ -11,12 +12,6 @@ import { IDS, mockApi, unknownPaths } from './mockApi'
  * LAYOUT_AUDIT=1 records every finding and a screenshot per screen in layout-report/ instead of failing.
  */
 
-export const VIEWPORTS = [
-  { name: 'phone', width: 375, height: 812 },
-  { name: 'tablet', width: 768, height: 1024 },
-  { name: 'laptop', width: 1366, height: 768 },
-  { name: 'desktop', width: 1920, height: 1080 },
-] as const
 const SCHEMES = ['light', 'dark'] as const
 const AUDIT = process.env.LAYOUT_AUDIT === '1'
 const REPORT = join(import.meta.dirname, '..', '..', 'layout-report')

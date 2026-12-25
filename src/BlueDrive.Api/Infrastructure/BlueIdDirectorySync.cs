@@ -16,7 +16,7 @@ namespace BlueDrive.Api.Infrastructure;
 /// at once (<see cref="BlueIdDirectoryEvents"/>); the delta is what makes the copy right in the end (docs/11 7: "Trạng thái đúng luôn đọc
 /// lại được ở /directory/v1").
 /// </summary>
-public sealed class BlueIdDirectorySync(IServiceScopeFactory scopes, BlueIdSettings settings, IBlueIdTenants tenants, ITenantStore served, IBlueIdRevocations revocations, HubConnections hubs, TimeProvider clock,
+public sealed class BlueIdDirectorySync(IServiceScopeFactory scopes, BlueIdSettings settings, IBlueIdTenants tenants, ITenantStore served, ISiteAddresses addresses, IBlueIdRevocations revocations, HubConnections hubs, TimeProvider clock,
     ILogger<BlueIdDirectorySync> log) : BackgroundService
 {
     public static readonly string[] Kinds = ["orgUnits", "users", "groups"];
@@ -66,10 +66,15 @@ public sealed class BlueIdDirectorySync(IServiceScopeFactory scopes, BlueIdSetti
         string? cursor = null;
         do
         {
-            var page = await tenants.ListAsync(cursor, ct);
+            var page = await tenants.ListAsync(cursor, includeSuspended: true, ct);
             foreach (var t in page.Items)
             {
-                if (Tenancy.FromBlueId(t.Id) is not { } id || !ours.TryGetValue(id, out var known)) continue;
+                if (Tenancy.FromBlueId(t.Id) is not { } id) continue;
+                // The organisation's name in BlueSite's addresses (contract 1.80, 13.53), also of one nobody has signed in from yet: its address
+                // may be where its first person comes. An answer without a name says nothing.
+                if (t.Slug is not null && !await addresses.FollowAsync(id, t.Slug, t.FormerSlugs, ct))
+                    log.LogWarning("Tên ngắn của tổ chức {Tid} đang thuộc tổ chức khác ở đây: giữ tên cũ", id);
+                if (!ours.TryGetValue(id, out var known)) continue;
                 if (known == TenantStatus.Active && t.Status == "SUSPENDED")
                 {
                     await revocations.SuspendTenantAsync(id.ToString(), at, ct);

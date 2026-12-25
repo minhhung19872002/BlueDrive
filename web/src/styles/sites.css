@@ -150,3 +150,10 @@
 /* SP-025: the heading font of the site (its text font is set on .bs-site and in the AntD theme). */
 .bs-site.bs-site :is(h1, h2, h3, h4, h5, h6) { font-family: var(--site-heading-font, inherit); }
 .bs-font-preview { border: 1px solid var(--bd-border, #d9d9d9); border-radius: 6px; padding: 8px 12px; }
+
+/* BlueSite at its own address (SiteLayout): its menu lies in the header. */
+.bs-app-menu { flex: 1 1 0; min-width: 0; }
+.bs-app-menu .ant-menu-horizontal { border-bottom: 0; background: transparent; line-height: calc(var(--bd-header-height) - 2px); }
+.bs-app-search { flex: 0 1 300px; min-width: 160px; }
+@media (max-width: 991px) { .bs-app-search { flex: 1 1 0; } }
+.bs-app-header + .bd-main .bd-content { padding-top: 16px; }

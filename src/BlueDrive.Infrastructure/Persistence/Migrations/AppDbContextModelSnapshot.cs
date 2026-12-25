@@ -7216,6 +7216,39 @@ namespace BlueDrive.Infrastructure.Persistence.Migrations
                     b.ToTable("site_requests", "site");
                 });
 
+            modelBuilder.Entity("BlueDrive.Domain.Entities.SiteSignInCode", b =>
+                {
+                    b.Property<string>("CodeHash")
+                        .HasColumnType("text")
+                        .HasColumnName("code_hash");
+
+                    b.Property<DateTime>("ExpiresAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("expires_at");
+
+                    b.Property<string>("NonceHash")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("nonce_hash");
+
+                    b.Property<byte[]>("Payload")
+                        .IsRequired()
+                        .HasColumnType("bytea")
+                        .HasColumnName("payload");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.HasKey("CodeHash")
+                        .HasName("pk_site_sign_in_codes");
+
+                    b.HasIndex("ExpiresAt")
+                        .HasDatabaseName("ix_site_sign_in_codes_expires_at");
+
+                    b.ToTable("site_sign_in_codes", (string)null);
+                });
+
             modelBuilder.Entity("BlueDrive.Domain.Entities.SiteTemplate", b =>
                 {
                     b.Property<Guid>("Id")
@@ -8290,6 +8323,36 @@ namespace BlueDrive.Infrastructure.Persistence.Migrations
                         .HasName("pk_tenant_settings");
 
                     b.ToTable("tenant_settings", (string)null);
+                });
+
+            modelBuilder.Entity("BlueDrive.Domain.Entities.TenantSiteName", b =>
+                {
+                    b.Property<string>("Name")
+                        .HasMaxLength(63)
+                        .HasColumnType("character varying(63)")
+                        .HasColumnName("name");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<bool>("IsCurrent")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_current");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.HasKey("Name")
+                        .HasName("pk_tenant_site_names");
+
+                    b.HasIndex("TenantId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_tenant_site_names_tenant_id")
+                        .HasFilter("is_current");
+
+                    b.ToTable("tenant_site_names", (string)null);
                 });
 
             modelBuilder.Entity("BlueDrive.Domain.Entities.TermGroup", b =>

@@ -144,6 +144,8 @@ public static class ApiSetup
         });
         // Inside request logging so handled exceptions (4xx ProblemDetails) are logged with their real status, not as 500.
         app.UseExceptionHandler();
+        // Which address this is (BlueDrive's, BlueSite's common one, one organisation's BlueSite), before anything answers.
+        app.UseSiteHosts();
 
         app.UseSwagger(o => o.RouteTemplate = "api/swagger/{documentName}/swagger.json");
         app.UseSwaggerUI(o =>
@@ -168,11 +170,13 @@ public static class ApiSetup
         // Requests without a person run in the tenant of the object they name (step B8c-2).
         app.UseAnonymousTenantResolution();
         app.UseAuthorization();
+        app.UseSiteHostTenant();
         app.UseNetworkLocation();
         app.UseUnmanagedDevices();
         app.UseRateLimiter();
         app.MapControllers();
         app.MapBlueIdBff();
+        app.MapSiteDomainCheck();
         app.MapHub<BlueDrive.Api.Realtime.NotificationHub>("/hubs/notifications");
         app.MapHub<BlueDrive.Api.Realtime.SyncHub>("/hubs/sync");
         app.MapBlueDriveTus();

@@ -2031,6 +2031,7 @@
     "hint": "Mọi tổ chức (tenant BlueID) mà BlueDrive phục vụ. Chỉ người vận hành nền tảng thấy danh sách này; quản trị viên của một tổ chức chỉ thấy tổ chức của mình.",
     "id": "Mã tổ chức",
     "name": "Tên",
+    "siteName": "Địa chỉ BlueSite",
     "status": "Trạng thái",
     "statusActive": "Đang hoạt động",
     "statusSuspended": "Tạm ngừng",
@@ -2108,5 +2109,14 @@
     "none": "Chưa ai mở tệp này.",
     "more": "Xem tất cả ({{count}})",
     "hint": "Chỉ người sửa được tệp mới thấy danh sách này."
+  },
+  "siteApp": {
+    "menu": "Menu BlueSite",
+    "lists": "Danh sách của tôi",
+    "requests": "Yêu cầu tạo site của tôi",
+    "manage": "Quản lý",
+    "toDrive": "Mở BlueDrive",
+    "unknownTitle": "Không có BlueSite nào ở địa chỉ này",
+    "unknownDescription": "Hãy kiểm tra lại địa chỉ, hoặc hỏi người đã gửi cho bạn."
   }
 }

@@ -8,6 +8,7 @@ import { Link } from 'react-router-dom'
 import { listHubs, listSites, siteKeys, type SiteCard, type SiteType } from '@/api/sites'
 import { getNews } from '@/api/news'
 import { listRecent } from '@/api/drive'
+import { hostKind } from '@/api/identity'
 import { listRecentLists } from '@/api/lists'
 import { listSavedForLater } from '@/api/pages'
 import { GlobalNavigationEditor } from '@/features/sites/GlobalNavigation'
@@ -58,6 +59,9 @@ function SiteCardView({ site }: { site: SiteCard }) {
 export default function SitesStartPage() {
   const { t } = useTranslation()
   const entitlements = useEntitlements()
+  // At BlueSite's own address these are in its menu.
+  const own = hostKind() === 'site'
+  const admin = !own && entitlements.data?.canAdministerSites
   const [kind, setKind] = useState<Kind>('frequent')
   const [query, setQuery] = useState('')
   const [creating, setCreating] = useState(false)
@@ -81,17 +85,19 @@ export default function SitesStartPage() {
         description={t('sites.start.description')}
         extra={
           <Space wrap>
-            <SiteSearchBox className="bs-search-wide" />
-            <Link to="/sites/requests">
-              <Button>{t('sites.requests.mine')}</Button>
-            </Link>
+            {!own && <SiteSearchBox className="bs-search-wide" />}
+            {!own && (
+              <Link to="/sites/requests">
+                <Button>{t('sites.requests.mine')}</Button>
+              </Link>
+            )}
             {entitlements.data?.canAdministerSites && <Button onClick={() => setGlobalNav(true)}>{t('hubs.global')}</Button>}
-            <Link to="/sites/developer"><Button>{t('siteAdmin.developer.title')}</Button></Link>
-            <Link to="/sites/admin/term-store"><Button>{t('taxonomy.title')}</Button></Link>
-            {entitlements.data?.canAdministerSites && <Link to="/sites/admin/sites"><Button>{t('siteAdmin.title')}</Button></Link>}
-            {entitlements.data?.canAdministerSites && <Link to="/sites/admin/search"><Button>{t('siteSearch.admin.open')}</Button></Link>}
-            {entitlements.data?.canAdministerSites && <Link to="/sites/admin/content-types"><Button>{t('taxonomy.contentTypes')}</Button></Link>}
-            {entitlements.data?.canAdministerSites && (
+            {!own && <Link to="/sites/developer"><Button>{t('siteAdmin.developer.title')}</Button></Link>}
+            {!own && <Link to="/sites/admin/term-store"><Button>{t('taxonomy.title')}</Button></Link>}
+            {admin && <Link to="/sites/admin/sites"><Button>{t('siteAdmin.title')}</Button></Link>}
+            {admin && <Link to="/sites/admin/search"><Button>{t('siteSearch.admin.open')}</Button></Link>}
+            {admin && <Link to="/sites/admin/content-types"><Button>{t('taxonomy.contentTypes')}</Button></Link>}
+            {admin && (
               <Link to="/sites/admin/requests">
                 <Button>{t('sites.requests.pendingTitle')}</Button>
               </Link>

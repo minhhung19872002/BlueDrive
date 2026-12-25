@@ -237,6 +237,8 @@ export interface TenantRow {
   isPlatform: boolean
   activeUsers: number
   storageBytes: number
+  /** The organisation's own BlueSite address (its name is BlueID's). */
+  sitesUrl?: string | null
 }
 
 // ---------- Notifications ----------

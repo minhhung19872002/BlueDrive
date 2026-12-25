@@ -13,7 +13,7 @@ import './styles/lists.css'
 import 'highlight.js/styles/github.css'
 import './i18n'
 import { watchIconNames } from './a11y/iconNames'
-import { loadIdentity } from './api/identity'
+import { hostKind, loadIdentity, movedTo } from './api/identity'
 import AntdAppBridge from './components/AntdAppBridge'
 import LocaleRoot from './components/LocaleRoot'
 import { queryClient } from './queryClient'
@@ -27,7 +27,22 @@ watchIconNames()
 // Tokens of the former built-in sign-in, left in the browser by an older version.
 localStorage.removeItem('bluedrive-auth')
 
-void loadIdentity().then(() => createRoot(document.getElementById('root')!).render(
+/** Addresses that only lead elsewhere: BlueSite's common one (sign in, then the organisation's own) and a name that was changed. */
+function leaves(): boolean {
+  const { pathname, search, hash } = window.location
+  if (hostKind() === 'moved' && movedTo()) window.location.replace(`${movedTo()}${pathname}${search}${hash}`)
+  else if (hostKind() === 'root' && pathname !== '/login') window.location.replace(`/api/v1/auth/signin?${new URLSearchParams({ returnUrl: pathname + search }).toString()}`)
+  else return false
+  return true
+}
+
+void loadIdentity().then(() => {
+  if (leaves()) return
+  if (hostKind() !== 'drive') {
+    document.title = 'BlueSite'
+    document.querySelector('link[rel="icon"]')?.setAttribute('href', '/bluesite.svg')
+  }
+  createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <LocaleRoot>
       <AntApp>
@@ -40,4 +55,5 @@ void loadIdentity().then(() => createRoot(document.getElementById('root')!).rend
       </AntApp>
     </LocaleRoot>
   </StrictMode>,
-))
+  )
+})

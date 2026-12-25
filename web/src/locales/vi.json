@@ -141,6 +141,10 @@
     "licenseCheckAgain": "Kiểm tra lại",
     "noOrganizationTitle": "Tài khoản không thuộc tổ chức nào",
     "noOrganizationDescription": "BlueDrive được dùng qua một tổ chức. Hãy đăng nhập bằng tài khoản công việc.",
+    "wrongTenantTitle": "Địa chỉ này thuộc tổ chức khác",
+    "wrongTenantDescription": "Tài khoản của bạn không dùng được ở đây. Hãy dùng tài khoản của tổ chức có địa chỉ này, hoặc mở BlueSite của tổ chức bạn.",
+    "noSiteAddressTitle": "Tổ chức của bạn chưa có địa chỉ BlueSite",
+    "noSiteAddressDescription": "Các site của tổ chức nằm trong BlueDrive. Hãy hỏi quản trị viên nếu bạn cần địa chỉ riêng.",
     "signInFailedTitle": "Không đăng nhập được",
     "signInFailedDescription": "Việc đăng nhập đã bị hủy hoặc chưa hoàn tất. Vui lòng thử lại.",
     "forbiddenDescription": "Bạn không có quyền truy cập chức năng này. Vui lòng liên hệ quản trị viên nếu cần cấp quyền."

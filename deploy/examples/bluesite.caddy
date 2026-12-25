@@ -1,0 +1,28 @@
+# BlueSite at addresses of its own (docs/huong-dan-cai-dat.md 5a), for the Caddy that terminates TLS in front of BlueDrive.
+#
+# 1. In the MAIN Caddyfile, first block of the file (global options). A certificate is then requested only for names BlueDrive knows;
+#    without this check anyone could point names here and use up the certificate limits.
+#
+#    {
+#        on_demand_tls {
+#            ask http://bluedrive-reverse-proxy-1/internal/site-domain
+#        }
+#    }
+#
+# 2. This file beside the other sites. bluedrive-reverse-proxy-1:80 is BlueDrive's own proxy on the shared Docker network.
+# 3. caddy validate --config /etc/caddy/Caddyfile, then caddy reload: no restart, the other sites keep running.
+
+bluesite.example.com {
+	reverse_proxy bluedrive-reverse-proxy-1:80 {
+		flush_interval -1
+	}
+}
+
+*.bluesite.example.com {
+	tls {
+		on_demand
+	}
+	reverse_proxy bluedrive-reverse-proxy-1:80 {
+		flush_interval -1
+	}
+}

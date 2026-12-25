@@ -33,9 +33,6 @@ import {
   PushpinOutlined,
   QuestionCircleOutlined,
   TeamOutlined,
-  TranslationOutlined,
-  BgColorsOutlined,
-  CheckOutlined,
   UploadOutlined,
   UserOutlined,
 } from '@ant-design/icons'
@@ -54,8 +51,6 @@ import PageLoading from '@/components/PageLoading'
 import StorageUsage from '@/components/StorageUsage'
 import { useMyWorkspaces } from '@/features/drive/hooks'
 import { useEntitlements } from '@/features/sites/hooks'
-import { rememberLanguage, type AppLanguage } from '@/i18n'
-import { useAppearance, type Appearance } from '@/stores/appearance'
 import DriveGlobalHost from '@/features/drive/upload/DriveGlobalHost'
 import { useOfficeHeaderMenu } from '@/features/office/useOfficeNewMenu'
 import { useUploadLauncher } from '@/features/drive/upload/useUploadLauncher'
@@ -64,6 +59,7 @@ import { listQuickAccess, QUICK_ACCESS_KEY } from '@/api/drive'
 import { useBranding } from '@/hooks/useLookups'
 import { useLogout } from '@/hooks/useLogout'
 import { useAuthStore } from '@/stores/auth'
+import { useDisplayMenu } from './useDisplayMenu'
 import {
   ADMIN_MENU_KEY,
   AdminGroupIcon,
@@ -114,7 +110,7 @@ function SiderContent({ collapsed, items, selectedKey, defaultOpenKeys, onNaviga
 }
 
 export default function MainLayout() {
-  const { t, i18n } = useTranslation()
+  const { t } = useTranslation()
   const navigate = useNavigate()
   const { pathname } = useLocation()
   const screens = Grid.useBreakpoint()
@@ -232,7 +228,13 @@ export default function MainLayout() {
     return items
   }, [pathname, t])
 
+  // BlueSite at an address of its own: this menu entry is the way there.
+  const sitesUrl = entitlements.data?.sitesUrl
   const goTo = (path: string) => {
+    if (path === '/sites' && sitesUrl) {
+      window.location.assign(sitesUrl)
+      return
+    }
     navigate(path.startsWith(QUICK_ACCESS_PREFIX) ? path.slice(QUICK_ACCESS_PREFIX.length) : path)
     setDrawerOpen(false)
   }
@@ -255,8 +257,7 @@ export default function MainLayout() {
     },
   }
 
-  const appearance = useAppearance((s) => s.choice)
-  const setAppearance = useAppearance((s) => s.setChoice)
+  const display = useDisplayMenu()
   const userMenu: MenuProps = {
     items: [
       { key: '/profile', icon: <UserOutlined />, label: t('header.profile') },
@@ -266,38 +267,16 @@ export default function MainLayout() {
       { key: '/support', icon: <CustomerServiceOutlined />, label: t('header.support') },
       { key: 'feedback', icon: <MessageOutlined />, label: t('feedback.menu') },
       { key: '/reports', icon: <FileDoneOutlined />, label: t('ops.menu.reports') },
-      {
-        key: 'language',
-        icon: <TranslationOutlined />,
-        label: t('header.language'),
-        children: [
-          { key: 'lang:en', label: 'English' },
-          { key: 'lang:vi', label: 'Tiếng Việt' },
-        ],
-      },
-      {
-        key: 'appearance',
-        icon: <BgColorsOutlined />,
-        label: t('header.appearance.title'),
-        children: (['system', 'light', 'dark'] as const).map((a) => ({
-          key: `look:${a}`,
-          label: t(`header.appearance.${a}`),
-          icon: appearance === a ? <CheckOutlined /> : <span className="bd-menu-icon-space" aria-hidden />,
-        })),
-      },
+      ...display.items,
       { type: 'divider' },
       { key: 'logout', icon: <LogoutOutlined />, label: t('header.logout'), danger: true },
     ],
     onClick: ({ key }) => {
+      if (display.handle(key)) return
       if (key === 'logout') void logout()
       else if (key === 'feedback') setFeedbackOpen(true)
       else if (key === 'help') setHelpOpen(true)
-      else if (key.startsWith('look:')) setAppearance(key.slice(5) as Appearance)
-      else if (key.startsWith('lang:')) {
-        const lang = key.slice(5) as AppLanguage
-        rememberLanguage(lang)
-        void i18n.changeLanguage(lang)
-      } else navigate(key)
+      else navigate(key)
     },
   }
 
@@ -359,7 +338,7 @@ export default function MainLayout() {
               {!compactActions && t('header.new')}
             </Button>
           </Dropdown>
-          {entitlements.data?.sites && <AppBarButton />}
+          {entitlements.data?.sites && !sitesUrl && <AppBarButton />}
           <AppLauncher />
           <NotificationBell />
           {/* On a phone help is in the account menu: the header has no room left. */}

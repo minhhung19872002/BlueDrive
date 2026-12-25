@@ -141,6 +141,10 @@
     "licenseCheckAgain": "Check again",
     "noOrganizationTitle": "Your account doesn't belong to an organization",
     "noOrganizationDescription": "BlueDrive is used through an organization. Sign in with your work account.",
+    "wrongTenantTitle": "This address belongs to another organization",
+    "wrongTenantDescription": "Your account can't be used here. Use an account of the organization this address belongs to, or open your own organization's BlueSite.",
+    "noSiteAddressTitle": "Your organization has no BlueSite address yet",
+    "noSiteAddressDescription": "Its sites are in BlueDrive. Ask the administrator if you expected an address of your own.",
     "signInFailedTitle": "You couldn't be signed in",
     "signInFailedDescription": "The sign-in was canceled or didn't finish. Please try again.",
     "forbiddenDescription": "You don't have access to this feature. Contact your administrator if you need access."

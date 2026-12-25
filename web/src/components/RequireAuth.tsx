@@ -3,7 +3,7 @@ import { Button, Result, Spin } from 'antd'
 import { useQuery } from '@tanstack/react-query'
 import { isAxiosError } from 'axios'
 import { useTranslation } from 'react-i18next'
-import { useNavigate } from 'react-router-dom'
+import { Navigate, useNavigate } from 'react-router-dom'
 import { getMe } from '@/api/auth'
 import { getErrorMessage } from '@/api/errors'
 import { useAuthStore } from '@/stores/auth'
@@ -81,6 +81,7 @@ function BffSession({ children }: { children: ReactNode }) {
   const code = isAxiosError(me.error) ? (me.error.response?.data as { code?: string } | undefined)?.code : undefined
   if (code === 'network_location') return <OutsideNetwork error={me.error} onRetry={() => void me.refetch()} />
   if (code === 'unmanaged_device') return <ForeignDevice error={me.error} />
+  if (code === 'wrong_tenant') return <Navigate to="/login?error=wrong_tenant" replace />
   if (!me.data) return <Spin fullscreen />
   return <>{children}</>
 }

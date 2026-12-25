@@ -1733,3 +1733,23 @@ Mã ở `src/BlueDrive.Api/BlueAdmin/`, phép thử `BlueAdminContractTests`.
   office.bluestar.com.vn (08/12) chưa có các sửa đổi này: phải cập nhật nó trước rồi mới bật `office.open_in_blueoffice`.
 - **Bật BlueOffice không làm mất chỗ sửa ODF (2026-12-25).** BlueOffice chỉ mở xem odt, ods, odp (và doc, xls, ppt). `GET /wopi/extensions` thêm `edit`;
   khi bật công tắc, loại BlueOffice không sửa được mà trình soạn có sẵn sửa được thì vẫn mở ở trình soạn có sẵn.
+- **BlueSite ở địa chỉ riêng của từng tổ chức (2026-12-25, chủ sản phẩm yêu cầu; công tắc `BLUESITE_URL`, mặc định tắt).** `<tên>.bluesite.…` như
+  `<tên>.sharepoint.com`: cùng kho mã, cùng máy chủ, giao diện và menu riêng, BlueDrive chỉ còn một lối sang.
+  - **Tên máy chủ chọn tổ chức, thẻ phải cùng tổ chức đó.** Lệch thì 403 `wrong_tenant` trước mọi handler (`UseSiteHostTenant`), kể cả thẻ bearer và hub.
+    Người chưa đăng nhập ở địa chỉ của tổ chức A không mở được liên kết công khai của B (404). Tên không có, tên dành riêng, `xn--`: cùng một câu 404.
+  - **Tên ngắn là của BlueID** (hợp đồng 1.80, mục 13.53): `tenant_site_names` chỉ là bản sao, theo sự kiện `tenant.slug_changed` và vòng đồng bộ;
+    không có màn hình sửa ở BlueDrive. Tên cũ dẫn tới tên mới, không bao giờ cấp cho tổ chức khác.
+  - **Đăng nhập**: BlueID chỉ biết một địa chỉ nhận chung. Địa chỉ của tổ chức đặt cookie nonce rồi đi qua địa chỉ chung; phiên về bằng mã dùng một lần
+    (60 giây, lưu dạng băm, nội dung mã hoá) đổi được chỉ ở đúng địa chỉ và đúng trình duyệt đã bắt đầu. Địa chỉ chung không giữ phiên. Nó trả trang 200
+    tự chuyển vì CSP `form-action` của trang BlueID chặn 302 sang máy chủ khác. Cookie phiên là `__Host-`, không `Domain`: phiên ở tổ chức này không tới
+    tổ chức khác, cũng không chung với BlueDrive (đăng nhập BlueID vẫn chung nên không phải gõ lại mật khẩu).
+  - **Chỉ `/sites`, `/lists` và xem tệp ở địa chỉ BlueSite**; liên kết chia sẻ, soạn Office và màn hình BlueDrive chuyển về BlueDrive. Link cũ giữ nguyên.
+  - Hub SignalR kiểm `Origin` cùng máy chủ: cookie của hai địa chỉ con cùng site nên `SameSite` không ngăn được.
+  - Chứng chỉ theo tên: `GET /internal/site-domain` chỉ đồng ý với tên có thật; nginx trả 404 cho đường dẫn này ở mọi tên miền công khai.
+- **Gói `BlueID.AspNetCore` 1.38 → 1.80 (2026-12-25).** Lấy `Slug`, `FormerSlugs`, và `includeSuspended` (trước đó tổ chức tạm ngưng không có trong danh sách
+  nên vòng đồng bộ không bù được sự kiện tạm ngưng bị lỡ). Dữ liệu thu hồi giữ 31 ngày thay vì 75 phút.
+- **APK phát hành ký bằng khoá riêng (2026-12-25).** 1.0.0 ký bằng khoá debug mẫu của React Native, ai cũng có. Từ 1.1.0 `scripts/sign-apk.ps1` ký bằng khoá ở
+  `~/.bluedrive-keys` (ngoài kho mã, phải sao lưu). Mã ứng dụng cũng đổi (`vn.gov.danso.bluedrive` → `vn.bluestar.bluedrive`) nên 1.1.0 cài cạnh bản cũ:
+  người dùng gỡ bản 1.0.0.
+- **Tổ chức nền tảng ở bản thật có giấy phép (2026-12-25, chủ dự án làm).** `drive.standard` và `site.standard` 10 chỗ, 2 người được cấp, vai trò
+  `Drive.Admin` / `Site.Admin`.

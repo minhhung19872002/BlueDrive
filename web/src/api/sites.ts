@@ -13,6 +13,8 @@ export interface SiteEntitlements {
   siteCreation: 'everyone' | 'approval' | 'admins'
   canCreateSites: boolean
   canAdministerSites: boolean
+  /** The organisation's own BlueSite address; absent when its sites are part of BlueDrive's. */
+  sitesUrl?: string | null
 }
 
 export interface ThemePalette {

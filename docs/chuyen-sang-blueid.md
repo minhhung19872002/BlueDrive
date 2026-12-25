@@ -219,6 +219,12 @@ BlueMail (5173) cộng cookie OIDC của Drive làm `/signin-oidc` trả **431**
 `Wopi:Issuer` = `http://localhost:5132` (`appsettings.Development.json`), khớp `BaseUrl` khai ở BlueOffice dev. E2E `wopi.spec.ts` (mở .docx
 bằng BlueOffice để xem, rồi sửa + Ctrl+S → phiên bản mới; BlueOffice dev chạy ở 5310) chỉ chạy khi `E2E_BLUEOFFICE=1`, CI bỏ qua.
 
+**BlueSite ở địa chỉ riêng** (`Sites__BaseUrl=https://bluesite.blue.test`, đã đăng ký ở BlueID dev): cookie `__Host-` cần HTTPS và CSP thật chỉ có ở bản dựng, nên
+chạy bản dựng sau `deploy/nginx.conf` (thay `api:8080` bằng `host.docker.internal:<cổng API>`, bỏ `${BLUEOFFICE_ORIGIN}`) và một Caddy `tls internal` cho
+`bluesite.blue.test`, `*.bluesite.blue.test` ở `127.0.0.1:5443`; `ReverseProxy__TrustedProxies` thêm dải mạng Docker. Rồi
+`E2E_BLUESITE_DOMAIN=bluesite.blue.test E2E_BLUEID_PASSWORD=… npx playwright test site-address --project=desktop --no-deps` (hai tổ chức `acme` và `beta-mail`;
+tên `bluemail` là tên dành riêng nên không có địa chỉ).
+
 ## 5. Phép thử bắt buộc (tổng hợp)
 
 - Tích hợp: bộ phát thẻ giả đúng hợp đồng (chỉ trong `tests/`), toàn bộ phép thử phân quyền hiện có xanh, kể cả property test so
@@ -303,6 +309,9 @@ cho gói; có tài liệu thì đối chiếu lại B2 và các phép thử `Blu
   thẻ, có cả ở phiên web, cho biết thiết bị được quản lý hay không, và "không biết" khác với "không"; (3) điều gì xảy ra khi trạng thái đổi giữa phiên (sự kiện
   hay chờ làm mới thẻ). Chưa có trả lời thì BlueDrive không tự đoán theo tên trình duyệt hay cookie.
   **Đã có ở hợp đồng 1.56** (2026-12-23, `docs/05` mục 8.7): claim `managed_device`; BlueDrive dùng ở `DevicePolicy` (vắng = không phải của tổ chức).
+- **R17. Tên ngắn của tổ chức làm địa chỉ BlueSite ✅ (hợp đồng 1.80, mục 13.53, 2026-12-25)**: `slug`, `formerSlugs` ở `GET /internal/v1/tenants`, sự kiện
+  `tenant.slug_changed`; một địa chỉ nhận đăng nhập chung và một địa chỉ sau đăng xuất cho mọi tổ chức. Quyết định phía BlueDrive: `docs/00`.
+
 **R10–R13 đã được BlueID trả lời (hợp đồng 1.20, 2026-11-30)**: `docs/11` mục 7 "Tham chiếu gói `BlueID.AspNetCore`" (đảm bảo có phép thử,
 điều không được dựa vào, nhiều máy chủ, mẫu bộ lưu PostgreSQL/Valkey) và chú thích XML trong gói 1.20.0. B2 đã đối chiếu lại: `tenant.deleted`
 do gói ghi thu hồi (R11) nên handler thôi tự ghi; thẻ ứng dụng dùng `BlueIdTokenClient` + `BlueIdDefaults.HttpClient` đã công bố (R12) thay

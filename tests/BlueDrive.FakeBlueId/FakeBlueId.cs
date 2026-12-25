@@ -52,6 +52,8 @@ public sealed class FakeBlueId
 
     /// <summary>What <c>GET /internal/v1/tenants</c> lists: tenant id → status (nothing unless a test says so).</summary>
     public System.Collections.Concurrent.ConcurrentDictionary<string, string> TenantStates { get; } = new();
+    /// <summary>The short names in that list (contract 1.80): tenant id → name now, names before.</summary>
+    public System.Collections.Concurrent.ConcurrentDictionary<string, (string Slug, string[] Former)> TenantSlugs { get; } = new();
 
     /// <summary>What BlueDrive asked of BlueID's internal API: <c>PUT /internal/v1/users/{sub}/legal-hold</c> (sub, body).</summary>
     public List<(Guid Sub, string Body)> LegalHoldRequests { get; } = [];
@@ -309,6 +311,7 @@ public sealed class FakeBlueId
             items = TenantStates.Select(t => new
             {
                 id = t.Key, name = "T", status = t.Value, defaultLocale = "vi", defaultTimeZone = "Asia/Ho_Chi_Minh", dataRegion = "vn",
+                slug = TenantSlugs.TryGetValue(t.Key, out var name) ? name.Slug : null, formerSlugs = name.Former ?? [],
                 subscriptions = new[] { new { sku = "drive.standard", seats = 10, validFrom = "2026-01-01T00:00:00Z", validTo = (string?)null, trial = false, limits = new { } } },
             }),
             nextCursor = (string?)null,

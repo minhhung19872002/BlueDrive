@@ -22,6 +22,7 @@ public partial class AppDbContext
     public static readonly IReadOnlySet<Type> PlatformTypes = new HashSet<Type>
     {
         typeof(Tenant), typeof(BlueIdRevocation), typeof(BlueIdSeenEvent), typeof(BlueIdSubjectSeq), typeof(BlueIdDeltaToken),
+        typeof(TenantSiteName), typeof(SiteSignInCode),
         typeof(DataProtectionKey), typeof(Permission), typeof(ChangeLog), typeof(SystemLog), typeof(BackupJob), typeof(SystemSetting),
     };
 

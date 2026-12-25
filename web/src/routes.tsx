@@ -1,6 +1,8 @@
 import { lazy, Suspense, type ComponentType, type LazyExoticComponent } from 'react'
 import { Navigate, Route, Routes } from 'react-router-dom'
+import { hostKind } from '@/api/identity'
 import DesktopToBlueId from '@/components/DesktopToBlueId'
+import { ToDrive, ToSites } from '@/components/OtherAddress'
 import PageLoading from '@/components/PageLoading'
 import RequireAuth from '@/components/RequireAuth'
 import AppShell from '@/layouts/AppShell'
@@ -18,6 +20,7 @@ const SignedInPage = lazy(() => import('@/pages/auth/SignedInPage'))
 const BlueOfficePage = lazy(() => import('@/pages/drive/BlueOfficePage'))
 const PublicSharePage = lazy(() => import('@/pages/public/PublicSharePage'))
 const FileRequestPage = lazy(() => import('@/pages/public/FileRequestPage'))
+const UnknownAddressPage = lazy(() => import('@/pages/sites/UnknownAddressPage'))
 const OoDesktopEntryPage = lazy(() => import('@/pages/office/OoDesktopPages').then((m) => ({ default: m.OoDesktopEntryPage })))
 const OoDesktopLogoutPage = lazy(() => import('@/pages/office/OoDesktopPages').then((m) => ({ default: m.OoDesktopLogoutPage })))
 
@@ -119,8 +122,44 @@ const layoutRoutes: AppRoute[] = [
 ]
 
 const HomePage = lazy(() => import('@/pages/HomePage'))
+const SitesStartPage = lazy(() => import('@/pages/sites/SitesStartPage'))
+
+/** BlueSite's screens: at its own address when it has one. */
+const isSiteRoute = (path: string) => /^(sites|lists|forms)(\/|$)/.test(path)
+/** Shown at both addresses: a document opened from a site stays in BlueSite (editing it is BlueDrive's). */
+const isSharedRoute = (path: string) => path === 'files/:id'
+
+function layoutRoute({ path, Component, perm }: AppRoute) {
+  const page = isSiteRoute(path) && hostKind() === 'drive' ? <ToSites><Component /></ToSites> : <Component />
+  return <Route key={path} path={path} element={perm ? <RequireAuth perm={perm}>{page}</RequireAuth> : page} />
+}
+
+/** BlueSite at the organisation's own address: its own shell and home page; BlueDrive's screens open at BlueDrive's address. */
+function SiteRoutes() {
+  return (
+    <Suspense fallback={<PageLoading />}>
+      <Routes>
+        <Route path="/login" element={<SignInFailedPage />} />
+        <Route path="/auth/done" element={<SignedInPage />} />
+        <Route path="/" element={<RequireAuth><AppShell sites /></RequireAuth>}>
+          <Route index element={<SitesStartPage />} />
+          {layoutRoutes.filter((r) => isSiteRoute(r.path) || isSharedRoute(r.path)).map(layoutRoute)}
+          <Route path="*" element={<NotFoundPage />} />
+        </Route>
+        {/* Public links and BlueDrive's screens: no sign-in here first, BlueDrive asks for its own. */}
+        {['s/*', 'embed/*', 'r/*', 'picker', 'print/*', 'admin/*', 'oo-desktop/*', 'files/:id/office', 'reports', 'support', 'profile', 'devices', 'desktop-app']
+          .concat(layoutRoutes.map((r) => r.path).filter((p) => !isSiteRoute(p) && !isSharedRoute(p) && !/^(admin\/|reports$|support$|profile$|devices$|desktop-app$)/.test(p)))
+          .map((path) => <Route key={path} path={`/${path}`} element={<ToDrive />} />)}
+      </Routes>
+    </Suspense>
+  )
+}
 
 export default function AppRoutes() {
+  const kind = hostKind()
+  if (kind === 'site') return <SiteRoutes />
+  // The common address only signs in (main.tsx sends the browser on); what is left to show there is why that failed.
+  if (kind !== 'drive') return <Suspense fallback={<PageLoading />}>{kind === 'root' ? <SignInFailedPage /> : <UnknownAddressPage />}</Suspense>
   return (
     <Suspense fallback={<PageLoading />}>
       <Routes>
@@ -177,21 +216,7 @@ export default function AppRoutes() {
         >
           <Route index element={<HomePage />} />
           <Route path="admin" element={<Navigate to="/admin/dashboard" replace />} />
-          {layoutRoutes.map(({ path, Component, perm }) => (
-            <Route
-              key={path}
-              path={path}
-              element={
-                perm ? (
-                  <RequireAuth perm={perm}>
-                    <Component />
-                  </RequireAuth>
-                ) : (
-                  <Component />
-                )
-              }
-            />
-          ))}
+          {layoutRoutes.map(layoutRoute)}
           <Route path="*" element={<NotFoundPage />} />
         </Route>
       </Routes>

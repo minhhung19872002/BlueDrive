@@ -29,6 +29,7 @@ public static class DependencyInjection
         services.AddSingleton(_ => new EfDataSource(new NpgsqlDataSourceBuilder(EfDataSource.Tune(cs)).Build()));
         // The one place that knows where a tenant is kept (docs/chuyen-sang-blueid.md 3.8).
         services.AddSingleton<ITenantStore, MultiTenancy.TenantStore>();
+        services.AddSingleton<ISiteAddresses, MultiTenancy.SiteAddresses>();
         // The platform's operators are the administrators of the configured BlueID tenant (step B8e).
         services.AddSingleton(new PlatformTenant(Tenancy.FromBlueId(config["BlueId:TenantId"]) ?? Tenancy.DefaultTenantId));
         services.AddScoped<MultiTenancy.TenantProvisioner>();

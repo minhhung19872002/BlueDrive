@@ -5,6 +5,20 @@
 let directoryUrl: string | undefined
 
 /**
+ * Which address the browser is at. BlueSite may have its own: a common one (`root`, only to sign in) and one per organisation (`site`);
+ * `moved` is a name the organisation changed, `unknown` nobody's.
+ */
+export type HostKind = 'drive' | 'root' | 'site' | 'moved' | 'unknown'
+
+let host: { kind: HostKind; siteUrl?: string; driveUrl?: string } = { kind: 'drive' }
+
+export const hostKind = () => host.kind
+/** The organisation's current address, when this one is `moved`. */
+export const movedTo = () => host.siteUrl
+/** BlueDrive's own address, seen from BlueSite's. */
+export const driveUrl = () => host.driveUrl ?? window.location.origin
+
+/**
  * People, groups and units are managed at BlueID — the admin screens of BlueDrive only show them, and link here.
  * Only an https address is ever used as a link.
  */
@@ -13,11 +27,14 @@ export const blueIdDirectoryUrl = (): string | undefined => (directoryUrl?.start
 /** Every cookie-authenticated write carries it: a cross-site form or image cannot add a custom header. */
 export const CSRF_HEADER = 'X-BlueDrive-Csrf'
 
-/** Asked once before the app renders: where people, groups and units are managed. */
+/** Asked once before the app renders: where people, groups and units are managed, and which address this is. */
 export async function loadIdentity(): Promise<void> {
   try {
     const res = await fetch('/api/v1/auth/mode')
-    if (res.ok) directoryUrl = ((await res.json()) as { directoryUrl?: string }).directoryUrl
+    if (!res.ok) return
+    const mode = (await res.json()) as { directoryUrl?: string; host?: HostKind; siteUrl?: string | null; driveUrl?: string | null }
+    directoryUrl = mode.directoryUrl
+    host = { kind: mode.host ?? 'drive', siteUrl: mode.siteUrl ?? undefined, driveUrl: mode.driveUrl ?? undefined }
   } catch {
     // The API is unreachable: the first API call shows the error.
   }

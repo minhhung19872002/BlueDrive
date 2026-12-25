@@ -6,6 +6,7 @@ PLATFORM = {
              "Mọi tổ chức (tenant BlueID) mà BlueDrive phục vụ. Chỉ người vận hành nền tảng thấy danh sách này; quản trị viên của một tổ chức chỉ thấy tổ chức của mình."),
     "id": ("Organisation id", "Mã tổ chức"),
     "name": ("Name", "Tên"),
+    "siteName": ("BlueSite address", "Địa chỉ BlueSite"),
     "status": ("Status", "Trạng thái"),
     "statusActive": ("Active", "Đang hoạt động"),
     "statusSuspended": ("Suspended", "Tạm ngừng"),

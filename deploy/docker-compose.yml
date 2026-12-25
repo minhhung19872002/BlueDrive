@@ -32,6 +32,7 @@ x-dotnet-env: &dotnet-env
   BlueId__PollEvents: ${BLUEID_POLL_EVENTS:-false}
   BlueId__AdminResource: ${BLUEADMIN_RESOURCE:-}
   BlueId__AdminUrl: ${BLUEADMIN_URL:-}
+  Sites__BaseUrl: ${BLUESITE_URL:-}
   Seed__Demo: ${SEED_DEMO:-false}
   Storage__Provider: ${STORAGE_PROVIDER:-local}
   Storage__LocalRoot: /data/storage

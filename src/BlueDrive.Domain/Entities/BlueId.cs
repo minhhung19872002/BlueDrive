@@ -22,6 +22,33 @@ public class Tenant
     public DateTime? ProvisionedAt { get; set; }
 }
 
+/// <summary>
+/// The name of a tenant in BlueSite's addresses (<c>{name}.bluesite.example</c>, platform table). A name given up stays with its tenant and
+/// leads to the current one: links already sent keep working, and no other organisation can take it over.
+/// </summary>
+public class TenantSiteName
+{
+    public string Name { get; set; } = "";
+    public Guid TenantId { get; set; }
+    public bool IsCurrent { get; set; }
+    public DateTime CreatedAt { get; set; }
+}
+
+/// <summary>
+/// A finished BlueID sign-in on its way from BlueSite's common address to the organisation's own (platform table): used once, within a minute,
+/// by the browser that asked for it.
+/// </summary>
+public class SiteSignInCode
+{
+    public string CodeHash { get; set; } = "";
+    /// <summary>SHA-256 of the value in the browser's cookie at the organisation's address.</summary>
+    public string NonceHash { get; set; } = "";
+    public Guid TenantId { get; set; }
+    /// <summary>The session, encrypted with the data protection keys.</summary>
+    public byte[] Payload { get; set; } = [];
+    public DateTime ExpiresAt { get; set; }
+}
+
 /// <summary>A revocation from a BlueID event (contract 7.5): a person's tokens up to <see cref="Toe"/>, a session, or a whole tenant.</summary>
 public class BlueIdRevocation
 {

@@ -41,7 +41,8 @@ public sealed record CheckSiteAliasQuery(string Alias) : IRequest<SiteAliasCheck
 
 public sealed record SiteAliasCheck(string Alias, bool Available, string? Problem);
 
-public sealed record SiteEntitlementsDto(bool Sites, string SiteCreation, bool CanCreateSites, bool CanAdministerSites);
+/// <param name="SitesUrl">The organisation's own BlueSite address; null when sites are part of BlueDrive's.</param>
+public sealed record SiteEntitlementsDto(bool Sites, string SiteCreation, bool CanCreateSites, bool CanAdministerSites, string? SitesUrl = null);
 
 public sealed record GetMyEntitlementsQuery : IRequest<SiteEntitlementsDto>;
 
@@ -203,7 +204,7 @@ public static class SitePrivacyRules
 }
 
 public sealed class SiteCreationHandlers(IAppDbContext db, ICurrentUser me, IPermissionService rbac, IProductEntitlements entitlements, ISettingsService settings,
-    SiteProvisioner provisioner, IAuditLogger audit, IUserNotifier notifier, TimeProvider clock)
+    SiteProvisioner provisioner, IAuditLogger audit, IUserNotifier notifier, TimeProvider clock, ISiteAddresses addresses)
     : IRequestHandler<CreateSiteCommand, CreateSiteResult>, IRequestHandler<CheckSiteAliasQuery, SiteAliasCheck>, IRequestHandler<GetMyEntitlementsQuery, SiteEntitlementsDto>,
       IRequestHandler<ListSiteRequestsQuery, IReadOnlyList<SiteRequestDto>>, IRequestHandler<DecideSiteRequestCommand, CreateSiteResult>,
       IRequestHandler<CancelSiteRequestCommand, Unit>
@@ -217,7 +218,7 @@ public sealed class SiteCreationHandlers(IAppDbContext db, ICurrentUser me, IPer
         var policy = await PolicyAsync(ct);
         var admin = sites && await rbac.HasAsync(uid, Perm.SiteAdmin, ct);
         var create = sites && (admin || (policy != "admins" && await rbac.HasAsync(uid, Perm.SiteCreate, ct)));
-        return new SiteEntitlementsDto(sites, policy, create, admin);
+        return new SiteEntitlementsDto(sites, policy, create, admin, sites ? await addresses.UrlAsync(db.TenantId, ct) : null);
     }
 
     public async Task<SiteAliasCheck> Handle(CheckSiteAliasQuery q, CancellationToken ct)

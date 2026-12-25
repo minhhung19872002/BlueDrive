@@ -32,6 +32,8 @@ public partial class AppDbContext : DbContext, IAppDbContext, IDataProtectionKey
     public DbSet<BlueIdSubjectSeq> BlueIdSubjectSeqs => Set<BlueIdSubjectSeq>();
     public DbSet<BlueIdDeltaToken> BlueIdDeltaTokens => Set<BlueIdDeltaToken>();
     public DbSet<Tenant> Tenants => Set<Tenant>();
+    public DbSet<TenantSiteName> TenantSiteNames => Set<TenantSiteName>();
+    public DbSet<SiteSignInCode> SiteSignInCodes => Set<SiteSignInCode>();
     public DbSet<UserGroup> UserGroups => Set<UserGroup>();
     public DbSet<UserGroupMember> UserGroupMembers => Set<UserGroupMember>();
     public DbSet<Role> Roles => Set<Role>();
@@ -198,6 +200,14 @@ public partial class AppDbContext : DbContext, IAppDbContext, IDataProtectionKey
         b.Entity<BlueIdSubjectSeq>(e => { e.ToTable("blueid_subject_seqs"); e.HasKey(x => new { x.SubjectType, x.SubjectId }); });
         b.Entity<BlueIdDeltaToken>(e => { e.ToTable("blueid_delta_tokens"); e.HasKey(x => new { x.TenantId, x.Kind }); });
         b.Entity<Tenant>(e => { e.ToTable("tenants"); e.Property(x => x.Name).HasMaxLength(255); e.Property(x => x.StoragePrefix).HasMaxLength(100); });
+        b.Entity<TenantSiteName>(e =>
+        {
+            e.ToTable("tenant_site_names");
+            e.HasKey(x => x.Name);
+            e.Property(x => x.Name).HasMaxLength(63);
+            e.HasIndex(x => x.TenantId).IsUnique().HasFilter(Database.IsNpgsql() ? "is_current" : "IsCurrent");
+        });
+        b.Entity<SiteSignInCode>(e => { e.ToTable("site_sign_in_codes"); e.HasKey(x => x.CodeHash); e.HasIndex(x => x.ExpiresAt); });
         b.Entity<UserRole>(e =>
         {
             e.HasKey(x => new { x.UserId, x.RoleId });

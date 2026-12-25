@@ -2,7 +2,14 @@ import { useState } from 'react'
 import { Button, Result, Typography } from 'antd'
 import { useTranslation } from 'react-i18next'
 import { Navigate, useSearchParams } from 'react-router-dom'
-import { blueIdDirectoryUrl } from '@/api/identity'
+import { blueIdDirectoryUrl, driveUrl } from '@/api/identity'
+
+const REASONS: Record<string, 'notLicensed' | 'noOrganization' | 'wrongTenant' | 'noSiteAddress'> = {
+  not_licensed: 'notLicensed',
+  no_organization: 'noOrganization',
+  wrong_tenant: 'wrongTenant',
+  no_site_address: 'noSiteAddress',
+}
 
 /**
  * BlueID signed the person in but BlueDrive didn't let them in, or the sign-in broke: say why. Going home from here would start the
@@ -15,7 +22,7 @@ export default function SignInFailedPage() {
   const error = params.get('error')
   // Sign-in is BlueID's: old links to the former sign-in page land on the home page (which signs in first).
   if (!error) return <Navigate to="/" replace />
-  const reason = error === 'not_licensed' ? 'notLicensed' : error === 'no_organization' ? 'noOrganization' : 'signInFailed'
+  const reason = REASONS[error] ?? 'signInFailed'
   // The server only follows a path of its own.
   const signIn = `/api/v1/auth/signin?${new URLSearchParams({ returnUrl: params.get('returnUrl') ?? '/' }).toString()}`
   const directory = blueIdDirectoryUrl()
@@ -44,6 +51,11 @@ export default function SignInFailedPage() {
         <Button key="out" href={`${signIn}&otherAccount=true`}>
           {t('auth.otherAccount')}
         </Button>,
+        reason === 'noSiteAddress' && (
+          <Button key="drive" href={`${driveUrl()}/sites`}>
+            {t('siteApp.toDrive')}
+          </Button>
+        ),
         // An administrator refused here is the one who can assign the license.
         reason === 'notLicensed' && directory && (
           <Button type="link" key="directory" href={directory} target="_blank" rel="noreferrer">

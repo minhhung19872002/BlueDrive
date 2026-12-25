@@ -1,8 +1,16 @@
+using Microsoft.AspNetCore.Hosting;
+
 namespace BlueDrive.IntegrationTests.Infrastructure;
 
 /// <summary>A second API on its own database (the BlueID tests that change tenant-wide state, kept apart from the main collection).</summary>
 public sealed class BlueIdApiFactory : ApiFactory
 {
+    /// <summary>BlueSite at its own addresses (SiteAddressTests); the other tests call "localhost", BlueDrive's address.</summary>
+    protected override void ConfigureMore(Microsoft.AspNetCore.Hosting.IWebHostBuilder builder)
+    {
+        base.ConfigureMore(builder);
+        builder.UseSetting("Sites:BaseUrl", "https://bluesite.test");
+    }
 }
 
 [Xunit.CollectionDefinition(Name)]

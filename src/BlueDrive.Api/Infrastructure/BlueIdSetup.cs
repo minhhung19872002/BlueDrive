@@ -207,10 +207,10 @@ public static class BlueIdSetup
                     var who = Identity(ctx.Principal);
                     if (who is null || Tenancy.FromBlueId(who.TenantId) is not { } tenant)
                     {
-                        ctx.Fail(new SignInRefusedException("no_organization", ctx.Properties?.RedirectUri));
+                        ctx.Fail(new SignInRefusedException("no_organization", ctx.Properties));
                         return;
                     }
-                    if (!who.MayUseProduct) { ctx.Fail(new SignInRefusedException(ErrorCodes.NotLicensed, ctx.Properties?.RedirectUri)); return; }
+                    if (!who.MayUseProduct) { ctx.Fail(new SignInRefusedException(ErrorCodes.NotLicensed, ctx.Properties)); return; }
                     // Every tenant with a BlueDrive licence is served (step B8c). The sign-in is not the request's user yet: its tenant is set
                     // for this scope before the tenant is provisioned and the person copied.
                     var services = ctx.HttpContext.RequestServices;
@@ -227,13 +227,20 @@ public static class BlueIdSetup
                     // The person gave up signing in again: they are still signed in, back to where they came from.
                     if (ctx.Properties is { RedirectUri: { Length: > 0 } back } again && again.Items.ContainsKey(TwoSteps))
                     {
-                        ctx.Response.Redirect(back.Split('?')[0]);
-                        return Task.CompletedTask;
+                        return SiteSignIn.ContinueAsync(ctx.HttpContext, SiteSignIn.SiteOf(again) + back.Split('?')[0]);
                     }
                     // A code, not a text: the page shows its own words for it, and does not start the sign-in again by itself.
                     var refused = ctx.Failure as SignInRefusedException;
-                    ctx.Response.Redirect("/login?error=" + (refused?.Code ?? "signin_failed")
-                        + "&returnUrl=" + Uri.EscapeDataString(LocalUrl(refused?.ReturnUrl ?? ctx.Properties?.RedirectUri)));
+                    var props = refused?.Properties ?? ctx.Properties;
+                    return SiteSignIn.ContinueAsync(ctx.HttpContext, SiteSignIn.FailedPage(SiteSignIn.SiteOf(props), refused?.Code ?? "signin_failed", props?.RedirectUri));
+                };
+                o.Events.OnTicketReceived = SiteSignIn.TicketReceivedAsync;
+                o.Events.OnRedirectToIdentityProviderForSignOut = ctx =>
+                {
+                    // BlueID knows one address to come back to for every organisation's BlueSite.
+                    if (ctx.HttpContext.SiteHost().Kind == SiteHostKind.Site)
+                        ctx.ProtocolMessage.PostLogoutRedirectUri =
+                            ctx.HttpContext.RequestServices.GetRequiredService<ISiteAddresses>().Root!.GetLeftPart(UriPartial.Authority) + ctx.Options.SignedOutCallbackPath;
                     return Task.CompletedTask;
                 };
             });
@@ -405,15 +412,25 @@ public static class BlueIdSetup
     /// <summary>The BFF entry points of the web: sign in (optionally with the claims an API asked for, contract 7.6) and sign out.</summary>
     public static void MapBlueIdBff(this IEndpointRouteBuilder app)
     {
-        app.MapGet("/api/v1/auth/signin", (string? returnUrl, string? claims, bool? twoSteps, bool? otherAccount) =>
+        app.MapGet("/api/v1/auth/signin", (HttpContext http, string? returnUrl, string? claims, bool? twoSteps, bool? otherAccount) =>
+            SiteSignIn.Start(http, LocalUrl(returnUrl)) is { } site ? Task.FromResult(site) : SignInAsync(http, returnUrl, claims, twoSteps, otherAccount, null, null)).AllowAnonymous();
+        // BlueSite's own addresses: the sign-in at the common address, and the way back (SiteSignIn).
+        app.MapGet(SiteSignIn.StartPath, (HttpContext http, string site, string nonce, string? returnUrl, string? claims, bool? twoSteps, bool? otherAccount) =>
+            SignInAsync(http, returnUrl, claims, twoSteps, otherAccount, site, nonce)).AllowAnonymous();
+        app.MapGet(SiteSignIn.SessionPath, SiteSignIn.CompleteAsync).AllowAnonymous();
+        static async Task<IResult> SignInAsync(HttpContext http, string? returnUrl, string? claims, bool? twoSteps, bool? otherAccount, string? site, string? nonce)
         {
             var props = new AuthenticationProperties { RedirectUri = LocalUrl(returnUrl) };
+            if (http.SiteHost().Kind == SiteHostKind.Root && !await SiteSignIn.PrepareAsync(http, props, site, nonce))
+                return Results.Problem(statusCode: 404, detail: "Không tìm thấy trang.");
             if (twoSteps == true) props.Items[TwoSteps] = "1";
             if (otherAccount == true) props.Items[OtherAccount] = "1";
             if (claims is { Length: > 0 and < 2048 }) props.Items["claims"] = claims;
             return Results.Challenge(props, [OidcScheme]);
-        }).AllowAnonymous();
-        app.MapGet("/api/v1/auth/signout", () => Results.SignOut(new AuthenticationProperties { RedirectUri = "/" }, [CookieScheme, OidcScheme]))
+        }
+        // An organisation's BlueSite comes back from BlueID by way of the common address: a full address then.
+        app.MapGet("/api/v1/auth/signout", (HttpContext http) =>
+            Results.SignOut(new AuthenticationProperties { RedirectUri = http.SiteHost() is { Kind: SiteHostKind.Site, Url: { } url } ? url + "/" : "/" }, [CookieScheme, OidcScheme]))
             .AllowAnonymous();
 
         // BlueDrive Desktop learns where to sign in from the server it is pointed at (public client, contract 1.19 section 3.1).
@@ -514,7 +531,7 @@ public static class BlueIdSetup
         return JsonSerializer.Serialize(new { access_token = accessToken });
     }
 
-    private static string LocalUrl(string? url) =>
+    internal static string LocalUrl(string? url) =>
         url is { Length: > 0 } && url.StartsWith('/') && !url.StartsWith("//", StringComparison.Ordinal) && !url.StartsWith("/\\", StringComparison.Ordinal) ? url : "/";
 
     /// <summary>
@@ -604,10 +621,10 @@ public sealed class BlueIdClientKey(RSA key, string keyId)
 }
 
 /// <summary>BlueID signed the person in, BlueDrive does not let them in; <see cref="Code"/> goes to the web's sign-in page.</summary>
-internal sealed class SignInRefusedException(string code, string? returnUrl) : Exception("Sign-in refused: " + code)
+internal sealed class SignInRefusedException(string code, AuthenticationProperties? properties) : Exception("Sign-in refused: " + code)
 {
     public string Code => code;
 
     /// <summary>Where the person was going (the failure event no longer has the sign-in's properties).</summary>
-    public string? ReturnUrl => returnUrl;
+    public AuthenticationProperties? Properties => properties;
 }

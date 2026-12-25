@@ -128,6 +128,11 @@ body {
   padding-inline: 6px;
 }
 
+/* A long name shortens itself, not the picture. */
+.bd-user-button .ant-avatar {
+  flex-shrink: 0;
+}
+
 .bd-user-name {
   display: inline-block;
   max-width: 160px;

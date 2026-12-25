@@ -301,7 +301,9 @@ public class BlueIdEventTests(BlueIdApiFactory factory)
         body.GetProperty("activeUsers").GetInt64().Should().BeGreaterThan(0);
         body.GetProperty("storageBytes").GetInt64().Should().BeGreaterThanOrEqualTo(0);
 
-        var other = await Status(c, FakeBlueId.TenantB, BlueId.StatusToken(FakeBlueId.TenantB));
+        // One nobody has signed in from (other tests do sign people of tenant B in).
+        var stranger = Guid.NewGuid().ToString();
+        var other = await Status(c, stranger, BlueId.StatusToken(stranger));
         (await other.ReadJsonAsync()).GetProperty("provisioned").GetBoolean().Should().BeFalse();
 
         (await Status(c, FakeBlueId.TenantB, BlueId.StatusToken(FakeBlueId.TenantA))).StatusCode.Should().Be(HttpStatusCode.Unauthorized, "tid must match the path");
