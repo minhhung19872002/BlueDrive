@@ -61,6 +61,7 @@ public class WopiTests(ApiFactory factory)
 
         var types = await (await owner.GetAsync("/api/v1/wopi/extensions")).ReadJsonAsync();
         types.GetProperty("open").EnumerateArray().Select(e => e.GetString()).Should().Equal("docx", "odt", "xlsx");
+        types.GetProperty("edit").EnumerateArray().Select(e => e.GetString()).Should().Equal("docx", "xlsx");
         types.GetProperty("create").EnumerateArray().Select(e => e.GetString()).Should().Equal("docx");
 
         // Opening: BlueDoc edits docx; the token goes in the form, WOPISrc in the URL.

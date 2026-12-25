@@ -43,9 +43,10 @@ export interface DesktopLink {
 
 export const createDesktopLink = (fileId: string) => api.post<DesktopLink>(`/files/${fileId}/desktop-link`).then((r) => r.data)
 
-/** Extensions BlueOffice opens, and those it creates (editnew); both empty when BlueOffice is off. */
+/** Extensions BlueOffice opens, edits, and creates (editnew); all empty when BlueOffice is off. */
 export interface BlueOfficeExtensions {
   open: string[]
+  edit: string[]
   create: string[]
   /** The organisation opens these types in BlueOffice instead of the built-in editor. */
   preferred: boolean

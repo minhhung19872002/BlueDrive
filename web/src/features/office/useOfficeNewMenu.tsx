@@ -4,7 +4,7 @@ import { FileExcelOutlined, FilePptOutlined, FileTextOutlined, FileWordOutlined 
 import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { listBlueOfficeExtensions } from '@/api/office'
-import { editorUrl } from './officeFiles'
+import { editorUrl, isOfficeEditable } from './officeFiles'
 import type { NewMenuExtension } from '@/features/drive/explorer/types'
 import { useAuthStore } from '@/stores/auth'
 import { useDriveUi } from '@/stores/driveUi'
@@ -28,14 +28,15 @@ export function useBlueOfficeCreates(enabled = true): ReadonlySet<string> {
   return useMemo(() => new Set(q.data?.create ?? []), [q.data])
 }
 
-/** Address of the editor that opens a file: BlueOffice where the organisation chose it and it opens the type, else the built-in one. */
+/** Address of the editor that opens a file: BlueOffice where the organisation chose it and it does what is asked with the type, else the built-in one. */
 export function useEditorUrl(): (file: { id: string; extension?: string | null; watermark?: boolean }, forceView?: boolean) => string {
   const q = useQuery({ queryKey: ['blueoffice', 'extensions'], queryFn: listBlueOfficeExtensions, staleTime: 60 * 60 * 1000 })
   return useCallback(
     (file, forceView = false) => {
       const ext = (file.extension ?? '').toLowerCase().replace(/^\./, '')
-      // BlueOffice does not open watermarked files.
-      if (q.data?.preferred && q.data.open.includes(ext) && !file.watermark) return `/files/${file.id}/office${forceView ? '?action=view' : ''}`
+      // BlueOffice does not open watermarked files. A type it only shows (OpenDocument) is still edited in the built-in editor.
+      const suits = q.data?.open.includes(ext) && (forceView || !isOfficeEditable(ext) || q.data.edit.includes(ext))
+      if (q.data?.preferred && suits && !file.watermark) return `/files/${file.id}/office${forceView ? '?action=view' : ''}`
       return editorUrl(file.id, forceView)
     },
     [q.data],

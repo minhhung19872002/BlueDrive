@@ -20,7 +20,8 @@ namespace BlueDrive.Api.Wopi;
 
 /// <summary>Opening a file in BlueOffice (contract 3): the action URL and the access token the host page posts into the iframe.</summary>
 /// <param name="Preferred">The organisation opens these types in BlueOffice instead of the built-in editor (<c>office.open_in_blueoffice</c>).</param>
-public sealed record WopiExtensionsDto(IReadOnlyList<string> Open, IReadOnlyList<string> Create, bool Preferred = false);
+/// <param name="Edit">The types it also edits; the others (OpenDocument, the old binary ones) it only shows.</param>
+public sealed record WopiExtensionsDto(IReadOnlyList<string> Open, IReadOnlyList<string> Edit, IReadOnlyList<string> Create, bool Preferred = false);
 
 public sealed record OfficeLaunchDto(string App, string Action, string ActionUrl, string AccessToken, long AccessTokenTtl);
 
@@ -40,17 +41,18 @@ public sealed class WopiLaunchController(WopiOptions options, WopiKeys keys, Wop
     [HttpGet("wopi/extensions")]
     public async Task<WopiExtensionsDto> Extensions(CancellationToken ct)
     {
-        if (!options.Enabled) return new WopiExtensionsDto([], []);
+        if (!options.Enabled) return new WopiExtensionsDto([], [], []);
         try
         {
             var actions = (await discovery.GetAsync(ct)).Actions;
             return new WopiExtensionsDto(actions.Select(a => a.Extension).Distinct().Order().ToList(),
+                actions.Where(a => a.Name == "edit").Select(a => a.Extension).Distinct().Order().ToList(),
                 actions.Where(a => a.Name == "editnew").Select(a => a.Extension).Distinct().Order().ToList(),
                 await settings.GetAsync(SettingKeys.OfficeOpenInBlueOffice, false, ct));
         }
         catch (Exception e) when (e is HttpRequestException or TaskCanceledException or System.Xml.XmlException)
         {
-            return new WopiExtensionsDto([], []);
+            return new WopiExtensionsDto([], [], []);
         }
     }
 

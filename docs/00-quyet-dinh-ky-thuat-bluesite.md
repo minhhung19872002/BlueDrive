@@ -1726,3 +1726,9 @@ Mã ở `src/BlueDrive.Api/BlueAdmin/`, phép thử `BlueAdminContractTests`.
   thì bị đăng xuất (không có `id_token_hint`), đăng nhập lại và nằm ở cổng BlueID. Nay nút đó mở `/api/v1/auth/signin?otherAccount=true`
   (`prompt=select_account`, hợp đồng 1.15): chọn tài khoản khác ngay trong lần đăng nhập ấy rồi về BlueDrive. Trang giữ địa chỉ định mở
   (`returnUrl`, máy chủ chỉ nhận đường dẫn của mình) và khi thiếu giấy phép có liên kết tới BlueID cho quản trị viên.
+- **BlueOffice: thử lại đạt, còn chờ bản thật của nó (2026-12-25).** Bản BlueOffice d94e6cda (chưa lên bản thật) với BlueDrive dev, tệp mẫu docx, xlsx, pptx:
+  sửa, lưu, mở lại chỉ khác chỗ đã sửa; thu quyền khi đang sửa thì báo chưa lưu, cho tải bản sao, không ghi phiên bản; mở mà không gõ thì không sinh
+  phiên bản. Riêng docx để mở 18 phút quá hạn thẻ vẫn lưu được; bị chặn gia hạn thì báo chưa lưu rồi tự lưu khi có thẻ mới. Bản đang chạy ở
+  office.bluestar.com.vn (08/12) chưa có các sửa đổi này: phải cập nhật nó trước rồi mới bật `office.open_in_blueoffice`.
+- **Bật BlueOffice không làm mất chỗ sửa ODF (2026-12-25).** BlueOffice chỉ mở xem odt, ods, odp (và doc, xls, ppt). `GET /wopi/extensions` thêm `edit`;
+  khi bật công tắc, loại BlueOffice không sửa được mà trình soạn có sẵn sửa được thì vẫn mở ở trình soạn có sẵn.
