@@ -43,7 +43,8 @@ public sealed partial class BlueAdminReportsController(IAppDbContext db, BlueAdm
         new("storagePerUser", "PER_USER", [new("user", "user"), new("storageUsed", "bytes", true), new("quota", "bytes"), new("files", "int")]),
         new("storagePerSite", "PER_SITE", [new("site", "site"), new("storageUsed", "bytes", true), new("quota", "bytes"), new("lastActivity", "date")]),
         // Contract 10.3: days in the period with that activity; only people with a value > 0 get a row.
-        new("adoption", "PER_USER", [new("user", "user"), new("contentCollaboration", "int", true), new("teamwork", "int", true), new("mobility", "int", true)], ["D7", "D30"]),
+        new("adoption", "PER_USER", [new("user", "user"), new("contentCollaboration", "int", true), new("teamwork", "int", true), new("mobility", "int", true),
+            new("lastActivityDate", "date")], ["D7", "D30"]),
     ];
 
     [HttpGet("reports")]
@@ -101,7 +102,8 @@ public sealed partial class BlueAdminReportsController(IAppDbContext db, BlueAdm
                 var names = await db.Users.AsNoTracking().Where(u => ids.Contains(u.Id)).ToDictionaryAsync(u => u.Id, u => new { u.FullName, u.Username }, ct);
                 rows = pageOf.Select(r => Row(
                         ("user", new UserRef(r.User.ToString(), names.GetValueOrDefault(r.User)?.FullName, names.GetValueOrDefault(r.User)?.Username)),
-                        ("contentCollaboration", r.ContentCollaboration), ("teamwork", r.Teamwork), ("mobility", r.Mobility)))
+                        ("contentCollaboration", r.ContentCollaboration), ("teamwork", r.Teamwork), ("mobility", r.Mobility),
+                        ("lastActivityDate", Day(r.LastActivity))))
                     .ToList();
                 break;
             default: // storagePerSite
@@ -124,12 +126,12 @@ public sealed partial class BlueAdminReportsController(IAppDbContext db, BlueAdm
         });
     }
 
-    public sealed record AdoptionRow(Guid User, int ContentCollaboration, int Teamwork, int Mobility);
+    public sealed record AdoptionRow(Guid User, int ContentCollaboration, int Teamwork, int Mobility, DateTime LastActivity);
 
     /// <summary>
     /// Contract 10.3, per person: the UTC days in [<paramref name="from"/>, <paramref name="toExclusive"/>) with content collaboration (share,
     /// edit or comment on a file or folder), teamwork (anything audited in a site's space) and mobility (anything from the mobile app). Only
-    /// people with a value &gt; 0, most active first.
+    /// people with a value &gt; 0, most active first, with the last day they did any of these.
     /// </summary>
     public static async Task<List<AdoptionRow>> AdoptionAsync(IAppDbContext db, DateTime from, DateTime toExclusive, CancellationToken ct)
     {
@@ -140,12 +142,14 @@ public sealed partial class BlueAdminReportsController(IAppDbContext db, BlueAdm
         var teamwork = await DaysPerPerson(audited.Where(a => a.WorkspaceId != null && siteSpaces.Contains(a.WorkspaceId.Value)));
         var mobility = await DaysPerPerson(audited.Where(a => a.UserAgent != null && a.UserAgent.StartsWith(MobileAgent)));
         return collaboration.Keys.Union(teamwork.Keys).Union(mobility.Keys)
-            .Select(u => new AdoptionRow(u, collaboration.GetValueOrDefault(u), teamwork.GetValueOrDefault(u), mobility.GetValueOrDefault(u)))
+            .Select(u => new AdoptionRow(u, collaboration.GetValueOrDefault(u).Days, teamwork.GetValueOrDefault(u).Days, mobility.GetValueOrDefault(u).Days,
+                new[] { collaboration.GetValueOrDefault(u).Last, teamwork.GetValueOrDefault(u).Last, mobility.GetValueOrDefault(u).Last }.Max().Date))
             .OrderByDescending(r => r.ContentCollaboration + r.Teamwork + r.Mobility).ThenBy(r => r.User).ToList();
 
-        async Task<Dictionary<Guid, int>> DaysPerPerson(IQueryable<AuditLog> q) =>
-            (await q.GroupBy(a => a.UserId!.Value).Select(g => new { User = g.Key, Days = g.Select(a => a.OccurredAt.Date).Distinct().Count() }).ToListAsync(ct))
-            .ToDictionary(x => x.User, x => x.Days);
+        async Task<Dictionary<Guid, (int Days, DateTime Last)>> DaysPerPerson(IQueryable<AuditLog> q) =>
+            (await q.GroupBy(a => a.UserId!.Value)
+                .Select(g => new { User = g.Key, Days = g.Select(a => a.OccurredAt.Date).Distinct().Count(), Last = g.Max(a => a.OccurredAt) }).ToListAsync(ct))
+            .ToDictionary(x => x.User, x => (x.Days, x.Last));
     }
 
     /// <summary>Section 7: BlueDrive needs no DNS record of the organization's domains (sites live under BlueDrive's own address).</summary>

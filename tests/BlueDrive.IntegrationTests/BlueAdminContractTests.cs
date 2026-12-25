@@ -609,9 +609,11 @@ public class BlueAdminContractTests(BlueIdApiFactory factory)
         described.GetProperty("kind").GetString().Should().Be("PER_USER");
         described.GetProperty("periods").EnumerateArray().Select(p => p.GetString()).Should().Equal("D7", "D30");
         described.GetProperty("columns").EnumerateArray().Select(c => c.GetProperty("key").GetString())
-            .Should().Equal("user", "contentCollaboration", "teamwork", "mobility");
+            .Should().Equal("user", "contentCollaboration", "teamwork", "mobility", "lastActivityDate");
         Code(await Envelope(await admin.GetAsync("/blueadmin/v1/reports/adoption?period=D90"), HttpStatusCode.BadRequest)).Should().Be("period_unsupported");
         var report = (await Envelope(await admin.GetAsync("/blueadmin/v1/reports/adoption?period=D7"), HttpStatusCode.OK)).GetProperty("data");
+        foreach (var row in report.GetProperty("rows").EnumerateArray())
+            string.CompareOrdinal(row.GetProperty("lastActivityDate").GetString(), report.GetProperty("to").GetString()).Should().BeLessThanOrEqualTo(0);
         foreach (var row in report.GetProperty("rows").EnumerateArray())
             (row.GetProperty("contentCollaboration").GetInt32() + row.GetProperty("teamwork").GetInt32() + row.GetProperty("mobility").GetInt32()).Should().BePositive();
 
@@ -633,6 +635,7 @@ public class BlueAdminContractTests(BlueIdApiFactory factory)
         mine.ContentCollaboration.Should().Be(1, "a rename is an edit of a file");
         mine.Teamwork.Should().Be(0);
         mine.Mobility.Should().Be(1);
+        mine.LastActivity.Should().Be(today);
         rows.Should().NotContain(r => r.User == idleMe.GetProperty("id").GetGuid(), "only people with a value > 0 get a row");
     }
 }

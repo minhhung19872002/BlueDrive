@@ -197,6 +197,7 @@ public static class BlueAdminText
         ["drive.rep.col.contentCollaboration"] = ("Content collaboration (days)", "Cộng tác nội dung (ngày)"),
         ["drive.rep.col.teamwork"] = ("Teamwork (days)", "Làm việc nhóm (ngày)"),
         ["drive.rep.col.mobility"] = ("Mobile app (days)", "Ứng dụng di động (ngày)"),
+        ["drive.rep.col.lastActivityDate"] = ("Last activity", "Hoạt động gần nhất"),
         ["drive.rep.col.date"] = ("Date", "Ngày"),
         ["drive.rep.col.activeUsers"] = ("Active people", "Người hoạt động"),
         ["drive.rep.col.viewed"] = ("Viewed", "Lượt xem"),

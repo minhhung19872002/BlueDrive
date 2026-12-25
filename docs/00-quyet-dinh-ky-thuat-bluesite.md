@@ -1222,6 +1222,7 @@ Mã ở `src/BlueDrive.Api/BlueAdmin/`, phép thử `BlueAdminContractTests`.
   trong kỳ (đến hôm qua, như các báo cáo khác) có hoạt động; chỉ người có giá trị > 0, sắp theo tổng giảm dần.
 - Đếm từ nhật ký audit: cộng tác nội dung = chia sẻ/tạo liên kết/cấp quyền/mời khách, sửa/đổi tên/khôi phục phiên bản, bình luận trên tệp
   hoặc thư mục; làm việc nhóm = mọi thao tác được audit trong không gian của một site; di động = mọi thao tác có User-Agent `BlueDriveMobile/`.
+- `lastActivityDate` (P-DRIVE-17, 25/12/2026): ngày UTC cuối cùng trong kỳ có một trong ba loại hoạt động trên.
 - Phép thử gọi thẳng `BlueAdminReportsController.AdoptionAsync` với kỳ hôm nay: không dời được đồng hồ của ứng dụng (gói BlueID dùng chung
   `TimeProvider`, thẻ hết hạn) và không chèn dòng audit tay (chuỗi băm).
 
