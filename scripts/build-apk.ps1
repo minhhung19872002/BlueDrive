@@ -23,7 +23,7 @@ cd /app && npm ci --no-audit --no-fund
 npx expo prebuild -p android --no-install
 cd android && ./gradlew assembleRelease --no-daemon -Dorg.gradle.workers.max=2 -PreactNativeArchitectures=$abis
 cp app/build/outputs/apk/release/app-release.apk /out/bluedrive-$version.apk
-"@
+"@ -replace "`r", ''
 docker run --rm -e "EXPO_PUBLIC_DEFAULT_SERVER_URL=$DefaultServer" -v "${mobile}:/src:ro" -v "${out}:/out" -v bluedrive_gradle_cache:/root/.gradle $Image bash -lc $script
 if ($LASTEXITCODE -ne 0) { throw 'Build APK thất bại.' }
 Write-Host "APK: $(Join-Path $out "bluedrive-$version.apk")" -ForegroundColor Green
