@@ -1,4 +1,5 @@
-import { Button, Result } from 'antd'
+import { useState } from 'react'
+import { Button, Result, Typography } from 'antd'
 import { useTranslation } from 'react-i18next'
 import { Navigate, useSearchParams } from 'react-router-dom'
 import { blueIdDirectoryUrl } from '@/api/identity'
@@ -8,7 +9,8 @@ import { blueIdDirectoryUrl } from '@/api/identity'
  * sign-in again, and with BlueID's session still there it would go round for ever. The server sends a code, never text to show.
  */
 export default function SignInFailedPage() {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
+  const [checkedAt] = useState(() => new Date())
   const [params] = useSearchParams()
   const error = params.get('error')
   // Sign-in is BlueID's: old links to the former sign-in page land on the home page (which signs in first).
@@ -21,10 +23,23 @@ export default function SignInFailedPage() {
     <Result
       status={reason === 'signInFailed' ? 'warning' : '403'}
       title={t(`auth.${reason}Title`)}
-      subTitle={t(`auth.${reason}Description`)}
+      subTitle={
+        reason === 'notLicensed' ? (
+          <>
+            {t('auth.notLicensedDescription')}
+            <br />
+            {/* Trying again passes through BlueID and lands here again: the time shows that it was checked. */}
+            <Typography.Text type="secondary" role="status">
+              {t('auth.licenseChecked', { time: checkedAt.toLocaleTimeString(i18n.language) })}
+            </Typography.Text>
+          </>
+        ) : (
+          t(`auth.${reason}Description`)
+        )
+      }
       extra={[
         <Button type="primary" key="retry" href={signIn}>
-          {t('auth.networkRetry')}
+          {t(reason === 'notLicensed' ? 'auth.licenseCheckAgain' : 'auth.networkRetry')}
         </Button>,
         <Button key="out" href={`${signIn}&otherAccount=true`}>
           {t('auth.otherAccount')}

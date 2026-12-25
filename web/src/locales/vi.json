@@ -137,6 +137,8 @@
     "notLicensedTitle": "Tài khoản chưa có giấy phép BlueDrive",
     "notLicensedDescription": "Bạn đã đăng nhập, nhưng tổ chức chưa cấp BlueDrive cho tài khoản này. Hãy nhờ quản trị viên gán giấy phép ở BlueID rồi thử lại.",
     "assignLicense": "Quản trị viên: mở BlueID",
+    "licenseChecked": "Đã kiểm tra với BlueID lúc {{time}}: vẫn chưa có giấy phép. Khi kiểm tra lại, trang BlueID hiện thoáng qua rồi quay về đây.",
+    "licenseCheckAgain": "Kiểm tra lại",
     "noOrganizationTitle": "Tài khoản không thuộc tổ chức nào",
     "noOrganizationDescription": "BlueDrive được dùng qua một tổ chức. Hãy đăng nhập bằng tài khoản công việc.",
     "signInFailedTitle": "Không đăng nhập được",
