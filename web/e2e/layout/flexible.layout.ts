@@ -64,8 +64,12 @@ test('a flexible section works with the keyboard and with the fields of the pane
     { id: 's1', layout: 'two', columns: [{ webParts: [part('alpha')] }, { webParts: [part('beta')] }] },
   ])
   // Two columns become flexible with everything where it was.
-  await page.getByRole('combobox', { name: 'Section layout' }).click()
-  await page.locator('.ant-select-item-option', { hasText: 'Flexible' }).click()
+  // (On a slow machine a click on the option while the list is still opening chooses nothing.)
+  await expect(async () => {
+    await page.getByRole('combobox', { name: 'Section layout' }).click()
+    await page.locator('.ant-select-item-option', { hasText: 'Flexible' }).click({ timeout: 2_000 })
+    await expect(page.locator('.ant-select', { has: page.getByRole('combobox', { name: 'Section layout' }) })).toContainText('Flexible', { timeout: 2_000 })
+  }).toPass({ timeout: 20_000 })
   await expect.poll(editor.places, { timeout: 15_000 }).toEqual({ alpha: '0,0 6x6', beta: '6,0 6x6' })
 
   await page.locator('[data-wp-id="alpha"]').focus()
