@@ -54,7 +54,7 @@ public sealed class ExpiryReminders(IAppDbContext db, IUserNotifier notify, Time
         }
 
         var links = await db.ShareLinks.Where(l => !l.IsRevoked && l.ExpiresAt > now && l.ExpiresAt <= now + Ahead && l.ReminderSentAt == null && l.CreatedBy != null)
-            .Take(500).ToListAsync(ct);
+            .OrderBy(l => l.ExpiresAt).Take(500).ToListAsync(ct);
         var linkItems = links.Select(l => l.ResourceId).Distinct().ToList();
         var linkNames = await db.Securables.AsNoTracking().Where(s => linkItems.Contains(s.Id)).ToDictionaryAsync(s => s.Id, s => s.Name, ct);
         foreach (var l in links)

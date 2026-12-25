@@ -132,18 +132,23 @@ public sealed class RetentionService(IAppDbContext db, TimeProvider clock)
         candidates = p.Basis == RetentionBasis.Modified
             ? candidates.Where(f => (f.UpdatedAt ?? f.CreatedAt) <= cutoff)
             : candidates.Where(f => f.CreatedAt <= cutoff);
-        var ids = await candidates.OrderBy(f => f.CreatedAt).Select(f => f.Id).Take(max * 2).ToListAsync(ct);
-        var protections = await ForFilesAsync(ids, ct);
-        var result = new List<Guid>();
-        foreach (var id in ids)
+        // Batch after batch: the oldest files can all be on hold, and what comes after them is due all the same.
+        var ordered = candidates.OrderBy(f => f.CreatedAt).ThenBy(f => f.Id).Select(f => f.Id);
+        var (result, batch) = (new List<Guid>(), max * 2);
+        for (var skip = 0; ; skip += batch)
         {
-            if (protections.TryGetValue(id, out var pr) && (pr.Held || pr.Retained)) continue;
-            // The label or library may be another one than the coarse filter assumed.
-            if (p.ScopeKind is RetentionScope.Label or RetentionScope.Library && !await ReachesAsync(p, id, ct)) continue;
-            result.Add(id);
-            if (result.Count >= max) break;
+            var ids = await ordered.Skip(skip).Take(batch).ToListAsync(ct);
+            var protections = await ForFilesAsync(ids, ct);
+            foreach (var id in ids)
+            {
+                if (protections.TryGetValue(id, out var pr) && (pr.Held || pr.Retained)) continue;
+                // The label or library may be another one than the coarse filter assumed.
+                if (p.ScopeKind is RetentionScope.Label or RetentionScope.Library && !await ReachesAsync(p, id, ct)) continue;
+                result.Add(id);
+                if (result.Count >= max) return result;
+            }
+            if (ids.Count < batch) return result;
         }
-        return result;
     }
 
     private async Task<bool> ReachesAsync(RetentionPolicy p, Guid fileId, CancellationToken ct)
@@ -477,11 +482,14 @@ public sealed class RetentionHandlers(IAppDbContext db, ICurrentUser me, IPermis
         foreach (var p in await db.RetentionPolicies.AsNoTracking().Where(p => p.IsActive && p.OnExpiry == RetentionExpiry.Delete).ToListAsync(ct))
             count += await TrashAsync(await retention.ExpiredLiveFilesAsync(p, ReviewLimit, ct), null, $"retention_policy_{p.Id}", ct);
         // Preserved items no longer kept (time passed, no hold) go when what kept them asked for deletion, or when nothing applies any more.
-        var preserved = await db.Files.AsNoTracking().Where(f => f.PreservedAt != null && f.IsTrashRoot).Select(f => f.Id).Take(ReviewLimit).ToListAsync(ct);
-        var still = await retention.ForFilesAsync(preserved, ct);
-        foreach (var id in preserved.Where(id => !still.ContainsKey(id)))
-            if (await purger.PurgeAsync(new ItemRef("file", id), "retention_expired", ct, PurgeMode.Auto) == PurgeOutcome.Purged) count++;
-        foreach (var id in await db.Folders.AsNoTracking().Where(f => f.PreservedAt != null).Select(f => f.Id).Take(ReviewLimit).ToListAsync(ct))
+        // All of them: those still kept stay in the list, and must not hide the ones after them.
+        foreach (var preserved in (await db.Files.AsNoTracking().Where(f => f.PreservedAt != null && f.IsTrashRoot).OrderBy(f => f.PreservedAt).Select(f => f.Id).ToListAsync(ct)).Chunk(ReviewLimit))
+        {
+            var still = await retention.ForFilesAsync(preserved, ct);
+            foreach (var id in preserved.Where(id => !still.ContainsKey(id)))
+                if (await purger.PurgeAsync(new ItemRef("file", id), "retention_expired", ct, PurgeMode.Auto) == PurgeOutcome.Purged) count++;
+        }
+        foreach (var id in await db.Folders.AsNoTracking().Where(f => f.PreservedAt != null).OrderBy(f => f.PreservedAt).Select(f => f.Id).ToListAsync(ct))
             if (await purger.PurgeAsync(new ItemRef("folder", id), "retention_expired", ct, PurgeMode.Auto) == PurgeOutcome.Purged) count++;
         return count;
     }

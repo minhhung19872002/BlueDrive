@@ -474,7 +474,7 @@ public sealed class SiteLifecycle(IAppDbContext db, ISettingsService settings, I
         var renotify = now.AddDays(-30);
         var ownerless = await db.Sites.Where(s => s.DeletedAt == null && s.PersonalOwnerId == null && (s.OwnerlessNotifiedAt == null || s.OwnerlessNotifiedAt < renotify)
                 && !db.WorkspaceMembers.Any(m => m.WorkspaceId == s.SpaceId && SiteOwners.Roles.Contains(m.MemberRole) && m.User!.IsActive))
-            .Take(500).ToListAsync(ct);
+            .OrderBy(s => s.Id).Take(500).ToListAsync(ct);
         var names = await SpaceNames.OfAsync(db, ownerless.Select(s => s.SpaceId), ct);
         foreach (var s in ownerless)
         {
@@ -488,8 +488,11 @@ public sealed class SiteLifecycle(IAppDbContext db, ISettingsService settings, I
         if (months > 0)
         {
             var before = now.AddMonths(-months);
-            var inactive = await db.Sites.Where(s => s.DeletedAt == null && s.PersonalOwnerId == null && !s.IsHomeSite && s.LockState == SiteLockState.None && (s.LastActivityAt ?? s.CreatedAt) < before)
-                .Take(500).ToListAsync(ct);
+            // Only those with something to do: sites already told about would otherwise take every place in the list.
+            var archives = action == "read_only";
+            var inactive = await db.Sites.Where(s => s.DeletedAt == null && s.PersonalOwnerId == null && !s.IsHomeSite && s.LockState == SiteLockState.None && (s.LastActivityAt ?? s.CreatedAt) < before
+                    && (s.InactiveNotifiedAt == null || s.InactiveNotifiedAt < (s.LastActivityAt ?? s.CreatedAt) || (archives && s.InactiveNotifiedAt < renotify)))
+                .OrderBy(s => s.LastActivityAt ?? s.CreatedAt).ThenBy(s => s.Id).Take(500).ToListAsync(ct);
             var inactiveNames = await SpaceNames.OfAsync(db, inactive.Select(s => s.SpaceId), ct);
             foreach (var s in inactive)
             {
@@ -514,7 +517,7 @@ public sealed class SiteLifecycle(IAppDbContext db, ISettingsService settings, I
                 notified++;
             }
         }
-        var overdue = await db.SiteAccessReviews.Where(r => r.Status == AccessReviewStatus.Pending && r.DueAt < now).Take(500).ToListAsync(ct);
+        var overdue = await db.SiteAccessReviews.Where(r => r.Status == AccessReviewStatus.Pending && r.DueAt < now).OrderBy(r => r.DueAt).Take(500).ToListAsync(ct);
         foreach (var r in overdue) r.Status = AccessReviewStatus.Expired;
         if (overdue.Count > 0)
             await notifier.NotifyPermissionAsync(Perm.SiteAdmin, "site_access_review_expired", $"{overdue.Count} đợt rà soát quyền site quá hạn chưa xác nhận", null, "/sites/admin/sites?tab=reviews", ct);

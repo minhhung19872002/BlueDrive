@@ -251,6 +251,33 @@ public class AdvancedAdminTests(ApiFactory factory)
     }
 
     [Fact]
+    public async Task Files_on_hold_do_not_hide_the_expired_ones_after_them()
+    {
+        var admin = await factory.AdminClientAsync();
+        var (owner, _, _) = await factory.CreateUserClientAsync("bien_tap");
+        var ws = (await (await owner.PostAsJsonAsync("/api/v1/workspaces", new { name = "Space hết hạn", type = "group" })).ReadJsonAsync()).GetProperty("id").GetGuid();
+        var folder = (await (await owner.PostAsJsonAsync("/api/v1/folders", new { workspaceId = ws, name = "Đang giữ" })).ReadJsonAsync()).GetProperty("id").GetGuid();
+        for (var i = 0; i < 3; i++) await StorageTests.UploadAsync(owner, ws, folder, $"giu-{i}.png", StorageTests.Png);
+        var due = (await StorageTests.UploadAsync(owner, ws, null, "het-han.png", StorageTests.Png)).GetProperty("fileId").GetGuid();
+        var hold = (await (await admin.PostAsJsonAsync("/api/v1/admin/holds", new { name = "Vụ việc B", reason = "Thanh tra", scopeKind = "folder", scopeId = folder })).ReadJsonAsync()).GetProperty("id").GetGuid();
+        var policy = (await (await admin.PostAsJsonAsync("/api/v1/admin/retention/policies", new
+        {
+            name = "Một năm", scopeKind = "workspace", scopeId = ws, years = 1, basis = "created", onExpiry = "review",
+        })).ReadJsonAsync()).GetProperty("id").GetGuid();
+
+        using (var scope = factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<BlueDrive.Infrastructure.Persistence.AppDbContext>();
+            await db.Files.Where(f => f.WorkspaceId == ws).ExecuteUpdateAsync(u => u.SetProperty(f => f.CreatedAt, f => f.CreatedAt.AddYears(-3)));
+            var p = await db.RetentionPolicies.AsNoTracking().SingleAsync(x => x.Id == policy);
+            // Asked for one file: the three older ones on hold fill the first batches.
+            (await scope.ServiceProvider.GetRequiredService<BlueDrive.Application.Features.Retention.RetentionService>().ExpiredLiveFilesAsync(p, 1, default)).Should().Equal(due);
+        }
+        (await admin.PostAsJsonAsync($"/api/v1/admin/holds/{hold}/release", new { reason = "Xong" })).StatusCode.Should().Be(HttpStatusCode.NoContent);
+        (await admin.DeleteAsync($"/api/v1/admin/retention/policies/{policy}")).StatusCode.Should().Be(HttpStatusCode.NoContent);
+    }
+
+    [Fact]
     public async Task A_hold_blocks_every_purge_and_retention_preserves_what_users_purge()
     {
         var admin = await factory.AdminClientAsync();

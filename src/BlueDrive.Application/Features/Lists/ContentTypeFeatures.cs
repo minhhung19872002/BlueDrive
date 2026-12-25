@@ -286,7 +286,7 @@ public sealed class ContentTypeSync(IAppDbContext db, ListAccess lists, ListItem
     public async Task<int> SyncDueAsync(CancellationToken ct)
     {
         var due = await db.ContentTypeLinks.Join(db.ContentTypes.Where(t => t.DeletedAt == null), l => l.ContentTypeId, t => t.Id, (l, t) => new { l, t.PublishedVersion })
-            .Where(x => x.l.SyncedVersion < x.PublishedVersion).Select(x => x.l).Take(500).ToListAsync(ct);
+            .Where(x => x.l.SyncedVersion < x.PublishedVersion).Select(x => x.l).OrderBy(l => l.ContentTypeId).ThenBy(l => l.ContainerId).Take(500).ToListAsync(ct);
         foreach (var link in due) await SyncLinkAsync(link, ct);
         return due.Count;
     }
