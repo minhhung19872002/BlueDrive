@@ -73,6 +73,7 @@ Các script tắt tương ứng: `npm run build:apk`, `npm run build:aab`, `npm 
 pwsh -File scripts/build-apk.ps1            # → mobile/build-output/bluedrive-<version>.apk (arm64-v8a)
 pwsh -File scripts/build-apk.ps1 -AllAbis   # thêm armeabi-v7a, x86_64
 pwsh -File scripts/build-apk.ps1 -Abis x86_64   # → bluedrive-<version>-x86_64.apk, chỉ để chạy trên Android Emulator
+pwsh -File scripts/sign-apk.ps1 -Apk mobile/build-output/bluedrive-<version>-arm64-v8a-armeabi-v7a.apk -Out mobile/build-output/BlueDrive-<version>.apk   # bản phát hành: ký bằng khoá riêng
 ```
 
 Cần Docker có ≥ 8 GB RAM trống (dừng bớt dịch vụ khác nếu cần).
