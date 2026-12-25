@@ -402,15 +402,32 @@ public sealed class SetInheritanceHandler(IAppDbContext db, ICurrentUser me, IIt
         await engine.DemandAsync(uid, cmd.ItemId, AccessRight.ManagePermissions, ct);
         var node = await db.Securables.AsNoTracking().FirstAsync(s => s.Id == cmd.ItemId, ct);
         if (node.ParentId is null) throw new AppException("Space và Drive của tôi luôn có quyền riêng.");
-        if (cmd.Inherit) await editor.RestoreInheritanceAsync(cmd.ItemId, cmd.Recursive, ct);
+        if (cmd.Inherit)
+        {
+            var restored = !node.HasUniqueAcl ? [] : cmd.Recursive ? await editor.UniqueScopesUnderAsync(node, ct) : [node.Id];
+            await editor.RestoreInheritanceAsync(cmd.ItemId, cmd.Recursive, ct);
+            // The old tables follow: their own grants go with the ACL, or a later save through the old API would bring them back.
+            await db.Shares.Where(s => restored.Contains(s.ResourceId)).ExecuteDeleteAsync(ct);
+            await db.ResourcePermissions.Where(r => restored.Contains(r.ResourceId)).ExecuteDeleteAsync(ct);
+            await SetOldFlagAsync(restored, false, ct);
+        }
         else
         {
             await policy.EnsureCanShareAsync(uid, cmd.ItemId, [], breaksInheritance: true, ct);
             await editor.BreakInheritanceAsync(cmd.ItemId, cmd.Copy, uid, ct);
+            // Without this a save through the old API copied the parent's access back. With copies the old model has no rows for them, and its
+            // flag would take them away.
+            if (!cmd.Copy) await SetOldFlagAsync([node.Id], true, ct);
         }
         await audit.LogAsync(new AuditEntry(cmd.Inherit ? AuditAction.InheritanceRestored : AuditAction.InheritanceBroken, GrantItemPermissionHandler.Kind(node.Kind),
             node.Id, node.Name, node.SpaceId ?? node.PersonalDriveId, new { cmd.Copy, cmd.Recursive }), ct);
         return Unit.Value;
+    }
+
+    private async Task SetOldFlagAsync(List<Guid> ids, bool breaks, CancellationToken ct)
+    {
+        await db.Folders.Where(f => ids.Contains(f.Id)).ExecuteUpdateAsync(u => u.SetProperty(f => f.BreakInheritance, breaks), ct);
+        await db.Files.Where(f => ids.Contains(f.Id)).ExecuteUpdateAsync(u => u.SetProperty(f => f.BreakInheritance, breaks), ct);
     }
 }
 

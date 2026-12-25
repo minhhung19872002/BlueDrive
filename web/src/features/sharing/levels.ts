@@ -1,4 +1,4 @@
-import type { AccessLevel, AccessSource, PrincipalType, ShareLinkStatus } from '@/types/sharing'
+import type { AccessLevel, PrincipalType, ShareLinkStatus } from '@/types/sharing'
 
 /** Levels offered when sharing (#49): Xem / Xem + Tải xuống / Chỉnh sửa. */
 export const SHARE_LEVELS: AccessLevel[] = ['view', 'download', 'edit']
@@ -12,14 +12,6 @@ export const LEVEL_COLORS: Record<AccessLevel, string> = {
   download: 'blue',
   edit: 'green',
   manage: 'gold',
-}
-
-export const SOURCE_COLORS: Record<AccessSource, string> = {
-  owner: 'gold',
-  member: 'blue',
-  inherited: 'purple',
-  share: 'cyan',
-  direct: 'green',
 }
 
 export const LINK_STATUS_COLORS: Record<ShareLinkStatus, string> = {

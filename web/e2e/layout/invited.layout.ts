@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test, type Page } from '@playwright/test'
 import { mockApi, samples } from './mockApi'
 
 /** OD-067 — sharing with someone outside by email: what the visitor does, and the list in the share dialog. */
@@ -48,6 +48,52 @@ test('a visitor opens the link with the code sent to their address, also after a
   expect(calls).toHaveLength(3)
 })
 
+const sampleOf = (url: string) => samples.find((x) => x.method === 'GET' && x.pattern.test(new URL(url).pathname))?.body as object
+
+async function openFile(page: Page) {
+  await page.route(new RegExp(`/api/v1/files/${FILE}(\\?|$)`), (r) =>
+    r.fulfill({
+      json: {
+        ...sampleOf(r.request().url()), id: FILE, name: 'beach.png', workspaceId: 'w', folderId: 'd', extension: 'png', mimeType: 'image/png', mediaType: 'image', sizeBytes: 70, access: { canDownload: true, canEdit: true, workspaceLocked: false },
+        contentBlocked: false, watermark: false, isStarred: false, tags: [], path: [], catalogs: [], previewUrl: null, thumbnailUrl: null, scanStatus: 'clean', versions: [],
+      },
+    }))
+  await page.goto(`/files/${FILE}`)
+}
+
+/** Both read the same data: the details once used another source and named people whose access had ended. */
+test("a file's details name the people the share dialog names", async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('bd.language', 'en'))
+  await mockApi(page)
+  const entry = (id: string, principalKind: string, principalName: string, levelName: string, originLabel: string) => ({
+    id, principalKind, principalId: id, principalName, detail: null, levelId: 'v', levelName, expiresAt: null, origin: 'direct', originLabel, editable: true, appliesToChildren: true,
+  })
+  await page.route(new RegExp(`/api/v1/items/${FILE}/permissions$`), (r) =>
+    r.fulfill({
+      json: {
+        itemId: FILE, name: 'beach.png', kind: 'file', hasUniqueAcl: true, inheritsFrom: null, inheritsFromId: null, canManage: true, canShare: true, generalAccess: 'organization', generalAccessLevelId: 'v',
+        approvalEnabled: false, ownerId: 'o', ownerName: 'Lan',
+        entries: [
+          entry('1', 'space_group', 'Owners', 'Owner', 'Members of the space'),
+          entry('2', 'user', 'Nguyen Thi Minh Khai with a name that is far too long for the panel', 'Viewer', 'Direct'),
+          entry('3', 'link', 'Link', 'Viewer', 'Through a sharing link'),
+        ],
+      },
+    }))
+  await openFile(page)
+  await page.getByRole('button', { name: 'Details' }).click()
+  const details = page.getByText('Who has access').locator('..')
+  await expect(details.getByText('Owners')).toBeVisible()
+  await expect(details.getByText(/Nguyen Thi Minh Khai/)).toBeVisible()
+  await expect(details.getByText('Everyone', { exact: false })).toBeVisible()
+  await expect(details.getByText('Link', { exact: true })).toHaveCount(0)
+  expect(await details.evaluate((e) => e.scrollWidth - e.clientWidth)).toBeLessThanOrEqual(1)
+  // The facts above it, with names as long as people make them, stay inside the panel.
+  const facts = page.locator('.bd-item-info')
+  expect(await facts.evaluate((e) => Math.max(...[...e.querySelectorAll('*')].map((x) => x.getBoundingClientRect().right)) - e.getBoundingClientRect().right)).toBeLessThanOrEqual(1)
+  expect(await facts.evaluate((e) => e.getBoundingClientRect().right - e.parentElement!.getBoundingClientRect().right)).toBeLessThanOrEqual(1)
+})
+
 test('the share dialog lists people outside and takes one off', async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem('bd.language', 'en'))
   await mockApi(page)
@@ -62,18 +108,8 @@ test('the share dialog lists people outside and takes one off', async ({ page })
     return r.fulfill({ status: 204 })
   })
   // A file: people outside are listed for files and folders only, and the sample's kind is any of the possible ones.
-  await page.route(new RegExp(`/api/v1/items/${FILE}/permissions$`), (r) => {
-    const sample = samples.find((x) => x.method === 'GET' && x.pattern.test(new URL(r.request().url()).pathname))?.body as object
-    return r.fulfill({ json: { ...sample, kind: 'file' } })
-  })
-  await page.route(new RegExp(`/api/v1/files/${FILE}(\\?|$)`), (r) =>
-    r.fulfill({
-      json: {
-        id: FILE, name: 'beach.png', workspaceId: 'w', folderId: 'd', extension: 'png', mimeType: 'image/png', mediaType: 'image', sizeBytes: 70, access: { canDownload: true, canEdit: true, workspaceLocked: false },
-        contentBlocked: false, watermark: false, isStarred: false, tags: [], path: [], catalogs: [], previewUrl: null, thumbnailUrl: null, scanStatus: 'clean', versions: [],
-      },
-    }))
-  await page.goto(`/files/${FILE}`)
+  await page.route(new RegExp(`/api/v1/items/${FILE}/permissions$`), (r) => r.fulfill({ json: { ...sampleOf(r.request().url()), kind: 'file' } }))
+  await openFile(page)
   await page.getByRole('button', { name: 'Share' }).click()
   const dialog = page.getByRole('dialog')
   await expect(dialog.getByText('an@partner.example')).toBeVisible()

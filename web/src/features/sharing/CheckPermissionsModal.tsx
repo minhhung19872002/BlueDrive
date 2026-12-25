@@ -2,20 +2,10 @@ import { useState } from 'react'
 import { Alert, Empty, Modal, Skeleton, Space, Table, Typography } from 'antd'
 import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
-import { explainPermissions, type PermissionSourceDto, type PrincipalKind } from '@/api/permissions'
-import type { PrincipalType } from '@/types/sharing'
+import { explainPermissions, type PermissionSourceDto } from '@/api/permissions'
 import UserPicker from '@/pages/admin/userGroups/UserPicker'
 import { formatDateTime } from '@/utils/format'
 import PrincipalIcon from './PrincipalIcon'
-
-const ICON: Partial<Record<PrincipalKind, PrincipalType>> = {
-  group: 'group',
-  org_unit: 'organization',
-  org_unit_tree: 'organization',
-  everyone: 'organization',
-  space_group: 'space',
-  role: 'role',
-}
 
 /** How a person got a source of access, in the words of SharePoint's "Check permissions". */
 function viaKey(s: PermissionSourceDto) {
@@ -70,7 +60,7 @@ export default function CheckPermissionsModal({ itemId, open, onClose }: { itemI
                     key: 'via',
                     render: (_, s) => (
                       <Space size={6}>
-                        <PrincipalIcon type={s.origin === 'space_default' ? 'space' : (ICON[s.principalKind] ?? 'user')} />
+                        <PrincipalIcon kind={s.origin === 'space_default' ? 'space_group' : s.principalKind} />
                         <span>
                           {t(`checkPermissions.via.${viaKey(s)}`)}
                           {s.principal && s.principalKind !== 'user' ? `: ${s.principal}` : ''}

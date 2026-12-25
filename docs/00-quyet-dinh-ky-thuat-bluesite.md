@@ -1753,3 +1753,7 @@ Mã ở `src/BlueDrive.Api/BlueAdmin/`, phép thử `BlueAdminContractTests`.
   người dùng gỡ bản 1.0.0.
 - **Tổ chức nền tảng ở bản thật có giấy phép (2026-12-25, chủ dự án làm).** `drive.standard` và `site.standard` 10 chỗ, 2 người được cấp, vai trò
   `Drive.Admin` / `Site.Admin`.
+- **Ngắt kế thừa ở màn hình mới ghi cả cờ của mô hình cũ (2026-12-25).** Trước đó chỉ mô hình mới biết: quyền thật đúng, nhưng lưu quyền qua API cũ
+  (`PUT /access`) chép lại quyền của thư mục cha, tức mở lại quyền đã chặn. "Khôi phục kế thừa" cũng xoá các dòng cấp quyền cũ của mục. Ngắt kiểu sao chép
+  không ghi cờ: mô hình cũ không có dòng cho bản sao nên cờ sẽ làm mất chúng. Khung chi tiết đọc cùng dữ liệu với hộp Chia sẻ (trước đọc mô hình cũ nên
+  thiếu người được cấp ở màn hình mới, thừa người đã bị chặn). Phát hiện nhờ `verify` bốc trúng một cặp trên CI.

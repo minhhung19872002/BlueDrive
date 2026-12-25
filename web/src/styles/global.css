@@ -2021,3 +2021,11 @@ body {
 .bd-vault-points li + li {
   margin-top: 6px;
 }
+
+/* Details of a file or folder: long names of labels, tags and catalogues wrap inside the narrow panel. */
+.bd-item-info .ant-tag {
+  white-space: normal;
+}
+.bd-item-info .ant-descriptions-item-content {
+  overflow-wrap: anywhere;
+}

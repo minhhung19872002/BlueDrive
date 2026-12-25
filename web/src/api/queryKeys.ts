@@ -42,7 +42,6 @@ export const qk = {
   sharedWithMe: ['drive', 'shared-with-me'] as const,
   sharers: ['drive', 'sharers'] as const,
   approvals: ['drive', 'approvals'] as const,
-  access: (type: string, id: string) => ['drive', 'access', type, id] as const,
   shares: (type: string, id: string) => ['drive', 'shares', type, id] as const,
   shareLinks: (type: string, id: string) => ['drive', 'share-links', type, id] as const,
   /** Signed content URL (not under "drive": it must not be refetched on every listing invalidation). */

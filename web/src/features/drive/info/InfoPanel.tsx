@@ -111,7 +111,7 @@ function FileInfo({ id, onManageAccess }: { id: string; onManageAccess?: InfoPan
         />
       ) : (
         <>
-          <Descriptions column={1} size="small" colon={false} styles={{ label: { width: 110 } }}>
+          <Descriptions className="bd-item-info" column={1} size="small" colon={false} styles={{ label: { width: 110 } }}>
             <Descriptions.Item label={t('info.type')}>
               {f.mediaTypeName} {f.extension && `(.${f.extension})`}
             </Descriptions.Item>
@@ -216,7 +216,6 @@ function FileInfo({ id, onManageAccess }: { id: string; onManageAccess?: InfoPan
         <VersionsPanel fileId={f.id} />
       </Drawer>
       {f.workspaceType !== 'vault' && <AccessSummary
-        type="file"
         id={f.id}
         onManage={onManageAccess ? () => onManageAccess({ type: 'file', id: f.id, name: f.name, workspaceId: f.workspaceId }) : undefined}
       />}
@@ -230,7 +229,7 @@ function FolderItemInfo({ item, onManageAccess }: { item: DriveItem; onManageAcc
   return (
     <>
       <Header icon={<FileTypeIcon type="folder" size={32} />} name={item.name} sub={t('info.folder')} />
-      <Descriptions column={1} size="small" colon={false} styles={{ label: { width: 110 } }}>
+      <Descriptions className="bd-item-info" column={1} size="small" colon={false} styles={{ label: { width: 110 } }}>
         {item.workspaceName && <Descriptions.Item label={t('info.workspace')}>{item.workspaceName}</Descriptions.Item>}
         <Descriptions.Item label={t('info.createdBy')}>{item.createdByName ?? '—'}</Descriptions.Item>
         <Descriptions.Item label={t('common.createdAt')}>{formatDateTime(item.createdAt)}</Descriptions.Item>
@@ -240,7 +239,6 @@ function FolderItemInfo({ item, onManageAccess }: { item: DriveItem; onManageAcc
         </Descriptions.Item>
       </Descriptions>
       <AccessSummary
-        type="folder"
         id={item.id}
         onManage={
           onManageAccess
@@ -259,7 +257,7 @@ function CurrentFolderInfo({ folder, onManageAccess }: { folder: FolderInfo; onM
   return (
     <>
       <Header icon={<FileTypeIcon type="folder" size={32} />} name={folder.name} sub={folder.id ? t('info.currentFolder') : t('info.workspaceRoot')} />
-      <Descriptions column={1} size="small" colon={false} styles={{ label: { width: 110 } }}>
+      <Descriptions className="bd-item-info" column={1} size="small" colon={false} styles={{ label: { width: 110 } }}>
         <Descriptions.Item label={t('info.location')}>
           <LocationLinks workspaceId={folder.workspaceId} crumbs={folder.breadcrumb} />
         </Descriptions.Item>
@@ -283,7 +281,6 @@ function CurrentFolderInfo({ folder, onManageAccess }: { folder: FolderInfo; onM
         </Descriptions.Item>
       </Descriptions>
       <AccessSummary
-        type={type}
         id={id}
         onManage={
           onManageAccess && folder.access.canManage

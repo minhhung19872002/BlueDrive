@@ -28,48 +28,6 @@ export interface PrincipalRef {
   id: string
 }
 
-export type AccessSource = 'owner' | 'member' | 'inherited' | 'share' | 'direct'
-
-export interface AccessEntry {
-  id: string | null
-  principalType: PrincipalType
-  principalId: string
-  principalName: string
-  accessLevel: AccessLevel
-  inherit: boolean
-  expiresAt: string | null
-  source: AccessSource
-  sourceName: string | null
-  editable: boolean
-  /** Comes from a parent folder or the workspace (lost when the item stops inheriting, unless copied). */
-  fromParent: boolean
-}
-
-export interface ResourceAccessList {
-  resourceType: ResourceType
-  resourceId: string
-  name: string
-  breakInheritance: boolean
-  canManage: boolean
-  entries: AccessEntry[]
-}
-
-export interface AclEntryInput {
-  principalType: PrincipalType
-  principalId: string
-  accessLevel: AccessLevel
-  inherit: boolean
-  expiresAt: string | null
-}
-
-export interface SetResourceAccessRequest {
-  entries: AclEntryInput[]
-  breakInheritance: boolean | null
-  copyInheritedOnBreak: boolean
-  /** Shares of this item to keep (with their level); null leaves them unchanged. */
-  shares: { id: string; accessLevel: AccessLevel }[] | null
-}
-
 export interface ShareDto {
   id: string
   resourceType: ResourceType

@@ -5,31 +5,15 @@ import type { ApprovalStatus, DriveItem } from '@/types/drive'
 import type { Paged, PageParams } from '@/types/common'
 import {
   toAccessLevel,
-  type AccessEntry,
   type CreateShareRequest,
   type PendingApproval,
-  type ResourceAccessList,
   type ResourceType,
   type SaveShareLinkRequest,
-  type SetResourceAccessRequest,
   type SharedItem,
   type SharedWithMeFilter,
   type ShareDto,
   type ShareLink,
 } from '@/types/sharing'
-
-// ---------- Access control (#30, #55, #56) ----------
-export async function getResourceAccess(type: ResourceType, id: string): Promise<ResourceAccessList> {
-  const { data } = await api.get<ResourceAccessList>(`/access/${type}/${id}`)
-  return {
-    ...data,
-    entries: data.entries.map((e): AccessEntry => ({ ...e, accessLevel: toAccessLevel(e.accessLevel) })),
-  }
-}
-
-export async function setResourceAccess(type: ResourceType, id: string, body: SetResourceAccessRequest): Promise<void> {
-  await api.put(`/access/${type}/${id}`, body)
-}
 
 // ---------- Internal shares (#49) ----------
 export async function createShare(body: CreateShareRequest): Promise<{ shared: number }> {

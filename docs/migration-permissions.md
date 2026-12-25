@@ -101,7 +101,7 @@ duyệt thấy.
 **Dựng lại / đối chiếu:** job `permission-projection` (15 phút một lần) và `POST /api/v1/admin/permission-model/rebuild` dựng lại
 mô hình mới; `GET /api/v1/admin/permission-model/verify?samples=10000` (quyền `settings.edit`) chọn ngẫu nhiên cặp (người dùng, mục), tính quyền cũ
 (`ResourceAuthorizationService`) và quyền mới (`ReferencePermissionEvaluator`: đi từ nút lên gốc, không dùng `acl_scope_id`,
-không cache), quy về thang cũ và in mọi cặp mới < cũ (ngoài trường hợp cố ý: quản trị không tự thấy nội dung; liên kết không nằm trong phép so). Kiểm thử:
+không cache), quy về thang cũ và in mọi cặp mới < cũ (ngoài trường hợp cố ý: quản trị không tự thấy nội dung; liên kết, Két cá nhân và tệp của Space chỉ cho người duyệt thấy bản nháp không nằm trong phép so). Kiểm thử:
 `PermissionModelTests.The_current_model_is_projected_without_losing_any_right` (3 000 cặp ngẫu nhiên trên toàn bộ dữ liệu kiểm thử: 0 cặp hẹp hơn).
 
 ## 5. Các kênh phải chuyển sang bộ lọc chung (Perm-Phase 3)

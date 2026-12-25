@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Http.Json;
+using System.Text.Json;
 using BlueDrive.IntegrationTests.Infrastructure;
 using FluentAssertions;
 
@@ -200,6 +201,39 @@ public class SharingTests(ApiFactory factory)
         var childAcl = await (await owner.GetAsync($"/api/v1/access/folder/{child}")).ReadJsonAsync();
         childAcl.GetProperty("breakInheritance").GetBoolean().Should().BeTrue();
         (await reader.GetAsync($"/api/v1/files/{fileId}")).StatusCode.Should().Be(HttpStatusCode.NotFound);
+    }
+
+    /// <summary>Stopping inheritance on the new screens also counts for the old API: a save there does not bring the parent's access back.</summary>
+    [Fact]
+    public async Task Inheritance_stopped_on_the_new_screens_stays_stopped_in_the_old_api()
+    {
+        var (owner, _, _) = await factory.CreateUserClientAsync("bien_tap");
+        var (reader, readerId, _) = await factory.CreateUserClientAsync("chi_xem");
+        var (_, otherId, _) = await factory.CreateUserClientAsync("chi_xem");
+        var ws = await StorageTests.PersonalWorkspaceAsync(owner);
+        var parent = (await (await owner.PostAsJsonAsync("/api/v1/folders", new { workspaceId = ws, name = "Cha" })).ReadJsonAsync()).GetProperty("id").GetGuid();
+        var child = (await (await owner.PostAsJsonAsync("/api/v1/folders", new { workspaceId = ws, parentId = parent, name = "Con" })).ReadJsonAsync()).GetProperty("id").GetGuid();
+        async Task ShareAsync(Guid folder, params Guid[] users) =>
+            (await owner.PutAsJsonAsync($"/api/v1/access/folder/{folder}", new { entries = users.Select(u => new { principalType = "user", principalId = u, accessLevel = 2, inherit = true }) })).EnsureSuccessStatusCode();
+        async Task<HttpStatusCode> OpenAsync() => (await reader.GetAsync($"/api/v1/items/{child}/permissions")).StatusCode;
+        async Task<JsonElement> OldAsync() => await (await owner.GetAsync($"/api/v1/access/folder/{child}")).ReadJsonAsync();
+        await ShareAsync(parent, readerId);
+        (await OpenAsync()).Should().Be(HttpStatusCode.OK);
+
+        (await owner.PostAsync($"/api/v1/items/{child}/inheritance?copy=false", null)).EnsureSuccessStatusCode();
+        (await OpenAsync()).Should().Be(HttpStatusCode.NotFound);
+        var old = await OldAsync();
+        old.GetProperty("breakInheritance").GetBoolean().Should().BeTrue();
+        old.GetProperty("entries").ToString().Should().NotContain(readerId.ToString());
+        await ShareAsync(child, otherId);
+        (await OpenAsync()).Should().Be(HttpStatusCode.NotFound, "the parent's people stay out");
+
+        // Inheriting again: the parent's people are back, what was given on the folder itself is gone everywhere.
+        (await owner.DeleteAsync($"/api/v1/items/{child}/inheritance")).EnsureSuccessStatusCode();
+        (await OpenAsync()).Should().Be(HttpStatusCode.OK);
+        old = await OldAsync();
+        old.GetProperty("breakInheritance").GetBoolean().Should().BeFalse();
+        old.GetProperty("entries").ToString().Should().Contain(readerId.ToString()).And.NotContain(otherId.ToString());
     }
 
     [Fact]
