@@ -172,6 +172,8 @@ public static class BlueIdSetup
                         ctx.ProtocolMessage.SetParameter("acr_values", "urn:blueid:acr:mfa");
                         ctx.ProtocolMessage.SetParameter("max_age", "0");
                     }
+                    // Another account, chosen on BlueID's own page, then back here (contract 1.15).
+                    if (ctx.Properties.Items.ContainsKey(OtherAccount)) ctx.ProtocolMessage.Prompt = "select_account";
                     return Task.CompletedTask;
                 };
                 o.Events.OnPushAuthorization = async ctx =>
@@ -205,10 +207,10 @@ public static class BlueIdSetup
                     var who = Identity(ctx.Principal);
                     if (who is null || Tenancy.FromBlueId(who.TenantId) is not { } tenant)
                     {
-                        ctx.Fail(new SignInRefusedException("no_organization"));
+                        ctx.Fail(new SignInRefusedException("no_organization", ctx.Properties?.RedirectUri));
                         return;
                     }
-                    if (!who.MayUseProduct) { ctx.Fail(new SignInRefusedException(ErrorCodes.NotLicensed)); return; }
+                    if (!who.MayUseProduct) { ctx.Fail(new SignInRefusedException(ErrorCodes.NotLicensed, ctx.Properties?.RedirectUri)); return; }
                     // Every tenant with a BlueDrive licence is served (step B8c). The sign-in is not the request's user yet: its tenant is set
                     // for this scope before the tenant is provisioned and the person copied.
                     var services = ctx.HttpContext.RequestServices;
@@ -229,7 +231,9 @@ public static class BlueIdSetup
                         return Task.CompletedTask;
                     }
                     // A code, not a text: the page shows its own words for it, and does not start the sign-in again by itself.
-                    ctx.Response.Redirect("/login?error=" + (ctx.Failure is SignInRefusedException refused ? refused.Code : "signin_failed"));
+                    var refused = ctx.Failure as SignInRefusedException;
+                    ctx.Response.Redirect("/login?error=" + (refused?.Code ?? "signin_failed")
+                        + "&returnUrl=" + Uri.EscapeDataString(LocalUrl(refused?.ReturnUrl ?? ctx.Properties?.RedirectUri)));
                     return Task.CompletedTask;
                 };
             });
@@ -401,10 +405,11 @@ public static class BlueIdSetup
     /// <summary>The BFF entry points of the web: sign in (optionally with the claims an API asked for, contract 7.6) and sign out.</summary>
     public static void MapBlueIdBff(this IEndpointRouteBuilder app)
     {
-        app.MapGet("/api/v1/auth/signin", (string? returnUrl, string? claims, bool? twoSteps) =>
+        app.MapGet("/api/v1/auth/signin", (string? returnUrl, string? claims, bool? twoSteps, bool? otherAccount) =>
         {
             var props = new AuthenticationProperties { RedirectUri = LocalUrl(returnUrl) };
             if (twoSteps == true) props.Items[TwoSteps] = "1";
+            if (otherAccount == true) props.Items[OtherAccount] = "1";
             if (claims is { Length: > 0 and < 2048 }) props.Items["claims"] = claims;
             return Results.Challenge(props, [OidcScheme]);
         }).AllowAnonymous();
@@ -489,6 +494,7 @@ public static class BlueIdSetup
     /// <summary>{"access_token":{"xms_cc":{"values":["cp1"]}, "nbf": …}}: always cp1 (contract 7.6); nbf only from a well-formed demand.</summary>
     /// <summary>Property of a sign-in asked for again with two steps.</summary>
     private const string TwoSteps = "two_steps";
+    private const string OtherAccount = "other_account";
 
     private static string ClaimsRequest(string? demandBase64Url)
     {
@@ -598,7 +604,10 @@ public sealed class BlueIdClientKey(RSA key, string keyId)
 }
 
 /// <summary>BlueID signed the person in, BlueDrive does not let them in; <see cref="Code"/> goes to the web's sign-in page.</summary>
-internal sealed class SignInRefusedException(string code) : Exception("Sign-in refused: " + code)
+internal sealed class SignInRefusedException(string code, string? returnUrl) : Exception("Sign-in refused: " + code)
 {
     public string Code => code;
+
+    /// <summary>Where the person was going (the failure event no longer has the sign-in's properties).</summary>
+    public string? ReturnUrl => returnUrl;
 }

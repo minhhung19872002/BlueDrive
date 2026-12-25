@@ -71,13 +71,24 @@ public class BlueIdSignInTests(BlueIdApiFactory factory)
     public async Task Signing_in_on_the_web_without_a_licence_ends_on_a_page_that_says_so()
     {
         using var browser = factory.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false, BaseAddress = new Uri("https://localhost") });
-        var authorize = (await browser.GetAsync("/api/v1/auth/signin")).Headers.Location!;
+        var authorize = (await browser.GetAsync("/api/v1/auth/signin?returnUrl=%2Fshared%3Fa%3D1")).Headers.Location!;
         var query = System.Web.HttpUtility.ParseQueryString(authorize.Query);
+        query["prompt"].Should().BeNull();
         var callback = await browser.PostAsync(new Uri(query["redirect_uri"]!).AbsolutePath, new FormUrlEncodedContent(new Dictionary<string, string>
             { ["code"] = BlueId.Authorize(authorize, FakeBlueId.Person.Member(licenses: [])), ["state"] = query["state"]! }));
         callback.StatusCode.Should().Be(HttpStatusCode.Redirect, await callback.Content.ReadAsStringAsync());
-        callback.Headers.Location!.OriginalString.Should().Be("/login?error=not_licensed");
+        callback.Headers.Location!.OriginalString.Should().Be("/login?error=not_licensed&returnUrl=%2Fshared%3Fa%3D1");
         (await browser.GetAsync("/api/v1/auth/me")).StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+
+        // "Use another account": chosen at BlueID within the same sign-in, so that the person comes back here (it used to sign out and
+        // leave them at BlueID's portal).
+        authorize = (await browser.GetAsync("/api/v1/auth/signin?returnUrl=%2Fshared%3Fa%3D1&otherAccount=true")).Headers.Location!;
+        query = System.Web.HttpUtility.ParseQueryString(authorize.Query);
+        query["prompt"].Should().Be("select_account");
+        callback = await browser.PostAsync(new Uri(query["redirect_uri"]!).AbsolutePath, new FormUrlEncodedContent(new Dictionary<string, string>
+            { ["code"] = BlueId.Authorize(authorize, FakeBlueId.Person.Member()), ["state"] = query["state"]! }));
+        callback.Headers.Location!.OriginalString.Should().Be("/shared?a=1");
+        (await browser.GetAsync("/api/v1/auth/me")).StatusCode.Should().Be(HttpStatusCode.OK);
     }
 
     [Fact]

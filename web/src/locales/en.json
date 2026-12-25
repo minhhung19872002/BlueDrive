@@ -136,6 +136,7 @@
     "otherAccount": "Use another account",
     "notLicensedTitle": "Your account doesn't have a BlueDrive license",
     "notLicensedDescription": "You signed in, but your organization hasn't given this account BlueDrive. Ask your administrator to assign the license in BlueID, then try again.",
+    "assignLicense": "Administrators: open BlueID",
     "noOrganizationTitle": "Your account doesn't belong to an organization",
     "noOrganizationDescription": "BlueDrive is used through an organization. Sign in with your work account.",
     "signInFailedTitle": "You couldn't be signed in",

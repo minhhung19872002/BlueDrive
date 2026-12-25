@@ -10,10 +10,10 @@ test('a refused sign-in says why and does not start again by itself', async ({ p
     signIns++
     return r.fulfill({ body: '' })
   })
-  await page.goto('/login?error=not_licensed')
+  await page.goto('/login?error=not_licensed&returnUrl=%2Fshared')
   await expect(page.getByText("Your account doesn't have a BlueDrive license")).toBeVisible()
-  await expect(page.getByRole('link', { name: 'Try again' })).toHaveAttribute('href', /\/api\/v1\/auth\/signin/)
-  await expect(page.getByRole('link', { name: 'Use another account' })).toHaveAttribute('href', '/api/v1/auth/signout')
+  await expect(page.getByRole('link', { name: 'Try again' })).toHaveAttribute('href', '/api/v1/auth/signin?returnUrl=%2Fshared')
+  await expect(page.getByRole('link', { name: 'Use another account' })).toHaveAttribute('href', '/api/v1/auth/signin?returnUrl=%2Fshared&otherAccount=true')
   await page.waitForTimeout(500)
   expect(new URL(page.url()).pathname).toBe('/login')
   expect(signIns).toBe(0)

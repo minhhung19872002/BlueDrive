@@ -1722,3 +1722,7 @@ Mã ở `src/BlueDrive.Api/BlueAdmin/`, phép thử `BlueAdminContractTests`.
   nút Đóng của BlueOffice). Thử gia hạn cần `Wopi__TokenMinutes=16` và `App__PublicBaseUrl` đúng địa chỉ web đang mở (`PostMessageOrigin` lấy từ đó).
   Chưa bật công tắc `office.open_in_blueoffice` ở bản thật: còn chờ BlueOffice sửa lỗi hiện "Đã lưu" khi máy chủ từ chối lưu (người bị thu quyền
   giữa chừng) và bảng tính trống khi mở chỉ xem.
+- **Trang báo không vào được BlueDrive quay lại đúng chỗ (2026-12-25).** Người điều hành trên bản thật chưa có giấy phép, bấm "Dùng tài khoản khác"
+  thì bị đăng xuất (không có `id_token_hint`), đăng nhập lại và nằm ở cổng BlueID. Nay nút đó mở `/api/v1/auth/signin?otherAccount=true`
+  (`prompt=select_account`, hợp đồng 1.15): chọn tài khoản khác ngay trong lần đăng nhập ấy rồi về BlueDrive. Trang giữ địa chỉ định mở
+  (`returnUrl`, máy chủ chỉ nhận đường dẫn của mình) và khi thiếu giấy phép có liên kết tới BlueID cho quản trị viên.
