@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { mockApi } from './mockApi'
+import { mockApi, samples } from './mockApi'
 
 /** OD-067 — sharing with someone outside by email: what the visitor does, and the list in the share dialog. */
 const FILE = '11111111-1111-1111-1111-111111111111'
@@ -60,6 +60,11 @@ test('the share dialog lists people outside and takes one off', async ({ page })
     removed.push(gone)
     emails = emails.filter((e) => e !== gone)
     return r.fulfill({ status: 204 })
+  })
+  // A file: people outside are listed for files and folders only, and the sample's kind is any of the possible ones.
+  await page.route(new RegExp(`/api/v1/items/${FILE}/permissions$`), (r) => {
+    const sample = samples.find((x) => x.method === 'GET' && x.pattern.test(new URL(r.request().url()).pathname))?.body as object
+    return r.fulfill({ json: { ...sample, kind: 'file' } })
   })
   await page.route(new RegExp(`/api/v1/files/${FILE}(\\?|$)`), (r) =>
     r.fulfill({

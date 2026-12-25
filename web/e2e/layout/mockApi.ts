@@ -77,7 +77,8 @@ const FIXED: [RegExp, unknown][] = [
   ],
 ]
 
-const samples = buildSamples()
+/** Of a union (`'space' | 'file'`) a sample has the member the compiler met first, which changes with unrelated code: a test that needs one says which. */
+export const samples = buildSamples()
 /** One active announcement is enough to measure its banner; six would push every screen below the fold of the screenshots. */
 const banner = samples.find((s) => s.method === 'GET' && s.pattern.test('/api/v1/announcements/active'))?.body as unknown[] | undefined
 if (banner) FIXED.push([/^\/api\/v1\/announcements\/active$/, banner.slice(0, 1)])
