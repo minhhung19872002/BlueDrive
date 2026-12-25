@@ -3,7 +3,7 @@
     "name": "BlueDrive",
     "slug": "bluedrive",
     "scheme": "vn.bluestar.bluedrive",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "orientation": "default",
     "icon": "./assets/icon.png",
     "locales": {
@@ -31,7 +31,7 @@
     },
     "android": {
       "package": "vn.bluestar.bluedrive",
-      "versionCode": 1,
+      "versionCode": 2,
       "allowBackup": false,
       "adaptiveIcon": {
         "backgroundColor": "#0b5394",
