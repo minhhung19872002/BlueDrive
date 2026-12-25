@@ -55,6 +55,9 @@ test('a Word document opens in BlueOffice to read, then to edit, and the save co
     await page.keyboard.insertText('E2E ')
     await page.waitForTimeout(500)
     await expect(viewer.getByTestId('status-words')).toHaveText(before)
+    // BlueOffice's own Close button reaches the host page (UI_Close), which goes back to the file.
+    await viewer.getByTestId('hosted-close').click()
+    await expect(page).toHaveURL(new RegExp(`/files/${id}$`))
 
     // Edit: no view banner; one word typed, Ctrl+S, and BlueOffice's PutFile makes a new version on BlueDrive.
     // Opened from the file page's button, as a person does: closing then comes back to the file.
@@ -82,12 +85,12 @@ test('a Word document opens in BlueOffice to read, then to edit, and the save co
   }
 })
 
-/** A stand-in editor page: notes Host_PostmessageReady and lets the test post messages to the host page. */
+/** A stand-in editor page: notes Host_PostmessageReady — listening only some time after its load, as BlueOffice does — and lets the test post messages to the host page. */
 const FAKE_EDITOR = 'http://blueoffice.test'
 const fakeEditorHtml = `<!doctype html><html><body><p>Fake editor</p><script>
-window.addEventListener('message', (e) => {
+setTimeout(() => window.addEventListener('message', (e) => {
   try { if (JSON.parse(e.data).MessageId === 'Host_PostmessageReady') document.body.dataset.ready = e.origin } catch {}
-})
+}), 1500)
 </script></body></html>`
 
 test('the host page answers the editor WOPI messages: share, close; other origins are ignored', async ({ page }) => {
@@ -116,6 +119,11 @@ test('the host page answers the editor WOPI messages: share, close; other origin
     await page.evaluate(() => window.postMessage(JSON.stringify({ MessageId: 'UI_Close' }), '*'))
     await page.waitForTimeout(300)
     await expect(page).toHaveURL(new RegExp(`/files/${id}/office$`))
+
+    // The greeting stopped with the editor's first message.
+    await frame.locator('body').evaluate((b) => { delete b.dataset.ready })
+    await page.waitForTimeout(1_500)
+    await expect(frame.locator('body')).not.toHaveAttribute('data-ready')
 
     // UI_Close from the editor goes back to the file.
     await post('UI_Close')

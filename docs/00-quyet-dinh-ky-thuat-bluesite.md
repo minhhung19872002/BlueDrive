@@ -1715,3 +1715,10 @@ Mã ở `src/BlueDrive.Api/BlueAdmin/`, phép thử `BlueAdminContractTests`.
   Địa chỉ có chữ ký (`/api/v1/content/…`, sống 1–24 giờ) ghi lúc cấp và trả 410 khi người được cấp bị thu hồi sau đó (đổi mật khẩu, thu phiên, khoá, tổ chức tạm ngưng).
   Liên kết bắt đăng nhập kiểm quyền của chính người mở ở mỗi lời gọi, với từng tệp và thư mục (trước đó chỉ kiểm mục gốc lúc mở: mục con có quyền riêng vẫn hiện, quyền đã gỡ còn dùng được 4 giờ); vé của nó hết hiệu lực khi phiên bị thu hồi. Bản nháp chỉ hiện với người được xem nháp; liên kết công khai chỉ xem hiện bản đã xuất bản.
   Siết chính sách chia sẻ (hệ thống, Space, thư mục, mục) dừng cả liên kết ẩn danh và liên kết theo email đã tạo, không chỉ chặn liên kết mới; nới lại thì chúng dùng được như trước (như SharePoint).
+- **Thử chung BlueDrive với BlueOffice trên máy dev (2026-12-25).** Tệp mẫu docx, xlsx, pptx: mở, sửa một chỗ, lưu, tải về; `roundtrip.py compare`
+  chỉ báo đúng chỗ đã sửa, và Word, Excel, PowerPoint thật mở được bản đã lưu. Trang `/files/:id/office` từng gửi `Host_PostmessageReady` một lần lúc
+  khung tải xong, trong khi BlueOffice chỉ nghe sau khi mở xong tệp: tin bị lỡ thì nút Đóng, Chia sẻ, Phiên bản của BlueOffice không có tác dụng và thẻ
+  không được gia hạn. Nay trang nhắc lại mỗi giây tới tin đầu tiên của trình soạn (E2E `wopi.spec.ts`: trang soạn giả nghe muộn 1,5 giây; bản thật bấm
+  nút Đóng của BlueOffice). Thử gia hạn cần `Wopi__TokenMinutes=16` và `App__PublicBaseUrl` đúng địa chỉ web đang mở (`PostMessageOrigin` lấy từ đó).
+  Chưa bật công tắc `office.open_in_blueoffice` ở bản thật: còn chờ BlueOffice sửa lỗi hiện "Đã lưu" khi máy chủ từ chối lưu (người bị thu quyền
+  giữa chừng) và bảng tính trống khi mở chỉ xem.

@@ -38,6 +38,7 @@ export default function BlueOfficePage() {
   const navigate = useNavigate()
   const form = useRef<HTMLFormElement>(null)
   const frame = useRef<HTMLIFrameElement>(null)
+  const greeting = useRef<ReturnType<typeof setInterval> | undefined>(undefined)
   const [sharing, setSharing] = useState(false)
   const launch = useQuery({
     queryKey: ['blueoffice', 'launch', id, params.get('action')],
@@ -63,6 +64,7 @@ export default function BlueOfficePage() {
       if (e.origin !== editorOrigin || e.source !== frame.current?.contentWindow) return
       const m = parseMessage(e.data)
       if (!m) return
+      clearInterval(greeting.current)
       if (m.MessageId === 'UI_Close') void (window.history.length > 1 ? navigate(-1) : navigate(`/files/${id}`))
       else if (m.MessageId === 'UI_Sharing') setSharing(true)
       else if (m.MessageId === 'UI_FileVersions') navigate(`/files/${id}?tab=versions`)
@@ -83,10 +85,19 @@ export default function BlueOfficePage() {
     return () => window.removeEventListener('message', onMessage)
   }, [editorOrigin, id, navigate, params, queryClient])
 
-  /** The editor may talk to the host from now on (sent each time the frame loads a page). */
+  useEffect(() => () => clearInterval(greeting.current), [])
+
+  /**
+   * The editor may talk to the host from now on. It listens only once the document is open, later than the frame's load event, and keeps
+   * its messages until it hears this: said again every second until its first message.
+   */
   const ready = () => {
     if (!editorOrigin) return
-    frame.current?.contentWindow?.postMessage(JSON.stringify({ MessageId: 'Host_PostmessageReady', SendTime: Date.now(), Values: {} }), editorOrigin)
+    const greet = () =>
+      frame.current?.contentWindow?.postMessage(JSON.stringify({ MessageId: 'Host_PostmessageReady', SendTime: Date.now(), Values: {} }), editorOrigin)
+    clearInterval(greeting.current)
+    greet()
+    greeting.current = setInterval(greet, 1_000)
   }
 
   // Not a file for BlueOffice (its type, a watermark), or BlueOffice is down: the built-in editor.
