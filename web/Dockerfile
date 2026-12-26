@@ -13,7 +13,7 @@ RUN npm run build
 
 # ---------- Runtime stage ----------
 # nginx stable branch; apk upgrade picks up Alpine security fixes released after the base image (Trivy gate in CI).
-FROM nginx:1.30-alpine
+FROM nginx:1.31-alpine
 RUN apk upgrade --no-cache
 
 # A template: the nginx image fills ${BLUEOFFICE_*} at start (only those: the filter keeps nginx's own $variables), so the CSP lets the
