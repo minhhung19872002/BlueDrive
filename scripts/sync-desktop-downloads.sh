@@ -3,8 +3,10 @@
 # into the folder nginx serves at /downloads/desktop/ (deploy/docker-compose.yml: DESKTOP_DOWNLOADS_DIR, default deploy/downloads).
 #   stable = newest non-prerelease, beta = newest prerelease. Writes releases.json (versions, sizes, SHA-256) for the web page
 #   "Tải ứng dụng máy tính"; the Velopack update feed is releases.<channel>.json + packages.
+#   Until a stable release exists, the stable feed offers the beta: apps follow "stable" unless their user chose beta, also when
+#   they were installed from a beta setup, and would otherwise never update.
 # Called by scripts/deploy-vm.sh after each deploy; can be run by hand: scripts/sync-desktop-downloads.sh [downloads dir]
-# Needs curl, jq, sha256sum. Unchanged files (same size) are not downloaded again. Never fails the deploy (exit 0 on network errors).
+# Needs curl, jq, sha256sum. Unchanged files (same SHA-256) are not downloaded again. Never fails the deploy (exit 0 on network errors).
 set -eu
 repo="${DESKTOP_RELEASES_REPO:-minhhung19872002/BlueDrive}"
 root="${1:-${DESKTOP_DOWNLOADS_DIR:-$(cd "$(dirname "$0")/../deploy" && pwd)/downloads}}"
@@ -25,13 +27,17 @@ for ch in stable beta; do
     "$work/list.json" > "$work/$ch.json"
   [ -s "$work/$ch.json" ] || continue
   version=$(jq -r '.tag_name | sub("^desktop-v"; "")' "$work/$ch.json")
-  jq -r '.assets[] | [.name, .browser_download_url, (.size | tostring)] | @tsv' "$work/$ch.json" > "$work/$ch.assets"
+  jq -r '.assets[] | [.name, .browser_download_url, (.digest // "" | ltrimstr("sha256:"))] | @tsv' "$work/$ch.json" > "$work/$ch.assets"
   ok=true
-  while IFS="$(printf '\t')" read -r name url size; do
-    if [ -f "$dest/$name" ] && [ "$(wc -c < "$dest/$name" | tr -d ' ')" = "$size" ]; then
+  while IFS="$(printf '\t')" read -r name url sha; do
+    # Not by size: the update feeds of two versions are equally long.
+    if [ -n "$sha" ] && [ -f "$dest/$name" ] && [ "$(sha256sum "$dest/$name" | cut -d' ' -f1)" = "$sha" ]; then
       cp -p "$dest/$name" "$work/new/$name"
     elif ! curl -fsSL --retry 3 -o "$work/new/$name" "$url"; then
       echo "sync-desktop-downloads: tải $name không thành công" >&2
+      ok=false
+    elif [ -n "$sha" ] && [ "$(sha256sum "$work/new/$name" | cut -d' ' -f1)" != "$sha" ]; then
+      echo "sync-desktop-downloads: $name tải về không khớp SHA-256" >&2
       ok=false
     fi
   done < "$work/$ch.assets"
@@ -56,6 +62,12 @@ for ch in stable beta; do
                 notes:(if $notes == "" then null else $notes end)}' "$work/channels.json" > "$work/channels.tmp"
   mv "$work/channels.tmp" "$work/channels.json"
 done
+
+if [ ! -s "$work/stable.json" ]; then
+  for os in "" linux- osx-; do
+    [ ! -f "$work/new/releases.${os}beta.json" ] || cp -p "$work/new/releases.${os}beta.json" "$work/new/releases.${os}stable.json"
+  done
+fi
 
 jq -n --slurpfile c "$work/channels.json" '{product:"BlueDrive Desktop", channels:$c[0]}' > "$work/new/releases.json"
 # Swap in one step (nginx serves the parent folder).
