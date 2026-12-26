@@ -34,6 +34,8 @@ jobs:
       channel: ${{ steps.v.outputs.channel }}
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0   # tags and history: the notes list the changes since the previous release
       - uses: actions/setup-dotnet@v6
         with:
           dotnet-version: 10.0.x
@@ -53,9 +55,11 @@ jobs:
           SYNC_SIM_RUNS: '10000'
           SYNC_LARGE_FILE_MB: '1536'
         run: |
-          dotnet test desktop/tests/BlueDrive.Sync.Tests --nologo -v q
-          dotnet test desktop/tests/BlueDrive.Sync.Windows.Tests --nologo -v q
-          dotnet test desktop/tests/BlueDrive.Desktop.Tests --nologo -v q
+          # PowerShell only reports the last command: every suite is checked, or a red one would still be released.
+          foreach ($suite in 'BlueDrive.Sync.Tests', 'BlueDrive.Sync.Windows.Tests', 'BlueDrive.Desktop.Tests') {
+            dotnet test "desktop/tests/$suite" --nologo --logger 'console;verbosity=normal'
+            if ($LASTEXITCODE -ne 0) { throw "$suite failed" }
+          }
       - name: Velopack CLI
         run: dotnet tool install -g vpk --version 1.2.161
       - name: Build release

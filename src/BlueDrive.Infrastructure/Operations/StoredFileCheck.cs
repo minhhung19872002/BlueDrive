@@ -57,7 +57,7 @@ public sealed class StoredFileCheck(NpgsqlDataSource data, IFileContentService c
             {
                 try
                 {
-                    MasterKeyXmlEncryptor.Open(master ?? throw new CryptographicException("Thiếu khóa chủ (STORAGE_MASTER_KEY)."), secret.Value);
+                    MasterKeyXmlEncryptor.Open(master ?? throw new CryptographicException("Thiếu khóa chủ để giải mã khóa Data Protection."), secret.Value);
                     count++;
                 }
                 catch (Exception e) when (e is CryptographicException or FormatException)
@@ -76,7 +76,7 @@ public sealed class StoredFileCheck(NpgsqlDataSource data, IFileContentService c
         if (quick)
         {
             var first = await content.ReadAsync(buffer, ct);
-            return first == 0 && row.Size > 0 ? throw new InvalidDataException("nội dung rỗng") : first;
+            return first == 0 && row.Size > 0 ? throw new InvalidDataException("Nội dung đã lưu bị rỗng.") : first;
         }
         using var sha = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
         long length = 0;
@@ -86,9 +86,9 @@ public sealed class StoredFileCheck(NpgsqlDataSource data, IFileContentService c
             sha.AppendData(buffer, 0, n);
             length += n;
         }
-        if (row.Size is { } size && size != length) throw new InvalidDataException($"dài {length} byte, phải là {size}");
+        if (row.Size is { } size && size != length) throw new InvalidDataException($"Nội dung đã lưu dài {length} byte, phải là {size}.");
         if (!string.IsNullOrEmpty(row.Sha256) && !string.Equals(row.Sha256, Convert.ToHexStringLower(sha.GetHashAndReset()), StringComparison.OrdinalIgnoreCase))
-            throw new InvalidDataException("sai mã băm SHA-256");
+            throw new InvalidDataException("Nội dung đã lưu sai mã băm SHA-256.");
         return length;
     }
 

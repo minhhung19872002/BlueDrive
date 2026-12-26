@@ -53,11 +53,11 @@ check "indexes" "$(q "$DRILL" "select count(*) from pg_indexes where schemaname 
   "$(q "$LIVE" "select count(*) from pg_indexes where schemaname not in ('pg_catalog','information_schema')")"
 check "migrations" "$(q "$DRILL" 'select max(migration_id) from __ef_migrations_history')" "$(q "$LIVE" 'select max(migration_id) from __ef_migrations_history')"
 check "extensions" "$(q "$DRILL" "select string_agg(extname, ',' order by extname) from pg_extension")" "$(q "$LIVE" "select string_agg(extname, ',' order by extname) from pg_extension")"
-# Audit chain: the restored copy holds the live chain up to the backup's last entry, hash for hash.
+# Audit chain: the restored copy holds the live chain up to the backup's last entry, hash for hash. Every tenant has a chain of its own.
 CUT=$(q "$DRILL" "select max(occurred_at) from audit_logs")
 check "audit chain up to $CUT" "$(q "$DRILL" "select count(*) || ':' || md5(string_agg(hash, '' order by occurred_at, id)) from audit_logs")" \
   "$(q "$LIVE" "select count(*) || ':' || md5(string_agg(hash, '' order by occurred_at, id)) from audit_logs where occurred_at <= '$CUT'")"
-check "audit chain links" "$(q "$DRILL" "select count(*) from (select prev_hash, lag(hash) over (order by occurred_at, id) prev from audit_logs) x where prev is not null and prev_hash is distinct from prev")" "0"
+check "audit chain links" "$(q "$DRILL" "select count(*) from (select prev_hash, lag(hash) over (partition by tenant_id order by id) prev from audit_logs) x where prev is not null and prev_hash is distinct from prev")" "0"
 check "search index documents" "$(q "$DRILL" "select count(*) from search.documents")" "$(q "$LIVE" "select count(*) from search.documents")"
 
 # 3. Files: every blob the restored database points to is in the archive chain (full + incrementals) or still on the live volume.
