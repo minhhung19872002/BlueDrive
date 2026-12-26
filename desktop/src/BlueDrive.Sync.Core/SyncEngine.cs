@@ -1179,10 +1179,12 @@ public sealed class SyncEngine(
         var parent = NameMapper.ParentOf(path);
         ok = true;
         if (parent is null) return null;
-        foreach (var b in c.Base)
-            if (b.IsFolder && string.Equals(BasePath(c, b), parent, StringComparison.OrdinalIgnoreCase)) return b.RemoteId;
-        ok = false;
-        return null;
+        var folders = c.Base.Where(b => b.IsFolder && string.Equals(BasePath(c, b), parent, StringComparison.OrdinalIgnoreCase)).ToList();
+        ok = folders.Count > 0;
+        if (folders.Count < 2) return folders.FirstOrDefault()?.RemoteId;
+        // Two folders were last synced under this path (one was renamed here, another took its name): the one that really is there.
+        var id = fs.Stat(Abs(c, parent))?.FileId;
+        return (folders.FirstOrDefault(b => !string.IsNullOrEmpty(id) && b.LocalFileId == id) ?? folders[0]).RemoteId;
     }
 
     private bool LocalUnchanged(Ctx c, BaseItem b, string path)
@@ -1569,7 +1571,8 @@ public sealed class SyncEngine(
     /// <summary>
     /// Server moves that block each other locally (e.g. folder "F1" renamed to "a.txt" while the file "a.txt" moved into a new
     /// sub-folder of it): the item sitting on a target, itself waiting for its own server move, is renamed aside to a free name.
-    /// Its base follows the local rename, so the next round still sees (and applies) its server move.
+    /// Its base follows the local rename, so the next round still sees (and applies) its server move. (An item the user had moved there keeps
+    /// its base: it is moved on both sides, and the server's place wins.)
     /// </summary>
     private bool ParkBlockingOccupant(Ctx c, List<Step> plan)
     {
@@ -1579,14 +1582,16 @@ public sealed class SyncEngine(
             var from = step.LocalEntry?.Path ?? BasePath(c, step.Base!);
             if (LocalMoveTarget(c, step.Remote!) is not { } target || from is null || string.Equals(from, target, StringComparison.OrdinalIgnoreCase)) continue;
             if (fs.Stat(Abs(c, target)) is null) continue;
-            var occupant = pendingMoves.FirstOrDefault(o => o != step && BasePath(c, o.Base!) is { } p && string.Equals(p, target, StringComparison.OrdinalIgnoreCase)
-                                                            && (o.LocalEntry is null || string.Equals(o.LocalEntry.Path, p, StringComparison.Ordinal)));
+            var occupant = pendingMoves.FirstOrDefault(o => o != step && string.Equals(o.LocalEntry?.Path ?? BasePath(c, o.Base!), target, StringComparison.OrdinalIgnoreCase));
             if (occupant is null) continue;
             var parent = NameMapper.ParentOf(target);
             var free = NameMapper.NextFree(NameMapper.NameOf(target), n => fs.Stat(Abs(c, NameMapper.Combine(parent, n))) is not null);
             fs.Move(Abs(c, target), Abs(c, NameMapper.Combine(parent, free)));
-            occupant.Base!.Name = free;
-            state.SaveItem(occupant.Base);
+            if (occupant.LocalEntry is null || string.Equals(occupant.LocalEntry.Path, BasePath(c, occupant.Base!), StringComparison.Ordinal))
+            {
+                occupant.Base!.Name = free;
+                state.SaveItem(occupant.Base);
+            }
             Log(Tr("Đổi tên"), target, Tr($"Tạm đổi thành \"{free}\" để nhường chỗ cho mục khác trên máy chủ, sẽ chuyển về vị trí mới ở vòng sau"));
             return true;
         }

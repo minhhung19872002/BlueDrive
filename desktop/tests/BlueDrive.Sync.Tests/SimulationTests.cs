@@ -41,10 +41,35 @@ public class SimulationTests
         var ops = Gen.Choose(5, 40).SelectMany(n => Gen.ListOf(OpGen, n)).Select(l => l.ToArray());
         Prop.ForAll(ops.ToArbitrary(), seq =>
         {
-            try { Run(seq, seed: seq.Length * 7919 + seq.Sum(o => o.A)); }
+            try { Run(seq); }
             catch (Exception ex) when (ex is not Xunit.Sdk.XunitException) { throw new InvalidOperationException($"Chuỗi: {Describe(seq)} ||| {ex}", ex); }
-        }).Check(Config.QuickThrowOnFailure.WithMaxTest(Runs));
+        }).Check(Replayed(Config.QuickThrowOnFailure.WithMaxTest(Runs)));
     }
+
+    /// <summary>Starts at the step a failing run names ("Replay directly at failing step with (seed,gamma,size)"): SYNC_SIM_REPLAY="seed,gamma,size".</summary>
+    private static Config Replayed(Config config) =>
+        Environment.GetEnvironmentVariable("SYNC_SIM_REPLAY")?.Split(',') is [var seed, var gamma, var size]
+            ? config.WithReplay(ulong.Parse(seed), ulong.Parse(gamma), int.Parse(size)) : config;
+
+    /// <summary>Sequences that once failed, found by long runs.</summary>
+    [Theory]
+    // A folder waits for a name held by a file the user moved there, and that file waits for a sub-folder of the same folder: stuck for good.
+    [InlineData(
+        "B.Write(16,39,5); B.SaveAsNew(38,19,4); A.Sync(5,38,3); B.Write(84,16,2); B.Mkdir(83,95,6); B.Write(97,40,5); " +
+        "B.Move(16,2,0); Web.Flaky(91,30,0); A.SaveAsNew(96,8,5); B.Sync(98,77,3); B.Write(4,3,0); B.Move(22,15,1); " +
+        "B.Write(51,60,1); Web.Write(41,70,4); Web.Sync(6,8,4); Web.Delete(51,77,5); Web.Write(72,76,6); A.Sync(35,96,6); " +
+        "Web.Write(29,13,1); Web.Write(87,30,4); B.Sync(21,52,5); Web.Sync(74,78,1); Web.Write(59,26,4); B.SaveAsNew(56,20,0); " +
+        "B.Crash(38,98,2); A.Mkdir(87,4,4); B.Sync(8,37,3); Web.Write(8,37,4); B.Delete(12,38,6); A.Move(77,54,3); " +
+        "Web.Move(7,53,4); Web.Write(0,30,1); B.Move(18,77,6); A.Move(92,32,2); Web.Move(10,30,5); Web.Write(68,6,2); " +
+        "Web.Crash(28,31,0); B.Write(46,1,4)")]
+    // Two folders last synced under one name: files were "moved" into the wrong one on the server, again at every pass.
+    [InlineData(
+        "Web.Mkdir(64,81,1); A.Write(76,5,3); A.Write(66,27,1); Web.Flaky(67,23,6); A.Sync(13,16,4); A.Move(63,70,1); " +
+        "A.Write(33,16,2); Web.Write(21,54,1); B.Move(45,32,4); B.Write(20,42,2); B.Move(49,26,0); Web.Flaky(63,42,0); " +
+        "Web.Move(64,40,0); A.Write(11,66,0); B.Sync(17,38,4); Web.Flaky(68,17,0); Web.Sync(45,94,4); Web.Move(47,43,0); " +
+        "A.Sync(32,92,5); B.Move(4,63,4); B.Move(31,97,3); Web.Write(46,25,0); B.Mkdir(55,84,5); Web.Move(67,41,1); " +
+        "A.Sync(80,60,3); Web.Move(75,19,6); Web.Sync(8,11,2)")]
+    public void A_sequence_that_once_failed_converges(string text) => Run(Parse(text));
 
     /// <summary>Replays one sequence printed by a failing run (SYNC_SIM_REPRO="B.Sync(85,98,4); …").</summary>
     [Fact]
@@ -52,17 +77,20 @@ public class SimulationTests
     {
         var text = Environment.GetEnvironmentVariable("SYNC_SIM_REPRO");
         if (string.IsNullOrWhiteSpace(text)) return;
-        var seq = text.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Select(t =>
+        Run(Parse(text), verbose: true);
+    }
+
+    private static Op[] Parse(string text) =>
+        text.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Select(t =>
         {
             var m = System.Text.RegularExpressions.Regex.Match(t, @"^(A|B|Web)\.(\w+)\((\d+),(\d+),(\d+)\)$");
             return new Op(m.Groups[1].Value switch { "A" => 0, "B" => 1, _ => 2 }, Enum.Parse<Kind>(m.Groups[2].Value),
                 int.Parse(m.Groups[3].Value), int.Parse(m.Groups[4].Value), int.Parse(m.Groups[5].Value));
         }).ToArray();
-        Run(seq, seq.Length * 7919 + seq.Sum(o => o.A), verbose: true);
-    }
 
-    private static void Run(Op[] seq, int seed, bool verbose = false)
+    private static void Run(Op[] seq, bool verbose = false)
     {
+        var seed = seq.Length * 7919 + seq.Sum(o => o.A);
         var clock = new FakeClock(new DateTime(2026, 11, 3, 7, 0, 0, DateTimeKind.Utc));
         var remote = new FakeRemoteStore(clock) { Chaos = new Random(seed) };
         using var a = new Device("PC-A", remote, clock);
@@ -112,7 +140,7 @@ public class SimulationTests
             if (ops == 0) break;
         }
 
-        violations.Should().BeEmpty();
+        violations.Should().BeEmpty($"không mất nội dung. Chuỗi: {Describe(seq)}");
         var server = remote.Tree();
         if (verbose)
         {
