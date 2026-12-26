@@ -67,6 +67,7 @@ echo 'TRUSTED_PROXIES=172.16.0.0/12' >> deploy/.env && (cd deploy && docker comp
 >
 > **Đổi khóa chủ** (khóa bị lộ, hoặc định kỳ): sao lưu trước, rồi chạy `scripts/rotate-master-key.sh` (Linux) hoặc `scripts/rotate-master-key.ps1` (Windows). **Đừng sửa tay** `STORAGE_MASTER_KEY`: tệp đã lưu sẽ không mở được.
 > Script dừng api và worker, bọc lại các khóa dữ liệu trong CSDL bằng khóa mới (tệp không phải mã lại), ghi khóa mới vào `.env` rồi khởi động lại; lỗi giữa chừng thì dữ liệu giữ nguyên theo khóa cũ, chạy lại là tiếp tục được.
+> Trước và sau khi đổi, script mở thử mọi tệp; có tệp không mở được bằng khóa mới thì tự quay lại khóa cũ. Kiểm kỹ từng byte (so mã băm) bất cứ lúc nào, không cần dừng hệ thống: trong `deploy/`, `docker compose run --rm --no-deps worker verify-files`.
 > Bản sao lưu làm trước khi đổi vẫn cần khóa cũ (`deploy/.env.before-key-rotation-…`), và ai có cả khóa cũ lẫn bản sao lưu cũ vẫn đọc được: sao lưu đầy đủ mới, rồi xóa các bản cũ cùng tệp khóa cũ.
 
 ## 3. Cài đặt thủ công

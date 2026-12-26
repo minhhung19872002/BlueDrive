@@ -27,6 +27,41 @@ public class MasterKeyRotationTests(ApiFactory factory)
         new MasterKeyRotation(factory.Services.GetRequiredService<NpgsqlDataSource>(), Options.Create(new StorageOptions { MasterKey = from }), NullLogger<MasterKeyRotation>.Instance)
             .RotateAsync(to, CancellationToken.None);
 
+    private static async Task<StoredFileCheckReport> CheckAsync(IServiceProvider services, bool quick)
+    {
+        using var scope = services.CreateScope();
+        return await scope.ServiceProvider.GetRequiredService<StoredFileCheck>().RunAsync(quick, CancellationToken.None);
+    }
+
+    [Fact]
+    public async Task A_full_check_finds_a_damaged_file_and_one_with_missing_contents()
+    {
+        var (c, _, _) = await factory.CreateUserClientAsync("bien_tap");
+        var ws = await StorageTests.PersonalWorkspaceAsync(c);
+        var ids = new List<Guid>();
+        foreach (var name in new[] { "lanh.txt", "sai.txt", "mat.txt" })
+            ids.Add((await StorageTests.UploadAsync(c, ws, null, name, Encoding.UTF8.GetBytes("noi dung " + name))).GetProperty("fileId").GetGuid());
+        using var scope = factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var versions = await db.FileVersions.AsNoTracking().Where(v => ids.Contains(v.FileId)).ToDictionaryAsync(v => v.FileId);
+        var lost = versions[ids[2]].StorageKey + "-lost";
+        await db.FileVersions.Where(v => v.FileId == ids[1]).ExecuteUpdateAsync(s => s.SetProperty(v => v.Checksum, new string('0', 64)));
+        await db.FileVersions.Where(v => v.FileId == ids[2]).ExecuteUpdateAsync(s => s.SetProperty(v => v.StorageKey, lost));
+        try
+        {
+            var full = (await CheckAsync(factory.Services, quick: false)).Problems;
+            full.Should().NotContain(p => p.Contains(versions[ids[0]].StorageKey));
+            full.Should().Contain(p => p.Contains(versions[ids[1]].StorageKey) && p.Contains("SHA-256")).And.Contain(p => p.Contains(lost));
+            var quick = (await CheckAsync(factory.Services, quick: true)).Problems;
+            quick.Should().NotContain(p => p.Contains(versions[ids[1]].StorageKey), "its keys are right").And.Contain(p => p.Contains(lost));
+        }
+        finally
+        {
+            foreach (var id in ids.Skip(1))
+                await db.FileVersions.Where(v => v.FileId == id).ExecuteUpdateAsync(s => s.SetProperty(v => v.Checksum, versions[id].Checksum).SetProperty(v => v.StorageKey, versions[id].StorageKey));
+        }
+    }
+
     private static async Task<string> TextAsync(IServiceProvider services, string composed)
     {
         using var scope = services.CreateScope();
@@ -69,6 +104,14 @@ public class MasterKeyRotationTests(ApiFactory factory)
             var url = (await (await again.GetAsync($"/api/v1/files/{file}/download-url")).ReadJsonAsync()).GetProperty("url").GetString()!;
             (await again.GetStringAsync(url)).Should().Be("noi dung goc");
             using var scope = restarted.Services.CreateScope();
+            // (Other tests of the collection leave rows without contents: only what this test stored is looked at.)
+            var keys = await scope.ServiceProvider.GetRequiredService<AppDbContext>().FileVersions.Where(v => v.FileId == file || v.FileId == copy).Select(v => v.StorageKey).ToListAsync();
+            foreach (var quick in new[] { true, false })
+            {
+                (await CheckAsync(restarted.Services, quick)).Problems.Should().NotContain(p => keys.Any(p.Contains) || p.Contains("thumbs/x") || p.Contains("data_protection_keys"));
+                (await CheckAsync(factory.Services, quick)).Problems.Should().Contain(p => p.Contains("thumbs/x"), "the old key opens nothing any more")
+                    .And.Contain(p => p.Contains("data_protection_keys"));
+            }
             var thumbs = await scope.ServiceProvider.GetRequiredService<AppDbContext>().Files.AsNoTracking().Where(f => f.Id == file || f.Id == copy).Select(f => f.ThumbnailKey!).ToListAsync();
             thumbs.Distinct().Should().ContainSingle("the copy is still recognised as using the same picture").Which.Should().NotBe(old);
             (await TextAsync(restarted.Services, thumbs[0])).Should().Be("anh thu nho");

@@ -159,6 +159,7 @@ public static class DependencyInjection
         services.AddSingleton<Operations.IPgTools, Operations.ProcessPgTools>();
         services.AddScoped<Operations.S3Wiper>();
         services.AddScoped<Operations.MasterKeyRotation>();
+        services.AddScoped<Operations.StoredFileCheck>();
         services.AddScoped<Jobs.IRecurringJobRegistration, Operations.BackupRecurringRegistration>();
         services.AddScoped<Application.Features.Operations.IDataExporter, Operations.DataExporter>();
         services.AddScoped<Application.Features.Retention.ICaseSearch, Operations.CaseSearch>();
