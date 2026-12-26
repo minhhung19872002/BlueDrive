@@ -25,7 +25,7 @@ Chỉ ghi `Có` khi thấy bằng chứng trong mã; chỗ chưa xác nhận ghi
 | 3. Chia sẻ | 26 | 0 | 0 | 1 | 0 | 27 |
 | 4. Quyền và truy cập | 9 | 0 | 0 | 0 | 0 | 9 |
 | 5. Phiên bản và khôi phục | 8 | 0 | 0 | 0 | 0 | 8 |
-| 6. Đồng bộ (Desktop) | 17 | 2 | 0 | 0 | 0 | 19 |
+| 6. Đồng bộ (Desktop) | 18 | 1 | 0 | 0 | 0 | 19 |
 | 7. Xem và soạn thảo | 18 | 0 | 0 | 0 | 1 | 19 |
 | 8. Bảng chi tiết, hoạt động, thuộc tính, nhãn | 11 | 0 | 0 | 0 | 0 | 11 |
 | 9. Tìm kiếm, sắp xếp, lọc, dạng xem | 14 | 0 | 0 | 0 | 0 | 14 |
@@ -33,7 +33,7 @@ Chỉ ghi `Có` khi thấy bằng chứng trong mã; chỗ chưa xác nhận ghi
 | 11. Thông báo, email, hoạt động | 10 | 1 | 0 | 0 | 0 | 11 |
 | 12. Liên quan quản trị (người dùng thấy) | 10 | 0 | 0 | 0 | 2 | 12 |
 | 13. Di động và máy tính | 13 | 0 | 0 | 1 | 0 | 14 |
-| **Tổng** | **189** | **3** | **0** | **4** | **8** | **204** |
+| **Tổng** | **190** | **2** | **0** | **4** | **8** | **204** |
 
 ## 1. Shell / điều hướng
 
@@ -169,7 +169,7 @@ Chỉ ghi `Có` khi thấy bằng chứng trong mã; chỗ chưa xác nhận ghi
 | OD-103 | Tự giải phóng tệp không dùng (Storage Sense) | Có | `AppSettings.FreeUpAfterDays` (1/7/14/30/60 ngày), `AppHost.FreeUpUnused` | S: Use OneDrive and Storage Sense in Windows |
 | OD-104 | Chọn thư mục đồng bộ | Có | Cài đặt → Đồng bộ → chọn thư mục (`SettingsViewModel`, `SyncEngine`) | S: Choose which OneDrive folders to sync |
 | OD-105 | Đồng bộ thư viện dùng chung / mục được chia sẻ | Có | Explorer: *Tài liệu của tôi*, *Nhóm*, *Được chia sẻ với tôi* | S: Sync SharePoint files and folders |
-| OD-106 | Nút Sync trên web | Một phần | Web chỉ có trang `/desktop-app` tải ứng dụng; không có nút *Sync* mở đúng thư viện/thư mục trong ứng dụng Desktop | S: Sync SharePoint files and folders |
+| OD-106 | Nút Sync trên web | Có | Nút *Đồng bộ* trên thanh lệnh của thư mục / nhóm / thư viện site mở `bluedrive-desktop://sync/<kho>/<thư mục>`: ứng dụng Desktop đồng bộ lại thư mục đó nếu đang bỏ chọn (các thư mục khác vẫn bỏ) và mở nó trong Explorer (`SyncLink.cs`, `SyncButton.tsx`, phép thử `PackagingTests`, `syncButton.layout.ts`). Cần Desktop từ 1.0.0-beta.5; nút chỉ hiện khi máy chủ có bản đó | S: Sync SharePoint files and folders |
 | OD-107 | Known Folder Move (sao lưu Desktop/Documents/Pictures) | Có | Cài đặt → *Sao lưu* (`FolderBackup`, `WindowsKnownFolders`): chuyển thư mục và trỏ Windows vào *Tài liệu của tôi*; tệp đang mở chuyển sau; dừng, hủy liên kết, gỡ cài đặt đều trả thư mục về chỗ cũ; chính sách `FolderBackup`. Chỉ Windows (`FolderBackupTests`; chưa chạy trên một máy Windows thật) | S: Back up your folders with OneDrive |
 | OD-108 | Pause / resume sync | Có | `AccountSession`/`AppHost` (Pause), khay hệ thống | S: How to pause and resume sync in OneDrive |
 | OD-109 | Giới hạn băng thông, dừng khi mạng tính phí/pin yếu | Có | Cài đặt → Mạng (`ConditionsMonitor`, `Transfer.cs`) | S: Change the OneDrive sync app upload or download rate |

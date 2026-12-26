@@ -555,6 +555,11 @@
       "pinned": "Đã ghim vào Truy cập nhanh",
       "unpinned": "Đã bỏ khỏi Truy cập nhanh"
     },
+    "sync": {
+      "button": "Đồng bộ",
+      "hint": "Đồng bộ về máy tính này",
+      "opening": "Đang mở ứng dụng BlueDrive trên máy tính này. Nếu không thấy gì, hãy cài hoặc cập nhật ứng dụng ở menu tài khoản › $t(header.desktopApp)."
+    },
     "alert": {
       "title": "Báo cho tôi",
       "hint": "Nhận thông báo trong ứng dụng và qua email khi người khác thêm, sửa hoặc xoá tệp ở đây.",

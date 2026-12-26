@@ -2,43 +2,9 @@ import { Alert, Button, Card, Col, Collapse, Descriptions, Row, Skeleton, Space,
 import { AppleOutlined, CheckCircleOutlined, DownloadOutlined, LinuxOutlined, WindowsOutlined } from '@ant-design/icons'
 import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
+import { DESKTOP_DOWNLOADS as BASE, getDesktopReleases, type ChannelRelease } from '@/api/desktopReleases'
 import PageHeader from '@/components/PageHeader'
 import { formatBytes, formatDateTime } from '@/utils/format'
-
-interface ReleaseFile {
-  file: string
-  size: number
-  sha256: string
-}
-
-interface ChannelRelease {
-  version: string
-  publishedAt: string | null
-  runtime: string
-  minimumOs: string
-  setup: ReleaseFile | null
-  msix: ReleaseFile | null
-  /** BlueDrive.pkg for macOS (Apple silicon, full sync mode). */
-  macos?: ReleaseFile | null
-  /** Linux x64: AppImage (updates itself) and .deb. */
-  linux?: { appimage: ReleaseFile | null; deb: ReleaseFile | null } | null
-  notes: string | null
-}
-
-interface ReleasesSummary {
-  product: string
-  channels: Partial<Record<'stable' | 'beta', ChannelRelease>>
-}
-
-const BASE = '/downloads/desktop/'
-
-/** releases.json written by the release pipeline (scripts/sync-desktop-downloads.sh); none yet → empty. */
-async function getReleases(): Promise<ReleasesSummary> {
-  const res = await fetch(`${BASE}releases.json`, { cache: 'no-cache' })
-  if (res.status === 404) return { product: 'BlueDrive Desktop', channels: {} }
-  if (!res.ok) throw new Error(String(res.status))
-  return (await res.json()) as ReleasesSummary
-}
 
 function Release({ release, beta }: { release: ChannelRelease; beta?: boolean }) {
   const { t } = useTranslation()
@@ -103,7 +69,7 @@ function Release({ release, beta }: { release: ChannelRelease; beta?: boolean })
 /** "Tải ứng dụng máy tính": BlueDrive Desktop installer, what it does, and mass deployment for IT. */
 export default function DesktopAppPage() {
   const { t } = useTranslation()
-  const releases = useQuery({ queryKey: ['desktop-releases'], queryFn: getReleases, staleTime: 60_000 })
+  const releases = useQuery({ queryKey: ['desktop-releases'], queryFn: getDesktopReleases, staleTime: 60_000 })
   const server = window.location.origin
   const stable = releases.data?.channels.stable
   const beta = releases.data?.channels.beta

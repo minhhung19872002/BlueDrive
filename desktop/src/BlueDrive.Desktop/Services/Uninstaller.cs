@@ -44,6 +44,7 @@ public static class Uninstaller
         if (registry)
         {
             TryRun(ExplorerMenu.Unregister, Tr("menu chuột phải"));
+            TryRun(SyncLink.Unregister, "sync link");
             TryRun(() => OfficeDoubleClick.Unregister(baseDir), Tr("nhấp đúp tệp Office"));
 #if WINDOWS
             TryRun(StatusUiServer.Unregister, Tr("Status UI của Explorer"));

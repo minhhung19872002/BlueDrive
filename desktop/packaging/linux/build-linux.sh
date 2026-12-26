@@ -48,6 +48,7 @@ Exec=/opt/bluedrive/BlueDrive %U
 Icon=bluedrive
 Categories=Network;FileTransfer;
 StartupNotify=false
+MimeType=x-scheme-handler/bluedrive-desktop;
 DESKTOP
 cat > "$pkg/DEBIAN/control" <<CONTROL
 Package: bluedrive

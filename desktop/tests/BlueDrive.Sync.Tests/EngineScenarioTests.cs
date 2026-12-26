@@ -332,6 +332,24 @@ public class EngineScenarioTests : IDisposable
     }
 
     [Fact]
+    public void Showing_a_folder_brings_back_only_that_folder()
+    {
+        // a / b / c, with a2 next to a, b2 next to b, c2 next to c
+        RemoteItem F(string id, string? parent) => new(id, parent, id, true, 1, null, 0, DateTime.UtcNow);
+        var tree = new[] { F("a", null), F("a2", null), F("b", "a"), F("b2", "a"), F("c", "b"), F("c2", "b"), F("d", "c") }.ToDictionary(f => f.Id);
+        HashSet<string> Show(string id, params string[] excluded) => Sync.Agent.SyncAgent.ExcludedWithout(excluded.ToHashSet(), tree, id);
+
+        Show("c").Should().BeEmpty();
+        Show("c", "a2").Should().Equal("a2");
+        Show("c", "c").Should().BeEmpty();
+        Show("c", "a").Should().BeEquivalentTo("b2", "c2");
+        Show("c", "b", "a2").Should().BeEquivalentTo("a2", "c2");
+        Show("c", "a", "c").Should().BeEquivalentTo("b2", "c2");
+        Show("c", "d").Should().Equal("d");
+        Show("unknown", "a").Should().Equal("a");
+    }
+
+    [Fact]
     public async Task Selective_sync_leaves_an_excluded_folder_out_until_it_is_included_again()
     {
         var clock = new FakeClock(DateTime.UtcNow);

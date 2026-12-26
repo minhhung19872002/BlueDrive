@@ -562,6 +562,11 @@
       "pinned": "Pinned to Quick access",
       "unpinned": "Removed from Quick access"
     },
+    "sync": {
+      "button": "Sync",
+      "hint": "Sync to this computer",
+      "opening": "Opening the BlueDrive app on this computer. If nothing happens, install or update it from your account menu › $t(header.desktopApp)."
+    },
     "alert": {
       "title": "Notify me",
       "hint": "Get a message in the app and by email when other people add, change or delete files here.",

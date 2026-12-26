@@ -46,6 +46,12 @@
             <desktop:ExecutionAlias Alias="BlueDrive.exe" />
           </uap3:AppExecutionAlias>
         </uap3:Extension>
+        <!-- "Sync" on the web (SyncLink). -->
+        <uap:Extension Category="windows.protocol">
+          <uap:Protocol Name="bluedrive-desktop">
+            <uap:DisplayName>BlueDrive</uap:DisplayName>
+          </uap:Protocol>
+        </uap:Extension>
         <desktop:Extension Category="windows.startupTask" Executable="BlueDrive.exe" EntryPoint="Windows.FullTrustApplication">
           <desktop:StartupTask TaskId="BlueDriveStartup" Enabled="true" DisplayName="BlueDrive" />
         </desktop:Extension>

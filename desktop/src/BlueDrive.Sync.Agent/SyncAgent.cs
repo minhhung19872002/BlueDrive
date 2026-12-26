@@ -350,6 +350,38 @@ public sealed class SyncAgent : IAsyncDisposable
         return true;
     }
 
+    /// <summary>
+    /// Selective sync from "Sync" on the web: has <paramref name="folderId"/> on this computer again when it, or a folder above it, was left
+    /// out. The other folders of a folder that was left out stay out.
+    /// </summary>
+    public async Task ShowFolderAsync(string rootId, string folderId, CancellationToken ct = default)
+    {
+        await _pass.WaitAsync(ct);
+        try
+        {
+            var excluded = _engine.ExcludedFolders(rootId);
+            var shown = ExcludedWithout(excluded, _db.RemoteTree(rootId).Values.Where(i => i.IsFolder).ToDictionary(i => i.Id), folderId);
+            if (shown.SetEquals(excluded)) return;
+            _db.SetAccount(SyncEngine.ExcludedFoldersKey(rootId), System.Text.Json.JsonSerializer.Serialize(shown));
+        }
+        finally { _pass.Release(); }
+        RequestRemote();
+    }
+
+    public static HashSet<string> ExcludedWithout(IReadOnlySet<string> excluded, IReadOnlyDictionary<string, RemoteItem> folders, string folderId)
+    {
+        var result = excluded.ToHashSet();
+        var chain = new List<string>(); // the folder first, then the folders above it
+        for (var cur = folderId; cur is not null && chain.Count < 256; cur = folders.TryGetValue(cur, out var f) ? f.ParentId : null) chain.Add(cur);
+        var opened = false;
+        for (var i = chain.Count - 1; i >= 0; i--)
+        {
+            opened |= result.Remove(chain[i]);
+            if (opened && i > 0) result.UnionWith(folders.Values.Where(f => f.ParentId == chain[i] && f.Id != chain[i - 1]).Select(f => f.Id));
+        }
+        return result;
+    }
+
     private static bool IsInside(BaseItem item, string folderId, IReadOnlyDictionary<string, BaseItem> byRemote)
     {
         var cur = item.ParentRemoteId;

@@ -20,6 +20,7 @@ internal static class Program
     [STAThread]
     public static int Main(string[] args)
     {
+        if (!SyncLink.IsSafe(args)) return 0;
         var home = Environment.GetEnvironmentVariable("BLUEDRIVE_HOME") ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "BlueDrive");
         DesktopText.Use(AppSettings.Load(home).Language);
         // Velopack install / update / uninstall hooks run and exit here, before the single-instance check.

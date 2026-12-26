@@ -53,6 +53,7 @@ if [ "${BLUEDRIVE_MAC_FILE_PROVIDER:-0}" = 1 ]; then
 <key>CFBundleShortVersionString</key><string>$version</string><key>CFBundleVersion</key><string>$version</string>
 <key>LSMinimumSystemVersion</key><string>13.0</string><key>LSUIElement</key><true/>
 <key>BlueDriveAppGroup</key><string>${BLUEDRIVE_APP_GROUP:-group.vn.bluestar.bluedrive}</string>
+<key>CFBundleURLTypes</key><array><dict><key>CFBundleURLName</key><string>vn.bluestar.bluedrive.sync</string><key>CFBundleURLSchemes</key><array><string>bluedrive-desktop</string></array></dict></array>
 </dict></plist>
 PLIST
   packdir="$app"

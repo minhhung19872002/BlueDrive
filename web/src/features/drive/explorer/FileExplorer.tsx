@@ -38,6 +38,7 @@ import PinnedStrip from './PinnedStrip'
 import FolderAlertButton from './FolderAlertButton'
 import QuickAccessButton from './QuickAccessButton'
 import ShortcutHelp from './ShortcutHelp'
+import SyncButton from './SyncButton'
 import PositionedMenu, { type MenuPosition } from './PositionedMenu'
 import { awaitsThumbnail } from './thumbnails'
 import type { ItemViewProps, NewMenuExtension, ViewMode } from './types'
@@ -556,6 +557,7 @@ function ExplorerInner({ workspaceId, folderId, onFolderChange, header, extraNew
           folderInfo.isSuccess ? (
             <>
               {!isPrivate && <QuickAccessButton workspaceId={workspaceId} />}
+              {!isVault && <SyncButton workspaceId={workspaceId} folderId={folderId} />}
               {!isVault && <FolderAlertButton workspaceId={workspaceId} folderId={folderId} />}
             </>
           ) : undefined

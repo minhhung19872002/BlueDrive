@@ -355,6 +355,24 @@ public sealed class SyncAgentTests(ApiFactory factory) : IDisposable
 
         (await agent.SetFolderIncludedAsync(rootId, folderId.ToString(), include: true)).Should().BeTrue();
         await Until(() => Task.FromResult(File.Exists(Path.Combine(local, "mới.txt")) && File.Exists(Path.Combine(local, "cũ.txt"))), "thư mục quay lại máy");
+
+        // "Sync" on the web (OD-106) for a folder inside one that was left out: that folder comes back, its neighbour does not.
+        async Task<string> SubfolderAsync(string name)
+        {
+            var id = (await (await user.PostAsJsonAsync("/api/v1/folders", new { workspaceId = ws, parentId = folderId, name })).ReadJsonAsync()).GetProperty("id").GetGuid();
+            await StorageTests.UploadAsync(user, ws, id, name + ".txt", "x"u8.ToArray());
+            return id.ToString();
+        }
+        var wanted = await SubfolderAsync("Cần dùng");
+        await SubfolderAsync("Không cần");
+        agent.SyncNow();
+        await Until(() => Task.FromResult(File.Exists(Path.Combine(local, "Cần dùng", "Cần dùng.txt")) && File.Exists(Path.Combine(local, "Không cần", "Không cần.txt"))), "hai thư mục con xuống máy");
+        (await agent.SetFolderIncludedAsync(rootId, folderId.ToString(), include: false)).Should().BeTrue();
+        Directory.Exists(local).Should().BeFalse();
+        await agent.ShowFolderAsync(rootId, wanted);
+        await Until(() => Task.FromResult(File.Exists(Path.Combine(local, "Cần dùng", "Cần dùng.txt"))), "thư mục được chọn quay lại máy");
+        await Task.Delay(1500);
+        Directory.Exists(Path.Combine(local, "Không cần")).Should().BeFalse("the other folder stays out");
     }
 
     [Fact]

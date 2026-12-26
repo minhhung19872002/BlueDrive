@@ -171,6 +171,48 @@ public sealed class PackagingTests : IDisposable
     }
 
     [Fact]
+    public void Sync_links_of_the_web_carry_only_ids_and_nothing_else_reaches_the_app()
+    {
+        Guid ws = Guid.NewGuid(), folder = Guid.NewGuid();
+        SyncLink.Parse($"bluedrive-desktop://sync/{ws}").Should().Be(new SyncLink.Target(ws, null));
+        SyncLink.Parse($"bluedrive-desktop://sync/{ws}/").Should().Be(new SyncLink.Target(ws, null));
+        SyncLink.Parse($"bluedrive-desktop://sync/{ws}/{folder}").Should().Be(new SyncLink.Target(ws, folder));
+        foreach (var bad in new[] { null, "", "bluedrive-desktop://sync/", "bluedrive-desktop://sync/x", $"bluedrive-desktop://open/{ws}", $"https://sync/{ws}",
+                     $"bluedrive-desktop://sync/{ws}/../x", $"bluedrive-desktop://sync/{ws}/{folder}/x", $"bluedrive-desktop://sync/{ws}?server=https://evil.example" })
+            SyncLink.Parse(bad).Should().BeNull(bad);
+
+        SyncLink.IsSafe(["--background"]).Should().BeTrue();
+        SyncLink.IsSafe([$"bluedrive-desktop://sync/{ws}"]).Should().BeTrue();
+        SyncLink.IsSafe([$"bluedrive-desktop://sync/{ws}", "--onlyoffice-installer=\\\\evil\\x.exe"]).Should().BeFalse();
+        SyncLink.IsSafe(["--quit", $"BlueDrive-Desktop://sync/{ws}"]).Should().BeFalse();
+        SyncLink.IsSafe(["bluedrive-desktop:x"]).Should().BeFalse();
+    }
+
+    [Fact]
+    public void Every_package_declares_the_sync_link()
+    {
+        var dir = new DirectoryInfo(AppContext.BaseDirectory);
+        while (dir is not null && !Directory.Exists(Path.Combine(dir.FullName, "desktop", "packaging"))) dir = dir.Parent;
+        var packaging = Path.Combine(dir!.FullName, "desktop", "packaging");
+        System.Xml.Linq.XDocument.Load(Path.Combine(packaging, "msix", "AppxManifest.template.xml")).Descendants()
+            .Should().Contain(e => e.Name.LocalName == "Protocol" && (string?)e.Attribute("Name") == SyncLink.Scheme);
+        File.ReadAllText(Path.Combine(packaging, "macos", "build-macos.sh")).Should().Contain($"<key>CFBundleURLSchemes</key><array><string>{SyncLink.Scheme}</string></array>");
+        File.ReadAllText(Path.Combine(packaging, "linux", "build-linux.sh")).Should().Contain($"MimeType=x-scheme-handler/{SyncLink.Scheme};");
+        if (!OperatingSystem.IsWindows()) return;
+
+        using var before = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(@"Software\Classes\" + SyncLink.Scheme);
+        if (before is not null) return; // BlueDrive is installed on this computer: leave its registration alone
+        try
+        {
+            SyncLink.Register(@"C:\x\BlueDrive.exe");
+            using var key = Microsoft.Win32.Registry.CurrentUser.OpenSubKey($@"Software\Classes\{SyncLink.Scheme}\shell\open\command")!;
+            key.GetValue("").Should().Be("\"C:\\x\\BlueDrive.exe\" \"%1\"");
+        }
+        finally { SyncLink.Unregister(); }
+        Microsoft.Win32.Registry.CurrentUser.OpenSubKey(@"Software\Classes\" + SyncLink.Scheme).Should().BeNull();
+    }
+
+    [Fact]
     public void Double_click_on_office_documents_can_open_co_editing_only_inside_bluedrive_folders()
     {
         OfficeDoubleClick.Order(null).Should().Be("BlueDriveCoEdit,open");

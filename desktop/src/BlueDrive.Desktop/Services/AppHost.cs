@@ -293,7 +293,11 @@ public sealed class AppHost : IAsyncDisposable
             Log.Warning(ex, "Không đăng ký được tùy chọn nhấp đúp tệp Office");
         }
         if (PackageInfo.IsPackaged) return; // MSIX: the package's Windows 11 menu (BlueDrive.Shell.dll) instead of the classic one
-        try { ExplorerMenu.Register(folders, exe); }
+        try
+        {
+            ExplorerMenu.Register(folders, exe);
+            SyncLink.Register(exe);
+        }
         catch (UnauthorizedAccessException ex) { Log.Warning(ex, "Không đăng ký được menu chuột phải"); }
     }
 

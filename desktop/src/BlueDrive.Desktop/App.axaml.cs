@@ -79,6 +79,12 @@ public partial class App : Application
 #if WINDOWS
             _statusUi = StatusUiServer.Start(_host, () => Dispatcher.UIThread.Post(ShowFlyout));
 #endif
+            // macOS hands links to the running app instead of starting it with an argument.
+            if (this.TryGetFeature<IActivatableLifetime>() is { } activatable)
+                activatable.Activated += (_, e) =>
+                {
+                    if (e is ProtocolActivatedEventArgs { Uri: var uri }) Dispatcher.UIThread.Post(() => _ = HandleArgsAsync([uri.OriginalString]));
+                };
             // "-Embedding": started by COM for Explorer's Status UI.
             var background = desktop.Args?.Contains("--background") == true || desktop.Args?.Contains("-Embedding") == true || PackageInfo.LaunchedAtStartup();
             _ = StartAsync(background);
@@ -100,7 +106,7 @@ public partial class App : Application
         _updateTimer = new Timer(_ => _ = Updater.CheckAsync(_stop.Token), null, TimeSpan.FromMinutes(1), TimeSpan.FromHours(6));
         var args = Environment.GetCommandLineArgs().Skip(1).ToArray();
         if (_host.Sessions.Count == 0) ShowWizard();
-        else if (ExplorerMenu.Parse(args) is not null) await HandleArgsAsync(args);
+        else if (ExplorerMenu.Parse(args) is not null || SyncLink.Parse(args) is not null) await HandleArgsAsync(args);
         else if (!background) ShowFlyout();
         UpdateTray();
     }
@@ -111,6 +117,11 @@ public partial class App : Application
         if (args.Contains("--quit"))
         {
             await QuitAsync(); // uninstaller
+            return;
+        }
+        if (SyncLink.Parse(args) is { } link)
+        {
+            await OpenSyncLinkAsync(link);
             return;
         }
         if (ExplorerMenu.Parse(args) is not { } cmd)
@@ -181,6 +192,39 @@ public partial class App : Application
         {
             ShowToast("BlueDrive", ex.Message);
         }
+    }
+
+    /// <summary>"Sync" on the web (OD-106): the library or folder opens in the BlueDrive folder of this computer.</summary>
+    private async Task OpenSyncLinkAsync(SyncLink.Target link)
+    {
+        if (_host.Sessions.Count == 0)
+        {
+            ShowWizard();
+            return;
+        }
+        try
+        {
+            // Just started: the libraries of an account are known after its first contact with the server.
+            for (var i = 0; i < 40 && Find() is null && _host.Sessions.Any(s => s.Agent.Roots.Count == 0); i++) await Task.Delay(500, _stop.Token);
+            if (Find() is not { } hit)
+            {
+                ShowToast(Tr("Chưa mở được trên máy này"), Tr("Tài khoản BlueDrive trên máy này không có thư mục đó, hoặc chưa kết nối được máy chủ. Hãy kiểm tra bạn đăng nhập cùng tài khoản với trang web."));
+                return;
+            }
+            if (hit.Root.OnlineOnly && hit.Session.Platform is null)
+            {
+                ShowToast(hit.Root.Name, Tr("Chỉ xem trực tuyến theo chính sách"));
+                return;
+            }
+            var path = await hit.Session.ShowOnThisComputerAsync(hit.Root, link.FolderId, TimeSpan.FromMinutes(1), _stop.Token);
+            if (path is not null) FlyoutViewModel.OpenPath(path);
+            else ShowToast(hit.Root.Name, Tr("Đang đồng bộ thư mục này xuống máy. Mở thư mục BlueDrive sau ít phút để xem."));
+        }
+        catch (OperationCanceledException) { } // quitting
+
+        (AccountSession Session, Sync.Client.HttpRemoteStore.RootDto Root)? Find() =>
+            _host.Sessions.SelectMany(s => s.Agent.Roots.Where(r => r.WorkspaceId == link.WorkspaceId).Select(r => ((AccountSession, Sync.Client.HttpRemoteStore.RootDto)?)(s, r)))
+                .FirstOrDefault();
     }
 
     /// <summary>

@@ -91,7 +91,21 @@ if (lookup?.site) FIXED.push([/^\/api\/v1\/sites\/by-alias\/[^/]+$/, { site: loo
 /** Paths the screens asked for that no `api.get<T>` in the sources names (worth a look when a screen looks empty). */
 export const unknownPaths = new Set<string>()
 
+/** The desktop app offered by the server: fills /desktop-app and shows "Sync" above the files (OD-106). */
+const desktopReleases = {
+  product: 'BlueDrive Desktop',
+  channels: {
+    beta: {
+      version: '1.0.0-beta.5', publishedAt: '2026-12-01T10:00:00Z', runtime: 'win-x64', minimumOs: 'Windows 10 1809 (17763)',
+      setup: { file: 'BlueDriveSetup-beta.exe', size: 85_000_000, sha256: 'a'.repeat(64) },
+      msix: { file: 'BlueDrive-beta.msix', size: 73_000_000, sha256: 'b'.repeat(64) },
+      notes: null,
+    },
+  },
+}
+
 export async function mockApi(page: Page) {
+  await page.route('**/downloads/desktop/releases.json', (r) => r.fulfill({ json: desktopReleases }))
   await page.route(/\/(api\/v1|hubs|signin-oidc|bff)\b/, async (route: Route) => {
     const url = new URL(route.request().url())
     if (!url.pathname.startsWith('/api/v1')) return route.fulfill({ status: 204 })

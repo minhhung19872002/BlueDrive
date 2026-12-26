@@ -320,6 +320,26 @@ public sealed class AccountSession : IAsyncDisposable, IBackupAccount
     string? IBackupAccount.RemoteIdOf(string path) => FindItem(path)?.Item.RemoteId;
     string? IBackupAccount.PathOf(string remoteId) => Read(db => LocalIndex.AbsPathOf(db, Config.SyncFolder, remoteId), null);
 
+    /// <summary>
+    /// "Sync" on the web (OD-106): makes sure the library (or the folder in it) is synced on this computer and returns where it is, waiting
+    /// for it to appear when it was left out; null when it is not there in time. <paramref name="root"/> is one of this account's roots.
+    /// </summary>
+    public async Task<string?> ShowOnThisComputerAsync(HttpRemoteStore.RootDto root, Guid? folderId, TimeSpan timeout, CancellationToken ct = default)
+    {
+        if (Agent.ExcludedRoots.Contains(root.RootId)) await Agent.SetRootIncludedAsync(root.RootId, include: true, ct);
+        for (var until = DateTime.UtcNow + timeout; ;)
+        {
+            var path = folderId is { } id
+                ? ((IBackupAccount)this).PathOf(id.ToString())
+                : RootStates().FirstOrDefault(r => r.RootId == root.RootId && r.Enabled) is { } r ? Agent.LocalPathOf(r.RootId, "") : null;
+            if (path is not null && Directory.Exists(path)) return path;
+            if (DateTime.UtcNow >= until) return null;
+            // Each time: the folders of a library that was left out are only known once it has been listed again.
+            if (folderId is { } f) await Agent.ShowFolderAsync(root.RootId, f.ToString(), ct);
+            await Task.Delay(500, ct);
+        }
+    }
+
     public bool Owns(string absPath)
     {
         var rel = Path.GetRelativePath(Path.GetFullPath(Config.SyncFolder), Path.GetFullPath(absPath));

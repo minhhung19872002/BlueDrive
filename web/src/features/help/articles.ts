@@ -295,6 +295,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
       title: 'Your files on your computer',
       lines: [
         'Get the app from your account menu › [[header.desktopApp]]. Your files then show in File Explorer and stay in step with BlueDrive.',
+        'In a folder or a group, [[drive.sync.button]] opens it in the BlueDrive folder on this computer (shown when your organization offers a recent version of the app).',
         'Lost a computer? Open [[header.myDevices]]: [[devices.revoke]] signs it out, [[devices.wipe]] also removes the synced files from it.',
       ],
     },
@@ -302,6 +303,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
       title: 'Tệp của bạn trên máy tính',
       lines: [
         'Tải ứng dụng ở menu tài khoản › [[header.desktopApp]]. Tệp của bạn hiện trong File Explorer và luôn khớp với BlueDrive.',
+        'Ở một thư mục hoặc nhóm, [[drive.sync.button]] mở nó trong thư mục BlueDrive trên máy này (nút hiện khi tổ chức có bản ứng dụng đủ mới).',
         'Mất máy tính? Mở [[header.myDevices]]: [[devices.revoke]] đăng xuất máy đó, [[devices.wipe]] còn xoá các tệp đã đồng bộ trên máy.',
       ],
     },
