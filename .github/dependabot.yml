@@ -1,9 +1,11 @@
 # HSMT 3.4: weekly dependency update PRs; security updates are opened as soon as an advisory is published.
+# Routine updates wait 7 days after a release (main deploys to production); security updates do not wait.
 version: 2
 updates:
   - package-ecosystem: nuget
     directory: /
     schedule: { interval: weekly, day: monday }
+    cooldown: { default-days: 7 }
     open-pull-requests-limit: 10
     ignore:
       # Later major versions are commercially licensed (see CLAUDE.md).
@@ -17,10 +19,18 @@ updates:
   - package-ecosystem: npm
     directory: /web
     schedule: { interval: weekly, day: monday }
+    cooldown: { default-days: 7 }
     open-pull-requests-limit: 10
+    groups:
+      # Moved one by one, npm installs two copies of the editor core and the page editor breaks.
+      tiptap:
+        patterns: ["@tiptap/*"]
+      react:
+        patterns: ["react", "react-dom", "@types/react", "@types/react-dom"]
   - package-ecosystem: npm
     directory: /mobile
     schedule: { interval: weekly, day: monday }
+    cooldown: { default-days: 7 }
     open-pull-requests-limit: 5
     ignore:
       # Expo SDK pins react-native/expo-* versions; upgrade them together with `npx expo install --fix`.
@@ -31,6 +41,8 @@ updates:
   - package-ecosystem: docker
     directories: [/src/BlueDrive.Api, /src/BlueDrive.Worker, /web]
     schedule: { interval: weekly, day: monday }
+    cooldown: { default-days: 7 }
   - package-ecosystem: github-actions
     directory: /
     schedule: { interval: weekly, day: monday }
+    cooldown: { default-days: 7 }
