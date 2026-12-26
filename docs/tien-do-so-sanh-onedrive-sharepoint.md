@@ -153,16 +153,17 @@ dòng "Một phần" còn lại (SharePoint 10, OneDrive 13), bỏ qua OD-106 v�
 
 ## Bàn giao 2026-12-26 (tạm dừng để tắt máy)
 
-- Mã: `8306c06` là commit mã cuối, CI xanh, production chạy đúng bản này. Không có nhánh hay phần dở nào chưa push.
+- Mã: `758c90f` (OD-106, nút Đồng bộ trên web) là commit mã cuối, CI xanh, production chạy đúng bản này. Không có nhánh hay phần dở nào chưa push.
 - Bản cài đã dựng, **chưa phát hành** (không nằm trong git, chỉ có trên máy dev):
   - Android 1.1.0: `mobile/build-output/BlueDrive-1.1.0-release.apk`, ký khoá phát hành,
     SHA-256 `fd984fda8c88ae158e4f64f02033d80b2c523de497eef0bab00edd1e1332dfaf`. Đã thử bản x86_64 cùng mã trên máy ảo;
     chưa cài bản ARM lên điện thoại thật, chưa thử video lớn thật, chưa thử thông báo đẩy của bản này. Người dùng 1.0.0 phải gỡ rồi cài lại (khác khoá ký).
-  - Desktop 1.0.0-beta.5: `artifacts/desktop-beta5/BlueDrive.Desktop-beta-Setup.exe`.
+  - Desktop 1.0.0-beta.5: bộ cài ngày 25/12 ở `artifacts/desktop-beta5` **đã cũ** (chưa có OD-106), không phát hành; quy trình `desktop-release.yml` dựng lại từ `main`.
+    Sau khi phát hành: bấm thử nút Đồng bộ trên web với ứng dụng đã cài (Windows, macOS, Linux), việc này chưa thử được.
 - Chờ Hung trả lời trực tiếp trong cửa sổ Drive, chưa việc nào được làm trên production:
   1. "1 ok": đổi khoá mã hoá kho tệp (sao lưu và phục hồi thử → đổi → kiểm mọi tệp mở được → sao lưu mới; giữ khoá cũ tới khi kiểm xong).
   2. "3 ok": phát hành desktop (thẻ `desktop-v1.0.0-beta.5`) và Android (GitHub release `mobile-v1.1.0`).
   3. "bật bluesite": đặt `BLUESITE_URL`, BlueID thêm địa chỉ chuyển hướng, sửa Caddy dùng chung theo `deploy/examples/bluesite.caddy` (sao lưu, validate, reload).
 - Trước khi phát hành: Hung sao lưu thư mục khoá ký Android ra ngoài máy dev.
-- Còn "Một phần": OD-106, OD-116, OD-172 (Apple/production), SP-130, SP-307 (bỏ qua hoặc bị chặn).
+- Còn "Một phần": OD-116, OD-172 (Apple/production), SP-130, SP-307 (bỏ qua hoặc bị chặn).
 - Mở lại: đọc mục này, `git pull`, kiểm `/api/v1/system/info`, rồi hỏi Hung ba việc trên.
