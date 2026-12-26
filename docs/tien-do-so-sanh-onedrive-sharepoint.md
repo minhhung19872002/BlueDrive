@@ -1,6 +1,6 @@
 # Tiến độ: làm các mục "Chưa / Một phần" của bảng so sánh OneDrive và SharePoint
 
-Cập nhật: 2026-12-23.
+Cập nhật: 2026-12-26 (mục "Bàn giao" ở cuối).
 
 Việc gốc: so BlueDrive với OneDrive (web) và BlueSite với SharePoint (web), rồi làm các dòng còn "Chưa" hoặc "Một phần". Tính năng
 dùng hằng ngày làm trước. Giao diện theo OneDrive/SharePoint, không dùng logo của Microsoft. Mỗi phần commit và push riêng.
@@ -150,3 +150,19 @@ triển khai xanh (gitSha 74f1740 trên bluedrive.bluestar.com.vn). SP-054 (d864
 OD-126 phần ZIP (553cd6b) push sau khi Hung gõ OK lần nữa. OD-145 (d200727) push sau khi Hung gõ "ok, lần sau ko cần hỏi tui cứ push bình thường": từ đây phiên Drive tự push khi CI xanh
 (vẫn hỏi trước việc xoá dữ liệu production, tốn tiền, DNS gốc, ghi vào M365 thật, mật khẩu/MFA). OD-199 (4070390) và OD-121 (0ce5859) đã lên, SP-327 (7242dfa) đã lên, SP-053 và OD-061 (aa898bc) đã lên, SP-181 (e02c8be) và SP-026 (7ca02e3) đã push, SP-047 (aa00dde) đã lên, SP-025 (e9d9001) đã lên, SP-049 (22cd8fb) đã lên, OD-126 (6081c85) đã lên, OD-009 và OD-011 (9b60cf2) đã lên, OD-098 và SP-271 (5ef42f9) đã lên, OD-184 (ce91cbc) và SP-256 (6dd6234) đã lên, SP-310 (1278aaf) đã push, OD-010 (3b8151c) và SP-297 commit tiếp. Việc kế tiếp là các
 dòng "Một phần" còn lại (SharePoint 10, OneDrive 13), bỏ qua OD-106 và SP-130.
+
+## Bàn giao 2026-12-26 (tạm dừng để tắt máy)
+
+- Mã: `8306c06` là commit mã cuối, CI xanh, production chạy đúng bản này. Không có nhánh hay phần dở nào chưa push.
+- Bản cài đã dựng, **chưa phát hành** (không nằm trong git, chỉ có trên máy dev):
+  - Android 1.1.0: `mobile/build-output/BlueDrive-1.1.0-release.apk`, ký khoá phát hành,
+    SHA-256 `fd984fda8c88ae158e4f64f02033d80b2c523de497eef0bab00edd1e1332dfaf`. Đã thử bản x86_64 cùng mã trên máy ảo;
+    chưa cài bản ARM lên điện thoại thật, chưa thử video lớn thật, chưa thử thông báo đẩy của bản này. Người dùng 1.0.0 phải gỡ rồi cài lại (khác khoá ký).
+  - Desktop 1.0.0-beta.5: `artifacts/desktop-beta5/BlueDrive.Desktop-beta-Setup.exe`.
+- Chờ Hung trả lời trực tiếp trong cửa sổ Drive, chưa việc nào được làm trên production:
+  1. "1 ok": đổi khoá mã hoá kho tệp (sao lưu và phục hồi thử → đổi → kiểm mọi tệp mở được → sao lưu mới; giữ khoá cũ tới khi kiểm xong).
+  2. "3 ok": phát hành desktop (thẻ `desktop-v1.0.0-beta.5`) và Android (GitHub release `mobile-v1.1.0`).
+  3. "bật bluesite": đặt `BLUESITE_URL`, BlueID thêm địa chỉ chuyển hướng, sửa Caddy dùng chung theo `deploy/examples/bluesite.caddy` (sao lưu, validate, reload).
+- Trước khi phát hành: Hung sao lưu thư mục khoá ký Android ra ngoài máy dev.
+- Còn "Một phần": OD-106, OD-116, OD-172 (Apple/production), SP-130, SP-307 (bỏ qua hoặc bị chặn).
+- Mở lại: đọc mục này, `git pull`, kiểm `/api/v1/system/info`, rồi hỏi Hung ba việc trên.
