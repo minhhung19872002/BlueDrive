@@ -153,17 +153,20 @@ dòng "Một phần" còn lại (SharePoint 10, OneDrive 13), bỏ qua OD-106 v�
 
 ## Bàn giao 2026-12-26 (tối)
 
-- Mã: `d4c63bc` là commit mã cuối, CI xanh, production chạy đúng bản này. Không có nhánh hay phần dở nào chưa push.
+- Mã: `fd76627` là commit mã cuối, CI xanh, production chạy đúng bản này. Không có nhánh hay phần dở nào chưa push.
 - Đã làm sau khi Hung gõ "1 ok" và "3 ok" trong cửa sổ Drive:
   - Đổi khoá chủ kho tệp: sao lưu đầy đủ và phục hồi thử đạt, `rotate-master-key.sh`, mọi tệp mở được bằng khoá mới (`verify-files`), khoá cũ không mở được
     gì, sao lưu đầy đủ mới và phục hồi thử đạt.
   - Android 1.1.0 (`mobile-v1.1.0`) và Desktop 1.0.0-beta.5 (`desktop-v1.0.0-beta.5`, commit `d4c63bc`) đã phát hành; máy chủ đang phát beta.5.
 - Engine đồng bộ: hai lỗi hội tụ hiếm (khoảng 1/100.000 chuỗi ngẫu nhiên) đã sửa, chuỗi lỗi giữ trong `SimulationTests`; 576.000 chuỗi sau khi sửa đều đạt.
   Phát lại một ca: `SYNC_SIM_REPLAY="seed,gamma,size"` hoặc `SYNC_SIM_REPRO="…"`.
+- `fd76627`: máy đã cài bản beta trước đó không nhận được bản cập nhật (kênh stable trống, feed Linux/macOS kẹt ở beta.2), đã sửa phía máy chủ; kiểm bằng
+  thư viện Velopack: beta.4 nhận beta.5 (Windows). Chưa thử cập nhật thật trên máy Linux/macOS. Máy dev cài bản thử nội bộ 1.0.10, phải cài lại bằng tay.
 - Chưa thử: bấm nút Đồng bộ trên web với ứng dụng đã cài (Windows, macOS, Linux); APK ARM trên điện thoại thật; video lớn thật; thông báo đẩy của bản 1.1.0.
 - Chờ Hung:
   1. Chép `deploy/.env` của máy chủ (khoá mới) và thư mục khoá ký Android ra nơi an toàn.
   2. "xoá sao lưu cũ": xoá các bản sao lưu trước lần đổi khoá và các tệp cấu hình còn khoá cũ (khuyên giữ khoảng một tuần).
   3. "bật bluesite": đặt `BLUESITE_URL`, BlueID thêm địa chỉ chuyển hướng, sửa Caddy dùng chung theo `deploy/examples/bluesite.caddy` (sao lưu, validate, reload).
+  4. "xoá tệp mồ côi": khoảng 560 MB tệp cũ trong kho (tháng 11, trước BlueID, và 5/12) không dòng nào trong CSDL trỏ tới; đối chiếu lại ngay trước khi xoá.
 - Còn "Một phần": OD-116, OD-172 (Apple/production), SP-130, SP-307 (bỏ qua hoặc bị chặn).
 - Mở lại: đọc mục này, `git pull`, kiểm `/api/v1/system/info`.
