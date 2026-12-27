@@ -125,7 +125,7 @@ public class CollaborationGroupTests(BlueIdApiFactory factory)
         {
             // The event closes every group at once; nobody else notices.
             Directory.GuestsMayAccess = false;
-            (await EventAsync("tenant.collaboration_groups_changed", Guid.Parse(FakeBlueId.TenantA), 1, new() { ["guestsMayAccess"] = false }, "tenant")).Should().Be(HttpStatusCode.Accepted);
+            (await EventAsync("tenant.collaboration_groups_changed", Guid.Parse(FakeBlueId.TenantA), BlueIdEventTests.NextTenantSeq(), new() { ["guestsMayAccess"] = false }, "tenant")).Should().Be(HttpStatusCode.Accepted);
             await SeesAsync(guest, false);
             await SeesAsync(member, true);
             (await PrincipalsAsync(guest.Sub)).Should().Equal(guest.Sub);
