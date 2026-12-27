@@ -46,7 +46,7 @@ public sealed partial class BlueAdminReportsController(IAppDbContext db, BlueAdm
         // Contract 10.3: days in the period with that activity; only people with a value > 0 get a row.
         new("adoption", "PER_USER", [new("user", "user"), new("contentCollaboration", "int", true), new("teamwork", "int", true), new("mobility", "int", true),
             new("lastActivityDate", "date")], ["D7", "D30"]),
-        // P-DRIVE-24 (contract 10.6): the sites of collaboration groups, every group with a row.
+        // P-DRIVE-24 (contract 10.6): the sites of collaboration groups, also of idle ones.
         new("groupActivity", "PER_GROUP", [new("group", "group"), new("lastActivityDate", "date"), new("files", "int"), new("activeFiles", "int", true), new("storageUsed", "bytes", true)]),
     ];
 
@@ -110,7 +110,7 @@ public sealed partial class BlueAdminReportsController(IAppDbContext db, BlueAdm
                     .ToList();
                 break;
             case "groupActivity":
-                var groups = db.UserGroups.AsNoTracking().Where(g => g.Collaboration && g.RemovedAt == null);
+                var groups = db.UserGroups.AsNoTracking().Where(g => g.Collaboration && g.RemovedAt == null && db.Sites.Any(s => s.GroupId == g.Id));
                 total = await groups.CountAsync(ct);
                 var groupPage = await groups.OrderBy(g => g.Name).ThenBy(g => g.Id).Skip(skip).Take(take).ToListAsync(ct);
                 var groupIds = groupPage.Select(g => (Guid?)g.Id).ToList();

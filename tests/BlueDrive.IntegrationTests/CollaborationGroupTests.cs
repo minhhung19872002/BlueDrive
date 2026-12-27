@@ -180,7 +180,7 @@ public class CollaborationGroupTests(BlueIdApiFactory factory)
     }
 
     [Fact]
-    public async Task The_group_activity_report_has_a_row_for_every_group_also_an_idle_one_or_one_without_a_site()
+    public async Task The_group_activity_report_has_a_row_for_every_group_with_a_site_also_an_idle_one()
     {
         var owner = Someone();
         var (busy, idle, waiting) = (Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid());
@@ -213,11 +213,9 @@ public class CollaborationGroupTests(BlueIdApiFactory factory)
         var used = rows[busy.ToString()];
         used.GetProperty("files").GetInt32().Should().Be(1);
         used.GetProperty("storageUsed").GetInt64().Should().BePositive();
-        foreach (var quiet in new[] { idle, waiting })
-        {
-            rows[quiet.ToString()].GetProperty("lastActivityDate").ValueKind.Should().Be(JsonValueKind.Null);
-            rows[quiet.ToString()].GetProperty("activeFiles").GetInt32().Should().Be(0);
-        }
+        rows[idle.ToString()].GetProperty("lastActivityDate").ValueKind.Should().Be(JsonValueKind.Null);
+        rows[idle.ToString()].GetProperty("activeFiles").GetInt32().Should().Be(0);
+        rows.Should().NotContainKey(waiting.ToString(), "its site is not made yet");
         var pending = (await (await admin.GetAsync($"/blueadmin/v1/groups/{waiting}")).ReadJsonAsync()).GetProperty("data");
         (pending.GetProperty("state").GetString(), pending.GetProperty("storageUsed").GetInt64()).Should().Be(("PENDING", 0L));
     }

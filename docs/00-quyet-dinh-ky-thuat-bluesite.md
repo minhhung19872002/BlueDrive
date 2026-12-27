@@ -1787,6 +1787,6 @@ Mã ở `src/BlueDrive.Api/BlueAdmin/`, phép thử `BlueAdminContractTests`.
     `allowGuests = false` đặt chia sẻ ngoài của site là chỉ nội bộ; khách đang ở trong nhóm vẫn vào được tới khi bị gỡ (D167 của BlueID).
   - **Không phải nhóm bảo mật.** Chủ nhóm tự thêm người, nên nhóm này không nhận vai trò, và không khớp với các thiết lập ghi nhóm theo tên (giấy phép
     BlueSite, ai được chia sẻ ra ngoài). Trùng tên thì nhóm bảo mật giữ tên, nhóm cộng tác mang thêm mã ngắn; site vẫn hiện tên ở BlueID.
-  - **Cho BlueAdmin** (hợp đồng quản trị 5.4, 10.6): `GET /blueadmin/v1/groups/{id}` và báo cáo `groupActivity` (mỗi nhóm một dòng, kể cả nhóm chưa có site).
+  - **Cho BlueAdmin** (hợp đồng quản trị 5.4, 10.6): `GET /blueadmin/v1/groups/{id}` và báo cáo `groupActivity` (mỗi nhóm đã có site một dòng, kể cả nhóm không hoạt động).
     `lastActivityDate` là ngày cuối có người hoạt động **trong kỳ**; `activeFiles` đếm mỗi tệp một lần, gồm cả tệp mới tải lên. Nhóm không nhận khách thì không
     nới được chia sẻ ngoài của site và không thêm được khách làm thành viên lẻ.
