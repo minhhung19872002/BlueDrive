@@ -416,6 +416,7 @@ public sealed class PermissionProjection(IAppDbContext db, TimeProvider clock, A
             await db.AclScopes.Where(a => rootIds.Contains(a.ScopeId)).ExecuteUpdateAsync(u => u.SetProperty(a => a.AclVersion, AclVersions.Next(clock)), ct);
         }
         await Nodes().ExecuteDeleteAsync(ct);
+        var newPrincipals = principals.DistinctBy(p => p.Id).ToList();
         if (full)
         {
             await db.SpaceGroupMembers.ExecuteDeleteAsync(ct);
@@ -434,10 +435,21 @@ public sealed class PermissionProjection(IAppDbContext db, TimeProvider clock, A
             await db.Spaces.Where(x => wsIds.Contains(x.Id)).ExecuteDeleteAsync(ct);
             await db.PersonalDrives.Where(x => wsIds.Contains(x.Id)).ExecuteDeleteAsync(ct);
             await db.PrincipalMemberships.Where(m => affected.Contains(m.UserId) && !linkIds.Contains(m.PrincipalId)).ExecuteDeleteAsync(ct);
-            // Users, groups, roles and units: few rows, always refreshed; Space group principals only for these workspaces.
-            await db.Principals.Where(x => x.Kind != PrincipalKind.Link && (x.Kind != PrincipalKind.SpaceGroup || wsIds.Contains(x.RefId ?? Guid.Empty))).ExecuteDeleteAsync(ct);
+            // Everyone in the organisation is a principal: only the rows that differ are written. Rewriting them all took seconds for ten
+            // thousand people at every change of a member, a group or a Space.
+            var wanted = newPrincipals.ToDictionary(p => p.Id);
+            var present = await db.Principals.AsNoTracking()
+                .Where(x => x.Kind != PrincipalKind.Link && (x.Kind != PrincipalKind.SpaceGroup || wsIds.Contains(x.RefId ?? Guid.Empty))).ToListAsync(ct);
+            var stale = new List<Guid>();
+            foreach (var p in present)
+            {
+                if (wanted.TryGetValue(p.Id, out var w) && (w.Kind, w.RefId, w.DisplayName) == (p.Kind, p.RefId, p.DisplayName)) wanted.Remove(p.Id);
+                else stale.Add(p.Id);
+            }
+            if (stale.Count > 0) await db.Principals.Where(x => stale.Contains(x.Id)).ExecuteDeleteAsync(ct);
+            newPrincipals = [.. wanted.Values];
         }
-        db.Principals.AddRange(principals.DistinctBy(p => p.Id));
+        db.Principals.AddRange(newPrincipals);
         db.Spaces.AddRange(spaces);
         db.PersonalDrives.AddRange(drives);
         db.Libraries.AddRange(libraries);

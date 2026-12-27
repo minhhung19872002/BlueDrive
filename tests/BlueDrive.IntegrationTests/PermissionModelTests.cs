@@ -67,6 +67,37 @@ public class PermissionModelTests(ApiFactory factory)
         live.Memberships.Should().Equal(rebuilt.Memberships);
     }
 
+    /// <summary>A change writes the principals it changed, not everyone's: with ten thousand people that took seconds each time.</summary>
+    [Fact]
+    public async Task A_change_rewrites_only_the_principals_it_changed()
+    {
+        var (owner, _, _) = await factory.CreateUserClientAsync("bien_tap");
+        var (_, memberId, _) = await factory.CreateUserClientAsync("bien_tap");
+        var (_, otherId, _) = await factory.CreateUserClientAsync("chi_xem");
+        var ws = (await (await owner.PostAsJsonAsync("/api/v1/workspaces", new { name = "Nhóm giữ nguyên", type = "group" })).ReadJsonAsync()).GetProperty("id").GetGuid();
+        using var scope = factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        // xmin: the transaction that wrote the row.
+        Task<string> WrittenByAsync(Guid id) => db.Database.SqlQuery<string>($"SELECT xmin::text AS \"Value\" FROM principals WHERE id = {id}").SingleAsync();
+        async Task<string?> NameAsync(Guid id) => await db.Principals.AsNoTracking().Where(p => p.Id == id).Select(p => p.DisplayName).SingleOrDefaultAsync();
+
+        var before = await WrittenByAsync(otherId);
+        await (await owner.PostAsJsonAsync($"/api/v1/workspaces/{ws}/members", new { userIds = new[] { memberId }, role = "editor" })).ReadJsonAsync();
+        (await db.PrincipalMemberships.AsNoTracking().CountAsync(m => m.UserId == memberId)).Should().BeGreaterThan(1);
+        (await WrittenByAsync(otherId)).Should().Be(before, "nothing about this person changed");
+
+        // Renamed, gone and new ones are still followed by the next projection.
+        var gone = Guid.NewGuid();
+        db.Principals.Add(new Principal { Id = gone, Kind = PrincipalKind.Group, RefId = gone, DisplayName = "Nhóm không còn" });
+        await db.SaveChangesAsync();
+        await db.Users.Where(u => u.Id == otherId).ExecuteUpdateAsync(u => u.SetProperty(x => x.FullName, "Tên vừa đổi"));
+        await db.Principals.Where(p => p.Id == memberId).ExecuteDeleteAsync();
+        await scope.ServiceProvider.GetRequiredService<PermissionProjection>().ProjectAsync([], [memberId], CancellationToken.None);
+        (await NameAsync(otherId)).Should().Be("Tên vừa đổi");
+        (await NameAsync(gone)).Should().BeNull();
+        (await NameAsync(memberId)).Should().NotBeNull();
+    }
+
     /// <summary>Spec 13.3: an item a member may not see leaks on no channel — not its name, nor a count or a size.</summary>
     [Fact]
     public async Task A_folder_that_stopped_inheriting_leaks_on_no_channel()
