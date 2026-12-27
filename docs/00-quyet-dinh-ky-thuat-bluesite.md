@@ -1464,8 +1464,24 @@ Mã ở `src/BlueDrive.Api/BlueAdmin/`, phép thử `BlueAdminContractTests`.
 - `GET /blueadmin/v1/sites?status=active|deleted` (mặc định `active`, giá trị khác → `validation_failed`); mỗi mục thêm `deletedAt`
   (null với site đang hoạt động). `POST /blueadmin/v1/sites/{id}/restore` → mục site đã khôi phục (+ `ETag`), site không ở thùng rác → 404
   `site_not_found`; quyền ghi như các lệnh ghi khác (phiên hỗ trợ chỉ đọc). Đi qua `RestoreSiteCommand` như trung tâm quản trị BlueSite.
-- Chỉ thêm, không đổi gì cũ: GET/PATCH/DELETE một site đã xoá vẫn 404 như trước. Không đưa "xoá vĩnh viễn" lên BlueAdmin (việc không lấy lại
-  được; để ở trung tâm quản trị BlueSite). Cần BlueAdmin ghi vào hợp đồng mục 5 / yêu cầu P-DRIVE-12 khi dùng.
+- Chỉ thêm, không đổi gì cũ: GET/PATCH/DELETE một site đã xoá vẫn 404 như trước. "Xoá vĩnh viễn" có từ P-DRIVE-23 (mục sau).
+
+## BlueAdmin: khách, `DRIVE_ADMIN`, `required`, xem trước nghỉ việc, xoá vĩnh viễn site (P-DRIVE-19 → 23, 27/12/2026)
+
+- **P-DRIVE-19.** Tìm người ở bản sao của BlueDrive trước, không có thì hỏi danh bạ BlueID (`BlueAdminPeople`); chỉ người BlueID không có mới 404. Khách và
+  người chưa chép về: thẻ chỉ có trạng thái (`groups`, `fields`, `links` rỗng), nghỉ việc `steps: []`, chạy một bước → 404 `step_not_found`. Trạng thái là
+  trạng thái thật: khách có giấy phép và đã có ổ là `PROVISIONED`, tài khoản bị khoá là `DISABLED`. Không đọc được danh bạ trong 2,5 giây → 503
+  `directory_unavailable`, không phải 404.
+- **P-DRIVE-20.** `DRIVE_ADMIN` trong `bid_admin_roles` (hợp đồng BlueID 3.1, 1.27) bằng `Drive.Admin` ở **cả** BlueDrive, không riêng `/blueadmin/v1`: vai trò
+  cục bộ được cập nhật từ mọi thẻ, nhận ở một nơi và bỏ ở nơi khác thì quyền sẽ bật tắt theo thẻ dùng sau cùng. `SITE_ADMIN` **không** nhận: hợp đồng BlueID
+  không có mã đó.
+- **P-DRIVE-21.** `required: true` cho đúng những trường từ chối `null` (suy từ chính hàm ghi của trường); không bắt buộc: `guestAllowedDomains`,
+  `guestBlockedDomains`, `logoUrl`. Gửi `null` cho trường bắt buộc → `field_required`.
+- **P-DRIVE-22.** `dryRun: true`: bước thiếu/sai tham số → `WOULD_FAIL` kèm lý do, bước khác vẫn thử. Vẫn trả lỗi cả yêu cầu: bước lạ (404), bước lặp lại (400), hai
+  bước xung đột (409 `step_conflict`). `dryRun: false` giữ `400`.
+- **P-DRIVE-23.** `deletedBy` đọc từ nhật ký kiểm toán (xoá site hoặc xoá Space chứa site) nên có cả với site đã xoá trước đây; `restoreUntil` = ngày xoá + 93
+  ngày, `null` khi đang bị giữ. `POST …/sites/{id}/purge`: chỉ site ở thùng rác, đang bị giữ → 409 `site_on_hold`. Chạy ngay trong yêu cầu như nút của trung
+  tâm quản trị BlueSite: site rất nhiều tệp có thể lâu hơn 10 giây BlueAdmin chờ; khi đó hỏi lại danh sách đã xoá để biết kết quả.
 
 ## BlueAdmin: ô ứng dụng tuỳ chỉnh trong trình chuyển ứng dụng (P-DRIVE-15, 13/12/2026)
 

@@ -130,7 +130,7 @@ public sealed class BlueAdminSettingsController(ISettingsService settings, ISend
                     .Select(o => new FieldOption(o.Contract, $"{label}.{o.Contract}", T($"{label}.{o.Contract}"))).ToList())
                 : s.Constraints;
             return new FieldDescriptor(s.Key, s.Type, label, T(label), s.Read(json.RootElement.Clone()), editable, label + ".help", T(label + ".help"),
-                Group: s.Section, Constraints: constraints, DeepLink: s.Path is null ? null : links.Web(s.Path), Tags: s.Tags);
+                Required: s.Write(Null) is null ? true : null, Group: s.Section, Constraints: constraints, DeepLink: s.Path is null ? null : links.Web(s.Path), Tags: s.Tags);
         }).ToList();
         var sections = new[] { "sharing", "storage", "site", "branding" }.Select(k => new FieldGroup(k, "drive.set.section." + k, T("drive.set.section." + k))).ToList();
         var docLinks = new List<DeepLink>();
@@ -142,6 +142,9 @@ public sealed class BlueAdminSettingsController(ISettingsService settings, ISend
     }
 
     private string T(string key) => BlueAdminText.Get(key, Lang);
+
+    /// <summary>A field that refuses <c>null</c> says so (contract 3.3 <c>required</c>), or BlueAdmin offers to clear it.</summary>
+    private static readonly JsonElement Null = JsonSerializer.SerializeToElement<object?>(null);
 
     private static object? Map((string Contract, string Stored)[] levels, JsonElement v, bool toContract) =>
         v.ValueKind == JsonValueKind.String && toContract ? levels.FirstOrDefault(l => l.Stored == v.GetString()).Contract : null;

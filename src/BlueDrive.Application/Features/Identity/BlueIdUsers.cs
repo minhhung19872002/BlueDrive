@@ -18,12 +18,15 @@ public sealed record BlueIdIdentity(
     public const string DriveLicense = "drive.standard", SiteLicense = "site.standard";
     /// <summary>The tenant-wide BlueID administrator role in <c>bid_admin_roles</c> (contract 1.22 section 5.3).</summary>
     public const string GlobalAdminRole = "GLOBAL_ADMIN";
+    /// <summary>BlueID's own administrator role for this product, also in <c>bid_admin_roles</c> (contract 1.27 section 3.1): same as <see cref="DriveAdminRole"/>.</summary>
+    public const string ProductAdminRole = "DRIVE_ADMIN";
 
     public bool MayUseProduct => Licenses.Contains(DriveLicense, StringComparer.Ordinal) || Licenses.Contains(SiteLicense, StringComparer.Ordinal);
 
     /// <summary>A global administrator of the tenant administers every Blue product (BlueAdmin contract 2.3), BlueDrive and BlueSite included.</summary>
     public bool IsGlobalAdmin => AdminRoles?.Contains(GlobalAdminRole, StringComparer.Ordinal) == true;
-    public bool IsDriveAdmin => IsGlobalAdmin || Roles.Contains(DriveAdminRole, StringComparer.Ordinal);
+    public bool IsDriveAdmin => IsGlobalAdmin || Roles.Contains(DriveAdminRole, StringComparer.Ordinal)
+        || AdminRoles?.Contains(ProductAdminRole, StringComparer.Ordinal) == true;
     public bool IsSiteAdmin => IsGlobalAdmin || Roles.Contains(SiteAdminRole, StringComparer.Ordinal);
 }
 
@@ -36,7 +39,7 @@ public sealed record DirectoryPerson(Guid Sub, string? Upn, string? Name, string
 /// tree, personal drives) keeps working on these rows unchanged.
 /// <list type="bullet">
 /// <item>A new person gets the base role (members: "Chỉnh sửa"; guests, <c>acct = guest</c>: "Khách bên ngoài"); roles given in BlueDrive later stay.</item>
-/// <item>The BlueID app roles decide the administrator roles: <c>Drive.Admin</c> → "Quản trị hệ thống", <c>Site.Admin</c> → "Quản trị site" (added and taken away).</item>
+/// <item>The BlueID app roles decide the administrator roles: <c>Drive.Admin</c> (or BlueID's <c>DRIVE_ADMIN</c>) → "Quản trị hệ thống", <c>Site.Admin</c> → "Quản trị site" (added and taken away).</item>
 /// <item>A person licensed for BlueDrive (<c>drive.standard</c>) has a personal drive.</item>
 /// </list>
 /// </summary>
