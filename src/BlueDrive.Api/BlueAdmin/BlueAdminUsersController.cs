@@ -12,13 +12,13 @@ using Microsoft.EntityFrameworkCore;
 namespace BlueDrive.Api.BlueAdmin;
 
 /// <summary>Contract section 5: BlueDrive's card in BlueAdmin's page of one person, and whether their licence has taken effect.</summary>
-public sealed class BlueAdminUsersController(IAppDbContext db, IAuditLogger audit, BlueAdminLinks links) : BlueAdminControllerBase
+public sealed class BlueAdminUsersController(IAppDbContext db, IAuditLogger audit, BlueAdminLinks links, BlueAdminPeople people) : BlueAdminControllerBase
 {
     /// <summary>Section 5.1.</summary>
     [HttpGet("users/{sub}/card")]
     public async Task<IActionResult> Card(string sub, CancellationToken ct)
     {
-        var card = await CardAsync(await PersonAsync(sub, ct), ct);
+        var card = await CardAsync(await people.FindAsync(sub, ct), ct);
         Response.Headers.ETag = card.Etag;
         return Envelope(card);
     }
@@ -28,8 +28,8 @@ public sealed class BlueAdminUsersController(IAppDbContext db, IAuditLogger audi
     public async Task<IActionResult> PatchCard(string sub, [FromBody] PatchRequest? body, CancellationToken ct)
     {
         Caller.DemandWrite();
-        var user = await PersonAsync(sub, ct);
-        var current = await CardAsync(user, ct);
+        var person = await people.FindAsync(sub, ct);
+        var current = await CardAsync(person, ct);
         BlueAdminWrites.CheckIfMatch(Request, current.Etag);
         var values = body?.Values ?? [];
         var errors = BlueAdminWrites.Validate(values, current.Fields);
@@ -41,7 +41,7 @@ public sealed class BlueAdminUsersController(IAppDbContext db, IAuditLogger audi
         }
         if (errors.Count > 0) throw BlueAdminException.Validation(errors);
 
-        if (quota is { } q && q != user.QuotaBytes)
+        if (quota is { } q && person.Colleague is { } user && q != user.QuotaBytes)
         {
             await db.Users.Where(u => u.Id == user.Id).ExecuteUpdateAsync(s => s.SetProperty(u => u.QuotaBytes, q), ct);
             await db.Workspaces.Where(w => w.Type == WorkspaceType.Personal && w.OwnerId == user.Id).ExecuteUpdateAsync(s => s.SetProperty(w => w.QuotaBytes, q), ct);
@@ -49,7 +49,7 @@ public sealed class BlueAdminUsersController(IAppDbContext db, IAuditLogger audi
                 Detail: new { via = "blueadmin", field = "quotaBytes", from = user.QuotaBytes, to = q }), ct);
             user.QuotaBytes = q;
         }
-        var card = await CardAsync(user, ct);
+        var card = await CardAsync(person, ct);
         Response.Headers.ETag = card.Etag;
         return Envelope(card);
     }
@@ -58,8 +58,7 @@ public sealed class BlueAdminUsersController(IAppDbContext db, IAuditLogger audi
     [HttpGet("users/{sub}/provisioning")]
     public async Task<IActionResult> Provisioning(string sub, CancellationToken ct)
     {
-        var user = await PersonAsync(sub, ct);
-        var (state, since, detailKey) = await StateAsync(user, ct);
+        var (_, _, state, since, detailKey) = await people.FindAsync(sub, ct);
         return Envelope(new { state, since, detailKey, detail = detailKey is null ? null : BlueAdminText.Get(detailKey, Lang) });
     }
 
@@ -69,29 +68,12 @@ public sealed class BlueAdminUsersController(IAppDbContext db, IAuditLogger audi
         string Product, string Etag, string TitleKey, string Title, object Status, IReadOnlyList<FieldGroup> Groups,
         IReadOnlyList<FieldDescriptor> Fields, IReadOnlyList<DeepLink> Links);
 
-    /// <summary>The person by BlueID <c>sub</c> (users.id is the sub) in the caller's tenant; another tenant's person is not found (2.3).</summary>
-    private async Task<User> PersonAsync(string sub, CancellationToken ct)
+    private async Task<CardDto> CardAsync(BlueAdminPerson person, CancellationToken ct)
     {
-        if (!BlueIdIds.TryParse(sub, out var id)) throw BlueAdminException.NotFound("user_not_found");
-        return await db.Users.AsNoTracking().FirstOrDefaultAsync(u => u.Id == id && !u.IsGuest, ct)
-            ?? throw BlueAdminException.NotFound("user_not_found");
-    }
-
-    private async Task<(string State, DateTime? Since, string? DetailKey)> StateAsync(User user, CancellationToken ct)
-    {
-        if (user.BlueIdDeletedAt is { } deleted) return ("DELETED", deleted, null);
-        if (!user.IsActive) return ("DISABLED", user.UpdatedAt, null);
-        var drive = user.Licenses.Contains(BlueIdIdentity.DriveLicense);
-        if (!drive && !user.Licenses.Contains(BlueIdIdentity.SiteLicense)) return ("NOT_LICENSED", null, null);
-        if (drive && !await db.Workspaces.AnyAsync(w => w.Type == WorkspaceType.Personal && w.OwnerId == user.Id, ct))
-            // The personal drive is made the first time the person signs in or the directory round copies them.
-            return ("PENDING", user.UpdatedAt ?? user.CreatedAt, "drive.prov.waitingForSignIn");
-        return ("PROVISIONED", user.CreatedAt, null);
-    }
-
-    private async Task<CardDto> CardAsync(User user, CancellationToken ct)
-    {
-        var (state, _, _) = await StateAsync(user, ct);
+        var state = person.State;
+        var status = new { state, labelKey = "drive.card.state." + state, label = T("drive.card.state." + state) };
+        // A guest, or someone not copied yet: the state only (P-DRIVE-19).
+        if (person.Colleague is not { } user) return new CardDto(BlueAdminContract.Product, Etag(0), "drive.card.title", T("drive.card.title"), status, [], [], []);
         var personal = await db.Workspaces.AsNoTracking().Where(w => w.Type == WorkspaceType.Personal && w.OwnerId == user.Id)
             .Select(w => new { w.UsedBytes, w.QuotaBytes }).FirstOrDefaultAsync(ct);
         var files = await db.Files.CountAsync(f => f.CreatedBy == user.Id && !f.IsDeleted, ct);
@@ -105,7 +87,7 @@ public sealed class BlueAdminUsersController(IAppDbContext db, IAuditLogger audi
         var fields = new List<FieldDescriptor>
         {
             Field("quotaBytes", "bytes", "drive.card.quota", quota, canEdit, "storage", "drive.card.quota.help",
-                new FieldConstraints(Min: 0), links.Web("/admin/storage-stats")),
+                new FieldConstraints(Min: 0), links.Web("/admin/storage-stats"), required: true),
             Field("usedBytes", "bytes", "drive.card.used", personal?.UsedBytes ?? user.UsedBytes, false, "storage"),
             Field("files", "int", "drive.card.files", files, false, "storage"),
             Field("ownedSites", "list", "drive.card.ownedSites",
@@ -118,12 +100,11 @@ public sealed class BlueAdminUsersController(IAppDbContext db, IAuditLogger audi
             cardLinks.Add(new("drive_access", "drive.link.driveAccess", T("drive.link.driveAccess"), Url: links.Web("/admin/emergency-access")));
             cardLinks.Add(new("user_settings", "drive.link.userSettings", T("drive.link.userSettings"), Url: links.Web("/admin/users?user=" + user.Id)));
         }
-        var status = new { state, labelKey = "drive.card.state." + state, label = T("drive.card.state." + state) };
         return new CardDto(BlueAdminContract.Product, Etag(quota), "drive.card.title", T("drive.card.title"), status, groups, fields, cardLinks);
 
         FieldDescriptor Field(string key, string type, string labelKey, object? value, bool editable, string group, string? help = null,
-            FieldConstraints? constraints = null, string? deepLink = null) =>
-            new(key, type, labelKey, T(labelKey), value, editable, help, help is null ? null : T(help), Group: group, Constraints: constraints, DeepLink: deepLink);
+            FieldConstraints? constraints = null, string? deepLink = null, bool? required = null) =>
+            new(key, type, labelKey, T(labelKey), value, editable, help, help is null ? null : T(help), required, Group: group, Constraints: constraints, DeepLink: deepLink);
 
         FieldGroup Group(string key, string labelKey) => new(key, labelKey, T(labelKey));
     }

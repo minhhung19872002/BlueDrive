@@ -14,7 +14,8 @@ namespace BlueDrive.Api.BlueAdmin;
 /// Contract section 6 (a person leaves: the steps BlueDrive offers, a dry run, the run) and section 8 (moving a whole drive is a long
 /// operation BlueAdmin polls). The steps are those of BlueDrive's own offboarding page (<see cref="OffboardingSteps"/>).
 /// </summary>
-public sealed class BlueAdminOffboardingController(IAppDbContext db, OffboardingSteps steps, IAdminOperationQueue queue, ISender mediator, TimeProvider clock)
+public sealed class BlueAdminOffboardingController(IAppDbContext db, OffboardingSteps steps, IAdminOperationQueue queue, ISender mediator, TimeProvider clock,
+    BlueAdminPeople people)
     : BlueAdminControllerBase
 {
     private const string Kind = "offboarding";
@@ -27,7 +28,8 @@ public sealed class BlueAdminOffboardingController(IAppDbContext db, Offboarding
     public async Task<IActionResult> Steps(string sub, CancellationToken ct)
     {
         Caller.DemandDriveAdmin();
-        var user = await PersonAsync(sub, ct);
+        // Guests and people not copied yet have nothing here to hand over (P-DRIVE-19).
+        if ((await people.FindAsync(sub, ct)).Colleague is not { } user) return Envelope(new { steps = Array.Empty<object>() });
         var manager = user.ManagerId is { } m ? await db.Users.AsNoTracking().Where(u => u.Id == m && u.IsActive && !u.IsGuest)
             .Select(u => new UserRef(u.Id.ToString(), u.FullName, u.Username)).FirstOrDefaultAsync(ct) : null;
         FieldDescriptor Recipient(string help) => new("user", "user", "drive.off.param.user", T("drive.off.param.user"), manager, true,
@@ -61,7 +63,8 @@ public sealed class BlueAdminOffboardingController(IAppDbContext db, Offboarding
     {
         Caller.DemandDriveAdmin();
         if (!body?.DryRun ?? true) Caller.DemandWrite();
-        var user = await PersonAsync(sub, ct);
+        // No step is offered for them (6.1), so none exists.
+        if ((await people.FindAsync(sub, ct)).Colleague is not { } user) throw BlueAdminException.NotFound("step_not_found");
         var errors = new List<(string Code, string Field)>();
         Guid requestId = default;
         if (body is null || (!body.DryRun && string.IsNullOrWhiteSpace(body.RequestId))) errors.Add(("field_required", "requestId"));
@@ -80,12 +83,15 @@ public sealed class BlueAdminOffboardingController(IAppDbContext db, Offboarding
 
         var requested = new List<OffboardingStepRequest>();
         var recipients = new Dictionary<string, User>();
+        // Dry run: why a step would fail (6.2); the others are still tried.
+        var problems = new Dictionary<string, string>();
         foreach (var (step, i) in (body?.Steps ?? []).Select((s, i) => (s, i)))
         {
             var field = $"steps[{i}]";
             if (step.Id is null || !StepIds.Contains(step.Id)) throw BlueAdminException.NotFound("step_not_found");
             if (requested.Any(r => r.Id == step.Id)) { errors.Add(("field_invalid", $"{field}.id")); continue; }
             var parameters = step.Parameters ?? [];
+            var before = errors.Count;
             var allowed = step.Id switch
             {
                 RunAdminOperationHandler.RevokeLinks => Array.Empty<string>(),
@@ -98,7 +104,7 @@ public sealed class BlueAdminOffboardingController(IAppDbContext db, Offboarding
             {
                 // Not sent: the person's manager, the value 6.1 proposes.
                 Guid? asked = parameters.TryGetValue("user", out var raw) ? UserId(raw) : user.ManagerId;
-                if (parameters.ContainsKey("user") && asked is null) errors.Add(("field_invalid", $"{field}.parameters.user"));
+                if (parameters.ContainsKey("user") && asked is null && !IsEmpty(raw)) errors.Add(("field_invalid", $"{field}.parameters.user"));
                 else if (asked is null) errors.Add(("field_required", $"{field}.parameters.user"));
                 else
                 {
@@ -114,6 +120,11 @@ public sealed class BlueAdminOffboardingController(IAppDbContext db, Offboarding
                 else if (d.ValueKind == JsonValueKind.Number && d.TryGetInt32(out var n) && n is >= 1 and <= MaxDays) days = n;
                 else errors.Add(("field_invalid", $"{field}.parameters.days"));
             }
+            if (body!.DryRun && errors.Count > before)
+            {
+                problems[step.Id] = Problem(errors[before]);
+                errors.RemoveRange(before, errors.Count - before);
+            }
             requested.Add(new OffboardingStepRequest(step.Id, recipient, days));
         }
         if (requested.Count == 0 && errors.Count == 0) errors.Add(("field_required", "steps"));
@@ -121,7 +132,7 @@ public sealed class BlueAdminOffboardingController(IAppDbContext db, Offboarding
         if (requested.Any(r => r.Id == RunAdminOperationHandler.TransferFiles) && requested.Any(r => r.Id == RunAdminOperationHandler.GrantDriveAccess))
             throw new BlueAdminException(409, "step_conflict", "error.step_conflict");
 
-        if (body!.DryRun) return Envelope(new { results = await DryRunAsync(user, requested, recipients, ct), operation = (object?)null });
+        if (body!.DryRun) return Envelope(new { results = await DryRunAsync(user, requested, recipients, problems, ct), operation = (object?)null });
 
         var now = clock.GetUtcNow().UtcDateTime;
         var op = new AdminOperation
@@ -179,12 +190,18 @@ public sealed class BlueAdminOffboardingController(IAppDbContext db, Offboarding
     private object Result(string id, string status, string key, Dictionary<string, string>? args) =>
         new { id, status, messageKey = key, message = Format(key, args) };
 
-    private async Task<List<object>> DryRunAsync(User user, List<OffboardingStepRequest> requested, Dictionary<string, User> recipients, CancellationToken ct)
+    private async Task<List<object>> DryRunAsync(User user, List<OffboardingStepRequest> requested, Dictionary<string, User> recipients,
+        Dictionary<string, string> problems, CancellationToken ct)
     {
         var results = new List<object>();
         var drive = await db.Workspaces.AsNoTracking().Where(w => w.OwnerId == user.Id && w.Type == WorkspaceType.Personal).Select(w => (Guid?)w.Id).FirstOrDefaultAsync(ct);
         foreach (var step in requested)
         {
+            if (problems.TryGetValue(step.Id, out var problem))
+            {
+                results.Add(Result(step.Id, "WOULD_FAIL", problem, null));
+                continue;
+            }
             var name = recipients.GetValueOrDefault(step.Id)?.FullName ?? "";
             results.Add(step.Id switch
             {
@@ -214,6 +231,19 @@ public sealed class BlueAdminOffboardingController(IAppDbContext db, Offboarding
         return text;
     }
 
+    /// <summary>What to tell the administrator about a refused parameter.</summary>
+    private static string Problem((string Code, string Field) error) => error switch
+    {
+        ("field_unknown", _) => "drive.off.dry.parameterUnknown",
+        ("field_required", _) => "drive.off.dry.chooseRecipient",
+        (_, var f) when f.EndsWith(".days", StringComparison.Ordinal) => "drive.off.dry.daysInvalid",
+        _ => "drive.off.dry.recipientInvalid",
+    };
+
+    /// <summary>A choice left or made empty: nobody chosen, rather than a wrong person.</summary>
+    private static bool IsEmpty(JsonElement raw) =>
+        raw.ValueKind == JsonValueKind.Null || (raw.ValueKind == JsonValueKind.String && string.IsNullOrWhiteSpace(raw.GetString()));
+
     /// <summary>A <c>user</c> value as sent (section 3.3): the <c>sub</c>, or <c>{ "id": sub }</c>.</summary>
     private static Guid? UserId(JsonElement raw)
     {
@@ -224,11 +254,5 @@ public sealed class BlueAdminOffboardingController(IAppDbContext db, Offboarding
             _ => null,
         };
         return BlueIdIds.TryParse(text, out var guid) ? guid : null;
-    }
-
-    private async Task<User> PersonAsync(string sub, CancellationToken ct)
-    {
-        if (!BlueIdIds.TryParse(sub, out var id)) throw BlueAdminException.NotFound("user_not_found");
-        return await db.Users.AsNoTracking().FirstOrDefaultAsync(u => u.Id == id && !u.IsGuest, ct) ?? throw BlueAdminException.NotFound("user_not_found");
     }
 }

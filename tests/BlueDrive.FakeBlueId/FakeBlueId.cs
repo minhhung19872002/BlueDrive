@@ -79,7 +79,7 @@ public sealed class FakeBlueId
     /// </summary>
     private readonly Dictionary<string, FakeBlueIdDirectory> _otherDirectories = new(StringComparer.OrdinalIgnoreCase);
 
-    private FakeBlueIdDirectory DirectoryOf(string? tenant)
+    public FakeBlueIdDirectory DirectoryOf(string? tenant)
     {
         if (tenant is null || string.Equals(tenant, TenantA, StringComparison.OrdinalIgnoreCase)) return Directory;
         lock (_gate) return _otherDirectories.TryGetValue(tenant, out var d) ? d : _otherDirectories[tenant] = new FakeBlueIdDirectory();

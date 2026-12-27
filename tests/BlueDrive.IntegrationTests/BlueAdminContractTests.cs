@@ -68,6 +68,11 @@ public class BlueAdminContractTests(BlueIdApiFactory factory)
         var global = await Envelope(await Admin(roles: [], adminRoles: ["GLOBAL_ADMIN"]).GetAsync("/blueadmin/v1/links"), HttpStatusCode.OK);
         global.GetProperty("data").GetProperty("items").EnumerateArray().Select(i => i.GetProperty("key").GetString()).Should().Contain(["admin_center", "site_admin"]);
 
+        // BlueID's own role for this product (BlueID contract 1.27) counts as Drive.Admin, on every page (P-DRIVE-20); another product's does not.
+        var product = Admin(roles: [], adminRoles: ["DRIVE_ADMIN"]);
+        foreach (var page in new[] { "links", "settings", "sites", "summary" }) await Envelope(await product.GetAsync("/blueadmin/v1/" + page), HttpStatusCode.OK);
+        Code(await Envelope(await Admin(roles: [], adminRoles: ["CHAT_ADMIN", "USER_ADMIN"]).GetAsync("/blueadmin/v1/links"), HttpStatusCode.Forbidden)).Should().Be("forbidden");
+
         // The administration token is for the contract only, not for the person's files.
         (await Admin().GetAsync("/api/v1/auth/me")).StatusCode.Should().Be(HttpStatusCode.Forbidden);
 
@@ -239,6 +244,79 @@ public class BlueAdminContractTests(BlueIdApiFactory factory)
         prov.GetProperty("state").GetString().Should().Be("NOT_LICENSED");
         var card = (await Envelope(await admin.GetAsync($"/blueadmin/v1/users/{unlicensed}/card"), HttpStatusCode.OK)).GetProperty("data");
         card.GetProperty("status").GetProperty("state").GetString().Should().Be("NOT_LICENSED");
+    }
+
+    /// <summary>P-DRIVE-19: guests and people BlueDrive has not copied yet are found; only someone BlueID does not have is not.</summary>
+    [Fact]
+    public async Task Guests_and_people_not_copied_yet_have_a_card_a_state_and_no_offboarding_steps()
+    {
+        var admin = Admin();
+        async Task Check(Guid sub, string state)
+        {
+            var url = $"/blueadmin/v1/users/{sub}";
+            var get = await admin.GetAsync(url + "/card");
+            var card = (await Envelope(get, HttpStatusCode.OK)).GetProperty("data");
+            card.GetProperty("product").GetString().Should().Be("DRIVE");
+            card.GetProperty("title").GetString().Should().NotBeNullOrEmpty();
+            card.GetProperty("status").GetProperty("state").GetString().Should().Be(state);
+            card.GetProperty("status").GetProperty("label").GetString().Should().NotBeNullOrEmpty().And.NotStartWith("drive.");
+            foreach (var list in new[] { "groups", "fields", "links" }) card.GetProperty(list).GetArrayLength().Should().Be(0);
+            get.Headers.ETag!.Tag.Should().Be(card.GetProperty("etag").GetString());
+            (await Envelope(await admin.GetAsync(url + "/provisioning"), HttpStatusCode.OK)).GetProperty("data").GetProperty("state").GetString().Should().Be(state);
+            (await Envelope(await admin.GetAsync(url + "/offboarding"), HttpStatusCode.OK)).GetProperty("data").GetProperty("steps").GetArrayLength().Should().Be(0);
+            // Nothing to change, no step to run.
+            Code(await Envelope(await Patch(admin, url + "/card", card.GetProperty("etag").GetString(), new { values = new { quotaBytes = 1L << 30 } }), HttpStatusCode.BadRequest))
+                .Should().Be("validation_failed");
+            Code(await Envelope(await admin.PostAsJsonAsync(url + "/offboarding", new { steps = new[] { new { id = "transferFiles" } }, dryRun = true }), HttpStatusCode.NotFound))
+                .Should().Be("step_not_found");
+        }
+
+        // A guest BlueDrive has copied, without a licence.
+        var guest = Guid.NewGuid();
+        await using (var scope = factory.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            db.Users.Add(new User { Id = guest, Username = $"g{guest:N}"[..13] + "@partner.test", FullName = "Khách", FromBlueId = true, IsGuest = true });
+            await db.SaveChangesAsync();
+        }
+        await Check(guest, "NOT_LICENSED");
+
+        // In BlueID's directory only. The background round may copy them at any time, so the directory answers for a tenant of its own.
+        var tenant = Guid.NewGuid().ToString();
+        admin = Client(BlueId.AccessToken(FakeBlueId.Person.Member(tenant: tenant, roles: ["Drive.Admin"]), scope: "openid drive.admin"));
+        await Envelope(await admin.GetAsync("/blueadmin/v1/links"), HttpStatusCode.OK);
+        var directory = BlueId.DirectoryOf(tenant);
+        var member = FakeBlueId.Person.Member(tenant: tenant);
+        directory.PutUser(member);
+        var state = (await Envelope(await admin.GetAsync($"/blueadmin/v1/users/{member.Sub}/provisioning"), HttpStatusCode.OK)).GetProperty("data").GetProperty("state").GetString();
+        state.Should().BeOneOf(["PENDING", "PROVISIONED"], "waiting for the copy, or just copied by the background round");
+        var unlicensed = FakeBlueId.Person.Member(tenant: tenant) with { Licenses = [], Guest = true };
+        directory.PutUser(unlicensed, accountType: "GUEST");
+        await Check(unlicensed.Sub, "NOT_LICENSED");
+        // Another tenant's person stays unknown here.
+        Code(await Envelope(await Admin().GetAsync($"/blueadmin/v1/users/{member.Sub}/card"), HttpStatusCode.NotFound)).Should().Be("user_not_found");
+    }
+
+    /// <summary>P-DRIVE-21 (contract 3.3): a field declares <c>required</c> exactly when writing <c>null</c> to it is refused.</summary>
+    [Fact]
+    public async Task Fields_that_refuse_null_say_required()
+    {
+        var admin = Admin(roles: ["Drive.Admin", "Site.Admin"]);
+        var doc = (await Envelope(await admin.GetAsync("/blueadmin/v1/settings"), HttpStatusCode.OK)).GetProperty("data");
+        var fields = doc.GetProperty("fields").EnumerateArray().ToDictionary(f => f.GetProperty("key").GetString()!);
+        fields.Values.Where(f => f.GetProperty("type").GetString() == "enum").Should().NotBeEmpty().And.OnlyContain(f => f.GetProperty("required").ValueKind == JsonValueKind.True);
+        fields.Where(f => f.Value.GetProperty("required").ValueKind != JsonValueKind.True).Select(f => f.Key)
+            .Should().BeEquivalentTo(["guestAllowedDomains", "guestBlockedDomains", "logoUrl"]);
+        var required = fields.Where(f => f.Value.GetProperty("required").ValueKind == JsonValueKind.True).Select(f => f.Key).ToList();
+        var refused = await Envelope(await Patch(admin, "/blueadmin/v1/settings", doc.GetProperty("etag").GetString(),
+            new { values = required.ToDictionary(k => k, _ => (object?)null) }), HttpStatusCode.BadRequest);
+        refused.GetProperty("errors").EnumerateArray().Skip(1).Select(e => e.GetProperty("field").GetString()).Should().BeEquivalentTo(required);
+
+        var person = FakeBlueId.Person.Member();
+        (await factory.BearerClient(person).GetAsync("/api/v1/auth/me")).EnsureSuccessStatusCode();
+        var card = (await Envelope(await admin.GetAsync($"/blueadmin/v1/users/{person.Sub}/card"), HttpStatusCode.OK)).GetProperty("data");
+        card.GetProperty("fields").EnumerateArray().Where(f => f.GetProperty("editable").GetBoolean())
+            .Should().OnlyContain(f => f.GetProperty("required").ValueKind == JsonValueKind.True);
     }
 
     /// <summary>
@@ -437,9 +515,20 @@ public class BlueAdminContractTests(BlueIdApiFactory factory)
             HttpStatusCode.Conflict)).Should().Be("step_conflict");
         Code(await Envelope(await admin.PostAsJsonAsync(url, new { steps = new[] { new { id = "transferFiles" } }, dryRun = false }), HttpStatusCode.BadRequest))
             .Should().Be("validation_failed");
-        var badUser = await Envelope(await admin.PostAsJsonAsync(url, new { steps = new[] { new { id = "transferFiles", parameters = new { user = leaver.Sub.ToString() } } }, dryRun = true }),
-            HttpStatusCode.BadRequest);
+        var toThemselves = new { id = "transferFiles", parameters = new Dictionary<string, object?> { ["user"] = leaver.Sub.ToString() } };
+        var badUser = await Envelope(await admin.PostAsJsonAsync(url, new { steps = new[] { toThemselves }, dryRun = false, requestId = Guid.NewGuid() }), HttpStatusCode.BadRequest);
         badUser.GetProperty("errors")[1].GetProperty("field").GetString().Should().Be("steps[0].parameters.user");
+
+        // P-DRIVE-22: a dry run says which step would fail and why, and still tries the others.
+        async Task<List<(string? Id, string? Status, string? Key, string? Message)>> Dry(params object[] steps) =>
+            (await Envelope(await admin.PostAsJsonAsync(url, new { steps, dryRun = true }), HttpStatusCode.OK)).GetProperty("data").GetProperty("results").EnumerateArray()
+                .Select(r => (r.GetProperty("id").GetString(), r.GetProperty("status").GetString(), r.GetProperty("messageKey").GetString(), r.GetProperty("message").GetString())).ToList();
+        var mixed = await Dry(toThemselves, new { id = "transferSiteOwnership", parameters = new Dictionary<string, object?> { ["user"] = null } }, new { id = "revokeSharingLinks" });
+        mixed.Select(r => (r.Id, r.Status, r.Key)).Should().Equal(
+            ("transferFiles", "WOULD_FAIL", "drive.off.dry.recipientInvalid"), ("transferSiteOwnership", "WOULD_FAIL", "drive.off.dry.chooseRecipient"),
+            ("revokeSharingLinks", "WOULD_SUCCEED", "drive.off.dry.revokeSharingLinks"));
+        mixed[1].Message.Should().Be("Chọn người nhận.");
+        (await Dry(new { id = "grantDriveAccess", parameters = new Dictionary<string, object?> { ["days"] = 0 } })).Single().Key.Should().Be("drive.off.dry.daysInvalid");
 
         // The dry run tells what would happen.
         var dry = (await Envelope(await admin.PostAsJsonAsync(url, new { steps = new[] { new { id = "transferFiles" } }, dryRun = true }), HttpStatusCode.OK))
@@ -517,7 +606,8 @@ public class BlueAdminContractTests(BlueIdApiFactory factory)
         var other = FakeBlueId.Person.Member();
         (await factory.BearerClient(owner).GetAsync("/api/v1/auth/me")).EnsureSuccessStatusCode();
         (await factory.BearerClient(other).GetAsync("/api/v1/auth/me")).EnsureSuccessStatusCode();
-        var admin = Admin(roles: ["Drive.Admin", "Site.Admin"]);
+        var adminPerson = FakeBlueId.Person.Member(roles: ["Drive.Admin", "Site.Admin"]);
+        var admin = Client(BlueId.AccessToken(adminPerson, scope: "openid drive.admin"));
         var name = "Phòng Kế toán " + Guid.NewGuid().ToString("N")[..6];
 
         // Create: a private team site, the owners exactly the ones asked for (the primary first).
@@ -583,6 +673,9 @@ public class BlueAdminContractTests(BlueIdApiFactory factory)
         var deleted = (await Envelope(await admin.GetAsync($"/blueadmin/v1/sites?status=deleted&search={Uri.EscapeDataString(renamed)}"), HttpStatusCode.OK))
             .GetProperty("data").GetProperty("items").EnumerateArray().Single(i => i.GetProperty("id").GetString() == id);
         deleted.GetProperty("deletedAt").GetDateTime().Should().BeCloseTo(DateTime.UtcNow, TimeSpan.FromMinutes(5));
+        // P-DRIVE-23: who deleted it and until when it comes back.
+        deleted.GetProperty("deletedBy").GetString().Should().Be(adminPerson.Sub.ToString());
+        deleted.GetProperty("restoreUntil").GetDateTime().Should().Be(deleted.GetProperty("deletedAt").GetDateTime().AddDays(93));
         (await Envelope(await admin.GetAsync($"/blueadmin/v1/sites?search={Uri.EscapeDataString(renamed)}"), HttpStatusCode.OK))
             .GetProperty("data").GetProperty("items").EnumerateArray().Should().NotContain(i => i.GetProperty("id").GetString() == id);
         Code(await Envelope(await support.PostAsync($"{url}/restore", null), HttpStatusCode.Forbidden)).Should().Be("support_session_read_only");
@@ -591,6 +684,26 @@ public class BlueAdminContractTests(BlueIdApiFactory factory)
         restored.GetProperty("deletedAt").ValueKind.Should().Be(JsonValueKind.Null);
         Code(await Envelope(await admin.PostAsync($"{url}/restore", null), HttpStatusCode.NotFound)).Should().Be("site_not_found", "it is not deleted any more");
         await Envelope(await admin.GetAsync(url), HttpStatusCode.OK);
+
+        // P-DRIVE-23: for good, only from the trash, and not while a hold keeps it.
+        Code(await Envelope(await admin.PostAsync($"{url}/purge", null), HttpStatusCode.NotFound)).Should().Be("site_not_found", "it is in use");
+        await Envelope(await admin.DeleteAsync(url), HttpStatusCode.OK);
+        var space = await db.Sites.IgnoreQueryFilters().Where(s => s.Id == Guid.Parse(id)).Select(s => s.SpaceId).SingleAsync();
+        var hold = new LegalHold { Name = "Vụ việc", Reason = "Thanh tra", ScopeKind = Domain.Enums.HoldScope.Workspace, ScopeId = space, CreatedAt = DateTime.UtcNow, CreatedBy = adminPerson.Sub };
+        db.LegalHolds.Add(hold);
+        await db.SaveChangesAsync();
+        async Task<JsonElement?> Trashed() => (await Envelope(await admin.GetAsync($"/blueadmin/v1/sites?status=deleted&search={Uri.EscapeDataString(renamed)}"), HttpStatusCode.OK))
+            .GetProperty("data").GetProperty("items").EnumerateArray().Where(i => i.GetProperty("id").GetString() == id).Select(i => (JsonElement?)i).SingleOrDefault();
+        (await Trashed())!.Value.GetProperty("restoreUntil").ValueKind.Should().Be(JsonValueKind.Null, "a hold keeps it");
+        Code(await Envelope(await admin.PostAsync($"{url}/purge", null), HttpStatusCode.Conflict)).Should().Be("site_on_hold");
+        hold.ReleasedAt = DateTime.UtcNow;
+        await db.SaveChangesAsync();
+        Code(await Envelope(await support.PostAsync($"{url}/purge", null), HttpStatusCode.Forbidden)).Should().Be("support_session_read_only");
+        var purged = (await Envelope(await admin.PostAsync($"{url}/purge", null), HttpStatusCode.OK)).GetProperty("data");
+        purged.GetProperty("id").GetString().Should().Be(id);
+        purged.GetProperty("purged").GetBoolean().Should().BeTrue();
+        (await Trashed()).Should().BeNull();
+        Code(await Envelope(await admin.PostAsync($"{url}/purge", null), HttpStatusCode.NotFound)).Should().Be("site_not_found");
     }
 
     private static Task<HttpResponseMessage> Patch(HttpClient c, string url, string? ifMatch, object body)

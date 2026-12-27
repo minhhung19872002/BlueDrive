@@ -2,7 +2,9 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using BlueDrive.Application.Abstractions;
+using BlueDrive.Application.Features.Retention;
 using BlueDrive.Application.Features.Sites;
+using BlueDrive.Application.Features.Workspaces;
 using BlueDrive.Domain.Enums;
 using MediatR;
 using Microsoft.AspNetCore.Mvc;
@@ -12,10 +14,10 @@ namespace BlueDrive.Api.BlueAdmin;
 
 /// <summary>
 /// P-DRIVE-12: the tenant's shared spaces (BlueSite sites) for BlueAdmin's "Resources › Sites" page — list, read, create, change (name, quota,
-/// external sharing, owners) and delete (soft: restorable from BlueSite's admin centre). Every write goes through the command BlueSite's own
+/// external sharing, owners), delete (soft), restore and delete for good. Every write goes through the command BlueSite's own
 /// admin centre uses (validation, rules, audit row in BlueDrive).
 /// </summary>
-public sealed class BlueAdminSitesController(IAppDbContext db, ISender mediator, BlueAdminLinks links) : BlueAdminControllerBase
+public sealed class BlueAdminSitesController(IAppDbContext db, ISender mediator, BlueAdminLinks links, RetentionService retention) : BlueAdminControllerBase
 {
     private const long Gb = 1024L * 1024 * 1024;
 
@@ -27,7 +29,8 @@ public sealed class BlueAdminSitesController(IAppDbContext db, ISender mediator,
 
     public sealed record SiteItem(
         string Id, string Name, string Url, IReadOnlyList<string> Owners, long StorageUsedBytes, long StorageQuotaBytes, string? ExternalSharing,
-        string EffectiveExternalSharing, DateTime CreatedAt, DateTime? LastActivityAt, string Etag, DateTime? DeletedAt = null);
+        string EffectiveExternalSharing, DateTime CreatedAt, DateTime? LastActivityAt, string Etag, DateTime? DeletedAt = null,
+        string? DeletedBy = null, DateTime? RestoreUntil = null);
 
     /// <summary>Changes; a key left out stays as it is. <c>externalSharing: null</c> goes back to the organization's level.</summary>
     private sealed record PatchSite(string? Name, long? StorageQuotaBytes, JsonElement? ExternalSharing, IReadOnlyList<string>? Owners);
@@ -59,7 +62,7 @@ public sealed class BlueAdminSitesController(IAppDbContext db, ISender mediator,
     public sealed record CreateSite(string? Name, IReadOnlyList<string>? Owners);
 
     /// <param name="status"><c>active</c> (default) or <c>deleted</c>: sites in BlueSite's trash, restorable until purged (proposal 1 of
-    /// docs/doi-chieu-sharepoint-admin.md; each item then carries <c>deletedAt</c>).</param>
+    /// docs/doi-chieu-sharepoint-admin.md; each item then carries <c>deletedAt</c>, <c>deletedBy</c> and <c>restoreUntil</c>, P-DRIVE-23).</param>
     [HttpGet("sites")]
     public async Task<IActionResult> List([FromQuery] string? search, [FromQuery] string? cursor, [FromQuery] int? top, [FromQuery] string? status,
         CancellationToken ct)
@@ -165,6 +168,21 @@ public sealed class BlueAdminSitesController(IAppDbContext db, ISender mediator,
         return Envelope(item);
     }
 
+    /// <summary>
+    /// P-DRIVE-23: deletes a site in the trash for good now instead of at <c>restoreUntil</c>. One kept by a legal hold or a retention policy
+    /// stays: 409 <c>site_on_hold</c>.
+    /// </summary>
+    [HttpPost("sites/{id:guid}/purge")]
+    public async Task<IActionResult> Purge(Guid id, CancellationToken ct)
+    {
+        DemandWrite();
+        var space = await db.Sites.Where(s => s.Id == id && s.DeletedAt != null).Select(s => (Guid?)s.SpaceId).FirstOrDefaultAsync(ct)
+            ?? throw BlueAdminException.NotFound("site_not_found");
+        if (await retention.WorkspaceBlockAsync(space, ct) is not null) throw new BlueAdminException(409, "site_on_hold", "error.site_on_hold");
+        await mediator.Send(new PurgeSiteCommand(id), ct);
+        return Envelope(new { id = id.ToString(), purged = true });
+    }
+
     private void DemandWrite()
     {
         Caller.DemandWrite();
@@ -213,6 +231,7 @@ public sealed class BlueAdminSitesController(IAppDbContext db, ISender mediator,
             .GroupBy(m => m.WorkspaceId)
             .ToDictionary(g => g.Key, g => g.OrderBy(m => m.MemberRole).ThenBy(m => m.UserId).Select(m => m.UserId.ToString()).ToList());
         var own = await db.Workspaces.AsNoTracking().Where(w => spaces.Contains(w.Id)).ToDictionaryAsync(w => w.Id, w => w.ExternalSharing, ct);
+        var deleted = await DeletionsAsync(rows.Where(r => r.DeletedAt is not null).ToList(), ct);
         return rows.Select(r =>
         {
             var o = owners.GetValueOrDefault(r.SpaceId) ?? [];
@@ -221,7 +240,31 @@ public sealed class BlueAdminSitesController(IAppDbContext db, ISender mediator,
             var etag = "\"" + Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(
                 JsonSerializer.Serialize(new { r.Title, r.QuotaBytes, sharing, o })))).Substring(0, 16) + "\"";
             return new SiteItem(r.Id.ToString(), r.Title, links.Web("/sites/" + r.Alias), o, r.UsedBytes, r.QuotaBytes, sharing, effective, r.CreatedAt,
-                r.LastActivityAt, etag, r.DeletedAt);
+                r.LastActivityAt, etag, r.DeletedAt, deleted.GetValueOrDefault(r.SpaceId).By?.ToString(), deleted.GetValueOrDefault(r.SpaceId).Until);
         }).ToList();
+    }
+
+    /// <summary>
+    /// Who deleted each site (from the audit log: the site itself, or the Space it lives on; null when no person did) and until when it can be
+    /// restored (null while a hold or a retention policy keeps it).
+    /// </summary>
+    private async Task<Dictionary<Guid, (Guid? By, DateTime? Until)>> DeletionsAsync(IReadOnlyList<AdminSiteRow> rows, CancellationToken ct)
+    {
+        var result = new Dictionary<Guid, (Guid?, DateTime?)>();
+        if (rows.Count == 0) return result;
+        var spaces = rows.Select(r => (Guid?)r.SpaceId).ToList();
+        var targets = rows.SelectMany(r => new Guid?[] { r.Id, r.SpaceId }).ToList();
+        var since = rows.Min(r => r.DeletedAt!.Value).AddMinutes(-1);
+        var entries = await db.AuditLogs.AsNoTracking()
+            .Where(a => spaces.Contains(a.WorkspaceId) && a.OccurredAt >= since && a.Action == AuditAction.Delete && targets.Contains(a.ResourceId)
+                && (a.ResourceType == ResourceType.Site || a.ResourceType == ResourceType.Workspace))
+            .Select(a => new { a.WorkspaceId, a.UserId, a.OccurredAt }).ToListAsync(ct);
+        foreach (var r in rows)
+        {
+            var by = entries.Where(e => e.WorkspaceId == r.SpaceId).OrderByDescending(e => e.OccurredAt).FirstOrDefault()?.UserId;
+            var kept = await retention.WorkspaceBlockAsync(r.SpaceId, ct) is not null;
+            result[r.SpaceId] = (by, kept ? null : r.DeletedAt!.Value + SpaceHandlers.TrashLife);
+        }
+        return result;
     }
 }
