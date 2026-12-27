@@ -51,6 +51,7 @@ public static class DependencyInjection
         services.AddScoped<Features.Users.OffboardingSteps>();
         services.AddScoped<Features.Identity.BlueIdUsers>();
         services.AddScoped<Features.Identity.BlueIdDirectory>();
+        services.AddScoped<Features.Sites.GroupSiteKeeper>();
         services.AddScoped<Features.Identity.BlueIdApps>();
         services.AddScoped<Features.Sites.SiteAccess>();
         services.AddScoped<Features.Sites.SiteProvisioner>();

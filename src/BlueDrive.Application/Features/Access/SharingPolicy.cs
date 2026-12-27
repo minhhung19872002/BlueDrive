@@ -87,7 +87,7 @@ public sealed class SharingPolicy(IAppDbContext db, ISettingsService settings, I
     {
         var names = (await settings.GetAsync(SettingKeys.ShareExternalGroups, Array.Empty<string>(), ct)).Select(g => g.Trim()).Where(g => g.Length > 0).ToList();
         if (names.Count == 0) return true;
-        var groupIds = db.UserGroups.Where(g => names.Contains(g.Name)).Select(g => g.Id);
+        var groupIds = db.UserGroups.Where(g => !g.Collaboration && names.Contains(g.Name)).Select(g => g.Id);
         // principal_memberships holds the flattened groups (nested ones included).
         return await db.PrincipalMemberships.AnyAsync(m => m.UserId == uid && groupIds.Contains(m.PrincipalId), ct);
     }

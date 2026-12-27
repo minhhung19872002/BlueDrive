@@ -18,7 +18,7 @@ public sealed class ListUserGroupsHandler(IAppDbContext db) : IRequestHandler<Li
 {
     public Task<PagedResult<UserGroupDto>> Handle(ListUserGroupsQuery q, CancellationToken ct)
     {
-        var query = db.UserGroups.AsNoTracking();
+        var query = db.UserGroups.AsNoTracking().Where(g => g.RemovedAt == null);
         if (!string.IsNullOrWhiteSpace(q.Q))
         {
             var term = TextUtil.Unaccent(q.Q.Trim());

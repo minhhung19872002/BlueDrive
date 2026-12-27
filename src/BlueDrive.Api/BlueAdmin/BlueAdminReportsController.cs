@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text;
 using System.Text.RegularExpressions;
 using BlueDrive.Application.Abstractions;
+using BlueDrive.Application.Features.Identity;
 using BlueDrive.Domain.Entities;
 using BlueDrive.Domain.Enums;
 using Microsoft.AspNetCore.Mvc;
@@ -45,6 +46,8 @@ public sealed partial class BlueAdminReportsController(IAppDbContext db, BlueAdm
         // Contract 10.3: days in the period with that activity; only people with a value > 0 get a row.
         new("adoption", "PER_USER", [new("user", "user"), new("contentCollaboration", "int", true), new("teamwork", "int", true), new("mobility", "int", true),
             new("lastActivityDate", "date")], ["D7", "D30"]),
+        // P-DRIVE-24 (contract 10.6): the sites of collaboration groups, every group with a row.
+        new("groupActivity", "PER_GROUP", [new("group", "group"), new("lastActivityDate", "date"), new("files", "int"), new("activeFiles", "int", true), new("storageUsed", "bytes", true)]),
     ];
 
     [HttpGet("reports")]
@@ -106,6 +109,25 @@ public sealed partial class BlueAdminReportsController(IAppDbContext db, BlueAdm
                         ("lastActivityDate", Day(r.LastActivity))))
                     .ToList();
                 break;
+            case "groupActivity":
+                var groups = db.UserGroups.AsNoTracking().Where(g => g.Collaboration && g.RemovedAt == null);
+                total = await groups.CountAsync(ct);
+                var groupPage = await groups.OrderBy(g => g.Name).ThenBy(g => g.Id).Skip(skip).Take(take).ToListAsync(ct);
+                var groupIds = groupPage.Select(g => (Guid?)g.Id).ToList();
+                var spaceOf = await db.Sites.AsNoTracking().Where(s => groupIds.Contains(s.GroupId))
+                    .Join(db.Workspaces.AsNoTracking(), s => s.SpaceId, w => w.Id, (s, w) => new { Group = s.GroupId!.Value, s.SpaceId, w.UsedBytes }).ToDictionaryAsync(s => s.Group, ct);
+                var spaceIds = spaceOf.Values.Select(s => s.SpaceId).ToList();
+                var files = await db.Files.AsNoTracking().Where(f => spaceIds.Contains(f.WorkspaceId) && !f.IsDeleted)
+                    .GroupBy(f => f.WorkspaceId).Select(g => new { g.Key, Count = g.Count() }).ToDictionaryAsync(g => g.Key, g => g.Count, ct);
+                var activity = await SpaceActivityAsync(db, spaceIds, from, today, ct);
+                rows = groupPage.Select(g =>
+                {
+                    var space = spaceOf.GetValueOrDefault(g.Id);
+                    var key = space?.SpaceId ?? Guid.Empty;
+                    return Row(("group", new GroupRef(g.Id.ToString(), BlueIdDirectory.TitleOf(g))), ("lastActivityDate", activity.TryGetValue(key, out var a) ? Day(a.Last) : null),
+                        ("files", files.GetValueOrDefault(key)), ("activeFiles", activity.GetValueOrDefault(key).ActiveFiles), ("storageUsed", space?.UsedBytes ?? 0));
+                }).ToList();
+                break;
             default: // storagePerSite
                 var sites = db.Sites.AsNoTracking().Where(s => s.DeletedAt == null && s.PersonalOwnerId == null)
                     .Join(db.Workspaces.AsNoTracking(), s => s.SpaceId, w => w.Id, (s, w) => new { s.Id, s.UrlAlias, s.LastActivityAt, w.Name, w.UsedBytes, w.QuotaBytes });
@@ -118,13 +140,31 @@ public sealed partial class BlueAdminReportsController(IAppDbContext db, BlueAdm
         }
 
         if (csv) return Csv(report, rows);
-        var next = report.Kind is "PER_USER" or "PER_SITE" && skip + rows.Count < total ? EncodeOffset(skip + rows.Count) : null;
+        var next = report.Kind is "PER_USER" or "PER_SITE" or "PER_GROUP" && skip + rows.Count < total ? EncodeOffset(skip + rows.Count) : null;
         return Envelope(new
         {
             name = report.Name, period, from = Day(from), to = Day(to), generatedAt = clock.GetUtcNow().UtcDateTime,
             columns = Columns(report), rows, nextCursor = next,
         });
     }
+
+    /// <summary>
+    /// Per Space, over [<paramref name="from"/>, <paramref name="toExclusive"/>): the last time a person did something audited there, and how many
+    /// files were opened, edited, uploaded or shared (each once). Spaces nobody used are left out.
+    /// </summary>
+    public static async Task<Dictionary<Guid, (DateTime Last, int ActiveFiles)>> SpaceActivityAsync(IAppDbContext db, IReadOnlyCollection<Guid> spaces, DateTime from,
+        DateTime toExclusive, CancellationToken ct)
+    {
+        var audited = db.AuditLogs.AsNoTracking()
+            .Where(a => a.OccurredAt >= from && a.OccurredAt < toExclusive && a.UserId != null && a.WorkspaceId != null && spaces.Contains(a.WorkspaceId.Value));
+        var last = await audited.GroupBy(a => a.WorkspaceId!.Value).Select(g => new { g.Key, Last = g.Max(a => a.OccurredAt) }).ToListAsync(ct);
+        var used = Viewed.Concat(Edited).Concat(Uploaded).Concat(Shared).ToArray();
+        var active = await audited.Where(a => a.ResourceType == ResourceType.File && a.ResourceId != null && used.Contains(a.Action))
+            .GroupBy(a => a.WorkspaceId!.Value).Select(g => new { g.Key, Count = g.Select(a => a.ResourceId).Distinct().Count() }).ToDictionaryAsync(g => g.Key, g => g.Count, ct);
+        return last.ToDictionary(l => l.Key, l => (l.Last, active.GetValueOrDefault(l.Key)));
+    }
+
+    private sealed record GroupRef(string Id, string DisplayName);
 
     public sealed record AdoptionRow(Guid User, int ContentCollaboration, int Teamwork, int Mobility, DateTime LastActivity);
 
@@ -180,6 +220,7 @@ public sealed partial class BlueAdminReportsController(IAppDbContext db, BlueAdm
             sb.AppendLine(string.Join(',', report.Columns.Select(c => Escape(row[c.Key] switch
             {
                 UserRef u => u.UserPrincipalName ?? u.Id,
+                GroupRef g => g.DisplayName,
                 null => "",
                 IFormattable f => f.ToString(null, CultureInfo.InvariantCulture),
                 var o when c.Type == "site" => o.GetType().GetProperty("url")?.GetValue(o)?.ToString() ?? "",

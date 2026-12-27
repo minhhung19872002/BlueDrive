@@ -23,6 +23,7 @@ public partial class AppDbContext
         // One home site per organisation (spec 6.7.2).
         b.Entity<Site>().HasIndex([nameof(Site.TenantId)], "ux_sites_home_site").IsUnique().HasFilter(Database.IsNpgsql() ? "is_home_site AND deleted_at IS NULL" : "IsHomeSite AND DeletedAt IS NULL");
         b.Entity<Site>().HasIndex(x => x.HubId);
+        b.Entity<Site>().HasIndex(x => x.GroupId).IsUnique();
         var npgsql = Database.IsNpgsql();
         string? Schema(string name) => npgsql ? name : null; // SQLite (unit tests) has no schemas
         string? Json() => npgsql ? "jsonb" : null;

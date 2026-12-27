@@ -442,7 +442,7 @@ public class BlueAdminContractTests(BlueIdApiFactory factory)
     {
         var admin = Admin(language: "en");
         var list = (await Envelope(await admin.GetAsync("/blueadmin/v1/reports"), HttpStatusCode.OK)).GetProperty("data").GetProperty("items");
-        list.EnumerateArray().Select(r => r.GetProperty("name").GetString()).Should().BeEquivalentTo(["activeUsers", "fileActivity", "storagePerUser", "storagePerSite", "adoption"]);
+        list.EnumerateArray().Select(r => r.GetProperty("name").GetString()).Should().BeEquivalentTo(["activeUsers", "fileActivity", "storagePerUser", "storagePerSite", "adoption", "groupActivity"]);
 
         var active = (await Envelope(await admin.GetAsync("/blueadmin/v1/reports/activeUsers?period=D7"), HttpStatusCode.OK)).GetProperty("data");
         active.GetProperty("rows").GetArrayLength().Should().Be(7);

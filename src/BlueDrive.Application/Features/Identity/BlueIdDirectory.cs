@@ -10,7 +10,12 @@ namespace BlueDrive.Application.Features.Identity;
 public sealed record DirectoryUnit(Guid Id, Guid? ParentId, string Name);
 
 /// <summary>A group of the BlueID directory (contract 8.3). Only security groups carry permissions in BlueDrive.</summary>
-public sealed record DirectoryGroup(Guid Id, string Name, string? Description, bool Security);
+/// <param name="AllowGuests">Collaboration groups; null = not said (an event's payload may leave it out).</param>
+/// <param name="Open">Collaboration groups: visibility PUBLIC; null = not said.</param>
+public sealed record DirectoryGroup(Guid Id, string Name, string? Description, bool Security, bool Collaboration = false, bool? AllowGuests = null, bool? Open = null)
+{
+    public bool Kept => Security || Collaboration;
+}
 
 /// <summary>A direct member of a group: a person or a nested group (contract 8.4 / <c>membersDelta</c>).</summary>
 public sealed record DirectoryMember(bool IsGroup, Guid Id);
@@ -25,7 +30,7 @@ public sealed record DirectoryMembers(IReadOnlyList<DirectoryMember> Added, IRea
 /// (membership versions bumped), and what it does not see (nesting, moved units) is projected here.
 /// Every method is idempotent: a delta round and the events that announced the same change may both arrive.
 /// </summary>
-public sealed class BlueIdDirectory(IAppDbContext db, PermissionProjection projection, AclEditor acl, IPermissionService perms)
+public sealed class BlueIdDirectory(IAppDbContext db, PermissionProjection projection, AclEditor acl, IPermissionService perms, IAuditLogger audit, TimeProvider clock)
 {
     public async Task ApplyUnitsAsync(IReadOnlyCollection<DirectoryUnit> upserts, IReadOnlyCollection<Guid> removed, bool fullSync, CancellationToken ct)
     {
@@ -66,15 +71,19 @@ public sealed class BlueIdDirectory(IAppDbContext db, PermissionProjection proje
         if (people.Count > 0) await projection.ProjectAsync([], people, ct);
     }
 
+    /// <param name="restorable">Of <paramref name="removed"/>: groups BlueID can still restore. A collaboration group among them (or one missing from
+    /// a full round) goes to sleep with its site in the trash instead of being forgotten.</param>
     public async Task ApplyGroupsAsync(IReadOnlyCollection<DirectoryGroup> upserts, IReadOnlyCollection<Guid> removed,
-        IReadOnlyDictionary<Guid, DirectoryMembers> members, bool fullSync, CancellationToken ct)
+        IReadOnlyDictionary<Guid, DirectoryMembers> members, bool fullSync, CancellationToken ct, IReadOnlyCollection<Guid>? restorable = null)
     {
         var groups = await db.UserGroups.ToDictionaryAsync(g => g.Id, ct);
         var gone = new HashSet<Guid>();
-        foreach (var g in upserts)
+        var changedSites = new HashSet<Guid>();
+        var woken = new HashSet<Guid>();
+        foreach (var g in upserts.OrderBy(g => g.Collaboration))
         {
             // A distribution group (or a security group turned into one) carries no permissions here.
-            if (!g.Security)
+            if (!g.Kept)
             {
                 gone.Add(g.Id);
                 continue;
@@ -85,16 +94,34 @@ public sealed class BlueIdDirectory(IAppDbContext db, PermissionProjection proje
                 db.UserGroups.Add(group);
                 groups[g.Id] = group;
             }
+            // Policies name security groups (licences, sharing outside): a collaboration group, which anyone may create, never holds such a name.
+            if (!g.Collaboration)
+                foreach (var other in groups.Values.Where(o => o.Collaboration && string.Equals(o.Name, g.Name.Trim(), StringComparison.OrdinalIgnoreCase)))
+                    other.Name = WithId(other.Name, other.Id);
             group.Name = UniqueName(g.Name, g.Id, groups.Values);
             group.Description = g.Description;
+            group.Collaboration = g.Collaboration;
+            if (!g.Collaboration) continue;
+            group.AllowGuests = g.AllowGuests ?? group.AllowGuests;
+            group.OpenToOrganization = g.Open ?? group.OpenToOrganization;
+            group.OwnersReadAt = null;
+            changedSites.Add(g.Id);
+            if (group.RemovedAt is null) continue;
+            group.RemovedAt = null;
+            woken.Add(g.Id);
         }
-        var live = upserts.Where(g => g.Security).Select(g => g.Id).ToHashSet();
+        var live = upserts.Where(g => g.Kept).Select(g => g.Id).ToHashSet();
         foreach (var id in removed) gone.Add(id);
         if (fullSync) gone.UnionWith(groups.Values.Where(g => g.FromBlueId && !live.Contains(g.Id)).Select(g => g.Id));
         gone.RemoveWhere(id => !groups.TryGetValue(id, out var g) || !g.FromBlueId || live.Contains(id) && !removed.Contains(id));
 
+        var asleep = gone.Where(id => groups[id].Collaboration && (!removed.Contains(id) || restorable?.Contains(id) == true)).ToHashSet();
+        gone.ExceptWith(asleep);
+        asleep.RemoveWhere(id => groups[id].RemovedAt is not null);
+        foreach (var id in asleep) groups[id].RemovedAt = clock.GetUtcNow().UtcDateTime;
+
         var nesting = await db.GroupNestings.ToListAsync(ct);
-        var touchedGroups = new HashSet<Guid>();
+        var touchedGroups = new HashSet<Guid>(asleep.Concat(woken));
         var peopleIds = await db.Users.Where(u => u.FromBlueId).Select(u => u.Id).ToListAsync(ct);
         var people = peopleIds.ToHashSet();
         var current = await db.UserGroupMembers.Where(m => members.Keys.Contains(m.GroupId)).ToListAsync(ct);
@@ -148,8 +175,10 @@ public sealed class BlueIdDirectory(IAppDbContext db, PermissionProjection proje
             await db.ResourcePermissions.Where(p => p.PrincipalType == PrincipalType.Group && p.PrincipalId == id).ExecuteDeleteAsync(ct);
             await db.Shares.Where(s => s.SharedWithType == PrincipalType.Group && s.SharedWithId == id).ExecuteDeleteAsync(ct);
             await acl.ForgetPrincipalAsync(id, ct);
+            db.WorkspaceGroupMembers.RemoveRange(await db.WorkspaceGroupMembers.Where(m => m.PrincipalId == id).ToListAsync(ct));
             db.UserGroups.Remove(groups[id]);
         }
+        await SitesAsync(changedSites, asleep, woken, gone, groups, ct);
         await db.SaveChangesAsync(ct);
         // Functions given through group roles follow membership (the functions cache is per user, not per membership version).
         perms.Invalidate();
@@ -160,6 +189,45 @@ public sealed class BlueIdDirectory(IAppDbContext db, PermissionProjection proje
         var users = await db.UserGroupMembers.Where(m => affected.Contains(m.GroupId)).Select(m => m.UserId).Distinct().ToListAsync(ct);
         users.AddRange(goneMembers);
         if (users.Count > 0) await projection.ProjectAsync([], users.Distinct().ToList(), ct);
+    }
+
+    /// <summary>
+    /// The sites of collaboration groups follow them: name, privacy and guests when those changed at BlueID, into the trash when the group is
+    /// deleted (kept as long as any deleted site, longer than BlueID keeps the group) and back out with it.
+    /// </summary>
+    private async Task SitesAsync(HashSet<Guid> changed, HashSet<Guid> asleep, HashSet<Guid> woken, HashSet<Guid> gone, Dictionary<Guid, UserGroup> groups, CancellationToken ct)
+    {
+        var ids = changed.Concat(asleep).Concat(gone).Select(id => (Guid?)id).ToList();
+        if (ids.Count == 0) return;
+        foreach (var site in await db.Sites.Where(s => ids.Contains(s.GroupId)).ToListAsync(ct))
+        {
+            var (id, space) = (site.GroupId!.Value, await db.Workspaces.FirstAsync(w => w.Id == site.SpaceId, ct));
+            var group = groups[id];
+            if (asleep.Contains(id) || gone.Contains(id))
+            {
+                // Gone for good at BlueID: an ordinary site from now on, which an administrator can restore from the trash or purge.
+                if (gone.Contains(id)) site.GroupId = null;
+                // The organisation's home site and hubs are never deleted from under everyone; the group's members no longer count there.
+                if (site.DeletedAt is not null || site.IsHomeSite || site.IsHub) continue;
+                var now = clock.GetUtcNow().UtcDateTime;
+                (space.Status, space.StatusChangedAt, site.DeletedAt) = (SpaceStatus.Deleted, now, now);
+                await audit.LogAsync(new AuditEntry(AuditAction.Delete, ResourceType.Site, site.Id, space.Name, space.Id, new { site.UrlAlias, groupId = id, reason = "group_deleted" }), ct);
+                continue;
+            }
+            if (woken.Contains(id) && site.DeletedAt is not null)
+            {
+                (space.Status, space.StatusChangedAt, site.DeletedAt) = (SpaceStatus.Active, clock.GetUtcNow().UtcDateTime, null);
+                await audit.LogAsync(new AuditEntry(AuditAction.Restore, ResourceType.Site, site.Id, space.Name, space.Id, new { groupId = id, reason = "group_restored" }), ct);
+            }
+            // Only what changed at BlueID: a stricter sharing level or another title given here stays otherwise.
+            var was = db.UserGroups.Entry(group).OriginalValues;
+            if (was.GetValue<string>(nameof(UserGroup.Name)) != group.Name) space.Name = TitleOf(group);
+            if (was.GetValue<bool>(nameof(UserGroup.AllowGuests)) != group.AllowGuests) space.ExternalSharing = group.AllowGuests ? null : ExternalSharing.Off;
+            var privacy = group.OpenToOrganization ? SitePrivacy.Public : SitePrivacy.Private;
+            if (was.GetValue<bool>(nameof(UserGroup.OpenToOrganization)) == group.OpenToOrganization || site.Privacy == privacy) continue;
+            site.Privacy = privacy;
+            await Sites.SitePrivacyRules.ApplyAsync(db, acl, site, null, ct);
+        }
     }
 
     /// <summary>Stable unique code of a BlueID unit (BlueDrive needs one; BlueID units have none).</summary>
@@ -195,6 +263,12 @@ public sealed class BlueIdDirectory(IAppDbContext db, PermissionProjection proje
     {
         var clean = string.IsNullOrWhiteSpace(name) ? id.ToString() : name.Trim();
         if (clean.Length > 200) clean = clean[..200];
-        return groups.Any(g => g.Id != id && string.Equals(g.Name, clean, StringComparison.OrdinalIgnoreCase)) ? $"{clean} ({id.ToString("N")[..8]})" : clean;
+        return groups.Any(g => g.Id != id && string.Equals(g.Name, clean, StringComparison.OrdinalIgnoreCase)) ? WithId(clean, id) : clean;
     }
+
+    private static string WithId(string name, Guid id) => $"{name} ({id.ToString("N")[..8]})";
+
+    /// <summary>The name as BlueID has it: without the short id that keeps two groups of one name apart here.</summary>
+    public static string TitleOf(UserGroup group) =>
+        group.Name.EndsWith($" ({group.Id.ToString("N")[..8]})", StringComparison.Ordinal) ? group.Name[..^11] : group.Name;
 }

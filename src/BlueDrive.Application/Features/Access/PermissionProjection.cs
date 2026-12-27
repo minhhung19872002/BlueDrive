@@ -163,7 +163,8 @@ public sealed class PermissionProjection(IAppDbContext db, TimeProvider clock, A
         var users = await db.Users.AsNoTracking().Select(u => new { u.Id, u.FullName, u.OrganizationId, u.IsGuest }).ToListAsync(ct);
         var orgs = await db.Organizations.AsNoTracking().Select(o => new { o.Id, o.Name, o.Path }).ToListAsync(ct);
         var groups = await db.UserGroups.AsNoTracking().Select(g => new { g.Id, g.Name }).ToListAsync(ct);
-        var groupMembers = await db.UserGroupMembers.AsNoTracking().Select(m => new { m.GroupId, m.UserId }).ToListAsync(ct);
+        // A collaboration group deleted at BlueID, still restorable there, keeps its members; they count again when it comes back.
+        var groupMembers = await db.UserGroupMembers.AsNoTracking().Where(m => m.Group!.RemovedAt == null).Select(m => new { m.GroupId, m.UserId, m.Group!.Collaboration }).ToListAsync(ct);
         var nesting = await db.GroupNestings.AsNoTracking().ToListAsync(ct);
         var roles = await db.Roles.AsNoTracking().Select(r => new { r.Id, r.Name }).ToListAsync(ct);
         var userRoles = await db.UserRoles.AsNoTracking().Select(r => new { r.UserId, r.RoleId }).ToListAsync(ct);
@@ -337,6 +338,7 @@ public sealed class PermissionProjection(IAppDbContext db, TimeProvider clock, A
         var affected = full ? users.Select(u => u.Id).ToHashSet()
             : (userIds ?? []).Concat(memberPrincipals).Concat(behindGroups).ToHashSet();
         var groupsOf = groupMembers.ToLookup(m => m.UserId, m => m.GroupId);
+        var collaborationOf = groupMembers.Where(m => m.Collaboration).ToLookup(m => m.UserId, m => m.GroupId);
         var parentsOfGroup = nesting.ToLookup(n => n.ChildGroupId, n => n.ParentGroupId);
         var spaceGroupsOf = spaceGroupMembers.Concat(otherSpaceGroupMembers).ToLookup(m => m.PrincipalId, m => m.SpaceGroupId);
         var rolesOf = userRoles.ToLookup(r => r.UserId, r => r.RoleId);
@@ -347,7 +349,11 @@ public sealed class PermissionProjection(IAppDbContext db, TimeProvider clock, A
             if (u.IsGuest)
             {
                 // Guests see only what is shared with them directly (spec 2): not "Mọi người trong đơn vị", no unit, no role.
-                memberships.Add(new PrincipalMembership { UserId = u.Id, PrincipalId = u.Id });
+                // A collaboration group they were let into (its owners allow guests at BlueID) counts as given to them: its site, not the groups above it.
+                var guest = new HashSet<Guid> { u.Id };
+                guest.UnionWith(collaborationOf[u.Id]);
+                foreach (var g in collaborationOf[u.Id]) guest.UnionWith(spaceGroupsOf[g]);
+                memberships.AddRange(guest.Select(p => new PrincipalMembership { UserId = u.Id, PrincipalId = p }));
                 continue;
             }
             var set = new HashSet<Guid> { u.Id, StableGuid.Everyone };

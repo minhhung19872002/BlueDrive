@@ -19,7 +19,7 @@ namespace BlueDrive.Infrastructure.Persistence.Migrations
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "10.0.15")
+                .HasAnnotation("ProductVersion", "10.0.16")
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
             NpgsqlModelBuilderExtensions.HasPostgresExtension(modelBuilder, "ltree");
@@ -6641,6 +6641,10 @@ namespace BlueDrive.Infrastructure.Persistence.Migrations
                         .HasColumnType("jsonb")
                         .HasColumnName("footer");
 
+                    b.Property<Guid?>("GroupId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("group_id");
+
                     b.Property<string>("Header")
                         .IsRequired()
                         .HasColumnType("jsonb")
@@ -6797,6 +6801,10 @@ namespace BlueDrive.Infrastructure.Persistence.Migrations
                         .IsUnique()
                         .HasDatabaseName("ix_sites_one_home_site")
                         .HasFilter("is_home_site AND deleted_at IS NULL");
+
+                    b.HasIndex("TenantId", "GroupId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_sites_group_id");
 
                     b.HasIndex("TenantId", "IsOrgNewsSite")
                         .HasDatabaseName("ix_sites_news_site");
@@ -8659,6 +8667,14 @@ namespace BlueDrive.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
+                    b.Property<bool>("AllowGuests")
+                        .HasColumnType("boolean")
+                        .HasColumnName("allow_guests");
+
+                    b.Property<bool>("Collaboration")
+                        .HasColumnType("boolean")
+                        .HasColumnName("collaboration");
+
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at");
@@ -8679,6 +8695,18 @@ namespace BlueDrive.Infrastructure.Persistence.Migrations
                         .IsRequired()
                         .HasColumnType("text")
                         .HasColumnName("name");
+
+                    b.Property<bool>("OpenToOrganization")
+                        .HasColumnType("boolean")
+                        .HasColumnName("open_to_organization");
+
+                    b.Property<DateTime?>("OwnersReadAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("owners_read_at");
+
+                    b.Property<DateTime?>("RemovedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("removed_at");
 
                     b.Property<Guid>("TenantId")
                         .HasColumnType("uuid")

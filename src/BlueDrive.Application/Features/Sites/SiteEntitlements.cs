@@ -27,7 +27,7 @@ public sealed class SettingsProductEntitlements(IAppDbContext db, ISettingsServi
         var groups = await settings.GetAsync(SettingKeys.SitesLicensedGroups, Array.Empty<string>(), ct);
         if (groups.Length == 0) return true;
         var names = groups.Select(g => g.Trim()).Where(g => g.Length > 0).ToList();
-        var groupIds = db.UserGroups.Where(g => names.Contains(g.Name)).Select(g => g.Id);
+        var groupIds = db.UserGroups.Where(g => !g.Collaboration && names.Contains(g.Name)).Select(g => g.Id);
         // principal_memberships holds the flattened groups (nested ones included).
         return await db.PrincipalMemberships.AnyAsync(m => m.UserId == userId && groupIds.Contains(m.PrincipalId), ct);
     }

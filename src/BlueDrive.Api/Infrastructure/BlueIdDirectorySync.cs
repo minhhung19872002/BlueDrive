@@ -1,6 +1,7 @@
 using System.Text.Json;
 using BlueDrive.Application.Abstractions;
 using BlueDrive.Application.Features.Identity;
+using BlueDrive.Application.Features.Sites;
 using BlueDrive.Domain.Entities;
 using BlueDrive.Domain.Enums;
 using BlueID.AspNetCore;
@@ -44,6 +45,7 @@ public sealed class BlueIdDirectorySync(IServiceScopeFactory scopes, BlueIdSetti
             try
             {
                 foreach (var kind in Kinds) await RoundAsync(tenant, kind, ct);
+                await GroupSitesAsync(tenant, ct);
                 await DemoDataAsync(tenant, ct);
             }
             catch (Exception e) when (e is not OperationCanceledException)
@@ -126,6 +128,38 @@ public sealed class BlueIdDirectorySync(IServiceScopeFactory scopes, BlueIdSetti
         await scope.ServiceProvider.GetRequiredService<BlueDrive.Infrastructure.Persistence.Seed.DemoData>().SeedAsync(ct);
     }
 
+    /// <summary>
+    /// The sites of the tenant's collaboration groups (contract 1.84): made when the group is new, owners kept as the group's. BlueID is asked
+    /// outside the transaction; each group on its own, so one that fails waits for the next round without holding up the others.
+    /// </summary>
+    private async Task GroupSitesAsync(Guid tenant, CancellationToken ct)
+    {
+        List<Guid> due;
+        await using (var scope = scopes.CreateAsyncScope())
+        {
+            scope.ServiceProvider.GetRequiredService<ITenantSwitch>().Use(tenant);
+            due = await scope.ServiceProvider.GetRequiredService<GroupSiteKeeper>().DueAsync(ct);
+        }
+        foreach (var group in due)
+        {
+            try
+            {
+                await using var scope = scopes.CreateAsyncScope();
+                scope.ServiceProvider.GetRequiredService<ITenantSwitch>().Use(tenant);
+                var owners = await scope.ServiceProvider.GetRequiredService<BlueIdGroupOwners>().ReadAsync(tenant, group, ct);
+                var db = scope.ServiceProvider.GetRequiredService<IAppDbContext>();
+                await using var tx = await db.Database.BeginTransactionAsync(ct);
+                await LockAsync(db, tenant.ToString(), ct);
+                await scope.ServiceProvider.GetRequiredService<GroupSiteKeeper>().ApplyAsync(group, owners, ct);
+                await tx.CommitAsync(ct);
+            }
+            catch (Exception e) when (e is not OperationCanceledException)
+            {
+                log.LogWarning(e, "Chưa dựng hoặc cập nhật được site của nhóm cộng tác {Group}, thử lại ở lần sau", group);
+            }
+        }
+    }
+
     private async Task RoundAsync(Guid tenant, string kind, CancellationToken ct)
     {
         await using var scope = scopes.CreateAsyncScope();
@@ -155,7 +189,7 @@ public sealed class BlueIdDirectorySync(IServiceScopeFactory scopes, BlueIdSetti
                 var live = Live(round).ToList();
                 await apply.GetRequiredService<BlueIdDirectory>().ApplyGroupsAsync(live.Select(Group).ToList(), Removed(round).Select(r => r.Id).ToList(),
                     live.Where(g => g.TryGetProperty("membersDelta", out _)).ToDictionary(g => g.GetProperty("id").GetGuid(), g => Members(g.GetProperty("membersDelta"))),
-                    round.IsFullSync, ct);
+                    round.IsFullSync, ct, Removed(round).Where(r => !r.Hard).Select(r => r.Id).ToList());
                 break;
         }
         if (saved is null) db.BlueIdDeltaTokens.Add(saved = new BlueIdDeltaToken { TenantId = tid, Kind = kind });
@@ -203,7 +237,15 @@ public sealed class BlueIdDirectorySync(IServiceScopeFactory scopes, BlueIdSetti
     }
 
     public static DirectoryGroup Group(JsonElement g) =>
-        new(Guid.Parse(Str(g, "id")!), Str(g, "displayName") ?? Str(g, "name") ?? "", Str(g, "description"), IsSecurity(Str(g, "type")));
+        new(Guid.Parse(Str(g, "id")!), Str(g, "displayName") ?? Str(g, "name") ?? "", Str(g, "description"), IsSecurity(Str(g, "type")),
+            IsCollaboration(Str(g, "type")), Flag(g, "allowGuests"), IsOpen(g));
+
+    public static bool IsCollaboration(string? type) => string.Equals(type, "COLLABORATION", StringComparison.OrdinalIgnoreCase);
+
+    public static bool? IsOpen(JsonElement g) => Str(g, "visibility") is { } v ? string.Equals(v, "PUBLIC", StringComparison.OrdinalIgnoreCase) : null;
+
+    public static bool? Flag(JsonElement e, string name) =>
+        e.ValueKind == JsonValueKind.Object && e.TryGetProperty(name, out var v) && v.ValueKind is JsonValueKind.True or JsonValueKind.False ? v.GetBoolean() : null;
 
     /// <summary>Security groups (and mail-enabled security groups) carry permissions; distribution lists do not (groupClaims = SECURITY).</summary>
     public static bool IsSecurity(string? type) =>
@@ -221,12 +263,38 @@ public sealed class BlueIdDirectorySync(IServiceScopeFactory scopes, BlueIdSetti
         e.ValueKind == JsonValueKind.Object && e.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() : null;
 }
 
+/// <summary>The owners of a group (<c>GET /directory/v1/groups/{id}/owners</c>, contract 8.2): the package reads people and deltas only.</summary>
+public sealed class BlueIdGroupOwners(BlueIdTokenClient tokens, IHttpClientFactory http, BlueIdSettings settings)
+{
+    public async Task<IReadOnlyList<Guid>> ReadAsync(Guid tenant, Guid group, CancellationToken ct)
+    {
+        var issuer = settings.Issuer.EndsWith('/') ? settings.Issuer : settings.Issuer + "/";
+        var token = await tokens.GetAsync(issuer + "directory", "directory.read.all", tenant.ToString(), ct);
+        using var client = http.CreateClient(BlueIdDefaults.HttpClient);
+        var owners = new List<Guid>();
+        string? cursor = null;
+        do
+        {
+            using var req = new HttpRequestMessage(HttpMethod.Get, $"{issuer}directory/v1/groups/{group}/owners" + (cursor is null ? "" : "?cursor=" + Uri.EscapeDataString(cursor)));
+            req.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", token);
+            using var res = await client.SendAsync(req, ct);
+            res.EnsureSuccessStatusCode();
+            using var body = JsonDocument.Parse(await res.Content.ReadAsStringAsync(ct));
+            var data = body.RootElement.GetProperty("data");
+            foreach (var o in data.GetProperty("items").EnumerateArray())
+                if (o.TryGetProperty("id", out var id) && BlueIdIds.TryParse(id.GetString(), out var sub)) owners.Add(sub);
+            cursor = data.TryGetProperty("nextCursor", out var next) && next.ValueKind == JsonValueKind.String ? next.GetString() : null;
+        } while (cursor is not null);
+        return owners;
+    }
+}
+
 /// <summary>Directory events (contract 7.2): applied at once from their payload; what a payload does not carry comes with the next delta round.</summary>
 public sealed class BlueIdDirectoryEvents(IAppDbContext db, BlueIdDirectory directory, BlueIdUsers users, IBlueIdTenants tenants, BlueIdDirectorySync sync,
     IBlueIdRevocations revocations, TimeProvider clock)
 {
     private static readonly HashSet<string> Types =
-        ["org_unit.created", "org_unit.updated", "org_unit.deleted", "group.created", "group.deleted", "group.membership_changed", "group.updated", "user.created", "user.updated"];
+        ["org_unit.created", "org_unit.updated", "org_unit.deleted", "group.created", "group.deleted", "group.membership_changed", "group.updated", "group.restored", "user.created", "user.updated"];
 
     public async Task HandleAsync(BlueIdEvent e, CancellationToken ct)
     {
@@ -249,18 +317,22 @@ public sealed class BlueIdDirectoryEvents(IAppDbContext db, BlueIdDirectory dire
                 await directory.ApplyUnitsAsync([], [id], false, ct);
                 break;
             case "group.created":
-                await directory.ApplyGroupsAsync([new DirectoryGroup(id, Text(e.Payload, "name") ?? "", null, BlueIdDirectorySync.IsSecurity(Text(e.Payload, "type")))],
+                await directory.ApplyGroupsAsync([new DirectoryGroup(id, Text(e.Payload, "name") ?? "", null, BlueIdDirectorySync.IsSecurity(Text(e.Payload, "type")),
+                        BlueIdDirectorySync.IsCollaboration(Text(e.Payload, "type")), BlueIdDirectorySync.Flag(e.Payload, "allowGuests"), BlueIdDirectorySync.IsOpen(e.Payload))],
                     [], new Dictionary<Guid, DirectoryMembers>(), false, ct);
+                // Its members, and the owners its site needs, are read in the round.
+                if (BlueIdDirectorySync.IsCollaboration(Text(e.Payload, "type"))) sync.RequestRun();
                 break;
             case "group.deleted":
-                await directory.ApplyGroupsAsync([], [id], new Dictionary<Guid, DirectoryMembers>(), false, ct);
+                await directory.ApplyGroupsAsync([], [id], new Dictionary<Guid, DirectoryMembers>(), false, ct,
+                    BlueIdDirectorySync.Flag(e.Payload, "permanent") == true ? null : [id]);
                 break;
             case "group.membership_changed":
                 await directory.ApplyGroupsAsync([], [], new Dictionary<Guid, DirectoryMembers> { [id] = BlueIdDirectorySync.Members(e.Payload) }, false, ct);
                 // A member BlueDrive has not heard of yet (person, nested group) comes with the delta.
                 sync.RequestRun();
                 break;
-            case "group.updated":
+            case "group.updated" or "group.restored":
                 // The payload names the changed fields only (contract 7.2): the delta brings the group.
                 sync.RequestRun();
                 break;

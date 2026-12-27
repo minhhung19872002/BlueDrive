@@ -260,7 +260,7 @@ public static class NewsDigestMail
     public static async Task<HashSet<Guid>> RecipientsAsync(IAppDbContext db, IEnumerable<Guid> userIds, IReadOnlyCollection<Guid> groupIds, CancellationToken ct)
     {
         var users = new HashSet<Guid>(userIds);
-        if (groupIds.Count > 0) foreach (var u in await db.UserGroupMembers.AsNoTracking().Where(m => groupIds.Contains(m.GroupId)).Select(m => m.UserId).ToListAsync(ct)) users.Add(u);
+        if (groupIds.Count > 0) foreach (var u in await db.UserGroupMembers.AsNoTracking().Where(m => groupIds.Contains(m.GroupId) && m.Group!.RemovedAt == null).Select(m => m.UserId).ToListAsync(ct)) users.Add(u);
         if (users.Count == 0) throw new AppException("Chọn người hoặc nhóm nhận thư.");
         if (users.Count > MaxRecipients) throw new AppException("Thư tóm tắt gửi tối đa 2.000 người mỗi lần.");
         return users;

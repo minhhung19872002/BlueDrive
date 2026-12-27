@@ -223,6 +223,7 @@ public sealed class DeleteWorkspaceHandler(IAppDbContext db, ICurrentUser me, IP
         if (ws.Type.IsPrivate()) throw new AppException("Không thể xóa không gian cá nhân.");
         if (await db.Sites.AnyAsync(s => s.SpaceId == ws.Id && s.PersonalOwnerId != null, ct)) throw new AppException(Lists.PersonalLists.NotDeletable);
         if (ws.OwnerId != uid && !await perms.HasAsync(uid, Perm.WorkspaceDelete, ct)) throw new ForbiddenException("Chỉ trưởng nhóm hoặc quản trị viên được xóa nhóm tài nguyên.");
+        await Sites.GroupSites.DemandNotManagedAsync(db, ws.Id, ct);
         if (ws.Status == SpaceStatus.Deleted) throw new NotFoundException("Không tìm thấy nhóm tài nguyên.");
         // Spec 6: a Space under a retention policy or a legal hold cannot be deleted.
         if (await retention.WorkspaceBlockAsync(ws.Id, ct) is { } block) throw new ConflictException($"Không xóa được Space: đang có {block}.");
@@ -294,6 +295,9 @@ public sealed class SetWorkspaceMembersHandler(IAppDbContext db, ICurrentUser me
         await WorkspaceManagement.EnsureCanChangeAsync(db, auth, perms, me.RequireUserId(), ws, ct);
         WorkspaceManagement.EnsureNotLocked(ws);
         if (cmd.Role == WorkspaceMemberRole.Owner) throw new AppException("Dùng chức năng chuyển trưởng nhóm để đổi trưởng nhóm.");
+        if (cmd.Role == WorkspaceMemberRole.Manager || ws.Members.Any(m => m.MemberRole == WorkspaceMemberRole.Manager && cmd.UserIds.Contains(m.UserId)))
+            await Sites.GroupSites.DemandNotManagedAsync(db, ws.Id, ct);
+        if (await db.Users.AnyAsync(u => cmd.UserIds.Contains(u.Id) && u.IsGuest, ct)) await Sites.GroupSites.DemandGuestsAsync(db, ws.Id, ct);
         var valid = await db.Users.Where(u => cmd.UserIds.Contains(u.Id) && u.IsActive).Select(u => u.Id).ToListAsync(ct);
         var count = 0;
         foreach (var id in valid)
@@ -324,6 +328,8 @@ public sealed class RemoveWorkspaceMemberHandler(IAppDbContext db, ICurrentUser 
         await WorkspaceManagement.EnsureCanChangeAsync(db, auth, perms, uid, ws, ct);
         WorkspaceManagement.EnsureNotLocked(ws);
         if (cmd.UserId == ws.OwnerId) throw new AppException("Không thể xóa trưởng nhóm khỏi nhóm. Hãy chuyển trưởng nhóm trước.");
+        if (await db.WorkspaceMembers.AnyAsync(m => m.WorkspaceId == ws.Id && m.UserId == cmd.UserId && m.MemberRole == WorkspaceMemberRole.Manager, ct))
+            await Sites.GroupSites.DemandNotManagedAsync(db, ws.Id, ct);
         var removed = await db.WorkspaceMembers.Where(m => m.WorkspaceId == ws.Id && m.UserId == cmd.UserId).ExecuteDeleteAsync(ct);
         if (removed == 0) throw new NotFoundException("Người dùng không phải thành viên nhóm.");
         // A bulk delete skips the save interceptor: project now, or the person keeps the Space's groups (and sees the Space).
@@ -343,6 +349,7 @@ public sealed class TransferWorkspaceOwnerHandler(IAppDbContext db, ICurrentUser
         var ws = await db.Workspaces.Include(w => w.Members).FirstOrDefaultAsync(w => w.Id == cmd.WorkspaceId, ct) ?? throw new NotFoundException("Không tìm thấy nhóm tài nguyên.");
         if (ws.Type.IsPrivate()) throw new AppException("Không thể chuyển chủ sở hữu không gian cá nhân.");
         if (ws.OwnerId != uid && !await perms.HasAsync(uid, Perm.WorkspaceAdmin, ct)) throw new ForbiddenException();
+        await Sites.GroupSites.DemandNotManagedAsync(db, ws.Id, ct);
         if (!await db.Users.AnyAsync(u => u.Id == cmd.NewOwnerId && u.IsActive, ct)) throw new NotFoundException("Không tìm thấy người dùng.");
         foreach (var m in ws.Members.Where(m => m.MemberRole == WorkspaceMemberRole.Owner)) m.MemberRole = WorkspaceMemberRole.Manager;
         var target = ws.Members.FirstOrDefault(m => m.UserId == cmd.NewOwnerId);

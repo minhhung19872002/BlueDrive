@@ -78,6 +78,15 @@ public sealed class SiteProvisioner(IAppDbContext db, ISettingsService settings,
     public async Task<bool> TakenAsync(string alias, Guid? exceptSite, CancellationToken ct) =>
         await db.Sites.AnyAsync(s => s.Id != exceptSite && (s.UrlAlias == alias || s.PreviousAliases.Contains(alias)), ct);
 
+    /// <summary>A free, acceptable alias made from <paramref name="suggested"/>: itself, or with a number after it.</summary>
+    public async Task<string> FreeAliasAsync(string suggested, CancellationToken ct)
+    {
+        var start = SiteAliases.Problem(suggested) is null ? suggested : "site";
+        var alias = start;
+        for (var i = 2; await TakenAsync(alias, null, ct); i++) alias = $"{start}-{i}";
+        return alias;
+    }
+
     public async Task<Site> CreateAsync(Input input, CancellationToken ct)
     {
         var alias = await CheckAliasAsync(input.Alias, null, ct);
