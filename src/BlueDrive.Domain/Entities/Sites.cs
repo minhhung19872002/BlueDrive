@@ -77,6 +77,8 @@ public class Site : TenantEntity
     /// Spaces, for administrators too; null for ordinary sites.
     /// </summary>
     public Guid? PersonalOwnerId { get; set; }
+    /// <summary>The BlueID collaboration group this is the site of, at most one site per group; null for ordinary sites.</summary>
+    public Guid? GroupId { get; set; }
 }
 
 /// <summary>Request to create a site when the tenant's policy wants an approval (spec 6.1.2, 7.2).</summary>

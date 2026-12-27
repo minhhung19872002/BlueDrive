@@ -1,4 +1,8 @@
 {
+ "Nhóm cộng tác của site này không nhận khách. Hãy cho phép khách ở nhóm trong BlueID trước.": "This site's collaboration group takes no guests. Allow guests on the group in BlueID first.",
+ "Site này đi theo một nhóm cộng tác: chủ sở hữu, thành viên của nhóm và việc xoá được thay đổi ở nhóm trong BlueID.": "This site belongs to a collaboration group: its owners, the group's members and its deletion are changed on the group in BlueID.",
+ "Nhóm cộng tác của site này đã bị xoá: hãy khôi phục nhóm trong BlueID, site sẽ trở lại cùng nhóm.": "This site's collaboration group was deleted: restore the group in BlueID and the site comes back with it.",
+ "Không gán vai trò cho nhóm cộng tác: chủ nhóm tự thêm người vào nhóm. Hãy dùng nhóm bảo mật.": "Roles can't be given to a collaboration group: its owners add people by themselves. Use a security group.",
  "Tài khoản này thuộc một tổ chức khác, không dùng được ở địa chỉ này.": "This account belongs to another organization and can't be used at this address.",
  "Thiết bị không phải của tổ chức (cần bật kiểm tra thiết bị ở BlueID; từng site đặt chặt hơn được)": "Devices that aren't your organization's (needs the device check of BlueID; each site can be stricter)",
  "Tổ chức chỉ cho phép truy cập từ thiết bị của tổ chức. Nếu đây là thiết bị của tổ chức, hãy đăng xuất rồi đăng nhập lại.": "Your organization only allows access from its own devices. If this is one of them, sign out and sign in again.",

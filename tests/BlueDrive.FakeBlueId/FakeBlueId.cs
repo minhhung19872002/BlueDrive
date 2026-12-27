@@ -425,6 +425,8 @@ public sealed class FakeBlueId
             lock (id._gate) asked = id._tokenTenants.GetValueOrDefault(request.Headers.Authorization!.Parameter!);
             var directory = id.DirectoryOf(asked);
             if (parts is [var kind, "delta"]) return directory.Delta(kind, query["deltaToken"]);
+            if (parts is ["groups", var group, "owners"]) return directory.Owners(group, query["cursor"]);
+            if (parts is ["groups"] && query["filter"] == "type eq \"COLLABORATION\"") return directory.CollaborationGroups(query["cursor"]);
             if (parts is ["users", var user]) return directory.User(Uri.UnescapeDataString(user));
             return new HttpResponseMessage(HttpStatusCode.NotFound);
         }

@@ -143,6 +143,7 @@ public sealed class SpaceHandlers(IAppDbContext db, ICurrentUser me, IItemPermis
         {
             if (p.Kind is not (PrincipalKind.Group or PrincipalKind.OrgUnitTree)) throw new AppException("Chỉ thêm nhóm người dùng hoặc đơn vị; người dùng thêm ở danh sách thành viên.");
             if (!await db.Principals.AnyAsync(x => x.Id == p.Id && x.Kind == p.Kind, ct)) throw new NotFoundException("Không tìm thấy nhóm hoặc đơn vị.");
+            if (await db.Sites.AnyAsync(s => s.SpaceId == ws.Id && s.GroupId == p.Id, ct)) await Sites.GroupSites.DemandNotManagedAsync(db, ws.Id, ct);
             var row = await db.WorkspaceGroupMembers.FirstOrDefaultAsync(m => m.WorkspaceId == ws.Id && m.PrincipalId == p.Id, ct);
             if (row is null) db.WorkspaceGroupMembers.Add(new WorkspaceGroupMember { WorkspaceId = ws.Id, PrincipalKind = p.Kind, PrincipalId = p.Id, MemberRole = cmd.Role, AddedAt = now });
             else row.MemberRole = cmd.Role;
@@ -159,6 +160,7 @@ public sealed class SpaceHandlers(IAppDbContext db, ICurrentUser me, IItemPermis
         await EnsureManagesAsync(ws, ct);
         var row = await db.WorkspaceGroupMembers.FirstOrDefaultAsync(m => m.WorkspaceId == ws.Id && m.PrincipalId == cmd.PrincipalId, ct)
                   ?? throw new NotFoundException("Nhóm hoặc đơn vị không thuộc Space.");
+        if (await db.Sites.AnyAsync(s => s.SpaceId == ws.Id && s.GroupId == cmd.PrincipalId, ct)) await Sites.GroupSites.DemandNotManagedAsync(db, ws.Id, ct);
         db.WorkspaceGroupMembers.Remove(row);
         await db.SaveChangesAsync(ct);
         await audit.LogAsync(new AuditEntry(AuditAction.PermissionChange, ResourceType.Workspace, ws.Id, ws.Name, ws.Id, new { action = "remove_group", cmd.PrincipalId }), ct);
@@ -219,6 +221,7 @@ public sealed class SpaceHandlers(IAppDbContext db, ICurrentUser me, IItemPermis
         if (!await perms.HasAsync(me.RequireUserId(), Perm.WorkspaceAdmin, ct)) throw new ForbiddenException();
         var ws = await SpaceAsync(cmd.WorkspaceId, ct);
         if (ws.Status != SpaceStatus.Deleted) throw new AppException("Space không ở trong thùng rác.");
+        await Sites.GroupSites.DemandGroupLivesAsync(db, ws.Id, ct);
         ws.Status = SpaceStatus.Active;
         ws.StatusChangedAt = clock.GetUtcNow().UtcDateTime;
         // A BlueSite site on this Space comes back with it.

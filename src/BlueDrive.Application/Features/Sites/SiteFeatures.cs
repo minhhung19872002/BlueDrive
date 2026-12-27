@@ -476,6 +476,7 @@ public sealed class SiteHandlers(IAppDbContext db, SiteAccess access, AccessFilt
         var admin = await access.IsSiteAdminAsync(ct);
         if (!admin) await access.DemandWriteAsync(site, AccessRight.ManageSpace, "Chỉ chủ sở hữu site xoá được site.", ct);
         if (site.PersonalOwnerId is not null) throw new AppException(Lists.PersonalLists.NotDeletable);
+        await GroupSites.DemandNotManagedAsync(db, ws.Id, ct);
         if (site.IsHomeSite) throw new AppException("Không xoá được site trang chủ của tổ chức.");
         if (site.IsHub) throw new AppException("Hãy huỷ đăng ký hub trước khi xoá site hub.");
         if (await retention.WorkspaceBlockAsync(ws.Id, ct) is { } block) throw new ConflictException($"Không xoá được site: đang có {block}.");
@@ -494,6 +495,7 @@ public sealed class SiteHandlers(IAppDbContext db, SiteAccess access, AccessFilt
         await access.DemandAdminAsync(ct);
         var (site, ws) = await access.LoadAsync(cmd.Id, ct, includeDeleted: true);
         if (site.DeletedAt is null && ws.Status != SpaceStatus.Deleted) throw new AppException("Site không ở trong thùng rác.");
+        await GroupSites.DemandGroupLivesAsync(db, ws.Id, ct);
         ws.Status = SpaceStatus.Active;
         ws.StatusChangedAt = clock.GetUtcNow().UtcDateTime;
         site.DeletedAt = null;

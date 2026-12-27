@@ -17,7 +17,7 @@ namespace BlueDrive.Api.BlueAdmin;
 /// external sharing, owners), delete (soft), restore and delete for good. Every write goes through the command BlueSite's own
 /// admin centre uses (validation, rules, audit row in BlueDrive).
 /// </summary>
-public sealed class BlueAdminSitesController(IAppDbContext db, ISender mediator, BlueAdminLinks links, RetentionService retention) : BlueAdminControllerBase
+public sealed class BlueAdminSitesController(IAppDbContext db, ISender mediator, BlueAdminLinks links, RetentionService retention, SiteProvisioner provisioner) : BlueAdminControllerBase
 {
     private const long Gb = 1024L * 1024 * 1024;
 
@@ -30,7 +30,7 @@ public sealed class BlueAdminSitesController(IAppDbContext db, ISender mediator,
     public sealed record SiteItem(
         string Id, string Name, string Url, IReadOnlyList<string> Owners, long StorageUsedBytes, long StorageQuotaBytes, string? ExternalSharing,
         string EffectiveExternalSharing, DateTime CreatedAt, DateTime? LastActivityAt, string Etag, DateTime? DeletedAt = null,
-        string? DeletedBy = null, DateTime? RestoreUntil = null);
+        string? DeletedBy = null, DateTime? RestoreUntil = null, string? GroupId = null);
 
     /// <summary>Changes; a key left out stays as it is. <c>externalSharing: null</c> goes back to the organization's level.</summary>
     private sealed record PatchSite(string? Name, long? StorageQuotaBytes, JsonElement? ExternalSharing, IReadOnlyList<string>? Owners);
@@ -111,11 +111,15 @@ public sealed class BlueAdminSitesController(IAppDbContext db, ISender mediator,
         else if (body.ExternalSharing is { ValueKind: not JsonValueKind.Null }) errors.Add(("field_invalid", "externalSharing"));
         var owners = body.Owners is null ? null : Subs(body.Owners, errors);
         if (errors.Count > 0) throw BlueAdminException.Validation(errors);
+        var newOwners = owners is not null && !owners.Select(o => o.ToString()).SequenceEqual(current.Owners);
+        if (newOwners && current.GroupId is not null) throw ManagedByGroup();
+        if (changeSharing && sharing != ExternalSharing.Off && await db.Sites.Where(s => s.Id == id).Select(s => s.SpaceId).AnyAsync(s => GroupSites.WithoutGuests(db).Contains(s), ct))
+            throw ManagedByGroup();
 
         if (name is not null && name != current.Name) await mediator.Send(new RenameSiteCommand(id, name), ct);
         if (body.StorageQuotaBytes is { } bytes && bytes != current.StorageQuotaBytes) await mediator.Send(new SetSiteQuotaCommand(id, bytes / (double)Gb), ct);
         if (changeSharing && sharingKey != current.ExternalSharing) await mediator.Send(new SetSiteSharingCommand(id, sharing), ct);
-        if (owners is not null && !owners.Select(o => o.ToString()).SequenceEqual(current.Owners)) await mediator.Send(new SetSiteOwnersCommand(id, owners[0], owners), ct);
+        if (newOwners) await mediator.Send(new SetSiteOwnersCommand(id, owners![0], owners), ct);
 
         var item = await ItemAsync(id, ct);
         Response.Headers.ETag = item.Etag;
@@ -133,7 +137,7 @@ public sealed class BlueAdminSitesController(IAppDbContext db, ISender mediator,
         var owners = Subs(body?.Owners ?? [], errors);
         if (errors.Count > 0) throw BlueAdminException.Validation(errors);
 
-        var alias = await FreeAliasAsync(SiteAliases.Suggest(name), ct);
+        var alias = await provisioner.FreeAliasAsync(SiteAliases.Suggest(name), ct);
         var created = await mediator.Send(new CreateSiteCommand(SiteType.Team, name, alias, null, SitePrivacy.Private, null,
             Language: Lang.StartsWith("vi", StringComparison.OrdinalIgnoreCase) ? "vi" : "en", OwnerIds: owners), ct);
         if (created.SiteId is not { } id) throw new BlueAdminException(409, "conflict", "error.validation_failed");
@@ -150,7 +154,7 @@ public sealed class BlueAdminSitesController(IAppDbContext db, ISender mediator,
     public async Task<IActionResult> Delete(Guid id, CancellationToken ct)
     {
         DemandWrite();
-        await ItemAsync(id, ct);
+        if ((await ItemAsync(id, ct)).GroupId is not null) throw ManagedByGroup();
         await mediator.Send(new DeleteSiteCommand(id), ct);
         return Envelope(new { id = id.ToString(), deleted = true });
     }
@@ -162,6 +166,7 @@ public sealed class BlueAdminSitesController(IAppDbContext db, ISender mediator,
         DemandWrite();
         if (!await db.Sites.IgnoreQueryFilters().AnyAsync(s => s.Id == id && s.TenantId == db.TenantId && s.DeletedAt != null, ct))
             throw BlueAdminException.NotFound("site_not_found");
+        if (await db.Sites.AnyAsync(s => s.Id == id && db.UserGroups.Any(g => g.Id == s.GroupId && g.RemovedAt != null), ct)) throw ManagedByGroup();
         await mediator.Send(new RestoreSiteCommand(id), ct);
         var item = await ItemAsync(id, ct);
         Response.Headers.ETag = item.Etag;
@@ -183,6 +188,9 @@ public sealed class BlueAdminSitesController(IAppDbContext db, ISender mediator,
         return Envelope(new { id = id.ToString(), purged = true });
     }
 
+    /// <summary>P-DRIVE-24: owners, deletion and restoring of a collaboration group's site are the group's, at BlueID.</summary>
+    private static BlueAdminException ManagedByGroup() => new(409, "site_managed_by_group", "error.site_managed_by_group");
+
     private void DemandWrite()
     {
         Caller.DemandWrite();
@@ -201,15 +209,6 @@ public sealed class BlueAdminSitesController(IAppDbContext db, ISender mediator,
         if (ids.Count == 0) errors.Add(("field_required", "owners"));
         else if (db.Users.Count(u => ids.Contains(u.Id) && u.IsActive && !u.IsGuest) != ids.Count) errors.Add(("user_not_found", "owners"));
         return ids;
-    }
-
-    private async Task<string> FreeAliasAsync(string suggested, CancellationToken ct)
-    {
-        var start = suggested.Length > 0 ? suggested : "site";
-        var taken = await db.Sites.IgnoreQueryFilters().Where(s => s.TenantId == db.TenantId && s.UrlAlias.StartsWith(start)).Select(s => s.UrlAlias).ToListAsync(ct);
-        var alias = start;
-        for (var i = 2; taken.Contains(alias); i++) alias = $"{start}-{i}";
-        return alias;
     }
 
     private async Task<SiteItem> ItemAsync(Guid id, CancellationToken ct)
@@ -240,7 +239,7 @@ public sealed class BlueAdminSitesController(IAppDbContext db, ISender mediator,
             var etag = "\"" + Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(
                 JsonSerializer.Serialize(new { r.Title, r.QuotaBytes, sharing, o })))).Substring(0, 16) + "\"";
             return new SiteItem(r.Id.ToString(), r.Title, links.Web("/sites/" + r.Alias), o, r.UsedBytes, r.QuotaBytes, sharing, effective, r.CreatedAt,
-                r.LastActivityAt, etag, r.DeletedAt, deleted.GetValueOrDefault(r.SpaceId).By?.ToString(), deleted.GetValueOrDefault(r.SpaceId).Until);
+                r.LastActivityAt, etag, r.DeletedAt, deleted.GetValueOrDefault(r.SpaceId).By?.ToString(), deleted.GetValueOrDefault(r.SpaceId).Until, r.GroupId?.ToString());
         }).ToList();
     }
 

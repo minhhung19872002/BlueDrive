@@ -87,6 +87,24 @@ public class UserGroup : AuditableEntity
     public string? Description { get; set; }
     /// <summary>BlueID: a security group of the BlueID directory (id = the BlueID group id), kept by the directory sync.</summary>
     public bool FromBlueId { get; set; }
+    /// <summary>
+    /// A BlueID collaboration group (contract 1.84): it has its own site (<see cref="Site.GroupId"/>). Its owners add people by themselves, so it
+    /// never carries roles, licences or other rights an administrator gives to security groups.
+    /// </summary>
+    public bool Collaboration { get; set; }
+    /// <summary>Collaboration groups: guests may be members.</summary>
+    public bool AllowGuests { get; set; }
+    /// <summary>
+    /// Collaboration groups: the organisation shows guests no group content (BlueID contract 1.89 <c>guestAccess = false</c>). Guests stay
+    /// members and count again when it is lifted; <see cref="AllowGuests"/> only says whether new ones may join.
+    /// </summary>
+    public bool GuestsBlocked { get; set; }
+    /// <summary>Collaboration groups: visibility PUBLIC at BlueID, everyone in the organisation reads the site.</summary>
+    public bool OpenToOrganization { get; set; }
+    /// <summary>Collaboration groups deleted at BlueID that can still be restored there: their members count for nothing meanwhile.</summary>
+    public DateTime? RemovedAt { get; set; }
+    /// <summary>Collaboration groups: when the owners were last read from BlueID; null = to be read.</summary>
+    public DateTime? OwnersReadAt { get; set; }
     public List<UserGroupMember> Members { get; set; } = [];
 }
 

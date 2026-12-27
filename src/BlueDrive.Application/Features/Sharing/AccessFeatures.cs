@@ -1,5 +1,6 @@
 using BlueDrive.Application.Abstractions;
 using BlueDrive.Application.Common;
+using BlueDrive.Application.Features.Sites;
 using BlueDrive.Application.Features.Storage;
 using BlueDrive.Application.Localization;
 using BlueDrive.Application.Security;
@@ -44,7 +45,7 @@ public static class PrincipalNames
             switch (t.Type)
             {
                 case PrincipalType.User: ids.Add(t.Id); break;
-                case PrincipalType.Group: foreach (var u in await db.UserGroupMembers.Where(m => m.GroupId == t.Id).Select(m => m.UserId).ToListAsync(ct)) ids.Add(u); break;
+                case PrincipalType.Group: foreach (var u in await db.CountingMembers().Where(m => m.GroupId == t.Id).Select(m => m.UserId).ToListAsync(ct)) ids.Add(u); break;
                 case PrincipalType.Organization:
                     var path = await db.Organizations.Where(o => o.Id == t.Id).Select(o => o.Path).FirstOrDefaultAsync(ct);
                     if (path is not null) foreach (var u in await db.Users.Where(x => x.Organization != null && x.Organization.Path.StartsWith(path)).Select(x => x.Id).ToListAsync(ct)) ids.Add(u);

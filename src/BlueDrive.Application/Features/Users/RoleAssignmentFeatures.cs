@@ -29,6 +29,8 @@ public sealed class RoleAssignmentHandlers(IAppDbContext db, IPermissionService 
     public async Task<Unit> Handle(SetGroupRolesCommand cmd, CancellationToken ct)
     {
         var group = await db.UserGroups.FirstOrDefaultAsync(g => g.Id == cmd.GroupId, ct) ?? throw new NotFoundException("Không tìm thấy nhóm người dùng.");
+        if (group.Collaboration && cmd.RoleIds.Count > 0)
+            throw new AppException("Không gán vai trò cho nhóm cộng tác: chủ nhóm tự thêm người vào nhóm. Hãy dùng nhóm bảo mật.");
         var wanted = await ValidAsync(cmd.RoleIds, cmd.Reserved, ct);
         var current = await db.GroupRoles.Where(r => r.GroupId == group.Id).ToListAsync(ct);
         foreach (var r in current.Where(r => !wanted.Contains(r.RoleId))) db.GroupRoles.Remove(r);

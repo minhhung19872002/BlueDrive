@@ -22,6 +22,10 @@ public sealed class FakeBlueIdDirectory
     private readonly Dictionary<Guid, HashSet<(string Type, Guid Id)>> _members = [];
     private readonly List<(long Seq, Guid Group, string Type, Guid Id, bool Added)> _memberLog = [];
     private readonly HashSet<string> _expired = [];
+    private readonly Dictionary<Guid, List<Guid>> _owners = [];
+
+    /// <summary>The organisation's switch <c>policies/collaboration-groups</c> (contract 1.89); null = a BlueID that does not know it. Changes no group.</summary>
+    public bool? GuestsMayAccess { get; set; } = true;
 
     private sealed record Entry(JsonObject? Object, long Seq, string? RemovedReason);
 
@@ -64,6 +68,31 @@ public sealed class FakeBlueIdDirectory
         {
             ["id"] = id.ToString(), ["displayName"] = name, ["description"] = null, ["type"] = type, ["membership"] = "ASSIGNED", ["visibility"] = "PUBLIC",
         });
+
+    /// <summary>A collaboration group (contract 1.84, 8.7) and who owns it.</summary>
+    public void PutCollaborationGroup(Guid id, string name, IReadOnlyList<Guid> owners, bool allowGuests = false, string visibility = "PRIVATE")
+    {
+        lock (_gate) _owners[id] = [.. owners];
+        Put("groups", id, new JsonObject
+        {
+            ["id"] = id.ToString(), ["displayName"] = name, ["description"] = null, ["type"] = "COLLABORATION", ["membership"] = "ASSIGNED",
+            ["visibility"] = visibility, ["allowGuests"] = allowGuests, ["mail"] = $"g{id.ToString("N")[..10]}@acme.test",
+        });
+    }
+
+    /// <summary><c>GET /directory/v1/groups/{id}/owners</c>, two to a page so that following the cursor is tried too.</summary>
+    public HttpResponseMessage Owners(string id, string? cursor)
+    {
+        lock (_gate)
+        {
+            if (!Guid.TryParse(id, out var g) || !_objects["groups"].TryGetValue(g, out var e) || e.Object is null)
+                return Envelope(HttpStatusCode.NotFound, null, "group_not_found");
+            var from = cursor is null ? 0 : int.Parse(cursor);
+            var all = _owners.GetValueOrDefault(g) ?? [];
+            var items = new JsonArray(all.Skip(from).Take(2).Select(o => (JsonNode)new JsonObject { ["id"] = o.ToString() }).ToArray());
+            return Envelope(HttpStatusCode.OK, new JsonObject { ["items"] = items, ["nextCursor"] = from + 2 < all.Count ? (from + 2).ToString() : null }, null);
+        }
+    }
 
     public void Remove(string kind, Guid id, string reason = "deleted")
     {
@@ -119,11 +148,30 @@ public sealed class FakeBlueIdDirectory
                     continue;
                 }
                 var obj = (JsonObject)entry.Object.DeepClone();
+                WithGuestAccess(obj);
                 if (kind == "groups") obj["membersDelta"] = full ? MembersNow(id) : NetMembers(id, since);
                 items.Add(obj);
             }
             return Envelope(HttpStatusCode.OK, new JsonObject { ["items"] = items, ["nextCursor"] = null, ["deltaToken"] = $"{kind}:{_seq}" }, null);
         }
+    }
+
+    /// <summary><c>GET /directory/v1/groups?filter=type eq "COLLABORATION"</c>, two to a page.</summary>
+    public HttpResponseMessage CollaborationGroups(string? cursor)
+    {
+        lock (_gate)
+        {
+            var from = cursor is null ? 0 : int.Parse(cursor);
+            var all = _objects["groups"].Values.Select(e => e.Object).OfType<JsonObject>().Where(o => o["type"]!.GetValue<string>() == "COLLABORATION").ToList();
+            var items = new JsonArray(all.Skip(from).Take(2).Select(o => (JsonNode)WithGuestAccess((JsonObject)o.DeepClone())).ToArray());
+            return Envelope(HttpStatusCode.OK, new JsonObject { ["items"] = items, ["nextCursor"] = from + 2 < all.Count ? (from + 2).ToString() : null }, null);
+        }
+    }
+
+    private JsonObject WithGuestAccess(JsonObject o)
+    {
+        if (GuestsMayAccess is { } may && o["type"]?.GetValue<string>() == "COLLABORATION") o["guestAccess"] = may;
+        return o;
     }
 
     /// <summary><c>GET /directory/v1/users/{id}</c>.</summary>

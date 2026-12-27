@@ -19,7 +19,7 @@ namespace BlueDrive.Application.Features.Sites;
 public sealed record AdminSiteRow(Guid Id, string Title, string Alias, SiteType Type, Guid? HubId, string? HubTitle, bool IsHub, bool IsHomeSite, long UsedBytes, long QuotaBytes,
     DateTime LastActivityAt, IReadOnlyList<string> Owners, string? SuggestedOwner, [property: Localized] string? LabelName, ExternalSharing ExternalSharing, SiteLockState LockState,
     DateTime CreatedAt, DateTime? DeletedAt, Guid SpaceId, IReadOnlyList<SiteAccessGroup> AccessGroups, bool RestrictDiscovery,
-    UnmanagedDeviceAccess UnmanagedDevices);
+    UnmanagedDeviceAccess UnmanagedDevices, Guid? GroupId = null);
 
 public sealed record SiteAccessGroup(Guid Id, string Name);
 
@@ -141,7 +141,7 @@ public sealed class SiteGovernanceHandlers(IAppDbContext db, ICurrentUser me, Si
             result.Add(new AdminSiteRow(x.s.Id, x.w.Name, x.s.UrlAlias, x.s.Type, x.s.HubId, x.s.HubId is { } h ? hubs.GetValueOrDefault(h) : null, x.s.IsHub, x.s.IsHomeSite,
                 x.w.UsedBytes, x.w.QuotaBytes, x.s.LastActivityAt ?? x.s.CreatedAt, names, suggested,
                 x.s.ClassificationLabelId is { } l ? labels.GetValueOrDefault(l) : null, sharing, x.s.LockState, x.s.CreatedAt, x.s.DeletedAt, x.s.SpaceId,
-                x.s.AccessGroupIds.Select(g => new SiteAccessGroup(g, groups.GetValueOrDefault(g, ""))).ToList(), x.s.RestrictDiscovery, x.s.UnmanagedDevices));
+                x.s.AccessGroupIds.Select(g => new SiteAccessGroup(g, groups.GetValueOrDefault(g, ""))).ToList(), x.s.RestrictDiscovery, x.s.UnmanagedDevices, x.s.GroupId));
         }
         return result;
     }
@@ -191,6 +191,7 @@ public sealed class SiteGovernanceHandlers(IAppDbContext db, ICurrentUser me, Si
     public async Task<Unit> Handle(SetSiteOwnersCommand cmd, CancellationToken ct)
     {
         var (site, space) = await AdminSiteAsync(cmd.SiteId, ct);
+        await GroupSites.DemandNotManagedAsync(db, space.Id, ct);
         var ids = cmd.OwnerIds.Append(cmd.PrimaryOwnerId).Distinct().ToList();
         if (ids.Count > 50) throw new AppException("Tối đa 50 chủ sở hữu.");
         var valid = await db.Users.Where(u => ids.Contains(u.Id) && u.IsActive && !u.IsGuest).Select(u => u.Id).ToListAsync(ct);
@@ -242,6 +243,7 @@ public sealed class SiteGovernanceHandlers(IAppDbContext db, ICurrentUser me, Si
         var (site, space) = await AdminSiteAsync(cmd.SiteId, ct);
         var org = SharingPolicy.Parse(await settings.GetAsync(SettingKeys.ShareExternal, "anyone", ct));
         if (cmd.External is { } level && level > org) throw new AppException("Site chỉ được đặt chia sẻ ngoài chặt hơn hoặc bằng mức của tổ chức.");
+        if (cmd.External != ExternalSharing.Off) await GroupSites.DemandGuestsAsync(db, space.Id, ct);
         var before = space.ExternalSharing;
         space.ExternalSharing = cmd.External;
         await db.SaveChangesAsync(ct);

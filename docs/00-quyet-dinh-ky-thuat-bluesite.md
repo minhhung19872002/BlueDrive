@@ -1773,3 +1773,24 @@ Mã ở `src/BlueDrive.Api/BlueAdmin/`, phép thử `BlueAdminContractTests`.
   (`PUT /access`) chép lại quyền của thư mục cha, tức mở lại quyền đã chặn. "Khôi phục kế thừa" cũng xoá các dòng cấp quyền cũ của mục. Ngắt kiểu sao chép
   không ghi cờ: mô hình cũ không có dòng cho bản sao nên cờ sẽ làm mất chúng. Khung chi tiết đọc cùng dữ liệu với hộp Chia sẻ (trước đọc mô hình cũ nên
   thiếu người được cấp ở màn hình mới, thừa người đã bị chặn). Phát hiện nhờ `verify` bốc trúng một cặp trên CI.
+- **Site của nhóm cộng tác (2026-12-27, P-DRIVE-24; hợp đồng BlueID 1.84 mục 8.7, B-59).** Như site của nhóm Microsoft 365: mỗi nhóm loại `COLLABORATION`
+  có đúng một site (`site.sites.group_id`, chỉ mục duy nhất), dựng ở vòng đồng bộ danh bạ (`GroupSiteKeeper`), làm lại bao nhiêu lần cũng chỉ có một.
+  - **BlueID quyết định ai vào, ai là chủ, còn hay mất.** Ở BlueDrive ba việc đó chỉ đọc: đổi chủ, gỡ nhóm khỏi Space, xoá site trả 409 (BlueAdmin nhận mã
+    `site_managed_by_group`). Thêm lẻ một người vào site vẫn được, như SharePoint. Tên, chia sẻ ra ngoài và mức riêng tư chỉ theo BlueID khi chúng **đổi** ở
+    BlueID, nên mức chặt hơn đặt tại site không bị ghi đè.
+  - **Chủ nhóm** đọc ở `GET /directory/v1/groups/{id}/owners` bằng `BlueIdTokenClient` (gói 1.80 chưa có lệnh này; docs/11 mục 7 cho phép gọi riêng). Nhóm
+    chưa có chủ là người nội bộ đang hoạt động thì chưa có site; nhóm mất hết chủ thì giữ chủ cũ. Cả hai được đọc lại ở mỗi vòng.
+  - **Xoá có thể khôi phục**: nhóm "ngủ" (`user_groups.removed_at`), site vào thùng rác, thành viên không còn được tính ở đâu nhưng danh sách vẫn giữ, vì vòng
+    delta chỉ mang kết quả ròng nên có thể không kể lại họ khi nhóm trở lại. Xoá hẳn: site thành site thường trong thùng rác, đủ 93 ngày như mọi site.
+    Site đang bị giữ pháp lý vẫn vào thùng rác, nội dung không bị xoá. Site trang chủ và hub không tự vào thùng rác.
+  - **Khách** trước nay chỉ thấy thứ chia sẻ trực tiếp cho mình. Nay thêm nhóm cộng tác mà họ là thành viên trực tiếp; nhóm bảo mật, đơn vị, vai trò vẫn không.
+    `allowGuests = false` đặt chia sẻ ngoài của site là chỉ nội bộ; khách đang ở trong nhóm vẫn vào được tới khi bị gỡ (D167 của BlueID).
+  - **Công tắc khách chung của tổ chức** (P-DRIVE-27; hợp đồng 1.89, `guestAccess`): tắt thì khách vẫn là thành viên nhưng không được tính ở đâu
+    (`user_groups.guests_blocked`; mọi chỗ hỏi "ai trong nhóm" đi qua `GroupSites.CountingMembers`), bật lại thì như cũ. Đổi công tắc không đổi nhóm nào nên vòng
+    delta không báo: sự kiện `tenant.collaboration_groups_changed` áp dụng ngay, và mỗi vòng đọc lại `guestAccess` của mọi nhóm để bù sự kiện bị lỡ. Thứ được
+    chia sẻ hoặc thêm trực tiếp cho riêng một khách không đi qua nhóm nên không bị công tắc này chặn.
+  - **Không phải nhóm bảo mật.** Chủ nhóm tự thêm người, nên nhóm này không nhận vai trò, và không khớp với các thiết lập ghi nhóm theo tên (giấy phép
+    BlueSite, ai được chia sẻ ra ngoài). Trùng tên thì nhóm bảo mật giữ tên, nhóm cộng tác mang thêm mã ngắn; site vẫn hiện tên ở BlueID.
+  - **Cho BlueAdmin** (hợp đồng quản trị 5.4, 10.6): `GET /blueadmin/v1/groups/{id}` và báo cáo `groupActivity` (mỗi nhóm đã có site một dòng, kể cả nhóm không hoạt động).
+    `lastActivityDate` là ngày cuối có người hoạt động **trong kỳ**; `activeFiles` đếm mỗi tệp một lần, gồm cả tệp mới tải lên. Nhóm không nhận khách thì không
+    nới được chia sẻ ngoài của site và không thêm được khách làm thành viên lẻ.
