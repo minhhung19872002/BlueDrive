@@ -8691,6 +8691,10 @@ namespace BlueDrive.Infrastructure.Persistence.Migrations
                         .HasColumnType("boolean")
                         .HasColumnName("from_blue_id");
 
+                    b.Property<bool>("GuestsBlocked")
+                        .HasColumnType("boolean")
+                        .HasColumnName("guests_blocked");
+
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasColumnType("text")

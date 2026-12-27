@@ -12,7 +12,8 @@ public sealed record DirectoryUnit(Guid Id, Guid? ParentId, string Name);
 /// <summary>A group of the BlueID directory (contract 8.3). Only security groups carry permissions in BlueDrive.</summary>
 /// <param name="AllowGuests">Collaboration groups; null = not said (an event's payload may leave it out).</param>
 /// <param name="Open">Collaboration groups: visibility PUBLIC; null = not said.</param>
-public sealed record DirectoryGroup(Guid Id, string Name, string? Description, bool Security, bool Collaboration = false, bool? AllowGuests = null, bool? Open = null)
+/// <param name="GuestAccess">Collaboration groups: guests in it see its content (contract 1.89); null = not said.</param>
+public sealed record DirectoryGroup(Guid Id, string Name, string? Description, bool Security, bool Collaboration = false, bool? AllowGuests = null, bool? Open = null, bool? GuestAccess = null)
 {
     public bool Kept => Security || Collaboration;
 }
@@ -80,6 +81,7 @@ public sealed class BlueIdDirectory(IAppDbContext db, PermissionProjection proje
         var gone = new HashSet<Guid>();
         var changedSites = new HashSet<Guid>();
         var woken = new HashSet<Guid>();
+        var guestsChanged = new HashSet<Guid>();
         foreach (var g in upserts.OrderBy(g => g.Collaboration))
         {
             // A distribution group (or a security group turned into one) carries no permissions here.
@@ -104,6 +106,11 @@ public sealed class BlueIdDirectory(IAppDbContext db, PermissionProjection proje
             if (!g.Collaboration) continue;
             group.AllowGuests = g.AllowGuests ?? group.AllowGuests;
             group.OpenToOrganization = g.Open ?? group.OpenToOrganization;
+            if (g.GuestAccess == group.GuestsBlocked)
+            {
+                group.GuestsBlocked = !group.GuestsBlocked;
+                guestsChanged.Add(g.Id);
+            }
             group.OwnersReadAt = null;
             changedSites.Add(g.Id);
             if (group.RemovedAt is null) continue;
@@ -121,7 +128,7 @@ public sealed class BlueIdDirectory(IAppDbContext db, PermissionProjection proje
         foreach (var id in asleep) groups[id].RemovedAt = clock.GetUtcNow().UtcDateTime;
 
         var nesting = await db.GroupNestings.ToListAsync(ct);
-        var touchedGroups = new HashSet<Guid>(asleep.Concat(woken));
+        var touchedGroups = new HashSet<Guid>(asleep.Concat(woken).Concat(guestsChanged));
         var peopleIds = await db.Users.Where(u => u.FromBlueId).Select(u => u.Id).ToListAsync(ct);
         var people = peopleIds.ToHashSet();
         var current = await db.UserGroupMembers.Where(m => members.Keys.Contains(m.GroupId)).ToListAsync(ct);
@@ -189,6 +196,22 @@ public sealed class BlueIdDirectory(IAppDbContext db, PermissionProjection proje
         var users = await db.UserGroupMembers.Where(m => affected.Contains(m.GroupId)).Select(m => m.UserId).Distinct().ToListAsync(ct);
         users.AddRange(goneMembers);
         if (users.Count > 0) await projection.ProjectAsync([], users.Distinct().ToList(), ct);
+    }
+
+    /// <summary>
+    /// Whether guests see the content of the collaboration groups they are in (contract 1.89, 8.7): one switch of the organisation, which no
+    /// delta round reports. Groups <paramref name="access"/> says nothing about (null) stay as they are.
+    /// </summary>
+    public async Task ApplyGuestAccessAsync(Func<Guid, bool?> access, CancellationToken ct)
+    {
+        var changed = (await db.UserGroups.Where(g => g.Collaboration).ToListAsync(ct)).Where(g => access(g.Id) == g.GuestsBlocked).ToList();
+        if (changed.Count == 0) return;
+        foreach (var g in changed) g.GuestsBlocked = !g.GuestsBlocked;
+        await db.SaveChangesAsync(ct);
+        perms.Invalidate();
+        var ids = changed.Select(g => g.Id).ToList();
+        var guests = await db.UserGroupMembers.Where(m => ids.Contains(m.GroupId) && m.User!.IsGuest).Select(m => m.UserId).Distinct().ToListAsync(ct);
+        if (guests.Count > 0) await projection.ProjectAsync([], guests, ct);
     }
 
     /// <summary>

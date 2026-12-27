@@ -1,4 +1,5 @@
 using BlueDrive.Application.Abstractions;
+using BlueDrive.Application.Features.Sites;
 using BlueDrive.Domain.Common;
 using BlueDrive.Domain.Entities;
 using BlueDrive.Domain.Enums;
@@ -163,8 +164,7 @@ public sealed class PermissionProjection(IAppDbContext db, TimeProvider clock, A
         var users = await db.Users.AsNoTracking().Select(u => new { u.Id, u.FullName, u.OrganizationId, u.IsGuest }).ToListAsync(ct);
         var orgs = await db.Organizations.AsNoTracking().Select(o => new { o.Id, o.Name, o.Path }).ToListAsync(ct);
         var groups = await db.UserGroups.AsNoTracking().Select(g => new { g.Id, g.Name }).ToListAsync(ct);
-        // A collaboration group deleted at BlueID, still restorable there, keeps its members; they count again when it comes back.
-        var groupMembers = await db.UserGroupMembers.AsNoTracking().Where(m => m.Group!.RemovedAt == null).Select(m => new { m.GroupId, m.UserId, m.Group!.Collaboration }).ToListAsync(ct);
+        var groupMembers = await db.CountingMembers().AsNoTracking().Select(m => new { m.GroupId, m.UserId, m.Group!.Collaboration }).ToListAsync(ct);
         var nesting = await db.GroupNestings.AsNoTracking().ToListAsync(ct);
         var roles = await db.Roles.AsNoTracking().Select(r => new { r.Id, r.Name }).ToListAsync(ct);
         var userRoles = await db.UserRoles.AsNoTracking().Select(r => new { r.UserId, r.RoleId }).ToListAsync(ct);

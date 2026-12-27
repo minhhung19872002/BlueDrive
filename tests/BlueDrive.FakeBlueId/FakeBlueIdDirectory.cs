@@ -24,6 +24,9 @@ public sealed class FakeBlueIdDirectory
     private readonly HashSet<string> _expired = [];
     private readonly Dictionary<Guid, List<Guid>> _owners = [];
 
+    /// <summary>The organisation's switch <c>policies/collaboration-groups</c> (contract 1.89); null = a BlueID that does not know it. Changes no group.</summary>
+    public bool? GuestsMayAccess { get; set; } = true;
+
     private sealed record Entry(JsonObject? Object, long Seq, string? RemovedReason);
 
     public void PutUnit(Guid id, Guid? parentId, string name) =>
@@ -145,11 +148,30 @@ public sealed class FakeBlueIdDirectory
                     continue;
                 }
                 var obj = (JsonObject)entry.Object.DeepClone();
+                WithGuestAccess(obj);
                 if (kind == "groups") obj["membersDelta"] = full ? MembersNow(id) : NetMembers(id, since);
                 items.Add(obj);
             }
             return Envelope(HttpStatusCode.OK, new JsonObject { ["items"] = items, ["nextCursor"] = null, ["deltaToken"] = $"{kind}:{_seq}" }, null);
         }
+    }
+
+    /// <summary><c>GET /directory/v1/groups?filter=type eq "COLLABORATION"</c>, two to a page.</summary>
+    public HttpResponseMessage CollaborationGroups(string? cursor)
+    {
+        lock (_gate)
+        {
+            var from = cursor is null ? 0 : int.Parse(cursor);
+            var all = _objects["groups"].Values.Select(e => e.Object).OfType<JsonObject>().Where(o => o["type"]!.GetValue<string>() == "COLLABORATION").ToList();
+            var items = new JsonArray(all.Skip(from).Take(2).Select(o => (JsonNode)WithGuestAccess((JsonObject)o.DeepClone())).ToArray());
+            return Envelope(HttpStatusCode.OK, new JsonObject { ["items"] = items, ["nextCursor"] = from + 2 < all.Count ? (from + 2).ToString() : null }, null);
+        }
+    }
+
+    private JsonObject WithGuestAccess(JsonObject o)
+    {
+        if (GuestsMayAccess is { } may && o["type"]?.GetValue<string>() == "COLLABORATION") o["guestAccess"] = may;
+        return o;
     }
 
     /// <summary><c>GET /directory/v1/users/{id}</c>.</summary>

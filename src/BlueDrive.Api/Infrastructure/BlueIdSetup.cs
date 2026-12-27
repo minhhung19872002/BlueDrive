@@ -94,7 +94,7 @@ public static class BlueIdSetup
         services.AddSingleton<BlueIdDirectorySync>();
         services.AddHostedService(sp => sp.GetRequiredService<BlueIdDirectorySync>());
         services.AddScoped<BlueIdDirectoryEvents>();
-        services.AddScoped<BlueIdGroupOwners>();
+        services.AddScoped<BlueIdGroups>();
 
         services.AddBlueId(o =>
         {

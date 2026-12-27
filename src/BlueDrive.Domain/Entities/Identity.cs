@@ -94,6 +94,11 @@ public class UserGroup : AuditableEntity
     public bool Collaboration { get; set; }
     /// <summary>Collaboration groups: guests may be members.</summary>
     public bool AllowGuests { get; set; }
+    /// <summary>
+    /// Collaboration groups: the organisation shows guests no group content (BlueID contract 1.89 <c>guestAccess = false</c>). Guests stay
+    /// members and count again when it is lifted; <see cref="AllowGuests"/> only says whether new ones may join.
+    /// </summary>
+    public bool GuestsBlocked { get; set; }
     /// <summary>Collaboration groups: visibility PUBLIC at BlueID, everyone in the organisation reads the site.</summary>
     public bool OpenToOrganization { get; set; }
     /// <summary>Collaboration groups deleted at BlueID that can still be restored there: their members count for nothing meanwhile.</summary>

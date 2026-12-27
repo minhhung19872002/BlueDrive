@@ -13,6 +13,13 @@ namespace BlueDrive.Application.Features.Sites;
 /// </summary>
 public static class GroupSites
 {
+    /// <summary>
+    /// The memberships that count: not those of a group deleted at BlueID and still restorable there, nor a guest's in a group whose content
+    /// the organisation shows no guest. Those rows are kept, to count again later.
+    /// </summary>
+    public static IQueryable<UserGroupMember> CountingMembers(this IAppDbContext db) =>
+        db.UserGroupMembers.Where(m => m.Group!.RemovedAt == null && (!m.Group.GuestsBlocked || !m.User!.IsGuest));
+
     public static Task<bool> IsManagedAsync(IAppDbContext db, Guid spaceId, CancellationToken ct) =>
         db.Sites.AnyAsync(s => s.SpaceId == spaceId && s.GroupId != null, ct);
 

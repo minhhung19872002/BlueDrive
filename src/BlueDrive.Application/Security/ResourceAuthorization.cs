@@ -1,5 +1,6 @@
 using BlueDrive.Application.Abstractions;
 using BlueDrive.Application.Common;
+using BlueDrive.Application.Features.Sites;
 using BlueDrive.Domain.Entities;
 using BlueDrive.Domain.Enums;
 using Microsoft.EntityFrameworkCore;
@@ -88,7 +89,7 @@ public sealed class LegacyResourceAuthorizationService(IAppDbContext db, IPermis
     {
         var u = await db.Users.AsNoTracking().Where(x => x.Id == userId)
             .Select(x => new { x.OrganizationId, OrgPath = x.Organization != null ? x.Organization.Path : null }).FirstOrDefaultAsync(ct);
-        var groups = await db.UserGroupMembers.Where(m => m.UserId == userId && m.Group!.RemovedAt == null).Select(m => m.GroupId).ToListAsync(ct);
+        var groups = await db.CountingMembers().Where(m => m.UserId == userId).Select(m => m.GroupId).ToListAsync(ct);
         var roles = await db.UserRoles.Where(r => r.UserId == userId).Select(r => r.RoleId).ToListAsync(ct);
         var orgs = u?.OrgPath?.Split('/', StringSplitOptions.RemoveEmptyEntries).Select(Guid.Parse).ToList() ?? [];
         var p = await perms.GetPermissionsAsync(userId, ct);

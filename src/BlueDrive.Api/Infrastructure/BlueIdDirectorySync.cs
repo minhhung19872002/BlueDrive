@@ -45,6 +45,7 @@ public sealed class BlueIdDirectorySync(IServiceScopeFactory scopes, BlueIdSetti
             try
             {
                 foreach (var kind in Kinds) await RoundAsync(tenant, kind, ct);
+                await GuestAccessAsync(tenant, ct);
                 await GroupSitesAsync(tenant, ct);
                 await DemoDataAsync(tenant, ct);
             }
@@ -146,7 +147,7 @@ public sealed class BlueIdDirectorySync(IServiceScopeFactory scopes, BlueIdSetti
             {
                 await using var scope = scopes.CreateAsyncScope();
                 scope.ServiceProvider.GetRequiredService<ITenantSwitch>().Use(tenant);
-                var owners = await scope.ServiceProvider.GetRequiredService<BlueIdGroupOwners>().ReadAsync(tenant, group, ct);
+                var owners = await scope.ServiceProvider.GetRequiredService<BlueIdGroups>().OwnersAsync(tenant, group, ct);
                 var db = scope.ServiceProvider.GetRequiredService<IAppDbContext>();
                 await using var tx = await db.Database.BeginTransactionAsync(ct);
                 await LockAsync(db, tenant.ToString(), ct);
@@ -157,6 +158,30 @@ public sealed class BlueIdDirectorySync(IServiceScopeFactory scopes, BlueIdSetti
             {
                 log.LogWarning(e, "Chưa dựng hoặc cập nhật được site của nhóm cộng tác {Group}, thử lại ở lần sau", group);
             }
+        }
+    }
+
+    /// <summary>
+    /// The organisation's switch for guests in collaboration groups (contract 1.89): it changes no group, so no delta round tells, and its one
+    /// event may be missed. Read under the lock, so that an answer never undoes an event that came after it.
+    /// </summary>
+    private async Task GuestAccessAsync(Guid tenant, CancellationToken ct)
+    {
+        await using var scope = scopes.CreateAsyncScope();
+        scope.ServiceProvider.GetRequiredService<ITenantSwitch>().Use(tenant);
+        var db = scope.ServiceProvider.GetRequiredService<IAppDbContext>();
+        if (!await db.UserGroups.AnyAsync(g => g.Collaboration && g.RemovedAt == null, ct)) return;
+        try
+        {
+            await using var tx = await db.Database.BeginTransactionAsync(ct);
+            await LockAsync(db, tenant.ToString(), ct);
+            var access = await scope.ServiceProvider.GetRequiredService<BlueIdGroups>().GuestAccessAsync(tenant, ct);
+            await scope.ServiceProvider.GetRequiredService<BlueIdDirectory>().ApplyGuestAccessAsync(id => access.TryGetValue(id, out var a) ? a : null, ct);
+            await tx.CommitAsync(ct);
+        }
+        catch (Exception e) when (e is not OperationCanceledException)
+        {
+            log.LogWarning(e, "Chưa đọc được thiết lập khách của các nhóm cộng tác ở tenant {Tid}, thử lại ở lần sau", tenant);
         }
     }
 
@@ -238,7 +263,10 @@ public sealed class BlueIdDirectorySync(IServiceScopeFactory scopes, BlueIdSetti
 
     public static DirectoryGroup Group(JsonElement g) =>
         new(Guid.Parse(Str(g, "id")!), Str(g, "displayName") ?? Str(g, "name") ?? "", Str(g, "description"), IsSecurity(Str(g, "type")),
-            IsCollaboration(Str(g, "type")), Flag(g, "allowGuests"), IsOpen(g));
+            IsCollaboration(Str(g, "type")), Flag(g, "allowGuests"), IsOpen(g), GuestAccess(g));
+
+    /// <summary>A BlueID before 1.89 does not say: guests have access (contract 8.7).</summary>
+    public static bool GuestAccess(JsonElement g) => Flag(g, "guestAccess") ?? true;
 
     public static bool IsCollaboration(string? type) => string.Equals(type, "COLLABORATION", StringComparison.OrdinalIgnoreCase);
 
@@ -263,29 +291,43 @@ public sealed class BlueIdDirectorySync(IServiceScopeFactory scopes, BlueIdSetti
         e.ValueKind == JsonValueKind.Object && e.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() : null;
 }
 
-/// <summary>The owners of a group (<c>GET /directory/v1/groups/{id}/owners</c>, contract 8.2): the package reads people and deltas only.</summary>
-public sealed class BlueIdGroupOwners(BlueIdTokenClient tokens, IHttpClientFactory http, BlueIdSettings settings)
+/// <summary>What BlueDrive reads of groups in <c>/directory/v1</c> (contract 8.2) beyond the package, which reads people and deltas only.</summary>
+public sealed class BlueIdGroups(BlueIdTokenClient tokens, IHttpClientFactory http, BlueIdSettings settings)
 {
-    public async Task<IReadOnlyList<Guid>> ReadAsync(Guid tenant, Guid group, CancellationToken ct)
+    public async Task<IReadOnlyList<Guid>> OwnersAsync(Guid tenant, Guid group, CancellationToken ct)
+    {
+        var owners = new List<Guid>();
+        await foreach (var o in ItemsAsync(tenant, $"groups/{group}/owners?top=500", ct))
+            if (o.TryGetProperty("id", out var id) && BlueIdIds.TryParse(id.GetString(), out var sub)) owners.Add(sub);
+        return owners;
+    }
+
+    /// <summary>Every collaboration group of the tenant, and whether guests in it see its content.</summary>
+    public async Task<IReadOnlyDictionary<Guid, bool>> GuestAccessAsync(Guid tenant, CancellationToken ct)
+    {
+        var access = new Dictionary<Guid, bool>();
+        await foreach (var g in ItemsAsync(tenant, "groups?top=500&filter=" + Uri.EscapeDataString("type eq \"COLLABORATION\""), ct))
+            if (g.TryGetProperty("id", out var id) && BlueIdIds.TryParse(id.GetString(), out var group)) access[group] = BlueIdDirectorySync.GuestAccess(g);
+        return access;
+    }
+
+    private async IAsyncEnumerable<JsonElement> ItemsAsync(Guid tenant, string path, [System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken ct)
     {
         var issuer = settings.Issuer.EndsWith('/') ? settings.Issuer : settings.Issuer + "/";
         var token = await tokens.GetAsync(issuer + "directory", "directory.read.all", tenant.ToString(), ct);
         using var client = http.CreateClient(BlueIdDefaults.HttpClient);
-        var owners = new List<Guid>();
         string? cursor = null;
         do
         {
-            using var req = new HttpRequestMessage(HttpMethod.Get, $"{issuer}directory/v1/groups/{group}/owners" + (cursor is null ? "" : "?cursor=" + Uri.EscapeDataString(cursor)));
+            using var req = new HttpRequestMessage(HttpMethod.Get, $"{issuer}directory/v1/{path}" + (cursor is null ? "" : "&cursor=" + Uri.EscapeDataString(cursor)));
             req.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", token);
             using var res = await client.SendAsync(req, ct);
             res.EnsureSuccessStatusCode();
             using var body = JsonDocument.Parse(await res.Content.ReadAsStringAsync(ct));
             var data = body.RootElement.GetProperty("data");
-            foreach (var o in data.GetProperty("items").EnumerateArray())
-                if (o.TryGetProperty("id", out var id) && BlueIdIds.TryParse(id.GetString(), out var sub)) owners.Add(sub);
+            foreach (var item in data.GetProperty("items").EnumerateArray()) yield return item;
             cursor = data.TryGetProperty("nextCursor", out var next) && next.ValueKind == JsonValueKind.String ? next.GetString() : null;
         } while (cursor is not null);
-        return owners;
     }
 }
 
@@ -294,7 +336,8 @@ public sealed class BlueIdDirectoryEvents(IAppDbContext db, BlueIdDirectory dire
     IBlueIdRevocations revocations, TimeProvider clock)
 {
     private static readonly HashSet<string> Types =
-        ["org_unit.created", "org_unit.updated", "org_unit.deleted", "group.created", "group.deleted", "group.membership_changed", "group.updated", "group.restored", "user.created", "user.updated"];
+        ["org_unit.created", "org_unit.updated", "org_unit.deleted", "group.created", "group.deleted", "group.membership_changed", "group.updated", "group.restored", "user.created", "user.updated",
+            "tenant.collaboration_groups_changed"];
 
     public async Task HandleAsync(BlueIdEvent e, CancellationToken ct)
     {
@@ -334,6 +377,12 @@ public sealed class BlueIdDirectoryEvents(IAppDbContext db, BlueIdDirectory dire
                 break;
             case "group.updated" or "group.restored":
                 // The payload names the changed fields only (contract 7.2): the delta brings the group.
+                sync.RequestRun();
+                break;
+            case "tenant.collaboration_groups_changed":
+                // At once, as closing the groups to guests must not wait; then read again, group by group, as the contract asks (7.2).
+                var may = BlueIdDirectorySync.Flag(e.Payload, "guestsMayAccess");
+                await directory.ApplyGuestAccessAsync(_ => may, ct);
                 sync.RequestRun();
                 break;
             case "user.created" or "user.updated" when e.SubjectType == "user":

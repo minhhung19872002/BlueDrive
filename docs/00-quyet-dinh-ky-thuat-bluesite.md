@@ -1785,6 +1785,10 @@ Mã ở `src/BlueDrive.Api/BlueAdmin/`, phép thử `BlueAdminContractTests`.
     Site đang bị giữ pháp lý vẫn vào thùng rác, nội dung không bị xoá. Site trang chủ và hub không tự vào thùng rác.
   - **Khách** trước nay chỉ thấy thứ chia sẻ trực tiếp cho mình. Nay thêm nhóm cộng tác mà họ là thành viên trực tiếp; nhóm bảo mật, đơn vị, vai trò vẫn không.
     `allowGuests = false` đặt chia sẻ ngoài của site là chỉ nội bộ; khách đang ở trong nhóm vẫn vào được tới khi bị gỡ (D167 của BlueID).
+  - **Công tắc khách chung của tổ chức** (P-DRIVE-27; hợp đồng 1.89, `guestAccess`): tắt thì khách vẫn là thành viên nhưng không được tính ở đâu
+    (`user_groups.guests_blocked`; mọi chỗ hỏi "ai trong nhóm" đi qua `GroupSites.CountingMembers`), bật lại thì như cũ. Đổi công tắc không đổi nhóm nào nên vòng
+    delta không báo: sự kiện `tenant.collaboration_groups_changed` áp dụng ngay, và mỗi vòng đọc lại `guestAccess` của mọi nhóm để bù sự kiện bị lỡ. Thứ được
+    chia sẻ hoặc thêm trực tiếp cho riêng một khách không đi qua nhóm nên không bị công tắc này chặn.
   - **Không phải nhóm bảo mật.** Chủ nhóm tự thêm người, nên nhóm này không nhận vai trò, và không khớp với các thiết lập ghi nhóm theo tên (giấy phép
     BlueSite, ai được chia sẻ ra ngoài). Trùng tên thì nhóm bảo mật giữ tên, nhóm cộng tác mang thêm mã ngắn; site vẫn hiện tên ở BlueID.
   - **Cho BlueAdmin** (hợp đồng quản trị 5.4, 10.6): `GET /blueadmin/v1/groups/{id}` và báo cáo `groupActivity` (mỗi nhóm đã có site một dòng, kể cả nhóm không hoạt động).

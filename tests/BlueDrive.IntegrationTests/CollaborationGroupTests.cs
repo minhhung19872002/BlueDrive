@@ -108,6 +108,70 @@ public class CollaborationGroupTests(BlueIdApiFactory factory)
     }
 
     [Fact]
+    public async Task Guests_stay_in_a_group_but_open_nothing_of_it_while_the_organisation_shows_them_no_group_content()
+    {
+        var (owner, member, guest) = (Someone(), Someone(), Someone(guest: true));
+        var (group, other) = (Guid.NewGuid(), Guid.NewGuid());
+        Directory.PutCollaborationGroup(group, "Khách " + group.ToString("N")[..8], [owner.Sub], allowGuests: true);
+        Directory.PutCollaborationGroup(other, "Khác " + other.ToString("N")[..8], [owner.Sub], allowGuests: true);
+        foreach (var g in new[] { group, other }) Directory.AddMember(g, "user", guest.Sub);
+        Directory.AddMember(group, "user", member.Sub);
+        await SyncAsync();
+        var space = (await SitesOfAsync(group)).Single().SpaceId;
+        var file = (await StorageTests.UploadAsync(factory.BearerClient(owner), space, null, "chung.png", StorageTests.Png)).GetProperty("fileId").GetGuid();
+        await SeesAsync(guest, true);
+
+        try
+        {
+            // The event closes every group at once; nobody else notices.
+            Directory.GuestsMayAccess = false;
+            (await EventAsync("tenant.collaboration_groups_changed", Guid.Parse(FakeBlueId.TenantA), 1, new() { ["guestsMayAccess"] = false }, "tenant")).Should().Be(HttpStatusCode.Accepted);
+            await SeesAsync(guest, false);
+            await SeesAsync(member, true);
+            (await PrincipalsAsync(guest.Sub)).Should().Equal(guest.Sub);
+            await using (var scope = factory.Services.CreateAsyncScope())
+            {
+                var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+                (await db.UserGroupMembers.CountAsync(m => m.UserId == guest.Sub)).Should().Be(2, "still a member of both");
+                (await Application.Features.Pages.NewsDigestMail.RecipientsAsync(db, [], [group], CancellationToken.None)).Should().Contain(member.Sub).And.NotContain(guest.Sub);
+            }
+            // A round that brings the group for another reason keeps it closed.
+            Directory.PutCollaborationGroup(group, "Khách mới " + group.ToString("N")[..8], [owner.Sub], allowGuests: true);
+            await SyncAsync();
+            await SeesAsync(guest, false);
+
+            // Opened again with the event missed: the round reads it, although no group changed.
+            Directory.GuestsMayAccess = true;
+            await SyncAsync();
+            await SeesAsync(guest, true);
+            (await PrincipalsAsync(guest.Sub)).Should().Contain([group, other]);
+
+            // Closed with the event missed, then a BlueID that does not say (before 1.89): guests have access.
+            Directory.GuestsMayAccess = false;
+            await SyncAsync();
+            await SeesAsync(guest, false);
+            Directory.GuestsMayAccess = null;
+            await SyncAsync();
+            await SeesAsync(guest, true);
+        }
+        finally
+        {
+            Directory.GuestsMayAccess = true;
+            await SyncAsync();
+        }
+
+        async Task SeesAsync(FakeBlueId.Person who, bool sees)
+        {
+            foreach (var url in new[] { $"/api/v1/workspaces/{space}", $"/api/v1/files/{file}" })
+            {
+                var status = (await factory.BearerClient(who).GetAsync(url)).StatusCode;
+                if (sees) status.Should().Be(HttpStatusCode.OK, url);
+                else status.Should().BeOneOf([HttpStatusCode.NotFound, HttpStatusCode.Forbidden], url);
+            }
+        }
+    }
+
+    [Fact]
     public async Task A_group_anyone_may_create_never_takes_the_name_or_the_roles_of_a_security_group()
     {
         var owner = Someone();
@@ -263,10 +327,10 @@ public class CollaborationGroupTests(BlueIdApiFactory factory)
         return await scope.ServiceProvider.GetRequiredService<AppDbContext>().PrincipalMemberships.AsNoTracking().Where(m => m.UserId == user).Select(m => m.PrincipalId).ToListAsync();
     }
 
-    private async Task<HttpStatusCode> EventAsync(string type, Guid group, long seq, Dictionary<string, object> payload)
+    private async Task<HttpStatusCode> EventAsync(string type, Guid subject, long seq, Dictionary<string, object> payload, string subjectType = "group")
     {
         using var c = factory.CreateClient();
-        var content = new StringContent(factory.BlueId.SecurityEvent(type, "group", group.ToString(), seq, payload), Encoding.ASCII);
+        var content = new StringContent(factory.BlueId.SecurityEvent(type, subjectType, subject.ToString(), seq, payload), Encoding.ASCII);
         content.Headers.ContentType = new MediaTypeHeaderValue("application/secevent+jwt");
         return (await c.PostAsync("/blueid/events", content)).StatusCode;
     }
