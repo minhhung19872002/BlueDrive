@@ -14,7 +14,7 @@
     <InternalsVisibleTo Include="BlueDrive.IntegrationTests" />
   </ItemGroup>
   <ItemGroup>
-    <PackageReference Include="System.Security.Cryptography.ProtectedData" Version="10.0.15" />
+    <PackageReference Include="System.Security.Cryptography.ProtectedData" Version="11.0.1" />
   </ItemGroup>
   <ItemGroup>
     <!-- Tr("…"): texts of the app in its language (DesktopText). -->
