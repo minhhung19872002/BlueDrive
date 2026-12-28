@@ -36,7 +36,7 @@
     "react-i18next": "^18.0.3",
     "react-router-dom": "^7.18.7",
     "recharts": "^3.11.3",
-    "three": "^0.187.0",
+    "three": "^0.188.0",
     "tus-js-client": "^4.3.1",
     "y-protocols": "^1.0.7",
     "yjs": "^13.6.33",
