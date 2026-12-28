@@ -151,6 +151,22 @@ OD-126 phần ZIP (553cd6b) push sau khi Hung gõ OK lần nữa. OD-145 (d20072
 (vẫn hỏi trước việc xoá dữ liệu production, tốn tiền, DNS gốc, ghi vào M365 thật, mật khẩu/MFA). OD-199 (4070390) và OD-121 (0ce5859) đã lên, SP-327 (7242dfa) đã lên, SP-053 và OD-061 (aa898bc) đã lên, SP-181 (e02c8be) và SP-026 (7ca02e3) đã push, SP-047 (aa00dde) đã lên, SP-025 (e9d9001) đã lên, SP-049 (22cd8fb) đã lên, OD-126 (6081c85) đã lên, OD-009 và OD-011 (9b60cf2) đã lên, OD-098 và SP-271 (5ef42f9) đã lên, OD-184 (ce91cbc) và SP-256 (6dd6234) đã lên, SP-310 (1278aaf) đã push, OD-010 (3b8151c) và SP-297 commit tiếp. Việc kế tiếp là các
 dòng "Một phần" còn lại (SharePoint 10, OneDrive 13), bỏ qua OD-106 và SP-130.
 
+## Bàn giao 2026-12-28 (dừng theo lời Hung)
+
+- Mã: `12b8ac8` là commit mã cuối, CI xanh, production chạy đúng bản này từ 01:01 ngày 28/12. Không có phần dở, không có nhánh wip, không có gì chưa push.
+- Lên production sau bàn giao trước:
+  - PR 87 (`8a168a6`): đổi quyền của một người chỉ ghi lại đúng dòng `principals` thay đổi (đo với 10.000 người trên máy dev: khoảng 3 giây còn khoảng 0,5 giây).
+  - PR 85 (`41bb1c3`, P-DRIVE-19 đến 23): quản trị khách, tài khoản nghỉ việc, xoá vĩnh viễn site từ BlueAdmin.
+  - PR 86 (`12b8ac8`, P-DRIVE-24 và 27): site của nhóm cộng tác BlueID, công tắc chặn khách (hai migration chỉ thêm cột và chỉ mục).
+- Đã kiểm sau khi lên: trang chủ, API, chuyển sang BlueID, đồng bộ danh bạ, log không lỗi, migration đã áp. **Chưa thử trên production**: đăng nhập, các chức năng mới,
+  `/blueadmin/v1` với token thật (phiên Admin đã thử đạt trên dev).
+- Hạn chế: nhóm cộng tác đã được bản trước `12b8ac8` đọc thì chỉ có site khi nhóm thay đổi hoặc có vòng đồng bộ đầy đủ. Production không có nhóm nào như vậy
+  (7 nhóm, đều tạo 6/12); cài đặt khác nâng cấp từ bản cũ thì phải kiểm. Chưa thử với BlueID thật: đổi chủ của nhóm đã có site (chỉ có phép thử tự động).
+- Chờ Hung (cùng danh sách của bàn giao 26/12 bên dưới, chưa việc nào được duyệt thêm), và thêm:
+  1. "làm khảo sát" hoặc "bỏ khảo sát": P-DRIVE-25 (NPS), tắt sẵn nếu làm.
+  2. P-DRIVE-26 (`releaseTrack`): làm cùng tính năng chạy thử đầu tiên của BlueDrive.
+- Mở lại: đọc mục này, `git pull`, kiểm `/api/v1/system/info`.
+
 ## Bàn giao 2026-12-26 (tối)
 
 - Mã: `fd76627` là commit mã cuối, CI xanh, production chạy đúng bản này. Không có nhánh hay phần dở nào chưa push.
