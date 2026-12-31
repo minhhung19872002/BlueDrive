@@ -68,6 +68,7 @@ public sealed class BlueAdminSettingsController(ISettingsService settings, ISend
             v => v.ValueKind == JsonValueKind.Number ? (long)(v.GetDouble() * Gb) : null,
             v => v.ValueKind == JsonValueKind.Number && v.TryGetInt64(out var b) && b > 0 ? JsonSerializer.SerializeToElement(b / (double)Gb) : null,
             new FieldConstraints(Min: 1), "/sites/admin/sites"),
+        new("npsSurvey", SettingKeys.FeedbackNpsSurvey, "bool", "feedback", false, null, Bool, BoolBack, Path: "/admin/settings"),
         new("organizationName", SettingKeys.BrandingOrgName, "string", "branding", false, ["branding"], Text, v => TextBack(v, 200),
             new FieldConstraints(MaxLength: 200), "/admin/settings"),
         new("logoUrl", SettingKeys.BrandingLogoUrl, "url", "branding", false, ["branding"], v => Text(v) is { Length: > 0 } s ? s : null, UrlBack,
@@ -132,7 +133,7 @@ public sealed class BlueAdminSettingsController(ISettingsService settings, ISend
             return new FieldDescriptor(s.Key, s.Type, label, T(label), s.Read(json.RootElement.Clone()), editable, label + ".help", T(label + ".help"),
                 Required: s.Write(Null) is null ? true : null, Group: s.Section, Constraints: constraints, DeepLink: s.Path is null ? null : links.Web(s.Path), Tags: s.Tags);
         }).ToList();
-        var sections = new[] { "sharing", "storage", "site", "branding" }.Select(k => new FieldGroup(k, "drive.set.section." + k, T("drive.set.section." + k))).ToList();
+        var sections = new[] { "sharing", "storage", "site", "feedback", "branding" }.Select(k => new FieldGroup(k, "drive.set.section." + k, T("drive.set.section." + k))).ToList();
         var docLinks = new List<DeepLink>();
         if (c.DriveAdmin) docLinks.Add(new("admin_center", "drive.link.adminCenter", T("drive.link.adminCenter"), Url: links.Web("/admin/settings")));
         if (c.SiteAdmin) docLinks.Add(new("site_admin", "drive.link.siteAdmin", T("drive.link.siteAdmin"), Url: links.Web("/sites/admin/sites")));

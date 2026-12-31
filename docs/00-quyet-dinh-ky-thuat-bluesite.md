@@ -1380,6 +1380,19 @@ Mã ở `src/BlueDrive.Api/BlueAdmin/`, phép thử `BlueAdminContractTests`.
   Web chưa có số phiên bản nên `appVersion` của web là null.
 - Phép thử: `BlueAdminContractTests.Product_feedback_reaches_BlueAdmin_with_the_sender_only_when_they_allowed_contact`, e2e `feedback.spec.ts`.
 
+## Khảo sát mức sẵn lòng giới thiệu (P-DRIVE-25, hợp đồng BlueAdmin 10.5, 31/12/2026)
+
+- Thẻ ở góc màn hình web hỏi "Bạn có muốn giới thiệu BlueDrive cho đồng nghiệp không?" (0–10), kèm phần của sản phẩm và lời bình đều tuỳ chọn; đóng được.
+  Hiện sau khi người dùng đã ở trong ứng dụng một phút. Khách không bị hỏi. Ứng dụng máy tính và di động chưa hỏi.
+- Máy chủ quyết định (`POST /api/v1/feedback/nps/ask`), trình duyệt chỉ hỏi mỗi ngày một lần: không hỏi trong 14 ngày đầu, mỗi người nhiều nhất một lần trong 90 ngày.
+  "Đã hỏi" tính từ lúc máy chủ trả lời có, dù người đó đóng thẻ; nhiều thẻ trình duyệt cùng hỏi thì chỉ một thẻ hiện (một câu `UPDATE` có điều kiện).
+- "Ngày đầu" là lần đầu máy chủ thấy người đó gọi `ask`, ghi cả khi khảo sát đang tắt. Không dùng ngày tạo tài khoản hay ổ cá nhân vì vòng đồng bộ danh bạ tạo chúng
+  trước khi người đó dùng. Hệ quả: người đã dùng từ trước cũng chờ 14 ngày sau khi nâng cấp.
+- **Câu trả lời không nối được với người**: `analytics.nps_answers` chỉ có ngày, điểm, phần (mã ngẫu nhiên, không phải v7 vì v7 mang giờ); `analytics.nps_people` chỉ giữ
+  ai được hỏi ngày nào và đã trả lời chưa. Lời bình đi qua `product_feedback` không tên người gửi (9–10 khen, 7–8 đề xuất, 0–6 vấn đề).
+- Cài đặt `feedback.nps_survey` (BlueAdmin: `npsSurvey`), **bật sẵn** như Microsoft và BlueMail (Hung chọn 31/12); tổ chức tắt được. Tắt giữa chừng thì thẻ đang mở vẫn gửi được câu trả lời.
+- Phép thử: `BlueAdminContractTests.The_recommendation_survey_asks_seldom_and_reports_answers_without_names`, `web/e2e/layout/nps.layout.ts`.
+
 ## Người đã mở tệp (như "file viewers" của OneDrive, 08/12/2026)
 
 - Nguồn là `recent_items` (mỗi người một dòng mỗi tệp, lần mở gần nhất) chứ không phải `analytics.file_views`: bảng sau chỉ ghi tệp trong

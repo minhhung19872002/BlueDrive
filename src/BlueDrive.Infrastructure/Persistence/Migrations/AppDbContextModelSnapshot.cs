@@ -4029,6 +4029,67 @@ namespace BlueDrive.Infrastructure.Persistence.Migrations
                     b.ToTable("notifications", (string)null);
                 });
 
+            modelBuilder.Entity("BlueDrive.Domain.Entities.NpsAnswer", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateOnly>("AnsweredOn")
+                        .HasColumnType("date")
+                        .HasColumnName("answered_on");
+
+                    b.Property<string>("Area")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("area");
+
+                    b.Property<int>("Score")
+                        .HasColumnType("integer")
+                        .HasColumnName("score");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_nps_answers");
+
+                    b.HasIndex("AnsweredOn")
+                        .HasDatabaseName("ix_nps_answers_answered_on");
+
+                    b.ToTable("nps_answers", "analytics");
+                });
+
+            modelBuilder.Entity("BlueDrive.Domain.Entities.NpsPerson", b =>
+                {
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.Property<bool>("Answered")
+                        .HasColumnType("boolean")
+                        .HasColumnName("answered");
+
+                    b.Property<DateOnly?>("AskedOn")
+                        .HasColumnType("date")
+                        .HasColumnName("asked_on");
+
+                    b.Property<DateOnly>("FirstSeenOn")
+                        .HasColumnType("date")
+                        .HasColumnName("first_seen_on");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.HasKey("UserId")
+                        .HasName("pk_nps_people");
+
+                    b.ToTable("nps_people", "analytics");
+                });
+
             modelBuilder.Entity("BlueDrive.Domain.Entities.OffboardingRecord", b =>
                 {
                     b.Property<Guid>("Id")
@@ -9382,6 +9443,16 @@ namespace BlueDrive.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_news_digest_schedules_sites_site_id");
+                });
+
+            modelBuilder.Entity("BlueDrive.Domain.Entities.NpsPerson", b =>
+                {
+                    b.HasOne("BlueDrive.Domain.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_nps_people_users_user_id");
                 });
 
             modelBuilder.Entity("BlueDrive.Domain.Entities.Organization", b =>

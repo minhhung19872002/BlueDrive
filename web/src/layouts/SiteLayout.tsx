@@ -22,6 +22,7 @@ import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { driveUrl } from '@/api/identity'
 import AppLauncher from '@/components/AppLauncher'
 import FeedbackModal from '@/components/FeedbackModal'
+import NpsSurvey from '@/components/NpsSurvey'
 import IdleLogout from '@/components/IdleLogout'
 import NotificationBell from '@/components/NotificationBell'
 import PageLoading from '@/components/PageLoading'
@@ -113,6 +114,7 @@ export default function SiteLayout() {
     <Layout className="bd-root">
       <IdleLogout />
       <FeedbackModal open={feedbackOpen} onClose={() => setFeedbackOpen(false)} />
+      {user && !user.isGuest && <NpsSurvey userId={user.id} />}
       {helpOpen && (
         <Suspense fallback={null}>
           <HelpPanel sites onClose={() => setHelpOpen(false)} onFeedback={() => setFeedbackOpen(true)} />

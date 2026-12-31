@@ -40,6 +40,7 @@ import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import FeedbackModal from '@/components/FeedbackModal'
+import NpsSurvey from '@/components/NpsSurvey'
 import IdleLogout from '@/components/IdleLogout'
 import NotificationBell from '@/components/NotificationBell'
 import AppLauncher from '@/components/AppLauncher'
@@ -286,6 +287,7 @@ export default function MainLayout() {
     <Layout className="bd-root">
       <IdleLogout />
       <FeedbackModal open={feedbackOpen} onClose={() => setFeedbackOpen(false)} />
+      {user && !user.isGuest && <NpsSurvey userId={user.id} />}
       {helpOpen && (
         <Suspense fallback={null}>
           <HelpPanel sites={entitlements.data?.sites === true} onClose={() => setHelpOpen(false)} onFeedback={() => setFeedbackOpen(true)} />

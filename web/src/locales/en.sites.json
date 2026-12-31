@@ -2103,6 +2103,18 @@
     "send": "Send",
     "sent": "Thank you, your feedback was sent to your administrators."
   },
+  "nps": {
+    "label": "Survey about BlueDrive",
+    "question": "How likely are you to recommend BlueDrive to a colleague?",
+    "low": "0 – Not likely",
+    "high": "10 – Very likely",
+    "area": "What is your score mostly about? (optional)",
+    "comment": "What is the main reason for your score? (optional)",
+    "anonymous": "Your name is not kept with your answer.",
+    "send": "Send",
+    "close": "Close the survey",
+    "sent": "Thank you for your answer."
+  },
   "fileViewers": {
     "title": "People who opened this file",
     "hidden": "Your organisation does not show who opened files.",

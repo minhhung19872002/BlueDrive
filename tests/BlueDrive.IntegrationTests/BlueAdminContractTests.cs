@@ -173,6 +173,83 @@ public class BlueAdminContractTests(BlueIdApiFactory factory)
         Code(await Envelope(await Admin(roles: ["Site.Admin"]).GetAsync($"/blueadmin/v1/feedback?{range}"), HttpStatusCode.Forbidden)).Should().Be("forbidden");
     }
 
+    /// <summary>Section 10.5: asked at most once in 90 days and not in the first 14, never a guest; the answer keeps no person.</summary>
+    [Fact]
+    public async Task The_recommendation_survey_asks_seldom_and_reports_answers_without_names()
+    {
+        var (person, other, guest) = (FakeBlueId.Person.Member(), FakeBlueId.Person.Member(), FakeBlueId.Person.Member() with { Guest = true });
+        async Task<bool> Ask(FakeBlueId.Person p) =>
+            (await (await factory.BearerClient(p).PostAsync("/api/v1/feedback/nps/ask", null)).EnsureSuccessStatusCode().Content.ReadFromJsonAsync<JsonElement>()).GetProperty("ask").GetBoolean();
+        async Task<HttpStatusCode> Answer(FakeBlueId.Person p, object body) => (await factory.BearerClient(p).PostAsJsonAsync("/api/v1/feedback/nps", body)).StatusCode;
+        async Task Days(FakeBlueId.Person p, int firstSeen, int? asked)
+        {
+            await using var scope = factory.Services.CreateAsyncScope();
+            var today = DateOnly.FromDateTime(DateTime.UtcNow);
+            DateOnly? askedOn = asked is { } days ? today.AddDays(-days) : null;
+            var row = await scope.ServiceProvider.GetRequiredService<AppDbContext>().NpsPeople.IgnoreQueryFilters().Where(x => x.UserId == p.Sub)
+                .ExecuteUpdateAsync(s => s.SetProperty(x => x.FirstSeenOn, today.AddDays(-firstSeen)).SetProperty(x => x.AskedOn, askedOn));
+            row.Should().Be(1);
+        }
+        async Task Survey(bool on)
+        {
+            var get = await Admin().GetAsync("/blueadmin/v1/settings");
+            var doc = (await Envelope(get, HttpStatusCode.OK)).GetProperty("data");
+            doc.GetProperty("fields").EnumerateArray().Single(f => f.GetProperty("key").GetString() == "npsSurvey").GetProperty("value").GetBoolean().Should().Be(!on);
+            (await Patch(Admin(), "/blueadmin/v1/settings", doc.GetProperty("etag").GetString(), new { values = new { npsSurvey = on } })).StatusCode.Should().Be(HttpStatusCode.OK);
+        }
+
+        (await Ask(person)).Should().BeFalse("the first visit is only noted");
+        await Days(person, 30, null);
+        await Survey(false);
+        try
+        {
+            (await Ask(person)).Should().BeFalse("the organisation turned the survey off");
+        }
+        finally
+        {
+            await Survey(true);
+        }
+        (await Answer(person, new { score = 9 })).Should().Be(HttpStatusCode.Conflict, "nobody asked");
+        await Days(person, 13, null);
+        (await Ask(person)).Should().BeFalse("still in the first 14 days");
+        await Days(person, 14, null);
+        var tabs = await Task.WhenAll(Enumerable.Range(0, 4).Select(_ => Ask(person)));
+        tabs.Count(t => t).Should().Be(1, "of several tabs one shows it");
+        (await Ask(guest)).Should().BeFalse();
+        (await Ask(guest)).Should().BeFalse();
+        await Days(person, 120, 89);
+        (await Ask(person)).Should().BeFalse();
+        await Days(person, 120, 90);
+        (await Ask(person)).Should().BeTrue();
+
+        var marker = Guid.NewGuid().ToString("N")[..8];
+        (await Answer(person, new { score = 11 })).Should().Be(HttpStatusCode.BadRequest);
+        (await Answer(person, new { score = 5, area = "weather" })).Should().Be(HttpStatusCode.BadRequest);
+        (await Answer(person, new { score = 3, area = "sync", comment = $" Chậm quá {marker} " })).Should().Be(HttpStatusCode.NoContent);
+        (await Answer(person, new { score = 10 })).Should().Be(HttpStatusCode.Conflict, "one answer each time");
+        (await Ask(other)).Should().BeFalse();
+        await Days(other, 20, null);
+        (await Ask(other)).Should().BeTrue();
+        (await Answer(other, new { score = 9 })).Should().Be(HttpStatusCode.NoContent);
+
+        // The comment is ordinary feedback, without the sender.
+        var now = DateTime.UtcNow;
+        var comment = (await Envelope(await Admin().GetAsync($"/blueadmin/v1/feedback?from={now.AddHours(-1):O}&to={now.AddMinutes(1):O}"), HttpStatusCode.OK)).GetProperty("data")
+            .GetProperty("items").EnumerateArray().Single(i => i.GetProperty("text").GetString() == $"Chậm quá {marker}");
+        comment.GetProperty("kind").GetString().Should().Be("PROBLEM");
+        comment.GetProperty("area").GetString().Should().Be("sync");
+        comment.GetProperty("user").ValueKind.Should().Be(JsonValueKind.Null);
+
+        // Reports end yesterday: the answers of today are moved there.
+        var yesterday = DateOnly.FromDateTime(DateTime.UtcNow).AddDays(-1);
+        await using (var scope = factory.Services.CreateAsyncScope())
+            (await scope.ServiceProvider.GetRequiredService<AppDbContext>().NpsAnswers.IgnoreQueryFilters().ExecuteUpdateAsync(s => s.SetProperty(a => a.AnsweredOn, yesterday))).Should().Be(2);
+        var report = (await Envelope(await Admin(language: "en").GetAsync("/blueadmin/v1/reports/nps?period=D90"), HttpStatusCode.OK)).GetProperty("data");
+        report.GetProperty("rows").EnumerateArray().Select(r => (r.GetProperty("date").GetString(), r.GetProperty("topic").GetString(), r.GetProperty("promoters").GetInt32(),
+            r.GetProperty("passives").GetInt32(), r.GetProperty("detractors").GetInt32())).Should().BeEquivalentTo([
+                (yesterday.ToString("yyyy-MM-dd"), "Desktop sync", 0, 0, 1), (yesterday.ToString("yyyy-MM-dd"), (string?)null, 1, 0, 0)]);
+    }
+
     [Fact]
     public async Task The_person_card_shows_storage_and_changes_the_quota_with_an_ETag()
     {
@@ -442,7 +519,7 @@ public class BlueAdminContractTests(BlueIdApiFactory factory)
     {
         var admin = Admin(language: "en");
         var list = (await Envelope(await admin.GetAsync("/blueadmin/v1/reports"), HttpStatusCode.OK)).GetProperty("data").GetProperty("items");
-        list.EnumerateArray().Select(r => r.GetProperty("name").GetString()).Should().BeEquivalentTo(["activeUsers", "fileActivity", "storagePerUser", "storagePerSite", "adoption", "groupActivity"]);
+        list.EnumerateArray().Select(r => r.GetProperty("name").GetString()).Should().BeEquivalentTo(["activeUsers", "fileActivity", "storagePerUser", "storagePerSite", "adoption", "groupActivity", "nps"]);
 
         var active = (await Envelope(await admin.GetAsync("/blueadmin/v1/reports/activeUsers?period=D7"), HttpStatusCode.OK)).GetProperty("data");
         active.GetProperty("rows").GetArrayLength().Should().Be(7);

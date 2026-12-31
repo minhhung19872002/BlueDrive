@@ -18,3 +18,17 @@ FEEDBACK = {
     "send": ("Send", "Gửi"),
     "sent": ("Thank you, your feedback was sent to your administrators.", "Cảm ơn bạn, góp ý đã được gửi tới quản trị viên."),
 }
+
+# The recommendation survey (contract 10.5).
+NPS = {
+    "label": ("Survey about BlueDrive", "Khảo sát về BlueDrive"),
+    "question": ("How likely are you to recommend BlueDrive to a colleague?", "Bạn có muốn giới thiệu BlueDrive cho đồng nghiệp không?"),
+    "low": ("0 – Not likely", "0 – Không muốn"),
+    "high": ("10 – Very likely", "10 – Rất muốn"),
+    "area": ("What is your score mostly about? (optional)", "Điểm này chủ yếu nói về phần nào? (không bắt buộc)"),
+    "comment": ("What is the main reason for your score? (optional)", "Lý do chính cho điểm này là gì? (không bắt buộc)"),
+    "anonymous": ("Your name is not kept with your answer.", "Tên bạn không được lưu cùng câu trả lời."),
+    "send": ("Send", "Gửi"),
+    "close": ("Close the survey", "Đóng khảo sát"),
+    "sent": ("Thank you for your answer.", "Cảm ơn bạn đã trả lời."),
+}

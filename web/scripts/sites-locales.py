@@ -204,7 +204,7 @@ from locales_search import SEARCH  # noqa: E402
 from locales_analytics import ANALYTICS  # noqa: E402
 from locales_admin import PAGES_EXTRA_EXT, SITE_ADMIN  # noqa: E402
 from locales_blueid import BLUE_OFFICE, BLUEID, PICKER, PLATFORM  # noqa: E402
-from locales_feedback import FEEDBACK  # noqa: E402
+from locales_feedback import FEEDBACK, NPS  # noqa: E402
 from locales_siteapp import SITE_APP  # noqa: E402
 from locales_viewers import FILE_VIEWERS  # noqa: E402
 
@@ -224,6 +224,7 @@ L["platform"] = PLATFORM
 L["picker"] = PICKER
 L["blueOffice"] = BLUE_OFFICE
 L["feedback"] = FEEDBACK
+L["nps"] = NPS
 L["fileViewers"] = FILE_VIEWERS
 L["siteApp"] = SITE_APP
 

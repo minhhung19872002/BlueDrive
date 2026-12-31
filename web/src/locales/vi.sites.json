@@ -2103,6 +2103,18 @@
     "send": "Gửi",
     "sent": "Cảm ơn bạn, góp ý đã được gửi tới quản trị viên."
   },
+  "nps": {
+    "label": "Khảo sát về BlueDrive",
+    "question": "Bạn có muốn giới thiệu BlueDrive cho đồng nghiệp không?",
+    "low": "0 – Không muốn",
+    "high": "10 – Rất muốn",
+    "area": "Điểm này chủ yếu nói về phần nào? (không bắt buộc)",
+    "comment": "Lý do chính cho điểm này là gì? (không bắt buộc)",
+    "anonymous": "Tên bạn không được lưu cùng câu trả lời.",
+    "send": "Gửi",
+    "close": "Đóng khảo sát",
+    "sent": "Cảm ơn bạn đã trả lời."
+  },
   "fileViewers": {
     "title": "Người đã mở tệp",
     "hidden": "Tổ chức không hiện tên người đã mở tệp.",
