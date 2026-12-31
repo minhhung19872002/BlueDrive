@@ -160,8 +160,9 @@ dòng "Một phần" còn lại (SharePoint 10, OneDrive 13), bỏ qua OD-106 v�
   - PR 86 (`12b8ac8`, P-DRIVE-24 và 27): site của nhóm cộng tác BlueID, công tắc chặn khách (hai migration chỉ thêm cột và chỉ mục).
 - Đã kiểm sau khi lên: trang chủ, API, chuyển sang BlueID, đồng bộ danh bạ, log không lỗi, migration đã áp. **Chưa thử trên production**: đăng nhập, các chức năng mới,
   `/blueadmin/v1` với token thật (phiên Admin đã thử đạt trên dev).
-- Hạn chế: nhóm cộng tác đã được bản trước `12b8ac8` đọc thì chỉ có site khi nhóm thay đổi hoặc có vòng đồng bộ đầy đủ. Production không có nhóm nào như vậy
-  (7 nhóm, đều tạo 6/12); cài đặt khác nâng cấp từ bản cũ thì phải kiểm. Chưa thử với BlueID thật: đổi chủ của nhóm đã có site (chỉ có phép thử tự động).
+- Đính chính 31/12: bản trước `12b8ac8` **bỏ hẳn** nhóm cộng tác (không lưu như nhóm thường) và token delta đã đi qua, nên nhóm tạo ở BlueID trước 01:01 ngày 28/12
+  không có site; 7 nhóm trong CSDL production không nói lên điều này. Sửa bằng migration `ReadGroupsAgain` (đọc lại toàn bộ nhóm một lần khi nâng cấp).
+  Chưa thử với BlueID thật: đổi chủ của nhóm đã có site (chỉ có phép thử tự động).
 - Chờ Hung (cùng danh sách của bàn giao 26/12 bên dưới, chưa việc nào được duyệt thêm), và thêm:
   1. "làm khảo sát" hoặc "bỏ khảo sát": P-DRIVE-25 (NPS), tắt sẵn nếu làm.
   2. P-DRIVE-26 (`releaseTrack`): làm cùng tính năng chạy thử đầu tiên của BlueDrive.
