@@ -33,6 +33,8 @@ public interface IAppDbContext
     DbSet<PageApproval> PageApprovals { get; }
     DbSet<PageView> PageViews { get; }
     DbSet<ProductFeedback> ProductFeedback { get; }
+    DbSet<NpsAnswer> NpsAnswers { get; }
+    DbSet<NpsPerson> NpsPeople { get; }
     DbSet<FileView> FileViews { get; }
     DbSet<NewsDigest> NewsDigests { get; }
     DbSet<NewsDigestSchedule> NewsDigestSchedules { get; }

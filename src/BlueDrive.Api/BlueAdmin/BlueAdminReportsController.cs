@@ -48,6 +48,8 @@ public sealed partial class BlueAdminReportsController(IAppDbContext db, BlueAdm
             new("lastActivityDate", "date")], ["D7", "D30"]),
         // P-DRIVE-24 (contract 10.6): the sites of collaboration groups, also of idle ones.
         new("groupActivity", "PER_GROUP", [new("group", "group"), new("lastActivityDate", "date"), new("files", "int"), new("activeFiles", "int", true), new("storageUsed", "bytes", true)]),
+        // P-DRIVE-25 (contract 10.5): the recommendation survey; days and parts nobody answered about have no row.
+        new("nps", "DAILY", [new("date", "date"), new("topic", "string"), new("promoters", "int", true), new("passives", "int", true), new("detractors", "int", true)], ["D7", "D30", "D90"]),
     ];
 
     [HttpGet("reports")]
@@ -108,6 +110,15 @@ public sealed partial class BlueAdminReportsController(IAppDbContext db, BlueAdm
                         ("contentCollaboration", r.ContentCollaboration), ("teamwork", r.Teamwork), ("mobility", r.Mobility),
                         ("lastActivityDate", Day(r.LastActivity))))
                     .ToList();
+                break;
+            case "nps":
+                var (firstDay, endDay) = (DateOnly.FromDateTime(from), DateOnly.FromDateTime(today));
+                rows = (await db.NpsAnswers.AsNoTracking().Where(a => a.AnsweredOn >= firstDay && a.AnsweredOn < endDay)
+                        .GroupBy(a => new { a.AnsweredOn, a.Area })
+                        .Select(g => new { g.Key.AnsweredOn, g.Key.Area, Promoters = g.Count(a => a.Score >= 9), Passives = g.Count(a => a.Score == 7 || a.Score == 8), Detractors = g.Count(a => a.Score <= 6) })
+                        .OrderBy(g => g.AnsweredOn).ThenBy(g => g.Area).ToListAsync(ct))
+                    .Select(g => Row(("date", Day(g.AnsweredOn.ToDateTime(TimeOnly.MinValue))), ("topic", g.Area is null ? null : T("drive.feedback.area." + g.Area)),
+                        ("promoters", g.Promoters), ("passives", g.Passives), ("detractors", g.Detractors))).ToList();
                 break;
             case "groupActivity":
                 var groups = db.UserGroups.AsNoTracking().Where(g => g.Collaboration && g.RemovedAt == null && db.Sites.Any(s => s.GroupId == g.Id));

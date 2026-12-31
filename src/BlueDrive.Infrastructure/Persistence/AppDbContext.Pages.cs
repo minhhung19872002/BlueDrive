@@ -14,6 +14,8 @@ public partial class AppDbContext
     public DbSet<PageApproval> PageApprovals => Set<PageApproval>();
     public DbSet<PageView> PageViews => Set<PageView>();
     public DbSet<ProductFeedback> ProductFeedback => Set<ProductFeedback>();
+    public DbSet<NpsAnswer> NpsAnswers => Set<NpsAnswer>();
+    public DbSet<NpsPerson> NpsPeople => Set<NpsPerson>();
     public DbSet<FileView> FileViews => Set<FileView>();
     public DbSet<NewsDigest> NewsDigests => Set<NewsDigest>();
     public DbSet<NewsDigestSchedule> NewsDigestSchedules => Set<NewsDigestSchedule>();
@@ -131,6 +133,19 @@ public partial class AppDbContext
             e.Property(x => x.Area).HasMaxLength(20);
             e.Property(x => x.Platform).HasMaxLength(10);
             e.Property(x => x.AppVersion).HasMaxLength(40);
+        });
+        // The recommendation survey (BlueAdmin contract 10.5): answers without a person, and apart from them who was asked when.
+        b.Entity<NpsAnswer>(e =>
+        {
+            e.ToTable("nps_answers", Schema("analytics"));
+            e.HasIndex(x => x.AnsweredOn);
+            e.Property(x => x.Area).HasMaxLength(20);
+        });
+        b.Entity<NpsPerson>(e =>
+        {
+            e.ToTable("nps_people", Schema("analytics"));
+            e.HasKey(x => x.UserId);
+            e.HasOne<User>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
         });
         b.Entity<FileView>(e =>
         {

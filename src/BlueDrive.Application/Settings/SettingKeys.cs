@@ -55,6 +55,9 @@ public static class SettingKeys
     public const string ShareDefaultLinkScope = "share.default_link_scope";
     /// <summary>SharePoint's default link permission: view or edit (edit only where the sharer may edit and links may give it).</summary>
     public const string ShareDefaultLinkLevel = "share.default_link_level";
+    /// <summary>Ask people whether they would recommend BlueDrive (BlueAdmin contract 10.5, <c>npsSurvey</c>).</summary>
+    public const string FeedbackNpsSurvey = "feedback.nps_survey";
+
     public const string GuestEnabled = "guest.enabled";
     public const string GuestAllowedDomains = "guest.allowed_domains";
     public const string GuestBlockedDomains = "guest.blocked_domains";
@@ -144,6 +147,7 @@ public static class SettingKeys
         new(ShareShowFileViewers, true, "Chia sẻ", "Người sửa được tệp xem tên người đã mở tệp (tệp trong site còn theo cài đặt ghi tên người xem của BlueSite)", "boolean"),
         new(ShareLinkAllowEdit, true, "Chia sẻ", "Cho phép liên kết chia sẻ cho người không đăng nhập chỉnh sửa tài liệu (Word, Excel, PowerPoint)", "boolean"),
         new(OfficeOpenInBlueOffice, false, "Lưu trữ", "Mở tệp Word, Excel, PowerPoint bằng BlueOffice thay cho trình soạn có sẵn (khi hệ thống đã nối với BlueOffice)", "boolean"),
+        new(FeedbackNpsSurvey, true, "Góp ý", "Hỏi người dùng có muốn giới thiệu BlueDrive không (mỗi người nhiều nhất 90 ngày một lần, câu trả lời không kèm tên)", "boolean"),
         new(DownloadUnusualPerHour, 200, "Giám sát", "Ngưỡng tải xuống bất thường (tệp/giờ)", "number"),
         new(AlertEmailAdmins, true, "Giám sát", "Gửi email cảnh báo cho quản trị viên", "boolean"),
         new(BackupCron, "0 2 * * *", "Sao lưu", "Lịch sao lưu tự động (cron)", "cron"),
