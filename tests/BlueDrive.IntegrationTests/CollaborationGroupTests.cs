@@ -7,9 +7,11 @@ using BlueDrive.Api.Infrastructure;
 using BlueDrive.Domain.Entities;
 using BlueDrive.Domain.Enums;
 using BlueDrive.Infrastructure.Persistence;
+using BlueDrive.Infrastructure.Persistence.Migrations;
 using BlueDrive.IntegrationTests.Infrastructure;
 using FluentAssertions;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Migrations.Operations;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace BlueDrive.IntegrationTests;
@@ -79,6 +81,33 @@ public class CollaborationGroupTests(BlueIdApiFactory factory)
         (await db.Sites.AsNoTracking().SingleAsync(s => s.Id == site.Id)).DeletedAt.Should().NotBeNull();
         (await db.UserGroups.AnyAsync(g => g.Id == group)).Should().BeFalse();
         (await db.WorkspaceGroupMembers.AnyAsync(m => m.PrincipalId == group)).Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task A_group_passed_over_by_an_older_version_gets_its_site_after_the_upgrade()
+    {
+        var (owner, member) = (Someone(), Someone());
+        var group = Guid.NewGuid();
+        Directory.PutGroup(group, "Nhóm cũ " + group.ToString("N")[..8], "DISTRIBUTION");
+        await SyncAsync();
+        // What the older version left behind: the round that told of the group is behind the token, and nothing was kept of it.
+        Directory.PutCollaborationGroup(group, "Nhóm cũ " + group.ToString("N")[..8], [owner.Sub]);
+        Directory.AddMember(group, "user", member.Sub);
+        await using (var scope = factory.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            var token = await scope.ServiceProvider.GetRequiredService<BlueID.AspNetCore.IBlueIdTenants>().Directory(FakeBlueId.TenantA).DeltaAsync("groups", null, default);
+            await db.BlueIdDeltaTokens.Where(t => t.TenantId == FakeBlueId.TenantA && t.Kind == "groups").ExecuteUpdateAsync(s => s.SetProperty(t => t.Token, token.DeltaToken));
+        }
+        await SyncAsync();
+        (await SitesOfAsync(group)).Should().BeEmpty("the delta does not repeat what it has told");
+
+        await using (var scope = factory.Services.CreateAsyncScope())
+            foreach (var sql in new ReadGroupsAgain().UpOperations.OfType<SqlOperation>())
+                await scope.ServiceProvider.GetRequiredService<AppDbContext>().Database.ExecuteSqlRawAsync(sql.Sql);
+        await SyncAsync();
+        var site = (await SitesOfAsync(group)).Should().ContainSingle().Subject;
+        (await factory.BearerClient(member).GetAsync($"/api/v1/workspaces/{site.SpaceId}")).StatusCode.Should().Be(HttpStatusCode.OK);
     }
 
     [Fact]
